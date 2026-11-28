@@ -174,6 +174,26 @@ jobs:
           else
             echo "::warning::The app's provisioning profile has no App Group. Building without widgets."
           fi
+          # Share to Arise To Do (native/share-extension): the share sheet's Arise To Do button turns a screenshot, text
+          # or link into to-dos. Its own App ID (registered the first time) and profile; it hands the to-dos to the app
+          # through a keychain group the two share, which every App Store profile allows (<team>.*).
+          SEED_PROFILE="$RUNNER_TEMP/profile.mobileprovision" CREATE_APP_ID="Arise To Do Share" python3 .github/scripts/apple_signing.py com.arisereader.arisetodo.share "$RUNNER_TEMP/share.mobileprovision" || true
+          if [[ -s "$RUNNER_TEMP/share.mobileprovision" ]] && security cms -D -i "$RUNNER_TEMP/share.mobileprovision" > "$RUNNER_TEMP/share.plist" 2>/dev/null \
+             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/share.plist" 2>/dev/null | grep -q '6TYWWNKX6P\.\*' \
+             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/profile.plist" 2>/dev/null | grep -q '6TYWWNKX6P\.\*'; then
+            cp "$RUNNER_TEMP/share.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/share.plist").mobileprovision"
+            # The app's own keychain group stays first (where it keeps things, as before); the shared one is second.
+            /usr/libexec/PlistBuddy -c 'Delete :keychain-access-groups' "$ENT" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c 'Add :keychain-access-groups array' "$ENT"
+            /usr/libexec/PlistBuddy -c 'Add :keychain-access-groups:0 string 6TYWWNKX6P.com.arisereader.arisetodo' "$ENT"
+            /usr/libexec/PlistBuddy -c 'Add :keychain-access-groups:1 string 6TYWWNKX6P.com.arisereader.arisetodo.shared' "$ENT"
+            USE_ENT=1
+            echo "SHARE=1" >> "$GITHUB_ENV"
+            echo "SHARE_PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/share.plist")" >> "$GITHUB_ENV"
+            echo "Share to Arise To Do: profile ready"
+          else
+            echo "::warning title=Share to Arise To Do::No usable profile for com.arisereader.arisetodo.share. Building without the share extension."
+          fi
           if [[ -n "$USE_ENT" ]]; then echo "HEALTH_ENTITLEMENTS=CODE_SIGN_ENTITLEMENTS=App/App.entitlements" >> "$GITHUB_ENV"; else echo "HEALTH_ENTITLEMENTS=" >> "$GITHUB_ENV"; fi
       - name: Profiles for the Apple Watch and Apple TV apps
         env:
@@ -218,6 +238,17 @@ jobs:
             (cd ../.. && COMPANION_PROFILE="$TV_PROFILE_NAME" ruby .github/scripts/add_companion.rb "$OLDPWD/ios/App/App.xcodeproj" --kind tv --name DuoTV --display "Arise To Do" --host com.arisereader.arisetodo --sources native/duo-tv/DuoTVApp.swift --tv-assets native/duo-tv/Assets.xcassets)
             echo "TV_ADDED=1" >> "$GITHUB_ENV"
           fi
+      - name: Add Share to Arise To Do (signed)
+        if: env.WIDGETS == '1' && env.SHARE == '1'
+        working-directory: arisetodo/ios-app
+        env:
+          SIGN_TEAM: 6TYWWNKX6P
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' || gem install xcodeproj --no-document --user-install
+          export GEM_PATH="$(ruby -e 'puts Gem.user_dir'):$(ruby -e 'puts Gem.default_dir')"
+          SHARE_PROFILE="$SHARE_PROFILE_NAME" ruby ../../.github/scripts/add_share_extension.rb ios/App/App.xcodeproj com.arisereader.arisetodo
       - name: Add the privacy manifest to the app and its extensions
         working-directory: arisetodo/ios-app
         run: |
@@ -232,6 +263,7 @@ jobs:
           set -euo pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/ARISEToDo.xcarchive" archive
           test -d "$RUNNER_TEMP/ARISEToDo.xcarchive/Products/Applications/App.app/PlugIns/AriseWidgets.appex"
+          if [[ "${SHARE:-}" == 1 ]]; then test -d "$RUNNER_TEMP/ARISEToDo.xcarchive/Products/Applications/App.app/PlugIns/AriseShare.appex"; fi
       - name: Archive signed app for physical iPhone
         if: env.WIDGETS != '1'
         working-directory: arisetodo/ios-app

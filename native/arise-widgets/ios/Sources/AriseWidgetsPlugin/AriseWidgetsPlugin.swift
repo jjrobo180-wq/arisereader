@@ -7,6 +7,7 @@
 //   stopFocus() -> {}     focusState() -> { id?, title?, startedAt?, endsAt? }
 //   setBadge({ count }) -> {}   (the number on the app icon: Life Score's things left to track today; 0 clears it)
 import Foundation
+import Security
 import UserNotifications
 import Capacitor
 import UIKit
@@ -96,12 +97,28 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
-    /// The buttons tapped on a widget since the app last asked: [{ id, action, amount, at }]. Clears them.
+    /// The buttons tapped on a widget since the app last asked: [{ id, action, amount, at }], and the to-dos shared
+    /// with "Share to Arise To Do" ({ id: "duo.share" or "duo.share.work", action: "add", item: JSON }). Clears them.
     @objc func takeActions(_ call: CAPPluginCall) {
-        guard let defaults = defaults else { call.resolve(["actions": []]); return }
-        let pending = (defaults.array(forKey: "pending") as? [[String: Any]]) ?? []
-        defaults.removeObject(forKey: "pending")
+        var pending: [[String: Any]] = []
+        if let defaults = defaults {
+            pending = (defaults.array(forKey: "pending") as? [[String: Any]]) ?? []
+            defaults.removeObject(forKey: "pending")
+        }
+        pending += takeShared()
         call.resolve(["actions": pending])
+    }
+
+    /// What the share extension (native/share-extension) left in the keychain item the two share.
+    private func takeShared() -> [[String: Any]] {
+        let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.arisereader.arisetodo.share", kSecAttrAccount as String: "pending"]
+        var read = query
+        read[kSecReturnData as String] = true
+        read[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(read as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return [] }
+        SecItemDelete(query as CFDictionary)
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]) ?? []
     }
 
     // MARK: Focus timer (Live Activity)

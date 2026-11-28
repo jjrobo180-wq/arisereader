@@ -132,6 +132,7 @@ import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import type { Forecast } from "@shared/lifePlugins";
 import { publishWidgets } from "@/lib/widgets";
 import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeScores, watchHubWidgetTaps } from "@/lib/duoBoard";
+import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { scrollToFocus, setIntent } from "@/lib/deepLink";
 import { lifeInputFrom, lifeScore } from "@shared/lifeScore";
 import { lifeInsights, lifeWidgetData } from "@shared/lifeInsights";
@@ -1273,7 +1274,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     return () => window.clearTimeout(t);
   }, [family, data.tasks, data.lists, currentDay, weatherFeed.data, lifeNow, lifeIn, lifeLeft]);
   // Circles tapped on the To-do and Chore checklist widgets: saved as done when the app opens.
-  useEffect(() => watchHubWidgetTaps((t) => t.id !== "duo.worktodos", (taps) => {
+  useEffect(() => watchHubWidgetTaps((t) => t.id !== "duo.worktodos" && t.id !== "duo.share.work", (taps) => {
+    // Share to Arise To Do (the iPhone share sheet): to-dos read from a screenshot, text or link.
+    const shared = sharedTodos(taps, "life");
+    if (shared.length) {
+      setData((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: makeId(), title: s.title, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Arise To Do` : ""].filter(Boolean).join("\n"), listId: p.lists[0]?.id || "", assignee: "", due: s.due, time: s.time, priority: "normal", repeat: "none", done: false, createdAt: new Date().toISOString() } as Task))] }));
+      setMessage(sharedMessage(shared.length, "life"));
+    }
     const tasks = latest.current.data.tasks.filter((t) => !t.archived).map((t) => ({ id: t.id, title: t.title, due: t.due, time: t.time, done: t.done }));
     const chores = taps.some((t) => t.id === "duo.chores");
     const { done } = applyDuoWidgetTaps(taps, tasks, emptyFamily(), today(), makeId);

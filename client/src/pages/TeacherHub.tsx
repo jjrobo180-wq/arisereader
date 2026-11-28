@@ -119,6 +119,7 @@ import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import { useHubLook } from "@/components/HubLook";
 import { focusTask } from "@/lib/taskFocus";
 import { duoBoard, publishDuoBoard, publishDuoLinks, watchHubWidgetTaps } from "@/lib/duoBoard";
+import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { HubWaiting } from "@/lib/hubBackdrop";
 import { LookDock, LookOS, LookYou, type OsScreen } from "@/components/look-os/LookOS";
 import { calendarEvents } from "@shared/hubHidden";
@@ -821,7 +822,11 @@ function TeacherHubPage() {
   }, [workspace.tasks, workspace.taskLists]);
   // The Links widget: WorkHub's Link page, each link opening in Safari.
   useEffect(() => { const t = window.setTimeout(() => publishDuoLinks("work", workLinks.links || []), 1500); return () => window.clearTimeout(t); }, [workLinks]);
-  useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos", (taps) => {
+  useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos" || t.id === "duo.share.work", (taps) => {
+    // Share to Arise To Do (the iPhone share sheet), when WorkHub was picked: to-dos read from a screenshot.
+    const shared = sharedTodos(taps, "work");
+    if (shared.length) toasts.show(sharedMessage(shared.length, "work"), [{ label: "View", run: () => setTab("tasks") }]);
+    if (shared.length) setWorkspace((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: id(), title: s.title, dueDate: s.due, ...(s.time ? { dueTime: s.time } : {}), recurring: "", done: false, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Arise To Do` : ""].filter(Boolean).join("\n") }))] }));
     const today = TODAY(), d = new Date(); d.setDate(d.getDate() + 1);
     const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     setWorkspace((p) => {
@@ -834,7 +839,7 @@ function TeacherHubPage() {
       }
       return tasks === p.tasks ? p : { ...p, tasks };
     });
-  }), [setWorkspace]);
+  }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
   const hubLook = useHubLook(layout.theme, night);
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the

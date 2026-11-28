@@ -9,6 +9,11 @@ Arise To Do for iPhone and iPad (bundle ID `com.arisereader.arisetodo`). It is a
   `[approved-testflight]` or a manual run with the upload option.
 - **No live updates in any app** (App Review 2.5.2 / 2.5.19): the build Apple reviews has everything, and every change
   ships as an App Store/TestFlight build. `server/ota.ts` answers the updater in older builds with "nothing new".
+- **Share to Arise To Do:** the share sheet's Arise To Do button (`native/share-extension`, added by
+  `.github/scripts/add_share_extension.rb`, App ID `com.arisereader.arisetodo.share`) reads a shared screenshot, text or
+  link on the phone (Apple's text recognition, and Apple's on-device model where there is one) and turns it into to-dos
+  for LifeHub or WorkHub. Its rules are `shared/shareTodos.ts`, bundled to `native/share-extension/ShareTodos.js`
+  (`node script/buildShareTodos.mjs`). It hands them to the app through a keychain group the two share.
 - **Only To Do inside:** `vite.todo.config.ts` builds To Do alone (no other product's pages or apps), and
   `.github/scripts/prune_todo_bundle.sh` leaves out other products' files, then fails the build if any are left.
 - **Purchases:** Arise To Do Unlimited is sold with Apple in-app purchase. In the US App Store the app may also link to the website,
