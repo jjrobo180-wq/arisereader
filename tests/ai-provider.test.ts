@@ -126,9 +126,10 @@ test("Perplexity is never called: its requests are answered by Google's search, 
     return new Response(JSON.stringify({ output_text: "from openai" }));
   }) as typeof fetch;
   const r = aiRouter(base, route);
-  const was = process.env.GEMINI_API_KEY; process.env.GEMINI_API_KEY = "g-key";
+  const was = process.env.GEMINI_API_KEY, wasPaid = process.env.GEMINI_PAID; process.env.GEMINI_API_KEY = "g-key"; process.env.GEMINI_PAID = "1";
   const res = await r("https://api.perplexity.ai/chat/completions", { method: "POST", body: JSON.stringify({ model: "sonar", messages: [{ role: "system", content: "Facts as JSON" }, { role: "user", content: "Broncos score" }], response_format: { type: "json_object" } }) });
   if (was === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = was;
+  if (wasPaid === undefined) delete process.env.GEMINI_PAID; else process.env.GEMINI_PAID = wasPaid;
   assert.equal((await res.json()).choices[0].message.content, '{"facts":"Broncos won 24-17"}');
   assert.ok(!calls.some((u) => u.includes("perplexity")));
   // No Google key: OpenAI's web search.
@@ -137,4 +138,12 @@ test("Perplexity is never called: its requests are answered by Google's search, 
   assert.ok(calls.at(-1)!.includes("api.openai.com/v1/responses"));
   // Neither: nothing (no Perplexity).
   assert.equal(await webAsk("x", "y", { fetch: base, env: {} }), "");
+});
+
+test("Google's free tier isn't used (it may train on what it's sent): OpenAI's web search answers instead", async () => {
+  const { webAsk } = await import("../server/aiProvider");
+  const urls: string[] = [];
+  const base = (async (u: any) => { urls.push(String(u)); return new Response(JSON.stringify({ output_text: "ok" })); }) as typeof fetch;
+  assert.equal(await webAsk("x", "y", { fetch: base, env: { GEMINI_API_KEY: "g", OPENAI_API_KEY: "sk-1" } }), "ok");
+  assert.ok(!urls.some((u) => u.includes("generativelanguage")));
 });
