@@ -10,6 +10,9 @@ import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from 
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
 import { addNight } from "./fitSleep";
 import { billStatus, monthPicture, safeToSpend, type PlanBill } from "./moneyPlan";
+import { checkinFor, dueOn, isDone, type AcctTask, type Checkin as AcctCheckin } from "./accountability";
+import { CATALOG_BY_ID, PROGRAMS, nextProgramDay } from "./fit";
+import { digestForAi } from "./fitInsights";
 
 import { shares, MEMORY_MAX, type Area, type AssistantPrefs } from "./assistantPrefs";
 export * from "./assistantPrefs";
@@ -17,7 +20,10 @@ export * from "./assistantPrefs";
 // ---- The person's things, as the app holds them ----
 export type ATask = { id: string; title: string; notes: string; listId: string; due: string; time: string; priority: "low" | "normal" | "high"; repeat: "none" | "daily" | "weekly" | "monthly"; done: boolean; createdAt: string; completedAt?: string; archived?: boolean; assignee: string };
 export type AList = { id: string; name: string };
-export type World = { tasks: ATask[]; lists: AList[]; family: Family; fit: FitData | null };
+export type World = { tasks: ATask[]; lists: AList[]; family: Family; fit: FitData | null;
+  /** Accountability: the spaces they're in with people they invited (a spouse, a friend), from the server. Read only. */
+  acct?: AcctData | null };
+export type AcctData = { me: number; tasks: AcctTask[]; checkins: AcctCheckin[]; spaces: { id: string; name: string; members: { userId: number; name: string }[] }[] };
 export type Who = { name: string; now: Date; timeZone?: string };
 
 export type Ref = { kind: "task" | "event" | "goal" | "habit" | "grocery" | "note" | "memory" | "food" | "item"; id: string; /** For "item": the list it's in ("recipes", "fit.runs"). */ key?: string };
@@ -72,7 +78,7 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     const open = w.tasks.filter((t) => !t.done && !t.archived);
     const list = (id: string) => w.lists.find((l) => l.id === id)?.name || "";
     const rank = (t: ATask) => (t.due ? (t.due < today ? 0 : t.due === today ? 1 : 2) : 3);
-    const shown = [...open].sort((a, b) => rank(a) - rank(b) || (a.due || "9").localeCompare(b.due || "9") || (a.time || "").localeCompare(b.time || "")).slice(0, 60);
+    const shown = [...open].sort((a, b) => rank(a) - rank(b) || (a.due || "9").localeCompare(b.due || "9") || (a.time || "").localeCompare(b.time || "")).slice(0, 40);
     lines.push("", `To-dos (${open.length} open${open.length > shown.length ? `, ${shown.length} shown` : ""}):`);
     if (!shown.length) lines.push("- none");
     shown.forEach((t, i) => lines.push(`- [${ref("t", { kind: "task", id: t.id }, i + 1)}] ${one(t.title)}${t.due ? ` · due ${t.due}${t.due < today ? " (OVERDUE)" : ""}` : ""}${t.time ? ` ${t.time}` : ""}${t.priority === "high" ? " · high" : ""}${t.repeat !== "none" ? ` · repeats ${t.repeat}` : ""}${list(t.listId) ? ` · ${list(t.listId)}` : ""}${t.notes ? ` · note: ${one(t.notes, 60)}` : ""}`));
@@ -123,6 +129,16 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     const wk = fit.workouts.slice(-6).reverse();
     if (wk.length) lines.push(`Recent workouts: ${wk.map((x) => `${x.date.slice(0, 10)} ${one(x.name, 30)} ${Math.round(x.secs / 60)} min`).join("; ")}`);
     else lines.push("Recent workouts: none logged");
+    const todays = fit.workouts.filter((x) => x.date.slice(0, 10) === today);
+    lines.push(`Workouts today: ${todays.length ? todays.map((x) => `${one(x.name, 30)} ${Math.round(x.secs / 60)} min`).join("; ") : "none yet"}`);
+    const prog = fit.program ? PROGRAMS.find((x) => x.id === fit.program!.id) : undefined;
+    if (prog && fit.program) {
+      const nx = nextProgramDay(prog, fit.program.done);
+      lines.push(`Training program: ${one(prog.name, 40)}, ${fit.program.done.length} days done. Next up (today's workout if they train today): week ${nx.week}, ${one(nx.day.name, 40)}: ${nx.day.items.slice(0, 8).map((e) => `${one(CATALOG_BY_ID.get(e.exId)?.name ?? e.exId, 28)} ${e.sets}x${e.reps}`).join(", ")}`);
+    } else lines.push("Training program: none started (Health & Fitness > Train has programs).");
+    if (fit.routines.length) lines.push(`Saved workout templates: ${fit.routines.slice(0, 10).map((r) => `${one(r.name, 30)} (${r.exercises.length} exercises${r.used ? `, last ${r.used.slice(0, 10)}` : ""})`).join("; ")}`);
+    try { more.fitness = digestForAi(fit, who.now); } catch { /* not enough logged yet */ }
+    lines.push(`Look at "fitness" for training stats, strength, body trends, sleep and food averages.`);
     const nights = fit.sleep?.nights ?? [];
     if (nights.length) { const n = nights[nights.length - 1]; lines.push(`Last sleep logged: ${n.date}${n.asleepMin ? `, ${Math.round(n.asleepMin / 6) / 10} h asleep` : ""}${n.q ? `, quality ${n.q}/5` : ""}${fit.sleep?.goalH ? ` (goal ${fit.sleep.goalH} h)` : ""}`); }
   }
@@ -168,6 +184,25 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
       if (mg.length) lines.push(`Mindset goals: ${mg.join(", ")}`);
     }
   }
+  // Accountability: what each person in their spaces had due today and whether they did it.
+  const acct = w.acct;
+  if (acct && acct.spaces.length && shares(prefs, "goals")) {
+    const names = new Map<number, string>();
+    for (const sp of acct.spaces) for (const m of sp.members) names.set(m.userId, m.userId === acct.me ? "you" : one(m.name, 30));
+    lines.push("", `Accountability (${acct.spaces.map((sp) => `${one(sp.name, 30)} with ${sp.members.filter((m) => m.userId !== acct.me).map((m) => one(m.name, 20)).join(", ") || "no one yet"}`).join("; ")}), today:`);
+    const byPerson = new Map<number, string[]>();
+    for (const t of acct.tasks.filter((x) => dueOn(x, today))) {
+      const c = checkinFor(acct.checkins, t.id, today);
+      const st = !c ? `not done${t.due ? ` (due by ${t.due})` : ""}` : c.status === "redo" ? "sent back to redo" : c.status === "approved" ? "done, approved" : "done, waiting for approval";
+      const l = byPerson.get(t.assignee) ?? []; l.push(`${one(t.title, 50)}: ${st}`); byPerson.set(t.assignee, l);
+    }
+    if (!byPerson.size) lines.push("- nothing due today");
+    for (const [uid, l] of byPerson) lines.push(`- ${names.get(uid) ?? "someone"}: ${l.join("; ")}`);
+    const week = acct.checkins.filter((c) => c.day >= addDays(today, -6) && isDone(c));
+    const per = new Map<number, number>(); for (const c of week) per.set(c.by, (per.get(c.by) ?? 0) + 1);
+    if (per.size) lines.push(`- Done in the last 7 days: ${[...per].map(([uid, n]) => `${names.get(uid) ?? "someone"} ${n}`).join(", ")}`);
+  }
+
   // Everything else in their plugins: listed by name here, the detail sent when the AI asks to look.
   if (shares(prefs, "plugins")) {
     const locked = lockedKeys(f);
@@ -209,7 +244,7 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     more.gallery = `Plugin Gallery (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
     lines.push(`Themes: ${app.themes.map((t) => `${t.id} (${one(t.name, 24)})`).join(", ")}`);
   }
-  return { text: lines.join("\n").slice(0, 20000), refs, more };
+  return { text: lines.join("\n").slice(0, 10000), refs, more };
 }
 
 /** Plugin data as compact JSON, cut to `max` characters. */

@@ -18,7 +18,7 @@ export const assistantAsk: AssistantAsk = async (messages, json) => {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-4.1", temperature: 0.4, max_tokens: 1500, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
+    body: JSON.stringify({ model: "gpt-4.1", temperature: 0.4, max_tokens: 1000, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) {
@@ -67,14 +67,22 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise AI today. It's ready again tomorrow.`, code: "assistant_limit" });
     limiter.fail(who);
 
-    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 22000) : "";
+    // Kept small: the backup AI allows about 8,000 words a minute, and every message carries the picture.
+    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 10000) : "";
     // Each plugin's detail, sent only when the AI asks to look at it (keeps every message small and fast).
     const more: Record<string, string> = {};
     if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k)) more[k] = v.slice(0, 30000);
     const system = `${ASSISTANT_SYSTEM}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
+    // No JSON mode: some AIs fail outright when their JSON doesn't parse; readAnswer finds the JSON in the text.
+    // If a call fails, it's tried once more with less: the start of the picture and only the last few messages.
+    const recent = turns.slice(-8);
     const call = async (extra: string) => {
-      const messages = [{ role: "system" as const, content: system + extra }, ...turns];
-      try { return await ask(messages, true); } catch (e: any) { if (e?.message === "no-json") return ask(messages, false); throw e; }
+      try { return await ask([{ role: "system" as const, content: system + extra }, ...recent], false); }
+      catch (e: any) {
+        if (e?.message === "busy") throw e;
+        const small = `${ASSISTANT_SYSTEM}\n\nAbout them (shortened):\n${about.slice(0, 4000)}${extra.slice(0, 3000)}`;
+        return ask([{ role: "system" as const, content: small }, ...recent.slice(-3)], false);
+      }
     };
     try {
       let extra = "";
@@ -85,14 +93,14 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
         const parts: string[] = [];
         const want = answer.look.filter((k) => !looked.includes(k));
-        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k]}` : `There is no "${k}" data.`); }
+        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(7000 / want.length))}` : `There is no "${k}" data.`); }
         if (answer.search && !searched) {
           searched = answer.search;
           const found = await search(answer.search);
-          parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 6000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
+          parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
         }
         if (!parts.length) break;
-        extra += `\n\n${parts.join("\n\n")}`.slice(0, 30000);
+        extra += `\n\n${parts.join("\n\n")}`.slice(0, 9000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
       if (!answer.reply && !answer.actions.length) return res.status(503).json({ message: "No answer came back. Try again." });

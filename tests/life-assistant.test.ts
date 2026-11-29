@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { applyAll, cleanActions, picture, readAnswer, emptyAssistant, type World, type ATask } from "../shared/lifeAssistant";
 import { cleanFamily, emptyFamily } from "../shared/familyHub";
-import { emptyFit } from "../shared/fit";
+import { emptyFit, PROGRAMS } from "../shared/fit";
 
 const now = new Date(2026, 10, 28, 9, 30);
 let n = 0; const id = () => `x${++n}`;
@@ -207,4 +207,33 @@ test("the server sends a plugin's detail only when the AI asks to look", async (
   assert.match(prompts[1], /Their money:\nLEFT=412/);
   assert.equal(out.reply, "You have $412 left for fun.");
   assert.deepEqual(out.looked, ["money"]);
+});
+
+test("accountability: who did what today, and today's program workout", () => {
+  const w = world();
+  w.acct = { me: 1, spaces: [{ id: "s", name: "Us", members: [{ userId: 1, name: "Jay" }, { userId: 2, name: "Tia" }] }],
+    tasks: [{ id: "a1", spaceId: "s", title: "Read Bible", notes: "", kind: "check", assignee: 2, createdBy: 1, repeat: { every: "daily", days: [] }, due: "21:00", nag: 0, proof: "none", review: false, worksheet: null, quiz: null, archived: false, createdAt: "2026-11-01T00:00:00Z" } as any],
+    checkins: [{ id: "c", taskId: "a1", spaceId: "s", day: "2026-11-28", by: 2, at: "2026-11-28T15:00:00Z", status: "done", note: "", proof: [], answers: {} } as any] };
+  w.fit!.program = { id: PROGRAMS[0].id, started: "2026-11-01", done: [] };
+  const p = picture(w, { name: "Jay", now }, emptyAssistant());
+  assert.match(p.text, /Accountability \(Us with Tia\)/);
+  assert.match(p.text, /- Tia: Read Bible: done, waiting for approval/);
+  assert.match(p.text, /Training program: .*Next up/);
+  assert.match(p.text, /Workouts today: none yet/);
+});
+
+test("a failed AI call is tried once more, smaller", async () => {
+  const { registerAssistantRoutes } = await import("../server/lifeAssistant");
+  const routes: Record<string, any> = {};
+  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; } };
+  const sizes: number[] = [];
+  registerAssistantRoutes(app, (_q: any, _r: any, n: any) => n(), {
+    getSetting: async () => "", upsertSetting: async () => {}, configured: () => true,
+    ask: async (m) => { sizes.push(m[0].content.length); if (sizes.length === 1) throw new Error("failed"); return '{"reply":"ok"}'; },
+  });
+  let out: any = null;
+  const res: any = { status() { return res; }, json(b: any) { out = b; return res; }, set() { return res; } };
+  await routes["/api/assistant"]({ user: { id: 3 }, body: { about: "x".repeat(9000), messages: [{ role: "user", content: "hi" }] } }, res);
+  assert.equal(out.reply, "ok");
+  assert.ok(sizes[1] < sizes[0]);
 });

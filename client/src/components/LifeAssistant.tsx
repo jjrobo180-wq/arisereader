@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
-import { AREAS, applyAll, emptyAssistant, isAppAction, picture, shares, type Action, type AppAction, type AppInfo, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, applyAll, emptyAssistant, isAppAction, picture, shares, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
@@ -77,7 +77,15 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     setTurns(next); setDraft(""); setError(""); setBusy(true);
     const now = new Date();
     const appNow = latest.current.app;
-    const pic = picture(worldNow(), { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
+    // Accountability lives on the server (shared with the people they invited): fetched fresh for each message.
+    let acct: AcctData | null = null;
+    if (token) {
+      try {
+        const r = await fetch(`${API_BASE}/api/accountability?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) });
+        if (r.ok) { const b = await r.json(); if (Array.isArray(b?.spaces) && b.spaces.length) acct = { me: b.me, tasks: b.tasks || [], checkins: b.checkins || [], spaces: b.spaces }; }
+      } catch { /* not reachable: answered without it */ }
+    }
+    const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
     try {
       const res = await fetch(`${API_BASE}/api/assistant`, {
         method: "POST",
