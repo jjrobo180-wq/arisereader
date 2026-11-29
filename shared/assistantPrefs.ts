@@ -21,6 +21,8 @@ export type AssistantPrefs = {
   memory: { id: string; text: string; at: string }[];
   /** Areas it may look at; a missing key means yes. */
   share: Partial<Record<Area, boolean>>;
+  /** Answer on the iPhone itself when it can (Apple's on-device model). Missing means yes. */
+  local?: boolean;
 };
 export const MEMORY_MAX = 60;
 export const emptyAssistant = (): AssistantPrefs => ({ memory: [], share: {} });
@@ -32,7 +34,7 @@ export function cleanAssistant(raw: any): AssistantPrefs | undefined {
     .map((m: any) => ({ id: String(m.id || "").slice(0, 60) || `m${Math.random().toString(36).slice(2, 9)}`, text: m.text.trim().slice(0, 300), at: typeof m.at === "string" ? m.at.slice(0, 30) : "" }));
   const share: Partial<Record<Area, boolean>> = {};
   for (const a of AREAS) if (raw.share && typeof raw.share[a.id] === "boolean") share[a.id] = raw.share[a.id];
-  return { memory, share };
+  return { memory, share, ...(typeof raw.local === "boolean" ? { local: raw.local } : {}) };
 }
 export const shares = (p: AssistantPrefs | undefined, a: Area) => p?.share?.[a] !== false;
 

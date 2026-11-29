@@ -237,3 +237,30 @@ test("a failed AI call is tried once more, smaller", async () => {
   assert.equal(out.reply, "ok");
   assert.ok(sizes[1] < sizes[0]);
 });
+
+test("on the iPhone: quick things stay on the phone, the rest goes to the cloud", async () => {
+  const { wantsCloud, localPicture, localPrompt, localAnswerOk, LOCAL_SYSTEM } = await import("../shared/lifeAssistant");
+  for (const q of ["What's due today?", "I had 2 eggs for breakfast", "Remind me to call mom Friday at 5", "How many calories do I have left?", "Add milk to groceries"]) assert.equal(wantsCloud(q), false, q);
+  for (const q of ["What's the weather tomorrow?", "How much money do I have left for fun?", "Did my wife do her accountability?", "Switch to night mode", "Plan my week", "Write an email to my boss", "x".repeat(300)]) assert.equal(wantsCloud(q), true, q);
+  const w = world();
+  w.fit!.foods.push({ id: "f1", date: "2026-11-28", meal: "breakfast", name: "Oatmeal", kcal: 300, p: 10, c: 50, f: 5, servings: 1 });
+  const p = picture(w, { name: "Jay", now }, { memory: [{ id: "m", text: "Vegetarian", at: "" }], share: {} });
+  const food = localPicture(p.text, "how many calories left");
+  assert.match(food, /Name: Jay/); assert.match(food, /Vegetarian/); assert.match(food, /Food today/);
+  assert.doesNotMatch(food, /To-dos/);
+  assert.match(localPicture(p.text, "hello"), /To-dos/);
+  assert.ok(localPicture(p.text + "\n\n" + "To-dos (x):\n" + "- a\n".repeat(3000), "todo").length <= 4200);
+  const prompt = localPrompt(p.text, [{ role: "user", content: "log a banana" }]);
+  assert.match(prompt, /They say: log a banana/);
+  assert.ok(LOCAL_SYSTEM.length + prompt.length < 9000, "fits Apple's on-device model");
+  const ans = (reply: string, actions: any[] = []) => ({ reply, actions, search: "", look: [] });
+  assert.equal(localAnswerOk(ans("You have 2 to-dos due today."), "what's due today"), true);
+  assert.equal(localAnswerOk(ans("Sure!"), "I ate a banana"), false); // should have logged it
+  assert.equal(localAnswerOk(ans('{"reply":"x"}'), "hi"), false);
+  assert.equal(localAnswerOk({ ...ans("x"), search: "weather" }, "hi"), false);
+});
+
+test("the on-device setting is kept with what it remembers", () => {
+  assert.equal(cleanFamily({ ...emptyFamily(), assistant: { memory: [], share: {}, local: false } }).assistant?.local, false);
+  assert.equal(cleanFamily({ ...emptyFamily(), assistant: { memory: [], share: {} } }).assistant?.local, undefined);
+});

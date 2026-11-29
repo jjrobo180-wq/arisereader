@@ -620,3 +620,79 @@ export function readAnswer(raw: string): { reply: string; actions: Action[]; sea
   const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k)).slice(0, 8);
   return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look };
 }
+
+// ---- On the iPhone itself (native/arise-local-ai: Apple's on-device model) ----
+// Apple's on-device model is small (about 4,000 tokens for everything: instructions, the picture, the answer),
+// so it gets a short version of the rules and only the parts of the picture the question is about. Questions
+// that need the web, plugin detail, money or the app's settings go to the cloud AI.
+
+/** Questions the on-device model shouldn't take: current facts, long writing or planning, money, plugin detail,
+ *  accountability, the app's own settings, or anything long. */
+export function wantsCloud(q: string): boolean {
+  const t = q.toLowerCase();
+  if (t.length > 280) return true;
+  return /\b(weather|news|score|game|stock|price of|search|look up|google|latest|open now|hours)\b/.test(t)
+    || /\b(plan (my|a|the) (week|month|trip|day)|meal plan|recipe|write|essay|email|letter|story|poem|explain|why does|how does|compare|summari[sz]e|advice|research)\b/.test(t)
+    || /\b(money|budget|spend|spent|bill|bills|paycheck|income|save|saving|debt|expense)\b/.test(t)
+    || /\b(accountab|wife|husband|partner|buddy|spouse)\b/.test(t)
+    || /\b(plugin|gallery|theme|night mode|dark mode|day mode|light mode|open (my|the)|settings)\b/.test(t)
+    || /\b(program|training plan|workout plan|routine|stats|trend|progress|insight)\b/.test(t)
+    || /\b(recipes?|trips?|journal|contacts?|countdown|tracker)\b/.test(t);
+}
+
+/** Sounds like they want something changed ("log", "add", "remind me", "I ate") rather than only asked. */
+export const wantsChange = (q: string) => /\b(log|add|remind|put|schedule|book|mark|check off|tick|done|finished|complete|ate|had|drank|drink|eat|weigh|weighed|ran|walked|lifted|worked out|remember|note|move|reschedule|cancel|set)\b/i.test(q);
+
+const LOCAL_TOPICS: [RegExp, RegExp][] = [
+  [/\b(task|to-?do|todo|due|remind|overdue|list|plate|today|tomorrow|finish|check off)/i, /^To-dos|^- \[d/],
+  [/\b(eat|ate|food|meal|breakfast|lunch|dinner|snack|calorie|kcal|protein|carb|fat|water|drink|drank)/i, /^Food today|^Water today|^Foods they often/],
+  [/\b(calendar|event|meeting|appointment|schedule|week|weekend|tomorrow|tonight)/i, /^Calendar/],
+  [/\b(workout|gym|run|ran|walk|lift|exercise|weight|weigh|sleep|slept)/i, /^Fitness|^Weigh-ins|^Recent workouts|^Workouts today|^Last sleep/],
+  [/\b(habit|goal|streak)/i, /^Goals|^Habits/],
+  [/\b(grocer|shopping|store|buy)/i, /^Grocery list/],
+  [/\b(note|notes)/i, /^Recent notes/],
+  [/\b(pill|medicine|vitamin|mood|feel)/i, /^Medicines|^Recent moods/],
+];
+
+/** The part of the picture the on-device model gets: who they are, what they asked it to remember, and the
+ *  sections the question is about (to-dos, food and calendar when it's unclear), cut to `max` characters. */
+export function localPicture(text: string, question: string, max = 4200): string {
+  const blocks = text.split("\n\n");
+  const head = blocks[0];
+  const rest = blocks.slice(1).filter((b) => !/^(Plugin data|Their plan:|Apps in their menu|Plugin Gallery|Themes:|Money|Accountability|Their why|Vision board|Mindset goals)/.test(b.trim()));
+  const wanted = LOCAL_TOPICS.filter(([q]) => q.test(question)).map(([, b]) => b);
+  const pick = (re: RegExp) => rest.filter((b) => re.test(b.trim()) || b.split("\n").some((l) => re.test(l.trim())));
+  const memory = rest.filter((b) => b.trim().startsWith("Remembered"));
+  const chosen = new Set<string>(memory);
+  for (const re of wanted.length ? wanted : [/^To-dos/, /^Food today/, /^Calendar/]) for (const b of pick(re)) chosen.add(b);
+  let out = head;
+  for (const b of chosen) { if (out.length + b.length + 2 > max) { out += `\n\n${b.slice(0, Math.max(0, max - out.length - 2))}`; break; } out += `\n\n${b}`; }
+  return out.slice(0, max);
+}
+
+export const LOCAL_SYSTEM = `You are Arise AI, a friendly assistant running privately on the person's iPhone. Use ONLY the info about them
+below; never make up their items or numbers. Keep replies short (1-3 sentences). When they ask you to change something or tell
+you they did something ("I ate 2 eggs", "remind me to call mom at 5"), add actions and say what you did.
+Refer to existing items by their [ref] (like t1). Dates YYYY-MM-DD, times 24h HH:MM, from "Now". Estimate food calories if not given.
+Reply with ONLY this JSON: {"reply":"...","actions":[...]}
+Actions: {"type":"add_task","title":"","due":"","time":""} {"type":"complete_task","ref":"t1"} {"type":"update_task","ref":"t1","due":"","time":""}
+{"type":"add_event","title":"","date":"","time":""} {"type":"add_groceries","items":[""]} {"type":"check_grocery","ref":"g1"}
+{"type":"log_food","meal":"breakfast|lunch|dinner|snack","items":[{"name":"","kcal":0,"p":0,"c":0,"f":0}]} {"type":"log_water","ml":250}
+{"type":"log_workout","name":"","minutes":0} {"type":"log_weight","value":0} {"type":"habit_done","ref":"h1"}
+{"type":"add_note","title":"","body":""} {"type":"remember","text":""}`;
+
+/** What the on-device model is asked: their info, the last couple of turns, and the question. */
+export function localPrompt(pictureText: string, turns: { role: "user" | "assistant"; content: string }[]): string {
+  const q = turns.at(-1)?.content ?? "";
+  const before = turns.slice(-3, -1).map((t) => `${t.role === "user" ? "They said" : "You said"}: ${t.content.slice(0, 300)}`).join("\n");
+  return `About them:\n${localPicture(pictureText, q)}\n\n${before ? `Earlier:\n${before}\n\n` : ""}They say: ${q.slice(0, 600)}`;
+}
+
+/** Is the on-device answer good enough to show, or should the cloud AI answer instead? */
+export function localAnswerOk(a: { reply: string; actions: Action[]; search: string; look: string[] }, question: string): boolean {
+  if (a.search || a.look.length) return false;
+  if (!a.reply.trim() && !a.actions.length) return false;
+  if (wantsChange(question) && !a.actions.length) return false; // it should have done something and didn't
+  if (/^\s*[{[]/.test(a.reply) || /"actions"\s*:/.test(a.reply)) return false; // it wrote JSON into the reply
+  return true;
+}

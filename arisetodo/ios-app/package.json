@@ -25,7 +25,8 @@
     "arise-widgets": "file:../../native/arise-widgets",
     "arise-native": "file:../../native/arise-native",
     "arise-watch": "file:../../native/arise-watch",
-    "arise-store": "file:../../native/arise-store"
+    "arise-store": "file:../../native/arise-store",
+    "arise-local-ai": "file:../../native/arise-local-ai"
   },
   "devDependencies": {
     "@capacitor/cli": "8.0.0"
