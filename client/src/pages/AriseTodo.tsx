@@ -187,7 +187,9 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { lifeAlerts } from "@shared/lifeAlerts";
 import { buildLifeBrief } from "@shared/dailyBrief";
 import { HubChat } from "@/components/HubChat";
-import { LifeAssistant } from "@/components/LifeAssistant";
+import { LifeAssistant, type AssistantApp } from "@/components/LifeAssistant";
+import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
+import { setTheme } from "@shared/hubLayout";
 import { HOME_SIZES, MENU_CLOSES, MENU_SIDES, moveSection, pinId, resizeSection, showSection, sizeOf } from "@shared/hubLayout";
 import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout";
 import HubSwitch from "@/components/HubSwitch";
@@ -1588,6 +1590,31 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       items: [...eventsOn(family, date).map((e) => ({ id: e.id, time: e.time, title: e.title })), ...data.tasks.filter((t) => !t.done && t.due === date).map((t) => ({ id: t.id, time: t.time, title: t.title }))] };
   });
   const osTasks = data.tasks.map((task) => { const list = data.lists.find((row) => row.id === task.listId); return { id: task.id, title: task.title, done: task.done, due: task.due, late: !task.done && !!task.due && task.due < currentDay, dueLabel: task.due ? prettyDate(task.due) : "", listName: list?.name ?? "", color: list?.color ?? "", assignee: task.assignee ?? "", notes: task.notes ?? "" }; });
+  /** Arise AI's view of the app (components/LifeAssistant.tsx): the menu, the whole Plugin Gallery, the theme, and
+   *  how to change them, the same way the gallery and Customize do. */
+  const assistantApp = (): AssistantApp => {
+    const gallery = pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin }).filter(isAddable);
+    return {
+      info: {
+        apps: phoneItems.map((it) => ({ id: it.id, label: it.label })),
+        gallery: gallery.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, category: p.category, installed: lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) })),
+        themes: HUB_THEMES.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })),
+        theme: layout.theme || "classic", night,
+        plan: todoPlan?.unlimited ? "Arise To Do Unlimited" : `Free (${FREE_APPS} plugins)`,
+      },
+      setPlugin: (id, on) => {
+        const p = gallery.find((x) => x.id === id);
+        if (!p) return { ok: false, label: "That plugin isn't in the gallery" };
+        if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
+        if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Arise To Do Unlimited adds every plugin.` }; }
+        togglePlugin(p, on);
+        return { ok: true, label: on ? `Added ${p.name} from the Plugin Gallery` : `Removed ${p.name} (its data is kept)` };
+      },
+      setTheme: (id) => setLayout(setTheme(layout, id as HubThemeId)),
+      setNight: (on) => { if (on !== night) toggleNight(); },
+      open: (id) => { const it = phoneItems.find((x) => x.id === id); if (!it) return false; it.onClick(); return true; },
+    };
+  };
   // The bell: in the header, or in the themed top bar beside the Work/Life switch.
   const lifeBell = <NotificationBell
             extraItems={lifeAlerts(family, calendarTasks, currentDay, Date.now(), pillsDue)}
@@ -1728,7 +1755,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         what one person tells the AI to remember stays out of it: the plain assistant there. */}
     {family.widgets.chat && (familySpace
       ? <HubChat hub="life" token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} />
-      : <LifeAssistant token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} />)}
+      : <LifeAssistant token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} />)}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {/* One floating button that adds anything, mirroring WorkHub. It sits clear of the phone menu

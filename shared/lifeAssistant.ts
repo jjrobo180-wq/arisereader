@@ -5,9 +5,11 @@
 //
 // Nothing is made up about the person: only what's in this picture. Items get short refs (t3, e2, g1) so the AI
 // never sees or invents real ids. Which areas are shared is the person's choice (AssistantPrefs.share).
-import type { Family, Goal, Habit, GroceryItem, Note, FamilyEvent } from "./familyHub";
-import type { FitData, Meal as FitMeal } from "./fit";
+import { cleanFamily, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
+import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
+import { addNight } from "./fitSleep";
+import { billStatus, monthPicture, safeToSpend, type PlanBill } from "./moneyPlan";
 
 import { shares, MEMORY_MAX, type Area, type AssistantPrefs } from "./assistantPrefs";
 export * from "./assistantPrefs";
@@ -18,8 +20,31 @@ export type AList = { id: string; name: string };
 export type World = { tasks: ATask[]; lists: AList[]; family: Family; fit: FitData | null };
 export type Who = { name: string; now: Date; timeZone?: string };
 
-export type Ref = { kind: "task" | "event" | "goal" | "habit" | "grocery" | "note" | "memory" | "food"; id: string };
-export type Picture = { text: string; refs: Record<string, Ref> };
+export type Ref = { kind: "task" | "event" | "goal" | "habit" | "grocery" | "note" | "memory" | "food" | "item"; id: string; /** For "item": the list it's in ("recipes", "fit.runs"). */ key?: string };
+/** `text` goes with every message; `more` holds the detail of each plugin, sent when the AI asks to look at it. */
+export type Picture = { text: string; refs: Record<string, Ref>; more: Record<string, string> };
+
+/** The app around the assistant, so it can talk about and change the app itself. */
+export type AppInfo = {
+  /** Apps in their menu right now. */
+  apps: { id: string; label: string }[];
+  /** The whole Plugin Gallery. */
+  gallery: { id: string; name: string; tagline: string; category: string; installed: boolean }[];
+  themes: { id: string; name: string; tagline: string }[];
+  theme: string;
+  night: boolean;
+  plan: string;
+};
+
+/** Family lists and settings the assistant never reads or writes: the passcode, layout, sync bookkeeping, its own memory. */
+const NOT_DATA = new Set(["members", "sections", "sectionOrder", "layers", "widgets", "widgetBoard", "layout", "recaps", "movedToFamily", "familyMoveV", "assistant", "lock",
+  "notify", "daily", "news", "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "chorePointsCount", "menuOrder", "bundleSet",
+  "superPages", "hubOpen", "earshot", "drive", "sheets", "linkPage", "browserMarks", "clocks", "weather", "calendars", "lifePlan",
+  // Shown in their own parts of the picture.
+  "events", "goals", "habits", "groceries", "notes", "bills", "pills", "moods", "rise", "mindset", "money", "budget", "expenses", "income", "lifeScore"]);
+const FIT_KEYS = ["sleep", "runs", "routines", "savedMeals", "fasting", "meds", "cycle", "maxes", "timers", "grocery", "profile", "favFoods", "foodNotes", "prep", "vacation"] as const;
+const KIND_KEY: Partial<Record<Ref["kind"], string>> = { event: "events", goal: "goals", habit: "habits", grocery: "groceries", note: "notes" };
+const lockedKeys = (f: Family) => new Set((f.lock?.apps ?? []).map(String));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -28,8 +53,9 @@ const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 const one = (s: string, max = 80) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
 /** The picture of the person sent with each message: short, plain text, only the areas they share. */
-export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined): Picture {
+export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, app?: AppInfo): Picture {
   const refs: Record<string, Ref> = {};
+  const more: Record<string, string> = {};
   const ref = (p: string, r: Ref, n: number) => { const k = `${p}${n}`; refs[k] = r; return k; };
   const today = dayKey(who.now);
   const lines: string[] = [];
@@ -79,7 +105,9 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined): 
     const p = fit.profile;
     const foods = fit.foods.filter((x) => x.date === today);
     const sum = foods.reduce((a, x) => ({ kcal: a.kcal + x.kcal * x.servings, p: a.p + x.p * x.servings, c: a.c + x.c * x.servings, f: a.f + x.f * x.servings }), { kcal: 0, p: 0, c: 0, f: 0 });
-    lines.push("", `Food today: ${Math.round(sum.kcal)} kcal, protein ${Math.round(sum.p)}g, carbs ${Math.round(sum.c)}g, fat ${Math.round(sum.f)}g${p.kcalGoal ? ` (goal ${p.kcalGoal} kcal)` : ""}`);
+    // The same daily goal the Health & Fitness app shows (its own number, or worked out from their profile).
+    const g = fitGoals(p, fit.weights.at(-1)?.kg, who.now);
+    lines.push("", `Food today: ${Math.round(sum.kcal)} of ${g.kcal} kcal, so ${g.kcal - Math.round(sum.kcal)} kcal left · protein ${Math.round(sum.p)}/${g.p}g, carbs ${Math.round(sum.c)}/${g.c}g, fat ${Math.round(sum.f)}/${g.f}g${p.kcalGoal ? "" : " (goal from their Health & Fitness profile)"}`);
     foods.slice(0, 30).forEach((x, i) => lines.push(`- [${ref("food", { kind: "food", id: x.id }, i + 1)}] ${x.meal}: ${one(x.name, 60)} ${Math.round(x.kcal * x.servings)} kcal`));
     lines.push(`Water today: ${fit.water[today] ?? 0} ml of ${p.waterGoalMl} ml`);
     const recent = fit.recentFoods.slice(0, 8).map((r) => one(r.name, 30));
@@ -105,9 +133,30 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined): 
     if (moods.length) lines.push(`Recent moods (1 low to 5 great): ${moods.join(", ")}`);
   }
   if (shares(prefs, "money")) {
-    const day = who.now.getDate();
-    const bills = (f.bills || []).filter((b) => !b.paid.includes(today.slice(0, 7))).sort((a, b) => ((a.dueDay - day + 31) % 31) - ((b.dueDay - day + 31) % 31)).slice(0, 8);
-    if (bills.length) lines.push("", `Bills not paid this month: ${bills.map((b) => `${one(b.name, 30)} $${b.amount} on the ${b.dueDay}${b.autopay ? " (autopay)" : ""}`).join("; ")}`);
+    const month = today.slice(0, 7);
+    const bills = (f.bills || []) as PlanBill[];
+    const m = f.money;
+    if (m?.setUp || bills.length || (f.budget || []).some((c) => c.limit > 0) || (f.expenses || []).length) {
+      const pic = monthPicture(m, bills, f.expenses || [], f.budget || [], month, today);
+      const safe = m.style === "paycheck" ? safeToSpend(m, bills, f.expenses || [], month, today) : null;
+      lines.push("", `Money this month (${month}, from the Budget plugin):`);
+      lines.push(`- Left this month after bills and spending: $${pic.leftover}${safe ? ` · safe to spend until ${safe.until}: $${safe.amount}` : ""}`);
+      lines.push(`- Not given a job yet (income less bills, budgets, goals${m.cushion ? " and cushion" : ""}): $${pic.unplanned}`);
+      lines.push(`- Income expected $${pic.expected}, received $${pic.received}, on hand $${pic.onHand} · bills $${pic.billsOwed} ($${pic.billsLeft} still to pay${pic.late ? `, ${pic.late} late` : ""}) · spent $${pic.spent} of $${pic.budgeted} budgeted · savings goals $${pic.goals}/mo`);
+      const spentBy = new Map<string, number>();
+      for (const e of f.expenses || []) if (e.date.startsWith(month)) spentBy.set(e.categoryId, (spentBy.get(e.categoryId) ?? 0) + e.amount);
+      const cats = (f.budget || []).filter((c) => c.limit > 0 || spentBy.get(c.id));
+      if (cats.length) lines.push(`- Budgets: ${cats.map((c) => `${one(c.name, 24)} $${Math.round((spentBy.get(c.id) ?? 0) * 100) / 100}/$${c.limit}`).join("; ")}`);
+      const due = bills.map((x) => ({ x, st: billStatus(m, x, month, today) })).filter((y) => y.st.left > 0).sort((p, q) => (p.st.nextDue || "9").localeCompare(q.st.nextDue || "9")).slice(0, 10);
+      if (due.length) lines.push(`- Bills still to pay: ${due.map(({ x, st }) => `${one(x.name, 26)} $${st.left}${st.nextDue ? ` due ${st.nextDue}` : ""}${st.state === "late" ? " LATE" : ""}${x.autopay ? " (autopay)" : ""}`).join("; ")}`);
+      const goalsM = (m.goals || []).slice(0, 8);
+      if (goalsM.length) lines.push(`- Savings goals: ${goalsM.map((g: any) => `${one(String(g.name ?? g.title ?? "Goal"), 26)}${g.target ? ` $${g.saved ?? 0}/$${g.target}` : ""}${g.monthly ? `, $${g.monthly}/mo` : ""}`).join("; ")}`);
+      let mn = 0;
+      const rows = (key: string, list: any[]) => list.map((x) => { const r = ref("$", { kind: "item", id: x.id, key }, ++mn); const { id: _id, ...rest } = x; return `[${r}] ${blob(rest, 260)}`; }).join("\n");
+      more.money = [`Budget plan (data_set key "money"): ${blob(m, 5000)}`, `Budget categories (key "budget"):\n${rows("budget", f.budget || [])}`, `Bills (key "bills"):\n${rows("bills", bills)}`,
+        `Expenses, last 2 months (key "expenses"):\n${rows("expenses", (f.expenses || []).filter((e) => e.date >= addDays(today, -62)).slice(-80))}`].join("\n\n");
+      lines.push(`- Look at "money" for every bill, budget, expense and the income plan.`);
+    } else lines.push("", "Money: the Budget plugin isn't set up yet.");
   }
   if (shares(prefs, "mind")) {
     const why = f.rise?.why; const vision = f.rise?.vision?.map((v) => one(v.text, 40)) ?? [];
@@ -119,7 +168,55 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined): 
       if (mg.length) lines.push(`Mindset goals: ${mg.join(", ")}`);
     }
   }
-  return { text: lines.join("\n").slice(0, 14000), refs };
+  // Everything else in their plugins: listed by name here, the detail sent when the AI asks to look.
+  if (shares(prefs, "plugins")) {
+    const locked = lockedKeys(f);
+    let n = 0;
+    const index: string[] = [];
+    for (const key of Object.keys(f).sort()) {
+      if (NOT_DATA.has(key) || locked.has(key)) continue;
+      const v: any = (f as any)[key];
+      if (v == null || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || typeof v !== "object") continue;
+      if (Array.isArray(v)) {
+        const rows = v.slice(-40).map((item: any) => {
+          if (item && typeof item === "object" && typeof item.id === "string") { const k = ref("x", { kind: "item", id: item.id, key }, ++n); const { id: _id, ...rest } = item; return `[${k}] ${blob(rest, 300)}`; }
+          return blob(item, 300);
+        });
+        more[key] = `${key} (${v.length}${v.length > 40 ? ", newest 40" : ""}):\n${rows.join("\n")}`;
+        index.push(`${key} (${v.length})`);
+      } else { more[key] = `${key}: ${blob(v, 5000)}`; index.push(key); }
+    }
+    if (w.fit) for (const key of FIT_KEYS) {
+      const v: any = (w.fit as any)[key];
+      if (v == null || (Array.isArray(v) && !v.length)) continue;
+      const k = `fit.${key}`;
+      if (Array.isArray(v)) {
+        more[k] = `${k} (${v.length}):\n${v.slice(-40).map((item: any) => (item && typeof item === "object" && typeof item.id === "string" ? (() => { const r = ref("x", { kind: "item", id: item.id, key: k }, ++n); const { id: _id, ...rest } = item; return `[${r}] ${blob(rest, 300)}`; })() : blob(item, 300))).join("\n")}`;
+        index.push(`${k} (${v.length})`);
+      } else { more[k] = `${k}: ${blob(v, 5000)}`; index.push(k); }
+    }
+    if (shares(prefs, "tasks")) { const done = w.tasks.filter((t) => t.done && !t.archived).slice(-60); if (done.length) { more.done_tasks = `Checked off to-dos (newest 60):\n${done.map((t, i) => `[${ref("d", { kind: "task", id: t.id }, 100 + i)}] ${one(t.title)}${t.completedAt ? ` · ${t.completedAt.slice(0, 10)}` : ""}`).join("\n")}`; index.push("done_tasks"); } }
+    if (index.length) lines.push("", `Plugin data you can look at (ask with "look"): ${index.join(", ")}`);
+  }
+
+  if (app) {
+    lines.push("", `Their plan: ${app.plan}. Theme: ${app.themes.find((t) => t.id === app.theme)?.name ?? app.theme}. ${app.night ? "Night" : "Day"} mode.`);
+    lines.push(`Apps in their menu: ${app.apps.map((a) => `${one(a.label, 30)} [${a.id}]`).join(", ")}`);
+    lines.push(`Plugin Gallery: ${app.gallery.length} plugins (${app.gallery.filter((g) => g.installed).length} added). Look at "gallery" to see them all.`);
+    // Grouped by category, short, so the whole gallery fits in one look.
+    const cats = new Map<string, string[]>();
+    for (const g of app.gallery) { const l = cats.get(g.category) ?? []; l.push(`${g.id}=${one(g.name, 36)}${g.installed ? "*" : ""}`); cats.set(g.category, l); }
+    more.gallery = `Plugin Gallery (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
+    lines.push(`Themes: ${app.themes.map((t) => `${t.id} (${one(t.name, 24)})`).join(", ")}`);
+  }
+  return { text: lines.join("\n").slice(0, 20000), refs, more };
+}
+
+/** Plugin data as compact JSON, cut to `max` characters. */
+function blob(v: unknown, max: number): string {
+  let t = "";
+  try { t = JSON.stringify(v, (_k, x) => (typeof x === "string" && x.length > 240 ? `${x.slice(0, 240)}…` : x)); } catch { t = String(v); }
+  return t.length > max ? `${t.slice(0, max)}…` : t;
 }
 
 function streakOf(h: Habit, today: string): number {
@@ -150,7 +247,17 @@ export type Action =
   | { type: "log_workout"; name: string; minutes: number }
   | { type: "log_weight"; value: number }
   | { type: "remember"; text: string }
-  | { type: "forget"; ref: string };
+  | { type: "forget"; ref: string }
+  | { type: "log_sleep"; bed: string; wake: string; date?: string; quality?: number }
+  | { type: "data_add"; key: string; item: Record<string, unknown> }
+  | { type: "data_update"; ref: string; changes: Record<string, unknown> }
+  | { type: "data_remove"; ref: string }
+  | { type: "data_set"; key: string; changes: Record<string, unknown> }
+  // The app itself (made by the screen, not here: see AppAction).
+  | { type: "add_plugin"; id: string } | { type: "remove_plugin"; id: string }
+  | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string };
+export type AppAction = Extract<Action, { type: "add_plugin" | "remove_plugin" | "set_theme" | "set_night" | "open_app" }>;
+export const isAppAction = (a: Action): a is AppAction => ["add_plugin", "remove_plugin", "set_theme", "set_night", "open_app"].includes(a.type);
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -158,7 +265,7 @@ const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+
 const num = (v: unknown, lo: number, hi: number) => { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const date = (v: unknown) => { const s = str(v, 10); return DATE.test(s) && !Number.isNaN(Date.parse(`${s}T12:00:00`)) ? s : undefined; };
 const time = (v: unknown) => { const s = str(v, 5); return TIME.test(s) ? s : undefined; };
-const refOf = (v: unknown) => { const s = str(v, 12); return /^[a-z]{1,4}\d{1,3}$/.test(s) ? s : ""; };
+const refOf = (v: unknown) => { const s = str(v, 12); return /^([a-z]{1,4}|\$)\d{1,4}$/.test(s) ? s : ""; };
 const MEALS: FitMeal[] = ["breakfast", "lunch", "dinner", "snack"];
 
 /** Keeps only well-formed changes, at most 12 a message. Anything odd is dropped, never guessed at. */
@@ -187,6 +294,13 @@ export function cleanActions(raw: unknown): Action[] {
       case "log_workout": { const minutes = num(x.minutes, 1, 600); const name = str(x.name, 60) || "Workout"; if (minutes) out.push({ type: "log_workout", name, minutes: Math.round(minutes) }); break; }
       case "log_weight": { const value = num(x.value, 20, 900); if (value) out.push({ type: "log_weight", value }); break; }
       case "remember": { const text = str(x.text, 300); if (text) out.push({ type: "remember", text }); break; }
+      case "log_sleep": { const bed = time(x.bed), wake = time(x.wake); if (bed && wake) out.push({ type: "log_sleep", bed, wake, date: date(x.date), quality: num(x.quality, 1, 5) ?? undefined }); break; }
+      case "data_add": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.item && typeof x.item === "object" && !Array.isArray(x.item)) out.push({ type: "data_add", key, item: x.item }); break; }
+      case "data_update": { const ref = refOf(x.ref); if (ref && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_update", ref, changes: x.changes }); break; }
+      case "data_remove": { const ref = refOf(x.ref); if (ref) out.push({ type: "data_remove", ref }); break; }
+      case "data_set": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_set", key, changes: x.changes }); break; }
+      case "add_plugin": case "remove_plugin": case "set_theme": case "open_app": { const id = str(x.id, 80); if (/^[\w:.-]+$/.test(id)) out.push({ type: x.type, id } as Action); break; }
+      case "set_night": out.push({ type: "set_night", on: x.on !== false }); break;
     }
   }
   return out;
@@ -334,14 +448,68 @@ export function apply(a: Action, w: World, prefs: AssistantPrefs, refs: Record<s
       const mid = target(a.ref, "memory"); const m = mid ? prefs.memory.find((y) => y.id === mid) : null; if (!m) return null;
       return { label: `Forgot: ${m.text}`, world: w, prefs: { ...prefs, memory: prefs.memory.filter((y) => y.id !== m.id) }, undo: (x, p) => ({ world: x, prefs: { ...p, memory: [...p.memory, m] } }) };
     }
+    case "log_sleep": {
+      if (!w.fit || !can("fitness")) return null;
+      const wakeDay = a.date ?? today;
+      const wakeAt = new Date(`${wakeDay}T${a.wake}:00`);
+      const bedAt = new Date(`${wakeDay}T${a.bed}:00`);
+      if (bedAt >= wakeAt) bedAt.setDate(bedAt.getDate() - 1);
+      const before = w.fit.sleep;
+      const sleep = addNight(before, bedAt.getTime(), wakeAt.getTime(), a.quality);
+      const hours = Math.round((wakeAt.getTime() - bedAt.getTime()) / 36e5 * 10) / 10;
+      return { label: `Logged sleep: ${niceTime(a.bed)} to ${niceTime(a.wake)} (${hours} h)`, world: { ...w, fit: { ...w.fit, sleep } }, prefs, undo: (x, p) => ({ world: { ...x, fit: x.fit ? { ...x.fit, sleep: before } : x.fit }, prefs: p }) };
+    }
+    case "data_add": case "data_update": case "data_remove": case "data_set": {
+      if (!can("plugins") && !can("money") && !(a.type !== "data_add" && a.type !== "data_set" && refs[a.ref] && refs[a.ref].kind !== "item")) return null;
+      let key = "", itemId = "";
+      if (a.type === "data_add" || a.type === "data_set") key = a.key;
+      else { const r = refs[a.ref]; if (!r) return null; key = r.kind === "item" ? r.key ?? "" : KIND_KEY[r.kind] ?? ""; itemId = r.id; }
+      if (!key) return null;
+      const inFit = key.startsWith("fit.");
+      const name = inFit ? key.slice(4) : key;
+      if (inFit ? !w.fit || !(FIT_KEYS as readonly string[]).includes(name) : NEVER_WRITE.has(name) || !(name in w.family) || lockedKeys(w.family).has(name)) return null;
+      if (!inFit && MONEY_KEYS.has(name) && !can("money")) return null;
+      const src: any = inFit ? w.fit : w.family;
+      const was = src[name];
+      let next: any;
+      let what = "";
+      if (a.type === "data_set") {
+        if (Array.isArray(was) || (was != null && typeof was !== "object")) return null;
+        next = { ...(was ?? {}), ...a.changes }; what = `Updated ${label(name)}`;
+      } else {
+        if (!Array.isArray(was ?? [])) return null;
+        const list: any[] = Array.isArray(was) ? was : [];
+        if (a.type === "data_add") { const nid = id(); next = [...list, { ...a.item, id: nid }]; itemId = nid; what = `Added to ${label(name)}: ${titleOf(a.item)}`; }
+        else {
+          const at = list.findIndex((x) => x?.id === itemId); if (at < 0) return null;
+          if (a.type === "data_remove") { next = list.filter((_, i) => i !== at); what = `Removed from ${label(name)}: ${titleOf(list[at])}`; }
+          else { const { id: _drop, ...changes } = a.changes as any; next = list.map((x, i) => (i === at ? { ...x, ...changes } : x)); what = `Updated ${titleOf(next[at])} in ${label(name)}`; }
+        }
+      }
+      // Kept to the plugin's own shape: whatever its cleaner wouldn't keep, isn't made.
+      const cleaned: any = inFit ? cleanFit({ ...w.fit, [name]: next }) : cleanFamily({ ...w.family, [name]: next });
+      const kept = cleaned[name];
+      if (a.type === "data_add" && !(Array.isArray(kept) && kept.some((x: any) => x?.id === itemId))) return null;
+      if (JSON.stringify(kept) === JSON.stringify(was)) return null;
+      const put = (x: World, v: any): World => (inFit ? { ...x, fit: x.fit ? { ...x.fit, [name]: v } : x.fit } : { ...x, family: { ...x.family, [name]: v } });
+      return { label: what, world: put(w, kept), prefs, undo: (x, p) => ({ world: put(x, was), prefs: p }) };
+    }
   }
   return null;
 }
+
+/** Settings and bookkeeping no AI change ever touches (the passcode, layout, sync, what's installed: plugins go through add_plugin). */
+const NEVER_WRITE = new Set(["members", "sections", "sectionOrder", "layers", "widgets", "widgetBoard", "layout", "recaps", "movedToFamily", "familyMoveV", "assistant", "lock",
+  "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "menuOrder", "bundleSet", "superPages", "hubOpen", "drive", "sheets", "earshot"]);
+const MONEY_KEYS = new Set(["money", "budget", "expenses", "bills", "income", "jars", "subscriptions", "ious", "giftCards", "allowance"]);
+const label = (key: string) => key.replace(/([A-Z])/g, " $1").toLowerCase();
+const titleOf = (x: any) => one(String(x?.title ?? x?.name ?? x?.text ?? x?.label ?? x?.note ?? x?.date ?? "item"), 60);
 
 /** Makes every change in order; each one sees the ones before it. */
 export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, refs: Record<string, Ref>, now: Date, id: Ids): { world: World; prefs: AssistantPrefs; done: Done[] } {
   const done: Done[] = [];
   for (const a of actions) {
+    if (isAppAction(a)) continue;
     const d = apply(a, w, prefs, refs, now, id);
     if (!d) continue;
     done.push(d); w = d.world; prefs = d.prefs;
@@ -350,48 +518,70 @@ export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, ref
 }
 
 // ---- What the AI is told ----
-export const ASSISTANT_SYSTEM = `You are Arise AI, the personal assistant inside Arise To Do (LifeHub). You know this person: their name, what
-they asked you to remember, and their to-dos, calendar, goals, habits, groceries, food diary, workouts, weight and more, given
-below under "About them". You also know the world and can help with anything: plans, ideas, recipes, writing, questions.
+export const ASSISTANT_SYSTEM = `You are Arise AI, the personal assistant built into Arise To Do. You know this person and their whole app: their
+name, what they asked you to remember, to-dos, calendar, goals, habits, groceries, notes, food diary, water, workouts, weight,
+sleep, money, and the data in every plugin they use (under "About them"). You can also change anything in their app. And you
+know the world: plans, ideas, recipes, writing, explanations, anything.
 
-Be warm, direct and brief, like a smart friend who keeps their life organized. Use their name now and then. Talk about their
-real things ("You still have 3 to-dos due today: …"). Never invent to-dos, foods, numbers or facts about them that aren't below.
+Be warm, direct and brief, like a smart friend who runs their life with them. Use their name now and then. Talk about their
+real things with real numbers ("You have 1,330 calories left today", "$412 left this month after bills"). Never invent facts
+about them; if something isn't below, LOOK for it (see "look") before saying you don't have it.
 
-You can CHANGE their things. When they ask (or clearly mean it: "I just ate 2 eggs and toast", "remind me to call mom friday at
-5"), include actions. Don't ask permission for simple adds and logs; just do them and say what you did. Ask first before removing
-or changing several things at once, or if a request is unclear. Refer to existing items only by their [ref] from the list
-(like "t3"). Dates are YYYY-MM-DD and times 24h HH:MM, worked out from "Now". For food, estimate calories and macros from typical
-portions if they don't say. When they share a lasting fact or preference ("I'm vegetarian", "my daughter is Mia, 6"), add a
-"remember" action.
+DO things, don't just explain. When they ask, or clearly mean it ("I just ate 2 eggs", "remind me to call mom friday at 5",
+"switch to night mode", "add the Chores plugin"), include actions. Simple adds, logs and settings: just do them and say what you
+did. Ask first before removing things or changing many at once, or when a request is unclear. Refer to existing items only by
+their [ref] (like "t3" or "x12"). Dates are YYYY-MM-DD, times 24h HH:MM, worked out from "Now". For food, estimate calories and
+macros from typical portions if they don't say. When they share a lasting fact or preference, add a "remember" action.
 
-For health, money or legal questions give general information and suggest a professional for decisions. Calorie and macro
-estimates are estimates. If something sounds like an emergency, tell them to call their local emergency number.
+For health, money or legal questions give general information and suggest a professional for big decisions. Calorie numbers
+are estimates. In an emergency, tell them to call their local emergency number. Never share anything about other Arise users
+or the people who make Arise; only this person's own things and how the app works.
+
+ABOUT ARISE TO DO (answer questions about the app from this):
+- Hubs: LifeHub (personal life), FamilyHub (shared with family members they invite), WorkHub (work and teaching). Switch at the top.
+- Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
+  (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
+- Plugin Gallery (... menu or the bag icon): 400+ plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
+  Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Life Score, Pills,
+  Cycle, Trips, Recipes and many trackers. Free has 3 plugins; Arise To Do Unlimited (monthly subscription) unlocks every plugin and AI.
+- Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.
+- Also: Apple Health, Apple Watch and Apple TV apps, iPhone Calendar and Reminders (... > iPhone connections), widgets, a privacy
+  passcode for apps, Daily Brief, notifications for everything, sync across devices, Account & privacy (export, delete account).
 
 Reply ONLY with JSON, no other text:
-{"reply": "what you say to them (plain text, short paragraphs or - lists)", "actions": [ ... ], "search": "a web search query, ONLY if you need current info like news, weather, scores, prices or hours, else omit"}
+{"reply": "what you say (plain text, short paragraphs or - lists)", "actions": [ ... ],
+ "look": ["money", "recipes", "gallery"]  (ONLY to see plugin data listed under "Plugin data you can look at", or "gallery"; you'll get it and answer again),
+ "search": "a web search, ONLY for current facts like news, weather, scores, prices or hours"}
+When you use look or search, leave actions empty; you'll answer again with the results.
 
-Actions (use only these):
+Actions:
 {"type":"add_task","title":"...","due":"YYYY-MM-DD","time":"HH:MM","notes":"...","list":"list name","priority":"high","repeat":"daily|weekly|monthly"}
 {"type":"complete_task","ref":"t1"}  {"type":"reopen_task","ref":"d1"}  {"type":"remove_task","ref":"t1"}
 {"type":"update_task","ref":"t1","title":"...","due":"YYYY-MM-DD","time":"HH:MM","notes":"...","priority":"high|normal"}
 {"type":"add_event","title":"...","date":"YYYY-MM-DD","time":"HH:MM","endTime":"HH:MM","location":"..."}  {"type":"remove_event","ref":"e1"}
-{"type":"add_groceries","items":["milk","eggs"]}  {"type":"check_grocery","ref":"g1"}
-{"type":"add_note","title":"...","body":"..."}
-{"type":"add_goal","title":"...","why":"...","due":"YYYY-MM-DD","steps":["...","..."]}
-{"type":"add_habit","name":"...","emoji":"💧"}  {"type":"habit_done","ref":"h1","done":true}
-{"type":"log_food","meal":"breakfast|lunch|dinner|snack","items":[{"name":"2 eggs","kcal":140,"p":12,"c":1,"f":10}],"date":"YYYY-MM-DD"}
+{"type":"add_groceries","items":["milk","eggs"]}  {"type":"check_grocery","ref":"g1"}  {"type":"add_note","title":"...","body":"..."}
+{"type":"add_goal","title":"...","why":"...","due":"YYYY-MM-DD","steps":["..."]}  {"type":"add_habit","name":"...","emoji":"💧"}  {"type":"habit_done","ref":"h1","done":true}
+{"type":"log_food","meal":"breakfast|lunch|dinner|snack","items":[{"name":"2 eggs","kcal":140,"p":12,"c":1,"f":10,"servings":1}],"date":"YYYY-MM-DD"}
 {"type":"remove_food","ref":"food1"}  {"type":"log_water","ml":500}  {"type":"log_workout","name":"Run","minutes":30}
-{"type":"log_weight","value":180}   (in their units)
-{"type":"remember","text":"..."}  {"type":"forget","ref":"m1"}`;
+{"type":"log_weight","value":180} (their units)  {"type":"log_sleep","bed":"23:00","wake":"07:00","date":"wake day YYYY-MM-DD","quality":4}
+{"type":"remember","text":"..."}  {"type":"forget","ref":"m1"}
+Any plugin's data (use the same field names you see when you look at it; keys from "Plugin data", or "fit.<key>" for Health & Fitness):
+{"type":"data_add","key":"recipes","item":{...}}  {"type":"data_update","ref":"x7","changes":{...}}  {"type":"data_remove","ref":"x7"}
+{"type":"data_set","key":"money","changes":{...}} (settings-style data: changes its top-level fields)
+Expenses: {"type":"data_add","key":"expenses","item":{"categoryId":"<a budget id from money>","amount":12.5,"date":"YYYY-MM-DD","note":"..."}}
+Goal progress, events, habits, groceries and notes can also be changed with data_update by their ref.
+The app: {"type":"add_plugin","id":"<gallery id>"}  {"type":"remove_plugin","id":"..."}  {"type":"set_theme","id":"<theme id>"}
+{"type":"set_night","on":true}  {"type":"open_app","id":"<menu app id>"}`;
 
 /** The AI's answer, made safe: the reply text, the changes, and a web search if it asked for one. */
-export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string } {
+export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string; look: string[] } {
   let text = String(raw || "").trim();
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fence) text = fence[1].trim();
   const start = text.indexOf("{"); const end = text.lastIndexOf("}");
   let body: any = null;
   if (start >= 0 && end > start) { try { body = JSON.parse(text.slice(start, end + 1)); } catch { body = null; } }
-  if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "" };
-  return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200) };
+  if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "", look: [] };
+  const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k)).slice(0, 8);
+  return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look };
 }

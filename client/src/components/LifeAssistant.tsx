@@ -5,28 +5,38 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
-import { AREAS, applyAll, emptyAssistant, picture, shares, type Action, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, applyAll, emptyAssistant, isAppAction, picture, shares, type Action, type AppAction, type AppInfo, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 
-type Change = { label: string; done: Done; undone?: boolean };
+type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
 type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string };
 type Workspace = { tasks: ATask[]; lists: AList[]; family: Family };
+/** The app around the chat: what's in the menu and the gallery, and how to change them. */
+export type AssistantApp = {
+  info: AppInfo;
+  /** Adds or removes a Plugin Gallery plugin; says what happened, or why it couldn't (ok false). */
+  setPlugin: (id: string, on: boolean) => { ok: boolean; label: string };
+  setTheme: (id: string) => void;
+  setNight: (on: boolean) => void;
+  open: (id: string) => boolean;
+};
 
 const KEY = "arise-ai-chat";
 const STARTERS = [
   "What's on my plate today?",
   "I had 2 eggs and toast for breakfast",
+  "How many calories do I have left?",
+  "How much money do I have left for fun?",
   "Remind me to call mom Friday at 5pm",
-  "Add milk, eggs and bread to groceries",
-  "How am I doing on my goals this week?",
-  "Plan a healthy dinner from what I usually eat",
+  "Which plugins would help me most?",
+  "Switch to night mode",
 ];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData }: {
+export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData, app }: {
   token: string | null; accent: string; lift?: boolean; raiseRem?: number; name: string;
-  data: Workspace; setData: (fn: (d: any) => any) => void;
+  data: Workspace; setData: (fn: (d: any) => any) => void; app?: AssistantApp;
 }) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -39,8 +49,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const box = useRef<HTMLTextAreaElement>(null);
   const fit = useFitData(token);
   const prefs: AssistantPrefs = data.family.assistant ?? emptyAssistant();
-  const latest = useRef({ data, fit: fit.data, prefs });
-  latest.current = { data, fit: fit.data, prefs };
+  const latest = useRef({ data, fit: fit.data, prefs, app });
+  latest.current = { data, fit: fit.data, prefs, app };
 
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy, open]);
@@ -66,12 +76,13 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     const next = [...turns, { role: "user" as const, content }];
     setTurns(next); setDraft(""); setError(""); setBusy(true);
     const now = new Date();
-    const pic = picture(worldNow(), { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs);
+    const appNow = latest.current.app;
+    const pic = picture(worldNow(), { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
     try {
       const res = await fetch(`${API_BASE}/api/assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ today: today(), about: pic.text, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
+        body: JSON.stringify({ today: today(), about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
       });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(body?.message || "Arise AI couldn't answer right now.");
@@ -81,12 +92,43 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const before = worldNow();
         const r = applyAll(actions, before, latest.current.prefs, pic.refs, new Date(), uid);
         if (r.done.length) { commit(before, r.world, r.prefs); changes = r.done.map((d) => ({ label: d.label, done: d })); }
+        // Changes to the app itself: plugins, theme, day or night, opening an app.
+        let opened = false;
+        for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
+        if (opened) window.setTimeout(() => setOpen(false), 900);
       }
       setTurns((t) => [...t, { role: "assistant", content: String(body?.reply || (changes.length ? "Done." : "")), changes, searched: body?.searched || undefined }]);
     } catch (e: any) {
       setError(e?.message || "Arise AI couldn't answer right now.");
     } finally { setBusy(false); }
   }
+  /** One change to the app, with its Undo. */
+  const appChange = (a: AppAction): Change | null => {
+    const ap = latest.current.app;
+    if (!ap || !shares(latest.current.prefs, "app")) return null;
+    const keep = (label: string, undo: () => void): Change => ({ label, done: { label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { undo(); return { world: w, prefs: p }; } } });
+    if (a.type === "add_plugin" || a.type === "remove_plugin") {
+      const p = ap.info.gallery.find((g) => g.id === a.id); if (!p) return null;
+      const on = a.type === "add_plugin";
+      const said = ap.setPlugin(p.id, on);
+      if (!said.ok) return { label: said.label, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };
+      return keep(said.label, () => { latest.current.app?.setPlugin(p.id, !on); });
+    }
+    if (a.type === "set_theme") {
+      const t = ap.info.themes.find((x) => x.id === a.id); if (!t) return null;
+      const was = ap.info.theme; ap.setTheme(t.id);
+      return keep(`Theme changed to ${t.name}`, () => latest.current.app?.setTheme(was));
+    }
+    if (a.type === "set_night") {
+      const was = ap.info.night; ap.setNight(a.on);
+      return keep(a.on ? "Night mode on" : "Day mode on", () => latest.current.app?.setNight(was));
+    }
+    if (a.type === "open_app") {
+      const it = ap.info.apps.find((x) => x.id === a.id); if (!it || !ap.open(it.id)) return null;
+      return { label: `Opened ${it.label}`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => ({ world: w, prefs: p }) } };
+    }
+    return null;
+  };
   const undo = (ti: number, ci: number) => {
     const c = turns[ti]?.changes?.[ci];
     if (!c || c.undone) return;
@@ -127,6 +169,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
               <input type="checkbox" checked={on} onChange={() => setPrefs((p) => ({ ...p, share: { ...p.share, [a.id]: !on } }))} className="h-5 w-5 accent-violet-600" />
             </label></li>;
           })}</ul>
+          <p className="mt-2 text-xs text-slate-500">It never sees apps you've locked with your passcode.</p>
           <h3 className="mt-6 flex items-center gap-2 text-sm font-bold text-slate-900"><Brain className="h-4 w-4" /> What it remembers</h3>
           <p className="mt-1 text-xs text-slate-500">Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
           {prefs.memory.length ? <ul className="mt-2 space-y-1.5">{prefs.memory.map((m) => <li key={m.id} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800">
@@ -139,7 +182,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           <div ref={list} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
             {!turns.length && <div>
               <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""} 👋</p>
-              <p className="mb-3 mt-1 text-sm text-slate-600">I know your to-dos, calendar, goals, food and workouts{sharedCount < AREAS.length ? " (the parts you share)" : ""}, and I can update them. Just talk to me.</p>
+              <p className="mb-3 mt-1 text-sm text-slate-600">I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Just talk to me.</p>
               <div className="grid grid-cols-1 gap-2">{STARTERS.map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
             </div>}
             {turns.map((t, i) => t.role === "user"
@@ -149,7 +192,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
                   {t.content && <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800">{t.content}</div>}
                   {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
                     <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
-                    {!c.undone && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}
+                    {!c.undone && !c.fixed && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}
                   </div>)}
                 </div>)}
             {busy && <p className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</p>}

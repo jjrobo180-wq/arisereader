@@ -67,26 +67,38 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise AI today. It's ready again tomorrow.`, code: "assistant_limit" });
     limiter.fail(who);
 
-    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 16000) : "";
+    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 22000) : "";
+    // Each plugin's detail, sent only when the AI asks to look at it (keeps every message small and fast).
+    const more: Record<string, string> = {};
+    if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k)) more[k] = v.slice(0, 30000);
     const system = `${ASSISTANT_SYSTEM}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
     const call = async (extra: string) => {
       const messages = [{ role: "system" as const, content: system + extra }, ...turns];
       try { return await ask(messages, true); } catch (e: any) { if (e?.message === "no-json") return ask(messages, false); throw e; }
     };
     try {
-      let answer = readAnswer(await call(""));
+      let extra = "";
+      let answer = readAnswer(await call(extra));
       let searched = "";
-      if (answer.search) {
-        const found = await search(answer.search);
-        searched = answer.search;
-        answer = readAnswer(await call(found
-          ? `\n\nWeb search results for "${answer.search}":\n${found.slice(0, 6000)}\n\nUse these to answer. Don't ask for another search.`
-          : `\n\nA web search wasn't possible right now. Answer from what you know and say it may not be current. Don't ask for a search.`));
+      const looked: string[] = [];
+      // Up to two more rounds: looking at plugin data and/or one web search, then the real answer.
+      for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
+        const parts: string[] = [];
+        const want = answer.look.filter((k) => !looked.includes(k));
+        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k]}` : `There is no "${k}" data.`); }
+        if (answer.search && !searched) {
+          searched = answer.search;
+          const found = await search(answer.search);
+          parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 6000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
+        }
+        if (!parts.length) break;
+        extra += `\n\n${parts.join("\n\n")}`.slice(0, 30000);
+        answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
       if (!answer.reply && !answer.actions.length) return res.status(503).json({ message: "No answer came back. Try again." });
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
       const actions: Action[] = answer.actions;
-      return res.json({ reply: answer.reply, actions, searched, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
+      return res.json({ reply: answer.reply, actions, searched, looked, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
     } catch (e: any) {
       return res.status(503).json({ message: e?.message === "busy" ? "Arise AI is busy. Try again in a minute." : "Arise AI couldn't answer right now. Try again." });
     }

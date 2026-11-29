@@ -274,6 +274,8 @@ app.use("/api/talk/ai/photo", express.json({ limit: "4mb" }));
 app.use("/api/talk/listen", express.raw({ type: "audio/*", limit: "4mb" }));
 app.use("/api/app-data", express.json({ limit: "2500kb" }));
 app.use("/api/apps/ai", express.json({ limit: "200kb" }));
+// Arise AI: the chat plus a picture of the person's app and each plugin's detail (server/lifeAssistant.ts).
+app.use("/api/assistant", express.json({ limit: "1500kb" }));
 // LifeHub workspaces can exceed the default 100 KB JSON request size.
 app.use("/api/arise-todo/workspace", express.json({ limit: "6mb" }));
 app.use("/api/family-space/workspace", express.json({ limit: "6mb" }));

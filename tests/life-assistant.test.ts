@@ -23,7 +23,7 @@ test("the picture shows their real things with refs, overdue first", () => {
   assert.match(p.text, /\[t1\] Pay rent · due 2026-11-25 \(OVERDUE\)/);
   assert.match(p.text, /\[t2\] Call mom · due 2026-11-30 17:00/);
   assert.match(p.text, /\[m1\] Vegetarian/);
-  assert.match(p.text, /Food today: 300 kcal/);
+  assert.match(p.text, /Food today: 300 of \d+ kcal, so \d+ kcal left/);
   assert.deepEqual(p.refs.t1, { kind: "task", id: "late" });
   assert.deepEqual(p.refs.g1, { kind: "grocery", id: "g-milk" });
 });
@@ -128,4 +128,83 @@ test("the server route sends the picture, does one web search when asked, and re
   assert.deepEqual(out.actions.map((a: any) => a.type), ["add_task"]);
   assert.equal(out.searched, "weather denver today");
   assert.equal(JSON.parse(settings.get("assistant_usage_u7")!).count, 1);
+});
+
+test("money: what's left this month, budgets and bills, with the detail to look at", () => {
+  const w = world();
+  w.family.money = { ...w.family.money, setUp: true, style: "monthly", sources: [{ id: "s1", name: "Job", amount: 3000, freq: "monthly", next: "2026-11-01" } as any], onHand: [] };
+  w.family.bills = [{ id: "b1", name: "Rent", amount: 1200, dueDay: 30, category: "Housing", autopay: false, paid: [] }];
+  w.family.budget = [{ id: "food", name: "Food", limit: 400 }];
+  w.family.expenses = [{ id: "e1", categoryId: "food", amount: 50, date: "2026-11-20", note: "Groceries" }];
+  const p = picture(w, { name: "Jay", now }, emptyAssistant());
+  assert.match(p.text, /Money this month \(2026-11/);
+  assert.match(p.text, /Left this month after bills and spending: \$/);
+  assert.match(p.text, /Food \$50\/\$400/);
+  assert.match(p.text, /Rent \$1200/);
+  assert.match(p.more.money, /Groceries/);
+  const ref = Object.entries(p.refs).find(([, r]) => r.key === "expenses")![0];
+  const r = applyAll(cleanActions([{ type: "data_add", key: "expenses", item: { categoryId: "food", amount: 12.5, date: "2026-11-28", note: "Coffee" } }, { type: "data_update", ref, changes: { amount: 55 } }]), w, emptyAssistant(), p.refs, now, id);
+  assert.equal(r.done.length, 2);
+  assert.deepEqual(r.world.family.expenses.map((e) => [e.note, e.amount]), [["Groceries", 55], ["Coffee", 12.5]]);
+  assert.equal(r.done[0].undo(r.world, r.prefs).world.family.expenses.length, 1);
+});
+
+test("any plugin's data: listed, looked at, added to, changed and removed; locked apps stay out", () => {
+  const w = world();
+  w.family.recipes = [{ id: "r1", title: "Tacos", ingredients: ["beef"], steps: "", tags: "", servings: 4, minutes: 20 }];
+  w.family.journal = [{ id: "j1", date: "2026-11-27", text: "Secret" } as any];
+  w.family.lock = { salt: "s", hash: "h", digits: 4, apps: ["journal"] } as any;
+  const p = picture(w, { name: "Jay", now }, emptyAssistant());
+  assert.match(p.text, /Plugin data you can look at.*recipes \(1\)/);
+  assert.doesNotMatch(p.text + JSON.stringify(p.more), /Secret/);
+  assert.match(p.more.recipes, /\[x\d+\] .*Tacos/);
+  const ref = Object.entries(p.refs).find(([, r]) => r.id === "r1")![0];
+  const r = applyAll(cleanActions([
+    { type: "data_add", key: "recipes", item: { title: "Pasta", ingredients: ["noodles"], steps: "Boil", tags: "", servings: 2, minutes: 15 } },
+    { type: "data_update", ref, changes: { minutes: 25 } },
+    { type: "data_add", key: "journal", item: { date: "2026-11-28", text: "x" } },
+    { type: "data_add", key: "lock", item: {} },
+    { type: "log_sleep", bed: "23:30", wake: "07:00" },
+  ]), w, emptyAssistant(), p.refs, now, id);
+  assert.deepEqual(r.world.family.recipes.map((x) => [x.title, x.minutes]), [["Tacos", 25], ["Pasta", 15]]);
+  assert.equal(r.world.family.journal.length, 1);
+  assert.equal(r.world.fit!.sleep!.nights.length, 1);
+  assert.match(r.done.at(-1)!.label, /11:30 PM to 7:00 AM \(7.5 h\)/);
+});
+
+test("the app: gallery and themes are described, app changes are left for the screen, look is read", () => {
+  const w = world();
+  const app = { apps: [{ id: "tasks", label: "Tasks" }], gallery: [{ id: "life-chores", name: "Chores", tagline: "x", category: "Everyday", installed: false }], themes: [{ id: "classic", name: "Classic", tagline: "" }], theme: "classic", night: false, plan: "Free (3 plugins)" };
+  const p = picture(w, { name: "Jay", now }, emptyAssistant(), app);
+  assert.match(p.text, /Apps in their menu: Tasks \[tasks\]/);
+  assert.match(p.more.gallery, /Everyday: life-chores=Chores/);
+  const acts = cleanActions([{ type: "add_plugin", id: "life-chores" }, { type: "set_night", on: true }, { type: "set_theme", id: "tile" }]);
+  assert.equal(acts.length, 3);
+  assert.equal(applyAll(acts, w, emptyAssistant(), p.refs, now, id).done.length, 0);
+  assert.deepEqual(readAnswer('{"reply":"","look":["money","gallery"]}').look, ["money", "gallery"]);
+});
+
+test("calories left comes from the same goal the fitness app uses", () => {
+  const w = world();
+  w.fit!.profile = { ...w.fit!.profile, kcalGoal: 2000 };
+  w.fit!.foods.push({ id: "f1", date: "2026-11-28", meal: "dinner", name: "Chicken sandwich", kcal: 870, p: 40, c: 90, f: 35, servings: 1 });
+  assert.match(picture(w, { name: "Jay", now }, emptyAssistant()).text, /870 of 2000 kcal, so 1130 kcal left/);
+});
+
+test("the server sends a plugin's detail only when the AI asks to look", async () => {
+  const { registerAssistantRoutes } = await import("../server/lifeAssistant");
+  const routes: Record<string, any> = {};
+  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; } };
+  const prompts: string[] = [];
+  registerAssistantRoutes(app, (_q: any, _r: any, n: any) => n(), {
+    getSetting: async () => "", upsertSetting: async () => {}, configured: () => true, search: async () => "",
+    ask: async (m) => { prompts.push(m[0].content); return prompts.length === 1 ? '{"reply":"","look":["money"]}' : '{"reply":"You have $412 left for fun."}'; },
+  });
+  let out: any = null;
+  const res: any = { status() { return res; }, json(b: any) { out = b; return res; }, set() { return res; } };
+  await routes["/api/assistant"]({ user: { id: 1 }, body: { about: "Name: Jay", more: { money: "LEFT=412" }, messages: [{ role: "user", content: "money for fun?" }] } }, res);
+  assert.doesNotMatch(prompts[0], /LEFT=412/);
+  assert.match(prompts[1], /Their money:\nLEFT=412/);
+  assert.equal(out.reply, "You have $412 left for fun.");
+  assert.deepEqual(out.looked, ["money"]);
 });

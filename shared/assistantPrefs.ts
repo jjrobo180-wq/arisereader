@@ -1,7 +1,7 @@
 // What Arise AI keeps about the person (shared/lifeAssistant.ts): kept on the LifeHub family, cleaned with it.
 // Its own small file so shared/familyHub.ts can clean it without importing the assistant.
 
-export type Area = "tasks" | "calendar" | "goals" | "food" | "fitness" | "health" | "money" | "mind";
+export type Area = "tasks" | "calendar" | "goals" | "food" | "fitness" | "health" | "money" | "mind" | "plugins" | "app";
 export const AREAS: { id: Area; label: string; about: string }[] = [
   { id: "tasks", label: "To-dos and lists", about: "To-dos, groceries and notes" },
   { id: "calendar", label: "Calendar", about: "Events for the next two weeks" },
@@ -9,8 +9,10 @@ export const AREAS: { id: Area; label: string; about: string }[] = [
   { id: "food", label: "Food diary", about: "What you ate, calories, macros and water" },
   { id: "fitness", label: "Workouts and weight", about: "Workouts, weight, goal weight and sleep" },
   { id: "health", label: "Health", about: "Medicines and how you've been feeling" },
-  { id: "money", label: "Money", about: "Bills coming up" },
-  { id: "mind", label: "Mindset", about: "Your why, vision board and Mindset goals" },
+  { id: "money", label: "Money", about: "Budget, what's left, bills, spending, income and savings goals" },
+  { id: "mind", label: "Mindset", about: "Your why, vision board, Mindset goals and journal" },
+  { id: "plugins", label: "Your other plugins", about: "Everything else you keep in your plugins: recipes, trips, contacts, trackers and more" },
+  { id: "app", label: "Change the app", about: "Add or remove plugins, change the theme, day or night, open apps" },
 ];
 
 /** What the assistant keeps about the person, on the family (synced like the rest of LifeHub). */
