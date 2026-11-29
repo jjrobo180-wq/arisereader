@@ -122,8 +122,8 @@ export function fitVisionTargets(env: Record<string, string | undefined> = proce
   const groqKey = keyFor(BACKUPS.groq.keys, "groq");
   if (xaiKey) result.push({ provider: "xai", url: "https://api.x.ai/v1/responses", model: env.FIT_VISION_XAI_MODEL || "grok-4.7", key: xaiKey, api: "responses" });
   if (groqKey) result.push({ provider: "groq", url: "https://api.groq.com/openai/v1/chat/completions", model: env.FIT_VISION_GROQ_MODEL || "qwen/qwen3.8-27b", key: groqKey, api: "chat" });
-  // If there is no site-wide chat fallback, a real OpenAI key may be the only credential.
-  if (!result.length && realOpenAI && realOpenAI !== "routed-to-grok")
+  // OpenAI is the site's backup AI: tried after Groq whenever there's a real key.
+  if (!result.some((t) => t.provider === "openai") && realOpenAI && realOpenAI !== "routed-to-grok")
     result.push({ provider: "openai", url: "https://api.openai.com/v1/responses", model: env.FIT_VISION_OPENAI_MODEL || "gpt-4.1-mini", key: realOpenAI, api: "responses" });
   return result;
 }
