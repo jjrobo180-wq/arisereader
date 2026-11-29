@@ -10,12 +10,73 @@
 // changing each feature, this wraps fetch once at startup and sends those requests to the main AI, then the
 // backup. Requests with pictures go to OpenAI (Groq's main model can't see), or to Groq's vision model
 // (GROQ_VISION_MODEL) when there's no OpenAI key. Everything else (voice, transcription, images, other
-// sites) is untouched. Perplexity is used only for live web lookups (perplexityChat), never as a fallback.
+// sites) is untouched.
+//
+// Web look-ups (news, scores, prices, hours: webAsk) go to Google's Gemini with Google Search (free tier), then
+// OpenAI's web search. Perplexity is never used: any feature that still calls Perplexity's address is answered
+// by those two instead.
 const OPENAI_CHAT = "https://api.openai.com/v1/chat/completions";
 const GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions";
 const PLACEHOLDER = "routed-to-grok"; // the name other features check for
 
 type Fetch = typeof fetch;
+const PPLX_CHAT = "https://api.perplexity.ai/chat/completions";
+
+/** One web look-up: Google's Gemini with Google Search (GEMINI_API_KEY, free tier), then OpenAI's web search.
+ *  `system` says how to answer; `json` asks for a JSON object only. "" when neither could answer. */
+export async function webAsk(system: string, user: string, opts: { json?: boolean; fetch?: Fetch; env?: Record<string, string | undefined>; timeoutMs?: number } = {}): Promise<string> {
+  const f = opts.fetch ?? fetch, env = opts.env ?? process.env;
+  const how = `${system}${opts.json ? "\nReply with the JSON object only: no markdown, no citation numbers like [1]." : "\nDon't add citation numbers like [1]."}`;
+  const timeout = opts.timeoutMs ?? 40_000;
+  const clean = (t: string) => t.replace(/\s*\[\d+\](?:\[\d+\])*/g, "").replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "").trim();
+  const gkey = (env.GEMINI_API_KEY || env.GOOGLE_AI_KEY || "").trim();
+  if (gkey) {
+    try {
+      const model = env.GEMINI_SEARCH_MODEL || "gemini-2.5-flash-lite";
+      const res = await f(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST", headers: { "x-goog-api-key": gkey, "Content-Type": "application/json" },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: how }] }, contents: [{ role: "user", parts: [{ text: user }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 2000, temperature: 0.2 } }),
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (res.ok) {
+        const j: any = await res.json();
+        const text = clean((j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => String(p?.text ?? "")).join(""));
+        if (text) return text;
+      } else console.error("[ai] Google search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    } catch (e: any) { console.error("[ai] Google search failed:", e?.message); }
+  }
+  const okey = realOpenAiKey(env.OPENAI_API_KEY);
+  if (okey) {
+    try {
+      const res = await f("https://api.openai.com/v1/responses", {
+        method: "POST", headers: { Authorization: `Bearer ${okey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: env.OPENAI_SEARCH_MODEL || "gpt-4o-mini", tools: [{ type: "web_search" }], instructions: how, input: user, max_output_tokens: 2000 }),
+        signal: AbortSignal.timeout(timeout),
+      });
+      if (res.ok) {
+        const j: any = await res.json();
+        const text = clean(typeof j?.output_text === "string" ? j.output_text : (Array.isArray(j?.output) ? j.output : []).flatMap((o: any) => o?.content || []).filter((c: any) => c?.type === "output_text").map((c: any) => String(c.text || "")).join("\n"));
+        if (text) return text;
+      } else console.error("[ai] OpenAI web search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200));
+    } catch (e: any) { console.error("[ai] OpenAI web search failed:", e?.message); }
+  }
+  return "";
+}
+
+/** A chat request that was meant for Perplexity, answered by webAsk instead, in the same reply shape. */
+async function insteadOfPerplexity(base: Fetch, init: RequestInit | undefined): Promise<Response> {
+  let j: any;
+  try { j = JSON.parse(String(init?.body ?? "")); } catch { j = null; }
+  const msgs: any[] = Array.isArray(j?.messages) ? j.messages : [];
+  const text = (m: any) => (typeof m?.content === "string" ? m.content : Array.isArray(m?.content) ? m.content.filter((p: any) => p?.type === "text").map((p: any) => p.text).join("\n") : "");
+  const system = msgs.filter((m) => m?.role === "system" || m?.role === "developer").map(text).join("\n\n");
+  const user = msgs.filter((m) => m?.role !== "system" && m?.role !== "developer").map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${text(m)}`).join("\n\n");
+  const wantsJson = j?.response_format?.type === "json_object" || j?.response_format?.type === "json_schema";
+  const answer = user ? await webAsk(system, user, { json: wantsJson, fetch: base }) : "";
+  if (!answer) return new Response(JSON.stringify({ error: { message: "Web look-up unavailable", type: "unavailable" } }), { status: 503, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify({ id: "web", object: "chat.completion", model: "web", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
+}
+
 export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Photos, documents and long writing (worksheets): the smarter model. */ openaiSmartModel?: string; /** Which answers first. */ main?: "openai" | "groq" };
 
 /** Work that goes to the smarter model: a photo or document, a long answer (a worksheet, a lesson plan), or a lot
@@ -77,6 +138,8 @@ export function forOpenAi(j: any, model: string, key: string, init: RequestInit 
 /** A fetch that sends OpenAI chat requests to Groq, then OpenAI as the backup; everything else untouched. */
 export function aiRouter(base: Fetch, r: AiRoute): Fetch {
   return (async (input: Parameters<Fetch>[0], init?: RequestInit) => {
+    // Perplexity is off for this site: those requests are answered by Google, then OpenAI.
+    if (urlOf(input).startsWith(PPLX_CHAT)) return insteadOfPerplexity(base, init);
     if (!urlOf(input).startsWith(OPENAI_CHAT)) return base(input, init);
     let j: any;
     try { j = JSON.parse(String(init?.body ?? "")); } catch { return base(input, init); }
@@ -195,12 +258,8 @@ export function fromPerplexity(body: any): any {
 /** One JSON answer straight from Perplexity (used when Groq is out for Podster's ad reading). Throws
  *  "busy" when there's no key or it fails, so callers handle it like Groq being busy. */
 export async function perplexityChat(system: string, user: string, timeoutMs = 45_000): Promise<string> {
-  const key = await pplxKey().catch(() => "");
-  if (!key) throw new Error("busy");
-  const body = toPerplexity({ body: JSON.stringify({ messages: [{ role: "system", content: system }, { role: "user", content: user }], response_format: { type: "json_object" }, temperature: 0, max_tokens: 4000 }) });
-  const res = await fetch(PPLX_URL, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: body!, signal: AbortSignal.timeout(timeoutMs) }).catch(() => null);
-  if (!res || !res.ok) { if (res) console.error("[ai] backup failed:", res.status, (await res.text().catch(() => "")).slice(0, 200)); throw new Error("busy"); }
-  const text = fromPerplexity(await res.json().catch(() => null)).choices[0].message.content;
+  // The name stays for its callers; Perplexity itself is no longer used (see webAsk).
+  const text = await webAsk(system, user, { json: true, timeoutMs });
   if (!text) throw new Error("busy");
   return text;
 }

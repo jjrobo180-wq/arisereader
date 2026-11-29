@@ -1,13 +1,13 @@
 // Arise AI (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
 // (only the areas they share); the AI answers with a reply and changes for the app to make. When it needs current
 // facts it asks for one look-up, then answers again: the weather from Open-Meteo (free), anything else from the
-// web: Google's Gemini with Google Search (free tier), then OpenAI's web search, then Perplexity. Only the
-// question goes to the search, never the picture of the person.
+// web: Google's Gemini with Google Search (free tier), then OpenAI's web search. Only the question goes to the
+// search, never the picture of the person.
 // Nothing about the person is stored here: only a count of messages per day, to keep the cost in check.
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { cleanTurns, type ChatTurn } from "./hubChat";
-import { perplexityChat, perplexityKey, realOpenAiKey } from "./aiProvider";
+import { webAsk } from "./aiProvider";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
 import { ASSISTANT_SYSTEM, readAnswer, type Action } from "@shared/lifeAssistant";
@@ -44,60 +44,16 @@ export type AssistantDeps = {
   configured?: () => boolean;
 };
 
-/** Google's Gemini with Google Search (free tier: about 500 searches a day). Only the question is sent, never
- *  the picture of the person. GEMINI_API_KEY (or GOOGLE_AI_KEY), from aistudio.google.com. */
-async function geminiWeb(q: string): Promise<string> {
-  const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_KEY || "").trim();
-  if (!key) return "";
-  const model = process.env.GEMINI_SEARCH_MODEL || "gemini-2.5-flash-lite";
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: `Look this up on the web and answer briefly with the current facts and where they're from: ${q}` }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 700, temperature: 0.2 } }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!res.ok) { console.error("[assistant] Google search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200)); return ""; }
-    const j: any = await res.json();
-    const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => String(p?.text ?? "")).join("").trim();
-    const sites = (j?.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).map((c: any) => c?.web?.title).filter(Boolean).slice(0, 4);
-    return text ? `${text}${sites.length ? `\n(Sources: ${sites.join(", ")})` : ""}` : "";
-  } catch (e: any) { console.error("[assistant] Google search failed:", e?.message); return ""; }
-}
-
-/** OpenAI's web search (the Responses API's web_search tool): current facts, with where they're from. */
-async function openAiWeb(q: string): Promise<string> {
-  const key = realOpenAiKey(process.env.OPENAI_API_KEY);
-  if (!key) return "";
-  try {
-    const res = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini", tools: [{ type: "web_search" }], input: `Look this up on the web and answer briefly with the current facts and where they're from: ${q}`, max_output_tokens: 700 }),
-      signal: AbortSignal.timeout(40_000),
-    });
-    if (!res.ok) { console.error("[assistant] web search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200)); return ""; }
-    const j: any = await res.json();
-    if (typeof j?.output_text === "string") return j.output_text;
-    return (Array.isArray(j?.output) ? j.output : []).flatMap((o: any) => o?.content || []).filter((c: any) => c?.type === "output_text").map((c: any) => String(c.text || "")).join("\n");
-  } catch (e: any) { console.error("[assistant] web search failed:", e?.message); return ""; }
-}
-
 /** One look-up: the weather from Open-Meteo (free, no key) for the place named or the one in their Weather
- *  plugin, else their time zone's city; anything else from OpenAI's web search, then Perplexity. */
+ *  plugin, else their time zone's city; anything else from Google, then OpenAI (webAsk). */
 const webSearch = async (q: string, where: { tz?: string; place?: string }) => {
   if (WEATHER_ASK.test(q)) {
     const ask = /\b(in|for|at|near|around)\s+[A-Z]/.test(q) || !where.place ? q : `${q} in ${where.place}`;
     const w = await weatherFacts(ask, where.tz).catch(() => null);
     if (w) return `${w.facts}\n(${w.source})`;
   }
-  // Google first (free), then OpenAI (about a cent a search), then Perplexity.
-  const google = await geminiWeb(q);
-  if (google.trim()) return google;
-  const web = await openAiWeb(q);
-  if (web.trim()) return web;
-  if (!(await perplexityKey())) return "";
-  return perplexityChat("Answer briefly with the current facts and name your sources. Plain text.", q, 30_000).catch(() => "");
+  // Google first (free tier), then OpenAI (about a cent a search). Only the question is sent.
+  return webAsk("You look up current facts on the web. Answer briefly with the facts and where they're from. Plain text.", q, { timeoutMs: 30_000 });
 };
 
 export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps: AssistantDeps) {

@@ -116,3 +116,25 @@ test("photos, documents and long writing go to the smarter OpenAI model; everyda
   await r(OPENAI, chat({ messages: [{ role: "user", content: "x".repeat(50_000) }] }));
   assert.deepEqual(models, ["gpt-4o-mini", "gpt-5-mini", "gpt-5-mini", "gpt-5-mini"]);
 });
+
+test("Perplexity is never called: its requests are answered by Google's search, then OpenAI's", async () => {
+  const { webAsk } = await import("../server/aiProvider");
+  const calls: string[] = [];
+  const base = (async (u: any) => {
+    calls.push(String(u));
+    if (String(u).includes("generativelanguage")) return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"facts":"Broncos won 24-17 [1]"}' }] } }] }));
+    return new Response(JSON.stringify({ output_text: "from openai" }));
+  }) as typeof fetch;
+  const r = aiRouter(base, route);
+  const was = process.env.GEMINI_API_KEY; process.env.GEMINI_API_KEY = "g-key";
+  const res = await r("https://api.perplexity.ai/chat/completions", { method: "POST", body: JSON.stringify({ model: "sonar", messages: [{ role: "system", content: "Facts as JSON" }, { role: "user", content: "Broncos score" }], response_format: { type: "json_object" } }) });
+  if (was === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = was;
+  assert.equal((await res.json()).choices[0].message.content, '{"facts":"Broncos won 24-17"}');
+  assert.ok(!calls.some((u) => u.includes("perplexity")));
+  // No Google key: OpenAI's web search.
+  const t = await webAsk("x", "y", { fetch: base, env: { OPENAI_API_KEY: "sk-1" } });
+  assert.equal(t, "from openai");
+  assert.ok(calls.at(-1)!.includes("api.openai.com/v1/responses"));
+  // Neither: nothing (no Perplexity).
+  assert.equal(await webAsk("x", "y", { fetch: base, env: {} }), "");
+});
