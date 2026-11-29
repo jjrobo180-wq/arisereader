@@ -1,20 +1,35 @@
-// Arise AI on the iPhone itself (native/arise-local-ai): Apple's on-device model, free, private and offline.
-// Only in the iPhone app, on iPhones with Apple Intelligence turned on; everywhere else these say "not here"
-// and the cloud AI answers.
+// Arise AI on the device itself, free, private and offline, when the device has a built-in AI:
+//   - the iPhone app: Apple's on-device model (native/arise-local-ai), iPhones with Apple Intelligence on;
+//   - a computer's Chrome: Chrome's built-in model (Gemini Nano, the Prompt API, Chrome 148+ on Windows, Mac,
+//     Linux and Chromebook Plus with a capable GPU).
+// Everywhere else these say "not here" and the cloud AI answers.
 import { hasNativePlugin, nativeCall } from "@/lib/nativeApp";
 
 const PLUGIN = /AriseLocalAI/;
-export type LocalStatus = { available: boolean; reason: "" | "device" | "off" | "downloading" | "os" | "unavailable" | "none" };
+export type LocalStatus = { available: boolean; reason: "" | "device" | "off" | "downloading" | "downloadable" | "os" | "unavailable" | "none"; where?: "iphone" | "computer" };
+
+/** Chrome's built-in AI (the Prompt API), when this browser has it. */
+const chromeAi = (): any => { try { return (globalThis as any).LanguageModel ?? null; } catch { return null; } };
+const CHROME_OPTS = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
 
 let cached: { at: number; s: LocalStatus } | null = null;
 
 /** Can this phone answer on its own right now? (Asked again after a minute: Apple's model may finish downloading.) */
 export async function localAiStatus(): Promise<LocalStatus> {
-  if (!hasNativePlugin(PLUGIN)) return { available: false, reason: "none" };
   if (cached && Date.now() - cached.at < 60_000) return cached.s;
+  if (!hasNativePlugin(PLUGIN)) {
+    const LM = chromeAi();
+    if (!LM?.availability) return { available: false, reason: "none" };
+    try {
+      const a = String(await LM.availability(CHROME_OPTS));
+      const s: LocalStatus = { available: a === "available", reason: a === "available" ? "" : a === "downloadable" ? "downloadable" : a === "downloading" ? "downloading" : "device", where: "computer" };
+      cached = { at: Date.now(), s };
+      return s;
+    } catch { return { available: false, reason: "none" }; }
+  }
   try {
     const r = await nativeCall(PLUGIN, "AriseLocalAI", "status");
-    const s: LocalStatus = { available: !!r?.available, reason: (r?.reason ?? "") as LocalStatus["reason"] };
+    const s: LocalStatus = { available: !!r?.available, reason: (r?.reason ?? "") as LocalStatus["reason"], where: "iphone" };
     cached = { at: Date.now(), s };
     return s;
   } catch { return { available: false, reason: "none" }; }
@@ -22,7 +37,16 @@ export async function localAiStatus(): Promise<LocalStatus> {
 
 /** One answer from the on-device model, or null when it can't (the caller asks the cloud AI instead). */
 export async function localAsk(instructions: string, prompt: string, maxTokens = 450, timeoutMs = 25_000): Promise<string | null> {
-  if (!hasNativePlugin(PLUGIN)) return null;
+  if (!hasNativePlugin(PLUGIN)) {
+    const LM = chromeAi();
+    if (!LM?.create) return null;
+    let session: any = null;
+    try {
+      session = await LM.create({ ...CHROME_OPTS, initialPrompts: [{ role: "system", content: instructions }] });
+      const text = await Promise.race([session.prompt(prompt), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeoutMs))]) as string;
+      return typeof text === "string" && text.trim() ? text : null;
+    } catch { return null; } finally { try { session?.destroy?.(); } catch { /* gone */ } }
+  }
   try {
     const r = await Promise.race([
       nativeCall(PLUGIN, "AriseLocalAI", "respond", { instructions, prompt, maxTokens }),
@@ -32,11 +56,26 @@ export async function localAsk(instructions: string, prompt: string, maxTokens =
   } catch { return null; }
 }
 
+/** Starts downloading Chrome's built-in AI (a few GB, once). Must be called from a tap. */
+export async function downloadComputerAi(onProgress: (pct: number) => void): Promise<boolean> {
+  const LM = chromeAi();
+  if (!LM?.create) return false;
+  try {
+    const s = await LM.create({ ...CHROME_OPTS, monitor(m: any) { m.addEventListener("downloadprogress", (e: any) => onProgress(Math.round((e.loaded ?? 0) * 100))); } });
+    s.destroy?.();
+    cached = null;
+    return true;
+  } catch { return false; }
+}
+
 /** Plain words for why it isn't on, for the Arise AI settings. */
 export const localWhy = (s: LocalStatus) =>
-  s.reason === "device" ? "This iPhone can't run Apple's built-in AI (iPhone 15 Pro or newer)."
+  s.where === "computer" ? (s.reason === "downloadable" ? "Chrome can run a built-in AI on this computer. Download it once (a few GB) to use it."
+    : s.reason === "downloading" ? "Chrome's built-in AI is downloading. It'll be ready soon."
+    : "This computer can't run Chrome's built-in AI (it needs a strong graphics card and 22 GB free).")
+  : s.reason === "device" ? "This iPhone can't run Apple's built-in AI (iPhone 15 Pro or newer)."
   : s.reason === "off" ? "Turn on Apple Intelligence in Settings > Apple Intelligence & Siri to use it."
   : s.reason === "downloading" ? "Apple's built-in AI is still downloading. It'll be ready soon."
   : s.reason === "os" ? "Needs iOS 26 or later."
-  : s.reason === "none" ? "Only in the iPhone app."
+  : s.reason === "none" ? "Works in the iPhone app (iPhone 15 Pro or newer) and in Chrome on a computer."
   : "Not available right now.";

@@ -5,12 +5,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Smartphone, Sparkles, Trash2, Undo2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
-import { localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
+import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, readAnswer, shares, wantsCloud, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
-type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the iPhone itself. */ onPhone?: boolean };
+type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer" };
 type Workspace = { tasks: ATask[]; lists: AList[]; family: Family };
 /** The app around the chat: what's in the menu and the gallery, and how to change them. */
 export type AssistantApp = {
@@ -91,11 +91,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // First, the iPhone itself (Apple's on-device model): free, private, offline. Quick everyday things only;
       // anything it can't do well, or doesn't answer properly, goes to the cloud AI.
       let body: any = null;
-      let onPhone = false;
-      if (latest.current.prefs.local !== false && !wantsCloud(content) && (await localAiStatus()).available) {
+      let onPhone: false | "iphone" | "computer" = false;
+      const here = latest.current.prefs.local !== false && !wantsCloud(content) ? await localAiStatus() : null;
+      if (here?.available) {
         const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))));
         const a = raw ? readAnswer(raw) : null;
-        if (a && localAnswerOk(a, content)) { body = { reply: a.reply, actions: a.actions }; onPhone = true; }
+        if (a && localAnswerOk(a, content)) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
       }
       if (!body) {
         const res = await fetch(`${API_BASE}/api/assistant`, {
@@ -161,6 +162,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const setPrefs = (fn: (p: AssistantPrefs) => AssistantPrefs) => setData((p: any) => ({ ...p, family: { ...p.family, assistant: fn(p.family.assistant ?? emptyAssistant()) } }));
   const first = (name || "").split(" ")[0];
   const [phoneAi, setPhoneAi] = useState<LocalStatus>({ available: false, reason: "none" });
+  const [dl, setDl] = useState("");
   useEffect(() => { if (open) void localAiStatus().then(setPhoneAi); }, [open, settings]);
   const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
 
@@ -194,8 +196,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           <p className="mt-2 text-xs text-slate-500">It never sees apps you've locked with your passcode.</p>
           {phoneAi.reason !== "none" && <label className="mt-4 flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2">
             <Smartphone className="h-5 w-5 shrink-0 text-slate-500" />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">Answer on my iPhone when it can</span>
-              <span className="block text-xs text-slate-500">{phoneAi.available ? "Quick things (to-dos, food, calendar) are answered by Apple's built-in AI, right on this iPhone: private, free and works offline. Bigger questions use the cloud AI." : localWhy(phoneAi)}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">Answer on this {phoneAi.where === "computer" ? "computer" : "iPhone"} when it can</span>
+              <span className="block text-xs text-slate-500">{phoneAi.available ? `Quick things (to-dos, food, calendar) are answered by ${phoneAi.where === "computer" ? "Chrome's" : "Apple's"} built-in AI, right on this ${phoneAi.where === "computer" ? "computer" : "iPhone"}: private, free and works offline. Bigger questions use the cloud AI.` : localWhy(phoneAi)}</span>
+              {phoneAi.reason === "downloadable" && <button type="button" disabled={!!dl} onClick={(e) => { e.preventDefault(); setDl("0%"); void downloadComputerAi((p) => setDl(`${p}%`)).then((ok) => { setDl(ok ? "" : "Couldn't download it."); void localAiStatus().then(setPhoneAi); }); }} className="mt-1.5 min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-60">{dl ? `Downloading ${dl}` : "Download it"}</button>}</span>
             <input type="checkbox" checked={prefs.local !== false} disabled={!phoneAi.available} onChange={() => setPrefs((p) => ({ ...p, local: p.local === false }))} className="h-5 w-5 accent-violet-600" />
           </label>}
           <h3 className="mt-6 flex items-center gap-2 text-sm font-bold text-slate-900"><Brain className="h-4 w-4" /> What it remembers</h3>
@@ -217,7 +220,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
               ? <div key={i} className="flex justify-end"><p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p></div>
               : <div key={i} className="max-w-[92%] space-y-1.5">
                   {t.searched && <p className="inline-flex items-center gap-1 text-xs text-slate-500"><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
-                  {t.onPhone && <p className="inline-flex items-center gap-1 text-xs text-slate-500" data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on your iPhone · private</p>}
+                  {t.onPhone && <p className="inline-flex items-center gap-1 text-xs text-slate-500" data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
                   {t.content && <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800">{t.content}</div>}
                   {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
                     <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
