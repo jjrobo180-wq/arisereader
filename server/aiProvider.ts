@@ -1,19 +1,20 @@
 // The site's AI: ONE main AI and ONE backup.
 //
-//   Main:   Groq, one model (GROQ_MODEL, default openai/gpt-oss-120b) on Groq's paid Developer plan.
-//   Backup: OpenAI, one model (OPENAI_BACKUP_MODEL, default gpt-5-mini), only when Groq fails or is down.
+//   Main:   OpenAI, one model (OPENAI_MODEL, default gpt-4o-mini).
+//   Backup: Groq, one model (GROQ_MODEL, default openai/gpt-oss-120b), only when OpenAI fails or is down.
+//   AI_MAIN=groq swaps them (Groq main, OpenAI backup), e.g. once Groq's paid plan is open again.
 //
 // Every AI feature calls OpenAI's chat endpoint (https://api.openai.com/v1/chat/completions). Instead of
-// changing each feature, this wraps fetch once at startup and sends those requests to Groq first, then to
-// OpenAI. Requests with pictures go straight to OpenAI (Groq's main model can't see), or to Groq's vision
-// model (GROQ_VISION_MODEL) when there's no OpenAI key. Everything else (voice, transcription, images, other
+// changing each feature, this wraps fetch once at startup and sends those requests to the main AI, then the
+// backup. Requests with pictures go to OpenAI (Groq's main model can't see), or to Groq's vision model
+// (GROQ_VISION_MODEL) when there's no OpenAI key. Everything else (voice, transcription, images, other
 // sites) is untouched. Perplexity is used only for live web lookups (perplexityChat), never as a fallback.
 const OPENAI_CHAT = "https://api.openai.com/v1/chat/completions";
 const GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions";
 const PLACEHOLDER = "routed-to-grok"; // the name other features check for
 
 type Fetch = typeof fetch;
-export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string };
+export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Which answers first. */ main?: "openai" | "groq" };
 
 /** Keys the site may have saved, under the names people use. (Grok is kept only so an old key is recognized.) */
 export const BACKUPS = {
@@ -68,6 +69,18 @@ export function aiRouter(base: Fetch, r: AiRoute): Fetch {
     try { j = JSON.parse(String(init?.body ?? "")); } catch { return base(input, init); }
     const openai = () => base(OPENAI_CHAT, forOpenAi(j, r.openaiModel, r.openaiKey, init));
     const pictures = hasImages(j);
+    // OpenAI main: it answers; Groq only when OpenAI fails (pictures stay on OpenAI, Groq's main model can't see).
+    if ((r.main ?? "openai") === "openai" && r.openaiKey && (!pictures || !r.groqKey)) {
+      const first = await openai().catch((e) => { console.error("[ai] OpenAI unreachable:", e?.message); return null; });
+      if (first?.ok || !r.groqKey) return first ?? new Response(JSON.stringify({ error: { message: "AI unreachable" } }), { status: 503 });
+      const why = first ? await first.clone().text().catch(() => "") : "unreachable";
+      if (first && !shouldFallBack(first.status, why) && first.status !== 400) return first;
+      console.error(`[ai] OpenAI failed${first ? ` ${first.status}` : ""}: ${why.slice(0, 200)} — using Groq`);
+      let g: Response | null = await base(GROQ_CHAT, forGroq(j, r.groqModel, r.groqKey, init)).catch(() => null);
+      if (g && !g.ok && g.status === 400 && j.response_format) g = await base(GROQ_CHAT, forGroq(j, r.groqModel, r.groqKey, init, true)).catch(() => null);
+      if (g && !g.ok) console.error("[ai] Groq backup failed:", g.status, (await g.clone().text().catch(() => "")).slice(0, 200));
+      return g ?? first ?? new Response(JSON.stringify({ error: { message: "AI unreachable" } }), { status: 503 });
+    }
     // Pictures: OpenAI sees them best; without an OpenAI key, Groq's vision model.
     if (pictures && r.openaiKey) {
       const res = await openai().catch(() => null);
@@ -115,13 +128,17 @@ export function installAi(source: Record<string, string | undefined> = process.e
     groqModel: source.GROQ_MODEL?.trim() || "openai/gpt-oss-120b",
     groqVisionModel: source.GROQ_VISION_MODEL?.trim() || "meta-llama/llama-4-scout-17b-16e-instruct",
     openaiKey: realOpenAiKey(source.OPENAI_API_KEY),
-    openaiModel: source.OPENAI_BACKUP_MODEL?.trim() || "gpt-5-mini",
+    openaiModel: source.OPENAI_MODEL?.trim() || source.OPENAI_BACKUP_MODEL?.trim() || "gpt-4o-mini",
+    main: /^groq$/i.test(source.AI_MAIN?.trim() || "") ? "groq" : "openai",
   };
   if (!route.groqKey && !route.openaiKey) { console.log("[ai] No AI key found (GROQ_API_KEY or OPENAI_API_KEY)"); return false; }
   globalThis.fetch = aiRouter(globalThis.fetch.bind(globalThis), route);
   // Features check for an OpenAI key before offering AI; with only Groq they should still work.
   if (!route.openaiKey) process.env.OPENAI_API_KEY = PLACEHOLDER;
-  console.log(`[ai] Main: ${route.groqKey ? `Groq (${route.groqModel})` : "none"} · Backup: ${route.openaiKey ? `OpenAI (${route.openaiModel})` : "none (set OPENAI_API_KEY)"}`);
+  const groq = route.groqKey ? `Groq (${route.groqModel})` : "none";
+  const openai = route.openaiKey ? `OpenAI (${route.openaiModel})` : "none (set OPENAI_API_KEY)";
+  const openaiMain = route.main === "openai" && !!route.openaiKey;
+  console.log(`[ai] Main: ${openaiMain ? openai : groq} · Backup: ${openaiMain ? groq : openai}`);
   return true;
 }
 /** Old name, kept for callers. */

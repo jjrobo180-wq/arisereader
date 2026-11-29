@@ -5,7 +5,7 @@ import { aiRouter, findBackup, forOpenAi, realOpenAiKey, shouldFallBack, type Ai
 
 const OPENAI = "https://api.openai.com/v1/chat/completions";
 const GROQ = "https://api.groq.com/openai/v1/chat/completions";
-const route: AiRoute = { groqKey: "gsk_x", groqModel: "openai/gpt-oss-120b", groqVisionModel: "groq-vision", openaiKey: "sk-real", openaiModel: "gpt-5-mini" };
+const route: AiRoute = { groqKey: "gsk_x", groqModel: "openai/gpt-oss-120b", groqVisionModel: "groq-vision", openaiKey: "sk-real", openaiModel: "gpt-5-mini", main: "groq" };
 const ok = (text = "hi") => new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), { status: 200 });
 type Call = { url: string; body: any; auth: string };
 function fake(answers: ((c: Call) => Response)[]) {
@@ -88,4 +88,19 @@ test("keys: the placeholder isn't a real OpenAI key; the Groq key is found under
   assert.deepEqual(findBackup({ MY_GROQ: "gsk_2" }), { kind: "groq", key: "gsk_2" });
   assert.equal(shouldFallBack(400, "context_length_exceeded"), true);
   assert.equal(forOpenAi({ max_tokens: 5, temperature: 1 }, "gpt-4.1-mini", "k", undefined).body, JSON.stringify({ max_tokens: 5, temperature: 1, model: "gpt-4.1-mini" }));
+});
+
+test("OpenAI main (the default): gpt-4o-mini answers; Groq only when OpenAI fails", async () => {
+  const main: AiRoute = { ...route, main: "openai", openaiModel: "gpt-4o-mini" };
+  const f = fake([() => ok("from openai")]);
+  const res = await aiRouter(f.base, main)(OPENAI, chat());
+  assert.equal((await res.json()).choices[0].message.content, "from openai");
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].body.model, "gpt-4o-mini");
+  assert.equal(f.calls[0].body.max_tokens, 900); // gpt-4o-mini keeps max_tokens and temperature
+  assert.equal(f.calls[0].body.temperature, 0.4);
+  const g = fake([() => new Response('{"error":{"code":"insufficient_quota"}}', { status: 429 }), () => ok("from groq")]);
+  assert.equal((await (await aiRouter(g.base, main)(OPENAI, chat())).json()).choices[0].message.content, "from groq");
+  assert.equal(g.calls[1].url, GROQ);
+  assert.equal(g.calls[1].body.model, "openai/gpt-oss-120b");
 });
