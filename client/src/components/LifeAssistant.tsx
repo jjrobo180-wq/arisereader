@@ -102,7 +102,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ today: today(), about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
+          body: JSON.stringify({ today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
         });
         body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.message || "Arise AI couldn't answer right now.");

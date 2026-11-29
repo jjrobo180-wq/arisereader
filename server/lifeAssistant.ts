@@ -1,11 +1,14 @@
 // Arise AI (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
 // (only the areas they share); the AI answers with a reply and changes for the app to make. When it needs current
-// facts (news, weather, scores, hours) it asks for one web search, answered by Perplexity, then answers again.
+// facts it asks for one look-up, then answers again: the weather from Open-Meteo (free), anything else from the
+// web (OpenAI's web search, then Perplexity).
 // Nothing about the person is stored here: only a count of messages per day, to keep the cost in check.
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { cleanTurns, type ChatTurn } from "./hubChat";
-import { perplexityChat, perplexityKey } from "./aiProvider";
+import { perplexityChat, perplexityKey, realOpenAiKey } from "./aiProvider";
+import { weatherFacts } from "./askLookup";
+import { WEATHER_ASK } from "@shared/ariseAsks";
 import { ASSISTANT_SYSTEM, readAnswer, type Action } from "@shared/lifeAssistant";
 
 export const ASSISTANT_DAILY_LIMIT = 100;
@@ -36,11 +39,38 @@ export type AssistantDeps = {
   getSetting: (key: string) => Promise<string>;
   upsertSetting: (key: string, value: string) => Promise<void>;
   ask?: AssistantAsk;
-  search?: (query: string) => Promise<string>;
+  search?: (query: string, where: { tz?: string; place?: string }) => Promise<string>;
   configured?: () => boolean;
 };
 
-const webSearch = async (q: string) => {
+/** OpenAI's web search (the Responses API's web_search tool): current facts, with where they're from. */
+async function openAiWeb(q: string): Promise<string> {
+  const key = realOpenAiKey(process.env.OPENAI_API_KEY);
+  if (!key) return "";
+  try {
+    const res = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: process.env.OPENAI_SEARCH_MODEL || "gpt-4o-mini", tools: [{ type: "web_search" }], input: `Look this up on the web and answer briefly with the current facts and where they're from: ${q}`, max_output_tokens: 700 }),
+      signal: AbortSignal.timeout(40_000),
+    });
+    if (!res.ok) { console.error("[assistant] web search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200)); return ""; }
+    const j: any = await res.json();
+    if (typeof j?.output_text === "string") return j.output_text;
+    return (Array.isArray(j?.output) ? j.output : []).flatMap((o: any) => o?.content || []).filter((c: any) => c?.type === "output_text").map((c: any) => String(c.text || "")).join("\n");
+  } catch (e: any) { console.error("[assistant] web search failed:", e?.message); return ""; }
+}
+
+/** One look-up: the weather from Open-Meteo (free, no key) for the place named or the one in their Weather
+ *  plugin, else their time zone's city; anything else from OpenAI's web search, then Perplexity. */
+const webSearch = async (q: string, where: { tz?: string; place?: string }) => {
+  if (WEATHER_ASK.test(q)) {
+    const ask = /\b(in|for|at|near|around)\s+[A-Z]/.test(q) || !where.place ? q : `${q} in ${where.place}`;
+    const w = await weatherFacts(ask, where.tz).catch(() => null);
+    if (w) return `${w.facts}\n(${w.source})`;
+  }
+  const web = await openAiWeb(q);
+  if (web.trim()) return web;
   if (!(await perplexityKey())) return "";
   return perplexityChat("Answer briefly with the current facts and name your sources. Plain text.", q, 30_000).catch(() => "");
 };
@@ -96,7 +126,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(7000 / want.length))}` : `There is no "${k}" data.`); }
         if (answer.search && !searched) {
           searched = answer.search;
-          const found = await search(answer.search);
+          const found = await search(answer.search, { tz: typeof req.body?.tz === "string" ? req.body.tz.slice(0, 60) : undefined, place: typeof req.body?.place === "string" ? req.body.place.slice(0, 80) : undefined });
           parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
         }
         if (!parts.length) break;

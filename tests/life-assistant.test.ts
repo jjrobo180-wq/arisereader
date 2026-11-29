@@ -264,3 +264,28 @@ test("the on-device setting is kept with what it remembers", () => {
   assert.equal(cleanFamily({ ...emptyFamily(), assistant: { memory: [], share: {}, local: false } }).assistant?.local, false);
   assert.equal(cleanFamily({ ...emptyFamily(), assistant: { memory: [], share: {} } }).assistant?.local, undefined);
 });
+
+test("the weather comes from Open-Meteo for the place in their Weather plugin", async () => {
+  const { registerAssistantRoutes } = await import("../server/lifeAssistant");
+  const realFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = (async (u: any) => {
+    urls.push(String(u));
+    if (String(u).includes("geocoding")) return new Response(JSON.stringify({ results: [{ name: "Denver", admin1: "Colorado", country_code: "US", latitude: 39.7, longitude: -105 }] }));
+    return new Response(JSON.stringify({ current: { temperature_2m: 41, apparent_temperature: 38, weather_code: 0, wind_speed_10m: 5 }, daily: { time: ["2026-11-28"], weather_code: [0], temperature_2m_max: [50], temperature_2m_min: [25], precipitation_probability_max: [0] } }));
+  }) as any;
+  try {
+    const routes: Record<string, any> = {};
+    const prompts: string[] = [];
+    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; } } as any, (_q: any, _r: any, n: any) => n(), {
+      getSetting: async () => "", upsertSetting: async () => {}, configured: () => true,
+      ask: async (m) => { prompts.push(m[0].content); return prompts.length === 1 ? '{"reply":"","search":"weather today"}' : '{"reply":"Clear and 41°F in Denver."}'; },
+    });
+    let out: any = null;
+    const res: any = { status() { return res; }, json(b: any) { out = b; return res; }, set() { return res; } };
+    await routes["/api/assistant"]({ user: { id: 9 }, body: { place: "Denver", tz: "America/Denver", about: "Name: Jay", messages: [{ role: "user", content: "what's the weather" }] } }, res);
+    assert.ok(urls.some((u) => u.includes("geocoding") && u.includes("Denver")));
+    assert.match(prompts[1], /Weather for Denver, Colorado from Open-Meteo/);
+    assert.equal(out.reply, "Clear and 41°F in Denver.");
+  } finally { globalThis.fetch = realFetch; }
+});
