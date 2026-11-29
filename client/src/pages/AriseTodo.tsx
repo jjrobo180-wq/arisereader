@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from "react";
 import { fillDaily } from "@shared/dailySettings";
-import { listenForDuoLinks } from "@/lib/duoLinks";
+import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
 import AllAccessPopup from "@/components/AllAccessPopup";
 import ShareNews from "@/components/family-hub/ShareNews";
@@ -90,7 +90,7 @@ import Quotes from "@/components/family-hub/Quotes";
 import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import PluginStore, { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
-import { OPEN_STORE_KEY, driveAppPlugin, dropAppPlugin, isAddable, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
 import OfficeApp from "@/components/office/OfficeApp";
 import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
@@ -174,7 +174,7 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
-import { OPEN_AI_EVENT, OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
+import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
 import { foldMenu } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
@@ -379,6 +379,9 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
  *  (server/familySpace.ts). `onFamilyPeople` opens the family's people and code (pages/FamilyHub.tsx). */
 export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family"; onFamilyPeople?: () => void } = {}) {
   const familySpace = space === "family";
+  // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
+  const aiAdd = useRef<() => void>(() => {});
+  useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
   const hubTitle = familySpace ? "FamilyHub" : "LifeHub";
   const [location, navigate] = useLocation();
   const { user, token, logout } = useAuth();
@@ -1394,6 +1397,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     </div>
   </div>;
   /** Adds or removes a Plugin Gallery app: used by the gallery and by the menu's remove buttons. */
+  // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri in a hub that doesn't have it yet:
+  // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
+  aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
   const togglePlugin = (p: Plugin, on: boolean) => {
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
         if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
@@ -1762,7 +1768,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-lg:bottom-0 max-lg:right-auto max-lg:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           {[
             // On a phone the AI assistant opens from here, so only one round button sits over the page.
-            ...(family.widgets.chat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise Intelligence", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT)) }] : []),
+            ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise Intelligence", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => openAi() }] : []),
             { key: "task", label: "Task", detail: "", icon: <CheckSquare size={16} />, go: openAdd },
             { key: "list", label: "List", detail: "A new list of tasks", icon: <FolderPlus size={16} />, go: () => setAddingList(true) },
             { key: "calendar", label: "Event", detail: "", icon: <CalendarDays size={16} />, go: () => goSection("calendar"), section: "calendar" },
@@ -1798,7 +1804,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {osOn && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
     {osOn && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="life" upgradeHref="#/billing" /></>}
       items={[{ id: "search", label: "Search", detail: `Everything in ${hubTitle}`, onClick: () => setSearching(true) }, { id: "duo", label: "Split screen", onClick: () => { setCustomizeTab("duo"); setCustomizing(true); } }, ...moreGroups.flatMap((g) => g.items)]} />}
-    {tabBar && !osOn && <PhoneTabBar ai={family.widgets.chat} name={user.displayName || user.username || ""}
+    {tabBar && !osOn && <PhoneTabBar name={user.displayName || user.username || ""}
       home={shown === "home" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store} tasks={shown === "tasks" && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && !store}
       addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}

@@ -86,7 +86,8 @@ import DriveApp from "@/components/family-hub/DriveApp";
 import DropApp from "@/components/family-hub/DropApp";
 import { cleanSpreadsheets, type Spreadsheet } from "@shared/sheetsApp";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
-import { OPEN_STORE_KEY, driveAppPlugin, dropAppPlugin, isAddable, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
+import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -181,7 +182,7 @@ import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
 import { onAskFinished, openAsk, startTaskAsk, useAriseAsks } from "@/lib/ariseAsks";
 import { isAskId, parseTaskAsk } from "@shared/ariseAsks";
 import { inDuoPane, useAriseDuo } from "@/lib/useAriseDuo";
-import { OPEN_AI_EVENT, OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
+import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
 import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import SameBothHubs from "@/components/SameBothHubs";
@@ -507,6 +508,9 @@ function TeacherHubPage() {
   // The "⋯" menu on one app in the side menu (or press and hold it on a phone): which one is open.
   const [itemMenu, setItemMenu] = useState<string | null>(null);
   const holdTimer = useRef<number | null>(null), held = useRef(false);
+  // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
+  const aiAdd = useRef<() => void>(() => {});
+  useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
   const holdFor = (id: string) => ({
     onContextMenu: (e: { preventDefault: () => void }) => { e.preventDefault(); setItemMenu(id); },
     onTouchStart: () => { held.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { held.current = true; setItemMenu(id); }, 500); },
@@ -1121,6 +1125,9 @@ function TeacherHubPage() {
   const moveMenuBy = (key: string, dir: -1 | 1) => { const next = moveInMenu(menuOrder, key, dir, folderOf); if (next) saveMenu(next); };
   const moveMenuTo = (key: string, before: string | null) => saveMenu(dropInMenu(menuOrder, key, before));
   /** Adds or removes a Plugin Gallery app: used by the gallery and by the menu's "Remove app". */
+  // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri while WorkHub doesn't have it yet:
+  // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
+  aiAdd.current = () => { if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
           if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
@@ -2134,7 +2141,7 @@ function TeacherHubPage() {
               className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-md:bottom-0 max-md:right-auto max-md:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
               {[
                 // On a phone the AI assistant opens from here, so only one round button sits over the page.
-                ...((workspace as any).aiChat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Ask AI", detail: "The AI assistant", icon: <Sparkles className="h-4 w-4" />, go: () => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT)) }] : []),
+                ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Arise Intelligence", detail: "Knows your work, updates WorkHub", icon: <Sparkles className="h-4 w-4" />, go: () => openAi() }] : []),
                 { key: "ai", label: "With AI", detail: "Paste, photo or file", icon: <WandSparkles className="h-4 w-4" />, go: () => startAdding({}) },
                 { key: "event", label: "Event or reminder", detail: "", icon: <Calendar className="h-4 w-4" />, go: () => setQuickEvent(true) },
                 { key: "task", label: "To-do", detail: "", icon: <CheckSquare className="h-4 w-4" />, go: () => setTab("tasks"), tab: "tasks" as HubTab },
@@ -2170,7 +2177,7 @@ function TeacherHubPage() {
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}
-      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" ai={!!(workspace as any).aiChat} name={user.displayName || user.username || ""}
+      {canUseHub && loaded && !loadError && !needsPlan && tabBar && !osOn && <PhoneTabBar hub="work" name={user.displayName || user.username || ""}
         home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}

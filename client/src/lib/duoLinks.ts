@@ -69,6 +69,12 @@ export function listenForWidgetWebLinks(): void {
 export const AI_LINK_EVENT = "arise-ai-open";
 let aiWaiting: AiAsk | null = null;
 export const takeAiLink = () => { const a = aiWaiting; aiWaiting = null; return a; };
+/** Opens Arise Intelligence in whichever hub is on screen (LifeHub, FamilyHub or WorkHub). If that hub doesn't have it
+ *  yet, the hub adds it (pages/AriseTodo.tsx, pages/TeacherHub.tsx listen) and it opens once it's there. */
+export function openAi(ask: Partial<AiAsk> = {}): void {
+  aiWaiting = { text: "", attach: false, send: false, talk: false, voice: false, ...ask };
+  window.dispatchEvent(new CustomEvent(AI_LINK_EVENT, { detail: { ...aiWaiting, fromLink: true } }));
+}
 /** Arise Intelligence widget taps open the chat from anywhere in the app: set once at start-up (main.tsx). */
 export function listenForAiLinks(): void {
   let last = "";

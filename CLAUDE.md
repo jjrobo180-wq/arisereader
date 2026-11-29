@@ -10,6 +10,10 @@
   asking: the iPhone app gets no web updates (see "No live updates" below), so a fix reaches the owner's phone
   only in a new build. The owner said so on Nov 26, 2026. Changes only to `server/`, `tests/` or docs need no build.
 
+- **Every hub, every time.** Anything added or changed for one hub goes to ALL hubs (LifeHub, FamilyHub and WorkHub;
+  `pages/AriseTodo.tsx` is LifeHub and FamilyHub, `pages/TeacherHub.tsx` is WorkHub) unless the owner says otherwise.
+  The owner said so on Nov 29, 2026.
+
 ## App Store rules this repository follows
 
 - **No live updates.** No iPhone app downloads new web code after App Review (guidelines 2.5.2 and 2.5.19), so web
