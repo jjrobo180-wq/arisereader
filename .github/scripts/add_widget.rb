@@ -67,8 +67,8 @@ if own.empty?
   # The Rise Score widgets (day, week and year standing) come with the task designs.
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoScores.swift")) if widgets.any? { |w| designs.(w) }
   # Arise Intelligence's Control Center button opens the app through this intent, built into the extension too
-  # (its imports are already at the top of AriseWidgets.swift).
-  src += "\n" + File.read(File.join(root, "native/arise-intents/AriseOpenIntent.swift")).gsub(/^import .*$/, "") if widgets.any? { |w| designs.(w) }
+  # (its imports are already at the top of AriseWidgets.swift; the app-only part, which hands the link to Capacitor, is left out).
+  src += "\n" + File.read(File.join(root, "native/arise-intents/AriseOpenIntent.swift")).gsub(/^import .*$/, "").gsub("#if canImport(Capacitor)", "#if false") if widgets.any? { |w| designs.(w) }
   src = src.sub("__WIDGETS__", JSON.generate(widgets)).sub("__TINT__", tint || "ff5a1f").sub("__STRUCTS__", structs).sub("__BUNDLE__", bundle)
 else
   # An app's own widgets (Arise Notes): used as they are.

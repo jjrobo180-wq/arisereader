@@ -87,6 +87,8 @@ test("Siri, Spotlight, the Action Button and Control Center open Arise Intellige
   for (const m of shortcuts.matchAll(/^\s+"([^"]+)",?$/gm)) assert.ok(m[1].includes("\\(.applicationName)"), m[1]);
   const rb = readFileSync(".github/scripts/add_widget.rb", "utf8");
   assert.ok(rb.includes("native/arise-intents/AriseOpenIntent.swift") && rb.includes("AriseShortcuts.swift"));
+  // In the widget extension the app-only part is left out (Capacitor can be found there but isn't linked).
+  assert.ok(rb.includes('.gsub("#if canImport(Capacitor)", "#if false")') && open.includes("#if canImport(Capacitor)"));
   assert.ok(readFileSync("native/widget-extension/DuoDesigns.swift", "utf8").includes("ControlWidgetButton(action: OpenAriseIntelligenceIntent())"));
   const plist = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
   assert.ok(plist.includes("NSSpeechRecognitionUsageDescription") && plist.includes("INAlternativeAppNames"));
