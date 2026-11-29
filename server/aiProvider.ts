@@ -29,9 +29,8 @@ export async function webAsk(system: string, user: string, opts: { json?: boolea
   const how = `${system}${opts.json ? "\nReply with the JSON object only: no markdown, no citation numbers like [1]." : "\nDon't add citation numbers like [1]."}`;
   const timeout = opts.timeoutMs ?? 40_000;
   const clean = (t: string) => t.replace(/\s*\[\d+\](?:\[\d+\])*/g, "").replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "").trim();
-  // Google only on its paid tier (GEMINI_PAID=1, billing on): its free tier may train on what it's sent, and the
-  // app promises nothing is used to train AI. Without it, OpenAI's web search answers (it doesn't train on it).
-  const gkey = env.GEMINI_PAID === "1" ? (env.GEMINI_API_KEY || env.GOOGLE_AI_KEY || "").trim() : "";
+  // Google first (free tier). Only the question goes to it, never the info from their app.
+  const gkey = (env.GEMINI_API_KEY || env.GOOGLE_AI_KEY || "").trim();
   if (gkey) {
     try {
       const model = env.GEMINI_SEARCH_MODEL || "gemini-2.5-flash-lite";

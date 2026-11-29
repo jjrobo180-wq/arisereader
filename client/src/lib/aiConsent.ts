@@ -22,7 +22,7 @@ const AI_PATHS = [
 
 const KEY = "arise-ai-consent-v1";
 /** Who the AI providers are (named in the privacy policy; the consent sheet says "third-party AI providers"). */
-export const AI_PROVIDERS = "OpenAI and Groq (and OpenAI or Google's paid service for web look-ups, which get only your question)";
+export const AI_PROVIDERS = "OpenAI and Groq (and Google for web look-ups, which get only your question)";
 export const AI_OFF_MESSAGE = "AI is off because you chose not to send text to our AI providers. You can allow it the next time you use an AI feature.";
 
 export function isAiRequest(method: string, url: string): boolean {

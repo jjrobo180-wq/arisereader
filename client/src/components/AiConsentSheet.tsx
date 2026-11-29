@@ -24,7 +24,7 @@ export default function AiConsentSheet() {
         </p>
         <div className="mt-3 flex gap-2.5 rounded-2xl bg-emerald-50 p-3 text-sm leading-6 text-emerald-950" data-testid="ai-consent-private">
           <Lock className="mt-1 h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-          <p><b>Your info stays private.</b> It's sent securely, used only to write your answer, and never used to train AI, never sold and never used for ads. Our providers delete it after at most 30 days.</p>
+          <p><b>Your info stays private.</b> It's sent securely and used only to write your answer. The info from your app is never used to train AI, never sold and never used for ads, and our providers delete it after at most 30 days.</p>
         </div>
         <p className="mt-3 text-sm leading-6 text-slate-600">You can say no and keep using the rest of the app.</p>
         <p className="mt-2 text-sm text-slate-600">

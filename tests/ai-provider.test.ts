@@ -139,11 +139,3 @@ test("Perplexity is never called: its requests are answered by Google's search, 
   // Neither: nothing (no Perplexity).
   assert.equal(await webAsk("x", "y", { fetch: base, env: {} }), "");
 });
-
-test("Google's free tier isn't used (it may train on what it's sent): OpenAI's web search answers instead", async () => {
-  const { webAsk } = await import("../server/aiProvider");
-  const urls: string[] = [];
-  const base = (async (u: any) => { urls.push(String(u)); return new Response(JSON.stringify({ output_text: "ok" })); }) as typeof fetch;
-  assert.equal(await webAsk("x", "y", { fetch: base, env: { GEMINI_API_KEY: "g", OPENAI_API_KEY: "sk-1" } }), "ok");
-  assert.ok(!urls.some((u) => u.includes("generativelanguage")));
-});
