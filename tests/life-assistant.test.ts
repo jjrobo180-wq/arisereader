@@ -289,3 +289,41 @@ test("the weather comes from Open-Meteo for the place in their Weather plugin", 
     assert.equal(out.reply, "Clear and 41°F in Denver.");
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("instant commands: night and day mode, themes, plugins and apps by name, with no AI", async () => {
+  const { quickCommand, wantsLocal, claimsWithoutDoing } = await import("../shared/lifeAssistant");
+  const app = { apps: [{ id: "budget", label: "Budget" }], gallery: [{ id: "life-chores", name: "Chores", tagline: "", category: "Everyday", installed: false }], themes: [{ id: "tile", name: "Tile", tagline: "" }], theme: "classic", night: false, plan: "Free" };
+  assert.deepEqual(quickCommand("Switch to night mode", app), [{ type: "set_night", on: true }]);
+  assert.deepEqual(quickCommand("Switch to day mode", app), [{ type: "set_night", on: false }]);
+  assert.deepEqual(quickCommand("dark mode", app), [{ type: "set_night", on: true }]);
+  assert.deepEqual(quickCommand("turn night mode off", app), [{ type: "set_night", on: false }]);
+  assert.deepEqual(quickCommand("change my theme to Tile", app), [{ type: "set_theme", id: "tile" }]);
+  assert.deepEqual(quickCommand("add the chores plugin", app), [{ type: "add_plugin", id: "life-chores" }]);
+  assert.deepEqual(quickCommand("open my budget", app), [{ type: "open_app", id: "budget" }]);
+  assert.equal(quickCommand("what's due today", app), null);
+  assert.equal(quickCommand("add milk to groceries", app), null);
+  assert.equal(wantsLocal("No you didn't"), false);
+  assert.equal(wantsLocal("what's due today?"), true);
+  assert.equal(wantsLocal("tell me a joke"), false);
+  assert.equal(claimsWithoutDoing("I've switched back to day mode for you.", []), true);
+  assert.equal(claimsWithoutDoing("You have 3 to-dos.", []), false);
+});
+
+test("an answer that says it did something without doing it is asked again; an empty one gets a friendly reply", async () => {
+  const { registerAssistantRoutes } = await import("../server/lifeAssistant");
+  const run = async (answers: string[]) => {
+    const routes: Record<string, any> = {};
+    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; } } as any, (_q: any, _r: any, n: any) => n(), {
+      getSetting: async () => "", upsertSetting: async () => {}, configured: () => true, ask: async () => answers.shift() ?? "",
+    });
+    let out: any = null, status = 200;
+    const res: any = { status(s: number) { status = s; return res; }, json(b: any) { out = b; return res; }, set() { return res; } };
+    await routes["/api/assistant"]({ user: { id: 11 }, body: { about: "x", messages: [{ role: "user", content: "add milk" }] } }, res);
+    return { out, status };
+  };
+  const a = await run(['{"reply":"I\'ve added milk to your groceries."}', '{"reply":"Added milk.","actions":[{"type":"add_groceries","items":["milk"]}]}']);
+  assert.deepEqual(a.out.actions.map((x: any) => x.type), ["add_groceries"]);
+  const b = await run(["", ""]);
+  assert.equal(b.status, 200);
+  assert.match(b.out.reply, /didn't catch that/);
+});

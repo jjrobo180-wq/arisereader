@@ -6,7 +6,7 @@ import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Smartphone, S
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, readAnswer, shares, wantsCloud, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, quickCommand, readAnswer, shares, wantsLocal, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
@@ -51,6 +51,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const fit = useFitData(token);
   const prefs: AssistantPrefs = data.family.assistant ?? emptyAssistant();
   const latest = useRef({ data, fit: fit.data, prefs, app });
+  const acctCache = useRef<{ at: number; data: AcctData | null } | null>(null);
   latest.current = { data, fit: fit.data, prefs, app };
 
   useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
@@ -78,12 +79,24 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     setTurns(next); setDraft(""); setError(""); setBusy(true);
     const now = new Date();
     const appNow = latest.current.app;
-    // Accountability lives on the server (shared with the people they invited): fetched fresh for each message.
-    let acct: AcctData | null = null;
-    if (token) {
+    // Instant: night/day mode, a theme, opening an app, adding a plugin by name. No AI, no wait.
+    const quick = appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
+    if (quick) {
+      const changes = quick.map((a) => appChange(a)).filter((c): c is Change => !!c);
+      if (changes.length) {
+        setTurns((t) => [...t, { role: "assistant", content: "", changes }]);
+        if (quick.some((a) => a.type === "open_app")) window.setTimeout(() => setOpen(false), 700);
+        setBusy(false);
+        return;
+      }
+    }
+    // Accountability lives on the server (shared with the people they invited): fetched only when the question is
+    // about it, or kept from the last 2 minutes, so other messages don't wait on it.
+    let acct: AcctData | null = acctCache.current && Date.now() - acctCache.current.at < 120_000 ? acctCache.current.data : null;
+    if (token && !acct && /\b(accountab|wife|husband|partner|buddy|spouse|check-?in|did (she|he|they)|my (son|daughter|kid|family))/i.test(content)) {
       try {
         const r = await fetch(`${API_BASE}/api/accountability?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) });
-        if (r.ok) { const b = await r.json(); if (Array.isArray(b?.spaces) && b.spaces.length) acct = { me: b.me, tasks: b.tasks || [], checkins: b.checkins || [], spaces: b.spaces }; }
+        if (r.ok) { const b = await r.json(); if (Array.isArray(b?.spaces) && b.spaces.length) acct = { me: b.me, tasks: b.tasks || [], checkins: b.checkins || [], spaces: b.spaces }; acctCache.current = { at: Date.now(), data: acct }; }
       } catch { /* not reachable: answered without it */ }
     }
     const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
@@ -92,9 +105,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // anything it can't do well, or doesn't answer properly, goes to the cloud AI.
       let body: any = null;
       let onPhone: false | "iphone" | "computer" = false;
-      const here = latest.current.prefs.local !== false && !wantsCloud(content) ? await localAiStatus() : null;
+      const here = latest.current.prefs.local !== false && wantsLocal(content) ? await localAiStatus() : null;
       if (here?.available) {
-        const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))));
+        // A few seconds at most: if the device is slow, the cloud answers instead.
+        const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))), 400, 8000);
         const a = raw ? readAnswer(raw) : null;
         if (a && localAnswerOk(a, content)) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
       }

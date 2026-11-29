@@ -610,6 +610,7 @@ The app: {"type":"add_plugin","id":"<gallery id>"}  {"type":"remove_plugin","id"
 
 /** The AI's answer, made safe: the reply text, the changes, and a web search if it asked for one. */
 export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string; look: string[] } {
+  if (typeof raw !== "string") raw = String(raw ?? "");
   let text = String(raw || "").trim();
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fence) text = fence[1].trim();
@@ -696,3 +697,38 @@ export function localAnswerOk(a: { reply: string; actions: Action[]; search: str
   if (/^\s*[{[]/.test(a.reply) || /"actions"\s*:/.test(a.reply)) return false; // it wrote JSON into the reply
   return true;
 }
+
+// ---- Instant commands: done right away, no AI ----
+// "Night mode", "switch to day mode", "change my theme to Tile", "open budget", "add the Chores plugin". These are
+// done by the app itself the moment they're asked, so they're instant and never "said it did but didn't".
+export function quickCommand(q: string, app: AppInfo | undefined): AppAction[] | null {
+  if (!app) return null;
+  const t = q.toLowerCase().replace(/[.!?]+$/, "").trim();
+  if (t.length > 80) return null;
+  const night = /\b(night|dark)\s*mode\b|\bgo dark\b/.test(t), day = /\b(day|light)\s*mode\b/.test(t);
+  if ((night || day) && !(night && day) && /^(please\s+)?(switch|turn|change|go|put|set|use|make|enable|activate|night|dark|day|light)?\b/.test(t)) {
+    const off = /\b(off|disable|stop)\b/.test(t);
+    return [{ type: "set_night", on: night ? !off : off }];
+  }
+  const theme = /\b(?:theme|look)\b.*?\b(?:to|as)\s+(?:the\s+)?([a-z0-9 '-]{2,30})$/.exec(t) || /^(?:use|switch to|change to)\s+(?:the\s+)?([a-z0-9 '-]{2,30})\s+theme$/.exec(t);
+  if (theme) { const want = theme[1].replace(/\s*theme$/, "").trim(); const hit = app.themes.find((x) => x.name.toLowerCase() === want || x.id.toLowerCase() === want); if (hit) return [{ type: "set_theme", id: hit.id }]; }
+  const plug = /^(?:please\s+)?(add|install|get|turn on|remove|uninstall|delete|turn off)\s+(?:the\s+)?(.+?)(?:\s+(?:plugin|app))?$/.exec(t);
+  if (plug) {
+    const name = plug[2].trim();
+    const hit = app.gallery.find((g) => g.name.toLowerCase() === name);
+    if (hit) return [{ type: /add|install|get|turn on/.test(plug[1]) ? "add_plugin" : "remove_plugin", id: hit.id }];
+  }
+  const open = /^(?:please\s+)?(?:open|go to|show me|take me to)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:app|page|plugin))?$/.exec(t);
+  if (open) { const name = open[1].trim(); const hit = app.apps.find((a) => a.label.toLowerCase() === name); if (hit) return [{ type: "open_app", id: hit.id }]; }
+  return null;
+}
+
+/** Things they're likely to ask on the device itself: a positive match, short, standalone (not "no you didn't"). */
+export function wantsLocal(q: string): boolean {
+  if (wantsCloud(q) || q.length > 160) return false;
+  if (/^(no|nope|yes|yeah|ok|okay|why|what\?|huh|that'?s wrong|you didn'?t|try again|wrong)\b/i.test(q.trim())) return false;
+  return LOCAL_TOPICS.some(([re]) => re.test(q));
+}
+
+/** The reply says it did something ("I've switched", "added", "logged") but no change came with it. */
+export const claimsWithoutDoing = (reply: string, actions: Action[]) => !actions.length && /\b(i'?ve|i have|i)\s+(just\s+)?(switched|turned|added|logged|set|moved|checked|marked|removed|changed|scheduled|put|updated|created|saved)\b/i.test(reply);

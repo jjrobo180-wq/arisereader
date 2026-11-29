@@ -10,7 +10,7 @@ import { cleanTurns, type ChatTurn } from "./hubChat";
 import { webAsk } from "./aiProvider";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
-import { ASSISTANT_SYSTEM, readAnswer, type Action } from "@shared/lifeAssistant";
+import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@shared/lifeAssistant";
 
 export const ASSISTANT_DAILY_LIMIT = 100;
 const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
@@ -114,7 +114,12 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         extra += `\n\n${parts.join("\n\n")}`.slice(0, 9000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
-      if (!answer.reply && !answer.actions.length) return res.status(503).json({ message: "No answer came back. Try again." });
+      // It said it did something but sent no change, or said nothing at all: asked once more, plainly.
+      if (claimsWithoutDoing(answer.reply, answer.actions) || (!answer.reply && !answer.actions.length)) {
+        const again = readAnswer(await call(`${extra}\n\nIMPORTANT: your last answer ${answer.reply ? "said you did something but had no actions. If they asked for a change, include the action(s) now" : "was empty"}. Reply with the JSON object only.`).catch(() => ""));
+        if (again.reply || again.actions.length) answer = { ...again, search: "", look: [] };
+      }
+      if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked }); }
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
       const actions: Action[] = answer.actions;
       return res.json({ reply: answer.reply, actions, searched, looked, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
