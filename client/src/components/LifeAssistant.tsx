@@ -1,0 +1,168 @@
+// Arise AI: the LifeHub assistant that knows the person and changes their things (shared/lifeAssistant.ts).
+// The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
+// they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { API_BASE } from "@/lib/queryClient";
+import { useFitData } from "@/pages/fit/fitStore";
+import { AREAS, applyAll, emptyAssistant, picture, shares, type Action, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import type { Family } from "@shared/familyHub";
+
+type Change = { label: string; done: Done; undone?: boolean };
+type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string };
+type Workspace = { tasks: ATask[]; lists: AList[]; family: Family };
+
+const KEY = "arise-ai-chat";
+const STARTERS = [
+  "What's on my plate today?",
+  "I had 2 eggs and toast for breakfast",
+  "Remind me to call mom Friday at 5pm",
+  "Add milk, eggs and bread to groceries",
+  "How am I doing on my goals this week?",
+  "Plan a healthy dinner from what I usually eat",
+];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData }: {
+  token: string | null; accent: string; lift?: boolean; raiseRem?: number; name: string;
+  data: Workspace; setData: (fn: (d: any) => any) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
+  // Only what was said is kept on this device (for this session); the changes' Undo lasts while the chat is open.
+  const [turns, setTurns] = useState<Turn[]>(() => { try { return (JSON.parse(sessionStorage.getItem(KEY) || "[]") as Turn[]).map((t) => ({ role: t.role, content: t.content })); } catch { return []; } });
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const fit = useFitData(token);
+  const prefs: AssistantPrefs = data.family.assistant ?? emptyAssistant();
+  const latest = useRef({ data, fit: fit.data, prefs });
+  latest.current = { data, fit: fit.data, prefs };
+
+  useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy, open]);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { if (settings) setSettings(false); else setOpen(false); } };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open, settings]);
+
+  /** Puts a changed world back into the app: to-dos and the family in LifeHub, the diary in Health & Fitness. */
+  const commit = (before: World, after: World, nextPrefs: AssistantPrefs) => {
+    if (after.tasks !== before.tasks || after.family !== before.family || nextPrefs !== latest.current.prefs) {
+      setData((p: any) => ({ ...p, tasks: after.tasks, family: { ...after.family, assistant: nextPrefs } }));
+    }
+    if (after.fit && after.fit !== before.fit) { const nf = after.fit; fit.update(() => nf); }
+  };
+  const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: latest.current.fit });
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || busy) return;
+    const next = [...turns, { role: "user" as const, content }];
+    setTurns(next); setDraft(""); setError(""); setBusy(true);
+    const now = new Date();
+    const pic = picture(worldNow(), { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs);
+    try {
+      const res = await fetch(`${API_BASE}/api/assistant`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ today: today(), about: pic.text, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.message || "Arise AI couldn't answer right now.");
+      const actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
+      let changes: Change[] = [];
+      if (actions.length) {
+        const before = worldNow();
+        const r = applyAll(actions, before, latest.current.prefs, pic.refs, new Date(), uid);
+        if (r.done.length) { commit(before, r.world, r.prefs); changes = r.done.map((d) => ({ label: d.label, done: d })); }
+      }
+      setTurns((t) => [...t, { role: "assistant", content: String(body?.reply || (changes.length ? "Done." : "")), changes, searched: body?.searched || undefined }]);
+    } catch (e: any) {
+      setError(e?.message || "Arise AI couldn't answer right now.");
+    } finally { setBusy(false); }
+  }
+  const undo = (ti: number, ci: number) => {
+    const c = turns[ti]?.changes?.[ci];
+    if (!c || c.undone) return;
+    const before = worldNow();
+    const r = c.done.undo(before, latest.current.prefs);
+    commit(before, r.world, r.prefs);
+    setTurns((all) => all.map((t, i) => (i !== ti ? t : { ...t, changes: t.changes!.map((x, j) => (j === ci ? { ...x, undone: true } : x)) })));
+  };
+  const submit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
+  const setPrefs = (fn: (p: AssistantPrefs) => AssistantPrefs) => setData((p: any) => ({ ...p, family: { ...p.family, assistant: fn(p.family.assistant ?? emptyAssistant()) } }));
+  const first = (name || "").split(" ")[0];
+  const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
+
+  return <>
+    {!open && <button type="button" onClick={() => setOpen(true)} aria-label="Open Arise AI" data-testid="hub-chat-open" data-duo-chrome=""
+      className={`fixed right-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-90 max-sm:hidden sm:inline-flex ${accent}`} style={{ bottom: `calc(max(1.25rem, env(safe-area-inset-bottom)) + ${(lift ? 4.25 : 0) + raiseRem}rem)` }}>
+      <Sparkles className="h-6 w-6" />
+    </button>}
+    {open && <div className="fixed inset-0 kb-sheet z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+      <section role="dialog" aria-modal="true" aria-label="Arise AI" data-testid="hub-chat"
+        className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(720px,90vh)] sm:w-[440px] sm:rounded-3xl sm:border sm:border-slate-200">
+        <header className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-[max(0.75rem,var(--sat,env(safe-area-inset-top,0px)))]">
+          {settings
+            ? <button type="button" onClick={() => setSettings(false)} aria-label="Back to the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></button>
+            : <span className={`ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-white ${accent}`}><Sparkles className="h-5 w-5" /></span>}
+          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{settings ? "What Arise AI knows" : "Arise AI"}</p><p className="truncate text-xs text-slate-500">{settings ? "Choose what it can see and change" : "Knows your day · can update your app"}</p></div>
+          {!settings && turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setError(""); }} aria-label="Clear the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Trash2 className="h-4 w-4" /></button>}
+          {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="What Arise AI knows" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Settings2 className="h-5 w-5" /></button>}
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+        </header>
+
+        {settings ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          <p className="text-sm text-slate-600">Arise AI sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
+          <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">{AREAS.map((a) => {
+            const on = shares(prefs, a.id);
+            return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2">
+              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">{a.label}</span><span className="block text-xs text-slate-500">{a.about}</span></span>
+              <input type="checkbox" checked={on} onChange={() => setPrefs((p) => ({ ...p, share: { ...p.share, [a.id]: !on } }))} className="h-5 w-5 accent-violet-600" />
+            </label></li>;
+          })}</ul>
+          <h3 className="mt-6 flex items-center gap-2 text-sm font-bold text-slate-900"><Brain className="h-4 w-4" /> What it remembers</h3>
+          <p className="mt-1 text-xs text-slate-500">Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
+          {prefs.memory.length ? <ul className="mt-2 space-y-1.5">{prefs.memory.map((m) => <li key={m.id} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800">
+            <span className="flex-1">{m.text}</span>
+            <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: p.memory.filter((x) => x.id !== m.id) }))} aria-label={`Forget: ${m.text}`} className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200"><X className="h-4 w-4" /></button>
+          </li>)}</ul> : <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">Nothing yet.</p>}
+          {prefs.memory.length > 0 && <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: [] }))} className="mt-2 min-h-10 rounded-xl px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">Forget everything</button>}
+          <p className="mt-6 text-xs leading-5 text-slate-500">Answers come from our AI providers and can be wrong; check what matters. Food numbers are estimates. For health, money or legal decisions, ask a professional.</p>
+        </div> : <>
+          <div ref={list} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+            {!turns.length && <div>
+              <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""} 👋</p>
+              <p className="mb-3 mt-1 text-sm text-slate-600">I know your to-dos, calendar, goals, food and workouts{sharedCount < AREAS.length ? " (the parts you share)" : ""}, and I can update them. Just talk to me.</p>
+              <div className="grid grid-cols-1 gap-2">{STARTERS.map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
+            </div>}
+            {turns.map((t, i) => t.role === "user"
+              ? <div key={i} className="flex justify-end"><p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p></div>
+              : <div key={i} className="max-w-[92%] space-y-1.5">
+                  {t.searched && <p className="inline-flex items-center gap-1 text-xs text-slate-500"><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
+                  {t.content && <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800">{t.content}</div>}
+                  {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
+                    <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
+                    {!c.undone && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}
+                  </div>)}
+                </div>)}
+            {busy && <p className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</p>}
+            {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">{error}</p>}
+          </div>
+          <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
+              rows={1} maxLength={4000} placeholder="Ask or tell Arise AI anything…" aria-label="Message"
+              className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-slate-400" />
+            <button type="submit" disabled={!draft.trim() || busy} aria-label="Send" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${accent}`}><Send className="h-5 w-5" /></button>
+          </form>
+        </>}
+      </section>
+    </div>}
+  </>;
+}

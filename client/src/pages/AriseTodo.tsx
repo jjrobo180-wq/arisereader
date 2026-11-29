@@ -187,6 +187,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { lifeAlerts } from "@shared/lifeAlerts";
 import { buildLifeBrief } from "@shared/dailyBrief";
 import { HubChat } from "@/components/HubChat";
+import { LifeAssistant } from "@/components/LifeAssistant";
 import { HOME_SIZES, MENU_CLOSES, MENU_SIDES, moveSection, pinId, resizeSection, showSection, sizeOf } from "@shared/hubLayout";
 import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout";
 import HubSwitch from "@/components/HubSwitch";
@@ -1723,7 +1724,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     <FocusExit />
-    {family.widgets.chat && <HubChat hub="life" token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} />}
+    {/* LifeHub: Arise AI, which knows the person's things and changes them. FamilyHub is shared with the family, so
+        what one person tells the AI to remember stays out of it: the plain assistant there. */}
+    {family.widgets.chat && (familySpace
+      ? <HubChat hub="life" token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} />
+      : <LifeAssistant token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} />)}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {/* One floating button that adds anything, mirroring WorkHub. It sits clear of the phone menu
@@ -1734,7 +1739,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-lg:bottom-0 max-lg:right-auto max-lg:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           {[
             // On a phone the AI assistant opens from here, so only one round button sits over the page.
-            ...(family.widgets.chat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Ask AI", detail: "The AI assistant", icon: <Sparkles size={16} />, go: () => document.querySelector<HTMLElement>('[data-testid="hub-chat-open"]')?.click() }] : []),
+            ...(family.widgets.chat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise AI", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => document.querySelector<HTMLElement>('[data-testid="hub-chat-open"]')?.click() }] : []),
             { key: "task", label: "Task", detail: "", icon: <CheckSquare size={16} />, go: openAdd },
             { key: "list", label: "List", detail: "A new list of tasks", icon: <FolderPlus size={16} />, go: () => setAddingList(true) },
             { key: "calendar", label: "Event", detail: "", icon: <CalendarDays size={16} />, go: () => goSection("calendar"), section: "calendar" },

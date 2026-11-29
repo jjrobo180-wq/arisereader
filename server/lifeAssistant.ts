@@ -1,0 +1,94 @@
+// Arise AI (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
+// (only the areas they share); the AI answers with a reply and changes for the app to make. When it needs current
+// facts (news, weather, scores, hours) it asks for one web search, answered by Perplexity, then answers again.
+// Nothing about the person is stored here: only a count of messages per day, to keep the cost in check.
+import type { Express, RequestHandler } from "express";
+import { createAttemptLimiter, waitWords } from "./attemptLimiter";
+import { cleanTurns, type ChatTurn } from "./hubChat";
+import { perplexityChat, perplexityKey } from "./aiProvider";
+import { ASSISTANT_SYSTEM, readAnswer, type Action } from "@shared/lifeAssistant";
+
+export const ASSISTANT_DAILY_LIMIT = 100;
+const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
+
+export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; content: string }[], json: boolean) => Promise<string>;
+
+/** The site's AI (OpenAI's chat endpoint; server/aiProvider.ts sends it on to the backup when OpenAI is off). */
+export const assistantAsk: AssistantAsk = async (messages, json) => {
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: "gpt-4.1", temperature: 0.4, max_tokens: 1500, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    // A model that can't do JSON mode: the caller tries once more without it.
+    if (json && res.status === 400 && /response_format|json/i.test(body)) throw new Error("no-json");
+    console.error("[assistant] AI failed:", res.status);
+    throw new Error(res.status === 429 ? "busy" : "failed");
+  }
+  const payload: any = await res.json().catch(() => null);
+  return String(payload?.choices?.[0]?.message?.content || "").trim();
+};
+
+export type AssistantDeps = {
+  getSetting: (key: string) => Promise<string>;
+  upsertSetting: (key: string, value: string) => Promise<void>;
+  ask?: AssistantAsk;
+  search?: (query: string) => Promise<string>;
+  configured?: () => boolean;
+};
+
+const webSearch = async (q: string) => {
+  if (!(await perplexityKey())) return "";
+  return perplexityChat("Answer briefly with the current facts and name your sources. Plain text.", q, 30_000).catch(() => "");
+};
+
+export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps: AssistantDeps) {
+  const ask = deps.ask ?? assistantAsk;
+  const search = deps.search ?? webSearch;
+  const configured = deps.configured ?? (() => !!process.env.OPENAI_API_KEY);
+  const usageKey = (id: number) => `assistant_usage_u${id}`;
+
+  app.post("/api/assistant", auth, async (req: any, res) => {
+    if (!configured()) return res.status(503).json({ message: "Arise AI isn't set up on this site yet." });
+    const userId = Number(req.user?.id);
+    if (!userId) return res.status(401).json({ message: "Sign in to use Arise AI." });
+    const turns: ChatTurn[] = cleanTurns(req.body?.messages);
+    if (!turns.length) return res.status(400).json({ message: "Type a message first." });
+    const who = `asst-u${userId}`;
+    const wait = limiter.retryAfter(who);
+    if (wait > 0) { res.set("Retry-After", String(Math.ceil(wait / 1000))); return res.status(429).json({ message: `You've sent a lot of messages. Try again in ${waitWords(wait)}.` }); }
+
+    const day = typeof req.body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) ? req.body.today : new Date().toISOString().slice(0, 10);
+    let used = 0;
+    try { const u = JSON.parse((await deps.getSetting(usageKey(userId))) || "null"); used = u?.day === day ? Number(u.count) || 0 : 0; } catch { used = 0; }
+    if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise AI today. It's ready again tomorrow.`, code: "assistant_limit" });
+    limiter.fail(who);
+
+    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 16000) : "";
+    const system = `${ASSISTANT_SYSTEM}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
+    const call = async (extra: string) => {
+      const messages = [{ role: "system" as const, content: system + extra }, ...turns];
+      try { return await ask(messages, true); } catch (e: any) { if (e?.message === "no-json") return ask(messages, false); throw e; }
+    };
+    try {
+      let answer = readAnswer(await call(""));
+      let searched = "";
+      if (answer.search) {
+        const found = await search(answer.search);
+        searched = answer.search;
+        answer = readAnswer(await call(found
+          ? `\n\nWeb search results for "${answer.search}":\n${found.slice(0, 6000)}\n\nUse these to answer. Don't ask for another search.`
+          : `\n\nA web search wasn't possible right now. Answer from what you know and say it may not be current. Don't ask for a search.`));
+      }
+      if (!answer.reply && !answer.actions.length) return res.status(503).json({ message: "No answer came back. Try again." });
+      await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
+      const actions: Action[] = answer.actions;
+      return res.json({ reply: answer.reply, actions, searched, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
+    } catch (e: any) {
+      return res.status(503).json({ message: e?.message === "busy" ? "Arise AI is busy. Try again in a minute." : "Arise AI couldn't answer right now. Try again." });
+    }
+  });
+}

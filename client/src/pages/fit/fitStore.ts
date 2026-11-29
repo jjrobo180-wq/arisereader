@@ -29,6 +29,7 @@ export async function fitApi<T>(token: string | null, path: string, init?: Reque
 
 export type Update = (fn: (d: FitData) => FitData) => void;
 
+const FIT_SAVED = "arise-fit-saved";
 export function useFitData(token: string | null) {
   const [data, setData] = useState<FitData>(() => { try { return cleanFit(JSON.parse(read(KEY) || "null")); } catch { return emptyFit(); } });
   const [loaded, setLoaded] = useState(false);
@@ -37,6 +38,7 @@ export function useFitData(token: string | null) {
   const timer = useRef<number | null>(null);
 
   const pushing = useRef(false);
+  const me = useRef(Math.random());
   const push = useCallback(async () => {
     if (pushing.current) { timer.current = window.setTimeout(() => void push(), 800); return; }
     pushing.current = true; setSaving("saving");
@@ -55,6 +57,8 @@ export function useFitData(token: string | null) {
       // Anything typed while this save was out goes in the next one.
       if (same(ref.current, send)) write(DIRTY, null); else { if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void push(), 600); }
       setSaving("idle");
+      // Other screens open at the same time (the task list, Arise AI) pick it up now, not in 30 seconds.
+      window.dispatchEvent(new CustomEvent(FIT_SAVED, { detail: me.current }));
     } catch { setSaving("offline"); }
     finally { pushing.current = false; }
   }, [token]);
@@ -95,7 +99,9 @@ export function useFitData(token: string | null) {
     document.addEventListener("visibilitychange", away);
     window.addEventListener("online", online);
     const every = window.setInterval(() => { if (document.visibilityState === "visible") void pull(); }, 30_000);
-    return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("online", online); window.clearInterval(every); };
+    const other = (e: Event) => { if ((e as CustomEvent).detail !== me.current) void pull(); };
+    window.addEventListener(FIT_SAVED, other);
+    return () => { document.removeEventListener("visibilitychange", away); window.removeEventListener("online", online); window.removeEventListener(FIT_SAVED, other); window.clearInterval(every); };
   }, [push, pull]);
 
   return { data, update, loaded, saving };

@@ -9,6 +9,7 @@ declare const __TODO_APP__: boolean | undefined;
 const AI_PATHS = [
   /\/api\/teacher-hub\/import(\/minutes)?$/,
   /\/api\/hub-chat$/,
+  /\/api\/assistant$/,
   /\/api\/arise-todo\/food\/estimate$/,
   /\/api\/life-plan\/build$/,
   /\/api\/accountability\/ai\/(worksheet|quiz)$/,
