@@ -95,7 +95,10 @@ import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
 import { cleanLinkPage } from "@shared/familyHub";
 import { workLinkPage } from "@shared/workLinks";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
-import { HubChat } from "@/components/HubChat";
+import { LifeAssistant } from "@/components/LifeAssistant";
+import { applyWorkData, lifeToWork, workPicture, workToLife } from "@shared/workAssistant";
+import { HUB_THEMES as WORK_THEMES_ALL, type HubThemeId } from "@shared/appThemes";
+import { setTheme as setHubTheme } from "@shared/hubLayout";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
 import { cleanWidgets } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
@@ -2095,7 +2098,29 @@ function TeacherHubPage() {
         </main>
       </div>
       <FocusExit />
-      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <HubChat hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0} />}
+      {/* Arise AI, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
+          only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
+      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}
+        name={user?.displayName || ""} data={workToLife(workspace) as any}
+        setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
+        app={{
+          info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, plan: "WorkHub" },
+          setPlugin: () => ({ ok: false, label: "Add WorkHub plugins from the Plugin Gallery" }),
+          setTheme: (tid) => setLayout(setHubTheme(layout, tid as HubThemeId)),
+          setNight: (on) => { if (on !== night) toggleNight(); },
+          open: (tid) => { if (!TAB_META.some((t) => t.id === tid)) return false; goTab(tid as HubTab); return true; },
+        }}
+        extra={{
+          picture: (prefs) => workPicture(workspace, TODAY(), prefs),
+          apply: (a, refs, prefs) => {
+            // The same new id both times, so what's shown and what's saved are the same item.
+            const nid = id(), mk = () => nid;
+            const d = applyWorkData(workspace, a as any, refs, prefs, mk);
+            if (!d) return null;
+            setWorkspace((p) => applyWorkData(p, a as any, refs, prefs, mk)?.ws ?? p);
+            return { label: d.label, undo: () => setWorkspace((p) => d.undo(p)) };
+          },
+        }} />}
       {searching && <HubSearch entries={searchEntries} hubName="WorkHub" accent="bg-teal-700" onClose={() => setSearching(false)} />}
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}

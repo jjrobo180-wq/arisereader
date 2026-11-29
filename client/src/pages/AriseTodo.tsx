@@ -186,7 +186,6 @@ import { DailyBrief, useMorningBrief } from "@/components/DailyBrief";
 import { NotificationBell } from "@/components/NotificationBell";
 import { lifeAlerts } from "@shared/lifeAlerts";
 import { buildLifeBrief } from "@shared/dailyBrief";
-import { HubChat } from "@/components/HubChat";
 import { LifeAssistant, type AssistantApp } from "@/components/LifeAssistant";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import { setTheme } from "@shared/hubLayout";
@@ -1751,11 +1750,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     <FocusExit />
-    {/* LifeHub: Arise AI, which knows the person's things and changes them. FamilyHub is shared with the family, so
-        what one person tells the AI to remember stays out of it: the plain assistant there. */}
-    {family.widgets.chat && (familySpace
-      ? <HubChat hub="life" token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} />
-      : <LifeAssistant token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} />)}
+    {/* Arise AI in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
+    {family.widgets.chat && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {/* One floating button that adds anything, mirroring WorkHub. It sits clear of the phone menu

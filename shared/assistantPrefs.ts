@@ -1,7 +1,7 @@
 // What Arise AI keeps about the person (shared/lifeAssistant.ts): kept on the LifeHub family, cleaned with it.
 // Its own small file so shared/familyHub.ts can clean it without importing the assistant.
 
-export type Area = "tasks" | "calendar" | "goals" | "food" | "fitness" | "health" | "money" | "mind" | "plugins" | "app";
+export type Area = "tasks" | "calendar" | "goals" | "food" | "fitness" | "health" | "money" | "mind" | "plugins" | "app" | "students";
 export const AREAS: { id: Area; label: string; about: string }[] = [
   { id: "tasks", label: "To-dos and lists", about: "To-dos, groceries and notes" },
   { id: "calendar", label: "Calendar", about: "Events for the next two weeks" },
@@ -12,6 +12,7 @@ export const AREAS: { id: Area; label: string; about: string }[] = [
   { id: "money", label: "Money", about: "Budget, what's left, bills, spending, income and savings goals" },
   { id: "mind", label: "Mindset", about: "Your why, vision board, Mindset goals and journal" },
   { id: "plugins", label: "Your other plugins", about: "Everything else you keep in your plugins: recipes, trips, contacts, trackers and more" },
+  { id: "students", label: "Students (WorkHub)", about: "Students' names, goals, behavior, services and grades. Off unless you turn it on" },
   { id: "app", label: "Change the app", about: "Add or remove plugins, change the theme, day or night, open apps" },
 ];
 
@@ -36,5 +37,6 @@ export function cleanAssistant(raw: any): AssistantPrefs | undefined {
   for (const a of AREAS) if (raw.share && typeof raw.share[a.id] === "boolean") share[a.id] = raw.share[a.id];
   return { memory, share, ...(typeof raw.local === "boolean" ? { local: raw.local } : {}) };
 }
-export const shares = (p: AssistantPrefs | undefined, a: Area) => p?.share?.[a] !== false;
+/** Students' records are off unless turned on; everything else is on unless turned off. */
+export const shares = (p: AssistantPrefs | undefined, a: Area) => (a === "students" ? p?.share?.students === true : p?.share?.[a] !== false);
 

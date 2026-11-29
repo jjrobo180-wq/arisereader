@@ -83,7 +83,11 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     // Each plugin's detail, sent only when the AI asks to look at it (keeps every message small and fast).
     const more: Record<string, string> = {};
     if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k)) more[k] = v.slice(0, 30000);
-    const system = `${ASSISTANT_SYSTEM}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
+    const hub = req.body?.hub === "work" ? "work" : req.body?.hub === "family" ? "family" : "life";
+    const where = hub === "work"
+      ? "\n\nYou're in their WorkHub (work and school). Its to-dos and notes work like LifeHub's. Its other lists use keys like \"work.meetings\", \"work.lessons\", \"work.emails\" with data_add/data_update/data_remove (look first to see their fields). Don't bring up their personal life here."
+      : hub === "family" ? "\n\nYou're in their FamilyHub, shared with their family: to-dos, calendar, groceries and plugins here are the family's. Anything you remember here, the family can see." : "";
+    const system = `${ASSISTANT_SYSTEM}${where}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
     // No JSON mode: some AIs fail outright when their JSON doesn't parse; readAnswer finds the JSON in the text.
     // If a call fails, it's tried once more with less: the start of the picture and only the last few messages.
     const recent = turns.slice(-8);

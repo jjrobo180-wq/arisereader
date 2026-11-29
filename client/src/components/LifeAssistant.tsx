@@ -8,6 +8,7 @@ import { useFitData } from "@/pages/fit/fitStore";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, quickCommand, readAnswer, shares, wantsLocal, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
+import type { Ref } from "@shared/lifeAssistant";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
 type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer" };
@@ -23,6 +24,7 @@ export type AssistantApp = {
 };
 
 const KEY = "arise-ai-chat";
+const WORK_STARTERS = ["What's on my plate today?", "What meetings do I have this week?", "Remind me to email the team Friday at 9", "Which emails need a reply?", "Switch to night mode"];
 const STARTERS = [
   "What's on my plate today?",
   "I had 2 eggs and toast for breakfast",
@@ -35,26 +37,34 @@ const STARTERS = [
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const uid = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
 
-export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData, app }: {
+/** What another hub adds (WorkHub): its own picture, and its own data changes ("work.meetings"). */
+export type AssistantExtra = {
+  picture: (prefs: AssistantPrefs) => { text: string; more: Record<string, string>; refs: Record<string, Ref> };
+  apply: (a: Action, refs: Record<string, Ref>, prefs: AssistantPrefs) => { label: string; undo: () => void } | null;
+};
+
+export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData, app, hub = "life", extra }: {
   token: string | null; accent: string; lift?: boolean; raiseRem?: number; name: string;
   data: Workspace; setData: (fn: (d: any) => any) => void; app?: AssistantApp;
+  /** life: LifeHub. family: a FamilyHub shared with the family (what it remembers is shared too). work: WorkHub. */
+  hub?: "life" | "family" | "work"; extra?: AssistantExtra;
 }) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
   // Only what was said is kept on this device (for this session); the changes' Undo lasts while the chat is open.
-  const [turns, setTurns] = useState<Turn[]>(() => { try { return (JSON.parse(sessionStorage.getItem(KEY) || "[]") as Turn[]).map((t) => ({ role: t.role, content: t.content })); } catch { return []; } });
+  const [turns, setTurns] = useState<Turn[]>(() => { try { return (JSON.parse(sessionStorage.getItem(`${KEY}-${hub}`) || "[]") as Turn[]).map((t) => ({ role: t.role, content: t.content })); } catch { return []; } });
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  const fit = useFitData(token);
+  const fit = useFitData(hub === "work" ? null : token);
   const prefs: AssistantPrefs = data.family.assistant ?? emptyAssistant();
   const latest = useRef({ data, fit: fit.data, prefs, app });
   const acctCache = useRef<{ at: number; data: AcctData | null } | null>(null);
   latest.current = { data, fit: fit.data, prefs, app };
 
-  useEffect(() => { try { sessionStorage.setItem(KEY, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
+  useEffect(() => { try { sessionStorage.setItem(`${KEY}-${hub}`, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy, open]);
   useEffect(() => {
     if (!open) return;
@@ -70,7 +80,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     }
     if (after.fit && after.fit !== before.fit) { const nf = after.fit; fit.update(() => nf); }
   };
-  const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: latest.current.fit });
+  // WorkHub: no personal fitness data in the picture.
+  const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: hub === "work" ? null : latest.current.fit });
 
   async function send(text: string) {
     const content = text.trim();
@@ -93,13 +104,14 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     // Accountability lives on the server (shared with the people they invited): fetched only when the question is
     // about it, or kept from the last 2 minutes, so other messages don't wait on it.
     let acct: AcctData | null = acctCache.current && Date.now() - acctCache.current.at < 120_000 ? acctCache.current.data : null;
-    if (token && !acct && /\b(accountab|wife|husband|partner|buddy|spouse|check-?in|did (she|he|they)|my (son|daughter|kid|family))/i.test(content)) {
+    if (token && !acct && hub !== "work" && /\b(accountab|wife|husband|partner|buddy|spouse|check-?in|did (she|he|they)|my (son|daughter|kid|family))/i.test(content)) {
       try {
         const r = await fetch(`${API_BASE}/api/accountability?tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(4000) });
         if (r.ok) { const b = await r.json(); if (Array.isArray(b?.spaces) && b.spaces.length) acct = { me: b.me, tasks: b.tasks || [], checkins: b.checkins || [], spaces: b.spaces }; acctCache.current = { at: Date.now(), data: acct }; }
       } catch { /* not reachable: answered without it */ }
     }
     const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
+    if (extra) { const x = extra.picture(latest.current.prefs); pic.text = `${pic.text}\n\n${x.text}`.slice(0, 12000); Object.assign(pic.more, x.more); Object.assign(pic.refs, x.refs); }
     try {
       // First, the iPhone itself (Apple's on-device model): free, private, offline. Quick everyday things only;
       // anything it can't do well, or doesn't answer properly, goes to the cloud AI.
@@ -116,7 +128,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
+          body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
         });
         body = await res.json().catch(() => null);
         if (!res.ok) throw new Error(body?.message || "Arise AI couldn't answer right now.");
@@ -127,6 +139,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const before = worldNow();
         const r = applyAll(actions, before, latest.current.prefs, pic.refs, new Date(), uid);
         if (r.done.length) { commit(before, r.world, r.prefs); changes = r.done.map((d) => ({ label: d.label, done: d })); }
+        // Another hub's own data (WorkHub's meetings, lessons…).
+        if (extra) for (const a of actions) {
+          if (!("key" in a && String((a as any).key).startsWith("work.")) && !("ref" in a && pic.refs[(a as any).ref]?.key?.startsWith("work."))) continue;
+          const d = extra.apply(a, pic.refs, latest.current.prefs);
+          if (d) changes.push({ label: d.label, done: { label: d.label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { d.undo(); return { world: w, prefs: p }; } } });
+        }
         // Changes to the app itself: plugins, theme, day or night, opening an app.
         let opened = false;
         for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
@@ -200,7 +218,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
 
         {settings ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
           <p className="text-sm text-slate-600">Arise AI sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
-          <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">{AREAS.map((a) => {
+          {hub === "family" && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">This FamilyHub is shared: what Arise AI remembers here, everyone in it can see. Keep personal things in LifeHub.</p>}
+          <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">{AREAS.filter((a) => (hub === "work" ? ["tasks", "students", "app"].includes(a.id) : a.id !== "students")).map((a) => {
             const on = shares(prefs, a.id);
             return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2">
               <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">{a.label}</span><span className="block text-xs text-slate-500">{a.about}</span></span>
@@ -228,7 +247,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
             {!turns.length && <div>
               <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""} 👋</p>
               <p className="mb-3 mt-1 text-sm text-slate-600">I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Just talk to me.</p>
-              <div className="grid grid-cols-1 gap-2">{STARTERS.map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
+              <div className="grid grid-cols-1 gap-2">{(hub === "work" ? WORK_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
             </div>}
             {turns.map((t, i) => t.role === "user"
               ? <div key={i} className="flex justify-end"><p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p></div>
