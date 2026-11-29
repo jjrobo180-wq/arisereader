@@ -104,3 +104,15 @@ test("OpenAI main (the default): gpt-4o-mini answers; Groq only when OpenAI fail
   assert.equal(g.calls[1].url, GROQ);
   assert.equal(g.calls[1].body.model, "openai/gpt-oss-120b");
 });
+
+test("photos, documents and long writing go to the smarter OpenAI model; everyday chat stays on gpt-4o-mini", async () => {
+  const main: AiRoute = { ...route, main: "openai", openaiModel: "gpt-4o-mini", openaiSmartModel: "gpt-5-mini" };
+  const models: string[] = [];
+  const f = fake(Array.from({ length: 4 }, () => (c: Call) => { models.push(c.body.model); return ok(); }));
+  const r = aiRouter(f.base, main);
+  await r(OPENAI, chat());
+  await r(OPENAI, chat({ max_tokens: 4000 }));
+  await r(OPENAI, chat({ messages: [{ role: "user", content: [{ type: "text", text: "read this" }, { type: "image_url", image_url: { url: "data:x" } }] }] }));
+  await r(OPENAI, chat({ messages: [{ role: "user", content: "x".repeat(50_000) }] }));
+  assert.deepEqual(models, ["gpt-4o-mini", "gpt-5-mini", "gpt-5-mini", "gpt-5-mini"]);
+});

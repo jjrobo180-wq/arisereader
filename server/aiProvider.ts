@@ -1,6 +1,8 @@
 // The site's AI: ONE main AI and ONE backup.
 //
-//   Main:   OpenAI, one model (OPENAI_MODEL, default gpt-4o-mini).
+//   Main:   OpenAI: gpt-4o-mini (OPENAI_MODEL) for everyday chat; gpt-5-mini (OPENAI_SMART_MODEL) for the work where
+//           mistakes matter: anything with a photo or document, long writing (worksheets, lesson plans) and
+//           very long reading.
 //   Backup: Groq, one model (GROQ_MODEL, default openai/gpt-oss-120b), only when OpenAI fails or is down.
 //   AI_MAIN=groq swaps them (Groq main, OpenAI backup), e.g. once Groq's paid plan is open again.
 //
@@ -14,7 +16,18 @@ const GROQ_CHAT = "https://api.groq.com/openai/v1/chat/completions";
 const PLACEHOLDER = "routed-to-grok"; // the name other features check for
 
 type Fetch = typeof fetch;
-export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Which answers first. */ main?: "openai" | "groq" };
+export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Photos, documents and long writing (worksheets): the smarter model. */ openaiSmartModel?: string; /** Which answers first. */ main?: "openai" | "groq" };
+
+/** Work that goes to the smarter model: a photo or document, a long answer (a worksheet, a lesson plan), or a lot
+ *  to read (a long document pasted in). Everyday chat, Arise AI included, stays on the everyday model. */
+export function needsSmart(j: any): boolean {
+  if (hasImages(j) || (Array.isArray(j?.messages) && j.messages.some((m: any) => Array.isArray(m?.content) && m.content.some((p: any) => p?.type === "file" || p?.type === "input_file")))) return true;
+  const out = Number(j?.max_tokens ?? j?.max_completion_tokens ?? 0);
+  if (out >= 2500) return true;
+  let chars = 0;
+  for (const m of Array.isArray(j?.messages) ? j.messages : []) chars += typeof m?.content === "string" ? m.content.length : Array.isArray(m?.content) ? m.content.reduce((n: number, p: any) => n + String(p?.text ?? "").length, 0) : 0;
+  return chars > 40_000;
+}
 
 /** Keys the site may have saved, under the names people use. (Grok is kept only so an old key is recognized.) */
 export const BACKUPS = {
@@ -67,7 +80,7 @@ export function aiRouter(base: Fetch, r: AiRoute): Fetch {
     if (!urlOf(input).startsWith(OPENAI_CHAT)) return base(input, init);
     let j: any;
     try { j = JSON.parse(String(init?.body ?? "")); } catch { return base(input, init); }
-    const openai = () => base(OPENAI_CHAT, forOpenAi(j, r.openaiModel, r.openaiKey, init));
+    const openai = () => base(OPENAI_CHAT, forOpenAi(j, r.openaiSmartModel && needsSmart(j) ? r.openaiSmartModel : r.openaiModel, r.openaiKey, init));
     const pictures = hasImages(j);
     // OpenAI main: it answers; Groq only when OpenAI fails (pictures stay on OpenAI, Groq's main model can't see).
     if ((r.main ?? "openai") === "openai" && r.openaiKey && (!pictures || !r.groqKey)) {
@@ -129,6 +142,7 @@ export function installAi(source: Record<string, string | undefined> = process.e
     groqVisionModel: source.GROQ_VISION_MODEL?.trim() || "meta-llama/llama-4-scout-17b-16e-instruct",
     openaiKey: realOpenAiKey(source.OPENAI_API_KEY),
     openaiModel: source.OPENAI_MODEL?.trim() || source.OPENAI_BACKUP_MODEL?.trim() || "gpt-4o-mini",
+    openaiSmartModel: source.OPENAI_SMART_MODEL?.trim() || "gpt-5-mini",
     main: /^groq$/i.test(source.AI_MAIN?.trim() || "") ? "groq" : "openai",
   };
   if (!route.groqKey && !route.openaiKey) { console.log("[ai] No AI key found (GROQ_API_KEY or OPENAI_API_KEY)"); return false; }
@@ -136,7 +150,7 @@ export function installAi(source: Record<string, string | undefined> = process.e
   // Features check for an OpenAI key before offering AI; with only Groq they should still work.
   if (!route.openaiKey) process.env.OPENAI_API_KEY = PLACEHOLDER;
   const groq = route.groqKey ? `Groq (${route.groqModel})` : "none";
-  const openai = route.openaiKey ? `OpenAI (${route.openaiModel})` : "none (set OPENAI_API_KEY)";
+  const openai = route.openaiKey ? `OpenAI (${route.openaiModel}; ${route.openaiSmartModel} for photos, documents and worksheets)` : "none (set OPENAI_API_KEY)";
   const openaiMain = route.main === "openai" && !!route.openaiKey;
   console.log(`[ai] Main: ${openaiMain ? openai : groq} · Backup: ${openaiMain ? groq : openai}`);
   return true;
