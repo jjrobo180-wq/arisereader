@@ -12,6 +12,23 @@ export type LocalStatus = { available: boolean; reason: "" | "device" | "off" | 
 const chromeAi = (): any => { try { return (globalThis as any).LanguageModel ?? null; } catch { return null; } };
 const CHROME_OPTS = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
 
+/** The shape Arise AI answers in: what to say, and the changes to make (shared/lifeAssistant.ts reads it). */
+const ACTION_TYPES = ["add_task", "complete_task", "update_task", "add_event", "add_groceries", "check_grocery", "log_food", "log_water", "log_workout", "log_weight", "habit_done", "add_note", "remember"];
+export const ANSWER_SHAPE = {
+  type: "object",
+  properties: {
+    reply: { type: "string" },
+    actions: { type: "array", maxItems: 8, items: { type: "object", properties: {
+      type: { type: "string", enum: ACTION_TYPES },
+      ref: { type: "string" }, title: { type: "string" }, due: { type: "string" }, time: { type: "string" }, date: { type: "string" },
+      items: { type: "array", items: { anyOf: [{ type: "string" }, { type: "object", properties: { name: { type: "string" }, kcal: { type: "number" }, p: { type: "number" }, c: { type: "number" }, f: { type: "number" } }, required: ["name", "kcal"] }] } },
+      meal: { type: "string", enum: ["breakfast", "lunch", "dinner", "snack"] },
+      ml: { type: "number" }, name: { type: "string" }, minutes: { type: "number" }, value: { type: "number" }, body: { type: "string" }, text: { type: "string" },
+    }, required: ["type"] } },
+  },
+  required: ["reply", "actions"],
+};
+
 let cached: { at: number; s: LocalStatus } | null = null;
 
 /** Can this phone answer on its own right now? (Asked again after a minute: Apple's model may finish downloading.) */
@@ -43,7 +60,9 @@ export async function localAsk(instructions: string, prompt: string, maxTokens =
     let session: any = null;
     try {
       session = await LM.create({ ...CHROME_OPTS, initialPrompts: [{ role: "system", content: instructions }] });
-      const text = await Promise.race([session.prompt(prompt), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeoutMs))]) as string;
+      // Chrome makes its answer fit this shape (a reply and a list of changes), so it can always be read.
+      const ask = () => session.prompt(prompt, { responseConstraint: ANSWER_SHAPE }).catch(() => session.prompt(prompt));
+      const text = await Promise.race([ask(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), timeoutMs))]) as string;
       return typeof text === "string" && text.trim() ? text : null;
     } catch { return null; } finally { try { session?.destroy?.(); } catch { /* gone */ } }
   }
