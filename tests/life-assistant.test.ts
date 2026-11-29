@@ -363,3 +363,27 @@ test("attachments: photos and PDFs go to the AI as they are; documents as their 
   assert.equal(r.problems.length, 1);
   assert.deepEqual(linksIn("read https://a.com/x and https://b.org, and https://a.com/x again"), ["https://a.com/x", "https://b.org"]);
 });
+
+test("follow-ups and general questions go to the cloud; nothing changes unless asked; 'I didn't ask' undoes", async () => {
+  const { wantsLocal, localAnswerOk, mayChange, wantsUndo } = await import("../shared/lifeAssistant");
+  // The iPhone repeated its last answer and logged food and a note nobody asked for.
+  assert.equal(wantsLocal("What's the difference between that and just calories"), false);
+  assert.equal(wantsLocal("What's kcal"), false);
+  assert.equal(wantsLocal("How many calories do I have left?"), true);
+  assert.equal(wantsLocal("I didn't ask you to do any of those things"), false);
+  const said = "Kcal stands for kilocalories, which is a unit of energy.";
+  const bad = { reply: said, search: "", look: [], actions: [{ type: "add_note", title: "Kcal definition", body: "x" }, { type: "log_food", meal: "breakfast", items: [{ name: "Chick-fil A sandwich", kcal: 0 }] }] } as any;
+  assert.equal(localAnswerOk(bad, "What does kcal mean", [said]), false);
+  assert.equal(localAnswerOk({ ...bad, actions: [] }, "What does kcal mean", [said]), false); // the same answer again
+  assert.equal(localAnswerOk({ ...bad, actions: [] }, "What does kcal mean", []), true);
+  assert.equal(localAnswerOk({ reply: "Logged.", search: "", look: [], actions: [{ type: "log_food", meal: "breakfast", items: [{ name: "Eggs", kcal: 0 }] }] } as any, "I ate 2 eggs"), false);
+  assert.equal(localAnswerOk({ reply: "Logged.", search: "", look: [], actions: [{ type: "log_food", meal: "breakfast", items: [{ name: "Eggs", kcal: 140 }] }] } as any, "I ate 2 eggs"), true);
+  // Questions get answers, not changes; requests and "I did X" may change things.
+  assert.equal(mayChange("What's the difference between that and just calories"), false);
+  assert.equal(mayChange("Which plugins would help me most?"), false);
+  assert.equal(mayChange("Can you add milk to groceries?"), true);
+  assert.equal(mayChange("I had 2 eggs and toast for breakfast"), true);
+  assert.equal(mayChange("Yes do it"), true);
+  for (const q of ["I didn't ask you to do any of those things", "undo that", "Take it back", "why did you log that"]) assert.equal(wantsUndo(q), true, q);
+  assert.equal(wantsUndo("How many calories did I have yesterday?"), false);
+});

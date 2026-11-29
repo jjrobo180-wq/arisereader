@@ -7,7 +7,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
 import { takeAiLink } from "@/lib/duoLinks";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, quickCommand, readAnswer, shares, wantsLocal, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, mayChange, picture, quickCommand, readAnswer, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import type { Ref } from "@shared/lifeAssistant";
 
@@ -178,6 +178,22 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     const now = new Date();
     const appNow = latest.current.app;
     const hasLink = /https?:\/\/\S+/i.test(content);
+    // "Undo that" / "I didn't ask you to do that": the last changes are taken back right away.
+    if (!sent.length && wantsUndo(content)) {
+      let ti = -1;
+      for (let k = base.length - 1; k >= 0 && ti < 0; k--) if (base[k].role === "assistant" && base[k].changes?.some((c) => !c.undone && !c.fixed)) ti = k;
+      if (ti >= 0) {
+        let w = worldNow(), p = latest.current.prefs;
+        const before = w, labels: string[] = [];
+        const list = base[ti].changes!;
+        for (let j = list.length - 1; j >= 0; j--) { const c = list[j]; if (c.undone || c.fixed) continue; const r = c.done.undo(w, p); w = r.world; p = r.prefs; labels.unshift(c.label); }
+        commit(before, w, p);
+        const undoneTurns = next.map((t, k) => (k !== ti ? t : { ...t, changes: t.changes!.map((c) => (c.fixed ? c : { ...c, undone: true })) }));
+        setTurns([...undoneTurns, { role: "assistant", content: `Sorry about that. I undid ${labels.length === 1 ? "it" : "all of it"}:\n${labels.map((l) => `- ${l}`).join("\n")}\n\nI'll only change things when you ask.` }]);
+        setBusy(false);
+        return;
+      }
+    }
     // Instant: night/day mode, a theme, opening an app, adding a plugin by name. No AI, no wait.
     const quick = !sent.length && appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
     if (quick) {
@@ -211,14 +227,17 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))), 400, 8000);
         if (ctl.signal.aborted) return;
         const a = raw ? readAnswer(raw) : null;
-        if (a && localAnswerOk(a, content)) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
+        if (a && localAnswerOk(a, content, base.filter((t) => t.role === "assistant").slice(-4).map((t) => t.content))) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
       }
       if (!body) {
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more,
-            messages: next.slice(-20).map((t) => ({ role: t.role, content: t.files?.length && t !== next[next.length - 1] ? `${t.content}\n[Attached earlier: ${t.files.map((f) => f.name).join(", ")}]` : t.content })),
+            // Each answer carries what it changed (and what they undid), so the AI knows what's already done.
+            messages: next.slice(-20).map((t) => ({ role: t.role, content: [t.content || (t.changes?.length ? "Done." : ""),
+              t.files?.length && t !== next[next.length - 1] ? `[Attached earlier: ${t.files.map((f) => f.name).join(", ")}]` : "",
+              t.changes?.length ? `[Changes made: ${t.changes.map((c) => `${c.label}${c.undone ? " (they undid this)" : ""}`).join("; ")}]` : ""].filter(Boolean).join("\n") })),
             ...(sent.length ? { files: sent.map((f) => ({ name: f.name, type: f.type, data: f.data })) } : {}) }),
           signal: ctl.signal,
         });
@@ -226,7 +245,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         if (!res.ok) throw new Error(body?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise AI couldn't answer right now."));
       }
       if (ctl.signal.aborted) return;
-      const actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
+      let actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
+      // A question gets an answer, not changes: nothing is changed unless their message asks for it.
+      let held = false;
+      if (actions.length && !mayChange(content)) { held = true; actions = []; }
       let changes: Change[] = [];
       if (actions.length) {
         const before = worldNow();
@@ -243,7 +265,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
         if (opened) window.setTimeout(() => setOpen(false), 900);
       }
-      setTurns((t) => [...t, { role: "assistant", content: String(body?.reply || (changes.length ? "Done." : "")), changes, searched: body?.searched || undefined, onPhone }]);
+      let reply = String(body?.reply || (changes.length ? "Done." : ""));
+      if (held && claimsWithoutDoing(reply, [])) reply += "\n\n(I didn't change anything, since you asked a question. Say \"do it\" if you want that.)";
+      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;
       setError(e?.message || "Arise AI couldn't answer right now.");

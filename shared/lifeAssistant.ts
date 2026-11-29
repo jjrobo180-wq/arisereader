@@ -634,7 +634,10 @@ at the history.* lists, then answer with real numbers and dates. Notice patterns
 
 DO things, don't just explain. When they ask, or clearly mean it ("I just ate 2 eggs", "remind me to call mom friday at 5",
 "switch to night mode", "add the Chores plugin"), include actions. Simple adds, logs and settings: just do them and say what you
-did. Ask first before removing things or changing many at once, or when a request is unclear. Refer to existing items only by
+did. Only change things for what their LAST message asks or tells you: a question gets an answer and no actions, and never
+redo or repeat changes you already made. If they say you did something they didn't ask for, say sorry briefly (it's
+already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it"). When a question builds on the last answer ("what's the difference", "why", "and that?"), answer
+the new question; never repeat your earlier answer. Ask first before removing things or changing many at once, or when a request is unclear. Refer to existing items only by
 their [ref] (like "t3" or "x12"). Dates are YYYY-MM-DD, times 24h HH:MM, worked out from "Now". For food, estimate calories and
 macros from typical portions if they don't say. When they share a lasting fact or preference, add a "remember" action.
 
@@ -714,7 +717,7 @@ export function wantsCloud(q: string): boolean {
 }
 
 /** Sounds like they want something changed ("log", "add", "remind me", "I ate") rather than only asked. */
-export const wantsChange = (q: string) => /\b(log|add|remind|put|schedule|book|mark|check off|tick|done|finished|complete|ate|had|drank|drink|eat|weigh|weighed|ran|walked|lifted|worked out|remember|note|move|reschedule|cancel|set)\b/i.test(q);
+export const wantsChange = (q: string) => /\b(log|add|remind|put|schedule|book|mark|check off|tick|done|finished|complete|ate|had|drank|drink|eat|weigh|weighed|ran|walked|lifted|worked out|remember|note|move|reschedule|cancel|set|switch|turn (on|off)|change|install|open|remove|delete|update|rename|create|make (a|an|me|my)|track|save|edit|clear|uncheck|do it|go ahead)\b/i.test(q);
 
 const LOCAL_TOPICS: [RegExp, RegExp][] = [
   [/\b(task|to-?do|todo|due|remind|overdue|list|plate|today|tomorrow|finish|check off)/i, /^To-dos|^- \[d/],
@@ -762,10 +765,16 @@ export function localPrompt(pictureText: string, turns: { role: "user" | "assist
 }
 
 /** Is the on-device answer good enough to show, or should the cloud AI answer instead? */
-export function localAnswerOk(a: { reply: string; actions: Action[]; search: string; look: string[] }, question: string): boolean {
+export function localAnswerOk(a: { reply: string; actions: Action[]; search: string; look: string[] }, question: string, earlier: string[] = []): boolean {
   if (a.search || a.look.length) return false;
   if (!a.reply.trim() && !a.actions.length) return false;
   if (wantsChange(question) && !a.actions.length) return false; // it should have done something and didn't
+  if (a.actions.length && !wantsChange(question)) return false; // it changed things nobody asked for
+  // A food entry with no calories, or a note nobody asked for: the small model guessed.
+  if (a.actions.some((x) => (x.type === "log_food" && (!x.items.length || x.items.some((i) => !(Number(i.kcal) > 0)))) || (x.type === "add_note" && !/\b(note|write (it|that|this) down|save)\b/i.test(question)))) return false;
+  // It said the same thing again.
+  const same = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (a.reply.trim() && earlier.some((e) => e && same(e) === same(a.reply))) return false;
   if (/^\s*[{[]/.test(a.reply) || /"actions"\s*:/.test(a.reply)) return false; // it wrote JSON into the reply
   return true;
 }
@@ -795,10 +804,23 @@ export function quickCommand(q: string, app: AppInfo | undefined): AppAction[] |
   return null;
 }
 
-/** Things they're likely to ask on the device itself: a positive match, short, standalone (not "no you didn't"). */
+/** Builds on what was said before ("that", "it", "the difference", "what about…"): needs the whole chat. */
+export const isFollowUp = (q: string) => /\b(that|this|it|its|those|these|them|they|the difference|difference|what about|how about|instead|same|again|the one|the other|you said|you just|above|more detail|and\s+(what|how|why))\b/i.test(q) || /^(and|but|so|also|or|then)\b/i.test(q.trim());
+/** A question about the world, not about their own things ("what's a kcal", "what does macro mean"). */
+export const isKnowledgeQuestion = (q: string) => /\b(what('?s| is| are| does)|define|definition|meaning|means?|stand for|difference between|how (do|does|is|are)|why (do|does|is|are))\b/i.test(q) && !/\b(my|i|me|i'?ve|i'?m|left|today|tomorrow|tonight|this week)\b/i.test(q);
+/** A question (not a request): "what's left", "how many calories", "which plugins would help". */
+export const isQuestion = (q: string) => /\?\s*$/.test(q.trim()) || /^(what|what'?s|whats|how|why|when|where|who|which|is|are|was|were|does|do|did|should|would|could|tell me|explain)\b/i.test(q.trim());
+/** Changes only when their last message asks for one: a question with no "add", "log", "remind"… gets no changes. */
+export const mayChange = (q: string) => wantsChange(q) || !isQuestion(q);
+/** "Undo that", "I didn't ask you to do that", "take it back": the last changes are undone right away. */
+export const wantsUndo = (q: string) => q.trim().length < 140 && /\b(undo|take (that|it|those|them) back|revert|didn'?t ask|did not ask|never asked|didn'?t (say|tell|want)|did not (say|tell|want)|don'?t do that|why did you (add|log|save|do|make|put|change))\b/i.test(q);
+
+/** Things they're likely to ask on the device itself: a positive match, short, standalone (not "no you didn't"), about
+ *  their own things (not "what's a kcal"), and not building on what was said before. */
 export function wantsLocal(q: string): boolean {
   if (wantsCloud(q) || q.length > 160) return false;
   if (/^(no|nope|yes|yeah|ok|okay|why|what\?|huh|that'?s wrong|you didn'?t|try again|wrong)\b/i.test(q.trim())) return false;
+  if (isFollowUp(q) || isKnowledgeQuestion(q) || wantsUndo(q)) return false;
   return LOCAL_TOPICS.some(([re]) => re.test(q));
 }
 
