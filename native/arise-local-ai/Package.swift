@@ -1,11 +1,12 @@
 // swift-tools-version: 5.9
+// Capacitor names the package and product from the npm name (arise-local-ai -> AriseLocalAi): keep them matching.
 import PackageDescription
 
 let package = Package(
-    name: "AriseLocalAI",
+    name: "AriseLocalAi",
     platforms: [.iOS(.v15)],
     products: [
-        .library(name: "AriseLocalAI", targets: ["AriseLocalAIPlugin"])
+        .library(name: "AriseLocalAi", targets: ["AriseLocalAIPlugin"])
     ],
     dependencies: [
         .package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")
