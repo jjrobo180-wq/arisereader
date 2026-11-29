@@ -6,10 +6,13 @@ import { isNativeApp, nativeCall, nativeFlavor, nativeListen, openOutside } from
 /** The Arise To Do iPhone app (the one with these widgets). */
 export const isTodoApp = () => isNativeApp() && nativeFlavor() === "todo";
 
-export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string };
+export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean };
 
 /** What an arisetodo:// widget link asks for, or null for anything else. */
 export function readDuoLink(url: string): DuoLink | null {
+  // The Arise AI widget: arisetodo://ai, with a question typed in (?q=...) or the attach button (?attach=1).
+  const ai = /^arisetodo:\/\/ai\/?(?:\?(.*))?$/i.exec(String(url || "").trim());
+  if (ai) { const q = new URLSearchParams(ai[1] || ""); return { kind: "ai", text: (q.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 500), attach: q.get("attach") === "1" }; }
   const m = /^arisetodo:\/\/(open|link)\/?\?(.*)$/i.exec(String(url || "").trim());
   if (!m) return null;
   const q = new URLSearchParams(m[2]);
@@ -55,6 +58,27 @@ export function listenForWidgetWebLinks(): void {
     if (key === last) return;
     last = key;
     openOutside(web);
+  };
+  nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url, true)).catch(() => {});
+  void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));
+}
+
+/** What the Arise AI widget asked for, kept until Arise AI is on screen to take it (components/LifeAssistant.tsx). */
+export const AI_LINK_EVENT = "arise-ai-open";
+let aiWaiting: { text: string; attach: boolean } | null = null;
+export const takeAiLink = () => { const a = aiWaiting; aiWaiting = null; return a; };
+/** Arise AI widget taps open the chat from anywhere in the app: set once at start-up (main.tsx). */
+export function listenForAiLinks(): void {
+  let last = "";
+  const run = (url?: string, launch = false) => {
+    const link = url ? readDuoLink(url) : null;
+    if (link?.kind !== "ai") return;
+    if (launch) { try { if (sessionStorage.getItem("duo-ai-launch") === url) return; sessionStorage.setItem("duo-ai-launch", url!); } catch { /* open it */ } }
+    const key = `${url}@${Math.floor(Date.now() / 2000)}`;
+    if (key === last) return;
+    last = key;
+    aiWaiting = { text: link.text, attach: link.attach };
+    window.dispatchEvent(new CustomEvent(AI_LINK_EVENT, { detail: { text: link.text, attach: link.attach, fromLink: true } }));
   };
   nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url, true)).catch(() => {});
   void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));

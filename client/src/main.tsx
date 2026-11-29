@@ -172,7 +172,7 @@ if (window.location.protocol === "capacitor:") {
   // A tap on a To Do widget opens the section (or task) it shows, in its hub (lib/duoFocus.ts).
   void import("@/lib/duoFocus").then((m) => m.listenForWidgetGo()).catch(() => {});
   // A tap on the Link widget opens that site in Safari, whichever hub or screen is open (lib/duoLinks.ts).
-  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) m.listenForWidgetWebLinks(); }).catch(() => {});
+  void import("@/lib/duoLinks").then((m) => { if (m.isTodoApp()) { m.listenForWidgetWebLinks(); m.listenForAiLinks(); } }).catch(() => {});
 }
 // When the app is put away at night and first opened in the morning, for the sleep check-in (lib/phoneUse.ts).
 void import("@/lib/phoneUse").then((m) => m.installPhoneUse()).catch(() => {});

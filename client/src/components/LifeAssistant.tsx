@@ -1,17 +1,47 @@
 // Arise AI: the LifeHub assistant that knows the person and changes their things (shared/lifeAssistant.ts).
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, Brain, Check, Globe, Loader2, Send, Settings2, Smartphone, Sparkles, Trash2, Undo2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
+import { ArrowLeft, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
+import { takeAiLink } from "@/lib/duoLinks";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { AREAS, LOCAL_SYSTEM, applyAll, emptyAssistant, isAppAction, localAnswerOk, localPrompt, picture, quickCommand, readAnswer, shares, wantsLocal, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import type { Ref } from "@shared/lifeAssistant";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
-type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer" };
+type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer";
+  /** Files sent with this message (names, and a small picture for photos). */ files?: { name: string; thumb?: string }[]; /** Saved to Notes. */ saved?: boolean };
+/** A file attached to the next message: a photo (made a JPEG), a PDF, or a document (sent as it is). */
+type Att = { name: string; type: string; data: string; thumb?: string };
+/** A saved conversation (kept on this device). */
+type Chat = { id: string; title: string; at: string; turns: { role: "user" | "assistant"; content: string; files?: { name: string }[] }[] };
+/** Opens Arise AI from anywhere (the menu bar button, the iPhone widget): window.dispatchEvent(new CustomEvent(OPEN_AI, { detail: { text } })). */
+export const OPEN_AI = "arise-ai-open";
+const MAX_FILE = 15 * 1024 * 1024;
+/** A photo or screenshot as a JPEG at most 1600 px on a side (small to send, sharp enough to read). */
+async function photoData(file: File): Promise<{ data: string; thumb: string }> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const draw = (max: number, q: number) => { const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)); const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", q); };
+    return { data: draw(1600, 0.85), thumb: draw(160, 0.7) };
+  } finally { URL.revokeObjectURL(url); }
+}
+const fileData = (file: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(file); });
+/** Light formatting for answers: **bold**, and "- " or "1. " lines as lists. */
+function Rich({ text }: { text: string }) {
+  const bold = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (/^\*\*[^*]+\*\*$/.test(part) ? <b key={i}>{part.slice(2, -2)}</b> : <span key={i}>{part}</span>));
+  return <>{text.split("\n").map((line, i) => {
+    const li = /^\s*(?:[-*•]|\d+[.)])\s+(.*)$/.exec(line);
+    if (li) return <div key={i} className="flex gap-1.5 pl-1"><span aria-hidden>•</span><span>{bold(li[1])}</span></div>;
+    const h = /^#{1,4}\s+(.*)$/.exec(line);
+    if (h) return <div key={i} className="mt-1 font-bold">{bold(h[1])}</div>;
+    return line.trim() ? <div key={i}>{bold(line)}</div> : <div key={i} className="h-2" />;
+  })}</>;
+}
 type Workspace = { tasks: ATask[]; lists: AList[]; family: Family };
 /** The app around the chat: what's in the menu and the gallery, and how to change them. */
 export type AssistantApp = {
@@ -51,8 +81,18 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
 }) {
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
-  // Only what was said is kept on this device (for this session); the changes' Undo lasts while the chat is open.
-  const [turns, setTurns] = useState<Turn[]>(() => { try { return (JSON.parse(sessionStorage.getItem(`${KEY}-${hub}`) || "[]") as Turn[]).map((t) => ({ role: t.role, content: t.content })); } catch { return []; } });
+  // Saved chats, kept on this device: the newest is picked up again if it's from the last 6 hours.
+  const CHATS = `${KEY}s-${hub}`;
+  const [chats, setChats] = useState<Chat[]>(() => { try { const c = JSON.parse(localStorage.getItem(CHATS) || "[]"); return Array.isArray(c) ? c : []; } catch { return []; } });
+  const [chatId, setChatId] = useState<string>(() => { const c = chats[0]; return c && Date.now() - Date.parse(c.at) < 6 * 3600_000 ? c.id : uid(); });
+  const [turns, setTurns] = useState<Turn[]>(() => (chats.find((c) => c.id === chatId)?.turns ?? []).map((t) => ({ role: t.role, content: t.content, files: t.files })));
+  const [showChats, setShowChats] = useState(false);
+  const [files, setFiles] = useState<Att[]>([]);
+  const [editing, setEditing] = useState<number | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const abort = useRef<AbortController | null>(null);
+  /** The files sent with the latest message (kept in memory only), so Try again and Edit send them again. */
+  const lastSent = useRef<{ at: number; files: Att[] } | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -64,7 +104,47 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const acctCache = useRef<{ at: number; data: AcctData | null } | null>(null);
   latest.current = { data, fit: fit.data, prefs, app };
 
-  useEffect(() => { try { sessionStorage.setItem(`${KEY}-${hub}`, JSON.stringify(turns.slice(-40).map((t) => ({ role: t.role, content: t.content })))); } catch { /* not kept */ } }, [turns]);
+  // The chat is saved as it goes (what was said and the files' names; photos and changes aren't kept).
+  useEffect(() => {
+    if (!turns.length) return;
+    setChats((all) => {
+      const title = (turns.find((t) => t.role === "user")?.content || "Chat").replace(/\s+/g, " ").slice(0, 60);
+      const me: Chat = { id: chatId, title, at: new Date().toISOString(), turns: turns.slice(-60).map((t) => ({ role: t.role, content: t.content.slice(0, 8000), ...(t.files?.length ? { files: t.files.map((f) => ({ name: f.name })) } : {}) })) };
+      const next = [me, ...all.filter((c) => c.id !== chatId)].slice(0, 50);
+      try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* full: kept for now */ }
+      return next;
+    });
+  }, [turns, chatId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const newChat = () => { abort.current?.abort(); setChatId(uid()); setTurns([]); setFiles([]); setError(""); setShowChats(false); setEditing(null); };
+  const openChat = (c: Chat) => { abort.current?.abort(); setChatId(c.id); setTurns(c.turns.map((t) => ({ role: t.role, content: t.content, files: t.files }))); setShowChats(false); setError(""); setEditing(null); };
+  const deleteChat = (id: string) => setChats((all) => { const next = all.filter((c) => c.id !== id); try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* */ } if (id === chatId) { setTurns([]); setChatId(uid()); } return next; });
+  // Opened from elsewhere: the menu bar's Arise AI button, the iPhone widget (?ai=1), a "Ask Arise AI about this".
+  useEffect(() => {
+    const show = (d: { text?: string; attach?: boolean } | null | undefined) => {
+      setOpen(true); setSettings(false); setShowChats(false);
+      if (typeof d?.text === "string" && d.text.trim()) setDraft(d.text);
+      window.setTimeout(() => { if (d?.attach) picker.current?.click(); else box.current?.focus(); }, 200);
+    };
+    const go = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.fromLink) takeAiLink(); show(d); };
+    window.addEventListener(OPEN_AI, go);
+    // A widget tap that came in before Arise AI was on screen.
+    const waiting = takeAiLink(); if (waiting) show(waiting);
+    try { const q = new URLSearchParams(location.search); if (q.get("ai") === "1" || /[#&?]ai=1\b/.test(location.hash)) { setOpen(true); if (q.get("new") === "1") newChat(); } } catch { /* no address */ }
+    return () => window.removeEventListener(OPEN_AI, go);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Adds picked, pasted or dropped files: photos become JPEGs, the rest are sent as they are (15 MB each, 6 at most). */
+  const addFiles = async (list: FileList | File[]) => {
+    const picked = Array.from(list).slice(0, 6 - files.length);
+    const out: Att[] = [];
+    for (const f of picked) {
+      if (f.size > MAX_FILE) { setError(`${f.name} is too big (15 MB at most).`); continue; }
+      try {
+        if (f.type.startsWith("image/")) { const p = await photoData(f); out.push({ name: f.name || "photo.jpg", type: "image/jpeg", data: p.data, thumb: p.thumb }); }
+        else out.push({ name: f.name, type: f.type || "application/octet-stream", data: await fileData(f) });
+      } catch { setError(`Couldn't read ${f.name}.`); }
+    }
+    if (out.length) setFiles((x) => [...x, ...out].slice(0, 6));
+  };
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy, open]);
   useEffect(() => {
     if (!open) return;
@@ -83,15 +163,23 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   // WorkHub: no personal fitness data in the picture.
   const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: hub === "work" ? null : latest.current.fit });
 
-  async function send(text: string) {
-    const content = text.trim();
-    if (!content || busy) return;
-    const next = [...turns, { role: "user" as const, content }];
-    setTurns(next); setDraft(""); setError(""); setBusy(true);
+  /** Sends a message. `base` is the chat before it (for an edited or re-asked message); while an answer is coming,
+   * sending again stops it and sends the new message now. */
+  async function send(text: string, opts: { base?: Turn[]; files?: Att[] } = {}) {
+    const sent = opts.files ?? files;
+    const content = text.trim() || (sent.length ? (sent.every((f) => f.type.startsWith("image/")) ? "What's in this?" : "Read this and tell me what matters.") : "");
+    if (!content) return;
+    if (busy) abort.current?.abort();
+    const ctl = new AbortController(); abort.current = ctl;
+    const base = opts.base ?? turns;
+    if (sent.length) lastSent.current = { at: base.length, files: sent };
+    const next: Turn[] = [...base, { role: "user", content, ...(sent.length ? { files: sent.map((f) => ({ name: f.name, thumb: f.thumb })) } : {}) }];
+    setTurns(next); setDraft(""); setFiles([]); setEditing(null); setError(""); setBusy(true);
     const now = new Date();
     const appNow = latest.current.app;
+    const hasLink = /https?:\/\/\S+/i.test(content);
     // Instant: night/day mode, a theme, opening an app, adding a plugin by name. No AI, no wait.
-    const quick = appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
+    const quick = !sent.length && appNow && shares(latest.current.prefs, "app") ? quickCommand(content, appNow.info) : null;
     if (quick) {
       const changes = quick.map((a) => appChange(a)).filter((c): c is Change => !!c);
       if (changes.length) {
@@ -117,10 +205,11 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // anything it can't do well, or doesn't answer properly, goes to the cloud AI.
       let body: any = null;
       let onPhone: false | "iphone" | "computer" = false;
-      const here = latest.current.prefs.local !== false && wantsLocal(content) ? await localAiStatus() : null;
+      const here = !sent.length && !hasLink && latest.current.prefs.local !== false && wantsLocal(content) ? await localAiStatus() : null;
       if (here?.available) {
         // A few seconds at most: if the device is slow, the cloud answers instead.
         const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))), 400, 8000);
+        if (ctl.signal.aborted) return;
         const a = raw ? readAnswer(raw) : null;
         if (a && localAnswerOk(a, content)) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
       }
@@ -128,11 +217,15 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more, messages: next.slice(-20).map((t) => ({ role: t.role, content: t.content })) }),
+          body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more,
+            messages: next.slice(-20).map((t) => ({ role: t.role, content: t.files?.length && t !== next[next.length - 1] ? `${t.content}\n[Attached earlier: ${t.files.map((f) => f.name).join(", ")}]` : t.content })),
+            ...(sent.length ? { files: sent.map((f) => ({ name: f.name, type: f.type, data: f.data })) } : {}) }),
+          signal: ctl.signal,
         });
         body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message || "Arise AI couldn't answer right now.");
+        if (!res.ok) throw new Error(body?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise AI couldn't answer right now."));
       }
+      if (ctl.signal.aborted) return;
       const actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
       let changes: Change[] = [];
       if (actions.length) {
@@ -152,9 +245,29 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       }
       setTurns((t) => [...t, { role: "assistant", content: String(body?.reply || (changes.length ? "Done." : "")), changes, searched: body?.searched || undefined, onPhone }]);
     } catch (e: any) {
+      if (ctl.signal.aborted) return;
       setError(e?.message || "Arise AI couldn't answer right now.");
-    } finally { setBusy(false); }
+    } finally { if (abort.current === ctl) { setBusy(false); abort.current = null; } }
   }
+  /** Stops the answer that's coming. */
+  const stop = () => { abort.current?.abort(); abort.current = null; setBusy(false); };
+  /** Asks again: the answer at `i` is thrown away and the message before it is sent again. */
+  const regenerate = (i: number) => { const u = turns[i - 1]; if (u?.role !== "user") return; void send(u.content, { base: turns.slice(0, i - 1), files: lastSent.current?.at === i - 1 ? lastSent.current.files : [] }); };
+  /** Sends an edited message: everything after it is replaced by the new answer. */
+  const resend = (i: number, text: string) => { if (!text.trim()) return; void send(text, { base: turns.slice(0, i), files: lastSent.current?.at === i ? lastSent.current.files : [] }); };
+  const [copied, setCopied] = useState<number | null>(null);
+  const copy = async (i: number) => { try { await navigator.clipboard.writeText(turns[i].content); setCopied(i); window.setTimeout(() => setCopied(null), 1500); } catch { /* not allowed */ } };
+  /** Keeps an answer in Notes (Undo with the change card). */
+  const saveNote = (i: number) => {
+    const t = turns[i]; if (!t?.content || t.saved) return;
+    const q = turns[i - 1]?.role === "user" ? turns[i - 1].content : "";
+    const before = worldNow();
+    const r = applyAll([{ type: "add_note", title: (q || t.content).replace(/\s+/g, " ").slice(0, 60), body: t.content }], before, latest.current.prefs, {}, new Date(), uid);
+    if (!r.done.length) { setError("Couldn't save it to Notes."); return; }
+    commit(before, r.world, r.prefs);
+    setTurns((all) => all.map((x, j) => (j !== i ? x : { ...x, saved: true, changes: [...(x.changes || []), ...r.done.map((d) => ({ label: "Saved to Notes", done: d }))] })));
+  };
+  const [editText, setEditText] = useState("");
   /** One change to the app, with its Undo. */
   const appChange = (a: AppAction): Change | null => {
     const ap = latest.current.app;
@@ -191,6 +304,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     setTurns((all) => all.map((t, i) => (i !== ti ? t : { ...t, changes: t.changes!.map((x, j) => (j === ci ? { ...x, undone: true } : x)) })));
   };
   const submit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
+  const onPaste = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files || []); if (f.length) { e.preventDefault(); void addFiles(f); } };
   const setPrefs = (fn: (p: AssistantPrefs) => AssistantPrefs) => setData((p: any) => ({ ...p, family: { ...p.family, assistant: fn(p.family.assistant ?? emptyAssistant()) } }));
   const first = (name || "").split(" ")[0];
   const [phoneAi, setPhoneAi] = useState<LocalStatus>({ available: false, reason: "none" });
@@ -211,7 +325,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
             ? <button type="button" onClick={() => setSettings(false)} aria-label="Back to the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></button>
             : <span className={`ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-white ${accent}`}><Sparkles className="h-5 w-5" /></span>}
           <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{settings ? "What Arise AI knows" : "Arise AI"}</p><p className="truncate text-xs text-slate-500">{settings ? "Choose what it can see and change" : "Knows your day · can update your app"}</p></div>
-          {!settings && turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setError(""); }} aria-label="Clear the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Trash2 className="h-4 w-4" /></button>}
+          {!settings && <button type="button" onClick={() => setShowChats((v) => !v)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className={`inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 ${showChats ? "bg-slate-100 text-slate-900" : "text-slate-500"}`}><History className="h-5 w-5" /></button>}
+          {!settings && turns.length > 0 && <button type="button" onClick={newChat} aria-label="New chat" data-testid="ai-new-chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Plus className="h-5 w-5" /></button>}
           {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="What Arise AI knows" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Settings2 className="h-5 w-5" /></button>}
           <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </header>
@@ -242,32 +357,69 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           </li>)}</ul> : <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">Nothing yet.</p>}
           {prefs.memory.length > 0 && <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: [] }))} className="mt-2 min-h-10 rounded-xl px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">Forget everything</button>}
           <p className="mt-6 text-xs leading-5 text-slate-500">Answers come from our AI providers and can be wrong; check what matters. Food numbers are estimates. For health, money or legal decisions, ask a professional.</p>
+        </div> : showChats ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4" data-testid="ai-chat-list">
+          <button type="button" onClick={newChat} className={`mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white ${accent}`}><Plus className="h-4 w-4" /> New chat</button>
+          {chats.length ? <ul className="space-y-1.5">{chats.map((c) => <li key={c.id} className={`flex items-center gap-1 rounded-2xl border ${c.id === chatId ? "border-slate-400 bg-slate-50" : "border-slate-200"}`}>
+            <button type="button" onClick={() => openChat(c)} className="min-h-12 min-w-0 flex-1 px-3 py-2 text-left">
+              <span className="block truncate text-sm font-semibold text-slate-900">{c.title}</span>
+              <span className="block text-xs text-slate-500">{new Date(c.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {c.turns.length} messages</span>
+            </button>
+            <button type="button" onClick={() => deleteChat(c.id)} aria-label={`Delete chat: ${c.title}`} className="mr-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
+          </li>)}</ul> : <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">No saved chats yet. Chats are kept on this device.</p>}
+          {chats.length > 0 && <p className="mt-3 text-xs text-slate-500">Chats are kept on this device only (the newest 50).</p>}
         </div> : <>
           <div ref={list} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
             {!turns.length && <div>
               <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""} 👋</p>
-              <p className="mb-3 mt-1 text-sm text-slate-600">I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Just talk to me.</p>
+              <p className="mb-3 mt-1 text-sm text-slate-600">I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Send me photos, screenshots, PDFs, documents or links too.</p>
               <div className="grid grid-cols-1 gap-2">{(hub === "work" ? WORK_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
             </div>}
             {turns.map((t, i) => t.role === "user"
-              ? <div key={i} className="flex justify-end"><p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p></div>
+              ? <div key={i} className="group flex flex-col items-end gap-1">
+                  {t.files?.length ? <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{t.files.map((f, k) => f.thumb
+                    ? <img key={k} src={f.thumb} alt={f.name} className="h-20 w-20 rounded-xl object-cover" />
+                    : <span key={k} className="inline-flex max-w-[12rem] items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>)}</div> : null}
+                  {editing === i
+                    ? <div className="w-[85%] rounded-2xl border border-slate-300 p-2">
+                        <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={3} autoFocus aria-label="Edit your message" className="w-full resize-none rounded-xl px-2 py-1 text-base outline-none" />
+                        <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+                          <button type="button" onClick={() => resend(i, editText)} disabled={!editText.trim()} className={`min-h-9 rounded-lg px-3 text-sm font-semibold text-white disabled:opacity-40 ${accent}`}>Send</button></div>
+                      </div>
+                    : <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p>}
+                  {editing !== i && <button type="button" onClick={() => { setEditing(i); setEditText(t.content); }} aria-label="Edit this message" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs text-slate-500 hover:bg-slate-100"><Pencil className="h-3 w-3" /> Edit</button>}
+                </div>
               : <div key={i} className="max-w-[92%] space-y-1.5">
                   {t.searched && <p className="inline-flex items-center gap-1 text-xs text-slate-500"><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
                   {t.onPhone && <p className="inline-flex items-center gap-1 text-xs text-slate-500" data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
-                  {t.content && <div className="whitespace-pre-wrap break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800">{t.content}</div>}
+                  {t.content && <div className="break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800"><Rich text={t.content} /></div>}
+                  {t.content && <div className="flex flex-wrap gap-0.5 text-xs text-slate-500">
+                    <button type="button" onClick={() => void copy(i)} aria-label="Copy the answer" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100">{copied === i ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === i ? "Copied" : "Copy"}</button>
+                    {<button type="button" onClick={() => saveNote(i)} disabled={t.saved} aria-label="Save the answer to Notes" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" /> {t.saved ? "Saved" : "Save to Notes"}</button>}
+                    {i === turns.length - 1 && !busy && <button type="button" onClick={() => regenerate(i)} aria-label="Ask again" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100"><RotateCcw className="h-3.5 w-3.5" /> Try again</button>}
+                  </div>}
                   {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
                     <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
                     {!c.undone && !c.fixed && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}
                   </div>)}
                 </div>)}
-            {busy && <p className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Thinking…</p>}
+            {busy && <p className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {turns[turns.length - 1]?.files?.length ? "Reading…" : "Thinking…"}</p>}
             {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">{error}</p>}
           </div>
-          <form onSubmit={submit} className="flex items-end gap-2 border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-            <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
-              rows={1} maxLength={4000} placeholder="Ask or tell Arise AI anything…" aria-label="Message"
-              className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-slate-400" />
-            <button type="submit" disabled={!draft.trim() || busy} aria-label="Send" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${accent}`}><Send className="h-5 w-5" /></button>
+          <form onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(e.dataTransfer.files); } }} className="border-t border-slate-100 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+            {files.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attached">{files.map((f, k) => <span key={k} className="relative inline-flex items-center">
+              {f.thumb ? <img src={f.thumb} alt={f.name} className="h-14 w-14 rounded-xl object-cover" /> : <span className="inline-flex max-w-[11rem] items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs text-slate-700"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>}
+              <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== k))} aria-label={`Remove ${f.name}`} className="absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-white"><X className="h-3.5 w-3.5" /></button>
+            </span>)}</div>}
+            <div className="flex items-end gap-2">
+              <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
+              <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 disabled:opacity-40"><Paperclip className="h-5 w-5" /></button>
+              <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onPaste={onPaste} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
+                rows={1} maxLength={8000} placeholder={busy ? "Type to send now…" : "Ask anything, or paste a link…"} aria-label="Message"
+                className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-slate-400" />
+              {busy && !draft.trim() && !files.length
+                ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white"><Square className="h-4 w-4 fill-current" /></button>
+                : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${accent}`}><Send className="h-5 w-5" /></button>}
+            </div>
           </form>
         </>}
       </section>

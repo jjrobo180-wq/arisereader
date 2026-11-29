@@ -78,7 +78,7 @@ async function insteadOfPerplexity(base: Fetch, init: RequestInit | undefined): 
   return new Response(JSON.stringify({ id: "web", object: "chat.completion", model: "web", choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: answer } }] }), { status: 200, headers: { "Content-Type": "application/json" } });
 }
 
-export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Photos, documents and long writing (worksheets): the smarter model. */ openaiSmartModel?: string; /** Which answers first. */ main?: "openai" | "groq" };
+export type AiRoute = { groqKey: string; groqModel: string; groqVisionModel: string; openaiKey: string; openaiModel: string; /** Photos, documents and long writing (worksheets): the smarter model. */ openaiSmartModel?: string; /** Arise AI's chat. */ openaiAssistantModel?: string; /** Which answers first. */ main?: "openai" | "groq" };
 
 /** Work that goes to the smarter model: a photo or document, a long answer (a worksheet, a lesson plan), or a lot
  *  to read (a long document pasted in). Everyday chat, Arise AI included, stays on the everyday model. */
@@ -144,7 +144,10 @@ export function aiRouter(base: Fetch, r: AiRoute): Fetch {
     if (!urlOf(input).startsWith(OPENAI_CHAT)) return base(input, init);
     let j: any;
     try { j = JSON.parse(String(init?.body ?? "")); } catch { return base(input, init); }
-    const openai = () => base(OPENAI_CHAT, forOpenAi(j, r.openaiSmartModel && needsSmart(j) ? r.openaiSmartModel : r.openaiModel, r.openaiKey, init));
+    // Arise AI asks by name ("arise-ai"): its own model (OPENAI_ASSISTANT_MODEL, default gpt-4.1-mini, sharper at
+    // following its many rules than gpt-4o-mini, with no thinking pause); with a photo or document, the smart model.
+    const model = r.openaiSmartModel && needsSmart(j) ? r.openaiSmartModel : j.model === "arise-ai" ? (r.openaiAssistantModel || r.openaiModel) : r.openaiModel;
+    const openai = () => base(OPENAI_CHAT, forOpenAi(j, model, r.openaiKey, init));
     const pictures = hasImages(j);
     // OpenAI main: it answers; Groq only when OpenAI fails (pictures stay on OpenAI, Groq's main model can't see).
     if ((r.main ?? "openai") === "openai" && r.openaiKey && (!pictures || !r.groqKey)) {
@@ -165,12 +168,12 @@ export function aiRouter(base: Fetch, r: AiRoute): Fetch {
       if (res) console.error("[ai] OpenAI failed on a picture:", res.status);
     }
     if (!r.groqKey) return r.openaiKey ? openai() : base(input, init);
-    const model = pictures ? r.groqVisionModel : r.groqModel;
-    let res: Response | null = await base(GROQ_CHAT, forGroq(j, model, r.groqKey, init)).catch((e) => { console.error("[ai] Groq unreachable:", e?.message); return null; });
+    const gModel = pictures ? r.groqVisionModel : r.groqModel;
+    let res: Response | null = await base(GROQ_CHAT, forGroq(j, gModel, r.groqKey, init)).catch((e) => { console.error("[ai] Groq unreachable:", e?.message); return null; });
     if (res && !res.ok && res.status === 400 && j.response_format) {
       // Groq's JSON check sometimes rejects an answer; the prompts ask for JSON anyway, so try once without it.
       const why = await res.clone().text().catch(() => "");
-      if (/json_validate_failed|response_format|json/i.test(why)) res = await base(GROQ_CHAT, forGroq(j, model, r.groqKey, init, true)).catch(() => null);
+      if (/json_validate_failed|response_format|json/i.test(why)) res = await base(GROQ_CHAT, forGroq(j, gModel, r.groqKey, init, true)).catch(() => null);
     }
     if (res?.ok) return res;
     const why = res ? await res.clone().text().catch(() => "") : "unreachable";
@@ -207,6 +210,7 @@ export function installAi(source: Record<string, string | undefined> = process.e
     openaiKey: realOpenAiKey(source.OPENAI_API_KEY),
     openaiModel: source.OPENAI_MODEL?.trim() || source.OPENAI_BACKUP_MODEL?.trim() || "gpt-4o-mini",
     openaiSmartModel: source.OPENAI_SMART_MODEL?.trim() || "gpt-5-mini",
+    openaiAssistantModel: source.OPENAI_ASSISTANT_MODEL?.trim() || "gpt-4.1-mini",
     main: /^groq$/i.test(source.AI_MAIN?.trim() || "") ? "groq" : "openai",
   };
   if (!route.groqKey && !route.openaiKey) { console.log("[ai] No AI key found (GROQ_API_KEY or OPENAI_API_KEY)"); return false; }

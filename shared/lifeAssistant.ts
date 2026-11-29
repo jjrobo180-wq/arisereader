@@ -184,6 +184,11 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
       if (mg.length) lines.push(`Mindset goals: ${mg.join(", ")}`);
     }
   }
+  // Their history: yesterday and this week at a glance; every day's detail in history.* to look at.
+  const hist = historyMore(w, today, prefs);
+  Object.assign(more, hist.more);
+  if (hist.lines.length) lines.push("", ...hist.lines);
+
   // Accountability: what each person in their spaces had due today and whether they did it.
   const acct = w.acct;
   if (acct && acct.spaces.length && shares(prefs, "goals")) {
@@ -244,7 +249,70 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     more.gallery = `Plugin Gallery (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
     lines.push(`Themes: ${app.themes.map((t) => `${t.id} (${one(t.name, 24)})`).join(", ")}`);
   }
-  return { text: lines.join("\n").slice(0, 10000), refs, more };
+  return { text: lines.join("\n").slice(0, 12000), refs, more };
+}
+
+/** Their whole history, by day: what they ate (totals for every day, every item for the last 3 weeks), workouts
+ *  (exercises, sets, weights), weight, sleep, water, habits, checked-off to-dos, spending, journal and moods.
+ *  The summary lines (yesterday, the last 7 days) go with every message; the detail is sent when the AI looks. */
+export function historyMore(w: World, today: string, prefs: AssistantPrefs | undefined): { lines: string[]; more: Record<string, string> } {
+  const more: Record<string, string> = {};
+  const lines: string[] = [];
+  const yday = addDays(today, -1), weekAgo = addDays(today, -7);
+  const fit = w.fit;
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const index: string[] = [];
+  if (fit && shares(prefs, "food")) {
+    const byDay = new Map<string, { kcal: number; p: number; c: number; f: number; n: number }>();
+    for (const x of fit.foods) { const d = byDay.get(x.date) ?? { kcal: 0, p: 0, c: 0, f: 0, n: 0 }; d.kcal += x.kcal * x.servings; d.p += x.p * x.servings; d.c += x.c * x.servings; d.f += x.f * x.servings; d.n++; byDay.set(x.date, d); }
+    const days = [...byDay.keys()].sort();
+    const y = byDay.get(yday);
+    lines.push(`Yesterday's food (${yday}): ${y ? `${Math.round(y.kcal)} kcal, protein ${Math.round(y.p)}g, carbs ${Math.round(y.c)}g, fat ${Math.round(y.f)}g (${y.n} items)` : "nothing logged"}`);
+    const wk = days.filter((d) => d >= weekAgo && d < today).map((d) => byDay.get(d)!);
+    if (wk.length) lines.push(`Last 7 days of food: logged ${wk.length} days, average ${Math.round(wk.reduce((a, b) => a + b.kcal, 0) / wk.length)} kcal and ${Math.round(wk.reduce((a, b) => a + b.p, 0) / wk.length)}g protein a day`);
+    if (days.length) {
+      const recent = fit.foods.filter((x) => x.date >= addDays(today, -21)).sort((a, b) => a.date.localeCompare(b.date));
+      more["history.food"] = `Food, every day logged (date: kcal P/C/F, items):\n${days.slice(-365).map((d) => { const v = byDay.get(d)!; return `${d}: ${Math.round(v.kcal)} kcal ${Math.round(v.p)}/${Math.round(v.c)}/${Math.round(v.f)}g, ${v.n} items`; }).join("\n")}\n\nEvery item, last 3 weeks:\n${recent.map((x) => `${x.date} ${x.meal}: ${one(x.name, 50)} ${Math.round(x.kcal * x.servings)} kcal`).join("\n")}`;
+      index.push(`history.food (${days.length} days)`);
+    }
+    const water = Object.entries(fit.water).filter(([, ml]) => ml > 0).sort();
+    if (water.length) { more["history.water"] = `Water by day (ml): ${water.slice(-180).map(([d, ml]) => `${d} ${ml}`).join("; ")}`; index.push("history.water"); }
+  }
+  if (fit && shares(prefs, "fitness")) {
+    const ws = [...fit.workouts].sort((a, b) => a.date.localeCompare(b.date));
+    const yw = ws.filter((x) => x.date.slice(0, 10) === yday), wkw = ws.filter((x) => x.date.slice(0, 10) >= weekAgo);
+    lines.push(`Yesterday's workouts: ${yw.length ? yw.map((x) => `${one(x.name, 30)} ${Math.round(x.secs / 60)} min`).join("; ") : "none"} · last 7 days: ${wkw.length} workouts, ${Math.round(wkw.reduce((a, b) => a + b.secs, 0) / 60)} min`);
+    if (ws.length) {
+      more["history.workouts"] = `Every workout (${ws.length}), oldest first:\n${ws.slice(-150).map((x) => `${x.date.slice(0, 10)} ${one(x.name, 30)} ${Math.round(x.secs / 60)} min${x.exercises.length ? `: ${x.exercises.slice(0, 8).map((e) => { const done = e.sets.filter((st) => st.done !== false && !st.warm); const top = done.reduce((m, st) => Math.max(m, st.weight), 0); return `${one(e.name, 24)} ${done.length}x${done[0]?.reps ?? 0}${top ? ` @${top}` : ""}`; }).join(", ")}` : ""}`).join("\n")}`;
+      index.push(`history.workouts (${ws.length})`);
+    }
+    if (fit.weights.length) {
+      const u = fit.profile.units; const show = (kg: number) => (u === "lb" ? r1(kg * 2.20462) : r1(kg));
+      more["history.weight"] = `Every weigh-in (${u}): ${fit.weights.slice(-365).map((x) => `${x.date} ${show(x.kg)}`).join("; ")}`;
+      index.push(`history.weight (${fit.weights.length})`);
+    }
+    const nights = fit.sleep?.nights ?? [];
+    if (nights.length) { more["history.sleep"] = `Every night logged: ${nights.slice(-180).map((n) => `${n.date} ${n.asleepMin ? `${r1(n.asleepMin / 60)}h` : "?"}${n.q ? ` q${n.q}` : ""}`).join("; ")}`; index.push(`history.sleep (${nights.length})`); }
+  }
+  if (shares(prefs, "tasks")) {
+    const done = w.tasks.filter((t) => t.done && t.completedAt).sort((a, b) => String(a.completedAt).localeCompare(String(b.completedAt)));
+    const yd = done.filter((t) => String(t.completedAt).slice(0, 10) === yday);
+    lines.push(`To-dos checked off yesterday: ${yd.length ? yd.slice(0, 10).map((t) => one(t.title, 40)).join("; ") : "none"} · last 7 days: ${done.filter((t) => String(t.completedAt).slice(0, 10) >= weekAgo).length}`);
+    if (done.length) { more["history.tasks"] = `Every checked-off to-do (date: title):\n${done.slice(-400).map((t) => `${String(t.completedAt).slice(0, 10)}: ${one(t.title, 70)}`).join("\n")}`; index.push(`history.tasks (${done.length})`); }
+  }
+  const f = w.family;
+  if (shares(prefs, "goals") && f.habits.length) { more["history.habits"] = f.habits.map((h) => `${one(h.name, 40)}: done on ${h.days.slice(-120).join(", ") || "no days yet"}`).join("\n"); index.push("history.habits"); }
+  if (shares(prefs, "money") && (f.expenses || []).length) {
+    const cat = new Map((f.budget || []).map((c) => [c.id, c.name]));
+    const byMonth = new Map<string, Map<string, number>>();
+    for (const e of f.expenses) { const m = e.date.slice(0, 7); const mm = byMonth.get(m) ?? new Map<string, number>(); const k = cat.get(e.categoryId) ?? "Other"; mm.set(k, (mm.get(k) ?? 0) + e.amount); byMonth.set(m, mm); }
+    more["history.spending"] = `Spending by month and category:\n${[...byMonth.keys()].sort().slice(-24).map((m) => `${m}: ${[...byMonth.get(m)!].map(([k, v]) => `${one(k, 20)} $${Math.round(v * 100) / 100}`).join(", ")}`).join("\n")}\n\nEvery expense, last year:\n${[...f.expenses].sort((a, b) => a.date.localeCompare(b.date)).filter((e) => e.date >= addDays(today, -365)).slice(-400).map((e) => `${e.date} $${e.amount} ${one(cat.get(e.categoryId) ?? "Other", 20)}${e.note ? `: ${one(e.note, 40)}` : ""}`).join("\n")}`;
+    index.push("history.spending");
+  }
+  if (shares(prefs, "mind") && !lockedKeys(f).has("journal") && (f.journal || []).length) { more["history.journal"] = `Journal (newest last):\n${[...f.journal].sort((a, b) => a.date.localeCompare(b.date)).slice(-120).map((j) => `${j.date}${j.mood ? ` (${one(j.mood, 12)})` : ""} ${one(j.title, 40)}: ${one(j.body, 220)}`).join("\n")}`; index.push("history.journal"); }
+  if (shares(prefs, "health") && (f.moods || []).length) { more["history.moods"] = `Moods (1-5): ${f.moods.slice(-180).map((m) => `${m.date} ${m.mood}`).join("; ")}`; index.push("history.moods"); }
+  if (index.length) lines.push(`Their full history to look at (ask with "look" for anything about the past: yesterday, last week, averages, records, trends): ${index.join(", ")}`);
+  return { lines, more };
 }
 
 /** Plugin data as compact JSON, cut to `max` characters. */
@@ -560,7 +628,9 @@ know the world: plans, ideas, recipes, writing, explanations, anything.
 
 Be warm, direct and brief, like a smart friend who runs their life with them. Use their name now and then. Talk about their
 real things with real numbers ("You have 1,330 calories left today", "$412 left this month after bills"). Never invent facts
-about them; if something isn't below, LOOK for it (see "look") before saying you don't have it.
+about them; if something isn't below, LOOK for it (see "look") before saying you don't have it. You have their whole
+history: for anything about the past (yesterday, last week, last month, averages, records, trends, "when did I last…"), look
+at the history.* lists, then answer with real numbers and dates. Notice patterns and say them (streaks, drops, what's working).
 
 DO things, don't just explain. When they ask, or clearly mean it ("I just ate 2 eggs", "remind me to call mom friday at 5",
 "switch to night mode", "add the Chores plugin"), include actions. Simple adds, logs and settings: just do them and say what you
@@ -638,7 +708,9 @@ export function wantsCloud(q: string): boolean {
     || /\b(accountab|wife|husband|partner|buddy|spouse)\b/.test(t)
     || /\b(plugin|gallery|theme|night mode|dark mode|day mode|light mode|open (my|the)|settings)\b/.test(t)
     || /\b(program|training plan|workout plan|routine|stats|trend|progress|insight)\b/.test(t)
-    || /\b(recipes?|trips?|journal|contacts?|countdown|tracker)\b/.test(t);
+    || /\b(recipes?|trips?|journal|contacts?|countdown|tracker)\b/.test(t)
+    // Anything about the past: the history is only with the cloud AI.
+    || /\b(yesterday|last (week|month|night|time|year)|ago|history|average|so far|this (week|month|year)|since|record|best|most|ever|compared?|usually)\b/.test(t);
 }
 
 /** Sounds like they want something changed ("log", "add", "remind me", "I ate") rather than only asked. */

@@ -1631,3 +1631,111 @@ struct DuoLinkWidget: Widget {
         .contentMarginsDisabled()
     }
 }
+
+// MARK: - Ask Arise AI
+// A Home Screen and Lock Screen button that opens Arise AI's chat (arisetodo://ai). The medium one has quick asks
+// that open the chat with the question typed in (arisetodo://ai?q=...), and an attach button (arisetodo://ai?attach=1).
+
+struct AskAiEntry: TimelineEntry { let date: Date }
+
+struct AskAiProvider: TimelineProvider {
+    func placeholder(in context: Context) -> AskAiEntry { AskAiEntry(date: Date()) }
+    func getSnapshot(in context: Context, completion: @escaping (AskAiEntry) -> Void) { completion(AskAiEntry(date: Date())) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<AskAiEntry>) -> Void) {
+        completion(Timeline(entries: [AskAiEntry(date: Date())], policy: .never))
+    }
+}
+
+func askAiLink(_ q: String = "", attach: Bool = false) -> URL {
+    if attach { return URL(string: "arisetodo://ai?attach=1")! }
+    if q.isEmpty { return URL(string: "arisetodo://ai")! }
+    return URL(string: "arisetodo://ai?q=" + (q.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")) ?? URL(string: "arisetodo://ai")!
+}
+
+struct AskAiChip: View {
+    let label: String
+    let symbol: String
+    let url: URL
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 12, weight: .bold))
+                Text(verbatim: label).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 30)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.18)))
+        }
+    }
+}
+
+struct AskAiView: View {
+    @Environment(\.widgetFamily) var family
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack { AccessoryWidgetBackground(); Image(systemName: "sparkles").font(.system(size: 22, weight: .bold)) }
+                .widgetURL(askAiLink())
+        case .accessoryRectangular:
+            HStack(spacing: 6) {
+                Image(systemName: "sparkles").font(.system(size: 16, weight: .bold))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: "Arise AI").font(.system(size: 14, weight: .bold, design: .rounded))
+                    Text(verbatim: "Ask anything").font(.system(size: 12)).opacity(0.8)
+                }
+                Spacer(minLength: 0)
+            }
+            .widgetURL(askAiLink())
+        case .systemMedium:
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Image(systemName: "sparkles").font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
+                    Spacer(minLength: 0)
+                    Text(verbatim: "Arise AI").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    Text(verbatim: "Ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .widgetURL(askAiLink())
+                VStack(spacing: 6) {
+                    AskAiChip(label: "What's left today?", symbol: "checklist", url: askAiLink("What's left for me today?"))
+                    AskAiChip(label: "How did yesterday go?", symbol: "clock.arrow.circlepath", url: askAiLink("How did yesterday go? Food, workouts, sleep and to-dos."))
+                    AskAiChip(label: "Send a photo or file", symbol: "paperclip", url: askAiLink(attach: true))
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .padding(14)
+        default:
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
+                Spacer(minLength: 0)
+                Text(verbatim: "Arise AI").font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text(verbatim: "Tap to ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
+            }
+            .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .widgetURL(askAiLink())
+        }
+    }
+}
+
+struct AskAiWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Arise.duo.ai", provider: AskAiProvider()) { _ in
+            AskAiView().containerBackground(for: .widget) {
+                LinearGradient(colors: [dc("#7968e5"), dc("#4c3fb8")], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+        .configurationDisplayName("Arise AI")
+        .description("Open Arise AI in one tap, or ask a quick question.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
+        .contentMarginsDisabled()
+    }
+}
+
+/// The Links and Arise AI widgets together (the app's widget list takes ten at a time).
+struct DuoMoreWidgets: WidgetBundle {
+    var body: some Widget {
+        DuoLinkWidget()
+        AskAiWidget()
+    }
+}

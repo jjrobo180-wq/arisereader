@@ -327,3 +327,39 @@ test("an answer that says it did something without doing it is asked again; an e
   assert.equal(b.status, 200);
   assert.match(b.out.reply, /didn't catch that/);
 });
+
+test("their whole history: yesterday at a glance, every day to look at; questions about the past go to the cloud", async () => {
+  const { wantsCloud, wantsLocal } = await import("../shared/lifeAssistant");
+  const w = world();
+  w.fit!.foods.push({ id: "y1", date: "2026-11-27", meal: "dinner", name: "Pizza", kcal: 800, p: 30, c: 90, f: 35, servings: 1 }, { id: "o1", date: "2026-10-01", meal: "lunch", name: "Salad", kcal: 400, p: 20, c: 30, f: 15, servings: 1 });
+  w.fit!.workouts.push({ id: "wk", date: "2026-11-27T18:00:00Z", name: "Push day", secs: 3600, exercises: [{ exId: "bench", name: "Bench press", sets: [{ reps: 5, weight: 185, done: true }, { reps: 5, weight: 185, done: true }] }] });
+  w.tasks.push(task({ id: "dn", title: "Mow lawn", done: true, completedAt: "2026-11-27T20:00:00Z" }));
+  const p = picture(w, { name: "Jay", now }, emptyAssistant());
+  assert.match(p.text, /Yesterday's food \(2026-11-27\): 800 kcal/);
+  assert.match(p.text, /Yesterday's workouts: Push day 60 min/);
+  assert.match(p.text, /To-dos checked off yesterday: Mow lawn/);
+  assert.match(p.more["history.food"], /2026-10-01: 400 kcal/);
+  assert.match(p.more["history.workouts"], /Bench press 2x5 @185/);
+  assert.equal(wantsCloud("how many calories yesterday"), true);
+  assert.equal(wantsLocal("How many yesterday"), false);
+  assert.equal(wantsCloud("what's my best bench ever"), true);
+});
+
+test("attachments: photos and PDFs go to the AI as they are; documents as their text; links are found", async () => {
+  const { readFiles, linksIn } = await import("../server/lifeAssistant");
+  const b64 = (s: string) => Buffer.from(s).toString("base64");
+  const r = readFiles([
+    { name: "shot.jpg", type: "image/jpeg", data: "data:image/jpeg;base64,/9j/AAA" },
+    { name: "menu.pdf", type: "application/pdf", data: "data:application/pdf;base64,JVBERi0x" },
+    { name: "budget.csv", type: "text/csv", data: `data:text/csv;base64,${b64("item,cost\nrent,1200")}` },
+    { name: "page.html", type: "text/html", data: `data:text/html;base64,${b64("<p>Hello <b>there</b></p>")}` },
+    { name: "huge.bin", type: "x", data: "" },
+  ]);
+  assert.equal(r.parts[0].type, "image_url");
+  assert.equal(r.parts[1].type, "file");
+  assert.equal(r.parts[1].file.filename, "menu.pdf");
+  assert.match(r.text, /rent,1200/);
+  assert.match(r.text, /Hello there/);
+  assert.equal(r.problems.length, 1);
+  assert.deepEqual(linksIn("read https://a.com/x and https://b.org, and https://a.com/x again"), ["https://a.com/x", "https://b.org"]);
+});

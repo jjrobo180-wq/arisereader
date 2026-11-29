@@ -61,3 +61,14 @@ test("Link widget taps open Safari from anywhere in the app, through the app's o
   assert.ok(read("../native/arise-native/ios/Sources/AriseNativePlugin/AriseNativePlugin.swift").includes("UIApplication.shared.open(url"));
   assert.ok(read("../native/widget-extension/DuoDesigns.swift").includes("if let url = link.open { Link(destination: url)"));
 });
+
+test("the Arise AI widget opens the chat: plain, with a question typed in, or to attach a file", () => {
+  assert.deepEqual(readDuoLink("arisetodo://ai"), { kind: "ai", text: "", attach: false });
+  assert.deepEqual(readDuoLink("arisetodo://ai?q=What%27s%20left%20for%20me%20today%3F"), { kind: "ai", text: "What's left for me today?", attach: false });
+  assert.deepEqual(readDuoLink("arisetodo://ai?attach=1"), { kind: "ai", text: "", attach: true });
+  const swift = readFileSync("native/widget-extension/DuoDesigns.swift", "utf8");
+  assert.ok(swift.includes('kind: "Arise.duo.ai"') && swift.includes("struct DuoMoreWidgets: WidgetBundle"));
+  // The bundle's list stays at ten or fewer: Links and Arise AI go in together.
+  const rb = readFileSync(".github/scripts/add_widget.rb", "utf8");
+  assert.ok(rb.includes("DuoMoreWidgets().body") && !rb.includes("DuoLinkWidget()\\n"));
+});

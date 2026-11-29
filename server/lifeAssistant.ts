@@ -8,6 +8,9 @@ import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { cleanTurns, type ChatTurn } from "./hubChat";
 import { webAsk } from "./aiProvider";
+import { HubFileError, hubFileText } from "./hubFiles";
+import { fetchPageText } from "./pageText";
+import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
 import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@shared/lifeAssistant";
@@ -15,14 +18,42 @@ import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@
 export const ASSISTANT_DAILY_LIMIT = 100;
 const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
 
-export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; content: string }[], json: boolean) => Promise<string>;
+export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; content: string | any[] }[], json: boolean) => Promise<string>;
+
+/** Files sent with a message: photos and screenshots (as pictures), PDFs (as files the AI reads), and Word,
+ *  Excel, CSV, text, Markdown, JSON and web pages (their text). Up to 6, 15 MB each. */
+export type AssistantFile = { name: string; type: string; data: string };
+const IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,/i;
+const PDF = /^data:application\/pdf;base64,/i;
+export function readFiles(raw: unknown): { parts: any[]; text: string; names: string[]; problems: string[] } {
+  const parts: any[] = []; const texts: string[] = []; const names: string[] = []; const problems: string[] = [];
+  for (const f of (Array.isArray(raw) ? raw : []).slice(0, 6) as AssistantFile[]) {
+    const name = String(f?.name || "file").replace(/[^\w .()-]/g, "").slice(0, 80) || "file";
+    const data = typeof f?.data === "string" ? f.data : "";
+    if (!data || data.length > 21_000_000) { problems.push(`${name}: too big (15 MB at most)`); continue; }
+    if (IMAGE.test(data)) { parts.push({ type: "image_url", image_url: { url: data, detail: "high" } }); names.push(name); continue; }
+    if (PDF.test(data)) { parts.push({ type: "file", file: { filename: /\.pdf$/i.test(name) ? name : `${name}.pdf`, file_data: data } }); names.push(name); continue; }
+    const comma = data.indexOf(",");
+    const buf = Buffer.from(comma >= 0 ? data.slice(comma + 1) : data, "base64");
+    try {
+      const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1]?.toLowerCase() ?? "";
+      const asText = ["json", "html", "htm", "xml", "log", "rtf", "js", "ts", "py"].includes(ext) ? hubFileText({ name: `${name}.txt`, data: buf }, 40_000) : hubFileText({ name, data: buf }, 40_000);
+      const t = ext === "html" || ext === "htm" ? htmlToText(asText) : asText;
+      texts.push(`--- ${name} ---\n${t.slice(0, 40_000)}`); names.push(name);
+    } catch (e: any) { problems.push(`${name}: ${e instanceof HubFileError ? e.message : "couldn't be read"}`); }
+  }
+  return { parts, text: texts.join("\n\n"), names, problems };
+}
+
+/** Links in what they typed (up to 2), so the AI can read the page. */
+export const linksIn = (text: string) => [...new Set((text.match(/https?:\/\/[^\s<>"')]+/g) ?? []).map((u) => u.replace(/[.,;:!?]+$/, "")))].slice(0, 2);
 
 /** The site's AI (OpenAI's chat endpoint; server/aiProvider.ts sends it on to the backup when OpenAI is off). */
 export const assistantAsk: AssistantAsk = async (messages, json) => {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-4.1", temperature: 0.4, max_tokens: 1000, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
+    body: JSON.stringify({ model: "arise-ai", temperature: 0.4, max_tokens: 1200, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
     signal: AbortSignal.timeout(60_000),
   });
   if (!res.ok) {
@@ -90,7 +121,22 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const system = `${ASSISTANT_SYSTEM}${where}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
     // No JSON mode: some AIs fail outright when their JSON doesn't parse; readAnswer finds the JSON in the text.
     // If a call fails, it's tried once more with less: the start of the picture and only the last few messages.
-    const recent = turns.slice(-8);
+    // What they attached and linked, with their newest message: pictures and PDFs for the AI to see, the rest as text.
+    const files = readFiles(req.body?.files);
+    const last = turns[turns.length - 1];
+    const pages: string[] = [];
+    for (const url of last?.role === "user" ? linksIn(last.content) : []) {
+      try { const pg = await fetchPageText(url); pages.push(`--- ${pg.title || url} (${url}) ---\n${pg.text.slice(0, 15_000)}`); }
+      catch (e: any) { pages.push(`--- ${url} ---\n(The page couldn't be opened: ${String(e?.message || "unreachable").slice(0, 120)})`); }
+    }
+    const attached = [files.text, ...pages].filter(Boolean).join("\n\n");
+    const withFiles = (t: ChatTurn[]) => {
+      if (!files.parts.length && !attached && !files.problems.length) return t;
+      const lastUser = t[t.length - 1];
+      const note = `${lastUser.content}${attached ? `\n\n[What they attached or linked]\n${attached}` : ""}${files.problems.length ? `\n\n[Couldn't read: ${files.problems.join("; ")}]` : ""}`;
+      return [...t.slice(0, -1), { role: "user" as const, content: files.parts.length ? [{ type: "text", text: note }, ...files.parts] : note }];
+    };
+    const recent = withFiles(turns.slice(-8)) as any[];
     const call = async (extra: string) => {
       try { return await ask([{ role: "system" as const, content: system + extra }, ...recent], false); }
       catch (e: any) {
@@ -108,14 +154,14 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
         const parts: string[] = [];
         const want = answer.look.filter((k) => !looked.includes(k));
-        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(7000 / want.length))}` : `There is no "${k}" data.`); }
+        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(16000 / want.length))}` : `There is no "${k}" data.`); }
         if (answer.search && !searched) {
           searched = answer.search;
           const found = await search(answer.search, { tz: typeof req.body?.tz === "string" ? req.body.tz.slice(0, 60) : undefined, place: typeof req.body?.place === "string" ? req.body.place.slice(0, 80) : undefined });
           parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
         }
         if (!parts.length) break;
-        extra += `\n\n${parts.join("\n\n")}`.slice(0, 9000);
+        extra += `\n\n${parts.join("\n\n")}`.slice(0, 24000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
       // It said it did something but sent no change, or said nothing at all: asked once more, plainly.
