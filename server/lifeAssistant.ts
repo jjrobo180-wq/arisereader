@@ -1,7 +1,8 @@
 // Arise AI (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
 // (only the areas they share); the AI answers with a reply and changes for the app to make. When it needs current
 // facts it asks for one look-up, then answers again: the weather from Open-Meteo (free), anything else from the
-// web (OpenAI's web search, then Perplexity).
+// web: Google's Gemini with Google Search (free tier), then OpenAI's web search, then Perplexity. Only the
+// question goes to the search, never the picture of the person.
 // Nothing about the person is stored here: only a count of messages per day, to keep the cost in check.
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -43,6 +44,27 @@ export type AssistantDeps = {
   configured?: () => boolean;
 };
 
+/** Google's Gemini with Google Search (free tier: about 500 searches a day). Only the question is sent, never
+ *  the picture of the person. GEMINI_API_KEY (or GOOGLE_AI_KEY), from aistudio.google.com. */
+async function geminiWeb(q: string): Promise<string> {
+  const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_AI_KEY || "").trim();
+  if (!key) return "";
+  const model = process.env.GEMINI_SEARCH_MODEL || "gemini-2.5-flash-lite";
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: `Look this up on the web and answer briefly with the current facts and where they're from: ${q}` }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 700, temperature: 0.2 } }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) { console.error("[assistant] Google search failed:", res.status, (await res.text().catch(() => "")).slice(0, 200)); return ""; }
+    const j: any = await res.json();
+    const text = (j?.candidates?.[0]?.content?.parts ?? []).map((p: any) => String(p?.text ?? "")).join("").trim();
+    const sites = (j?.candidates?.[0]?.groundingMetadata?.groundingChunks ?? []).map((c: any) => c?.web?.title).filter(Boolean).slice(0, 4);
+    return text ? `${text}${sites.length ? `\n(Sources: ${sites.join(", ")})` : ""}` : "";
+  } catch (e: any) { console.error("[assistant] Google search failed:", e?.message); return ""; }
+}
+
 /** OpenAI's web search (the Responses API's web_search tool): current facts, with where they're from. */
 async function openAiWeb(q: string): Promise<string> {
   const key = realOpenAiKey(process.env.OPENAI_API_KEY);
@@ -69,6 +91,9 @@ const webSearch = async (q: string, where: { tz?: string; place?: string }) => {
     const w = await weatherFacts(ask, where.tz).catch(() => null);
     if (w) return `${w.facts}\n(${w.source})`;
   }
+  // Google first (free), then OpenAI (about a cent a search), then Perplexity.
+  const google = await geminiWeb(q);
+  if (google.trim()) return google;
   const web = await openAiWeb(q);
   if (web.trim()) return web;
   if (!(await perplexityKey())) return "";
