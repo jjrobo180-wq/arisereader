@@ -66,6 +66,9 @@ if own.empty?
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoDesigns.swift")) if widgets.any? { |w| designs.(w) }
   # The Rise Score widgets (day, week and year standing) come with the task designs.
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoScores.swift")) if widgets.any? { |w| designs.(w) }
+  # Arise Intelligence's Control Center button opens the app through this intent, built into the extension too
+  # (its imports are already at the top of AriseWidgets.swift).
+  src += "\n" + File.read(File.join(root, "native/arise-intents/AriseOpenIntent.swift")).gsub(/^import .*$/, "") if widgets.any? { |w| designs.(w) }
   src = src.sub("__WIDGETS__", JSON.generate(widgets)).sub("__TINT__", tint || "ff5a1f").sub("__STRUCTS__", structs).sub("__BUNDLE__", bundle)
 else
   # An app's own widgets (Arise Notes): used as they are.
@@ -126,6 +129,19 @@ ext.build_configurations.each do |c|
   s["CURRENT_PROJECT_VERSION"] = app_cfg["CURRENT_PROJECT_VERSION"] || "1"
   s["LD_RUNPATH_SEARCH_PATHS"] = ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"]
   s["GENERATE_INFOPLIST_FILE"] = "NO"
+end
+
+# Arise Intelligence through Siri, Spotlight, the Action Button and Shortcuts: its App Intents go in the app itself.
+if own.empty? && widgets.any? { |w| w[0].to_s.end_with?(".designs") }
+  app_dir = File.join(ios_dir, "App")
+  app_group = proj.main_group.children.find { |g| g.respond_to?(:path) && g.path == "App" } || proj.main_group["App"]
+  abort "no App group" unless app_group
+  refs = %w[AriseOpenIntent.swift AriseShortcuts.swift].map do |f|
+    FileUtils.cp(File.join(root, "native/arise-intents", f), File.join(app_dir, f))
+    app_group.files.find { |r| r.path == f } || app_group.new_file(f)
+  end
+  app.add_file_references(refs)
+  puts "Added Arise Intelligence's App Intents to the app"
 end
 
 app.add_dependency(ext)

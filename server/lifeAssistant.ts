@@ -1,4 +1,4 @@
-// Arise AI (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
+// Arise Intelligence (shared/lifeAssistant.ts): POST /api/assistant. The app sends the chat and a short picture of the person
 // (only the areas they share); the AI answers with a reply and changes for the app to make. When it needs current
 // facts it asks for one look-up, then answers again: the weather from Open-Meteo (free), anything else from the
 // web: Google's Gemini with Google Search (free tier), then OpenAI's web search. Only the question goes to the
@@ -94,9 +94,9 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
   const usageKey = (id: number) => `assistant_usage_u${id}`;
 
   app.post("/api/assistant", auth, async (req: any, res) => {
-    if (!configured()) return res.status(503).json({ message: "Arise AI isn't set up on this site yet." });
+    if (!configured()) return res.status(503).json({ message: "Arise Intelligence isn't set up on this site yet." });
     const userId = Number(req.user?.id);
-    if (!userId) return res.status(401).json({ message: "Sign in to use Arise AI." });
+    if (!userId) return res.status(401).json({ message: "Sign in to use Arise Intelligence." });
     const turns: ChatTurn[] = cleanTurns(req.body?.messages);
     if (!turns.length) return res.status(400).json({ message: "Type a message first." });
     const who = `asst-u${userId}`;
@@ -106,7 +106,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const day = typeof req.body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) ? req.body.today : new Date().toISOString().slice(0, 10);
     let used = 0;
     try { const u = JSON.parse((await deps.getSetting(usageKey(userId))) || "null"); used = u?.day === day ? Number(u.count) || 0 : 0; } catch { used = 0; }
-    if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise AI today. It's ready again tomorrow.`, code: "assistant_limit" });
+    if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise Intelligence today. It's ready again tomorrow.`, code: "assistant_limit" });
     limiter.fail(who);
 
     // Kept small: the backup AI allows about 8,000 words a minute, and every message carries the picture.
@@ -174,7 +174,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       const actions: Action[] = answer.actions;
       return res.json({ reply: answer.reply, actions, searched, looked, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
     } catch (e: any) {
-      return res.status(503).json({ message: e?.message === "busy" ? "Arise AI is busy. Try again in a minute." : "Arise AI couldn't answer right now. Try again." });
+      return res.status(503).json({ message: e?.message === "busy" ? "Arise Intelligence is busy. Try again in a minute." : "Arise Intelligence couldn't answer right now. Try again." });
     }
   });
 }

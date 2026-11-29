@@ -1632,8 +1632,8 @@ struct DuoLinkWidget: Widget {
     }
 }
 
-// MARK: - Ask Arise AI
-// A Home Screen and Lock Screen button that opens Arise AI's chat (arisetodo://ai). The medium one has quick asks
+// MARK: - Ask Arise Intelligence
+// A Home Screen and Lock Screen button that opens Arise Intelligence's chat (arisetodo://ai). The medium one has quick asks
 // that open the chat with the question typed in (arisetodo://ai?q=...), and an attach button (arisetodo://ai?attach=1).
 
 struct AskAiEntry: TimelineEntry { let date: Date }
@@ -1681,7 +1681,7 @@ struct AskAiView: View {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles").font(.system(size: 16, weight: .bold))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: "Arise AI").font(.system(size: 14, weight: .bold, design: .rounded))
+                    Text(verbatim: "Arise Intelligence").font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75)
                     Text(verbatim: "Ask anything").font(.system(size: 12)).opacity(0.8)
                 }
                 Spacer(minLength: 0)
@@ -1692,7 +1692,7 @@ struct AskAiView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Image(systemName: "sparkles").font(.system(size: 26, weight: .bold)).foregroundStyle(.white)
                     Spacer(minLength: 0)
-                    Text(verbatim: "Arise AI").font(.system(size: 17, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                    Text(verbatim: "Arise Intelligence").font(.system(size: 17, weight: .heavy, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(.white)
                     Text(verbatim: "Ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.8))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1709,7 +1709,7 @@ struct AskAiView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "sparkles").font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
                 Spacer(minLength: 0)
-                Text(verbatim: "Arise AI").font(.system(size: 18, weight: .heavy, design: .rounded)).foregroundStyle(.white)
+                Text(verbatim: "Arise Intelligence").font(.system(size: 18, weight: .heavy, design: .rounded)).lineLimit(2).minimumScaleFactor(0.75).foregroundStyle(.white)
                 Text(verbatim: "Tap to ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.85))
             }
             .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1725,17 +1725,35 @@ struct AskAiWidget: Widget {
                 LinearGradient(colors: [dc("#7968e5"), dc("#4c3fb8")], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
-        .configurationDisplayName("Arise AI")
-        .description("Open Arise AI in one tap, or ask a quick question.")
+        .configurationDisplayName("Arise Intelligence")
+        .description("Open Arise Intelligence in one tap, or ask a quick question.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
         .contentMarginsDisabled()
     }
 }
 
-/// The Links and Arise AI widgets together (the app's widget list takes ten at a time).
+/// A Control Center and Lock Screen button (iOS 18): opens Arise Intelligence ready to listen. Its intent
+/// (OpenAriseIntelligenceIntent, native/arise-intents/AriseOpenIntent.swift) is in the app too, so it opens the app.
+@available(iOS 18.0, *)
+struct AskAiControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "Arise.duo.ai.control") {
+            ControlWidgetButton(action: OpenAriseIntelligenceIntent()) {
+                Label("Arise Intelligence", systemImage: "sparkles")
+            }
+        }
+        .displayName("Arise Intelligence")
+        .description("Open Arise Intelligence and talk to it.")
+    }
+}
+
+/// The Links and Arise Intelligence widgets together (the app's widget list takes ten at a time).
 struct DuoMoreWidgets: WidgetBundle {
     var body: some Widget {
         DuoLinkWidget()
         AskAiWidget()
+        if #available(iOS 18.0, *) {
+            AskAiControl()
+        }
     }
 }

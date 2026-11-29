@@ -62,13 +62,32 @@ test("Link widget taps open Safari from anywhere in the app, through the app's o
   assert.ok(read("../native/widget-extension/DuoDesigns.swift").includes("if let url = link.open { Link(destination: url)"));
 });
 
-test("the Arise AI widget opens the chat: plain, with a question typed in, or to attach a file", () => {
-  assert.deepEqual(readDuoLink("arisetodo://ai"), { kind: "ai", text: "", attach: false });
-  assert.deepEqual(readDuoLink("arisetodo://ai?q=What%27s%20left%20for%20me%20today%3F"), { kind: "ai", text: "What's left for me today?", attach: false });
-  assert.deepEqual(readDuoLink("arisetodo://ai?attach=1"), { kind: "ai", text: "", attach: true });
+test("the Arise Intelligence widget opens the chat: plain, with a question typed in, or to attach a file", () => {
+  const none = { send: false, talk: false, voice: false };
+  assert.deepEqual(readDuoLink("arisetodo://ai"), { kind: "ai", text: "", attach: false, ...none });
+  assert.deepEqual(readDuoLink("arisetodo://ai?q=What%27s%20left%20for%20me%20today%3F"), { kind: "ai", text: "What's left for me today?", attach: false, ...none });
+  assert.deepEqual(readDuoLink("arisetodo://ai?attach=1"), { kind: "ai", text: "", attach: true, ...none });
   const swift = readFileSync("native/widget-extension/DuoDesigns.swift", "utf8");
   assert.ok(swift.includes('kind: "Arise.duo.ai"') && swift.includes("struct DuoMoreWidgets: WidgetBundle"));
-  // The bundle's list stays at ten or fewer: Links and Arise AI go in together.
+  // The bundle's list stays at ten or fewer: Links and Arise Intelligence go in together.
   const rb = readFileSync(".github/scripts/add_widget.rb", "utf8");
   assert.ok(rb.includes("DuoMoreWidgets().body") && !rb.includes("DuoLinkWidget()\\n"));
+});
+
+test("Siri, Spotlight, the Action Button and Control Center open Arise Intelligence", () => {
+  // Siri's question is sent right away and the answer read aloud; talk mode listens.
+  assert.deepEqual(readDuoLink("arisetodo://ai?q=How%20did%20I%20sleep&send=1&voice=1"), { kind: "ai", text: "How did I sleep", attach: false, send: true, talk: false, voice: true });
+  assert.deepEqual(readDuoLink("arisetodo://ai?talk=1"), { kind: "ai", text: "", attach: false, send: false, talk: true, voice: false });
+  assert.equal((readDuoLink("arisetodo://ai?send=1") as any).send, false); // nothing to send
+  const open = readFileSync("native/arise-intents/AriseOpenIntent.swift", "utf8");
+  const shortcuts = readFileSync("native/arise-intents/AriseShortcuts.swift", "utf8");
+  assert.ok(open.includes("struct OpenAriseIntelligenceIntent: AppIntent") && open.includes("openAppWhenRun: Bool = true"));
+  assert.ok(shortcuts.includes("AppShortcutsProvider") && shortcuts.includes('"Ask \\(.applicationName)"'));
+  // Every phrase names the app (Siri requires it).
+  for (const m of shortcuts.matchAll(/^\s+"([^"]+)",?$/gm)) assert.ok(m[1].includes("\\(.applicationName)"), m[1]);
+  const rb = readFileSync(".github/scripts/add_widget.rb", "utf8");
+  assert.ok(rb.includes("native/arise-intents/AriseOpenIntent.swift") && rb.includes("AriseShortcuts.swift"));
+  assert.ok(readFileSync("native/widget-extension/DuoDesigns.swift", "utf8").includes("ControlWidgetButton(action: OpenAriseIntelligenceIntent())"));
+  const plist = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
+  assert.ok(plist.includes("NSSpeechRecognitionUsageDescription") && plist.includes("INAlternativeAppNames"));
 });

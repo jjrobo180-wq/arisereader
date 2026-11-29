@@ -297,7 +297,7 @@ export type Family = {
   mindset?: MindsetData;
   /** The daily check-in: why, vision, one streak, nudges (shared/rise.ts). Not set until first used. */
   rise?: RiseData;
-  /** Arise AI: what it remembers about the person and which areas it may look at (shared/lifeAssistant.ts). */
+  /** Arise Intelligence: what it remembers about the person and which areas it may look at (shared/lifeAssistant.ts). */
   assistant?: import("./assistantPrefs").AssistantPrefs;
   /** Daily check-ins in the task list (shared/dailyCheckins.ts): what's hidden, times, reminders. Not set until changed. */
   daily?: DailySettings;

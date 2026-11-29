@@ -6,7 +6,7 @@ import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
-/** Opens Arise AI (components/LifeAssistant.tsx listens; the same name as its OPEN_AI). */
+/** Opens Arise Intelligence (components/LifeAssistant.tsx listens; the same name as its OPEN_AI). */
 export const OPEN_AI_EVENT = "arise-ai-open";
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
@@ -19,7 +19,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   youOpen: boolean; setYouOpen: (open: boolean) => void;
   /** Sits a little higher, e.g. while something else is pinned to the bottom. */ raise?: boolean;
   /** LifeHub (Arise To Do, purple, sidebar from lg) or WorkHub (teal, sidebar from md). */ hub?: "life" | "work";
-  /** Shows the Arise AI tab (when Arise AI is on). */ ai?: boolean;
+  /** Shows the Arise Intelligence tab (when Arise Intelligence is on). */ ai?: boolean;
 }) {
   const work = hub === "work";
   const id = (x: string) => `${work ? "hub" : "life"}-${x}`;
@@ -42,7 +42,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         <Plus className={`h-6 w-6 transition-transform ${addOpen ? "rotate-45" : ""}`} />
       </button>
       <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_APPS_EVENT))} className={tab(false)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
-      {ai && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT))} aria-label="Arise AI" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
+      {ai && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT))} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => setYouOpen(true)} aria-haspopup="dialog" aria-expanded={youOpen} className={tab(youOpen)} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You
       </button>

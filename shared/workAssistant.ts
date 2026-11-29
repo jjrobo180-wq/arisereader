@@ -1,5 +1,5 @@
-// Arise AI in WorkHub (client/src/components/LifeAssistant.tsx with hub="work"). WorkHub keeps its own workspace
-// (shared/teacherHub.ts); this turns its to-dos, lists and notes into the shape Arise AI already works with, and
+// Arise Intelligence in WorkHub (client/src/components/LifeAssistant.tsx with hub="work"). WorkHub keeps its own workspace
+// (shared/teacherHub.ts); this turns its to-dos, lists and notes into the shape Arise Intelligence already works with, and
 // back, and adds the rest of work (meetings, lessons, emails, schedule) to the picture. Students' records (names in
 // goals, behavior, services) are only shared when the person turns on "Students" (off by default).
 import { emptyFamily, type Family } from "./familyHub";
@@ -10,7 +10,7 @@ import { cleanAssistant, shares } from "./assistantPrefs";
 const RECUR: Record<string, ATask["repeat"]> = { Daily: "daily", Weekly: "weekly", Monthly: "monthly" };
 const RECUR_BACK: Record<ATask["repeat"], string> = { none: "", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 
-/** WorkHub's to-dos, lists, notes and Arise AI settings, in Arise AI's shape. */
+/** WorkHub's to-dos, lists, notes and Arise Intelligence settings, in Arise Intelligence's shape. */
 export function workToLife(ws: Workspace): { tasks: ATask[]; lists: AList[]; family: Family } {
   const family = emptyFamily();
   family.notes = (ws.notes || []).filter((n) => !n.locked).map((n) => ({ id: n.id, title: n.title || n.type || "Note", body: n.body, color: n.color || "#fef3c7", pinned: !!n.pinned, updatedAt: n.updatedAt || n.date } as any));
@@ -23,7 +23,7 @@ export function workToLife(ws: Workspace): { tasks: ATask[]; lists: AList[]; fam
   };
 }
 
-/** Arise AI's changes put back into WorkHub: to-dos (keeping WorkHub's own fields), new notes, its settings. */
+/** Arise Intelligence's changes put back into WorkHub: to-dos (keeping WorkHub's own fields), new notes, its settings. */
 export function lifeToWork(ws: Workspace, life: { tasks: ATask[]; family: Family }): Workspace {
   const before = new Map((ws.tasks || []).map((t) => [t.id, t]));
   const tasks = life.tasks.map((t) => {

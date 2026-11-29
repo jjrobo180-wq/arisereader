@@ -1,11 +1,12 @@
-// Arise AI: the LifeHub assistant that knows the person and changes their things (shared/lifeAssistant.ts).
+// Arise Intelligence: the LifeHub assistant that knows the person and changes their things (shared/lifeAssistant.ts).
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowLeft, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
-import { takeAiLink } from "@/lib/duoLinks";
+import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
+import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, mayChange, picture, quickCommand, readAnswer, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
@@ -18,7 +19,7 @@ type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; s
 type Att = { name: string; type: string; data: string; thumb?: string };
 /** A saved conversation (kept on this device). */
 type Chat = { id: string; title: string; at: string; turns: { role: "user" | "assistant"; content: string; files?: { name: string }[] }[] };
-/** Opens Arise AI from anywhere (the menu bar button, the iPhone widget): window.dispatchEvent(new CustomEvent(OPEN_AI, { detail: { text } })). */
+/** Opens Arise Intelligence from anywhere (the menu bar button, the iPhone widget): window.dispatchEvent(new CustomEvent(OPEN_AI, { detail: { text } })). */
 export const OPEN_AI = "arise-ai-open";
 const MAX_FILE = 15 * 1024 * 1024;
 /** A photo or screenshot as a JPEG at most 1600 px on a side (small to send, sharp enough to read). */
@@ -118,16 +119,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const newChat = () => { abort.current?.abort(); setChatId(uid()); setTurns([]); setFiles([]); setError(""); setShowChats(false); setEditing(null); };
   const openChat = (c: Chat) => { abort.current?.abort(); setChatId(c.id); setTurns(c.turns.map((t) => ({ role: t.role, content: t.content, files: t.files }))); setShowChats(false); setError(""); setEditing(null); };
   const deleteChat = (id: string) => setChats((all) => { const next = all.filter((c) => c.id !== id); try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* */ } if (id === chatId) { setTurns([]); setChatId(uid()); } return next; });
-  // Opened from elsewhere: the menu bar's Arise AI button, the iPhone widget (?ai=1), a "Ask Arise AI about this".
+  // Opened from elsewhere: the menu bar's Arise Intelligence button, the iPhone widget (?ai=1), a "Ask Arise Intelligence about this".
   useEffect(() => {
-    const show = (d: { text?: string; attach?: boolean } | null | undefined) => {
+    const show = (d: Partial<AiAsk> | null | undefined) => {
       setOpen(true); setSettings(false); setShowChats(false);
+      // Siri: "ask Arise Intelligence …" sends it now (and reads the answer aloud); talk mode starts listening.
+      if (d?.send && d.text?.trim()) { window.setTimeout(() => void sendRef.current(d.text!, { voice: !!d.voice }), 250); return; }
+      if (d?.talk) { window.setTimeout(() => talkRef.current.start(), 300); return; }
       if (typeof d?.text === "string" && d.text.trim()) setDraft(d.text);
       window.setTimeout(() => { if (d?.attach) picker.current?.click(); else box.current?.focus(); }, 200);
     };
     const go = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.fromLink) takeAiLink(); show(d); };
     window.addEventListener(OPEN_AI, go);
-    // A widget tap that came in before Arise AI was on screen.
+    // A widget tap that came in before Arise Intelligence was on screen.
     const waiting = takeAiLink(); if (waiting) show(waiting);
     try { const q = new URLSearchParams(location.search); if (q.get("ai") === "1" || /[#&?]ai=1\b/.test(location.hash)) { setOpen(true); if (q.get("new") === "1") newChat(); } } catch { /* no address */ }
     return () => window.removeEventListener(OPEN_AI, go);
@@ -165,7 +169,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
 
   /** Sends a message. `base` is the chat before it (for an edited or re-asked message); while an answer is coming,
    * sending again stops it and sends the new message now. */
-  async function send(text: string, opts: { base?: Turn[]; files?: Att[] } = {}) {
+  async function send(text: string, opts: { base?: Turn[]; files?: Att[]; voice?: boolean } = {}) {
     const sent = opts.files ?? files;
     const content = text.trim() || (sent.length ? (sent.every((f) => f.type.startsWith("image/")) ? "What's in this?" : "Read this and tell me what matters.") : "");
     if (!content) return;
@@ -174,6 +178,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     const base = opts.base ?? turns;
     if (sent.length) lastSent.current = { at: base.length, files: sent };
     const next: Turn[] = [...base, { role: "user", content, ...(sent.length ? { files: sent.map((f) => ({ name: f.name, thumb: f.thumb })) } : {}) }];
+    // Said out loud (talk mode, Siri): the answer is read aloud too.
+    speakAt.current = opts.voice || talking.current ? next.length : null;
+    stopSpeaking();
     setTurns(next); setDraft(""); setFiles([]); setEditing(null); setError(""); setBusy(true);
     const now = new Date();
     const appNow = latest.current.app;
@@ -242,7 +249,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           signal: ctl.signal,
         });
         body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise AI couldn't answer right now."));
+        if (!res.ok) throw new Error(body?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise Intelligence couldn't answer right now."));
       }
       if (ctl.signal.aborted) return;
       let actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
@@ -270,11 +277,49 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;
-      setError(e?.message || "Arise AI couldn't answer right now.");
+      setError(e?.message || "Arise Intelligence couldn't answer right now.");
     } finally { if (abort.current === ctl) { setBusy(false); abort.current = null; } }
   }
   /** Stops the answer that's coming. */
   const stop = () => { abort.current?.abort(); abort.current = null; setBusy(false); };
+  // ---- Talk mode: it listens, sends what you said after a pause, reads the answer aloud and listens again ----
+  const sendRef = useRef(send); sendRef.current = send;
+  const speakAt = useRef<number | null>(null);
+  const talking = useRef(false);
+  const ear = useRef<Listening | null>(null);
+  const [talk, setTalk] = useState<"" | "listening" | "thinking" | "speaking">("");
+  const canTalk = useMemo(() => voiceSupport() !== "", []);
+  const listenOnce = async () => {
+    if (!talking.current) return;
+    setTalk("listening");
+    let said = false;
+    const got = await listen(
+      (text, final) => { setDraft(text); if (final && talking.current && !said && text.trim()) { said = true; setTalk("thinking"); void sendRef.current(text, { voice: true }); } },
+      (why) => {
+        ear.current = null;
+        if (why === "denied") { endTalk(); setError("Turn on the microphone and speech recognition for Arise To Do in Settings to talk to Arise Intelligence."); return; }
+        // Nothing heard: talk mode ends (tap the mic to start again).
+        if (talking.current && !said) { setDraft(""); endTalk(); }
+      },
+    );
+    if (!got) { if (talking.current) { endTalk(); setError("Talking isn't available here. You can type instead."); } return; }
+    ear.current = got;
+  };
+  const endTalk = () => { talking.current = false; setTalk(""); ear.current?.cancel(); ear.current = null; stopSpeaking(); };
+  const startTalk = () => { if (talking.current) { endTalk(); return; } stopSpeaking(); talking.current = true; setError(""); void listenOnce(); };
+  const talkRef = useRef({ start: startTalk }); talkRef.current = { start: () => { if (!talking.current) startTalk(); } };
+  // When the answer it should say arrives: read it aloud, then (in talk mode) listen again.
+  useEffect(() => {
+    const at = speakAt.current;
+    if (at === null || turns.length !== at + 1 || turns[at]?.role !== "assistant") return;
+    speakAt.current = null;
+    const t = turns[at];
+    const words = t.content || (t.changes || []).filter((c) => !c.undone).map((c) => c.label).join(". ");
+    if (talking.current) setTalk("speaking");
+    void speak(words).then(() => { if (talking.current) void listenOnce(); else setTalk(""); });
+  }, [turns]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!open) endTalk(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (error && talking.current) endTalk(); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Asks again: the answer at `i` is thrown away and the message before it is sent again. */
   const regenerate = (i: number) => { const u = turns[i - 1]; if (u?.role !== "user") return; void send(u.content, { base: turns.slice(0, i - 1), files: lastSent.current?.at === i - 1 ? lastSent.current.files : [] }); };
   /** Sends an edited message: everything after it is replaced by the new answer. */
@@ -337,27 +382,27 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
 
   return <>
-    {!open && <button type="button" onClick={() => setOpen(true)} aria-label="Open Arise AI" data-testid="hub-chat-open" data-duo-chrome=""
+    {!open && <button type="button" onClick={() => setOpen(true)} aria-label="Open Arise Intelligence" data-testid="hub-chat-open" data-duo-chrome=""
       className={`fixed right-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-90 max-sm:hidden sm:inline-flex ${accent}`} style={{ bottom: `calc(max(1.25rem, env(safe-area-inset-bottom)) + ${(lift ? 4.25 : 0) + raiseRem}rem)` }}>
       <Sparkles className="h-6 w-6" />
     </button>}
     {open && <div className="fixed inset-0 kb-sheet z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <section role="dialog" aria-modal="true" aria-label="Arise AI" data-testid="hub-chat"
+      <section role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat"
         className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(720px,90vh)] sm:w-[440px] sm:rounded-3xl sm:border sm:border-slate-200">
         <header className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-[max(0.75rem,var(--sat,env(safe-area-inset-top,0px)))]">
           {settings
             ? <button type="button" onClick={() => setSettings(false)} aria-label="Back to the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></button>
             : <span className={`ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-white ${accent}`}><Sparkles className="h-5 w-5" /></span>}
-          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{settings ? "What Arise AI knows" : "Arise AI"}</p><p className="truncate text-xs text-slate-500">{settings ? "Choose what it can see and change" : "Knows your day · can update your app"}</p></div>
+          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{settings ? "What Arise Intelligence knows" : "Arise Intelligence"}</p><p className="truncate text-xs text-slate-500">{settings ? "Choose what it can see and change" : "Knows your day · can update your app"}</p></div>
           {!settings && <button type="button" onClick={() => setShowChats((v) => !v)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className={`inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 ${showChats ? "bg-slate-100 text-slate-900" : "text-slate-500"}`}><History className="h-5 w-5" /></button>}
           {!settings && turns.length > 0 && <button type="button" onClick={newChat} aria-label="New chat" data-testid="ai-new-chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Plus className="h-5 w-5" /></button>}
-          {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="What Arise AI knows" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Settings2 className="h-5 w-5" /></button>}
+          {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="What Arise Intelligence knows" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Settings2 className="h-5 w-5" /></button>}
           <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </header>
 
         {settings ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-          <p className="text-sm text-slate-600">Arise AI sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
-          {hub === "family" && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">This FamilyHub is shared: what Arise AI remembers here, everyone in it can see. Keep personal things in LifeHub.</p>}
+          <p className="text-sm text-slate-600">Arise Intelligence sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
+          {hub === "family" && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">This FamilyHub is shared: what Arise Intelligence remembers here, everyone in it can see. Keep personal things in LifeHub.</p>}
           <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">{AREAS.filter((a) => (hub === "work" ? ["tasks", "students", "app"].includes(a.id) : a.id !== "students")).map((a) => {
             const on = shares(prefs, a.id);
             return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2">
@@ -434,12 +479,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
               {f.thumb ? <img src={f.thumb} alt={f.name} className="h-14 w-14 rounded-xl object-cover" /> : <span className="inline-flex max-w-[11rem] items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs text-slate-700"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>}
               <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== k))} aria-label={`Remove ${f.name}`} className="absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-white"><X className="h-3.5 w-3.5" /></button>
             </span>)}</div>}
+            {talk && <div className="mb-2 flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-sm text-violet-900" data-testid="ai-talk" aria-live="polite">
+              {talk === "speaking" ? <Volume2 className="h-4 w-4 shrink-0" /> : talk === "thinking" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <span className="relative flex h-3 w-3 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-violet-600" /></span>}
+              <span className="flex-1 font-semibold">{talk === "listening" ? "Listening… just talk" : talk === "thinking" ? "Thinking…" : "Speaking… (tap to cut in)"}</span>
+              {talk === "speaking" && <button type="button" onClick={() => { stopSpeaking(); }} className="min-h-9 rounded-lg px-2 text-xs font-bold hover:bg-violet-100">Skip</button>}
+              <button type="button" onClick={endTalk} data-testid="ai-talk-end" className="min-h-9 rounded-lg bg-white px-3 text-xs font-bold text-violet-800 shadow-sm">End</button>
+            </div>}
             <div className="flex items-end gap-2">
               <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
               <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 disabled:opacity-40"><Paperclip className="h-5 w-5" /></button>
               <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onPaste={onPaste} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
                 rows={1} maxLength={8000} placeholder={busy ? "Type to send now…" : "Ask anything, or paste a link…"} aria-label="Message"
                 className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-slate-400" />
+              {canTalk && !draft.trim() && !files.length && !busy && <button type="button" onClick={startTalk} aria-label={talk ? "Stop talking" : "Talk to Arise Intelligence"} aria-pressed={!!talk} data-testid="ai-mic" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${talk ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}><Mic className="h-5 w-5" /></button>}
               {busy && !draft.trim() && !files.length
                 ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white"><Square className="h-4 w-4 fill-current" /></button>
                 : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${accent}`}><Send className="h-5 w-5" /></button>}

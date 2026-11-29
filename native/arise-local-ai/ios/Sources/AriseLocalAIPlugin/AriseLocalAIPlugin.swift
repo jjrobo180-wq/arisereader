@@ -1,23 +1,148 @@
-// Arise AI on the iPhone itself: Apple's on-device language model (the Foundation Models framework, iOS 26 and
+// Arise Intelligence on the iPhone itself: Apple's on-device language model (the Foundation Models framework, iOS 26 and
 // later, on iPhones with Apple Intelligence turned on). Free, private (nothing leaves the phone) and offline.
 // The web app decides what to ask (client/src/lib/localAi.ts, shared/lifeAssistant.ts) and falls back to the
 // cloud AI whenever this says no.
 //   status()                                   -> { available, reason }  reason: "device" | "off" | "downloading" | "os" | ""
 //   respond({ instructions, prompt, maxTokens }) -> { text }               rejects when it can't answer
+// Talking to Arise Intelligence (talk mode, Siri): speech to text and reading answers aloud, with Apple's own speech
+// recognizer (on the iPhone itself when it can) and voices.
+//   listen()        -> starts; "speech" events { text, final }, then "speechEnd" { error }   rejects: speech_denied, mic_denied
+//   stopListening() -> stops; the last "speech" event comes with final: true
+//   speak({ text }) -> resolves when it's done speaking (or stopped)
+//   stopSpeaking()
 import Foundation
 import Capacitor
+import Speech
+import AVFoundation
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
 
 @objc(AriseLocalAIPlugin)
-public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin {
+public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
     public let identifier = "AriseLocalAIPlugin"
     public let jsName = "AriseLocalAI"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "respond", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "respond", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopListening", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "stopSpeaking", returnType: CAPPluginReturnPromise)
     ]
+
+    // MARK: Talking
+
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private lazy var recognizer: SFSpeechRecognizer? = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+    private let synth = AVSpeechSynthesizer()
+    private var speakCall: CAPPluginCall?
+
+    @objc func listen(_ call: CAPPluginCall) {
+        SFSpeechRecognizer.requestAuthorization { status in
+            guard status == .authorized else { call.reject("speech_denied"); return }
+            AVAudioSession.sharedInstance().requestRecordPermission { ok in
+                guard ok else { call.reject("mic_denied"); return }
+                DispatchQueue.main.async { self.startListening(call) }
+            }
+        }
+    }
+
+    private func startListening(_ call: CAPPluginCall) {
+        stopAudio(cancel: true)
+        if synth.isSpeaking { synth.stopSpeaking(at: .immediate) }
+        guard let recognizer = recognizer, recognizer.isAvailable else { call.reject("speech_unavailable"); return }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true, options: .notifyOthersOnDeactivation)
+            let req = SFSpeechAudioBufferRecognitionRequest()
+            req.shouldReportPartialResults = true
+            if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
+            if #available(iOS 16.0, *) { req.addsPunctuation = true }
+            request = req
+            let input = engine.inputNode
+            input.removeTap(onBus: 0)
+            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in req.append(buffer) }
+            engine.prepare()
+            try engine.start()
+            task = recognizer.recognitionTask(with: req) { [weak self] result, error in
+                guard let self = self else { return }
+                if let r = result { self.notifyListeners("speech", data: ["text": r.bestTranscription.formattedString, "final": r.isFinal]) }
+                if error != nil || result?.isFinal == true {
+                    self.stopAudio(cancel: false)
+                    self.notifyListeners("speechEnd", data: ["error": error.map { "\($0.localizedDescription)" } ?? ""])
+                }
+            }
+            call.resolve(["listening": true])
+        } catch {
+            stopAudio(cancel: true)
+            call.reject("listen_failed: \(error.localizedDescription)")
+        }
+    }
+
+    private func stopAudio(cancel: Bool) {
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        request?.endAudio()
+        if cancel { task?.cancel() }
+        request = nil
+        if cancel { task = nil }
+        restoreSession()
+    }
+
+    /// Back to the app's usual sound (mixes with music and podcasts), unless it's still speaking.
+    private func restoreSession() {
+        guard !synth.isSpeaking, !engine.isRunning else { return }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    @objc func stopListening(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            // Ending the audio (not cancelling) lets the recognizer send its final words.
+            if self.engine.isRunning { self.engine.stop() }
+            self.engine.inputNode.removeTap(onBus: 0)
+            self.request?.endAudio()
+            call.resolve()
+        }
+    }
+
+    @objc func speak(_ call: CAPPluginCall) {
+        let text = (call.getString("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { call.resolve(); return }
+        DispatchQueue.main.async {
+            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
+            self.speakCall?.resolve(["stopped": true])
+            self.speakCall = call
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+            try? session.setActive(true)
+            let u = AVSpeechUtterance(string: String(text.prefix(4000)))
+            u.voice = AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+            u.rate = AVSpeechUtteranceDefaultSpeechRate
+            self.synth.delegate = self
+            self.synth.speak(u)
+        }
+    }
+
+    @objc func stopSpeaking(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
+            call.resolve()
+        }
+    }
+
+    public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        speakCall?.resolve(["stopped": false]); speakCall = nil; restoreSession()
+    }
+
+    public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        speakCall?.resolve(["stopped": true]); speakCall = nil; restoreSession()
+    }
 
     @objc func status(_ call: CAPPluginCall) {
         #if canImport(FoundationModels)

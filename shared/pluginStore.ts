@@ -457,7 +457,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "life-trending", hub: "life", name: "What's trending", tagline: "Top searches and most-read stories", category: "Discover", icon: "TrendingUp", color: "#e11d48", target: section("trending"),
     description: "See what people across the United States are searching for right now, with the news behind it, and the stories everyone is reading.",
     features: ["Top searches right now", "The news behind each one", "Most-read stories"] },
-  { id: "life-assistant", hub: "life", name: "Arise AI", tagline: "An AI that knows your day and updates your app for you", category: "Tools", icon: "Sparkles", color: "#7968e5", featured: true,
+  { id: "life-assistant", hub: "life", name: "Arise Intelligence", tagline: "An AI that knows your day and updates your app for you", category: "Tools", icon: "Sparkles", color: "#7968e5", featured: true,
     description: "Your personal AI, on every page of LifeHub. It knows your to-dos, calendar, goals, habits, groceries, food diary, workouts and weight, and it changes them when you ask: \"I had eggs and toast\" logs breakfast, \"remind me to call mom Friday at 5\" adds the to-do, \"what's left today?\" tells you. It remembers what you tell it, looks up current info on the web, and every change has an Undo. You choose what it can see.",
     features: ["A chat button on every page", "Quick ideas to start with", "Copy any answer in one tap", "Your chat stays on this device"], target: { kind: "assistant" } },
   WIDGETS_PLUGIN("life"),

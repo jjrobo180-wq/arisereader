@@ -1,4 +1,4 @@
-// Arise AI in WorkHub (shared/workAssistant.ts).
+// Arise Intelligence in WorkHub (shared/workAssistant.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { emptyWorkspace } from "../shared/teacherHub";
@@ -15,7 +15,7 @@ const ws = () => {
 };
 const now = new Date(2026, 10, 28, 9);
 
-test("WorkHub's to-dos and notes go through Arise AI and come back with WorkHub's own fields", () => {
+test("WorkHub's to-dos and notes go through Arise Intelligence and come back with WorkHub's own fields", () => {
   const w = ws();
   const life = workToLife(w);
   assert.equal(life.tasks[0].due, "2026-11-30");

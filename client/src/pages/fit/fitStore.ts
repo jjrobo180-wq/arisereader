@@ -57,7 +57,7 @@ export function useFitData(token: string | null) {
       // Anything typed while this save was out goes in the next one.
       if (same(ref.current, send)) write(DIRTY, null); else { if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(() => void push(), 600); }
       setSaving("idle");
-      // Other screens open at the same time (the task list, Arise AI) pick it up now, not in 30 seconds.
+      // Other screens open at the same time (the task list, Arise Intelligence) pick it up now, not in 30 seconds.
       window.dispatchEvent(new CustomEvent(FIT_SAVED, { detail: me.current }));
     } catch { setSaving("offline"); }
     finally { pushing.current = false; }

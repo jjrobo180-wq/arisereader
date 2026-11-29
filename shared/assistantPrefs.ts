@@ -1,4 +1,4 @@
-// What Arise AI keeps about the person (shared/lifeAssistant.ts): kept on the LifeHub family, cleaned with it.
+// What Arise Intelligence keeps about the person (shared/lifeAssistant.ts): kept on the LifeHub family, cleaned with it.
 // Its own small file so shared/familyHub.ts can clean it without importing the assistant.
 
 export type Area = "tasks" | "calendar" | "goals" | "food" | "fitness" | "health" | "money" | "mind" | "plugins" | "app" | "students";

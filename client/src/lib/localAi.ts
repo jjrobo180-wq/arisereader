@@ -1,4 +1,4 @@
-// Arise AI on the device itself, free, private and offline, when the device has a built-in AI:
+// Arise Intelligence on the device itself, free, private and offline, when the device has a built-in AI:
 //   - the iPhone app: Apple's on-device model (native/arise-local-ai), iPhones with Apple Intelligence on;
 //   - a computer's Chrome: Chrome's built-in model (Gemini Nano, the Prompt API, Chrome 148+ on Windows, Mac,
 //     Linux and Chromebook Plus with a capable GPU).
@@ -12,7 +12,7 @@ export type LocalStatus = { available: boolean; reason: "" | "device" | "off" | 
 const chromeAi = (): any => { try { return (globalThis as any).LanguageModel ?? null; } catch { return null; } };
 const CHROME_OPTS = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
 
-/** The shape Arise AI answers in: what to say, and the changes to make (shared/lifeAssistant.ts reads it). */
+/** The shape Arise Intelligence answers in: what to say, and the changes to make (shared/lifeAssistant.ts reads it). */
 const ACTION_TYPES = ["add_task", "complete_task", "update_task", "add_event", "add_groceries", "check_grocery", "log_food", "log_water", "log_workout", "log_weight", "habit_done", "add_note", "remember"];
 export const ANSWER_SHAPE = {
   type: "object",
@@ -87,7 +87,7 @@ export async function downloadComputerAi(onProgress: (pct: number) => void): Pro
   } catch { return false; }
 }
 
-/** Plain words for why it isn't on, for the Arise AI settings. */
+/** Plain words for why it isn't on, for the Arise Intelligence settings. */
 export const localWhy = (s: LocalStatus) =>
   s.where === "computer" ? (s.reason === "downloadable" ? "Chrome can run a built-in AI on this computer. Download it once (a few GB) to use it."
     : s.reason === "downloading" ? "Chrome's built-in AI is downloading. It'll be ready soon."

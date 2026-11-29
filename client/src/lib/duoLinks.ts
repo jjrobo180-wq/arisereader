@@ -6,13 +6,15 @@ import { isNativeApp, nativeCall, nativeFlavor, nativeListen, openOutside } from
 /** The Arise To Do iPhone app (the one with these widgets). */
 export const isTodoApp = () => isNativeApp() && nativeFlavor() === "todo";
 
-export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean };
+export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
+/** What an Arise Intelligence link asks for: text to type in (and send now), the file picker, talk mode, the answer read aloud. */
+export type AiAsk = { text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
 
 /** What an arisetodo:// widget link asks for, or null for anything else. */
 export function readDuoLink(url: string): DuoLink | null {
-  // The Arise AI widget: arisetodo://ai, with a question typed in (?q=...) or the attach button (?attach=1).
+  // The Arise Intelligence widget: arisetodo://ai, with a question typed in (?q=...) or the attach button (?attach=1).
   const ai = /^arisetodo:\/\/ai\/?(?:\?(.*))?$/i.exec(String(url || "").trim());
-  if (ai) { const q = new URLSearchParams(ai[1] || ""); return { kind: "ai", text: (q.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 500), attach: q.get("attach") === "1" }; }
+  if (ai) { const q = new URLSearchParams(ai[1] || ""); const text = (q.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 500); return { kind: "ai", text, attach: q.get("attach") === "1", send: !!text && q.get("send") === "1", talk: q.get("talk") === "1", voice: q.get("voice") === "1" }; }
   const m = /^arisetodo:\/\/(open|link)\/?\?(.*)$/i.exec(String(url || "").trim());
   if (!m) return null;
   const q = new URLSearchParams(m[2]);
@@ -63,11 +65,11 @@ export function listenForWidgetWebLinks(): void {
   void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));
 }
 
-/** What the Arise AI widget asked for, kept until Arise AI is on screen to take it (components/LifeAssistant.tsx). */
+/** What the Arise Intelligence widget asked for, kept until Arise Intelligence is on screen to take it (components/LifeAssistant.tsx). */
 export const AI_LINK_EVENT = "arise-ai-open";
-let aiWaiting: { text: string; attach: boolean } | null = null;
+let aiWaiting: AiAsk | null = null;
 export const takeAiLink = () => { const a = aiWaiting; aiWaiting = null; return a; };
-/** Arise AI widget taps open the chat from anywhere in the app: set once at start-up (main.tsx). */
+/** Arise Intelligence widget taps open the chat from anywhere in the app: set once at start-up (main.tsx). */
 export function listenForAiLinks(): void {
   let last = "";
   const run = (url?: string, launch = false) => {
@@ -77,8 +79,9 @@ export function listenForAiLinks(): void {
     const key = `${url}@${Math.floor(Date.now() / 2000)}`;
     if (key === last) return;
     last = key;
-    aiWaiting = { text: link.text, attach: link.attach };
-    window.dispatchEvent(new CustomEvent(AI_LINK_EVENT, { detail: { text: link.text, attach: link.attach, fromLink: true } }));
+    const { kind: _k, ...ask } = link;
+    aiWaiting = ask;
+    window.dispatchEvent(new CustomEvent(AI_LINK_EVENT, { detail: { ...ask, fromLink: true } }));
   };
   nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url, true)).catch(() => {});
   void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));

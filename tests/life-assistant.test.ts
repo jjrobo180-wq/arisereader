@@ -387,3 +387,8 @@ test("follow-ups and general questions go to the cloud; nothing changes unless a
   for (const q of ["I didn't ask you to do any of those things", "undo that", "Take it back", "why did you log that"]) assert.equal(wantsUndo(q), true, q);
   assert.equal(wantsUndo("How many calories did I have yesterday?"), false);
 });
+
+test("answers read aloud skip formatting and links", async () => {
+  const { speakable } = await import("../client/src/lib/voice");
+  assert.equal(speakable("**You have 1,330 kcal left.**\n\n- Lunch: 500\n- Dinner: 700\nSee https://x.com"), "You have 1,330 kcal left. Lunch: 500 Dinner: 700 See");
+});

@@ -5,7 +5,8 @@ app can ask for needs a sentence saying why, or iOS stops the app the moment it 
   - Apple Health (read only: steps, active calories, weight for the Food & fitness diary; for Life Score, everything
     client/src/lib/lifeScoreHealth.ts reads: activity, sleep, heart, vitals, body, food and water, mindful minutes, workouts)
   - Calendars (the iPhone Calendar in WorkHub and LifeHub)
-  - Camera, photos and microphone (barcode scanner, photos in notes and posts, voice features)
+  - Camera, photos and microphone (barcode scanner, photos in notes and posts, voice features, talking to Arise Intelligence)
+  - Speech recognition (talking to Arise Intelligence)
   - Location (only the plugins that ask for it, like weather and mileage)
 It also says the app only uses the encryption built into iOS (HTTPS), so App Store Connect doesn't
 ask about export compliance on every upload, turns on Live Activities (the focus timer on the Lock Screen
@@ -28,7 +29,10 @@ KEYS = {
     "NSCameraUsageDescription": f"{NAME} uses the camera to scan barcodes and take photos you add to your notes, tasks and posts.",
     "NSPhotoLibraryUsageDescription": f"{NAME} lets you pick photos to add to your notes, tasks and posts.",
     "NSPhotoLibraryAddUsageDescription": f"{NAME} saves pictures you choose to your photo library.",
-    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone when you choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
+    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone when you talk to Arise Intelligence, or choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
+    "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing.",
+    # Siri knows the app by these names too: "Hey Siri, ask Arise Intelligence" (native/arise-intents/AriseShortcuts.swift).
+    "INAlternativeAppNames": [{"INAlternativeAppName": "Arise Intelligence"}, {"INAlternativeAppName": "Arise"}],
     "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location only while you use it: in the plugins that need it, like weather and mileage, and to open the hub you chose for a place.",
     "ITSAppUsesNonExemptEncryption": False,
     "NSSupportsLiveActivities": True,

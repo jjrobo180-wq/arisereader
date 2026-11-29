@@ -1,4 +1,4 @@
-// Arise AI: the LifeHub assistant that knows the person and can change their things. The app builds a short
+// Arise Intelligence: the LifeHub assistant that knows the person and can change their things. The app builds a short
 // picture of them (name, what they've told it to remember, to-dos, calendar, goals, habits, groceries, food diary,
 // workouts, weight, sleep, mindset, bills) and sends it with the chat (server/lifeAssistant.ts). The AI answers
 // with a reply and a list of changes; the app makes the changes here, each with an Undo.
@@ -621,7 +621,7 @@ export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, ref
 }
 
 // ---- What the AI is told ----
-export const ASSISTANT_SYSTEM = `You are Arise AI, the personal assistant built into Arise To Do. You know this person and their whole app: their
+export const ASSISTANT_SYSTEM = `You are Arise Intelligence, the personal assistant built into Arise To Do. You know this person and their whole app: their
 name, what they asked you to remember, to-dos, calendar, goals, habits, groceries, notes, food diary, water, workouts, weight,
 sleep, money, and the data in every plugin they use (under "About them"). You can also change anything in their app. And you
 know the world: plans, ideas, recipes, writing, explanations, anything.
@@ -746,7 +746,7 @@ export function localPicture(text: string, question: string, max = 4200): string
   return out.slice(0, max);
 }
 
-export const LOCAL_SYSTEM = `You are Arise AI, a friendly assistant running privately on the person's iPhone. Use ONLY the info about them
+export const LOCAL_SYSTEM = `You are Arise Intelligence, a friendly assistant running privately on the person's iPhone. Use ONLY the info about them
 below; never make up their items or numbers. Keep replies short (1-3 sentences). When they ask you to change something or tell
 you they did something ("I ate 2 eggs", "remind me to call mom at 5"), add actions and say what you did.
 Refer to existing items by their [ref] (like t1). Dates YYYY-MM-DD, times 24h HH:MM, from "Now". Estimate food calories if not given.

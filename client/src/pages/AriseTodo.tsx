@@ -1589,7 +1589,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       items: [...eventsOn(family, date).map((e) => ({ id: e.id, time: e.time, title: e.title })), ...data.tasks.filter((t) => !t.done && t.due === date).map((t) => ({ id: t.id, time: t.time, title: t.title }))] };
   });
   const osTasks = data.tasks.map((task) => { const list = data.lists.find((row) => row.id === task.listId); return { id: task.id, title: task.title, done: task.done, due: task.due, late: !task.done && !!task.due && task.due < currentDay, dueLabel: task.due ? prettyDate(task.due) : "", listName: list?.name ?? "", color: list?.color ?? "", assignee: task.assignee ?? "", notes: task.notes ?? "" }; });
-  /** Arise AI's view of the app (components/LifeAssistant.tsx): the menu, the whole Plugin Gallery, the theme, and
+  /** Arise Intelligence's view of the app (components/LifeAssistant.tsx): the menu, the whole Plugin Gallery, the theme, and
    *  how to change them, the same way the gallery and Customize do. */
   const assistantApp = (): AssistantApp => {
     const gallery = pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin }).filter(isAddable);
@@ -1750,7 +1750,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     <FocusExit />
-    {/* Arise AI in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
+    {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
     {family.widgets.chat && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
@@ -1762,7 +1762,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-lg:bottom-0 max-lg:right-auto max-lg:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
           {[
             // On a phone the AI assistant opens from here, so only one round button sits over the page.
-            ...(family.widgets.chat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise AI", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT)) }] : []),
+            ...(family.widgets.chat && window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise Intelligence", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => window.dispatchEvent(new CustomEvent(OPEN_AI_EVENT)) }] : []),
             { key: "task", label: "Task", detail: "", icon: <CheckSquare size={16} />, go: openAdd },
             { key: "list", label: "List", detail: "A new list of tasks", icon: <FolderPlus size={16} />, go: () => setAddingList(true) },
             { key: "calendar", label: "Event", detail: "", icon: <CalendarDays size={16} />, go: () => goSection("calendar"), section: "calendar" },
