@@ -156,7 +156,7 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
     for (const name of ["A.R.I.S.E. Docs", "A.R.I.S.E. Sheets", "A.R.I.S.E. Slides", "Drive", "Drop", "A.R.I.S.E. Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
-    if (hub === "life") for (const name of ["Arise Health & Fitness", "Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
+    if (hub === "life") for (const name of ["Arise Health and Fitness plugin bundle", "Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
@@ -197,7 +197,7 @@ test("search finds things by what people call them, best match first", () => {
   assert.equal(top("docs"), "A.R.I.S.E. Docs");
   assert.equal(top("podcast"), "Arise Podcasts");
   assert.equal(top("spreadsheet")?.endsWith("Sheets"), true);
-  assert.equal(top("calorie"), "Arise Health & Fitness");
+  assert.ok(["Arise Health and Fitness plugin bundle", "Food & Nutrition"].includes(top("calorie")!));
   assert.equal(top("resume"), "Résumé Builder");
   // A plural finds the plain word, and "notes" isn't cut to "not".
   assert.ok(searchPlugins(life, "notes").every((p) => !/\bnot\b|nothing/i.test(p.name)));
@@ -223,4 +223,13 @@ test("FamilyHub's gallery offers only what makes sense to share", async () => {
   for (const id of ["life-ai-resume-bullets", "life-kit-sub-plans", "life-kit-iep-prep", "life-kit-bank-accounts", "life-kit-passwords-hint", "life-inspire", "life-work-notes", "life-links", "life-cookedpt", "life-kit-brain-breaks"]) assert.equal(ok(id), false, id);
   const shared = life.filter(familyShareable).length;
   assert.ok(shared > 150 && shared < life.length - 100, String(shared));
+});
+
+test("Arise Health & Fitness is six plugins, and the bundle has them all", async () => {
+  const { pluginsFor, pluginOpens, familyShareable } = await import("../shared/pluginStore");
+  const life = pluginsFor("life", { teacher: false, arise: false });
+  const fit = life.filter((p) => p.target.kind === "fitGroup");
+  assert.deepEqual(fit.map((p) => (p.target as any).group), ["g-daily", "g-food", "g-train", "g-yoga", "g-progress", "g-friends"]);
+  for (const p of fit) { assert.deepEqual(pluginOpens(p), { section: "cooked" }); assert.equal(familyShareable(p), false); }
+  assert.equal(life.find((p) => p.id === "life-cooked")?.name, "Arise Health and Fitness plugin bundle");
 });

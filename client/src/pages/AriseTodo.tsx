@@ -174,6 +174,9 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
+import { useFitData } from "@/pages/fit/fitStore";
+import { appsOf } from "@shared/fitApps";
+import { FIT_GROUPS, groupPrefsOf, setGroupOn, type FitGroupId } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -386,6 +389,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const hubTitle = familySpace ? "FamilyHub" : "LifeHub";
   const [location, navigate] = useLocation();
   const { user, token, logout } = useAuth();
+  // Arise Health & Fitness's tabs are their own plugins (Daily Health, Food & Nutrition, Workouts...): which are on
+  // is kept with the fitness data (the same switches as its own tab settings).
+  const fitStore = useFitData(space === "family" ? null : token);
   const onTodoSite = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
   const goToSiteHome = () => onTodoSite ? window.location.assign("/") : navigate("/");
   /** The plugin waiting on "Remove it from your menu?" (asked in the page; see removeFromMenu). */
@@ -1401,7 +1407,27 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri in a hub that doesn't have it yet:
   // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
   aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
+  const fitPrefs = () => { const a = appsOf(fitStore.data.apps); return groupPrefsOf(a.groups, a.added); };
+  /** A Health & Fitness tab plugin is added when Health & Fitness is on and that tab isn't switched off. */
+  const fitGroupOn = (g: FitGroupId) => isOn("cooked", family) && !fitPrefs().off.includes(g);
+  const isInstalledHere = (p: Plugin) => p.target.kind === "fitGroup" ? fitGroupOn(p.target.group) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
   const togglePlugin = (p: Plugin, on: boolean) => {
+        if (p.target.kind === "fitGroup") {
+          const g = p.target.group, was = isOn("cooked", family);
+          const cooked = PLUGINS.find((x) => x.id === "life-cooked");
+          fitStore.update((d) => { const a = appsOf(d.apps); let gp = groupPrefsOf(a.groups, a.added);
+            // The first tab plugin added on its own: only that tab, not all six.
+            if (on && !was) gp = { ...gp, off: FIT_GROUPS.map((x) => x.id).filter((x) => x !== g) };
+            else gp = setGroupOn(gp, g, on);
+            return { ...d, apps: { ...a, groups: gp } }; });
+          const left = FIT_GROUPS.map((x) => x.id).filter((x) => x !== g && fitGroupOn(x));
+          if (cooked && on && !was) setFamily((f) => setLifePlugin(f, cooked, true));
+          if (cooked && !on && was && !left.length) setFamily((f) => setLifePlugin(f, cooked, false));
+          if (on) setMessage(`${p.name} added. It's in Health & Fitness in your menu.`);
+          return;
+        }
+        // The bundle: every tab on again.
+        if (on && p.id === "life-cooked") fitStore.update((d) => { const a = appsOf(d.apps); return { ...d, apps: { ...a, groups: { ...groupPrefsOf(a.groups, a.added), off: [] } } }; });
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
         if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
@@ -1656,7 +1682,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       night={night}
       teacher={user.role === "teacher" || !!user.isAdmin}
       arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
-      isInstalled={(p: Plugin) => lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)}
+      isInstalled={isInstalledHere}
       kit={{ records: family.kit, setRecords: (update) => setFamily((f) => ({ ...f, kit: update(f.kit) })), today: currentDay, makeId }}
       onToggle={togglePlugin}
       onOpen={(p: Plugin) => {

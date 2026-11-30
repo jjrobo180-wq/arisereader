@@ -47,8 +47,8 @@ export const SUPER_APPS: readonly SuperApp[] = [
   {
     id: "cooked", section: "cooked", name: "Arise Health & Fitness", icon: "Dumbbell", color: "#ea580c",
     appStore: "https://apps.apple.com/app/id6829228586",
-    tagline: "Workouts, food, sleep and a real coach",
-    description: "Arise Health & Fitness, right inside To Do: lifting programs with every set and rest timer, a food log with macros and barcode scans, runs, sleep, water, fasting and recovery, and a personal trainer when you want one. Add only the Cooked plugins you use.",
+    tagline: "All six Health & Fitness plugins in one: Daily Health, Food, Workouts, Yoga, Progress and Friends",
+    description: "Every Arise Health & Fitness plugin together (or add just the ones you want: Daily Health, Food & Nutrition, Workouts, Yoga & Mobility, Fitness Progress and Fitness Friends). Right inside To Do: lifting programs with every set and rest timer, a food log with macros and barcode scans, runs, sleep, water, fasting and recovery, and a personal trainer when you want one. Add only the Cooked plugins you use.",
     features: ["Programs, live workouts and personal bests", "Food log with macros, meal photos and barcodes", "Runs, sleep, water, fasting and recovery", "Work with a real trainer and choose what they see"],
     pages: [
       { id: "today", label: "Today", icon: "Home", detail: "Your day at a glance" },

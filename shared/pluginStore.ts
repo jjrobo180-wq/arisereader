@@ -47,6 +47,8 @@ export type PluginTarget =
   | { kind: "connection"; needs: { tab: HubTab } | { section: FamilySection } }
   /** The AI assistant: a chat button on every page of the hub. */
   | { kind: "assistant" }
+  /** One tab of Arise Health & Fitness (Daily, Food, Training...) as its own plugin (Nov 29, 2026). */
+  | { kind: "fitGroup"; group: "g-daily" | "g-food" | "g-train" | "g-yoga" | "g-progress" | "g-friends" }
   /** The Daily Brief (shared/dailyBrief.ts): today at a glance, opened from the store, the menu or
    *  search, and once each morning by itself. It used to be a header button, which had nowhere to
    *  fit — the label only appeared on very wide screens and the icon alone was easy to miss. */
@@ -110,7 +112,7 @@ export type Plugin = {
 const PRO_CATEGORIES = Object.values(PRO_GROUPS).map((g) => g.category);
 export const PLUGIN_CATEGORIES: Record<PluginHub, readonly string[]> = {
   work: ["Premium", ...PRO_CATEGORIES, "Planning", "Students & IEPs", "Classroom", "Families", "Teaching tools", "Checklists", "Ideas", "Wellness", "Connections", "Arise apps", "For teachers", "Business", "Creators & media", "Pros & services", "Trades & field", "Health care"],
-  life: ["Premium", "Super apps", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
+  life: ["Premium", "Super apps", "Health & Fitness", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
 };
 
 const tab = (t: HubTab): PluginTarget => ({ kind: "tab", tab: t });
@@ -461,6 +463,26 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "life-assistant", hub: "life", name: "Arise Intelligence", tagline: "An AI that knows your day and updates your app for you", category: "Tools", icon: "Sparkles", color: "#7968e5", featured: true,
     description: "Your personal AI, on every page of LifeHub and FamilyHub. It knows your to-dos, calendar, goals, habits, groceries, food diary, workouts and weight, and it changes them when you ask: \"I had eggs and toast\" logs breakfast, \"remind me to call mom Friday at 5\" adds the to-do, \"what's left today?\" tells you. It remembers what you tell it, looks up current info on the web, and every change has an Undo. You choose what it can see.",
     features: ["A button on every page and in the tab bar", "Knows your whole app and its history", "Photos, PDFs, documents and talking", "Every change has an Undo"], target: { kind: "assistant" } },
+  // Arise Health & Fitness, one plugin per part (Nov 29, 2026): add only what you use. All six together are the
+  // "Arise Health and Fitness plugin bundle" (life-cooked). Each opens Health & Fitness on its own tab.
+  { id: "life-fit-daily", hub: "life", name: "Daily Health", tagline: "Water, sleep, medicine, fasting and breathing", category: "Health & Fitness", icon: "HeartPulse", color: "#e11d48",
+    description: "The everyday trackers from Arise Health & Fitness: water toward your goal, last night's sleep, today's medicine and refills, a fasting timer, breathing and an optional period tracker.",
+    features: ["Water, sleep and medicine", "Fasting timer and streak", "Breathing and meditation", "Period tracker if you want it"], target: { kind: "fitGroup", group: "g-daily" } },
+  { id: "life-fit-food", hub: "life", name: "Food & Nutrition", tagline: "Food diary, macros, meal prep and recipes", category: "Health & Fitness", icon: "Apple", color: "#16a34a",
+    description: "Log what you eat with calories and macros (barcode scans and meal photos too), plan the week's meals, turn them into a grocery list and find recipes that fit what's left today.",
+    features: ["Food diary with macros", "Barcode and photo logging", "Meal prep and grocery list", "Recipes that fit your day"], target: { kind: "fitGroup", group: "g-food" } },
+  { id: "life-fit-train", hub: "life", name: "Workouts", tagline: "Programs, live workouts, runs and personal bests", category: "Health & Fitness", icon: "Dumbbell", color: "#ea580c",
+    description: "Lifting programs with every set and rest timer, your own workout templates, maxes, intervals, Couch to 5K, GPS runs and form check.",
+    features: ["Programs and live workouts", "Templates and personal bests", "Runs, intervals and 5K", "Form check with the camera"], target: { kind: "fitGroup", group: "g-train" } },
+  { id: "life-fit-yoga", hub: "life", name: "Yoga & Mobility", tagline: "Guided yoga flows and stretches", category: "Health & Fitness", icon: "Flower2", color: "#8b5cf6",
+    description: "Guided yoga flows with a pose for every step, and mobility routines for hips, back and desk days.",
+    features: ["Guided yoga flows", "Mobility stretches", "For any level"], target: { kind: "fitGroup", group: "g-yoga" } },
+  { id: "life-fit-progress", hub: "life", name: "Fitness Progress", tagline: "Stats, recovery and steps", category: "Health & Fitness", icon: "BarChart3", color: "#0284c7",
+    description: "Your training volume, records, calories and weight over time, today's recovery and readiness, and your daily steps.",
+    features: ["Stats and records", "Recovery and readiness", "Daily steps"], target: { kind: "fitGroup", group: "g-progress" } },
+  { id: "life-fit-friends", hub: "life", name: "Fitness Friends", tagline: "Your workout circle, buddy and coach", category: "Health & Fitness", icon: "Users", color: "#0d9488",
+    description: "Work out with friends: your circle, a workout buddy, and plans and check-ins with a real trainer when you want one.",
+    features: ["Your workout circle", "A workout buddy", "A real coach when you want one"], target: { kind: "fitGroup", group: "g-friends" } },
   WIDGETS_PLUGIN("life"),
   BRIEF_PLUGIN("life"),
   { id: "life-stickies", hub: "life", name: "Sticky notes", tagline: "Notes you can put anywhere on Home", category: "Everyday", icon: "StickyNote", color: "#eab308", featured: true,
@@ -723,7 +745,9 @@ export const GALLERY_MERGES: { keep: string; name?: string; tagline?: string; dr
   { keep: "", drop: ["Getting started"] },
 ];
 const DROPPED = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
-const RENAMED = new Map(GALLERY_MERGES.filter((m) => m.keep && (m.name || m.tagline)).map((m) => [m.keep, m]));
+const RENAMED = new Map<string, { name?: string; tagline?: string }>(GALLERY_MERGES.filter((m) => m.keep && (m.name || m.tagline)).map((m) => [m.keep, m]));
+// In the gallery, Health & Fitness is the bundle of its six plugins (Nov 29, 2026); in the menu it keeps its name.
+RENAMED.set("Arise Health & Fitness", { name: "Arise Health and Fitness plugin bundle" });
 /** The gallery's name for an app (after the merges above). */
 export const galleryName = (name: string) => RENAMED.get(name)?.name || name;
 
@@ -814,6 +838,7 @@ const RELEASED_BUNDLES = new Set<string>([]);
 const FAMILY_NOT_CATEGORIES = new Set(["Students & IEPs", "Classroom", "Ideas", "Planning", "Teaching tools", "Wellness", "Families", "Business", "Pros & services", "Trades & field", "Health care", "Creators & media", "Premium · Work", "Premium · Meetings", "Premium · School", "Premium · Mind", "Inspiration"]);
 const FAMILY_NOT_IDS = new Set([
   // one person's own
+  "life-cooked", "life-fit-daily", "life-fit-food", "life-fit-train", "life-fit-yoga", "life-fit-progress", "life-fit-friends",
   "life-dailyhub", "life-focushub", "life-links", "life-feed", "life-lifescore", "life-mindset", "life-relationships", "life-accountability",
   "life-work-notes", "life-para-team", "life-cookedpt", "life-podster", "life-buddy", "life-workhub-calendar", "life-email-forward",
   "life-ai-email-rewrite", "life-ai-resume-bullets", "life-ai-cover-letter", "life-ai-brainstorm", "life-ai-rubric", "life-ai-newsletter",
@@ -891,6 +916,7 @@ export function pluginOpens(p: Plugin): { tab: HubTab } | { section: FamilySecti
   if (t.kind === "section") return { section: t.section };
   if (t.kind === "layer" || t.kind === "widget") return { section: t.opens };
   if (t.kind === "connection") return t.needs;
+  if (t.kind === "fitGroup") return { section: "cooked" };
   return null;
 }
 
