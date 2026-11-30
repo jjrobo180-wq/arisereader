@@ -64,8 +64,10 @@ import SleepApp from "@/components/family-hub/sleep/SleepApp";
 import Warranties from "@/components/family-hub/Warranties";
 import WorkoutLog from "@/components/family-hub/WorkoutLog";
 import WorldClock from "@/components/family-hub/WorldClock";
-import { BadgeCheck as BadgeCheckNav4, Sunrise as SunriseNav, Smartphone as SmartphoneFeedNav, Globe2 as WikiNav, Clapperboard as ClapperNav, Swords as SwordsNav, Disc3 as SpinnerNav } from "lucide-react";
+import { BadgeCheck as BadgeCheckNav4, Sunrise as SunriseNav, Smartphone as SmartphoneFeedNav, Globe2 as WikiNav, Clapperboard as ClapperNav, Swords as SwordsNav, Disc3 as SpinnerNav, CircleCheckBig as CheckinNav } from "lucide-react";
 import Spinners from "@/components/Spinners";
+import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
+import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import { Coins as CoinsNav2, CreditCard as CreditCardNav2, Dumbbell as DumbbellNav2, Gauge as GaugeNav2, Globe as GlobeNav2, GraduationCap as GraduationCapNav2, Hammer as HammerNav2, HandCoins as HandCoinsNav2, Handshake as HandshakeNav2, Heart as HeartNav2, HeartPulse as HeartPulseNav2, Landmark as LandmarkNav2, ListChecks as ListChecksNav2, Moon as MoonNav2, ShieldCheck as ShieldCheckNav2, Sparkles as SparklesNav2, Star as StarNav2, Stethoscope as StethoscopeNav2, Timer as TimerNav2, Utensils as UtensilsNav2 } from "lucide-react";
 import Birthdays from "@/components/family-hub/Birthdays";
 import CareTracker from "@/components/family-hub/CareTracker";
@@ -341,7 +343,7 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   return next;
 };
 const SECTION_ICONS: Record<FamilySection, typeof Home> = {
-  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,
@@ -1353,6 +1355,22 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     else { setStoreOpenApp(`life-${t}`); setStore(true); }
   };
   /** Apps that belong together (shared/appGroups.ts) share one menu tile; this strip switches between them. */
+  /** This hub's daily check-ins (components/daily/): the Tasks list's rows, and the Daily Check-in plugin's card. */
+  const lifeDaily: DailyInput = {
+                family, setFamily, say: setMessage,
+                settings: family.daily, setSettings: (update) => setFamily((f) => ({ ...f, daily: update(fillDaily(f.daily)) })),
+                // LifeHub: your own (Cooked and Accountability are yours). FamilyHub: the family's, shared by everyone in it,
+                // and each tick is saved under the name of whoever ticked it.
+                // Each hub shows check-ins only from the plugins installed in that hub (Nov 25, 2026).
+                on: { cooked: isOn("cooked", family), accountability: isOn("accountability", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family) },
+                shared: familySpace, by: familySpace ? (user?.displayName || "") : "", writeDone: !familySpace,
+                // Where a check-in is tracked in full: Cooked on the right screen, or Accountability on that task.
+                open: (c) => {
+                  if (c.open.section === "cooked") { setSuperStart({ app: "cooked", page: c.open.app || null, s: null, e: null, coach: null, at: Date.now() }); setSection("cooked" as FamilySection); return; }
+                  if (c.open.acctTask) { const h = window.location.hash.split("?")[0] || "#/lifehub"; window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${h}?task=${encodeURIComponent(c.open.acctTask)}`); }
+                  goSection(c.open.section);
+                },
+              };
   const stripIds = groupMembers(shown, sections);
   const appGroupStrip: ReactNode = stripIds.length > 1 ? (
     <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label={groupOf(shown)?.label} data-testid="app-group-strip">
@@ -1381,6 +1399,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "wiki" ? <WikiFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
     : shown === "screen" ? <ScreenFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
     // Wartime: World War II on the same day it happened; its daily reminder is a check-in in this hub's list.
+    // Daily Check-in: the check-in card, a plugin people add (off for everyone until they do, Nov 30, 2026).
+    : shown === "checkin" ? <DailyCheckinPage input={lifeDaily} />
     // Fidget Spinners: ten full-screen spinners with haptics (components/Spinners.tsx).
     : shown === "spinners" ? <Spinners />
     : shown === "wartime" ? <Wartime say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
@@ -1957,21 +1977,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             on={{ cooked: isOn("cooked", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family), accountability: false }} /></Suspense>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown === "tasks" && <>
             <Suspense fallback={<div className="grid min-h-[40vh] grid-cols-1 place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}>
-              <LifeTasksScreen data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={{
-                family, setFamily, say: setMessage,
-                settings: family.daily, setSettings: (update) => setFamily((f) => ({ ...f, daily: update(fillDaily(f.daily)) })),
-                // LifeHub: your own (Cooked and Accountability are yours). FamilyHub: the family's, shared by everyone in it,
-                // and each tick is saved under the name of whoever ticked it.
-                // Each hub shows check-ins only from the plugins installed in that hub (Nov 25, 2026).
-                on: { cooked: isOn("cooked", family), accountability: isOn("accountability", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family) },
-                shared: familySpace, by: familySpace ? (user?.displayName || "") : "", writeDone: !familySpace,
-                // Where a check-in is tracked in full: Cooked on the right screen, or Accountability on that task.
-                open: (c) => {
-                  if (c.open.section === "cooked") { setSuperStart({ app: "cooked", page: c.open.app || null, s: null, e: null, coach: null, at: Date.now() }); setSection("cooked" as FamilySection); return; }
-                  if (c.open.acctTask) { const h = window.location.hash.split("?")[0] || "#/lifehub"; window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${h}?task=${encodeURIComponent(c.open.acctTask)}`); }
-                  goSection(c.open.section);
-                },
-              }} />
+              <LifeTasksScreen data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
             </Suspense>
             <div className="mt-5 max-w-xl"><EmailForwardCard token={token} /></div>
           </>}

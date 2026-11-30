@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "checkin";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -61,6 +61,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "wartime", label: "Wartime", tabs: ["wartime"] },
   // Fidget Spinners: the same ten spinners as in LifeHub.
   { id: "spinners", label: "Fidget Spinners", tabs: ["spinners"] },
+  // Daily Check-in: the 60-second check-in card, added from the Plugin Gallery (off until then).
+  { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },

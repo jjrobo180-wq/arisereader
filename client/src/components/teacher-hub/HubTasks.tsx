@@ -99,7 +99,9 @@ function DueChip({ date, time, today }: { date: string; time?: string; today: st
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${DUE_STYLE[state]}`}>{state === "overdue" ? "Overdue · " : ""}{friendlyDate(date, today)}{time ? ` · ${clock12(time)}` : ""}</span>;
 }
 
-export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls, plain = false, arise, extra, daily }: SectionProps & {
+export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls, plain = false, arise, extra, daily, riseCard = false }: SectionProps & {
+  /** The Daily Check-in plugin is added (off until someone adds it, Nov 30, 2026): its card shows at the top of Today. */
+  riseCard?: boolean;
   /** LifeHub: the daily check-ins (components/daily/), rows of the list next to the to-dos. */
   daily?: DailyApi;
   /** LifeHub: today's goals from other apps (Cooked's food, water, sleep…), shown above the list. */
@@ -237,7 +239,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     {!looked && <div className="flex justify-end">{lookMenu()}</div>}
     {looked && aiTab && arise ? <div className="space-y-3"><button type="button" onClick={() => { setAiTab(false); openAsk(null); }} className="min-h-10 rounded-full bg-white px-4 text-sm font-bold text-slate-700 ring-1 ring-slate-200">← Back to to-dos</button><AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} /></div>
     : looked ? <>
-      {daily && (view === "all" || view === "today") && !search.trim() && <RiseCard d={daily} />}
+      {daily && riseCard && (view === "all" || view === "today") && !search.trim() && <RiseCard d={daily} />}
       <TaskLookView look={look as Exclude<TaskLook, "classic">} tasks={workspace.tasks} shown={shown} lists={lists} today={today} view={view} setView={setView} views={views}
         listId={listId} setList={setListPick} listName={listName} toggle={toggle} edit={(id) => setEditing({ id })}
         add={(lid) => { if (lid !== undefined) setListPick(lid || "all"); setEditing({ id: null }); }}
@@ -291,7 +293,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
                 <PrimaryButton type="submit" disabled={!quick.trim()}>{arise && parseTaskAsk(quick) ? "Ask Arise" : "Add"}</PrimaryButton>
               </form>
             )}
-            {daily && (view === "all" || view === "today") && <div className="mb-4"><RiseCard d={daily} /></div>}
+            {daily && riseCard && (view === "all" || view === "today") && <div className="mb-4"><RiseCard d={daily} /></div>}
             {daily && (view === "all" || view === "today") && <div className="mb-4"><DailySection d={daily} /></div>}
             {extra && (view === "all" || view === "today") && <div className="mb-4">{extra}</div>}
             <div className="flex flex-wrap items-center justify-between gap-3">

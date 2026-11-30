@@ -74,7 +74,7 @@ import {
   WandSparkles,
   X,
   MoreHorizontal,
-  Swords, Disc3,
+  Swords, Disc3, CircleCheckBig,
   ArrowUpDown,
   List as ListIcon,
   ChevronLeft as RailHide, ChevronRight as RailShow, LayoutGrid as AppsIcon, Search as AppsSearch,
@@ -245,6 +245,8 @@ import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import Spinners from "@/components/Spinners";
+import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
+import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
@@ -300,6 +302,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "screen", label: "Arise Screen", icon: <Clapperboard className="h-4 w-4" /> },
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
+  { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -1102,6 +1105,15 @@ function TeacherHubPage() {
 
   // The admin console shows for admins only.
   const visible = { ...workspace.visibleTabs, admin: !!user.isAdmin };
+  /** WorkHub's daily check-ins (components/daily/): the Tasks list's rows, and the Daily Check-in plugin's card. */
+  const workDaily: DailyInput = {
+            // WorkHub: the check-ins you add here, kept with WorkHub. Each hub shows check-ins only from plugins installed in it, and Health & Fitness and Accountability are LifeHub plugins (Nov 25, 2026).
+            family: null, setFamily: () => {}, say: (text) => toasts.show(text),
+            settings: workspace.daily, setSettings: (update) => setWorkspace((p) => ({ ...p, daily: update(fillDaily(p.daily)) })),
+            on: { cooked: false, accountability: false, habits: false, routines: false, pills: false, chores: false },
+            // Cooked and Accountability live in LifeHub, so a row's "Open" goes there.
+            open: (c) => { window.location.hash = c.open.acctTask ? `#/lifehub?go=accountability&task=${encodeURIComponent(c.open.acctTask)}` : `#/lifehub?go=${c.open.section}`; },
+          };
   // An admin sees every plugin page until they remove one: from then on the menu is their own choice, like
   // anyone's (before, an admin's Remove was saved but every page still showed, so nothing could be removed).
   const seeAll = !!user.isAdmin && (workspace as any).adminPicksTabs !== true;
@@ -2113,14 +2125,7 @@ function TeacherHubPage() {
             goals={<><HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} /><GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} /></>}
             minutes={<MinutesTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} token={token} />} />}
           {tab === "lessons" && <HubLessons workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(text) => toasts.show(text, [])} />}
-          {tab === "tasks" && <><WithDaily input={{
-            // WorkHub: the check-ins you add here, kept with WorkHub. Each hub shows check-ins only from plugins installed in it, and Health & Fitness and Accountability are LifeHub plugins (Nov 25, 2026).
-            family: null, setFamily: () => {}, say: (text) => toasts.show(text),
-            settings: workspace.daily, setSettings: (update) => setWorkspace((p) => ({ ...p, daily: update(fillDaily(p.daily)) })),
-            on: { cooked: false, accountability: false, habits: false, routines: false, pills: false, chores: false },
-            // Cooked and Accountability live in LifeHub, so a row's "Open" goes there.
-            open: (c) => { window.location.hash = c.open.acctTask ? `#/lifehub?go=accountability&task=${encodeURIComponent(c.open.acctTask)}` : `#/lifehub?go=${c.open.section}`; },
-          }}>{(daily) => <Tasks workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily><AppleRemindersCard token={token} check={checkApple} /><GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} /></>}
+          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily><AppleRemindersCard token={token} check={checkApple} /><GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} /></>}
           {tab === "overview" && <GoogleRecentDocs token={token} status={google.status} />}
           {tab === "notes" && <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "journal" && <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
@@ -2132,6 +2137,7 @@ function TeacherHubPage() {
           {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
           {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
           {tab === "spinners" && <Spinners />}
+          {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}

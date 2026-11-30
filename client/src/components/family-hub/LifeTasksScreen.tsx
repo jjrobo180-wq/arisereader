@@ -11,7 +11,9 @@ import { WithDaily } from "@/components/daily/WithDaily";
 
 type Life = { tasks: LifeTaskShape[]; lists: LifeListShape[] };
 
-export default function LifeTasksScreen<T extends Life>({ data, setData, makeId, say, view, setView, list, setList, arise, extra, daily }: {
+export default function LifeTasksScreen<T extends Life>({ data, setData, makeId, say, view, setView, list, setList, arise, extra, daily, riseCard = false }: {
+  /** The Daily Check-in plugin is added: its card shows at the top of Today. */
+  riseCard?: boolean;
   /** The hub's daily check-ins as rows of the list (components/daily/): LifeHub's are yours, FamilyHub's the family's. */
   daily?: DailyInput;
   extra?: import("react").ReactNode;
@@ -36,5 +38,5 @@ export default function LifeTasksScreen<T extends Life>({ data, setData, makeId,
   };
   const props = { workspace, setWorkspace, remove, makeId, toast: (text: string) => say(text), plain: true, controls: { view, setView, list, setList }, arise, extra };
   // The check-ins read Cooked, Accountability and the rest, so they're only set up where they're shown.
-  return daily ? <WithDaily input={daily}>{(d) => <Tasks {...props} daily={d} />}</WithDaily> : <Tasks {...props} />;
+  return daily ? <WithDaily input={daily}>{(d) => <Tasks {...props} daily={d} riseCard={riseCard} />}</WithDaily> : <Tasks {...props} />;
 }
