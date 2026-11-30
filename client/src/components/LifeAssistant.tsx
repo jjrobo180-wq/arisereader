@@ -233,7 +233,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       } catch { /* not reachable: answered without it */ }
     }
     const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
-    if (extra) { const x = extra.picture(latest.current.prefs); pic.text = `${pic.text}\n\n${x.text}`.slice(0, 12000); Object.assign(pic.more, x.more); Object.assign(pic.refs, x.refs); }
+    if (extra) { const x = extra.picture(latest.current.prefs); pic.text = `${pic.text}\n\n${x.text}`.slice(0, 30000); Object.assign(pic.more, x.more); Object.assign(pic.refs, x.refs); }
     try {
       // The cloud AI is asked right away. For a quick question about their own things (never a change), the iPhone's
       // own model is asked at the same time, and its answer is used if it's ready first and good: the fastest

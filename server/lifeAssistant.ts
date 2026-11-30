@@ -133,8 +133,8 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise Intelligence today. It's ready again tomorrow.`, code: "assistant_limit" });
     limiter.fail(who);
 
-    // Kept small: the backup AI allows about 8,000 words a minute, and every message carries the picture.
-    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 10000) : "";
+    // Room for everything about them (30,000 characters): a cut-off picture meant answers missing what came last.
+    const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 30000) : "";
     // Each plugin's detail, sent only when the AI asks to look at it (keeps every message small and fast).
     const more: Record<string, string> = {};
     if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k)) more[k] = v.slice(0, 30000);
@@ -205,10 +205,10 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
           // A premium app's data, read here on the server: "app:pro-potty".
           if (k.startsWith("app:") && isAiApp(k.slice(4))) {
             const d = await appData(k.slice(4));
-            parts.push(d !== null ? `Their ${k.slice(4)} data (JSON):\n${JSON.stringify(d).slice(0, Math.floor(16000 / want.length))}` : `They have no "${k.slice(4)}" data yet.`);
+            parts.push(d !== null ? `Their ${k.slice(4)} data (JSON):\n${JSON.stringify(d).slice(0, Math.floor(30000 / want.length))}` : `They have no "${k.slice(4)}" data yet.`);
             continue;
           }
-          parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(16000 / want.length))}` : `There is no "${k}" data.`);
+          parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(30000 / want.length))}` : `There is no "${k}" data.`);
         }
         if (answer.search && !searched) {
           searched = answer.search;
@@ -216,7 +216,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
           parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
         }
         if (!parts.length) break;
-        extra += `\n\n${parts.join("\n\n")}`.slice(0, 24000);
+        extra += `\n\n${parts.join("\n\n")}`.slice(0, 40000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
       // The fact check (server/factCheck.ts), up to two rounds: every dollar amount, time and date must be in what it
@@ -230,7 +230,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         const exact = madeUpFacts(reply, known).map((x) => `"${x}" isn't anywhere in their data`);
         if (exact.length || !checkAbout) return exact;
         const verdict = await ask([{ role: "system" as const, content: FACT_CHECK_SYSTEM },
-          { role: "user" as const, content: `Their data (today is ${day}):\n${given.slice(0, 40_000)}\n\nTheir question: ${lastText.slice(0, 2000)}\n\nThe answer to check:\n${reply}` }], true, { careful }).catch(() => "");
+          { role: "user" as const, content: `Their data (today is ${day}):\n${given.slice(0, 80_000)}\n\nTheir question: ${lastText.slice(0, 2000)}\n\nThe answer to check:\n${reply}` }], true, { careful }).catch(() => "");
         return readVerdict(verdict);
       };
       for (let round = 0; round < 2; round++) {
