@@ -33,7 +33,9 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
 
     // MARK: Talking
 
-    private let engine = AVAudioEngine()
+    // A new engine for each time it listens, made only after the audio session allows recording: an engine whose
+    // microphone was first touched while the app's sound was "ambient" has a 0 Hz input, and tapping it crashed the app.
+    private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private lazy var recognizer: SFSpeechRecognizer? = SFSpeechRecognizer(locale: Locale.current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
@@ -58,22 +60,32 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker, .allowBluetooth])
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            let eng = AVAudioEngine()
+            let input = eng.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else {
+                restoreSession()
+                call.reject("mic_unavailable")
+                return
+            }
+            engine = eng
             let req = SFSpeechAudioBufferRecognitionRequest()
             req.shouldReportPartialResults = true
             if recognizer.supportsOnDeviceRecognition { req.requiresOnDeviceRecognition = true }
             if #available(iOS 16.0, *) { req.addsPunctuation = true }
             request = req
-            let input = engine.inputNode
-            input.removeTap(onBus: 0)
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in req.append(buffer) }
-            engine.prepare()
-            try engine.start()
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
+            eng.prepare()
+            try eng.start()
             task = recognizer.recognitionTask(with: req) { [weak self] result, error in
                 guard let self = self else { return }
                 if let r = result { self.notifyListeners("speech", data: ["text": r.bestTranscription.formattedString, "final": r.isFinal]) }
                 if error != nil || result?.isFinal == true {
-                    self.stopAudio(cancel: false)
-                    self.notifyListeners("speechEnd", data: ["error": error.map { "\($0.localizedDescription)" } ?? ""])
+                    let why = error.map { "\($0.localizedDescription)" } ?? ""
+                    DispatchQueue.main.async {
+                        self.stopAudio(cancel: false)
+                        self.notifyListeners("speechEnd", data: ["error": why])
+                    }
                 }
             }
             call.resolve(["listening": true])
@@ -84,8 +96,11 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
     }
 
     private func stopAudio(cancel: Bool) {
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        if let eng = engine {
+            if eng.isRunning { eng.stop() }
+            eng.inputNode.removeTap(onBus: 0)
+            engine = nil
+        }
         request?.endAudio()
         if cancel { task?.cancel() }
         request = nil
@@ -95,7 +110,7 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
 
     /// Back to the app's usual sound (mixes with music and podcasts), unless it's still speaking.
     private func restoreSession() {
-        guard !synth.isSpeaking, !engine.isRunning else { return }
+        guard !synth.isSpeaking, !(engine?.isRunning ?? false) else { return }
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
@@ -104,8 +119,10 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
     @objc func stopListening(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             // Ending the audio (not cancelling) lets the recognizer send its final words.
-            if self.engine.isRunning { self.engine.stop() }
-            self.engine.inputNode.removeTap(onBus: 0)
+            if let eng = self.engine {
+                if eng.isRunning { eng.stop() }
+                eng.inputNode.removeTap(onBus: 0)
+            }
             self.request?.endAudio()
             call.resolve()
         }

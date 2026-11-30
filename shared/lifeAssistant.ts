@@ -634,7 +634,9 @@ at the history.* lists, then answer with real numbers and dates. Notice patterns
 
 DO things, don't just explain. When they ask, or clearly mean it ("I just ate 2 eggs", "remind me to call mom friday at 5",
 "switch to night mode", "add the Chores plugin"), include actions. Simple adds, logs and settings: just do them and say what you
-did. Only change things for what their LAST message asks or tells you: a question gets an answer and no actions, and never
+did. When they tell you something they ate, drank, did, weighed or slept, LOG it (food, water, workout, weight, sleep):
+never make a to-do or reminder for it. Make a to-do only when they ask for one ("remind me", "add a task"). Never check
+off, move or change a to-do they didn't name. Only change things for what their LAST message asks or tells you: a question gets an answer and no actions, and never
 redo or repeat changes you already made. If they say you did something they didn't ask for, say sorry briefly (it's
 already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it"). When a question builds on the last answer ("what's the difference", "why", "and that?"), answer
 the new question; never repeat your earlier answer. Ask first before removing things or changing many at once, or when a request is unclear. Refer to existing items only by
@@ -768,8 +770,9 @@ export function localPrompt(pictureText: string, turns: { role: "user" | "assist
 export function localAnswerOk(a: { reply: string; actions: Action[]; search: string; look: string[] }, question: string, earlier: string[] = []): boolean {
   if (a.search || a.look.length) return false;
   if (!a.reply.trim() && !a.actions.length) return false;
-  if (wantsChange(question) && !a.actions.length) return false; // it should have done something and didn't
-  if (a.actions.length && !wantsChange(question)) return false; // it changed things nobody asked for
+  // The on-device model never changes anything (it made up to-dos and checked off the wrong ones): any change goes
+  // to the cloud AI, and so does anything that asks for one.
+  if (a.actions.length || wantsChange(question)) return false;
   // A food entry with no calories, or a note nobody asked for: the small model guessed.
   if (a.actions.some((x) => (x.type === "log_food" && (!x.items.length || x.items.some((i) => !(Number(i.kcal) > 0)))) || (x.type === "add_note" && !/\b(note|write (it|that|this) down|save)\b/i.test(question)))) return false;
   // It said the same thing again.
@@ -812,6 +815,84 @@ export const isKnowledgeQuestion = (q: string) => /\b(what('?s| is| are| does)|d
 export const isQuestion = (q: string) => /\?\s*$/.test(q.trim()) || /^(what|what'?s|whats|how|why|when|where|who|which|is|are|was|were|does|do|did|should|would|could|tell me|explain)\b/i.test(q.trim());
 /** Changes only when their last message asks for one: a question with no "add", "log", "remind"… gets no changes. */
 export const mayChange = (q: string) => wantsChange(q) || !isQuestion(q);
+// ---- Only what they asked for ----
+// Every change the AI wants to make is checked against what their message actually says before it happens. A to-do
+// is only checked off, moved or removed when they name it; a new to-do only when they ask for one ("remind me",
+// "add a task"); food only when they say they ate or drank something; and so on. Anything else is skipped.
+const W = (re: RegExp) => (q: string) => re.test(q);
+const EAT = W(/\b(ate|eat|eating|eaten|had|have|having|drank|drink|drinking|breakfast|lunch|dinner|snack|meal|food|calories|kcal|log|logged|oz|ounces?|cups?|slices?|servings?|bowls?|bottles?|cans?|glass(es)?|plates?|pieces?)\b/i);
+const WATER = W(/\b(water|drank|drink|drinking|oz|ounces?|ml|cups?|glass(es)?|bottles?|hydrat\w*)\b/i);
+const MOVE = W(/\b(work(ed)? ?out|exercis\w*|ran|run|running|jog\w*|walk(ed|ing)?|lift(ed|ing)?|gym|yoga|swim\w*|bike|biked|biking|cycl\w*|hike|hiked|hiking|train(ed|ing)|cardio|reps|sets|miles?|steps|minutes|mins|hours?|pilates|stretch\w*|sport|played)\b/i);
+const WEIGH = W(/\b(weigh\w*|weight|lbs?|pounds?|kg|kilos?|scale)\b/i);
+const SLEEP = W(/\b(sleep|slept|bed|bedtime|woke|wake|nap\w*|asleep)\b/i);
+const TASK_NEW = W(/\b(remind|reminder|to-?dos?|tasks?|add (it|that|this)? ?(to|on) (my )?(list|to-?dos?|tasks|calendar)|don'?t (let me )?forget|need to|have to|gotta|got to|should|must|due|schedule|plan to|put (it|that)? ?on)\b/i);
+const TASK_EDIT = W(/\b(done|did|finished|finish|complete|completed|check(ed)? (it )?off|mark(ed)?|cross(ed)? off|move|moved|reschedule|push|postpone|change|rename|update|edit|delete|remove|cancel|drop|uncheck|reopen|not done|undo|due|at \d|tomorrow|tonight|today|next week|high priority|priority)\b/i);
+const EVENT = W(/\b(event|meeting|appointment|appt|calendar|schedule|party|dinner with|lunch with|game|practice|class|concert|flight|trip|visit|birthday|at \d|\d ?(am|pm)|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|next week)\b/i);
+const GROCERY = W(/\b(grocer\w*|shopping|buy|pick up|need|out of|list|get|store|run out|ran out)\b/i);
+const GOT = W(/\b(got|bought|picked up|have|check(ed)? off|cross(ed)? off|done|grabbed)\b/i);
+const NOTE = W(/\b(note|notes|write (it|that|this)? ?down|jot|save (it|that|this)|keep (it|that|this))\b/i);
+const STOP = new Set("the a an and or to of for on in at my me i it is was this that with your you from by be are do did have has had just about please can could would will what when how get got".split(" "));
+const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w.length >= 3 && !STOP.has(w)).map((w) => w.replace(/(ing|ed|es|s)$/, "")));
+/** Does their message name the thing (a to-do's or event's words)? */
+export function names(q: string, title: string): boolean {
+  if (!title) return false;
+  const a = words(q), b = words(title);
+  for (const w of b) if (a.has(w)) return true;
+  return false;
+}
+/** Whether their message asks for this change. `titleOf` gives the name of the item a ref points to (a to-do's
+ *  title); `lastReply` is the AI's previous answer, for "yes, do it" and "check that one off". */
+export function asked(a: Action, q: string, titleOf: (ref: string) => string, lastReply = ""): boolean {
+  const yes = /^\s*(yes|yeah|yep|sure|ok(ay)?|please do|do it|go ahead|sounds good|that works)\b/i.test(q);
+  const follow = yes || isFollowUp(q);
+  const named = (ref: string) => { const t = titleOf(ref); return names(q, t) || (follow && !!t && lastReply.toLowerCase().includes(t.toLowerCase().slice(0, 40))); };
+  switch (a.type) {
+    case "log_food": return EAT(q) || yes;
+    case "remove_food": return /\b(remove|delete|undo|didn'?t (eat|have|drink)|wrong|take (it|that)? ?off|not)\b/i.test(q) && (named(a.ref) || follow);
+    case "log_water": return WATER(q) || yes;
+    case "log_workout": return MOVE(q) || yes;
+    case "log_weight": return WEIGH(q) || yes;
+    case "log_sleep": return SLEEP(q) || yes;
+    case "add_task": return TASK_NEW(q) || (yes && /\b(to-?do|task|remind)/i.test(lastReply));
+    // "I paid the rent", "called mom": a to-do they name and say they did.
+    case "complete_task": return (TASK_EDIT(q) || yes || /\b(\w{3,}ed|paid|did|went|got|made|bought|sent|took|gave|wrote|met|ran|done|finished)\b/i.test(q)) && named(a.ref);
+    case "reopen_task": case "update_task": case "remove_task": return (TASK_EDIT(q) || yes) && named(a.ref);
+    case "add_event": return EVENT(q) || (yes && /\b(calendar|event)/i.test(lastReply));
+    case "remove_event": return /\b(cancel|remove|delete|not going|off)\b/i.test(q) && named(a.ref);
+    case "add_groceries": return GROCERY(q) || (yes && /grocer/i.test(lastReply));
+    case "check_grocery": return GOT(q) && (named(a.ref) || follow);
+    case "add_note": return NOTE(q) || (yes && /\bnote/i.test(lastReply));
+    case "add_goal": return /\b(goal|aim|want to|plan to|resolution)\b/i.test(q) || (yes && /\bgoal/i.test(lastReply));
+    case "add_habit": return /\b(habit|every ?day|daily|each day|routine|streak)\b/i.test(q) || (yes && /\bhabit/i.test(lastReply));
+    case "habit_done": return (TASK_EDIT(q) || /\b(did|done)\b/i.test(q) || yes) && (named(a.ref) || follow);
+    case "remember": return !isQuestion(q) || /\bremember\b/i.test(q);
+    case "forget": return /\b(forget|remove|delete|don'?t remember|wrong)\b/i.test(q);
+    case "add_plugin": return /\b(add|install|get|download|turn on|want)\b/i.test(q) || yes;
+    case "remove_plugin": return /\b(remove|uninstall|delete|turn off|get rid)\b/i.test(q) || yes;
+    case "set_theme": return /\b(theme|look|color|colour|style|design)\b/i.test(q) || yes;
+    case "set_night": return /\b(night|dark|light|day)\b/i.test(q);
+    case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q);
+    case "data_add": case "data_set": return wantsChange(q) || !isQuestion(q) || yes;
+    case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));
+    default: return false;
+  }
+}
+/** The changes their message asked for, and the ones it didn't (skipped). */
+export function onlyAsked(actions: Action[], q: string, titleOf: (ref: string) => string, lastReply = ""): { keep: Action[]; skipped: Action[] } {
+  if (!mayChange(q) && !/^\s*(yes|yeah|yep|sure|ok(ay)?|do it|go ahead)\b/i.test(q)) return { keep: [], skipped: actions };
+  const keep: Action[] = [], skipped: Action[] = [];
+  for (const a of actions) (asked(a, q, titleOf, lastReply) ? keep : skipped).push(a);
+  return { keep, skipped };
+}
+/** The text of the item a ref points to, found in the picture ("[t3] Pay overdue invoice · due …"). */
+export function refText(pic: { text: string; more: Record<string, string> }, ref: string): string {
+  const find = (t: string) => { const i = t.indexOf(`[${ref}]`); if (i < 0) return ""; const end = t.indexOf("\n", i); return t.slice(i + ref.length + 2, end < 0 ? undefined : end).trim(); };
+  const hit = find(pic.text) || Object.values(pic.more).map(find).find(Boolean) || "";
+  // Just the name: before " · " details, or the "title" field of a JSON row.
+  const json = /"(?:title|name|subject|label)"\s*:\s*"([^"]+)"/.exec(hit);
+  return (json ? json[1] : hit.split(" · ")[0]).replace(/^[-•]\s*/, "").slice(0, 120);
+}
+
 /** "Undo that", "I didn't ask you to do that", "take it back": the last changes are undone right away. */
 export const wantsUndo = (q: string) => q.trim().length < 140 && /\b(undo|take (that|it|those|them) back|revert|didn'?t ask|did not ask|never asked|didn'?t (say|tell|want)|did not (say|tell|want)|don'?t do that|why did you (add|log|save|do|make|put|change))\b/i.test(q);
 
@@ -820,7 +901,7 @@ export const wantsUndo = (q: string) => q.trim().length < 140 && /\b(undo|take (
 export function wantsLocal(q: string): boolean {
   if (wantsCloud(q) || q.length > 160) return false;
   if (/^(no|nope|yes|yeah|ok|okay|why|what\?|huh|that'?s wrong|you didn'?t|try again|wrong)\b/i.test(q.trim())) return false;
-  if (isFollowUp(q) || isKnowledgeQuestion(q) || wantsUndo(q)) return false;
+  if (isFollowUp(q) || isKnowledgeQuestion(q) || wantsUndo(q) || wantsChange(q) || !isQuestion(q)) return false;
   return LOCAL_TOPICS.some(([re]) => re.test(q));
 }
 

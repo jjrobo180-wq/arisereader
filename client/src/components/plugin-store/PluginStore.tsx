@@ -30,7 +30,7 @@ import { KIT_ICONS } from "@/components/plugin-kit/kitIcons";
 import { kitDef, type KitRecord } from "@shared/pluginKit";
 import type { Note } from "@shared/notesApp";
 import {
-  packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
+  familyShareable, packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
 } from "@shared/pluginStore";
 
 /** In the iPhone app, a description never talks about the app "coming soon": that's this app. */
@@ -198,7 +198,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   openTemplateIdRef.current = openTemplateId;
 
   // Everything, retired plugins included (they show only under Added, so they can still be removed).
-  const all = useMemo(() => pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }), [hub, teacher, teacherApps, arise]);
+  // FamilyHub shows only what makes sense to share (familyShareable), plus anything already added there, so it can be removed.
+  const all = useMemo(() => pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }).filter((p) => !familySpace || familyShareable(p) || isInstalled(p)), [hub, teacher, teacherApps, arise, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What's on offer: everything but the retired plugins. */
   const live = useMemo(() => all.filter((p) => !p.retired), [all]);
   const premiumCount = live.filter((p) => p.tier === "premium").length;
@@ -209,7 +210,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const open = all.find((p) => p.id === openId) ?? null;
   // Plugin packs: ready-made sets of this hub's plugins (Teacher essentials, Family, Couples...), each
   // resolved from what this person is offered, so a pack never shows a plugin they can't add.
-  const templates = useMemo(() => packsFor(hub, { teacher: teacherApps ?? teacher }), [hub, teacher, teacherApps]);
+  const templates = useMemo(() => packsFor(hub, { teacher: teacherApps ?? teacher }).filter((t) => !familySpace || templatePlugins(t, all).length >= 2), [hub, teacher, teacherApps, familySpace, all]);
   const openTemplate = templates.find((t) => t.id === openTemplateId) ?? null;
 
   // Whether the Arise apps are already included, so the card can say Open rather than See plans.

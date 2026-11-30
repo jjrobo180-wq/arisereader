@@ -21,6 +21,7 @@ import { showSection } from "./hubLayout";
 import { cleanLifeLayout } from "./lifeLayout";
 import { AI_TOOL_TO_PRO, PRO_GROUPS, liveProApps, type ProApp } from "./pro/apps";
 import { SUPER_APPS } from "./superApps";
+import { KIT_WORK_INDEX } from "./kitIndex";
 
 export type PluginHub = "work" | "life";
 
@@ -807,6 +808,27 @@ const RELEASED_BUNDLES = new Set<string>([]);
  *  work here all the same (marked `recommendedFor`). The Arise learning apps are only for teachers and
  *  parents who came from Arise Reader (`arise`). Each comes with its tier and shelf. Retired plugins
  *  are left out unless `includeRetired` (the gallery's Added list, so they can still be removed). */
+// FamilyHub's gallery: only plugins that make sense to share with the people in it (a family calendar, chores,
+// groceries, trips, games, checklists). Work and school tools, private things (a journal, mood, bank accounts,
+// passwords) and one-person apps (a résumé, a cover letter, workouts) stay in LifeHub and WorkHub.
+const FAMILY_NOT_CATEGORIES = new Set(["Students & IEPs", "Classroom", "Ideas", "Planning", "Teaching tools", "Wellness", "Families", "Business", "Pros & services", "Trades & field", "Health care", "Creators & media", "Premium · Work", "Premium · Meetings", "Premium · School", "Premium · Mind", "Inspiration"]);
+const FAMILY_NOT_IDS = new Set([
+  // one person's own
+  "life-dailyhub", "life-focushub", "life-links", "life-feed", "life-lifescore", "life-mindset", "life-relationships", "life-accountability",
+  "life-work-notes", "life-para-team", "life-cookedpt", "life-podster", "life-buddy", "life-workhub-calendar", "life-email-forward",
+  "life-ai-email-rewrite", "life-ai-resume-bullets", "life-ai-cover-letter", "life-ai-brainstorm", "life-ai-rubric", "life-ai-newsletter",
+  "life-ai-study-guide", "life-ai-mnemonic", "life-kit-job-interview", "life-kit-teaching-interview",
+  // private money and accounts
+  "life-kit-passwords-hint", "life-kit-credit-cards", "life-kit-bank-accounts", "life-kit-debts",
+]);
+/** Whether a LifeHub plugin makes sense in FamilyHub, shared by everyone in it. */
+export function familyShareable(p: Plugin): boolean {
+  if (p.hub !== "life" || FAMILY_NOT_IDS.has(p.id) || FAMILY_NOT_CATEGORIES.has(p.category)) return false;
+  if (p.id.startsWith("life-kit-") && KIT_WORK_INDEX.includes(p.id.slice(9))) return false; // work and school kits
+  if (isHealthPlugin(p)) return false; // one person's health
+  return !/\b(journal|diary|mood|weight|period|cycle|therapy|résumé|resume|cover letter|password)\b/i.test(`${p.name} ${p.tagline}`) || /kids'? journal/i.test(p.name);
+}
+
 export function pluginsFor(hub: PluginHub, opts: { teacher: boolean; arise?: boolean; includeRetired?: boolean }): Plugin[] {
   const arise = opts.arise ?? opts.teacher;
   const bundled = (p: Plugin) => hub === "life" && p.target.kind === "section" && BUNDLE_PARENT.has(p.target.section) && !RELEASED_BUNDLES.has(BUNDLE_PARENT.get(p.target.section)!);

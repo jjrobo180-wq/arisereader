@@ -8,7 +8,7 @@ import { useFitData } from "@/pages/fit/fitStore";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, mayChange, picture, quickCommand, readAnswer, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import type { Ref } from "@shared/lifeAssistant";
 
@@ -224,19 +224,13 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
     if (extra) { const x = extra.picture(latest.current.prefs); pic.text = `${pic.text}\n\n${x.text}`.slice(0, 12000); Object.assign(pic.more, x.more); Object.assign(pic.refs, x.refs); }
     try {
-      // First, the iPhone itself (Apple's on-device model): free, private, offline. Quick everyday things only;
-      // anything it can't do well, or doesn't answer properly, goes to the cloud AI.
-      let body: any = null;
+      // The cloud AI is asked right away. For a quick question about their own things (never a change), the iPhone's
+      // own model is asked at the same time, and its answer is used if it's ready first and good: the fastest
+      // good answer wins, so nobody waits on the slower one.
       let onPhone: false | "iphone" | "computer" = false;
-      const here = !sent.length && !hasLink && latest.current.prefs.local !== false && wantsLocal(content) ? await localAiStatus() : null;
-      if (here?.available) {
-        // A few seconds at most: if the device is slow, the cloud answers instead.
-        const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))), 400, 8000);
-        if (ctl.signal.aborted) return;
-        const a = raw ? readAnswer(raw) : null;
-        if (a && localAnswerOk(a, content, base.filter((t) => t.role === "assistant").slice(-4).map((t) => t.content))) { body = { reply: a.reply, actions: a.actions }; onPhone = here.where ?? "iphone"; }
-      }
-      if (!body) {
+      const cloudCtl = new AbortController();
+      ctl.signal.addEventListener("abort", () => cloudCtl.abort());
+      const cloud = (async () => {
         const res = await fetch(`${API_BASE}/api/assistant`, {
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -246,16 +240,33 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
               t.files?.length && t !== next[next.length - 1] ? `[Attached earlier: ${t.files.map((f) => f.name).join(", ")}]` : "",
               t.changes?.length ? `[Changes made: ${t.changes.map((c) => `${c.label}${c.undone ? " (they undid this)" : ""}`).join("; ")}]` : ""].filter(Boolean).join("\n") })),
             ...(sent.length ? { files: sent.map((f) => ({ name: f.name, type: f.type, data: f.data })) } : {}) }),
-          signal: ctl.signal,
+          signal: cloudCtl.signal,
         });
-        body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise Intelligence couldn't answer right now."));
-      }
+        const b = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(b?.message || (res.status === 413 ? "Those files are too big to send together. Try fewer." : "Arise Intelligence couldn't answer right now."));
+        return b;
+      })();
+      const phone = (async () => {
+        if (sent.length || hasLink || latest.current.prefs.local === false || !wantsLocal(content)) return null;
+        const here = await localAiStatus();
+        if (!here?.available) return null;
+        const raw = await localAsk(LOCAL_SYSTEM, localPrompt(pic.text, next.slice(-4).map((t) => ({ role: t.role, content: t.content }))), 300, 6000);
+        const a = raw ? readAnswer(raw) : null;
+        return a && localAnswerOk(a, content, base.filter((t) => t.role === "assistant").slice(-4).map((t) => t.content)) ? { body: { reply: a.reply, actions: [] }, where: here.where ?? "iphone" } : null;
+      })().catch(() => null);
+      cloud.catch(() => null); // handled below
+      let body: any = null;
+      const first = await Promise.race([cloud.then((b) => ({ from: "cloud" as const, b }), (e) => ({ from: "cloud" as const, e })), phone.then((p) => ({ from: "phone" as const, p }))]);
+      if (first.from === "phone" && first.p) { body = first.p.body; onPhone = first.p.where as "iphone" | "computer"; cloudCtl.abort(); }
+      else body = await cloud;
       if (ctl.signal.aborted) return;
       let actions: Action[] = Array.isArray(body?.actions) ? body.actions : [];
-      // A question gets an answer, not changes: nothing is changed unless their message asks for it.
-      let held = false;
-      if (actions.length && !mayChange(content)) { held = true; actions = []; }
+      // Only what their message asked for: every change is checked against what they said (shared/lifeAssistant.ts
+      // onlyAsked). A to-do is only checked off or changed when they name it, a new one only when they ask for one.
+      const lastReply = [...base].reverse().find((t) => t.role === "assistant")?.content ?? "";
+      const checked = onlyAsked(actions, content, (ref) => refText(pic, ref), lastReply);
+      actions = checked.keep;
+      const held = checked.skipped.length > 0;
       let changes: Change[] = [];
       if (actions.length) {
         const before = worldNow();
@@ -272,8 +283,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
         if (opened) window.setTimeout(() => setOpen(false), 900);
       }
-      let reply = String(body?.reply || (changes.length ? "Done." : ""));
-      if (held && claimsWithoutDoing(reply, [])) reply += "\n\n(I didn't change anything, since you asked a question. Say \"do it\" if you want that.)";
+      // No internal ids ("(food1)", "[t3]") in what they read.
+      let reply = String(body?.reply || (changes.length ? "Done." : "")).replace(/\s*[[(](?:[a-z]{1,5}|\$)\d{1,4}[\])]/g, "");
+      if (held && !changes.length && claimsWithoutDoing(reply, [])) reply = "I didn't change anything, since your message didn't ask me to. Tell me what you'd like me to do and I'll do it.";
+      else if (held && claimsWithoutDoing(reply, [])) reply = `Done: ${changes.map((c) => c.label).join("; ")}.`;
       setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;

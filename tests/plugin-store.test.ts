@@ -214,3 +214,13 @@ test("the gallery screen: Premium and Mini switch, shelves, grouped results, and
   assert.match(s, /if \(category\) list = list\.filter\(\(p\) => p\.shelf === category\);/);
   assert.ok(!s.includes("PLUGIN_CATEGORIES"), "shelves, not the old category list, drive the chips");
 });
+
+test("FamilyHub's gallery offers only what makes sense to share", async () => {
+  const { familyShareable, pluginsFor } = await import("../shared/pluginStore");
+  const life = pluginsFor("life", { teacher: true, arise: true });
+  const ok = (id: string) => familyShareable(life.find((p) => p.id === id)!);
+  for (const id of ["life-chores", "life-trips", "life-kitchen", "life-kit-camping", "life-kit-family-games", "life-moneyhub", "life-pets", "life-assistant", "life-drop"]) assert.equal(ok(id), true, id);
+  for (const id of ["life-ai-resume-bullets", "life-kit-sub-plans", "life-kit-iep-prep", "life-kit-bank-accounts", "life-kit-passwords-hint", "life-inspire", "life-work-notes", "life-links", "life-cookedpt", "life-kit-brain-breaks"]) assert.equal(ok(id), false, id);
+  const shared = life.filter(familyShareable).length;
+  assert.ok(shared > 150 && shared < life.length - 100, String(shared));
+});

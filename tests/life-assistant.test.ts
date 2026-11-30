@@ -377,7 +377,7 @@ test("follow-ups and general questions go to the cloud; nothing changes unless a
   assert.equal(localAnswerOk({ ...bad, actions: [] }, "What does kcal mean", [said]), false); // the same answer again
   assert.equal(localAnswerOk({ ...bad, actions: [] }, "What does kcal mean", []), true);
   assert.equal(localAnswerOk({ reply: "Logged.", search: "", look: [], actions: [{ type: "log_food", meal: "breakfast", items: [{ name: "Eggs", kcal: 0 }] }] } as any, "I ate 2 eggs"), false);
-  assert.equal(localAnswerOk({ reply: "Logged.", search: "", look: [], actions: [{ type: "log_food", meal: "breakfast", items: [{ name: "Eggs", kcal: 140 }] }] } as any, "I ate 2 eggs"), true);
+  assert.equal(localAnswerOk({ reply: "Logged.", search: "", look: [], actions: [{ type: "log_food", meal: "breakfast", items: [{ name: "Eggs", kcal: 140 }] }] } as any, "I ate 2 eggs"), false); // changes always go to the cloud AI now
   // Questions get answers, not changes; requests and "I did X" may change things.
   assert.equal(mayChange("What's the difference between that and just calories"), false);
   assert.equal(mayChange("Which plugins would help me most?"), false);
@@ -391,4 +391,50 @@ test("follow-ups and general questions go to the cloud; nothing changes unless a
 test("answers read aloud skip formatting and links", async () => {
   const { speakable } = await import("../client/src/lib/voice");
   assert.equal(speakable("**You have 1,330 kcal left.**\n\n- Lunch: 500\n- Dinner: 700\nSee https://x.com"), "You have 1,330 kcal left. Lunch: 500 Dinner: 700 See");
+});
+
+test("only what they asked for: the Dr Pepper message logs food and touches no to-dos", async () => {
+  const { onlyAsked, asked, refText, localAnswerOk, wantsLocal } = await import("../shared/lifeAssistant");
+  const pic = { text: "To-dos:\n[t3] Pay overdue invoice · due 2026-11-29\n[t4] Call mom", more: {} as Record<string, string> };
+  const title = (r: string) => refText(pic, r);
+  assert.equal(title("t3"), "Pay overdue invoice");
+  // What came back in the screenshot.
+  const junk: any[] = [
+    { type: "add_task", title: "Add Dr Pepper 20 ounce to food diary", time: "16:55" },
+    { type: "complete_task", ref: "t3" },
+    { type: "update_task", ref: "t3", time: "16:55" },
+    { type: "log_food", meal: "breakfast", items: [{ name: "Dr Pepper 20 ounce", kcal: 140 }] },
+  ];
+  for (const q of ["I drank a 20 ounce Dr Pepper", "Dr Pepper 20 ounce", "log a 20oz dr pepper", "had a dr pepper"]) {
+    const r = onlyAsked(junk, q, title);
+    assert.deepEqual(r.keep.map((a) => a.type), ["log_food"], q);
+  }
+  // The iPhone's own model never changes anything, and never takes a change request.
+  assert.equal(localAnswerOk({ reply: "Added it.", actions: junk, search: "", look: [] } as any, "I drank a Dr Pepper"), false);
+  assert.equal(wantsLocal("I drank a Dr Pepper"), false);
+  assert.equal(wantsLocal("How many calories do I have left?"), true);
+  // Things they do ask for still happen.
+  assert.equal(asked({ type: "complete_task", ref: "t3" } as any, "I paid the overdue invoice, check it off", title), true);
+  assert.equal(asked({ type: "complete_task", ref: "t3" } as any, "done with the invoice", title), true);
+  assert.equal(asked({ type: "complete_task", ref: "t4" } as any, "done with the invoice", title), false); // not the one they named
+  assert.equal(asked({ type: "add_task", title: "Call the dentist" } as any, "remind me to call the dentist tomorrow", title), true);
+  assert.equal(asked({ type: "add_task", title: "Log water" } as any, "I drank 2 glasses of water", title), false);
+  assert.equal(asked({ type: "log_water", ml: 500 } as any, "I drank 2 glasses of water", title), true);
+  assert.equal(asked({ type: "log_workout", name: "Run", minutes: 30 } as any, "ran 3 miles this morning", title), true);
+  assert.equal(asked({ type: "update_task", ref: "t4", due: "2026-11-30" } as any, "move call mom to tomorrow", title), true);
+  assert.equal(asked({ type: "add_groceries", items: ["milk"] } as any, "we're out of milk", title), true);
+  // "Yes, do it" after it offered something.
+  assert.equal(asked({ type: "add_task", title: "Call mom" } as any, "yes do it", title, "Want me to add a to-do to call mom?"), true);
+  // A question changes nothing.
+  assert.deepEqual(onlyAsked(junk, "how many calories are in a dr pepper?", title).keep, []);
+});
+
+test("the guard reads to-do names from the real picture", async () => {
+  const { refText, onlyAsked } = await import("../shared/lifeAssistant");
+  const p = picture(world(), { name: "Jay", now }, emptyAssistant());
+  const rent = Object.keys(p.refs).find((k) => p.refs[k].kind === "task" && p.refs[k].id === "late")!;
+  assert.equal(refText(p, rent), "Pay rent");
+  const title = (r: string) => refText(p, r);
+  assert.equal(onlyAsked([{ type: "complete_task", ref: rent } as any], "I paid the rent", title).keep.length, 1);
+  assert.equal(onlyAsked([{ type: "complete_task", ref: rent } as any], "I drank a Dr Pepper", title).keep.length, 0);
 });
