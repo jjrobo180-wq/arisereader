@@ -25,6 +25,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { appHref } from "@/lib/hubs";
 import HubMark from "@/components/HubMark";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
+import PluginShots from "./PluginShots";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
 import { KIT_ICONS } from "@/components/plugin-kit/kitIcons";
 import { kitDef, type KitRecord } from "@shared/pluginKit";
@@ -678,6 +679,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             </p>}
             <p className="mt-3 text-[15px] leading-6 text-[var(--s-sub)]">{isNativeApp() ? nativeBlurb(open.description) : open.description}</p>
           </div>
+          <PluginShots plugin={open} icon={(() => { const I = ICONS[open.icon] ?? KIT_ICONS[open.icon] ?? Puzzle; return <I strokeWidth={2.2} />; })()} />
           <ul className="space-y-2 rounded-2xl bg-[var(--s-raised)] p-4">{open.features.map((f) => <li key={f} className="flex items-start gap-2 text-[15px] text-[var(--s-text)]"><span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${soft}`}><Check className="h-3.5 w-3.5" /></span>{f}</li>)}</ul>
           {open.target.kind === "connection" && <div className="rounded-2xl border border-[var(--s-line)] p-4" data-testid="plugin-setup-steps">
             <p className="text-[15px] font-black">How to set it up</p>
