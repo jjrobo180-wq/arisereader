@@ -11,8 +11,8 @@ import { API_BASE } from "@/lib/queryClient";
 import { loadArticle } from "./wikiArticle";
 import {
   budgetFor, cleanProfile, dwellSignal, interleave, laneUrl, learn, learnSearch, learnSubtopic, markSeen, mergeProfiles, newProfile, pageUrl, pickLane, pickSearch, pickSeed, pickTopic,
-  relatedUrl, searchPageUrl, short, subLabel, SUBTOPICS, suggestions, suggestUrl, titlesUrl, toCards, toggleSave, TOPICS, trendTitles, trendUrl, unlike, weave,
-  paginate, type Block, type Lane, type Signal, type WikiCard, type WikiProfile,
+  frontPage, relatedUrl, searchPageUrl, short, subLabel, SUBTOPICS, suggestions, suggestUrl, titlesUrl, toCards, toggleSave, TOPICS, trendTitles, trendUrl, unlike, weave,
+  paginate, type Block, type FrontPage, type FrontStory, type Lane, type Signal, type WikiCard, type WikiProfile,
 } from "@shared/wikiFeed";
 
 type Props = { say: (m: string) => void; token?: string | null; student?: boolean; userId?: number };
@@ -260,9 +260,11 @@ function RailButton({ label, count, on, onClick, children, testId }: { label: st
 }
 
 const TEXT_CSS = `
-.wk-text{font-size:17px;line-height:1.62;color:rgba(255,255,255,.93)}
+.wk-text{font-size:17px;line-height:1.62;color:rgba(255,255,255,.84)}
 .wk-text p{margin:0 0 .85em}
-.wk-text a[data-wiki]{color:#d8ccff;font-weight:650;text-decoration:underline;text-decoration-color:rgba(196,181,253,.55);text-underline-offset:3px;text-decoration-thickness:1.5px;cursor:pointer}
+.wk-text a[data-wiki]{color:#fff;font-weight:600;text-decoration:underline;text-decoration-color:rgba(196,181,253,.6);text-underline-offset:4px;text-decoration-thickness:1.5px;cursor:pointer}
+.wk-text a[data-wiki]:hover{text-decoration-color:#c4b5fd}
+.wk-wide{font-size:19px;line-height:1.65}
 .wk-text a[data-wiki]:active{color:#fff}
 .wk-text h3{font-size:24px;font-weight:900;line-height:1.15;letter-spacing:-.02em;color:#fff;margin:.1em 0 .55em}
 .wk-text li{position:relative;padding-left:1.05em;margin:0 0 .6em}
@@ -306,12 +308,21 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
     void loadArticle(c.title, c.image).then((b) => { if (live) setBlocks(b); });
     return () => { live = false; };
   }, [active, near, c.title, c.image, blocks]);
+  // How the picture shows (Nov 29, 2026: a small picture blown up across a big screen looked blurry and broken):
+  // big and wide pictures go edge to edge on a phone, small or tall ones sit in a frame; on a computer the picture
+  // takes the left side and the article the right.
+  const wide = w >= 900;
+  const tall = !!c.image && (c.imageH ?? 0) > (c.imageW ?? 1) * 1.05;
+  const bigPic = !!c.image && (c.imageW ?? 0) >= 520 && !tall;
+  const framed = !!c.image && !bigPic;
   // Text column: the screen less the side rail, at most a comfortable reading width.
-  const textW = Math.min(w - 104, 600);
-  const heroH = c.image ? Math.round(h * 0.27) : 0;
+  const textW = wide ? Math.min(Math.round(w * 0.46), 620) : Math.min(w - 104, 600);
+  const heroH = !c.image || wide ? 0 : bigPic ? Math.round(h * 0.3) : 170;
   const titleH = c.title.length > 28 ? 150 : 120;
-  const firstBudget = budgetFor(textW, h - heroH - titleH - (c.image ? 110 : 200));
-  const budget = budgetFor(textW, h - 215);
+  // Bigger type on a computer (19px, not 17px) fits fewer words a page.
+  const k = wide ? 0.88 : 1;
+  const firstBudget = budgetFor(textW * k, (wide ? h - titleH - 300 : h - heroH - titleH - (c.image ? (framed ? 150 : 110) : 200)) * k);
+  const budget = budgetFor(textW * k, (h - 215) * k);
   const pages = useMemo(() => {
     if (!blocks?.length) return null;
     return paginate(blocks, firstBudget, budget);
@@ -340,36 +351,47 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
     if (t - lastTap.current < 300) { if (!liked) onLike(); setBurst((b) => b + 1); lastTap.current = 0; }
     else lastTap.current = t;
   };
-  const tall = !!c.image && (c.imageH ?? 0) > (c.imageW ?? 1) * 1.05;
   const from = c.linkedFrom ? `From ${c.linkedFrom}` : c.from === c.title ? "Your pick" : `${laneLabel[c.lane]}${(c.lane === "seed" || c.lane === "search") && c.from ? ` · ${subLabel(c.from)}` : c.lane === "topic" && c.from ? ` · ${TOPICS.find((t) => t.id === c.from)?.label ?? ""}` : ""}`;
   const pad = "pl-5 pr-[84px] sm:pl-8";
   const bg = GRADIENTS[hash(c.title) % GRADIENTS.length];
 
-  return <div className="relative h-full w-full select-none overflow-hidden bg-[#0d0b1a]" data-testid="wiki-card">
+  const head = <>
+    <p className="mb-3 inline-flex max-w-full items-center gap-1.5 truncate text-[11px] font-bold uppercase tracking-[.14em] text-[#c9bdf5]"><Sparkles size={12} className="shrink-0" /><span className="truncate">{from}</span></p>
+    <h2 className={`font-black leading-[1.02] tracking-[-0.02em] text-white [overflow-wrap:anywhere] ${wide ? "text-[46px]" : "text-[32px]"}`} style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>{c.title}</h2>
+    {c.description && <p className={`mt-2 font-semibold text-white/55 ${wide ? "text-[16px]" : "text-[14px]"}`}>{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
+    <div className={`mt-4 h-px w-12 bg-white/25`} />
+    <div className={`wk-text mt-4 ${wide ? "wk-wide" : ""}`}>
+      {pages ? <PageBlocks blocks={pages[0]} /> : <p className="line-clamp-[9]">{c.extract.replace(/\n/g, " ")}</p>}
+    </div>
+  </>;
+
+  return <div className="relative h-full w-full select-none overflow-hidden bg-[#100e1c]" data-testid="wiki-card">
     {/* A soft wash of the picture (or the card's colors) behind every page. */}
-    {c.image ? <img src={c.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-25 blur-3xl" loading="lazy" />
+    {c.image ? <img src={c.image} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover opacity-[.16] blur-[90px] saturate-150" loading="lazy" />
       : <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-60 ${bg}`} />}
     <div ref={scroller} onScroll={onScroll} onClick={tapped} className="absolute inset-0 flex snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="wiki-pages">
       {/* Page 1: picture, title, the opening. */}
       <section className="relative h-full w-full shrink-0 snap-start snap-always" aria-label={`${c.title}, page 1 of ${count}`}>
-        {c.image ? <div className="relative w-full overflow-hidden" style={{ height: heroH + 56 }}>
-          <img src={c.image} alt={c.title} className={`h-full w-full ${tall ? "object-cover object-top" : "object-cover"}`} loading={active ? "eager" : "lazy"} draggable={false} />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-[#0d0b1a]" />
-        </div> : <div style={{ height: 96 }} />}
-        <div className={`relative mx-auto max-w-[700px] ${pad} ${c.image ? "-mt-16" : ""}`}>
-          <p className="mb-2 inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[.08em] text-white/80 backdrop-blur"><Sparkles size={12} className="shrink-0" /><span className="truncate">{from}</span></p>
-          <h2 className="text-[30px] font-black leading-[1.04] tracking-[-0.025em] text-white [overflow-wrap:anywhere] sm:text-[36px]">{c.title}</h2>
-          {c.description && <p className="mt-1 text-[14px] font-semibold text-white/60">{c.description.charAt(0).toUpperCase() + c.description.slice(1)}</p>}
-          <div className="wk-text mt-3">
-            {pages ? <PageBlocks blocks={pages[0]} /> : <p className="line-clamp-[9]">{c.extract.replace(/\n/g, " ")}</p>}
-          </div>
-        </div>
+        {wide ? <div className="mx-auto flex h-full max-w-[1180px] items-center gap-12 pl-10 pr-[104px]">
+          {c.image && <div className="flex h-full w-[40%] shrink-0 items-center justify-center py-24">
+            <img src={c.image} alt={c.title} className={`rounded-[22px] shadow-[0_30px_60px_-20px_rgba(0,0,0,.7)] ${bigPic ? "max-h-full w-full object-cover" : "max-h-[60vh] max-w-full object-contain"}`} style={bigPic ? { aspectRatio: `${c.imageW ?? 4} / ${c.imageH ?? 3}` } : { width: Math.min(360, (c.imageW ?? 300) * 1.4) }} loading={active ? "eager" : "lazy"} draggable={false} />
+          </div>}
+          <div className={`min-w-0 ${c.image ? "flex-1" : "mx-auto max-w-[680px]"}`}>{head}</div>
+        </div> : <>
+          {bigPic ? <div className="relative w-full overflow-hidden" style={{ height: heroH + 56 }}>
+            <img src={c.image} alt={c.title} className="h-full w-full object-cover" loading={active ? "eager" : "lazy"} draggable={false} />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-[#100e1c]" />
+          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(env(safe-area-inset-top)+4rem))]" style={{ height: heroH + 76 }}>
+            <img src={c.image} alt={c.title} className="h-[150px] max-w-[70%] rounded-2xl object-cover shadow-[0_20px_40px_-14px_rgba(0,0,0,.8)] ring-1 ring-white/10" loading={active ? "eager" : "lazy"} draggable={false} />
+          </div> : <div style={{ height: 96 }} />}
+          <div className={`relative mx-auto max-w-[700px] ${pad} ${bigPic ? "-mt-14" : framed ? "mt-4" : ""}`}>{head}</div>
+        </>}
       </section>
       {/* The rest of the article, a page per card. */}
       {pages?.slice(1).map((blocks, i) => <section key={i} className="relative h-full w-full shrink-0 snap-start snap-always" aria-label={`${c.title}, page ${i + 2} of ${count}`}>
-        <div className={`mx-auto h-full max-w-[700px] ${pad} pt-[max(5.5rem,calc(env(safe-area-inset-top)+4.5rem))]`}>
-          <p className="mb-3 truncate text-[12px] font-extrabold uppercase tracking-[.12em] text-white/45">{c.title}</p>
-          <div className="wk-text"><PageBlocks blocks={blocks} /></div>
+        <div className={`mx-auto h-full ${pad} pt-[max(5.5rem,calc(env(safe-area-inset-top)+4.5rem))]`} style={{ maxWidth: wide ? textW + 120 : 700 }}>
+          <p className="mb-3 truncate text-[12px] font-extrabold uppercase tracking-[.12em] text-white/45" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>{c.title}</p>
+          <div className={`wk-text ${wide ? "wk-wide" : ""}`}><PageBlocks blocks={blocks} /></div>
           {i + 2 === count && <div className="mt-6 border-t border-white/10 pt-4">
             <p className="text-[15px] font-extrabold text-white">That's the whole article.</p>
             <p className="mt-1 text-[13px] text-white/55">Swipe up for the next one. Text from Wikipedia (CC BY-SA 4.0).</p>
@@ -386,7 +408,7 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
       {count > 1 && page > 0 && <span className="rounded-full bg-black/40 px-3 py-1.5 text-[12px] font-extrabold tabular-nums text-white/85 backdrop-blur">{page + 1} / {count}</span>}
       {blocks === undefined && active && <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-white/50"><Loader2 size={13} className="animate-spin" />Loading the article</span>}
     </div>
-    <div className="absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#0d0b1a] to-transparent pointer-events-none" />
+    <div className="absolute inset-x-0 bottom-0 z-[5] h-24 bg-gradient-to-t from-[#100e1c] to-transparent pointer-events-none" />
 
     {/* On a computer: arrows to turn pages. */}
     {count > 1 && page > 0 && <button type="button" onClick={(e) => { e.stopPropagation(); go(page - 1); }} aria-label="Previous page" className="absolute left-2 top-1/2 z-10 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:flex"><ChevronUp size={20} className="-rotate-90" /></button>}
@@ -448,10 +470,34 @@ function SearchBox({ onSearch, onPick, dark = false, autoFocus = false }: { onSe
   </div>;
 }
 
+/** Today's front page from Wikipedia's featured feed (today's, or yesterday's while today's isn't out yet). */
+function useFront(matureOff: boolean): FrontPage | null | undefined {
+  const [front, setFront] = useState<FrontPage | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const d = new Date();
+      let json = await getJson(trendUrl(d));
+      if (!json?.tfa && !json?.mostread) json = await getJson(trendUrl(new Date(d.getTime() - 86_400_000)));
+      if (live) setFront(json ? frontPage(json, matureOff) : null);
+    })();
+    return () => { live = false; };
+  }, [matureOff]);
+  return front;
+}
+const serif = { fontFamily: "Georgia, 'Times New Roman', serif" } as const;
+const views = (n?: number) => (!n ? "" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M reads` : n >= 1e3 ? `${Math.round(n / 1e3)}K reads` : `${n} reads`);
+const bigPicture = (s: Pick<FrontStory, "image" | "imageW" | "imageH">) => !!s.image && (s.imageW ?? 0) >= 520 && (s.imageH ?? 0) <= (s.imageW ?? 0) * 1.1;
+function Thumb({ s, className }: { s: Pick<FrontStory, "image" | "title">; className: string }) {
+  return s.image ? <img src={s.image} alt="" loading="lazy" className={`object-cover ${className}`} />
+    : <span aria-hidden className={`flex items-center justify-center bg-gradient-to-br text-[22px] font-black text-white/90 ${GRADIENTS[hash(s.title) % GRADIENTS.length]} ${className}`} style={serif}>{s.title.charAt(0)}</span>;
+}
+
 export default function WikiFeed({ say, token, student = false, userId }: Props) {
   const { profile, setProfile, ref, auth } = useProfile(token, userId, student);
   const onSearched = useCallback((q: string, top: string | null) => setProfile((p) => learnSearch(p ?? newProfile(), q, top)), [setProfile]);
   const { cards, more, mode, setMode, insertLinked } = useFeed(ref, student, onSearched);
+  const front = useFront(!student && !!profile?.matureOff);
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const [commenting, setCommenting] = useState<string | null>(null);
@@ -582,58 +628,102 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
     <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur" data-testid="wiki-feed-search"><Search size={18} /></button>
   </div>;
 
-  return <div className="mx-auto w-full max-w-2xl py-6" data-testid="wiki-feed">
+  return <div className="mx-auto w-full max-w-5xl py-6" data-testid="wiki-feed">
     <style>{TEXT_CSS}</style>
     <style>{"@keyframes wvpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}"}</style>
-    {/* A front page, like a good paper: the masthead, today's date, and one plain line about what this is. */}
-    <div className="relative overflow-hidden rounded-[22px] border border-[#e7e0d2] bg-[#fbf8f2] px-5 pb-6 pt-5 text-[#1c1917] sm:px-8">
-      <div className="flex items-baseline justify-between gap-3 border-b-2 border-[#1c1917] pb-2">
-        <p className="font-serif text-[34px] font-black leading-none tracking-[-0.01em]" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>Arise Wiki</p>
-        <p className="shrink-0 text-[11px] font-bold uppercase tracking-[.12em] text-[#78716c]">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
-      </div>
-      <p className="mt-3 text-[15px] leading-snug text-[#44403c]">Every article on Wikipedia, one swipe at a time. It learns what you like as you read, so there's something new for you every time you open it.</p>
-      {(profile?.n ?? 0) < 25 && <HowItWorks />}
-      {onboarding ? (step === 1 ? <div className="relative mt-5">
-        <p className="text-sm font-bold text-[#292524]">What are you into? Pick a few.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={paperChip(on)}>{t.label}</button>; })}
+    {/* The front page (redesigned Nov 29, 2026): a masthead with search and the way in, then today's paper:
+        the featured article, what everyone's reading, on this day, and every subject as a tile. */}
+    <div className="overflow-hidden rounded-[26px] border border-[#e7e0d2] bg-[#fbf8f2] text-[#1c1917]">
+      <div className="px-5 pb-5 pt-5 sm:px-8 sm:pt-7">
+        <div className="flex items-end justify-between gap-3 border-b-[3px] border-double border-[#1c1917] pb-3">
+          <p className="text-[38px] font-black leading-none tracking-[-0.02em] sm:text-[52px]" style={serif}>Arise Wiki</p>
+          <p className="shrink-0 pb-1 text-right text-[11px] font-bold uppercase leading-tight tracking-[.14em] text-[#78716c]">{new Date().toLocaleDateString(undefined, { weekday: "long" })}<br />{new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</p>
         </div>
-        <button type="button" disabled={!picks.length} onClick={() => setStep(2)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2] disabled:opacity-40" data-testid="wiki-next">
-          {picks.length ? "Next" : "Pick at least one"}<ChevronUp size={16} className="rotate-90" />
-        </button>
-        <button type="button" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }} className="ml-3 mt-5 text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Surprise me</button>
-      </div> : <div className="relative mt-5">
-        <p className="text-sm font-bold text-[#292524]">Now get specific. What in these?</p>
-        {picks.map((id) => <div key={id} className="mt-4">
-          <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[#78716c]">{TOPICS.find((t) => t.id === id)?.label}</p>
-          <div className="mt-2 flex flex-wrap gap-2">{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))} className={paperChip(on)}>{subLabel(title)}</button>; })}</div>
-        </div>)}
-        <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2]" data-testid="wiki-start">
-            <Play className="h-4 w-4" fill="currentColor" />Start swiping
+        <p className="mt-3 max-w-2xl text-[15px] leading-snug text-[#57534e]">Every article on Wikipedia, one swipe at a time. It learns what you like as you read.</p>
+        {!onboarding && <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <button type="button" onClick={() => openFeed({ kind: "you" })} className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2] hover:bg-black" data-testid="wiki-open"><Play className="h-4 w-4" fill="currentColor" />{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe For you"}</button>
+          <div className="min-w-0 flex-1"><SearchBox onSearch={searchFor} onPick={pickTitle} /></div>
+        </div>}
+        {!onboarding && <p className="mt-3 text-xs font-semibold text-[#78716c]">{(profile?.seen.length ?? 0).toLocaleString()} read · {profile?.liked.length ?? 0} liked · {profile?.saved.length ?? 0} saved</p>}
+        {!onboarding && recent.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+          {recent.map((r) => <button key={r.q} type="button" onClick={() => searchFor(r.q)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e7e0d2] bg-white px-3 text-[13px] font-bold text-[#57534e] hover:border-[#1c1917]"><Search size={13} />{r.q}</button>)}
+        </div>}
+        {onboarding && (step === 1 ? <div className="relative mt-5">
+          <p className="text-sm font-bold text-[#292524]">What are you into? Pick a few.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={paperChip(on)}>{t.label}</button>; })}
+          </div>
+          <button type="button" disabled={!picks.length} onClick={() => setStep(2)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2] disabled:opacity-40" data-testid="wiki-next">
+            {picks.length ? "Next" : "Pick at least one"}<ChevronUp size={16} className="rotate-90" />
           </button>
-          <button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Back</button>
+          <button type="button" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }} className="ml-3 mt-5 text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Surprise me</button>
+        </div> : <div className="relative mt-5">
+          <p className="text-sm font-bold text-[#292524]">Now get specific. What in these?</p>
+          {picks.map((id) => <div key={id} className="mt-4">
+            <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[#78716c]">{TOPICS.find((t) => t.id === id)?.label}</p>
+            <div className="mt-2 flex flex-wrap gap-2">{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))} className={paperChip(on)}>{subLabel(title)}</button>; })}</div>
+          </div>)}
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2]" data-testid="wiki-start">
+              <Play className="h-4 w-4" fill="currentColor" />Start swiping
+            </button>
+            <button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Back</button>
+          </div>
+        </div>)}
+        {(profile?.n ?? 0) < 25 && <HowItWorks />}
+      </div>
+
+      {/* Today's paper. */}
+      {front === undefined ? <div className="grid gap-5 border-t border-[#e7e0d2] p-5 sm:p-8 lg:grid-cols-[1.6fr_1fr]" aria-busy="true">
+        <div className="h-[340px] animate-pulse rounded-2xl bg-[#efe9dd]" /><div className="h-[340px] animate-pulse rounded-2xl bg-[#efe9dd]" />
+      </div> : front && <div className="border-t border-[#e7e0d2] p-5 sm:p-8" data-testid="wiki-front">
+        <div className="grid gap-7 lg:grid-cols-[1.6fr_1fr]">
+          {front.featured && <button type="button" onClick={() => openFeed({ kind: "focus", title: front.featured!.title })} className="group text-left" data-testid="wiki-featured">
+            <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#b45309]">Today's featured article</p>
+            {front.featured.image && (bigPicture(front.featured)
+              ? <img src={front.featured.image} alt="" className="aspect-[16/9] w-full rounded-2xl object-cover transition group-hover:opacity-95" />
+              : <div className="flex justify-center rounded-2xl bg-[#efe9dd] py-6"><img src={front.featured.image} alt="" className="max-h-[260px] rounded-xl object-contain shadow-lg" /></div>)}
+            <h3 className="mt-4 text-[30px] font-black leading-[1.05] tracking-[-0.01em] group-hover:underline sm:text-[36px]" style={serif}>{front.featured.title}</h3>
+            {front.featured.description && <p className="mt-1 text-[14px] font-semibold text-[#78716c]">{front.featured.description.charAt(0).toUpperCase() + front.featured.description.slice(1)}</p>}
+            <p className="mt-3 line-clamp-4 text-[16px] leading-relaxed text-[#44403c]">{front.featured.extract}</p>
+            <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#1c1917] px-5 text-[14px] font-extrabold">Read it<ChevronUp size={15} className="rotate-90" /></span>
+          </button>}
+          {front.mostRead.length > 0 && <div data-testid="wiki-most-read">
+            <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#b45309]">Most read today</p>
+            <ol className="divide-y divide-[#e7e0d2] border-y border-[#e7e0d2]">{front.mostRead.slice(0, 6).map((m, i) => <li key={m.title}>
+              <button type="button" onClick={() => openFeed({ kind: "focus", title: m.title })} className="group flex w-full items-center gap-3 py-3 text-left">
+                <span className="w-6 shrink-0 text-[26px] font-black leading-none text-[#d6cfc2]" style={serif}>{i + 1}</span>
+                <span className="min-w-0 flex-1"><span className="block text-[16px] font-extrabold leading-tight group-hover:underline" style={serif}>{m.title}</span><span className="mt-0.5 block truncate text-[12.5px] text-[#78716c]">{m.description || views(m.views)}</span></span>
+                <Thumb s={m} className="h-14 w-14 shrink-0 rounded-xl" />
+              </button>
+            </li>)}</ol>
+          </div>}
         </div>
-      </div>) : <div className="relative mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => openFeed({ kind: "you" })} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2]" data-testid="wiki-open"><Play className="h-4 w-4" fill="currentColor" />{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe For you"}</button>
-        <p className="text-xs font-semibold text-[#78716c]">{(profile?.seen.length ?? 0).toLocaleString()} read · {profile?.liked.length ?? 0} liked · {profile?.saved.length ?? 0} saved</p>
+        {front.onThisDay.length > 0 && <div className="mt-9" data-testid="wiki-on-this-day">
+          <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#b45309]">On this day</p>
+          <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">
+            {front.onThisDay.slice(0, 6).map((e) => <button key={`${e.year}${e.title}`} type="button" onClick={() => openFeed({ kind: "focus", title: e.title })} className="group w-[260px] shrink-0 snap-start overflow-hidden rounded-2xl border border-[#e7e0d2] bg-white text-left sm:w-auto">
+              {e.image ? <img src={e.image} alt="" loading="lazy" className="h-28 w-full object-cover" /> : <div className={`h-2 w-full bg-gradient-to-r ${GRADIENTS[hash(e.title) % GRADIENTS.length]}`} />}
+              <div className="p-3.5"><p className="text-[22px] font-black leading-none" style={serif}>{e.year}</p><p className="mt-1.5 line-clamp-3 text-[14px] leading-snug text-[#44403c]">{e.text}</p></div>
+            </button>)}
+          </div>
+        </div>}
       </div>}
     </div>
 
-    <div className="mt-5"><SearchBox onSearch={searchFor} onPick={pickTitle} /></div>
-    {recent.length > 0 && <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-      {recent.map((r) => <button key={r.q} type="button" onClick={() => searchFor(r.q)} className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-[13px] font-bold text-slate-600 hover:bg-slate-200"><Search size={13} />{r.q}</button>)}
-    </div>}
-
-    <div className="mt-7">
-      <p className="text-[11px] font-black uppercase tracking-[.14em] text-slate-500">Browse</p>
-      <div className="mt-2 flex flex-wrap gap-2">
+    {/* Every subject, as tiles. */}
+    <div className="mt-8" data-testid="wiki-browse">
+      <p className="text-[11px] font-black uppercase tracking-[.16em] text-slate-500">Browse by subject</p>
+      <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {TOPICS.map((t) => <button key={t.id} type="button" aria-expanded={browse === t.id} onClick={() => setBrowse(browse === t.id ? null : t.id)}
-          className={`min-h-10 rounded-full px-3.5 text-[14px] font-bold transition ${browse === t.id ? "bg-[#16142a] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{t.label}</button>)}
+          className={`relative min-h-[84px] overflow-hidden rounded-2xl bg-gradient-to-br p-3.5 text-left text-white transition hover:brightness-110 ${GRADIENTS[hash(t.id) % GRADIENTS.length]} ${browse === t.id ? "ring-4 ring-[#1c1917]/20" : ""}`}>
+          <span className="block text-[17px] font-black leading-tight" style={serif}>{t.label}</span>
+          <span className="mt-1 block truncate text-[12px] font-semibold text-white/70">{(SUBTOPICS[t.id as keyof typeof SUBTOPICS] ?? []).slice(0, 3).map(subLabel).join(" · ")}</span>
+        </button>)}
       </div>
       {browse && <div className="mt-3 rounded-3xl bg-[#16142a] p-4 text-white" data-testid="wiki-subtopics">
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[15px] font-extrabold">{TOPICS.find((t) => t.id === browse)?.label}</p>
+          <p className="text-[17px] font-black" style={serif}>{TOPICS.find((t) => t.id === browse)?.label}</p>
           <button type="button" onClick={() => openTopic(browse)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-extrabold text-[#111]"><Play size={13} fill="currentColor" />Swipe all of it</button>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">{(SUBTOPICS[browse as keyof typeof SUBTOPICS] ?? []).map((title) => <button key={title} type="button" onClick={() => openSub(title)} className="min-h-10 rounded-full bg-white/10 px-3.5 text-[14px] font-bold text-white hover:bg-white/20">{subLabel(title)}</button>)}</div>

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { cleanProfile, dwellSignal, isMature, laneOdds, laneUrl, learn, markSeen, mergeProfiles, newProfile, pickLane, pickSeed, rng, toCards, toggleSave, trendTitles, weave, type WikiCard } from "../shared/wikiFeed";
 
 const page = (title: string, o: any = {}) => ({ title, ns: 0, index: 1, extract: "x".repeat(200), description: "d", fullurl: `https://en.wikipedia.org/wiki/${title}`, ...o });
@@ -135,4 +136,25 @@ test("like a short-video feed: watch time against length, a new visit opens on y
   let newWins = 0;
   for (let i = 0; i < 200; i++) if (pickSeed(q, () => i / 200, 7 * 86_400_000) === "New") newWins++;
   assert.ok(newWins > 140, String(newWins));
+});
+
+test("the opening line is tidy, pictures are sharp, and the front page is today's paper (Nov 29, 2026)", async () => {
+  const { cleanText, sharpImage, frontPage } = await import("../shared/wikiFeed");
+  assert.equal(cleanText("Katherine Chopin (, also ; née O'Flaherty; February 8, 1850 – August 22, 1904) was"), "Katherine Chopin (née O'Flaherty; February 8, 1850 – August 22, 1904) was");
+  assert.equal(cleanText("Paris (French pronunciation: ) is the capital"), "Paris is the capital");
+  assert.equal(cleanText("Rome (Italian and Latin: Roma, Italian pronunciation: ) is"), "Rome (Italian and Latin: Roma) is");
+  assert.equal(cleanText("The cat (Felis catus), also called"), "The cat (Felis catus), also called");
+  const thumb = { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/320px-X.jpg", width: 320, height: 180 };
+  assert.equal(sharpImage(thumb, { source: "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg", width: 4000, height: 2250 })?.src, "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/1200px-X.jpg");
+  assert.equal(sharpImage(thumb, { source: "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg", width: 500, height: 300 })?.src, "https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg", "a small original isn't blown up");
+  const f = frontPage({ tfa: { titles: { normalized: "Hurricane Ida" }, extract: "A storm (, also ; x) that hit Louisiana.", thumbnail: thumb },
+    mostread: { articles: [{ titles: { normalized: "Main Page" }, extract: "x" }, { titles: { normalized: "Thanksgiving" }, extract: "A holiday.", views: 5 }, { titles: { normalized: "Pornography" }, extract: "Porn." }] },
+    onthisday: [{ year: 1947, text: "Something happened.", pages: [{ titles: { normalized: "United Nations" } }] }] });
+  assert.equal(f.featured?.title, "Hurricane Ida");
+  assert.equal(f.featured?.extract, "A storm (x) that hit Louisiana.");
+  assert.deepEqual(f.mostRead.map((m) => m.title), ["Thanksgiving"], "no Main Page, nothing mature");
+  assert.deepEqual(f.onThisDay.map((e) => [e.year, e.title]), [[1947, "United Nations"]]);
+  const ui = readFileSync(new URL("../client/src/components/family-hub/WikiFeed.tsx", import.meta.url), "utf8");
+  for (const id of ["wiki-featured", "wiki-most-read", "wiki-on-this-day", "wiki-browse"]) assert.ok(ui.includes(`data-testid="${id}"`), id);
+  assert.match(ui, /const bigPic = !!c\.image && \(c\.imageW \?\? 0\) >= 520 && !tall;/, "small pictures sit in a frame instead of being blown up");
 });

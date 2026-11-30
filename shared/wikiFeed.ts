@@ -346,7 +346,7 @@ export function toCards(json: any, lane: Lane, from: string | undefined, p: Pick
   const order = (x: any) => num(x?.index, 0);
   return pages.slice().sort((a, b) => order(a) - order(b)).flatMap((pg): WikiCard[] => {
     const title = titleOf(pg?.title);
-    const extract = str(pg?.extract, 900).replace(/\s*\n+\s*/g, "\n");
+    const extract = cleanText(str(pg?.extract, 900).replace(/\s*\n+\s*/g, "\n"));
     if (!title || pg?.missing || pg?.ns !== 0 || pg?.pageprops?.disambiguation !== undefined) return [];
     if (/^(List|Lists|Index|Outline|Timeline) of /i.test(title) || /\(disambiguation\)$/i.test(title)) return [];
     if (extract.length < 140 || skip.has(title)) return [];
@@ -447,4 +447,62 @@ export function paginate(blocks: Block[], firstBudget: number, budget: number, m
 export function budgetFor(width: number, height: number) {
   const perLine = Math.max(20, width / 8.6), lines = Math.max(3, height / 27.5);
   return Math.floor(perLine * lines * 0.8);
+}
+
+// ── The front page (Nov 29, 2026) ───────────────────────────────────────────────────────────────────
+
+/** A picture at a size that looks sharp on a big screen: a larger copy of a thumbnail when the original is that
+ *  big, or the original itself when it's smaller (a blown-up small picture looks blurry). */
+export function sharpImage(thumb: unknown, original: unknown, want = 1200): { src: string; w: number; h: number } | null {
+  const t = thumb as { source?: string; width?: number; height?: number } | undefined;
+  const o = original as { source?: string; width?: number; height?: number } | undefined;
+  const ok = (s: unknown): s is string => typeof s === "string" && s.startsWith("https://upload.wikimedia.org/") && !boringImage(s);
+  const ow = num(o?.width), oh = num(o?.height);
+  if (ok(t?.source) && /\/thumb\/.+\/\d+px-[^/]+$/.test(t!.source!) && ow >= want) {
+    return { src: t!.source!.replace(/\/\d+px-([^/]+)$/, `/${want}px-$1`), w: want, h: oh && ow ? Math.round((oh / ow) * want) : num(t?.height) };
+  }
+  if (ok(o?.source) && !/\.(tiff?|pdf|djvu)$/i.test(o!.source!)) return { src: o!.source!, w: ow, h: oh };
+  if (ok(t?.source)) return { src: t!.source!, w: num(t?.width), h: num(t?.height) };
+  return null;
+}
+
+export type FrontStory = { title: string; description: string; extract: string; image?: string; imageW?: number; imageH?: number; views?: number };
+export type FrontPage = { featured: FrontStory | null; mostRead: FrontStory[]; onThisDay: { year: number; text: string; title: string; image?: string }[]; picture: { src: string; caption: string } | null };
+/** Wikipedia's featured feed for a day, as the front page: today's featured article, most read, on this day and the
+ *  picture of the day. Mature topics are left out unless the filter is off (never for students). */
+export function frontPage(json: any, matureOff = false): FrontPage {
+  const story = (a: any): FrontStory | null => {
+    const title = titleOf(a?.titles?.normalized ?? a?.normalizedtitle ?? String(a?.title ?? "").replace(/_/g, " "));
+    if (!title || /^(Main Page|Special:|Wikipedia:|File:|Portal:)/.test(title) || /^(List|Lists) of /.test(title)) return null;
+    const s: FrontStory = { title, description: str(a?.description, 200), extract: cleanText(str(a?.extract, 700)) };
+    const img = sharpImage(a?.thumbnail, a?.originalimage, 1000);
+    if (img) { s.image = img.src; s.imageW = img.w || undefined; s.imageH = img.h || undefined; }
+    if (typeof a?.views === "number") s.views = a.views;
+    if (!matureOff && isMature({ title, description: s.description, extract: s.extract })) return null;
+    return s;
+  };
+  const featured = json?.tfa ? story(json.tfa) : null;
+  const mostRead = (Array.isArray(json?.mostread?.articles) ? json.mostread.articles : []).map(story).filter((s: FrontStory | null): s is FrontStory => !!s && !!s.extract).slice(0, 12);
+  const onThisDay = (Array.isArray(json?.onthisday) ? json.onthisday : []).flatMap((e: any) => {
+    const page = Array.isArray(e?.pages) ? e.pages.find((p: any) => p?.titles?.normalized || p?.normalizedtitle) : null;
+    const text = str(e?.text, 300), title = titleOf(page?.titles?.normalized ?? page?.normalizedtitle);
+    if (!text || !title || typeof e?.year !== "number") return [];
+    if (!matureOff && isMature({ title, description: "", extract: text })) return [];
+    const img = sharpImage(page?.thumbnail, page?.originalimage, 600);
+    return [{ year: e.year, text, title, ...(img ? { image: img.src } : {}) }];
+  }).slice(0, 6);
+  const pic = json?.image;
+  const pimg = sharpImage(pic?.thumbnail, pic?.image, 1200);
+  const caption = str(String(pic?.description?.text ?? "").replace(/<[^>]+>/g, ""), 300);
+  return { featured, mostRead, onThisDay, picture: pimg ? { src: pimg.src, caption } : null };
+}
+
+/** Wikipedia's opening line with what's left of a removed pronunciation: "(, also ; née X;" is "(née X;". */
+export function cleanText(s: string): string {
+  let t = s, prev = "";
+  while (prev !== t) {
+    prev = t;
+    t = t.replace(/(?:[A-Z][a-z]+ )?pronunciation:?\s*(?=[;,)])[;,]?\s*/g, "").replace(/\(\s*(?:(?:also|or|listen|lit\.)\s*)?[,;:/]\s*/gi, "(").replace(/\(\s*(?:also|or)?\s*\)/gi, "").replace(/\[\s*\]/g, "").replace(/\s*[,;]\s*\)/g, ")");
+  }
+  return t.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\s+([,;.:])/g, "$1").replace(/ {2,}/g, " ").trim();
 }

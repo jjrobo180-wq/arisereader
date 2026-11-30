@@ -2,7 +2,7 @@
 // lists and real photos are kept; links to other articles become data-wiki links that open them as new cards, and
 // every other link is just text. The HTML built here holds only text and <a data-wiki>, <b>, <i>, <sub>, <sup>, so
 // it is safe to show.
-import { articleUrl, boringImage, skipSection, type Block } from "@shared/wikiFeed";
+import { articleUrl, boringImage, cleanText, skipSection, type Block } from "@shared/wikiFeed";
 
 const JUNK = [
   "style", "script", "link", "meta", "noscript", "table", "figure.mw-halign-left table", ".infobox", ".sidebar", ".navbox", ".vertical-navbox", ".ambox", ".ombox", ".tmbox",
@@ -109,6 +109,9 @@ export function articleBlocks(html: string, pieceMax = 520, skipImage?: string):
     }
   };
   walk(root);
+  // The opening's removed pronunciation leaves "(, also ; née …": tidied up (Nov 29, 2026).
+  let tidy = 0;
+  for (const b of blocks) if (b.kind === "p" && tidy++ < 3) b.html = cleanText(b.html);
   // Drop headings left with nothing under them.
   return blocks.filter((b, i) => b.kind !== "h" || (blocks[i + 1] && blocks[i + 1].kind !== "h"));
 }
