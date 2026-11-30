@@ -13,6 +13,8 @@ import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitDef, KitRecord } from "@shared/pluginKit";
 import { KIND_INFO, bundlePrice, creditsLabel, dollars, type CreatorDef, type CreditPack } from "@shared/creatorStore";
 import CreatorStudio from "./CreatorStudio";
+import PluginShots from "./PluginShots";
+import type { Plugin } from "@shared/pluginStore";
 
 export type CView = {
   id: string; handle: string; def: CreatorDef; price: number; status: string; buyers: number; rating: number; ratings: number;
@@ -210,6 +212,8 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
       <div><dt className="text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">Kind</dt><dd className="mt-0.5 text-[13px] font-semibold text-[var(--s-sub)]">{KIND_INFO[d.kind].label}</dd></div>
       <div><dt className="text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">People</dt><dd className="mt-0.5 text-[13px] font-semibold text-[var(--s-sub)]">{p.buyers.toLocaleString("en-US")}</dd></div>
     </dl>
+    {/* App Store-style screenshots, like every plugin in the gallery (shared/pluginShots.ts). */}
+    <PluginShots plugin={{ id: p.id, hub: "life", name: d.name, tagline: d.tagline, description: d.description, features: d.features, category: d.category, icon: d.icon, color: d.color, target: { kind: "section", section: "home" } } as unknown as Plugin} icon={(() => { const I = kitIcon(d.icon); return <I strokeWidth={2.2} />; })()} />
     <section className={`space-y-3 p-5 ${card}`}>
       <p className="text-[15px] leading-relaxed text-[var(--s-text)]">{d.description}</p>
       <ul className="space-y-1.5">{d.features.map((f) => <li key={f} className="flex gap-2 text-[14.5px] text-[var(--s-sub)]"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--s-accent-text)]" />{f}</li>)}</ul>

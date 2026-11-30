@@ -52,3 +52,15 @@ test("the home page explains selling plugins to visitors, with the store's real 
   assert.ok(!/mk-[^"]*star|★/.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="studio"'))));
   assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="studio"'), "right after the Plugin Gallery section");
 });
+
+test("the home page shows real screens of Arise Screen and Made by people, and every picture is there", async () => {
+  const { existsSync, readFileSync: rf } = await import("node:fs");
+  const html = rf("client/public/educator.html", "utf8");
+  const sec = html.slice(html.indexOf('id="screenshots"'), html.indexOf('<section class="studio"'));
+  assert.match(sec, /Arise Screen/);
+  assert.match(sec, /Made by people/);
+  const shots = [...sec.matchAll(/src="\/home-shots\/([a-z-]+\.webp)"/g)].map((m) => m[1]);
+  assert.equal(shots.length, 6);
+  for (const f of shots) assert.ok(existsSync(`client/public/home-shots/${f}`), f);
+  assert.ok([...sec.matchAll(/<img [^>]*alt="[^"]{20,}"/g)].length === 6, "every screenshot is described");
+});
