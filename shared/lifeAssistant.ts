@@ -7,7 +7,7 @@
 // never sees or invents real ids. Which areas are shared is the person's choice (AssistantPrefs.share).
 import { kitDef, type KitDef, type KitRecord } from "./pluginKit";
 import { APP_ACTIONS_HELP, cleanAppAct, type AppAct } from "./appActions";
-import { MAKE_FILE_HELP, cleanMakeFile, type MakeFile } from "./officeActions";
+import { MAKE_FILE_HELP, cleanMakeFile, cleanOpenFile, type MakeFile, type OpenFile } from "./officeActions";
 import { cleanFamily, occursOn, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
 import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
@@ -477,8 +477,8 @@ export type Action =
   | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string }
   // A premium app's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
   | AppAct
-  // A new Doc, Sheet or Slides file (shared/officeActions.ts), saved by the screen.
-  | MakeFile;
+  // A new Doc, Sheet or Slides file (shared/officeActions.ts), saved by the screen, and opening one.
+  | MakeFile | OpenFile;
 export type AppAction = Extract<Action, { type: "add_plugin" | "remove_plugin" | "set_theme" | "set_night" | "open_app" }>;
 export const isAppAction = (a: Action): a is AppAction => ["add_plugin", "remove_plugin", "set_theme", "set_night", "open_app"].includes(a.type);
 
@@ -527,6 +527,7 @@ export function cleanActions(raw: unknown): Action[] {
       case "set_night": out.push({ type: "set_night", on: x.on !== false }); break;
       case "app": { const a = cleanAppAct(x); if (a) out.push(a); break; }
       case "make_file": { const f = cleanMakeFile(x); if (f) out.push(f); break; }
+      case "open_file": { const f = cleanOpenFile(x); if (f) out.push(f); break; }
     }
   }
   return out;
@@ -758,7 +759,7 @@ export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, ref
   const done: Done[] = [];
   for (const a of actions) {
     // The app itself and premium apps' own data are changed by the screen (LifeAssistant, lib/aiAppActions.ts).
-    if (isAppAction(a) || a.type === "app" || a.type === "make_file") continue;
+    if (isAppAction(a) || a.type === "app" || a.type === "make_file" || a.type === "open_file") continue;
     const d = apply(a, w, prefs, refs, now, id);
     if (!d) continue;
     done.push(d); w = d.world; prefs = d.prefs;
@@ -1112,12 +1113,13 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "remove_plugin": return /\b(remove|uninstall|delete|turn off|get rid)\b/i.test(q) || yes;
     case "set_theme": return /\b(theme|look|color|colour|style|design)\b/i.test(q) || yes;
     case "set_night": return /\b(night|dark|light|day)\b/i.test(q);
-    case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q);
+    case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q) || yes;
     case "data_add": case "data_set": return wantsChange(q) || !isQuestion(q) || yes;
     case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));
     // A premium app (Potty Training…): anything they tell or ask it to do there ("she just ate", "start the timer").
     case "app": return wantsChange(q) || !isQuestion(q) || yes || /\b(start|stop|log|track|set|add|timer|remind)\b/i.test(q);
     case "make_file": return /\b(make|create|write|draft|start|build|put together|new|turn|type up|set up)\b/i.test(q) || yes;
+    case "open_file": return /\b(open|show|see|pull up|where|take me|go to|view)\b/i.test(q) || yes;
     default: return false;
   }
 }

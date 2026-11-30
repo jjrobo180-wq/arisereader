@@ -3,19 +3,22 @@
 // The hubs open it at #/office?kind=sheet|doc|slides (App Store entries in shared/pluginStore.ts).
 import { hubNightClass } from "@/lib/hubNight";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Sparkles } from "lucide-react";
+import AiFiles from "@/components/office/AiFiles";
 import { useAuth } from "@/context/AuthContext";
 import OfficeApp from "@/components/office/OfficeApp";
 import { OFFICE_KINDS } from "@/components/office/officeKinds";
 import type { DocKind } from "@/lib/cloudDocs";
 
-const readKind = (): DocKind => { const k = new URLSearchParams(window.location.hash.split("?")[1] || "").get("kind"); return k === "doc" || k === "slides" || k === "design" ? k : "sheet"; };
+// "ai" is AI Files: every file Arise Intelligence made.
+type Pane = DocKind | "ai";
+const readKind = (): Pane => { const k = new URLSearchParams(window.location.hash.split("?")[1] || "").get("kind"); return k === "doc" || k === "slides" || k === "design" || k === "ai" ? k : "sheet"; };
 
 export default function AriseOffice() {
   const { user } = useAuth();
-  const [kind, setKindState] = useState<DocKind>(readKind);
+  const [kind, setKindState] = useState<Pane>(readKind);
   useEffect(() => { const on = () => setKindState(readKind()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
-  const setKind = (k: DocKind) => { setKindState(k); const base = window.location.hash.split("?")[0] || "#/office"; window.history.replaceState(null, "", `${base}?kind=${k}`); };
+  const setKind = (k: Pane) => { setKindState(k); const base = window.location.hash.split("?")[0] || "#/office"; window.history.replaceState(null, "", `${base}?kind=${k}`); };
   const hub = user?.role === "parent" ? "#/lifehub" : "#/workhub";
   const mainRef = useRef<HTMLElement>(null);
   // The iPhone app paints the clock strip with the page body's color (todo-app.css). The hub's body can be dark,
@@ -37,14 +40,16 @@ export default function AriseOffice() {
           <p className="text-[11px] font-bold uppercase tracking-[.16em] text-slate-500">Arise</p>
           <h1 className="text-xl font-extrabold leading-tight tracking-tight">WorkHub Essentials</h1>
         </div>
-        <nav className="grid w-full grid-cols-4 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex sm:w-auto sm:rounded-full" aria-label="WorkHub Essentials apps">
+        <nav className="grid w-full grid-cols-5 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex sm:w-auto sm:rounded-full" aria-label="WorkHub Essentials apps">
           {(Object.keys(OFFICE_KINDS) as DocKind[]).map((k) => <button key={k} type="button" onClick={() => setKind(k)} aria-current={kind === k ? "page" : undefined} data-testid={`office-kind-${k}`}
             className={`inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-3 text-[11px] font-bold sm:min-h-9 sm:flex-row sm:gap-1.5 sm:rounded-full sm:text-sm ${kind === k ? "text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`} style={kind === k ? { background: OFFICE_KINDS[k].color } : undefined}>
             {OFFICE_KINDS[k].icon}<span>{OFFICE_KINDS[k].title}</span>
           </button>)}
+          <button type="button" onClick={() => setKind("ai")} aria-current={kind === "ai" ? "page" : undefined} data-testid="office-kind-ai"
+            className={`inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-3 text-[11px] font-bold sm:min-h-9 sm:flex-row sm:gap-1.5 sm:rounded-full sm:text-sm ${kind === "ai" ? "bg-violet-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`}><Sparkles className="h-4 w-4" /><span>AI Files</span></button>
         </nav>
       </header>
-      <section className="sm:rounded-2xl sm:bg-white sm:p-5 sm:shadow-sm sm:ring-1 sm:ring-slate-200"><OfficeApp key={kind} config={OFFICE_KINDS[kind]} /></section>
+      <section className="sm:rounded-2xl sm:bg-white sm:p-5 sm:shadow-sm sm:ring-1 sm:ring-slate-200">{kind === "ai" ? <AiFiles onOpen={(k, id) => { try { sessionStorage.setItem(`arise-office-open:${k}`, id); } catch { /* opens its list */ } setKind(k); }} /> : <OfficeApp key={kind} config={OFFICE_KINDS[kind]} />}</section>
     </div>
   </main>;
 }

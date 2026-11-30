@@ -12,8 +12,8 @@ import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
-import { fileContent, fileLabel } from "@shared/officeActions";
-import { AREAS, LOCAL_SYSTEM, agreedAppAction, applyAll, findPlugin, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { fileContent, fileLabel, findFile } from "@shared/officeActions";
+import { AREAS, LOCAL_SYSTEM, agreedAppAction, applyAll, saidYes, findPlugin, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import { factCards, type FactCard, type Ref } from "@shared/lifeAssistant";
 
@@ -112,6 +112,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const box = useRef<HTMLTextAreaElement>(null);
   const fit = useFitData(hub === "work" ? null : token);
   const prefs: AssistantPrefs = data.family.assistant ?? emptyAssistant();
+  const lastFile = useRef<{ id: string; kind: string; name: string } | null>(null);
   const latest = useRef({ data, fit: fit.data, prefs, app });
   const acctCache = useRef<{ at: number; data: AcctData | null } | null>(null);
   latest.current = { data, fit: fit.data, prefs, app };
@@ -331,11 +332,27 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         for (const a of actions) {
           if (a.type !== "make_file") continue;
           try {
-            const d = await docsApi(token).create(a.kind, a.name, fileContent(a));
+            const d = await docsApi(token).create(a.kind, a.name, fileContent(a), "ai");
+            lastFile.current = { id: d.id, kind: d.kind, name: d.name };
             const label = fileLabel(a);
             changes.push({ label, done: { label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { void docsApi(token).trash(d.id).catch(() => {}); return { world: w, prefs: p }; } } });
           } catch (e: any) { failed.push(`${a.name} couldn't be made (${e?.message || "try again"}).`); }
         }
+      }
+      // Opening one of their files (Nov 30, 2026: "Opening the Missing Assignments Tracker for you now" opened
+      // nothing): found by name among their Docs, Sheets and Slides, or the one just made, then opened in its app.
+      // Also when the reply says it's opening a file but sent no open_file.
+      // "Where is it?" / "where is the worksheet" / "open it" (Nov 30, 2026: answered "I didn't change anything"):
+      // opens the file they mean, or the newest one the AI made.
+      const asksForFile = /\b(where|open|show me|pull up|find|take me)\b/i.test(content) && /\b(it|that|sheet|worksheet|tracker|spreadsheet|doc|document|slides|deck|file|list)\b/i.test(content) && !/\b(make|create|build|write|draft|new)\b/i.test(content);
+      const wantsOpen = actions.find((a): a is Extract<typeof a, { type: "open_file" }> => a.type === "open_file")
+        ?? (asksForFile ? { type: "open_file" as const, name: [...content.matchAll(/["“]([^"”]{2,80})["”]/g)][0]?.[1] || "" } : undefined)
+        ?? (/\b(open(ing)?|pulling up|here'?s)\b/i.test(String(body?.reply || "")) && /\b(sheet|worksheet|tracker|spreadsheet|doc|document|slides|deck|file)\b/i.test(String(body?.reply || "")) && (saidYes(content) || /\b(open|show|where)\b/i.test(content))
+          ? { type: "open_file" as const, name: [...String(body?.reply || "").matchAll(/["“]([^"”]{2,80})["”]/g)][0]?.[1] || /\bopen(?:ing)?\s+(?:up\s+)?(?:the|your)\s+(.{3,80}?)(?:\s+(?:worksheet|sheet|spreadsheet|doc|document|file|deck))?(?:\s+for you|\s+now|[.!?]|$)/i.exec(String(body?.reply || ""))?.[1] || lastFile.current?.name || "" } : undefined);
+      if (wantsOpen) {
+        const r = await openFile(wantsOpen.name, wantsOpen.kind);
+        if (r) changes.push({ label: r, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => ({ world: w, prefs: p }) } });
+        else failed.push(wantsOpen.name ? `There's no file called "${wantsOpen.name}" in your Docs, Sheets or Slides yet. Say "make it as a sheet" and I'll make it.` : `I haven't made any files for you yet. Every file I make is in the AI Files plugin (and in Docs, Sheets or Slides).`);
       }
       // No internal ids ("(food1)", "[t3]") in what they read.
       let reply = String(body?.reply || (changes.length ? "Done." : "")).replace(/\s*[[(](?:[a-z]{1,5}|\$)\d{1,4}[\])]/g, "");
@@ -469,6 +486,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     }
     return null;
   };
+  /** Opens a Doc, Sheet or Slides file by name: the Office page opens with that file (OfficeApp reads it on opening). */
+  async function openFile(name: string, kind?: "doc" | "sheet" | "slides"): Promise<string | null> {
+    let hit: { id: string; kind: string; name: string } | null = null;
+    try { const want = name || lastFile.current?.name || ""; if (want) hit = findFile(await docsApi(token).list(), want, kind); } catch { /* offline: the one just made */ }
+    if (!hit && lastFile.current && (!name || findFile([{ ...lastFile.current, updatedAt: "" }], name))) hit = lastFile.current;
+    // No name and nothing made in this chat: the newest file the AI made (it's in AI Files).
+    if (!hit && !name) { try { hit = (await docsApi(token).list()).filter((d) => !d.trashedAt && d.kind !== "design").sort((a, b) => Number(!!b.ai) - Number(!!a.ai) || b.createdAt.localeCompare(a.createdAt))[0] ?? null; } catch { /* offline */ } }
+    if (!hit || !["doc", "sheet", "slides"].includes(hit.kind)) return null;
+    try { sessionStorage.setItem(`arise-office-open:${hit.kind}`, hit.id); } catch { /* opens on its list */ }
+    window.dispatchEvent(new CustomEvent("arise-office-open", { detail: { kind: hit.kind, id: hit.id } }));
+    window.setTimeout(() => { window.location.hash = `#/office?kind=${hit!.kind}`; setOpen(false); }, 600);
+    return `Opened ${hit.name}`;
+  }
   const undo = (ti: number, ci: number) => {
     const c = turns[ti]?.changes?.[ci];
     if (!c || c.undone) return;

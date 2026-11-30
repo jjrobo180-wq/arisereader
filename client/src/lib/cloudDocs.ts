@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { merge3 } from "@shared/mergeJson";
 
 export type DocKind = "sheet" | "doc" | "slides" | "design";
-export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean };
+export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean; ai?: boolean };
 export type SaveState = "saved" | "saving" | "unsaved" | "offline" | "conflict" | "error";
 
 async function call<T>(token: string | null, path: string, init: RequestInit = {}): Promise<T> {
@@ -22,7 +22,7 @@ async function call<T>(token: string | null, path: string, init: RequestInit = {
 
 export const docsApi = (token: string | null) => ({
   list: (kind?: DocKind, trash = false) => call<{ docs: DocEntry[] }>(token, `/api/docs?${kind ? `kind=${kind}&` : ""}${trash ? "trash=1" : ""}`).then((r) => r.docs),
-  create: (kind: DocKind, name: string, content: unknown) => call<{ doc: DocEntry }>(token, "/api/docs", { method: "POST", body: JSON.stringify({ kind, name, content }) }).then((r) => r.doc),
+  create: (kind: DocKind, name: string, content: unknown, madeBy?: "ai") => call<{ doc: DocEntry }>(token, "/api/docs", { method: "POST", body: JSON.stringify({ kind, name, content, ...(madeBy ? { madeBy } : {}) }) }).then((r) => r.doc),
   open: <C>(id: string) => call<DocEntry & { content: C }>(token, `/api/docs/${id}`),
   save: (id: string, body: { name?: string; content?: unknown; baseUpdatedAt?: string; force?: boolean; starred?: boolean }) => call<{ doc: DocEntry }>(token, `/api/docs/${id}`, { method: "PUT", body: JSON.stringify(body) }).then((r) => r.doc),
   trash: (id: string) => call<{ ok: true }>(token, `/api/docs/${id}`, { method: "DELETE" }),

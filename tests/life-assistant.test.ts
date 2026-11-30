@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { applyAll, cleanActions, picture, readAnswer, emptyAssistant, type World, type ATask } from "../shared/lifeAssistant";
 import { cleanFamily, emptyFamily } from "../shared/familyHub";
@@ -450,4 +451,46 @@ test("asked what workout is planned today, it knows today's built-for-you workou
   const q = "What workout is planned for today";
   assert.ok(wantsLocal(q));
   assert.match(localPicture(p.text, q), /Today's workout, built for them[^\n]*Legs day/, "the to-do list doesn't crowd it out");
+});
+
+test("asked to make a tracker and open it: it's a Sheet, it opens, and the hub's own settings are never written (Nov 30, 2026)", async () => {
+  const { cleanActions } = await import("../shared/lifeAssistant");
+  const { findFile, MAKE_FILE_HELP } = await import("../shared/officeActions");
+  const { workListKeys, applyWorkData } = await import("../shared/workAssistant");
+  const { emptyWorkspace } = await import("../shared/teacherHub");
+  assert.deepEqual(cleanActions([{ type: "open_file", name: " Missing  Assignments Tracker ", kind: "sheet" }]), [{ type: "open_file", name: "Missing Assignments Tracker", kind: "sheet" }]);
+  assert.match(MAKE_FILE_HELP, /A tracker, log or list they'll fill in \("a missing assignments tracker"\) is a Sheet/);
+  const files = [{ id: "a", kind: "sheet", name: "Budget", updatedAt: "2026-11-01" }, { id: "b", kind: "sheet", name: "Missing Assignments Tracker", updatedAt: "2026-11-30" }, { id: "c", kind: "doc", name: "Missing assignments letter", updatedAt: "2026-11-29" }];
+  assert.equal(findFile(files, "missing assignments tracker")?.id, "b");
+  assert.equal(findFile(files, "Missing Assignments", "doc")?.id, "c");
+  assert.equal(findFile(files, "Field trip"), null);
+  // "yes" to its offer to open something is allowed through.
+  const { onlyAsked } = await import("../shared/lifeAssistant");
+  assert.equal(onlyAsked([{ type: "open_file", name: "Missing Assignments Tracker" } as any], "yes", () => "", "Do you want me to open the Missing Assignments Tracker now?").keep.length, 1);
+  const ws: any = { ...emptyWorkspace(), sheetsInstalled: ["work-office-sheet"], menuOrder: ["a"] };
+  const keys = workListKeys(ws, false);
+  assert.ok(!keys.includes("sheetsInstalled") && !keys.includes("menuOrder"));
+  assert.equal(applyWorkData(ws, { type: "data_add", key: "work.sheetsInstalled", item: { title: "Missing Assignments Tracker" } }, {}, undefined, () => "x"), null);
+  const ui = readFileSync(new URL("../client/src/components/LifeAssistant.tsx", import.meta.url), "utf8");
+  assert.match(ui, /sessionStorage\.setItem\(`arise-office-open:\$\{hit\.kind\}`, hit\.id\)/);
+  assert.match(ui, /window\.location\.hash = `#\/office\?kind=\$\{hit!\.kind\}`/);
+});
+
+test("AI Files: every hub has the plugin, the Office page has the pane, and AI-made files are marked", () => {
+  const store = readFileSync("shared/pluginStore.ts", "utf8");
+  assert.match(store, /id: `\$\{hub\}-office-ai`[^\n]*name: "AI Files"[^\n]*href: "#\/office\?kind=ai"/);
+  const office = readFileSync("client/src/pages/AriseOffice.tsx", "utf8");
+  assert.match(office, /k === "ai"/);
+  assert.match(office, /<AiFiles /);
+  const pane = readFileSync("client/src/components/office/AiFiles.tsx", "utf8");
+  assert.match(pane, /d\.ai && !d\.trashedAt/);
+  assert.match(readFileSync("server/userDocs.ts", "utf8"), /madeBy === "ai"/);
+  assert.match(readFileSync("client/src/components/LifeAssistant.tsx", "utf8"), /create\(a\.kind, a\.name, fileContent\(a\), "ai"\)/);
+});
+
+test("\"where is it\" opens the file instead of a canned \"I didn't change anything\"", () => {
+  const src = readFileSync("client/src/components/LifeAssistant.tsx", "utf8");
+  assert.match(src, /const asksForFile = /);
+  assert.match(src, /asksForFile \? \{ type: "open_file"/);
+  assert.match(src, /if \(!hit && !name\)/);
 });

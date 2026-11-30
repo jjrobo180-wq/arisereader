@@ -30,7 +30,8 @@ const VERSION_EVERY_MS = 10 * 60_000;
 const VERSIONS_KEPT = 25;
 const TRASH_DAYS = 30;
 
-export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean };
+export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean;
+  /** Made by Arise Intelligence (the AI Files plugin lists these). */ ai?: boolean };
 
 /** What a storage bucket needs to do here. The real one is Supabase Storage; tests pass a map. */
 export type DocStore = {
@@ -153,7 +154,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
         const list = await readIndex(u);
         if (list.length >= MAX_FILES) throw Object.assign(new Error("full"), { status: 409 });
         const at = new Date(now()).toISOString();
-        const e: DocEntry = { id: randomUUID().replace(/-/g, "").slice(0, 20), kind, name: cleanName(req.body?.name, kind), createdAt: at, updatedAt: at, size: Buffer.byteLength(body) };
+        const e: DocEntry = { id: randomUUID().replace(/-/g, "").slice(0, 20), kind, name: cleanName(req.body?.name, kind), createdAt: at, updatedAt: at, size: Buffer.byteLength(body), ...(req.body?.madeBy === "ai" ? { ai: true } : {}) };
         await store.write(docPath(u, e.id), JSON.stringify({ ...e, content }));
         await writeIndex(u, [e, ...list]);
         return e;

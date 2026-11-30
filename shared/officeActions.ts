@@ -6,6 +6,21 @@ import { blankSheet, key, type Workbook } from "./office/workbook";
 import { makeSlide, themeOf, type Deck } from "./office/slidesModel";
 
 export type FileKind = "doc" | "sheet" | "slides";
+/** Opens one of their Docs, Sheets or Slides files by name (the screen finds it and opens it). */
+export type OpenFile = { type: "open_file"; name: string; kind?: FileKind };
+export function cleanOpenFile(x: any): OpenFile | null {
+  const name = s(x?.name, 120).replace(/\s+/g, " ").trim();
+  const kind = x?.kind === "sheet" || x?.kind === "slides" || x?.kind === "doc" ? x.kind : undefined;
+  return name ? { type: "open_file", name, ...(kind ? { kind } : {}) } : null;
+}
+/** The file they mean: the same name, then one that starts with or contains it (newest first). */
+export function findFile<T extends { name: string; kind: string; updatedAt?: string }>(files: T[], name: string, kind?: string): T | null {
+  const n = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const want = n(name);
+  const pool = [...files].filter((f) => !kind || f.kind === kind).sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+  return pool.find((f) => n(f.name) === want) ?? pool.find((f) => n(f.name).startsWith(want) || want.startsWith(n(f.name))) ?? pool.find((f) => n(f.name).includes(want) || (want.length > 6 && want.includes(n(f.name)))) ?? null;
+}
+
 export type MakeFile = { type: "make_file"; kind: FileKind; name: string; text?: string; rows?: string[][]; slides?: { title: string; bullets?: string[] }[] };
 
 const s = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\r/g, "").slice(0, max) : "");
@@ -55,9 +70,12 @@ export function fileContent(f: MakeFile): DocContent | Workbook | Deck {
   return { v: 1, theme: t.id, slides };
 }
 
-export const fileLabel = (f: MakeFile) => `Made ${f.kind === "doc" ? "a Doc" : f.kind === "sheet" ? "a Sheet" : "a Slides deck"}: ${f.name}`;
+export const fileLabel = (f: MakeFile) => `Made ${f.kind === "doc" ? "a Doc" : f.kind === "sheet" ? "a Sheet" : "a Slides deck"}: ${f.name} (it's in AI Files)`;
 
 export const MAKE_FILE_HELP = `Docs, Sheets and Slides (the Office plugins): make a new file when they ask you to write, draft or make a document, spreadsheet, table or presentation:
 {"type":"make_file","kind":"doc","name":"Field trip letter","text":"# Heading\\nA paragraph.\\n- a bullet"}
 {"type":"make_file","kind":"sheet","name":"Budget","rows":[["Item","Cost"],["Rent","1200"]]}  (first row is the header; formulas like "=SUM(B2:B9)" work)
-{"type":"make_file","kind":"slides","name":"Science fair","slides":[{"title":"Volcanoes"},{"title":"How they form","bullets":["Magma rises","Pressure builds"]}]}`;
+{"type":"make_file","kind":"slides","name":"Science fair","slides":[{"title":"Volcanoes"},{"title":"How they form","bullets":["Magma rises","Pressure builds"]}]}
+A tracker, log or list they'll fill in ("a missing assignments tracker") is a Sheet: make_file with the header row and any rows you know. Never put it in another list.
+Open one of their files (one you just made, or one they name): {"type":"open_file","name":"Missing Assignments Tracker","kind":"sheet"}. When you say you're opening a file, send open_file in the same reply.
+Every file you make is also listed in the AI Files plugin (all you made, newest first): tell them it's there when they ask where to find it.`;

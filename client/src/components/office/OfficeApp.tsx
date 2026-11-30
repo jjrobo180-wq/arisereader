@@ -46,6 +46,12 @@ const sizeText = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.rou
 export default function OfficeApp({ config, legacy, say }: { config: OfficeKind; legacy?: LegacyFiles; say?: (m: string) => void }) {
   const [openId, setOpenId] = useState<string | null>(() => { try { return sessionStorage.getItem(`arise-office-open:${config.kind}`); } catch { return null; } });
   const open = (id: string | null) => { setOpenId(id); try { if (id) sessionStorage.setItem(`arise-office-open:${config.kind}`, id); else sessionStorage.removeItem(`arise-office-open:${config.kind}`); } catch { /* fine */ } if (id) window.scrollTo({ top: 0 }); };
+  // Arise Intelligence opening a file while this app is already on screen (it sets the file and sends this).
+  useEffect(() => {
+    const go = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.kind === config.kind && typeof d.id === "string") open(d.id); };
+    window.addEventListener("arise-office-open", go);
+    return () => window.removeEventListener("arise-office-open", go);
+  }, [config.kind]); // eslint-disable-line react-hooks/exhaustive-deps
   const Editor = config.Editor;
   if (openId) return <FullScreen><Suspense fallback={<div className="flex h-full items-center justify-center text-sm font-semibold text-slate-500">Opening {config.title}…</div>}><Editor key={openId} id={openId} onBack={() => open(null)} onOpen={(id) => open(id)} /></Suspense></FullScreen>;
   // Arise Design has its own home, made for pictures rather than a file list.
