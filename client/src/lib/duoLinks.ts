@@ -8,7 +8,7 @@ export const isTodoApp = () => isNativeApp() && nativeFlavor() === "todo";
 
 export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
 /** What an Arise Intelligence link asks for: text to type in (and send now), the file picker, talk mode, the answer read aloud. */
-export type AiAsk = { text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
+export type AiAsk = { text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean; /** Its own first words (a check-in's question). */ opener?: string };
 
 /** What an arisetodo:// widget link asks for, or null for anything else. */
 export function readDuoLink(url: string): DuoLink | null {

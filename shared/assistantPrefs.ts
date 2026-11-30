@@ -24,7 +24,12 @@ export type AssistantPrefs = {
   share: Partial<Record<Area, boolean>>;
   /** Answer on the iPhone itself when it can (Apple's on-device model). Missing means yes. */
   local?: boolean;
+  /** How their days went, as they told it (Arise Intelligence asks, like a friend would). Newest last. */
+  days?: { date: string; text: string; mood?: number }[];
+  /** A few friendly check-in notifications a day (iPhone app). Missing means yes. */
+  checkins?: boolean;
 };
+export const DAYS_MAX = 90;
 export const MEMORY_MAX = 60;
 export const emptyAssistant = (): AssistantPrefs => ({ memory: [], share: {} });
 export function cleanAssistant(raw: any): AssistantPrefs | undefined {
@@ -35,7 +40,11 @@ export function cleanAssistant(raw: any): AssistantPrefs | undefined {
     .map((m: any) => ({ id: String(m.id || "").slice(0, 60) || `m${Math.random().toString(36).slice(2, 9)}`, text: m.text.trim().slice(0, 300), at: typeof m.at === "string" ? m.at.slice(0, 30) : "" }));
   const share: Partial<Record<Area, boolean>> = {};
   for (const a of AREAS) if (raw.share && typeof raw.share[a.id] === "boolean") share[a.id] = raw.share[a.id];
-  return { memory, share, ...(typeof raw.local === "boolean" ? { local: raw.local } : {}) };
+  const days = (Array.isArray(raw.days) ? raw.days : [])
+    .filter((d: any) => d && typeof d.text === "string" && d.text.trim() && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date)))
+    .slice(-DAYS_MAX)
+    .map((d: any) => ({ date: String(d.date), text: d.text.trim().slice(0, 400), ...(Number.isInteger(d.mood) && d.mood >= 1 && d.mood <= 5 ? { mood: d.mood } : {}) }));
+  return { memory, share, ...(typeof raw.local === "boolean" ? { local: raw.local } : {}), ...(days.length ? { days } : {}), ...(typeof raw.checkins === "boolean" ? { checkins: raw.checkins } : {}) };
 }
 /** Students' records are off unless turned on; everything else is on unless turned off. */
 export const shares = (p: AssistantPrefs | undefined, a: Area) => (a === "students" ? p?.share?.students === true : p?.share?.[a] !== false);

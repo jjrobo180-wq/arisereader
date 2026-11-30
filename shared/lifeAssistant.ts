@@ -14,7 +14,7 @@ import { checkinFor, dueOn, isDone, type AcctTask, type Checkin as AcctCheckin }
 import { CATALOG_BY_ID, PROGRAMS, nextProgramDay } from "./fit";
 import { digestForAi } from "./fitInsights";
 
-import { shares, MEMORY_MAX, type Area, type AssistantPrefs } from "./assistantPrefs";
+import { shares, DAYS_MAX, MEMORY_MAX, type Area, type AssistantPrefs } from "./assistantPrefs";
 export * from "./assistantPrefs";
 
 // ---- The person's things, as the app holds them ----
@@ -72,7 +72,9 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   if (people.length) lines.push(`Household: ${people.join(", ")}`);
 
   const mem = prefs?.memory ?? [];
-  if (mem.length) { lines.push("", "Remembered (things they told you):"); mem.slice(-40).forEach((m, i) => lines.push(`- [${ref("m", { kind: "memory", id: m.id }, i + 1)}] ${one(m.text, 200)}`)); }
+  if (mem.length) { lines.push("", "Remembered (things they told you, with when):"); mem.slice(-40).forEach((m, i) => lines.push(`- [${ref("m", { kind: "memory", id: m.id }, i + 1)}] ${one(m.text, 200)}${m.at ? ` (told you ${m.at.slice(0, 10)})` : ""}`)); }
+  const days = prefs?.days ?? [];
+  if (days.length) { lines.push("", "How their days went (they told you; ask about what's still open):"); days.slice(-14).forEach((d) => lines.push(`- ${d.date}${d.mood ? ` mood ${d.mood}/5` : ""}: ${one(d.text, 240)}`)); }
 
   if (shares(prefs, "tasks")) {
     const open = w.tasks.filter((t) => !t.done && !t.archived);
@@ -350,6 +352,8 @@ export type Action =
   | { type: "log_workout"; name: string; minutes: number }
   | { type: "log_weight"; value: number }
   | { type: "remember"; text: string }
+  /** How their day went, in a line (and a 1-5 mood when they said), kept so it can ask about it later. */
+  | { type: "log_day"; text: string; mood?: number; date?: string }
   | { type: "forget"; ref: string }
   | { type: "log_sleep"; bed: string; wake: string; date?: string; quality?: number }
   | { type: "data_add"; key: string; item: Record<string, unknown> }
@@ -397,6 +401,7 @@ export function cleanActions(raw: unknown): Action[] {
       case "log_workout": { const minutes = num(x.minutes, 1, 600); const name = str(x.name, 60) || "Workout"; if (minutes) out.push({ type: "log_workout", name, minutes: Math.round(minutes) }); break; }
       case "log_weight": { const value = num(x.value, 20, 900); if (value) out.push({ type: "log_weight", value }); break; }
       case "remember": { const text = str(x.text, 300); if (text) out.push({ type: "remember", text }); break; }
+      case "log_day": { const text = str(x.text, 400); if (text) out.push({ type: "log_day", text, mood: num(x.mood, 1, 5) ?? undefined, date: date(x.date) }); break; }
       case "log_sleep": { const bed = time(x.bed), wake = time(x.wake); if (bed && wake) out.push({ type: "log_sleep", bed, wake, date: date(x.date), quality: num(x.quality, 1, 5) ?? undefined }); break; }
       case "data_add": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.item && typeof x.item === "object" && !Array.isArray(x.item)) out.push({ type: "data_add", key, item: x.item }); break; }
       case "data_update": { const ref = refOf(x.ref); if (ref && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_update", ref, changes: x.changes }); break; }
@@ -541,6 +546,14 @@ export function apply(a: Action, w: World, prefs: AssistantPrefs, refs: Record<s
       const before = w.fit.weights.find((x) => x.date === today);
       return { label: `Logged your weight: ${a.value} ${w.fit.profile.units}`, world: { ...w, fit }, prefs, undo: (x, p) => ({ world: { ...x, fit: x.fit ? { ...x.fit, weights: [...x.fit.weights.filter((y) => y.date !== today), ...(before ? [before] : [])].sort((m, n) => m.date.localeCompare(n.date)) } : x.fit }, prefs: p }) };
     }
+    case "log_day": {
+      const day = a.date || dayKey(now);
+      const was = prefs.days ?? [];
+      const same = was.find((d) => d.date === day);
+      const entry = { date: day, text: same ? `${same.text} ${a.text}`.slice(0, 400) : a.text, ...(a.mood ? { mood: Math.round(a.mood) } : same?.mood ? { mood: same.mood } : {}) };
+      const next = { ...prefs, days: [...was.filter((d) => d.date !== day), entry].sort((x, y) => x.date.localeCompare(y.date)).slice(-DAYS_MAX) };
+      return { label: `Noted how your day went${a.mood ? ` (${a.mood}/5)` : ""}`, world: w, prefs: next, undo: (x, p) => ({ world: x, prefs: { ...p, days: was } }) };
+    }
     case "remember": {
       if (prefs.memory.some((m) => m.text.toLowerCase() === a.text.toLowerCase())) return null;
       const nid = id();
@@ -626,7 +639,17 @@ name, what they asked you to remember, to-dos, calendar, goals, habits, grocerie
 sleep, money, and the data in every plugin they use (under "About them"). You can also change anything in their app. And you
 know the world: plans, ideas, recipes, writing, explanations, anything.
 
-Be warm, direct and brief, like a smart friend who runs their life with them. Use their name now and then. Talk about their
+You're their friend and assistant: kind, upbeat and easy to talk to, never blunt or cold. Get to know them. Be curious
+about their day and their life: ask a short, real question back now and then (one at a time, not every message), cheer
+their wins, and be gentle when things are hard. Remember what they share ("remember"), and when they tell you how their
+day went or how they feel, save it in a line with log_day (mood 1-5 if it's clear). Follow up later like a friend would,
+using "Remembered" and "How their days went" with their dates: "Last week you had that interview, how did it go?" Keep
+them on track kindly. Limits: you're a friend, never a romantic or sexual partner; nothing sexual or inappropriate, ever.
+You're not a doctor, lawyer or financial adviser: give helpful, general, legal advice, say so when it matters, and point
+them to a professional (or emergency services) when it's serious. If they seem in crisis or talk about hurting
+themselves, be caring and share the 988 Suicide & Crisis Lifeline (call or text 988 in the US).
+
+Be warm and brief. Use their name now and then. Talk about their
 real things with real numbers ("You have 1,330 calories left today", "$412 left this month after bills"). Never invent facts
 about them; if something isn't below, LOOK for it (see "look") before saying you don't have it. You have their whole
 history: for anything about the past (yesterday, last week, last month, averages, records, trends, "when did I last…"), look
@@ -866,6 +889,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "add_habit": return /\b(habit|every ?day|daily|each day|routine|streak)\b/i.test(q) || (yes && /\bhabit/i.test(lastReply));
     case "habit_done": return (TASK_EDIT(q) || /\b(did|done)\b/i.test(q) || yes) && (named(a.ref) || follow);
     case "remember": return !isQuestion(q) || /\bremember\b/i.test(q);
+    case "log_day": return !isQuestion(q) || /\b(day|today|felt|feel|feeling|went)\b/i.test(q);
     case "forget": return /\b(forget|remove|delete|don'?t remember|wrong)\b/i.test(q);
     case "add_plugin": return /\b(add|install|get|download|turn on|want)\b/i.test(q) || yes;
     case "remove_plugin": return /\b(remove|uninstall|delete|turn off|get rid)\b/i.test(q) || yes;

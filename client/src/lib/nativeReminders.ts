@@ -24,7 +24,9 @@ export const MOST_PER_KIND: Record<ReminderKind, number> = { life: 26, work: 24,
  *  their room: those are counted by pages/fit/fitNative.ts. Without this the hubs filled all 64 and iPhone
  *  dropped the sleep reminders. */
 export function mostFor(kind: ReminderKind, fitCount: number): number {
-  const room = 64 - Math.min(24, Math.max(0, fitCount));
+  // Arise Intelligence's check-ins (lib/aiCheckins.ts) keep their few spots too.
+  let checkins = 0; try { checkins = Number(localStorage.getItem("arise-ai-checkin-count")) || 0; } catch { /* none */ }
+  const room = 64 - Math.min(24, Math.max(0, fitCount)) - Math.min(6, Math.max(0, checkins));
   return Math.max(4, Math.floor((MOST_PER_KIND[kind] * room) / 64));
 }
 const fitCount = () => { try { return Number(localStorage.getItem("arise-fit-local-count")) || 0; } catch { return 0; } };

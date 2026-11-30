@@ -2,11 +2,12 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowLeft, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
+import { ArrowLeft, Bell, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
+import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
 import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
@@ -126,6 +127,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // Siri: "ask Arise Intelligence …" sends it now (and reads the answer aloud); talk mode starts listening.
       if (d?.send && d.text?.trim()) { window.setTimeout(() => void sendRef.current(d.text!, { voice: !!d.voice }), 250); return; }
       if (d?.talk) { window.setTimeout(() => talkRef.current.start(), 300); return; }
+      // A check-in notification: Arise Intelligence asks its question first, and they answer.
+      if (d?.opener) { setTurns((t) => (t.at(-1)?.content === d.opener ? t : [...t, { role: "assistant", content: d.opener! }])); window.setTimeout(() => box.current?.focus(), 250); return; }
       if (typeof d?.text === "string" && d.text.trim()) setDraft(d.text);
       window.setTimeout(() => { if (d?.attach) picker.current?.click(); else box.current?.focus(); }, 200);
     };
@@ -295,6 +298,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   }
   /** Stops the answer that's coming. */
   const stop = () => { abort.current?.abort(); abort.current = null; setBusy(false); };
+  // ---- Check-ins: a few friendly notifications a day, worked out from their real day (iPhone app) ----
+  useEffect(() => { installCheckinTaps(); }, []);
+  useEffect(() => { if (open && prefs.checkins !== false) void askForCheckins(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!checkinsAvailable()) return;
+    const t = window.setTimeout(() => {
+      const d = latest.current.data, p = latest.current.prefs, day = today();
+      const open = (d.tasks || []).filter((x: any) => !x.done && !x.archived && x.due);
+      void scheduleCheckins({ name, today: open.filter((x: any) => x.due === day).map((x: any) => x.title), overdue: open.filter((x: any) => x.due < day).map((x: any) => x.title),
+        memory: p.memory, days: p.days ?? [] }, p.checkins !== false);
+    }, 4000);
+    return () => window.clearTimeout(t);
+  }, [data, prefs.checkins]); // eslint-disable-line react-hooks/exhaustive-deps
   // ---- Talk mode: it listens, sends what you said after a pause, reads the answer aloud and listens again ----
   const sendRef = useRef(send); sendRef.current = send;
   const speakAt = useRef<number | null>(null);
@@ -430,6 +446,12 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
               <span className="block text-xs text-slate-500">{phoneAi.available ? `Quick things (to-dos, food, calendar) are answered by ${phoneAi.where === "computer" ? "Chrome's" : "Apple's"} built-in AI, right on this ${phoneAi.where === "computer" ? "computer" : "iPhone"}: private, free and works offline. Bigger questions use the cloud AI.` : localWhy(phoneAi)}</span>
               {phoneAi.reason === "downloadable" && <button type="button" disabled={!!dl} onClick={(e) => { e.preventDefault(); setDl("0%"); void downloadComputerAi((p) => setDl(`${p}%`)).then((ok) => { setDl(ok ? "" : "Couldn't download it."); void localAiStatus().then(setPhoneAi); }); }} className="mt-1.5 min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-60">{dl ? `Downloading ${dl}` : "Download it"}</button>}</span>
             <input type="checkbox" checked={prefs.local !== false} disabled={!phoneAi.available} onChange={() => setPrefs((p) => ({ ...p, local: p.local === false }))} className="h-5 w-5 accent-violet-600" />
+          </label>}
+          {checkinsAvailable() && <label className="mt-4 flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2">
+            <Bell className="h-5 w-5 shrink-0 text-slate-500" />
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">Check-ins</span>
+              <span className="block text-xs text-slate-500">A few friendly notifications a day (morning, midday, evening): how your day's going, what's left, and how things you mentioned turned out.</span></span>
+            <input type="checkbox" checked={prefs.checkins !== false} onChange={() => { const on = prefs.checkins === false; setPrefs((p) => ({ ...p, checkins: on })); if (on) void askForCheckins(true); }} className="h-5 w-5 accent-violet-600" data-testid="ai-checkins" />
           </label>}
           <h3 className="mt-6 flex items-center gap-2 text-sm font-bold text-slate-900"><Brain className="h-4 w-4" /> What it remembers</h3>
           <p className="mt-1 text-xs text-slate-500">Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
