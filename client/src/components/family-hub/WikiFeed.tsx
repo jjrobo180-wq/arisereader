@@ -404,6 +404,23 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
 
 /** A search box with title suggestions as you type. Enter searches (a swipe feed of results); a suggestion opens
  *  that article's feed. */
+/** How the feed works, shown until they've used it a while: the moves, plainly. */
+function HowItWorks() {
+  const [open, setOpen] = useState(true);
+  const rows: [string, string][] = [
+    ["Swipe up", "Next article. Swipe down to go back."],
+    ["Swipe left", "Keep reading the same article, page by page. Swipe right to go back a page."],
+    ["Double-tap", "Like it. The bookmark saves it for later."],
+    ["Tap a link", "Opens that article next, right after this one."],
+    ["Not for me", "Shows you less like it."],
+    ["Just read", "The longer you stay on something, the more like it you'll get. Search anything with the magnifying glass."],
+  ];
+  return <div className="mt-4 rounded-2xl border border-[#e7e0d2] bg-white" data-testid="wiki-how">
+    <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-h-11 w-full items-center justify-between px-4 text-left text-[14px] font-extrabold text-[#1c1917]">How it works<ChevronUp size={16} className={open ? "" : "rotate-180"} /></button>
+    {open && <dl className="grid gap-x-4 gap-y-2 px-4 pb-4 sm:grid-cols-2">{rows.map(([k, v]) => <div key={k} className="flex gap-2 text-[13px] leading-snug"><dt className="w-[86px] shrink-0 font-extrabold text-[#1c1917]">{k}</dt><dd className="text-[#57534e]">{v}</dd></div>)}</dl>}
+  </div>;
+}
+
 function SearchBox({ onSearch, onPick, dark = false, autoFocus = false }: { onSearch: (q: string) => void; onPick: (title: string, typed: string) => void; dark?: boolean; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const [hints, setHints] = useState<string[]>([]);
@@ -456,11 +473,16 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const leave = useCallback(() => {
     const { i, t } = shownAt.current;
     const c = cards[i];
-    if (c && t && !acted.current.has(c.title)) signal(c, dwellSignal((Date.now() - t) / 1000));
+    if (c && t && !acted.current.has(c.title)) signal(c, dwellSignal((Date.now() - t) / 1000, (c.extract?.length ?? 0) + (c.description?.length ?? 0) + 120));
   }, [cards, signal]);
+  const visited = useRef(new Set<string>());
   const onIndex = (i: number) => {
     if (searching) return;
     leave();
+    // Swiping back to a card you already passed is like re-watching: it counts as real interest.
+    const back = cards[i];
+    if (back && i < shownAt.current.i && visited.current.has(back.title) && !acted.current.has(back.title)) signal(back, "dwell");
+    if (back) visited.current.add(back.title);
     shownAt.current = { i, t: Date.now() };
     setIndex(i);
     const c = cards[i];
@@ -549,6 +571,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   const recent = [...(profile?.searches ?? [])].sort((a, b) => b.at - a.at).slice(0, 8);
   const modeLabel = mode.kind === "you" ? "For you" : mode.kind === "search" ? mode.q : mode.kind === "focus" ? subLabel(mode.title) : TOPICS.find((t) => t.id === mode.id)?.label ?? "Topic";
   const chip = (on: boolean) => `min-h-10 rounded-full px-3.5 text-[14px] font-bold transition ${on ? "bg-white text-[#111]" : "bg-white/10 text-white hover:bg-white/15"}`;
+  const paperChip = (on: boolean) => `min-h-10 rounded-full border px-3.5 text-[14px] font-bold transition ${on ? "border-[#1c1917] bg-[#1c1917] text-[#fbf8f2]" : "border-[#d6cfc2] bg-white text-[#292524] hover:border-[#1c1917]"}`;
 
   const top = <div className="flex max-w-[calc(100vw-5rem)] items-center gap-2">
     <button type="button" onClick={() => openFeed({ kind: "you" })} aria-pressed={mode.kind === "you"} className={`min-h-10 shrink-0 rounded-full px-3.5 text-[13px] font-extrabold backdrop-blur ${mode.kind === "you" ? "bg-white text-[#111]" : "bg-black/30 text-white"}`}>For you</button>
@@ -562,35 +585,38 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   return <div className="mx-auto w-full max-w-2xl py-6" data-testid="wiki-feed">
     <style>{TEXT_CSS}</style>
     <style>{"@keyframes wvpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}"}</style>
-    <div className="relative overflow-hidden rounded-[28px] bg-[#0d0b1a] p-6 text-white sm:p-8">
-      <div aria-hidden className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#7c3aed]/40 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-[#0ea5e9]/30 blur-3xl" />
-      <p className="relative text-xs font-bold uppercase tracking-[0.16em] text-[#c4b5fd]">Arise Wiki</p>
-      <h1 className="relative mt-2 text-[32px] font-black leading-tight tracking-[-0.02em]">All of Wikipedia. Endless. Made for you.</h1>
+    {/* A front page, like a good paper: the masthead, today's date, and one plain line about what this is. */}
+    <div className="relative overflow-hidden rounded-[22px] border border-[#e7e0d2] bg-[#fbf8f2] px-5 pb-6 pt-5 text-[#1c1917] sm:px-8">
+      <div className="flex items-baseline justify-between gap-3 border-b-2 border-[#1c1917] pb-2">
+        <p className="font-serif text-[34px] font-black leading-none tracking-[-0.01em]" style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}>Arise Wiki</p>
+        <p className="shrink-0 text-[11px] font-bold uppercase tracking-[.12em] text-[#78716c]">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p>
+      </div>
+      <p className="mt-3 text-[15px] leading-snug text-[#44403c]">Every article on Wikipedia, one swipe at a time. It learns what you like as you read, so there's something new for you every time you open it.</p>
+      {(profile?.n ?? 0) < 25 && <HowItWorks />}
       {onboarding ? (step === 1 ? <div className="relative mt-5">
-        <p className="text-sm font-bold text-white/85">What are you into? Pick a few.</p>
+        <p className="text-sm font-bold text-[#292524]">What are you into? Pick a few.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={chip(on)}>{t.label}</button>; })}
+          {TOPICS.map((t) => { const on = picks.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== t.id) : [...p, t.id]))} className={paperChip(on)}>{t.label}</button>; })}
         </div>
-        <button type="button" disabled={!picks.length} onClick={() => setStep(2)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c4b5fd] px-6 text-[15px] font-extrabold text-[#16141f] disabled:opacity-40" data-testid="wiki-next">
+        <button type="button" disabled={!picks.length} onClick={() => setStep(2)} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2] disabled:opacity-40" data-testid="wiki-next">
           {picks.length ? "Next" : "Pick at least one"}<ChevronUp size={16} className="rotate-90" />
         </button>
-        <button type="button" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }} className="ml-3 mt-5 text-sm font-bold text-white/60 underline-offset-4 hover:underline">Surprise me</button>
+        <button type="button" onClick={() => { setProfile(newProfile([])); openFeed({ kind: "you" }); }} className="ml-3 mt-5 text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Surprise me</button>
       </div> : <div className="relative mt-5">
-        <p className="text-sm font-bold text-white/85">Now get specific. What in these?</p>
+        <p className="text-sm font-bold text-[#292524]">Now get specific. What in these?</p>
         {picks.map((id) => <div key={id} className="mt-4">
-          <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-white/50">{TOPICS.find((t) => t.id === id)?.label}</p>
-          <div className="mt-2 flex flex-wrap gap-2">{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))} className={chip(on)}>{subLabel(title)}</button>; })}</div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[.14em] text-[#78716c]">{TOPICS.find((t) => t.id === id)?.label}</p>
+          <div className="mt-2 flex flex-wrap gap-2">{(SUBTOPICS[id as keyof typeof SUBTOPICS] ?? []).map((title) => { const on = subPicks.includes(title); return <button key={title} type="button" aria-pressed={on} onClick={() => setSubPicks((p) => (on ? p.filter((x) => x !== title) : [...p, title]))} className={paperChip(on)}>{subLabel(title)}</button>; })}</div>
         </div>)}
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c4b5fd] px-6 text-[15px] font-extrabold text-[#16141f]" data-testid="wiki-start">
+          <button type="button" onClick={() => { setProfile(newProfile(picks, Date.now(), subPicks)); openFeed({ kind: "you" }); }} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2]" data-testid="wiki-start">
             <Play className="h-4 w-4" fill="currentColor" />Start swiping
           </button>
-          <button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-white/60 underline-offset-4 hover:underline">Back</button>
+          <button type="button" onClick={() => setStep(1)} className="text-sm font-bold text-[#78716c] underline-offset-4 hover:underline">Back</button>
         </div>
       </div>) : <div className="relative mt-5 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => openFeed({ kind: "you" })} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c4b5fd] px-6 text-[15px] font-extrabold text-[#16141f]" data-testid="wiki-open"><Play className="h-4 w-4" fill="currentColor" />{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe For you"}</button>
-        <p className="text-xs font-semibold text-white/50">{(profile?.seen.length ?? 0).toLocaleString()} read · {profile?.liked.length ?? 0} liked · {profile?.saved.length ?? 0} saved</p>
+        <button type="button" onClick={() => openFeed({ kind: "you" })} className="inline-flex min-h-12 items-center gap-2 rounded-full bg-[#1c1917] px-6 text-[15px] font-extrabold text-[#fbf8f2]" data-testid="wiki-open"><Play className="h-4 w-4" fill="currentColor" />{cards.length && mode.kind === "you" ? "Keep swiping" : "Swipe For you"}</button>
+        <p className="text-xs font-semibold text-[#78716c]">{(profile?.seen.length ?? 0).toLocaleString()} read · {profile?.liked.length ?? 0} liked · {profile?.saved.length ?? 0} saved</p>
       </div>}
     </div>
 

@@ -33,7 +33,10 @@ test("it learns: what holds you becomes a seed, its lane and topic gain, skips a
   for (let i = 0; i < 30; i++) p = learn(p, { title: `Star ${i}`, lane: "seed", from: "Black hole" }, "dwell", 3000 + i);
   for (let i = 0; i < 10; i++) p = learn(p, { title: `Song ${i}`, lane: "topic", from: "music" }, "skip", 5000 + i);
   assert.ok(p.topics.music < 3);
-  const after = laneOdds(p);
+  // Ten skips in a row: the feed breaks out of the rut with more discovery (Nov 29, 2026)...
+  assert.ok(laneOdds(p).explore > 0.2, `a run of skips means more discovery (${laneOdds(p).explore})`);
+  // ...and once something lands again, the seed lane leads.
+  const after = laneOdds({ ...p, skips: 0 });
   assert.ok(after.seed > 0.4, `seed lane leads once it works (${after.seed})`);
   assert.ok(after.explore >= 0.1 - 1e-9, "discovery never stops");
   p = learn(p, { title: "Celebrity gossip", lane: "explore" }, "nope", 9000);
@@ -117,4 +120,19 @@ test("an article reads as pages of prose: lists of sources, charts and maps are 
   assert.ok(pages.every((pg) => pg.filter((b) => b.kind === "img").length <= 1));
   assert.ok(!pages[0].some((b) => b.kind === "img"), "the first page already has the card's picture");
   assert.ok(budgetFor(300, 600) > budgetFor(300, 300));
+});
+
+test("like a short-video feed: watch time against length, a new visit opens on your taste, recent loves count most", async () => {
+  const { dwellSignal, pickLane, pickSeed, newProfile, learn } = await import("../shared/wikiFeed");
+  assert.equal(dwellSignal(6, 200), "dwell"); // a short card, read through
+  assert.equal(dwellSignal(6, 2000), "glance"); // a long one, a glance
+  let p = newProfile(["space"], 1000);
+  for (let i = 0; i < 6; i++) p = learn(p, { title: `A${i}`, lane: "topic", from: "space" }, "dwell", 2000 + i);
+  // Back 3 hours later: the first cards are like what they loved.
+  assert.equal(pickLane(p, () => 0.99, p.updatedAt + 3 * 3600_000), "seed");
+  // Something loved a minute ago is picked over something loved last week of the same weight.
+  const q = { ...p, seeds: [{ title: "Old", w: 5, at: 0 }, { title: "New", w: 5, at: 7 * 86_400_000 - 60_000 }] };
+  let newWins = 0;
+  for (let i = 0; i < 200; i++) if (pickSeed(q, () => i / 200, 7 * 86_400_000) === "New") newWins++;
+  assert.ok(newWins > 140, String(newWins));
 });

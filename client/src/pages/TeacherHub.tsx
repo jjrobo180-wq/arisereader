@@ -8,6 +8,7 @@ import { useParaTeamAutoAdd } from "@/lib/paraTeam";
 import { markEmailRead } from "@shared/hubInbox";
 import { createPortal } from "react-dom";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
+import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
@@ -1933,7 +1934,14 @@ function TeacherHubPage() {
           )}
 
           {!osCore && <LockedApp locked={tab !== "overview" && appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>
-          {tab === "overview" && (
+          {/* The Arise Feed theme: Home is the swipe feed of WorkHub's to-dos, notes and the rest. */}
+          {tab === "overview" && layout.theme === "feed" && (() => { const life = workToLife(workspace); return <AriseFeed family={life.family} today={TODAY()} makeId={id} say={(m) => toasts.show(m)}
+            setFamily={(fn: any) => setWorkspace((p) => { const l = workToLife(p); return lifeToWork(p, { ...l, family: typeof fn === "function" ? fn(l.family) : fn }); })}
+            token={token} lifeTasks={life.tasks as any} lists={life.lists} userName={(user.displayName || "").split(" ")[0]}
+            onToggleTask={(tid) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, done: !t.done, ...(t.done ? {} : { doneAt: new Date().toISOString() }) } : t)) }))}
+            onMoveTask={(tid, due) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, dueDate: due } : t)) }))}
+            go={() => goTab("tasks")} />; })()}
+          {tab === "overview" && layout.theme !== "feed" && (
             <>
               {(() => {
                 // Home in the teacher's order. Press and hold (or Edit Home) to arrange it right here; Customize sets the same order.

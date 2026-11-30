@@ -824,7 +824,8 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
   || /^(life|work)-(apple-health|template-health|ai-workout-plan|ai-meal-plan)$/.test(p.id);
 
 /** Plugins no longer offered: a bundle whose pages are now each their own Mini plugin. */
-const RETIRED_IDS = new Set<string>([]);
+// Arise Feed is a theme now (shared/appThemes.ts "feed"), not a plugin; anyone who had added it can still remove it.
+const RETIRED_IDS = new Set<string>(["life-feed"]);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
 

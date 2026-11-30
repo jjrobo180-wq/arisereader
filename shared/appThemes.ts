@@ -9,7 +9,7 @@
 import { NOTES_THEMES, type NotesTheme } from "./notesThemes";
 
 export type HubThemeId =
-  | "classic" | "tile" | "crt"
+  | "classic" | "tile" | "crt" | "feed"
   | "studio" | "margin" | "bloom" | "timeline" | "console" | "swiss" | "cassette" | "frost" | "grove" | "gazette" | "punch" | "chatline" | "deck" | "tide" | "vinyl" | "hush" | "aurora" | "atelier" | "blueprint" | "arcade" | "typewriter" | "darkroom" | "zen" | "cockpit" | "pocket" | "glass" | "desktop" | "millennium" | "workstation" | "retro" | "monolith" | "ink" | "neon" | "orbit" | "spinner" | "bubbles" | "lava" | "marbles" | "synth" | "jelly" | "orrery" | "dial" | "ferro" | "slots" | `x-${string}`;
 
 export type HubTheme = {
@@ -65,6 +65,14 @@ export const HUB_THEMES: HubTheme[] = [
       "--hub-scanlines": "1",
     },
     radius: "sharp", shadow: "hard", font: "mono", homeLayout: "terminal",
+  },
+  // Arise Feed as a theme (Nov 29, 2026; it was a plugin): Home is the full-screen swipe feed of your day and the
+  // world, and everything else (menu, plugins, Plugin Gallery, Arise Intelligence, tracking, settings) works as usual.
+  {
+    id: "feed", name: "Arise Feed", tagline: "Home is a swipe feed of your whole day. Everything else stays.",
+    swatch: ["#16161d", "#f8fafc", "#a78bfa"],
+    vars: { "--hub-accent": "#7c3aed", "--hub-accent-foreground": "#ffffff" },
+    radius: "round", shadow: "soft", font: "system", homeLayout: "cards",
   },
   // The same looks people can pick in Arise Notes.
   ...NOTES_THEMES.filter((t) => t.id !== "classic").map((t): HubTheme => ({

@@ -65,14 +65,20 @@ test("intro and filters", () => {
   assert.ok(c.filter((x) => inFilter(x, "money")).every((x) => x.cat === "money"));
 });
 
-test("Arise Feed is a LifeHub plugin, and AriseTodo gives it the to-dos to check off and move", async () => {
+test("Arise Feed is a theme (no longer offered as a plugin), and AriseTodo gives it the to-dos to check off and move", async () => {
   const { readFileSync } = await import("node:fs");
   const { FAMILY_SECTIONS, TOGGLEABLE, ADD_ON_SECTIONS } = await import("../shared/familyHub.ts");
   const { pluginsFor } = await import("../shared/pluginStore.ts");
   assert.ok(FAMILY_SECTIONS.includes("feed" as any) && TOGGLEABLE.includes("feed" as any) && ADD_ON_SECTIONS.includes("feed" as any));
-  assert.ok(pluginsFor("life", {} as any).some((p: any) => p.id === "life-feed"));
+  // A theme since Nov 29, 2026: not offered in the gallery (still listed, as retired, for anyone who added it).
+  assert.ok(!pluginsFor("life", {} as any).some((p: any) => p.id === "life-feed"));
+  assert.ok(pluginsFor("life", { includeRetired: true } as any).some((p: any) => p.id === "life-feed" && p.retired));
+  const { HUB_THEMES } = await import("../shared/appThemes.ts");
+  assert.ok(HUB_THEMES.some((t) => t.id === "feed"));
   const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(todo, /shown === "feed" \? <AriseFeed/);
+  assert.match(todo, /shown === "home" && layout\.theme === "feed" \? feedHome/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /layout\.theme === "feed" && \(\(\) => \{ const life = workToLife/);
   assert.match(todo, /onToggleTask=\{\(id\) => \{ const task = data\.tasks\.find/);
   const app = readFileSync("client/src/components/family-hub/AriseFeed.tsx", "utf8");
   for (const k of ["onNearEnd={nearEnd}", "setDay(f.health", "pillDoses", "choreDone", "gratitude", "journal", "/api/earshot/feed", "/api/fit/data", "/api/lifehub/bible", "savedVerses", "savedWords", "collections", "earshot", "meditations"]) assert.ok(app.includes(k), k);

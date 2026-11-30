@@ -90,7 +90,13 @@ export const REWARD = {
   nope: -3,          // "Not for me"
 } as const;
 export type Signal = keyof typeof REWARD;
-export const dwellSignal = (secs: number): Signal => (secs < 1.5 ? "skip" : secs < 4 ? "glance" : secs < 10 ? "read" : "dwell");
+/** How long a card stayed, as a signal. Like watch-time measured against a video's length, the time is weighed
+ *  against how much there was to read: 6 seconds on a short card is reading it all, on a long one a glance. */
+export function dwellSignal(secs: number, chars = 600): Signal {
+  const k = Math.max(0.6, Math.min(1.6, chars / 600));
+  const t = secs / k;
+  return t < 1.5 ? "skip" : t < 4 ? "glance" : t < 10 ? "read" : "dwell";
+}
 
 export type WikiCard = {
   /** Wikipedia's page title, the card's id. */ title: string;
@@ -120,6 +126,8 @@ export type WikiProfile = {
   matureOff?: boolean;
   /** How many signals there have been: the feed leans on what it learned more as this grows. */
   n: number;
+  /** Skips in a row right now: three or more and the feed breaks out of the rut (more discovery and trending). */
+  skips?: number;
   updatedAt: number;
 };
 
@@ -153,6 +161,7 @@ export function cleanProfile(raw: any, now = Date.now()): WikiProfile {
     saved: (Array.isArray(raw.saved) ? raw.saved : []).map((s: any) => ({ title: titleOf(s?.title), description: str(s?.description, 300), ...(str(s?.image, 600).startsWith("https://") ? { image: str(s.image, 600) } : {}), at: num(s?.at, now) })).filter((s: any) => s.title).slice(-LIMITS.saved),
     ...(raw.matureOff === true ? { matureOff: true } : {}),
     n: Math.max(0, Math.floor(num(raw.n))), updatedAt: num(raw.updatedAt, now),
+    ...(num(raw.skips) > 0 ? { skips: Math.min(12, Math.floor(num(raw.skips))) } : {}),
   };
 }
 
@@ -189,6 +198,8 @@ export function learn(p: WikiProfile, card: Pick<WikiCard, "title" | "lane" | "f
   } else if (own && r < 0) own.w += r;
   next.seeds = next.seeds.filter((s) => s.w > -2).sort((x, y) => x.at - y.at).slice(-LIMITS.seeds);
   if (signal === "nope") next.nope = uniqTail([...p.nope, card.title], LIMITS.nope);
+  // A run of skips (and "not for me") means this isn't landing right now; anything good ends the run.
+  next.skips = r < 0 ? Math.min(12, (p.skips ?? 0) + 1) : r > 0 ? 0 : p.skips ?? 0;
   if (signal === "like" && !p.liked.includes(card.title)) next.liked = [...p.liked, card.title].slice(-LIMITS.liked);
   return next;
 }
@@ -234,6 +245,9 @@ export function laneOdds(p: WikiProfile): Record<Lane, number> {
     trend: exp(p.lanes.trend) * 0.45,
     explore: exp(p.lanes.explore) * 0.35,
   };
+  // Stuck in a run of skips: lean on discovery and trending until something lands (fatigue, not a lost interest).
+  const rut = Math.max(0, (p.skips ?? 0) - 2);
+  if (rut) { raw.explore *= 1 + rut * 0.8; raw.trend *= 1 + rut * 0.5; }
   const total = Object.values(raw).reduce((a, b) => a + b, 0) || 1;
   const odds = {} as Record<Lane, number>;
   for (const l of LANES) odds[l] = raw[l] / total;
@@ -250,7 +264,11 @@ export function laneOdds(p: WikiProfile): Record<Lane, number> {
   }
   return odds;
 }
-export function pickLane(p: WikiProfile, rand: () => number): Lane {
+/** Back after a while (2 hours or more): the first cards are new ones like what you loved most, so every visit opens
+ *  on something fresh and close to your taste. */
+export const SESSION_GAP_MS = 2 * 3600_000;
+export function pickLane(p: WikiProfile, rand: () => number, now = Date.now()): Lane {
+  if (p.n >= 5 && now - p.updatedAt >= SESSION_GAP_MS && p.seeds.some((s) => s.w > 0)) return "seed";
   const odds = laneOdds(p);
   let x = rand();
   for (const l of LANES) { if ((x -= odds[l]) <= 0) return l; }
@@ -258,7 +276,9 @@ export function pickLane(p: WikiProfile, rand: () => number): Lane {
 }
 /** The seed to look for more like: weighted by its weight and how recent it is. */
 export function pickSeed(p: WikiProfile, rand: () => number, now = Date.now()): string | null {
-  const live = p.seeds.filter((s) => s.w > 0).map((s) => ({ s, w: s.w * Math.pow(0.5, (now - s.at) / (14 * 86_400_000)) }));
+  // Long-term taste fades over two weeks; what you loved in the last half hour counts up to 4x (the feed adapts
+  // within a session, the way short-video feeds do).
+  const live = p.seeds.filter((s) => s.w > 0).map((s) => ({ s, w: s.w * Math.pow(0.5, (now - s.at) / (14 * 86_400_000)) * (1 + 3 * Math.exp(-(now - s.at) / 1_800_000)) }));
   const total = live.reduce((a, b) => a + b.w, 0);
   if (!total) return null;
   let x = rand() * total;
