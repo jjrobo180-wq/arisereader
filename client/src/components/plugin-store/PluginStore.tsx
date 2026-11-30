@@ -11,7 +11,8 @@ import { inAppBack } from "@/lib/inAppBack";
 import "./pluginStore.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard as ClapperboardTile } from "lucide-react";
+import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile } from "lucide-react";
+import CreatorShelf from "./CreatorShelf";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
@@ -165,14 +166,16 @@ const TIER_BLURB: Record<PluginTier, string> = {
 };
 
 export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, familySpace = false }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
+  /** "Made by people": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
+  const creators = !!token && !!user && user.role !== "student";
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
   const vars = {
     "--s-bg": pal.bg, "--s-surface": pal.surface, "--s-raised": pal.raised, "--s-line": pal.line, "--s-text": pal.text, "--s-sub": pal.sub, "--s-faint": pal.faint,
     "--s-chip-on": pal.chipOn, "--s-chip-on-text": pal.chipOnText, "--s-accent": pal.accent, "--s-on-accent": pal.onAccent, "--s-accent-soft": pal.accentSoft, "--s-accent-text": pal.accentText,
     colorScheme: night ? "dark" : "light",
   } as CSSProperties;
-  const [view, setView] = useState<"discover" | "installed" | "templates">("discover");
+  const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">("discover");
   const [category, setCategory] = useState<string | null>(null);
   /** Premium apps, Mini plugins, or both. */
   const [tier, setTier] = useState<"all" | PluginTier>("all");
@@ -574,6 +577,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Browse" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
           <button type="button" onClick={() => { setView("installed"); setCategory(null); }} aria-pressed={view === "installed"} className={chip(view === "installed")} data-testid="plugin-store-added">Added · {installedCount}</button>
+          {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Made by people</button>}
           {chipShelves.map((c) => <button key={c} type="button" onClick={() => { setView("discover"); setCategory(c === category ? null : c); }} aria-pressed={category === c} className={chip(category === c)} data-testid="plugin-shelf-chip">{c}</button>)}
         </div>
       </div>
@@ -585,6 +589,17 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {browsing && tier === "all" && spotlight && <section aria-labelledby="ps-spotlight">
             <h2 id="ps-spotlight" className="sr-only">Plugin of the day</h2>
             {spotlightCard(spotlight)}
+          </section>}
+
+          {view === "creators" && creators && <CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} />}
+
+          {/* Made by people: plugins others make (and the way to make and sell your own). */}
+          {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row">
+            <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`flex w-full items-center gap-4 rounded-2xl border border-[var(--s-line)] p-4 text-left ${ring}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[0.95rem] bg-[var(--s-accent)] text-[var(--s-on-accent)]"><UsersTile className="h-7 w-7" /></span>
+              <span className="min-w-0 flex-1"><span id="ps-creators" className="block text-[17px] font-bold text-[var(--s-text)]">Made by people</span><span className="block text-[14px] text-[var(--s-sub)]">Plugins other people made, checked by Arise. Make your own and sell it.</span></span>
+              <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--s-surface)] px-3 py-1.5 text-[13px] font-bold text-[var(--s-accent-text)] sm:inline-flex"><HammerTile className="h-4 w-4" />Make one</span>
+            </button>
           </section>}
 
           {view === "templates" && <section aria-live="polite" className="space-y-8">
@@ -625,7 +640,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             {shelvesOf(tier).map((s) => shelf(tier, s, tier === "premium" ? 99 : PER_CATEGORY))}
           </section>}
 
-          {view !== "templates" && !browsing && <section aria-live="polite" className="space-y-7">
+          {view !== "templates" && view !== "creators" && !browsing && <section aria-live="polite" className="space-y-7">
             <h2 className={heading} data-testid="plugin-results-title">
               {view === "installed" ? `Added to your ${HUB_NAME[hub]}` : category ?? (query.trim() ? "Results" : tier === "all" ? "Everything" : TIER_NAME[tier])}
               <span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{shown.length}{query.trim() ? ` · “${query.trim()}”` : ""}</span>

@@ -135,3 +135,25 @@ test("make, check, sell, buy with credits, rate, report, tip and get paid", asyn
   assert.equal((await run("GET", "/api/creator/records/:id", buyer, { params: { id } })).code, 200);
   assert.ok(stripeCalls.includes("POST /v1/checkout/sessions"));
 });
+
+test("a creator's bundle: their paid plugins at once, 30% off three", async () => {
+  const kv = createMemoryKv();
+  const { app, run } = fakeApp();
+  registerCreatorRoutes(app, ((_q: any, _s: any, n: any) => n()) as any, { kv, fetch: (async () => ({ ok: true, status: 200, json: async () => ({ id: "acct_1", url: "https://x.example/y" }) })) as any, stripeKey: async () => "sk_test", isAdmin: (req) => !!req.user?.isAdmin });
+  const maker = { id: 1, role: "parent" }, buyer = { id: 2, role: "parent" }, admin = { id: 9, role: "teacher", isAdmin: true };
+  await run("PUT", "/api/creator/me", maker, { body: { handle: "maker" } });
+  await run("POST", "/api/creator/payouts/setup", maker, { body: {} });
+  const ids: string[] = [];
+  for (const [name, price] of [["Meal Streaks", 299], ["Water Streaks", 199], ["Sleep Streaks", 99]] as const) {
+    const id = (await run("POST", "/api/creator/plugins", maker, { body: { def: { ...good, name }, price } })).body.plugin.id;
+    await run("POST", "/api/creator/plugins/:id/submit", maker, { params: { id } });
+    await run("POST", "/api/creator/admin/:id/decide", admin, { params: { id }, body: { ok: true } });
+    ids.push(id);
+  }
+  await kv.set("creator:wallet:2", { credits: 1000, log: [] });
+  assert.equal((await run("POST", "/api/creator/c/:handle/bundle", buyer, { params: { handle: "maker" }, body: { ids: ids.slice(0, 1) } })).code, 400, "a bundle is 2 or more");
+  const b = await run("POST", "/api/creator/c/:handle/bundle", buyer, { params: { handle: "maker" }, body: { ids } });
+  assert.deepEqual([b.body.price, b.body.saved, b.body.credits, b.body.owned.length], [418, 179, 582, 3]);
+  assert.equal((await run("GET", "/api/creator/payouts", maker)).body.cents, creatorCut(418));
+  assert.equal((await run("POST", "/api/creator/c/:handle/bundle", buyer, { params: { handle: "maker" }, body: { ids } })).code, 400, "nothing charged twice");
+});

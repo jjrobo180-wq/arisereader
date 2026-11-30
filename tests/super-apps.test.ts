@@ -60,7 +60,8 @@ test("Plugin Gallery: each app is a featured Super apps plugin for everyone, and
       assert.ok(p, `${a.id} is in the gallery`);
       assert.equal(p!.category, "Super apps");
       assert.ok(p!.featured);
-      assert.equal(p!.name, a.name);
+      // Health & Fitness shows as its bundle, since each part is its own plugin too (Nov 29, 2026).
+      assert.equal(p!.name, a.id === "cooked" ? "Arise Health and Fitness plugin bundle" : a.name);
     }
     assert.ok(!pluginsFor("work", { teacher }).some((p) => p.target.kind === "section"), "WorkHub has no LifeHub sections");
   }
@@ -183,7 +184,7 @@ test("each app runs inside To Do's frame: To Do's heading and row of pages, its 
   const fit = read("client/src/pages/fit/FitApp.tsx");
   assert.match(fit, /useDuoLook\(embed \? \(embed\.night \? "dark" : "light"\) : null\);/);
   assert.match(fit, /if \(embed\) return <PointsModeCtx\.Provider[^\n]*data-testid="fit-app" data-fit-embed="duo">/);
-  assert.match(fit, /const tabIds = \(embed \? apps\.added : apps\.tabs\)\.filter/, "every added Cooked plugin with a screen is a page in To Do");
+  assert.match(fit, /const tabIds: Tab\[\] = embed \? groups\.map\(\(g\) => g\.id\)/, "in To Do, Health & Fitness shows its grouped pages (Daily, Food, Training...)");
   assert.match(fit, /\{!embed && <AllAccessPopup app="fit"/, "To Do has its own All Access pop-up");
   const tr = read("client/src/pages/trainer/TrainerApp.tsx");
   assert.match(tr, /export default function TrainerApp\(\{ embed \}: \{ embed\?: TrainerEmbed \} = \{\}\)/);

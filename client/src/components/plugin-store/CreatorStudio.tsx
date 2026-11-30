@@ -1,0 +1,178 @@
+// The plugin maker in "Made by people" (CreatorShelf.tsx): your creator name, what you've earned and your
+// payouts (Stripe), your plugins and where each one is (draft, being checked, listed, sent back), and the
+// editor: pick a kind (checklist, list, daily tracker, card deck), fill it in, see it live, set a price,
+// send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CircleDollarSign, Eye, Loader2, Plus, Send, Trash2 } from "lucide-react";
+import { isNativeApp, openOutside } from "@/lib/nativeApp";
+import KitPlugin from "@/components/plugin-kit/KitPlugin";
+import { kitIcon } from "@/components/plugin-kit/kitIcons";
+import type { KitRecord } from "@shared/pluginKit";
+import {
+  CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_TIERS, cleanCreatorDef, creatorCut, creditsLabel, dollars, toKitDef,
+  type CreatorDef, type CreatorKind,
+} from "@shared/creatorStore";
+import { Back, CTile, card, field, ring, softBtn, solid, btn, type Api, type CView } from "./CreatorShelf";
+
+type Me = {
+  me: { handle: string; bio: string } | null; credits: number;
+  earnings: { cents: number; total: number; sales: { at: number; name: string; credits: number; cents: number; tip?: boolean }[]; payouts: { at: number; cents: number }[] };
+  payouts: { started: boolean; ready: boolean; min: number; configured: boolean };
+  mine: CView[];
+};
+const STATUS: Record<string, [string, string]> = {
+  draft: ["Draft", "bg-[var(--s-raised)] text-[var(--s-sub)]"], review: ["Being checked", "bg-amber-100 text-amber-800"], live: ["Listed", "bg-emerald-100 text-emerald-800"],
+  rejected: ["Sent back", "bg-rose-100 text-rose-800"], hidden: ["Hidden after reports", "bg-rose-100 text-rose-800"],
+};
+const blank = (kind: CreatorKind): CreatorDef => ({ kind, name: "", tagline: "", description: "", features: [], category: "Everyday", icon: "ListChecks", color: CREATOR_COLORS[0], ...(kind === "list" ? { fields: [{ label: "Name", type: "text" }], statuses: [] } : {}), ...(kind === "cards" ? { noun: "card", cards: [] } : {}), ...(kind === "checklist" ? { items: [] } : {}) });
+const backTo = () => (isNativeApp() ? "https://arisetodo.com/" : window.location.href.split("#")[0].split("?")[0]);
+
+export default function CreatorStudio({ api, say, today, openPlugin }: { api: Api; say: (m: string) => void; today: string; openPlugin: (id: string) => void }) {
+  const [me, setMe] = useState<Me | null>(null);
+  const [editing, setEditing] = useState<{ id?: string; def: CreatorDef; price: number } | null>(null);
+  const load = useCallback(() => api<Me>("/api/creator/me").then(setMe).catch((e) => say(e.message)), [api, say]);
+  useEffect(() => { void load(); }, [load]);
+  if (!me) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--s-faint)]" /></div>;
+  if (!me.me?.handle) return <Handle api={api} say={say} onDone={load} />;
+  if (editing) return <Editor api={api} say={say} today={today} start={editing} payoutsReady={me.payouts.started} onDone={() => { setEditing(null); void load(); }} />;
+  return <div className="space-y-6" data-testid="creator-studio">
+    <header>
+      <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Your creator page</p>
+      <h1 className="text-[28px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">@{me.me.handle}</h1>
+      {me.me.bio && <p className="text-[15px] text-[var(--s-sub)]">{me.me.bio}</p>}
+    </header>
+    <Earnings api={api} say={say} me={me} reload={load} />
+    <section aria-labelledby="st-mine" className="space-y-3">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="st-mine" className="text-[22px] font-bold text-[var(--s-text)]">Your plugins</h2>
+        <button type="button" onClick={() => setEditing({ def: blank("checklist"), price: 0 })} className={solid} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
+      </div>
+      {me.mine.length ? <ul className="space-y-3">{me.mine.map((p) => {
+        const [label, tone] = STATUS[p.status] ?? STATUS.draft;
+        return <li key={p.id} className={`p-4 ${card}`}>
+          <div className="flex items-center gap-3"><CTile def={p.pending?.def ?? p.def} />
+            <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-bold text-[var(--s-text)]">{(p.pending?.def ?? p.def).name || "Untitled"}</p>
+              <p className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--s-faint)]"><span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${tone}`}>{label}</span>{p.pending && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">Change being checked</span>}{creditsLabel(p.pending?.price ?? p.price)} · {p.buyers} {p.buyers === 1 ? "person" : "people"}</p></div></div>
+          {p.note && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[13.5px] text-rose-800">From Arise: {p.note}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEditing({ id: p.id, def: p.pending?.def ?? p.def, price: p.pending?.price ?? p.price })} className={softBtn}>Edit</button>
+            {p.status === "live" && <button type="button" onClick={() => openPlugin(p.id)} className={`${btn} bg-[var(--s-raised)] text-[var(--s-text)]`}><Eye className="h-4 w-4" />See its page</button>}
+            {(p.status === "draft" || p.status === "rejected") && <button type="button" onClick={async () => { try { const r = await api<{ message: string }>(`/api/creator/plugins/${p.id}/submit`, "POST", {}); say(r.message); void load(); } catch (e: any) { say(e.message); } }} className={solid}><Send className="h-4 w-4" />Send for review</button>}
+            <button type="button" onClick={async () => { if (!window.confirm(`Take down ${p.def.name || "this plugin"}? People who have it keep it.`)) return; try { const r = await api<{ message: string }>(`/api/creator/plugins/${p.id}`, "DELETE"); say(r.message); void load(); } catch (e: any) { say(e.message); } }} className={`${btn} text-[var(--s-sub)]`}><Trash2 className="h-4 w-4" />Take down</button>
+          </div>
+        </li>;
+      })}</ul> : <p className={`p-6 text-center text-[15px] text-[var(--s-sub)] ${card}`}>You haven't made one yet. Tap New plugin: a checklist, a list, a daily tracker or a deck of cards.</p>}
+    </section>
+    <p className="text-[12.5px] text-[var(--s-faint)]">You keep 70% of every sale and tip; Arise keeps 30%, which covers the App Store's and card company's cut. Arise checks every plugin before it's listed and can remove one that breaks the rules.</p>
+  </div>;
+}
+
+function Handle({ api, say, onDone }: { api: Api; say: (m: string) => void; onDone: () => void }) {
+  const [handle, setHandle] = useState(""); const [bio, setBio] = useState(""); const [busy, setBusy] = useState(false);
+  return <form className={`space-y-4 p-5 ${card}`} onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await api("/api/creator/me", "PUT", { handle, bio }); onDone(); } catch (x: any) { say(x.message); } finally { setBusy(false); } }} data-testid="creator-handle">
+    <div><h1 className="text-[24px] font-bold text-[var(--s-text)]">Pick your creator name</h1><p className="mt-1 text-[14.5px] text-[var(--s-sub)]">It shows on your plugins and your creator page. 3 to 20 letters, numbers, dots or underscores.</p></div>
+    <label className="block text-[13px] font-bold text-[var(--s-sub)]">Creator name<span className="mt-1 flex items-center gap-1"><span className="text-[18px] font-bold text-[var(--s-faint)]">@</span><input value={handle} onChange={(e) => setHandle(e.target.value.replace(/\s/g, ""))} maxLength={20} autoCapitalize="none" autoCorrect="off" className={field} required /></span></label>
+    <label className="block text-[13px] font-bold text-[var(--s-sub)]">A line about you (optional)<input value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} className={`${field} mt-1`} /></label>
+    <button type="submit" disabled={busy || handle.length < 3} className={solid}>Save</button>
+  </form>;
+}
+
+function Earnings({ api, say, me, reload }: { api: Api; say: (m: string) => void; me: Me; reload: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const e = me.earnings, p = me.payouts;
+  const go = async (path: string) => { setBusy(true); try { const r = await api<{ url: string }>(path, "POST", { returnTo: backTo() }); openOutside(r.url); } catch (x: any) { say(x.message); } finally { setBusy(false); } };
+  return <section className={`space-y-3 p-5 ${card}`} aria-labelledby="st-earn" data-testid="creator-earnings">
+    <h2 id="st-earn" className="flex items-center gap-2 text-[17px] font-bold text-[var(--s-text)]"><CircleDollarSign className="h-5 w-5 text-[var(--s-accent-text)]" />What you've earned</h2>
+    <div className="grid grid-cols-2 gap-3">
+      <div className="rounded-xl bg-[var(--s-raised)] p-3"><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--s-faint)]">Ready to pay out</p><p className="text-[26px] font-black tabular-nums text-[var(--s-text)]">{dollars(e.cents)}</p></div>
+      <div className="rounded-xl bg-[var(--s-raised)] p-3"><p className="text-[12px] font-bold uppercase tracking-wide text-[var(--s-faint)]">All time</p><p className="text-[26px] font-black tabular-nums text-[var(--s-text)]">{dollars(e.total)}</p></div>
+    </div>
+    {!p.configured ? <p className="text-[14px] text-[var(--s-sub)]">Payouts open soon. You can make free plugins now.</p>
+      : !p.started ? <><p className="text-[14px] text-[var(--s-sub)]">To sell plugins, set up payouts: Stripe sends what you earn to your bank.</p><button type="button" disabled={busy} onClick={() => go("/api/creator/payouts/setup")} className={solid} data-testid="creator-payouts-setup">Set up payouts</button></>
+      : !p.ready ? <><p className="text-[14px] text-[var(--s-sub)]">Stripe still needs a few details before it can pay you.</p><button type="button" disabled={busy} onClick={() => go("/api/creator/payouts/setup")} className={solid}>Finish setting up</button></>
+      : <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy || e.cents < p.min} onClick={async () => { setBusy(true); try { const r = await api<{ sent: number }>("/api/creator/payouts/withdraw", "POST", {}); say(`${dollars(r.sent)} is on its way to your bank.`); reload(); } catch (x: any) { say(x.message); } finally { setBusy(false); } }} className={solid} data-testid="creator-withdraw">Pay me {dollars(e.cents)}</button>
+          <button type="button" disabled={busy} onClick={() => go("/api/creator/payouts/dashboard")} className={softBtn}>Bank and payout details</button>
+          {e.cents < p.min && <p className="w-full text-[13px] text-[var(--s-faint)]">Payouts start at {dollars(p.min)}.</p>}
+        </div>}
+    {e.sales.length > 0 && <details className="text-[14px] text-[var(--s-sub)]"><summary className="cursor-pointer font-semibold text-[var(--s-text)]">Recent sales and tips</summary>
+      <ul className="mt-2 divide-y divide-[var(--s-line)]">{e.sales.slice(0, 20).map((s, i) => <li key={i} className="flex justify-between gap-3 py-2"><span className="truncate">{s.tip ? "Tip" : s.name} · {new Date(s.at).toLocaleDateString()}</span><span className="shrink-0 font-bold tabular-nums">+{dollars(s.cents)}</span></li>)}</ul></details>}
+  </section>;
+}
+
+const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
+function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; say: (m: string) => void; today: string; start: { id?: string; def: CreatorDef; price: number }; payoutsReady: boolean; onDone: () => void }) {
+  const [def, setDef] = useState<CreatorDef>(start.def);
+  const [price, setPrice] = useState(start.price);
+  const [busy, setBusy] = useState(false);
+  const [id, setId] = useState(start.id);
+  const [records, setRecords] = useState<KitRecord[]>([]);
+  const set = (patch: Partial<CreatorDef>) => setDef((d) => ({ ...d, ...patch }));
+  const { problems } = useMemo(() => cleanCreatorDef(def), [def]);
+  const kit = useMemo(() => toKitDef(id || "u-preview0000", cleanCreatorDef(def).def), [def, id]);
+  const save = async (send: boolean) => {
+    setBusy(true);
+    try {
+      let pid = id;
+      if (pid) await api(`/api/creator/plugins/${pid}`, "PUT", { def, price });
+      else { pid = (await api<{ plugin: CView }>("/api/creator/plugins", "POST", { def, price })).plugin.id; setId(pid); }
+      if (send) { const r = await api<{ message: string }>(`/api/creator/plugins/${pid}/submit`, "POST", {}); say(r.message); onDone(); }
+      else say(start.id && def !== start.def ? "Saved. A change to a listed plugin goes live after Arise checks it." : "Saved.");
+    } catch (e: any) { say(e.message); } finally { setBusy(false); }
+  };
+  const label = "block text-[13px] font-bold text-[var(--s-sub)]";
+  return <div className="space-y-5" data-testid="creator-editor">
+    <Back onClick={onDone} label="Your plugins" />
+    <h1 className="text-[26px] font-bold text-[var(--s-text)]">{start.id ? "Edit plugin" : "New plugin"}</h1>
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="space-y-4">
+        {!start.id && <fieldset><legend className={label}>What kind?</legend>
+          <div className="mt-1 grid grid-cols-2 gap-2">{CREATOR_KINDS.map((k) => <button key={k} type="button" aria-pressed={def.kind === k} onClick={() => setDef({ ...blank(k), name: def.name, tagline: def.tagline, description: def.description, features: def.features, category: def.category, icon: def.icon, color: def.color })}
+            className={`rounded-xl border p-3 text-left ${ring} ${def.kind === k ? "border-[var(--s-accent)] bg-[var(--s-accent-soft)]" : "border-[var(--s-line)] bg-[var(--s-surface)]"}`}>
+            <span className="block text-[15px] font-bold text-[var(--s-text)]">{KIND_INFO[k].label}</span><span className="text-[12.5px] text-[var(--s-sub)]">{KIND_INFO[k].blurb}</span></button>)}</div></fieldset>}
+        <label className={label}>Name<input value={def.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} className={`${field} mt-1`} data-testid="creator-name" /></label>
+        <label className={label}>Tagline (one line)<input value={def.tagline} onChange={(e) => set({ tagline: e.target.value })} maxLength={80} className={`${field} mt-1`} /></label>
+        <label className={label}>Description<textarea value={def.description} onChange={(e) => set({ description: e.target.value })} maxLength={600} rows={3} className={`${field} mt-1`} /></label>
+        <label className={label}>What it does (one per line, 2 to 5)<textarea value={def.features.join("\n")} onChange={(e) => set({ features: e.target.value.split("\n").slice(0, 5) })} rows={3} className={`${field} mt-1`} /></label>
+
+        {def.kind === "checklist" && <label className={label}>Checklist items (one per line, at least 3)<textarea value={(def.items ?? []).join("\n")} onChange={(e) => set({ items: e.target.value.split("\n") })} rows={6} className={`${field} mt-1`} /></label>}
+        {def.kind === "list" && <fieldset className="space-y-2"><legend className={label}>Fields (up to 6)</legend>
+          {(def.fields ?? []).map((f, i) => <div key={i} className="flex gap-2">
+            <input value={f.label} onChange={(e) => set({ fields: def.fields!.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)) })} maxLength={30} placeholder="Field name" className={field} aria-label={`Field ${i + 1}`} />
+            <select value={f.type} onChange={(e) => set({ fields: def.fields!.map((x, j) => (j === i ? { ...x, type: e.target.value as any } : x)) })} className={`${field} w-32`} aria-label={`Field ${i + 1} type`}><option value="text">Text</option><option value="number">Number</option><option value="money">Money</option><option value="date">Date</option></select>
+            <button type="button" onClick={() => set({ fields: def.fields!.filter((_, j) => j !== i) })} className={`${btn} px-3 text-[var(--s-sub)]`} aria-label="Remove field"><Trash2 className="h-4 w-4" /></button></div>)}
+          {(def.fields ?? []).length < 6 && <button type="button" onClick={() => set({ fields: [...(def.fields ?? []), { label: "", type: "text" }] })} className={softBtn}><Plus className="h-4 w-4" />Add a field</button>}
+          <label className={label}>Stages to move things through (optional, one per line)<textarea value={(def.statuses ?? []).join("\n")} onChange={(e) => set({ statuses: e.target.value.split("\n").slice(0, 5) })} rows={3} placeholder={"To do\nDoing\nDone"} className={`${field} mt-1`} /></label>
+        </fieldset>}
+        {def.kind === "log" && <div className="grid grid-cols-2 gap-3">
+          <label className={label}>What's counted<input value={def.unit ?? ""} onChange={(e) => set({ unit: e.target.value })} maxLength={20} placeholder="cups, minutes, pages" className={`${field} mt-1`} /></label>
+          <label className={label}>Daily goal (optional)<input value={def.goal ?? ""} onChange={(e) => set({ goal: Number(e.target.value) || undefined })} inputMode="decimal" className={`${field} mt-1`} /></label>
+          <label className={`${label} col-span-2`}>The question each day<input value={def.ask ?? ""} onChange={(e) => set({ ask: e.target.value })} maxLength={80} placeholder="How many cups of water today?" className={`${field} mt-1`} /></label>
+        </div>}
+        {def.kind === "cards" && <>
+          <label className={label}>Each one is a…<input value={def.noun ?? ""} onChange={(e) => set({ noun: e.target.value })} maxLength={20} placeholder="question, tip, prompt" className={`${field} mt-1`} /></label>
+          <label className={label}>Cards (one per line, at least 5; add " | " and an answer to hide it until tapped)<textarea value={(def.cards ?? []).map((c) => (c.a ? `${c.t} | ${c.a}` : c.t)).join("\n")} onChange={(e) => set({ cards: e.target.value.split("\n").map((l) => { const [t, ...a] = l.split(" | "); return a.length ? { t, a: a.join(" | ") } : { t }; }) })} rows={8} className={`${field} mt-1`} /></label>
+        </>}
+
+        <label className={label}>Category<select value={def.category} onChange={(e) => set({ category: e.target.value as any })} className={`${field} mt-1`}>{CREATOR_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+        <fieldset><legend className={label}>Icon</legend><div className="mt-1 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{CREATOR_ICONS.map((ic) => { const I = kitIcon(ic); return <button key={ic} type="button" onClick={() => set({ icon: ic })} aria-pressed={def.icon === ic} aria-label={ic} className={`flex h-10 w-10 items-center justify-center rounded-xl ${ring} ${def.icon === ic ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-sub)]"}`}><I className="h-5 w-5" /></button>; })}</div></fieldset>
+        <fieldset><legend className={label}>Color</legend><div className="mt-1 flex flex-wrap gap-2">{CREATOR_COLORS.map((c) => <button key={c} type="button" onClick={() => set({ color: c })} aria-pressed={def.color === c} aria-label={c} className={`h-9 w-9 rounded-full ${ring} ${def.color === c ? "ring-2 ring-[var(--s-text)] ring-offset-2 ring-offset-[var(--s-bg)]" : ""}`} style={{ background: c }} />)}</div></fieldset>
+
+        <fieldset><legend className={label}>Price</legend>
+          <div className="mt-1 flex flex-wrap gap-2">{PRICE_TIERS.map((t) => <button key={t} type="button" onClick={() => setPrice(t)} aria-pressed={price === t} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-bold ${ring} ${price === t ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`} data-testid="creator-price">{t ? `${t} credits (${dollars(t)})` : "Free"}</button>)}</div>
+          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">{price ? `You earn ${dollars(creatorCut(price))} each time it's bought.${payoutsReady ? "" : " Set up payouts before you send a paid plugin for review."}` : "Free plugins can be listed right away after the check."}</p>
+        </fieldset>
+      </div>
+
+      <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Preview">
+        <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{creditsLabel(price)}</p></div></div>
+        <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></div>
+        {problems.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900" data-testid="creator-problems">Before it can be checked, it needs {problems.join(", ")}.</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy || def.name.trim().length < 1} onClick={() => save(false)} className={softBtn}>Save</button>
+          <button type="button" disabled={busy || problems.length > 0} onClick={() => save(true)} className={solid} data-testid="creator-submit"><Send className="h-4 w-4" />Save and send for review</button>
+        </div>
+      </aside>
+    </div>
+  </div>;
+}
