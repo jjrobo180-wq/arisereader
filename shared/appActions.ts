@@ -149,3 +149,10 @@ Any other premium app, using the field names you saw when you looked:
 {"type":"app","app":"pro-<id>","do":"add","args":{"list":"<array field>","item":{...}}}  {"type":"app","app":"pro-<id>","do":"update","args":{"list":"<array field>","id":"<item id>","changes":{...}}}
 {"type":"app","app":"pro-<id>","do":"remove","args":{"list":"<array field>","id":"<item id>"}}  {"type":"app","app":"pro-<id>","do":"set","args":{"changes":{"<top-level field>":...}}}
 "She just ate" or "he drank a cup" with Potty Training: log it (that starts the reminder). "Start the potty timer": start_timer.`;
+
+/** The premium app a gallery plugin installs ("#/pro?app=potty" → "pro-potty"), or "" for any other plugin. */
+export function premiumAppOf(p: { target?: { kind?: string; href?: string } }): string {
+  if (p.target?.kind !== "officeApp") return "";
+  const m = /^#\/pro\?(?:.*&)?app=([a-z0-9-]+)/.exec(String(p.target.href || ""));
+  return m && isAiApp(`pro-${m[1]}`) ? `pro-${m[1]}` : "";
+}

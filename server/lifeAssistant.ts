@@ -126,7 +126,10 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     // Potty Training's children and its running reminder, since "she just ate" needs no look first.
     const appData = async (id: string): Promise<any> => { try { const raw = await deps.readAppData?.(userId, id); return raw ? JSON.parse(raw).data ?? null : null; } catch { return null; } };
     let apps: string[] = [];
-    try { apps = ((await deps.listApps?.(userId)) || []).filter(isAiApp).slice(0, 60); } catch { apps = []; }
+    try { apps = ((await deps.listApps?.(userId)) || []).filter(isAiApp); } catch { apps = []; }
+    // Plus the ones they've added that have nothing saved yet (sent by the app).
+    if (Array.isArray(req.body?.apps)) for (const a of req.body.apps.slice(0, 80)) if (typeof a === "string" && isAiApp(a) && !apps.includes(a)) apps.push(a);
+    apps = apps.slice(0, 80);
     let appsLine = "";
     if (apps.length) {
       const bits: string[] = [];

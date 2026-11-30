@@ -4,7 +4,8 @@
 // is handed to the phone so it rings even with Potty Training closed.
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp } from "@/lib/nativeApp";
-import { runAppAct, type AppAct } from "@shared/appActions";
+import { premiumAppOf, runAppAct, type AppAct } from "@shared/appActions";
+import { pluginsFor } from "@shared/pluginStore";
 import { clockOf } from "@shared/pro/potty/model";
 import { showRunningTimer, syncPottyTimer, turnOnPhone } from "@/lib/pottyPush";
 import { APP_DATA_CHANGED } from "@/lib/cloudDocs";
@@ -55,4 +56,16 @@ export async function runAiAppAct(token: string | null, act: AppAct, appName = "
       announce(act.app);
     },
   };
+}
+
+/** The premium apps ("pro-potty"…) among the plugins they've added in this hub, from the Plugin Gallery. */
+export function premiumAppsOn(info: { gallery: { id: string; installed: boolean }[] } | undefined, hub: "life" | "family" | "work"): string[] {
+  if (!info?.gallery?.length) return [];
+  const on = new Set(info.gallery.filter((g) => g.installed).map((g) => g.id));
+  const out = new Set<string>();
+  for (const p of pluginsFor(hub === "work" ? "work" : "life", { teacher: true, arise: true }) as any[]) {
+    const app = on.has(p.id) ? premiumAppOf(p) : "";
+    if (app) out.add(app);
+  }
+  return [...out].slice(0, 80);
 }

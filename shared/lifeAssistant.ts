@@ -5,7 +5,9 @@
 //
 // Nothing is made up about the person: only what's in this picture. Items get short refs (t3, e2, g1) so the AI
 // never sees or invents real ids. Which areas are shared is the person's choice (AssistantPrefs.share).
+import { kitDef, type KitDef, type KitRecord } from "./pluginKit";
 import { APP_ACTIONS_HELP, cleanAppAct, type AppAct } from "./appActions";
+import { MAKE_FILE_HELP, cleanMakeFile, type MakeFile } from "./officeActions";
 import { cleanFamily, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
 import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
@@ -216,10 +218,13 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     const locked = lockedKeys(f);
     let n = 0;
     const index: string[] = [];
+    const empty: string[] = [];
     for (const key of Object.keys(f).sort()) {
-      if (NOT_DATA.has(key) || locked.has(key)) continue;
+      if (NOT_DATA.has(key) || locked.has(key) || key === "kit" || key === "kitInstalled") continue;
       const v: any = (f as any)[key];
-      if (v == null || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || typeof v !== "object") continue;
+      // An empty list is still a plugin they can add to: named, so the AI knows the key for the first entry.
+      if (Array.isArray(v) && !v.length) { empty.push(key); continue; }
+      if (v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || typeof v !== "object") continue;
       if (Array.isArray(v)) {
         const rows = v.slice(-40).map((item: any) => {
           if (item && typeof item === "object" && typeof item.id === "string") { const k = ref("x", { kind: "item", id: item.id, key }, ++n); const { id: _id, ...rest } = item; return `[${k}] ${blob(rest, 300)}`; }
@@ -239,7 +244,12 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
       } else { more[k] = `${k}: ${blob(v, 5000)}`; index.push(k); }
     }
     if (shares(prefs, "tasks")) { const done = w.tasks.filter((t) => t.done && !t.archived).slice(-60); if (done.length) { more.done_tasks = `Checked off to-dos (newest 60):\n${done.map((t, i) => `[${ref("d", { kind: "task", id: t.id }, 100 + i)}] ${one(t.title)}${t.completedAt ? ` · ${t.completedAt.slice(0, 10)}` : ""}`).join("\n")}`; index.push("done_tasks"); } }
+    // Kit plugins (640 of them: Supply inventory, Field trips, Volunteers…) keep their entries in one list, "kit":
+    // each one is named here with its fields, and its own entries are under its own look key.
+    const kits = kitBlock((f as any).kitInstalled, (f as any).kit, "kit", () => ++n, ref);
+    if (kits.lines.length) { lines.push("", ...kits.lines); Object.assign(more, kits.more); index.push(...kits.index); }
     if (index.length) lines.push("", `Plugin data you can look at (ask with "look"): ${index.join(", ")}`);
+    if (empty.length) lines.push(`Plugin lists with nothing in them yet (data_add to them; look at a similar one for field names): ${empty.join(", ")}`);
   }
 
   if (app) {
@@ -318,6 +328,36 @@ export function historyMore(w: World, today: string, prefs: AssistantPrefs | und
   return { lines, more };
 }
 
+/** Kit plugins for the picture: each installed one by name and id with its fields, and its entries (newest 30)
+ *  under its own look key ("kit.3"), with refs so the AI can change or remove them. Used by LifeHub and WorkHub. */
+export function kitBlock(installed: unknown, records: unknown, listKey: string, next: () => number, ref: (p: string, r: Ref, n: number) => string): { lines: string[]; more: Record<string, string>; index: string[] } {
+  const ids = Array.isArray(installed) ? (installed as string[]).filter((x) => typeof x === "string") : [];
+  const recs: KitRecord[] = Array.isArray(records) ? (records as KitRecord[]).filter((r) => r && typeof r === "object" && typeof r.plugin === "string") : [];
+  const lines: string[] = [], more: Record<string, string> = {}, index: string[] = [];
+  const defs = [...new Set([...ids, ...recs.map((r) => r.plugin)])].map((id) => kitDef(id)).filter((d): d is KitDef => !!d);
+  if (!defs.length) return { lines, more, index };
+  // Many kits: their names here and their fields under one look key, so the picture stays within its size.
+  const many = defs.length > 20, defKey = `${listKey}.fields`, defLines: string[] = [];
+  lines.push(`Kit plugins (entries go in "${listKey}": data_add key "${listKey}" item {"plugin":"<id>","date":"YYYY-MM-DD","data":{<field>:...}}; data_update ref changes {"data":{<fields to change>}})${many ? `; look "${defKey}" for each one's fields` : ""}:`);
+  defs.forEach((d, i) => {
+    const fields = "fields" in d && Array.isArray((d as any).fields) ? (d as any).fields.map((x: any) => `${x.key}${x.type && x.type !== "text" ? `(${x.type})` : ""}`).join(", ")
+      : "items" in d && Array.isArray((d as any).items) ? `checklist items: ${(d as any).items.slice(0, 12).map((x: any) => (typeof x === "string" ? x : x?.label ?? x?.text ?? "")).join(", ")}` : "";
+    const mine = recs.filter((r) => r.plugin === d.id);
+    const key = `${listKey}.${i + 1}`;
+    const full = `- ${d.name} [${d.id}]${fields ? ` fields: ${fields}` : ""}${"statuses" in d && (d as any).statuses ? `; status field "status": ${(d as any).statuses.join("/")}` : ""} · ${mine.length} entries${mine.length ? ` (look "${key}")` : ""}`;
+    if (many) { defLines.push(full); lines.push(`- ${d.name} [${d.id}] · ${mine.length}${mine.length ? ` (look "${key}")` : ""}`); } else lines.push(full);
+    if (mine.length) {
+      more[key] = `${d.name} (${mine.length}${mine.length > 30 ? ", newest 30" : ""}):\n${mine.slice(-30).map((r) => `[${ref("k", { kind: "item", id: r.id, key: listKey }, next())}] ${r.date} ${blob(r.data, 300)}`).join("\n")}`;
+      index.push(`${key} (${d.name})`);
+    }
+  });
+  if (many) { more[defKey] = `Kit plugins' fields:\n${defLines.join("\n")}`; index.push(`${defKey} (fields of ${defs.length} kits)`); }
+  return { lines, more, index };
+}
+
+/** A kit entry's name: its first filled-in field ("Markers", "Zoo trip"). */
+export const kitTitle = (data: unknown) => { const v = data && typeof data === "object" ? Object.values(data as object).find((x) => typeof x === "string" && x.trim()) : ""; return one(String(v || "an entry"), 60); };
+
 /** Plugin data as compact JSON, cut to `max` characters. */
 function blob(v: unknown, max: number): string {
   let t = "";
@@ -365,7 +405,9 @@ export type Action =
   | { type: "add_plugin"; id: string } | { type: "remove_plugin"; id: string }
   | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string }
   // A premium app's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
-  | AppAct;
+  | AppAct
+  // A new Doc, Sheet or Slides file (shared/officeActions.ts), saved by the screen.
+  | MakeFile;
 export type AppAction = Extract<Action, { type: "add_plugin" | "remove_plugin" | "set_theme" | "set_night" | "open_app" }>;
 export const isAppAction = (a: Action): a is AppAction => ["add_plugin", "remove_plugin", "set_theme", "set_night", "open_app"].includes(a.type);
 
@@ -406,13 +448,14 @@ export function cleanActions(raw: unknown): Action[] {
       case "remember": { const text = str(x.text, 300); if (text) out.push({ type: "remember", text }); break; }
       case "log_day": { const text = str(x.text, 400); if (text) out.push({ type: "log_day", text, mood: num(x.mood, 1, 5) ?? undefined, date: date(x.date) }); break; }
       case "log_sleep": { const bed = time(x.bed), wake = time(x.wake); if (bed && wake) out.push({ type: "log_sleep", bed, wake, date: date(x.date), quality: num(x.quality, 1, 5) ?? undefined }); break; }
-      case "data_add": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.item && typeof x.item === "object" && !Array.isArray(x.item)) out.push({ type: "data_add", key, item: x.item }); break; }
+      case "data_add": { const key = str(x.key, 40); if (/^((fit|work)\.)?[a-zA-Z]+$/.test(key) && x.item && typeof x.item === "object" && !Array.isArray(x.item)) out.push({ type: "data_add", key, item: x.item }); break; }
       case "data_update": { const ref = refOf(x.ref); if (ref && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_update", ref, changes: x.changes }); break; }
       case "data_remove": { const ref = refOf(x.ref); if (ref) out.push({ type: "data_remove", ref }); break; }
-      case "data_set": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_set", key, changes: x.changes }); break; }
+      case "data_set": { const key = str(x.key, 40); if (/^((fit|work)\.)?[a-zA-Z]+$/.test(key) && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_set", key, changes: x.changes }); break; }
       case "add_plugin": case "remove_plugin": case "set_theme": case "open_app": { const id = str(x.id, 80); if (/^[\w:.-]+$/.test(id)) out.push({ type: x.type, id } as Action); break; }
       case "set_night": out.push({ type: "set_night", on: x.on !== false }); break;
       case "app": { const a = cleanAppAct(x); if (a) out.push(a); break; }
+      case "make_file": { const f = cleanMakeFile(x); if (f) out.push(f); break; }
     }
   }
   return out;
@@ -599,11 +642,25 @@ export function apply(a: Action, w: World, prefs: AssistantPrefs, refs: Record<s
       } else {
         if (!Array.isArray(was ?? [])) return null;
         const list: any[] = Array.isArray(was) ? was : [];
-        if (a.type === "data_add") { const nid = id(); next = [...list, { ...a.item, id: nid }]; itemId = nid; what = `Added to ${label(name)}: ${titleOf(a.item)}`; }
+        if (a.type === "data_add") {
+          const nid = id();
+          // A kit entry: today's date unless given, and named by its plugin ("Added to Field trips: Zoo").
+          const item = name === "kit" ? { date: new Date().toISOString().slice(0, 10), ...a.item } : a.item;
+          next = [...list, { ...item, id: nid }]; itemId = nid;
+          const kd = name === "kit" ? kitDef(String((a.item as any)?.plugin || "")) : undefined;
+          what = kd ? `Added to ${kd.name}: ${kitTitle((a.item as any)?.data)}` : `Added to ${label(name)}: ${titleOf(a.item)}`;
+        }
         else {
           const at = list.findIndex((x) => x?.id === itemId); if (at < 0) return null;
-          if (a.type === "data_remove") { next = list.filter((_, i) => i !== at); what = `Removed from ${label(name)}: ${titleOf(list[at])}`; }
-          else { const { id: _drop, ...changes } = a.changes as any; next = list.map((x, i) => (i === at ? { ...x, ...changes } : x)); what = `Updated ${titleOf(next[at])} in ${label(name)}`; }
+          if (a.type === "data_remove") { next = list.filter((_, i) => i !== at); const kd = name === "kit" ? kitDef(String(list[at]?.plugin || "")) : undefined; what = kd ? `Removed from ${kd.name}: ${kitTitle(list[at].data)}` : `Removed from ${label(name)}: ${titleOf(list[at])}`; }
+          else {
+            const { id: _drop, ...changes } = a.changes as any;
+            // A kit entry's fields live under "data": changing one field keeps the others.
+            const merged = (x: any) => (name === "kit" && changes.data && typeof changes.data === "object" ? { ...x, ...changes, data: { ...(x.data || {}), ...changes.data } } : { ...x, ...changes });
+            next = list.map((x, i) => (i === at ? merged(x) : x));
+            const kd = name === "kit" ? kitDef(String(next[at]?.plugin || "")) : undefined;
+            what = kd ? `Updated ${kitTitle(next[at].data)} in ${kd.name}` : `Updated ${titleOf(next[at])} in ${label(name)}`;
+          }
         }
       }
       // Kept to the plugin's own shape: whatever its cleaner wouldn't keep, isn't made.
@@ -630,7 +687,7 @@ export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, ref
   const done: Done[] = [];
   for (const a of actions) {
     // The app itself and premium apps' own data are changed by the screen (LifeAssistant, lib/aiAppActions.ts).
-    if (isAppAction(a) || a.type === "app") continue;
+    if (isAppAction(a) || a.type === "app" || a.type === "make_file") continue;
     const d = apply(a, w, prefs, refs, now, id);
     if (!d) continue;
     done.push(d); w = d.world; prefs = d.prefs;
@@ -711,6 +768,8 @@ Goal progress, events, habits, groceries and notes can also be changed with data
 The app: {"type":"add_plugin","id":"<gallery id>"}  {"type":"remove_plugin","id":"..."}  {"type":"set_theme","id":"<theme id>"}
 {"type":"set_night","on":true}  {"type":"open_app","id":"<menu app id>"}
 ${APP_ACTIONS_HELP}
+
+${MAKE_FILE_HELP}
 NEVER say you did, are doing or will do something ("I'll start the timer", "Logged it") unless the matching action is in
 "actions". If there's no action for it, say plainly that you can't do that yet and how they can do it in the app.`;
 
@@ -908,6 +967,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));
     // A premium app (Potty Training…): anything they tell or ask it to do there ("she just ate", "start the timer").
     case "app": return wantsChange(q) || !isQuestion(q) || yes || /\b(start|stop|log|track|set|add|timer|remind)\b/i.test(q);
+    case "make_file": return /\b(make|create|write|draft|start|build|put together|new|turn|type up|set up)\b/i.test(q) || yes;
     default: return false;
   }
 }
@@ -941,7 +1001,7 @@ export function wantsLocal(q: string): boolean {
 
 /** The reply says it did something ("I've switched", "added", "logged") but no change came with it. */
 export const claimsWithoutDoing = (reply: string, actions: Action[]) => !actions.length && (
-  /\b(i'?ve|i have|i)\s+(just\s+)?(switched|turned|added|logged|set|moved|checked|marked|removed|changed|scheduled|put|updated|created|saved|started|stopped|tracked|booked)\b/i.test(reply)
+  /\b(i'?ve|i have|i)\s+(just\s+)?(switched|turned|added|logged|set|moved|checked|marked|removed|changed|scheduled|put|updated|created|made|saved|started|stopped|tracked|booked)\b/i.test(reply)
   // "I'll start the potty training timer now", "I'm starting it", "Starting the timer": a promise with nothing behind it.
   || /\b(i'?ll|i will|i'?m going to|i am going to|i'?m|i am|let me)\s+(now\s+)?(go ahead and\s+)?(start|starting|switch|turn|add|adding|log|logging|set|setting|move|check|mark|remove|change|schedule|put|update|create|save|track|tracking|stop|book)\b/i.test(reply)
   || /^\s*(starting|logging|adding|setting|tracking|all set)\b/i.test(reply));

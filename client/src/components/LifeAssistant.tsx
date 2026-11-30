@@ -9,7 +9,9 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
-import { runAiAppAct } from "@/lib/aiAppActions";
+import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
+import { docsApi } from "@/lib/cloudDocs";
+import { fileContent, fileLabel } from "@shared/officeActions";
 import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import type { Ref } from "@shared/lifeAssistant";
@@ -239,6 +241,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more,
+            // Premium apps they've added (Potty Training…), even ones with nothing saved yet, so the AI can act in them.
+            apps: premiumAppsOn(appNow?.info, hub),
             // Each answer carries what it changed (and what they undid), so the AI knows what's already done.
             messages: next.slice(-20).map((t) => ({ role: t.role, content: [t.content || (t.changes?.length ? "Done." : ""),
               t.files?.length && t !== next[next.length - 1] ? `[Attached earlier: ${t.files.map((f) => f.name).join(", ")}]` : "",
@@ -293,6 +297,15 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           const r = await runAiAppAct(token, a);
           if (r.ok) { const u = r.undo; changes.push({ label: r.label, done: { label: r.label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { void u(); return { world: w, prefs: p }; } } }); }
           else failed.push(r.why);
+        }
+        // A new Doc, Sheet or Slides file, saved the way the Office apps' "New" button saves one (in Docs/Sheets/Slides).
+        for (const a of actions) {
+          if (a.type !== "make_file") continue;
+          try {
+            const d = await docsApi(token).create(a.kind, a.name, fileContent(a));
+            const label = fileLabel(a);
+            changes.push({ label, done: { label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { void docsApi(token).trash(d.id).catch(() => {}); return { world: w, prefs: p }; } } });
+          } catch (e: any) { failed.push(`${a.name} couldn't be made (${e?.message || "try again"}).`); }
         }
       }
       // No internal ids ("(food1)", "[t3]") in what they read.

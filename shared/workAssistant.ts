@@ -2,9 +2,10 @@
 // (shared/teacherHub.ts); this turns its to-dos, lists and notes into the shape Arise Intelligence already works with, and
 // back, and adds the rest of work (meetings, lessons, emails, schedule) to the picture. Students' records (names in
 // goals, behavior, services) are only shared when the person turns on "Students" (off by default).
+import { kitDef } from "./pluginKit";
 import { emptyFamily, type Family } from "./familyHub";
 import { normalizeWorkspace, type Workspace } from "./teacherHub";
-import type { AList, ATask, AssistantPrefs, Ref } from "./lifeAssistant";
+import { kitBlock, kitTitle, type AList, type ATask, type AssistantPrefs, type Ref } from "./lifeAssistant";
 import { cleanAssistant, shares } from "./assistantPrefs";
 
 const RECUR: Record<string, ATask["repeat"]> = { Daily: "daily", Weekly: "weekly", Monthly: "monthly" };
@@ -50,7 +51,17 @@ const blob = (v: unknown, max: number) => { let t = ""; try { t = JSON.stringify
 
 /** WorkKeys the AI may look at and change (the same field names as WorkHub's own). */
 export const WORK_KEYS = ["meetings", "lessons", "emails", "schedules", "parentLogs", "assignments", "goals", "behavior", "attendance", "services", "serviceLogs", "students", "gradeScores"] as const;
-const STUDENT_KEYS = new Set(["parentLogs", "assignments", "goals", "behavior", "attendance", "services", "serviceLogs", "students", "gradeScores"]);
+/** Lists about students: only seen or changed when they share Students with the AI. */
+const STUDENT_KEYS = new Set(["parentLogs", "assignments", "goals", "behavior", "attendance", "services", "serviceLogs", "students", "gradeScores",
+  "caseload", "parents", "incidents", "oneOnOnes", "makeups", "gradePlans", "iepNotes", "iepDrafts", "pushInNotes", "goalQuizzes", "minuteBlocks",
+  "helpLogs", "ariseRecords", "spedContacts", "pmFiles", "questions", "results", "recorded", "goalIds", "goalsStd", "arise", "profiles"]);
+/** WorkHub's settings and bookkeeping, and the lists the main AI handles itself (to-dos, notes). */
+const WORK_SKIP = new Set(["tasks", "notes", "layout", "notify", "visibleTabs", "groupOrder", "pins", "lock", "version", "profile", "kitInstalled",
+  "hiddenEvents", "hiddenCalendars", "extraCalendars", "minutesShared", "lessonState", "assistant", "daily", "taskLists", "guideLinks", "calendars", "minuteOptionalDays"]);
+/** Every WorkHub list the AI may look at and change: all of them but settings, and students' only when shared. */
+export function workListKeys(ws: Workspace, studentsShared: boolean): string[] {
+  return Object.keys(ws).filter((k) => Array.isArray((ws as any)[k]) && !WORK_SKIP.has(k) && (studentsShared || !STUDENT_KEYS.has(k))).sort();
+}
 
 /** The rest of WorkHub for the picture: what's coming up, and every list's detail to look at. */
 export function workPicture(ws: Workspace, today: string, prefs: AssistantPrefs | undefined): { text: string; more: Record<string, string>; refs: Record<string, Ref> } {
@@ -72,15 +83,20 @@ export function workPicture(ws: Workspace, today: string, prefs: AssistantPrefs 
   if (!students) lines.push("", "Students' records aren't shared with you (they can turn on Students in your settings).");
   let n = 0;
   const index: string[] = [];
-  for (const key of WORK_KEYS) {
-    if (STUDENT_KEYS.has(key) && !students) continue;
+  const empty: string[] = [];
+  for (const key of workListKeys(ws, students)) {
+    if (key === "kit") continue; // kit plugins: one by one below
     const list: any[] = Array.isArray((ws as any)[key]) ? (ws as any)[key] : [];
-    if (!list.length) continue;
+    if (!list.length) { empty.push(`work.${key}`); continue; }
     const k = `work.${key}`;
     more[k] = `${k} (${list.length}${list.length > 40 ? ", newest 40" : ""}):\n${list.slice(-40).map((x) => { const r = `w${++n}`; refs[r] = { kind: "item", id: String(x.id), key: k }; const { id: _id, ...rest } = x; if (!students) { delete (rest as any).student; delete (rest as any).students; delete (rest as any).links; } return `[${r}] ${blob(rest, 280)}`; }).join("\n")}`;
     index.push(`${k} (${list.length})`);
   }
+  // WorkHub's kit plugins (Field trips, Volunteers…), each by name with its fields and entries.
+  const kits = kitBlock((ws as any).kitInstalled, (ws as any).kit, "work.kit", () => ++n, (p, r, k) => { const key = `w${k}`; refs[key] = r; return key; });
+  if (kits.lines.length) { lines.push("", ...kits.lines); Object.assign(more, kits.more); index.push(...kits.index); }
   if (index.length) lines.push("", `WorkHub data you can look at (ask with "look"): ${index.join(", ")}`);
+  if (empty.length) lines.push(`WorkHub lists with nothing in them yet (data_add to them): ${empty.join(", ")}`);
   return { text: lines.join("\n"), more, refs };
 }
 
@@ -90,13 +106,20 @@ export function applyWorkData(ws: Workspace, a: { type: string; key?: string; re
   if (a.ref) { const r = refs[a.ref]; if (!r || r.kind !== "item" || !r.key?.startsWith("work.")) return null; key = r.key; itemId = r.id; }
   if (!key.startsWith("work.")) return null;
   const name = key.slice(5);
-  if (!(WORK_KEYS as readonly string[]).includes(name) || (STUDENT_KEYS.has(name) && !shares(prefs, "students"))) return null;
+  // Kit entries ("kit") are allowed before the first one exists: the list is made with it.
+  if (name !== "kit" && !workListKeys(ws, shares(prefs, "students")).includes(name)) return null;
   const was: any[] = Array.isArray((ws as any)[name]) ? (ws as any)[name] : [];
   let next: any[];
   let label = "";
   const title = (x: any) => one(x?.title ?? x?.subject ?? x?.type ?? x?.label ?? x?.name ?? x?.date ?? "item", 50);
-  if (a.type === "data_add" && a.item && typeof a.item === "object") { itemId = id(); next = [...was, { ...a.item, id: itemId }]; label = `Added to ${name}: ${title(a.item)}`; }
-  else if (a.type === "data_update" && itemId) { const { id: _i, ...ch } = a.changes || {}; next = was.map((x) => (x.id === itemId ? { ...x, ...ch } : x)); label = `Updated ${title(next.find((x) => x.id === itemId))} in ${name}`; }
+  const kd = (x: any) => (name === "kit" ? kitDef(String(x?.plugin || "")) : undefined);
+  if (a.type === "data_add" && a.item && typeof a.item === "object") {
+    itemId = id();
+    const item = name === "kit" ? { date: new Date().toISOString().slice(0, 10), ...a.item } : a.item;
+    next = [...was, { ...item, id: itemId }];
+    label = kd(a.item) ? `Added to ${kd(a.item)!.name}: ${kitTitle(a.item.data)}` : `Added to ${name}: ${title(a.item)}`;
+  }
+  else if (a.type === "data_update" && itemId) { const { id: _i, ...ch } = a.changes || {}; next = was.map((x) => (x.id === itemId ? (name === "kit" && ch.data && typeof ch.data === "object" ? { ...x, ...ch, data: { ...(x.data || {}), ...ch.data } } : { ...x, ...ch }) : x)); label = `Updated ${title(next.find((x) => x.id === itemId))} in ${name}`; }
   else if (a.type === "data_remove" && itemId) { next = was.filter((x) => x.id !== itemId); label = `Removed from ${name}: ${title(was.find((x) => x.id === itemId))}`; }
   else return null;
   const kept = (normalizeWorkspace({ ...ws, [name]: next }) as any)[name];
