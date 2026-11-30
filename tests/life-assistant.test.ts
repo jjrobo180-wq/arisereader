@@ -107,7 +107,7 @@ test("what it remembers is kept and cleaned with the family", () => {
 test("the server route sends the picture, does one web search when asked, and returns clean changes", async () => {
   const { registerAssistantRoutes } = await import("../server/lifeAssistant");
   const routes: Record<string, any> = {};
-  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; } };
+  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; }, get: () => {} };
   const settings = new Map<string, string>();
   const seen: string[] = [];
   let calls = 0;
@@ -126,7 +126,7 @@ test("the server route sends the picture, does one web search when asked, and re
   await routes["/api/assistant"]({ user: { id: 7 }, body: { today: "2026-11-28", about: "Name: Jay", messages: [{ role: "user", content: "weather? and remind me sunglasses" }] } }, res);
   assert.equal(status, 200);
   assert.deepEqual(seen, ["had picture", "search:weather denver today", "had picture", "checked"]);
-  assert.equal(out.reply, "Sunny! Added it.");
+  assert.equal(out.reply, "Sunny! Added it.\n\nSource: a web search (it may not be current)", "web facts always name where they came from");
   assert.deepEqual(out.actions.map((a: any) => a.type), ["add_task"]);
   assert.equal(out.searched, "weather denver today");
   assert.equal(JSON.parse(settings.get("assistant_usage_u7")!).count, 1);
@@ -196,7 +196,7 @@ test("calories left comes from the same goal the fitness app uses", () => {
 test("the server sends a plugin's detail only when the AI asks to look", async () => {
   const { registerAssistantRoutes } = await import("../server/lifeAssistant");
   const routes: Record<string, any> = {};
-  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; } };
+  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; }, get: () => {} };
   const prompts: string[] = [];
   registerAssistantRoutes(app, (_q: any, _r: any, n: any) => n(), {
     getSetting: async () => "", upsertSetting: async () => {}, configured: () => true, search: async () => "",
@@ -227,7 +227,7 @@ test("accountability: who did what today, and today's program workout", () => {
 test("a failed AI call is tried once more, smaller", async () => {
   const { registerAssistantRoutes } = await import("../server/lifeAssistant");
   const routes: Record<string, any> = {};
-  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; } };
+  const app: any = { post: (p: string, _a: any, h: any) => { routes[p] = h; }, get: () => {} };
   const sizes: number[] = [];
   registerAssistantRoutes(app, (_q: any, _r: any, n: any) => n(), {
     getSetting: async () => "", upsertSetting: async () => {}, configured: () => true,
@@ -279,7 +279,7 @@ test("the weather comes from Open-Meteo for the place in their Weather plugin", 
   try {
     const routes: Record<string, any> = {};
     const prompts: string[] = [];
-    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; } } as any, (_q: any, _r: any, n: any) => n(), {
+    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; }, get: () => {} } as any, (_q: any, _r: any, n: any) => n(), {
       getSetting: async () => "", upsertSetting: async () => {}, configured: () => true,
       ask: async (m) => { prompts.push(m[0].content); return prompts.length === 1 ? '{"reply":"","search":"weather today"}' : '{"reply":"Clear and 41°F in Denver."}'; },
     });
@@ -288,7 +288,7 @@ test("the weather comes from Open-Meteo for the place in their Weather plugin", 
     await routes["/api/assistant"]({ user: { id: 9 }, body: { place: "Denver", tz: "America/Denver", about: "Name: Jay", messages: [{ role: "user", content: "what's the weather" }] } }, res);
     assert.ok(urls.some((u) => u.includes("geocoding") && u.includes("Denver")));
     assert.match(prompts[1], /Weather for Denver, Colorado from Open-Meteo/);
-    assert.equal(out.reply, "Clear and 41°F in Denver.");
+    assert.equal(out.reply, "Clear and 41°F in Denver.\n\nSource: Open-Meteo forecast for Denver, Colorado");
   } finally { globalThis.fetch = realFetch; }
 });
 
@@ -315,7 +315,7 @@ test("an answer that says it did something without doing it is asked again; an e
   const { registerAssistantRoutes } = await import("../server/lifeAssistant");
   const run = async (answers: string[]) => {
     const routes: Record<string, any> = {};
-    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; } } as any, (_q: any, _r: any, n: any) => n(), {
+    registerAssistantRoutes({ post: (p: string, _a: any, h: any) => { routes[p] = h; }, get: () => {} } as any, (_q: any, _r: any, n: any) => n(), {
       getSetting: async () => "", upsertSetting: async () => {}, configured: () => true, ask: async () => answers.shift() ?? "",
     });
     let out: any = null, status = 200;

@@ -36,5 +36,5 @@ test("both checks run on every answer, up to two rounds, before it's sent", () =
   assert.match(s, /for \(let round = 0; round < 2; round\+\+\) \{\s*const wrong = await problems\(answer\.reply\);/);
   assert.match(s, /const exact = madeUpFacts\(reply, known\)/);
   assert.match(s, /content: FACT_CHECK_SYSTEM/);
-  assert.ok(s.indexOf("await problems(answer.reply)") < s.indexOf("return res.json({ reply: answer.reply"), "checked before it's sent");
+  assert.ok(s.indexOf("await problems(answer.reply)") < s.indexOf("return res.json({ reply, actions"), "checked before it's sent");
 });

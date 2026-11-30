@@ -818,7 +818,10 @@ ABOUT ARISE TO DO (answer questions about the app from this):
 Reply ONLY with JSON, no other text:
 {"reply": "what you say (plain text, short paragraphs or - lists)", "actions": [ ... ],
  "look": ["money", "recipes", "gallery"]  (ONLY to see plugin data listed under "Plugin data you can look at", or "gallery"; you'll get it and answer again),
- "search": "a web search, ONLY for current facts like news, weather, scores, prices or hours"}
+ "search": "a web search, ONLY for current facts like news, weather, scores, prices or hours",
+ "show": ["t1", "e3", "$2", "money:2026-12", "food:today"]  (up to 8 of THEIR things your answer is about: refs from above, "money:YYYY-MM" for a
+   month's money, "food:today" for today's food. They appear as cards under your reply, built from their real data, so
+   name the things you talk about; leave it empty when the answer isn't about their things)}
 When you use look or search, leave actions empty; you'll answer again with the results.
 
 Actions:
@@ -846,7 +849,7 @@ NEVER say you did, are doing or will do something ("I'll start the timer", "Logg
 "actions". If there's no action for it, say plainly that you can't do that yet and how they can do it in the app.`;
 
 /** The AI's answer, made safe: the reply text, the changes, and a web search if it asked for one. */
-export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string; look: string[] } {
+export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string; look: string[]; show: string[] } {
   if (typeof raw !== "string") raw = String(raw ?? "");
   let text = String(raw || "").trim();
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
@@ -854,9 +857,9 @@ export function readAnswer(raw: string): { reply: string; actions: Action[]; sea
   const start = text.indexOf("{"); const end = text.lastIndexOf("}");
   let body: any = null;
   if (start >= 0 && end > start) { try { body = JSON.parse(text.slice(start, end + 1)); } catch { body = null; } }
-  if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "", look: [] };
+  if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "", look: [], show: [] };
   const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k) || /^app:(pro|notes)-[a-z0-9-]{1,50}$/.test(k)).slice(0, 8);
-  return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look };
+  return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look, show: cleanShow(body.show) };
 }
 
 // ---- On the iPhone itself (native/arise-local-ai: Apple's on-device model) ----
@@ -1077,3 +1080,147 @@ export const claimsWithoutDoing = (reply: string, actions: Action[]) => !actions
   // "I'll start the potty training timer now", "I'm starting it", "Starting the timer": a promise with nothing behind it.
   || /\b(i'?ll|i will|i'?m going to|i am going to|i'?m|i am|let me)\s+(now\s+)?(go ahead and\s+)?(start|starting|switch|turn|add|adding|log|logging|set|setting|move|check|mark|remove|change|schedule|put|update|create|save|track|tracking|stop|book)\b/i.test(reply)
   || /^\s*(starting|logging|adding|setting|tracking|all set)\b/i.test(reply));
+
+// ---- Fact cards: the real things an answer is about, shown under it ----
+// The AI names them in "show" (refs like t1, e3, $2, or "money:2026-12", "food:today"); each card is built here from
+// their data, never from what the AI wrote, so what they see on a card is exactly what their app holds. Tapping one
+// opens that part of the app (the first of `open` their menu has).
+
+export type FactCard = {
+  ref: string;
+  kind: "task" | "event" | "bill" | "budget" | "expense" | "habit" | "goal" | "money" | "food" | "meal" | "grocery" | "note" | "item";
+  title: string;
+  lines: string[];
+  tone: "ok" | "warn" | "bad" | "plain";
+  /** Menu ids to open, best first. */
+  open: string[];
+};
+export const SHOW_MAX = 8;
+const SHOW_REF = /^(?:[a-z]{1,5}|\$)\d{1,4}$|^money:\d{4}-\d{2}$|^food:today$/;
+/** The "show" list from an answer, made safe: known shapes only, no repeats, at most 8. */
+export function cleanShow(raw: unknown): string[] {
+  const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+  return [...new Set(list.map((x) => String(x ?? "").trim().replace(/^\[|\]$/g, "")).filter((x) => SHOW_REF.test(x)))].slice(0, SHOW_MAX);
+}
+
+const usd = (n: number) => `$${Math.abs(n % 1) > 0.001 ? n.toFixed(2) : Math.round(n).toLocaleString("en-US")}`;
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Today", "Tomorrow", "Yesterday" or "Mon, Nov 30". */
+export function dayLabel(key: string, today: string): string {
+  if (key === today) return "Today";
+  if (key === addDays(today, 1)) return "Tomorrow";
+  if (key === addDays(today, -1)) return "Yesterday";
+  const d = fromKey(key);
+  return `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${MONTH_SHORT[d.getMonth()]} ${d.getDate()}${key.slice(0, 4) !== today.slice(0, 4) ? `, ${key.slice(0, 4)}` : ""}`;
+}
+const FOOD_OPEN = ["kit-fit:life-fit-food", "health", "cooked", "meals"];
+
+/**
+ * Cards for the things an answer is about, from their real data. `lineOf` (optional) gives the picture's own line for
+ * a ref this doesn't know (another hub's items, plugin data), so those get a plain card too.
+ */
+export function factCards(show: string[], refs: Record<string, Ref>, w: World, today: string, lineOf?: (ref: string) => string): FactCard[] {
+  const f = w.family;
+  const month = today.slice(0, 7);
+  const moneySrc = { money: f.money, bills: (f.bills || []) as PlanBill[], budget: f.budget || [], expenses: f.expenses || [], income: (f as any).income };
+  const screen = (mo: string) => budgetScreen(moneySrc, mo, today);
+  const cards: FactCard[] = [];
+  for (const key of cleanShow(show)) {
+    try {
+      const c = cardFor(key);
+      if (c) cards.push(c);
+    } catch { /* a card that can't be built is left out, never guessed */ }
+  }
+  return cards;
+
+  function cardFor(key: string): FactCard | null {
+    if (key.startsWith("money:")) {
+      const mo = key.slice(6);
+      const b = screen(mo);
+      const off = b.fourth.label === "Over-planned" || b.fourth.label === "Short";
+      return { ref: key, kind: "money", title: `Money in ${b.label}`, tone: off || b.pic.late ? "bad" : "plain", open: ["money"],
+        lines: [`${b.headline.label}: ${usd(b.headline.value)}`, `${b.fourth.label}: ${usd(b.fourth.value)}`, `Bills left ${usd(b.pic.billsLeft)} of ${usd(b.pic.billsOwed)}`, `Spent ${usd(b.pic.spent)} of ${usd(b.pic.budgeted)} planned`, ...(b.pic.late ? [`${b.pic.late} bill${b.pic.late === 1 ? "" : "s"} late`] : [])] };
+    }
+    if (key === "food:today") {
+      const fit = w.fit;
+      if (!fit) return null;
+      const foods = fit.foods.filter((x) => x.date === today);
+      const sum = foods.reduce((a, x) => ({ kcal: a.kcal + x.kcal * x.servings, p: a.p + x.p * x.servings }), { kcal: 0, p: 0 });
+      const g = fitGoals(fit.profile, fit.weights.at(-1)?.kg, fromKey(today));
+      const left = g.kcal - Math.round(sum.kcal);
+      return { ref: key, kind: "food", title: "Food today", tone: left < 0 ? "warn" : "plain", open: FOOD_OPEN,
+        lines: [`${Math.round(sum.kcal).toLocaleString("en-US")} of ${g.kcal.toLocaleString("en-US")} kcal`, left >= 0 ? `${left.toLocaleString("en-US")} kcal left` : `${(-left).toLocaleString("en-US")} kcal over`, `Protein ${Math.round(sum.p)} of ${g.p} g`, `Water ${(fit.water[today] ?? 0).toLocaleString("en-US")} of ${fit.profile.waterGoalMl.toLocaleString("en-US")} ml`] };
+    }
+    const r = refs[key];
+    if (!r) return null;
+    if (r.kind === "task") {
+      const t = w.tasks.find((x) => x.id === r.id);
+      if (!t) return null;
+      const late = !t.done && !!t.due && t.due < today;
+      const list = w.lists.find((l) => l.id === t.listId)?.name;
+      return { ref: key, kind: "task", title: t.title, tone: t.done ? "ok" : late ? "bad" : t.due === today ? "warn" : "plain", open: ["tasks"],
+        lines: [t.done ? "Done" : t.due ? `${late ? "Overdue · was due" : "Due"} ${dayLabel(t.due, today)}${t.time ? ` at ${niceTime(t.time)}` : ""}` : "No due date", ...(list ? [list] : []), ...(t.repeat !== "none" ? [`Repeats ${t.repeat}`] : []), ...(t.priority === "high" ? ["High priority"] : [])] };
+    }
+    if (r.kind === "event") {
+      const e = (f.events || []).find((x) => x.id === r.id);
+      if (!e) return null;
+      // The next day it happens (repeats placed by the app), or the last one if it's all in the past.
+      let on = "";
+      for (let k = 0; k <= 400 && !on; k++) { const d = addDays(today, k); if (occursOn(e, d)) on = d; }
+      for (let k = 1; k <= 400 && !on; k++) { const d = addDays(today, -k); if (occursOn(e, d)) on = d; }
+      return { ref: key, kind: "event", title: e.title, tone: on === today ? "warn" : "plain", open: ["calendar"],
+        lines: [`${on ? dayLabel(on, today) : "No date"}${e.time ? ` · ${niceTime(e.time)}${e.endTime ? `–${niceTime(e.endTime)}` : ""}` : " · All day"}`, ...((e as any).location ? [String((e as any).location)] : [])] };
+    }
+    if (r.kind === "habit") {
+      const h = (f.habits || []).find((x) => x.id === r.id);
+      if (!h) return null;
+      const done = h.days.includes(today), s = streakOf(h, today);
+      return { ref: key, kind: "habit", title: h.name, tone: done ? "ok" : "plain", open: ["habits"], lines: [done ? "Done today" : "Not done today", `${s} day streak`] };
+    }
+    if (r.kind === "goal") {
+      const g = (f.goals || []).find((x) => x.id === r.id);
+      if (!g) return null;
+      const steps = g.milestones.filter((m) => m.done).length;
+      return { ref: key, kind: "goal", title: g.title, tone: g.done ? "ok" : g.due && g.due < today ? "bad" : "plain", open: ["goals"],
+        lines: [g.done ? "Reached" : g.kind === "number" ? `${g.current.toLocaleString("en-US")} of ${g.target.toLocaleString("en-US")}${g.unit ? ` ${g.unit}` : ""}` : `${steps} of ${g.milestones.length} steps done`, ...(g.due ? [`By ${dayLabel(g.due, today)}`] : [])] };
+    }
+    if (r.kind === "grocery") {
+      const g = (f.groceries || []).find((x) => x.id === r.id);
+      return g ? { ref: key, kind: "grocery", title: g.name, tone: g.checked ? "ok" : "plain", open: ["grocery"], lines: [g.checked ? "Checked off" : "On the list", ...(g.qty ? [g.qty] : [])] } : null;
+    }
+    if (r.kind === "note") {
+      const n = (f.notes || []).find((x) => x.id === r.id);
+      return n && !n.locked ? { ref: key, kind: "note", title: n.title || "Untitled", tone: "plain", open: ["notes"], lines: [one(n.body, 110)].filter(Boolean) } : null;
+    }
+    if (r.kind === "food") {
+      const x = w.fit?.foods.find((y) => y.id === r.id);
+      return x ? { ref: key, kind: "meal", title: x.name, tone: "plain", open: FOOD_OPEN, lines: [`${x.meal[0].toUpperCase()}${x.meal.slice(1)} · ${dayLabel(x.date, today)}`, `${Math.round(x.kcal * x.servings).toLocaleString("en-US")} kcal`] } : null;
+    }
+    if (r.kind === "item" && r.key === "bills") {
+      const b = screen(month);
+      const bill = b.bills.find((x) => x.id === r.id);
+      if (!bill) return null;
+      const st = billStatus(b.plan, bill, month, b.ref);
+      return { ref: key, kind: "bill", title: bill.name, tone: st.state === "paid" ? "ok" : st.state === "late" ? "bad" : st.state === "soon" ? "warn" : "plain", open: ["money"],
+        lines: [`${usd(st.owed)}${st.nextDue ? ` · due ${dayLabel(st.nextDue, today)}` : ""}`, st.state === "paid" ? "Paid" : st.state === "late" ? "Late" : st.state === "partial" ? `${usd(st.left)} left to pay` : "Not paid yet", ...(bill.autopay ? ["Autopay"] : [])] };
+    }
+    if (r.kind === "item" && r.key === "budget") {
+      const cat = (f.budget || []).find((x) => x.id === r.id);
+      if (!cat) return null;
+      const spent = Math.round((f.expenses || []).filter((e) => e.categoryId === cat.id && e.date.startsWith(month)).reduce((a, e) => a + e.amount, 0) * 100) / 100;
+      return { ref: key, kind: "budget", title: cat.name, tone: cat.limit > 0 && spent > cat.limit ? "bad" : "plain", open: ["money"],
+        lines: [`Spent ${usd(spent)}${cat.limit > 0 ? ` of ${usd(cat.limit)}` : ""} this month`, ...(cat.limit > 0 ? [spent > cat.limit ? `${usd(Math.round((spent - cat.limit) * 100) / 100)} over` : `${usd(Math.round((cat.limit - spent) * 100) / 100)} left`] : [])] };
+    }
+    if (r.kind === "item" && r.key === "expenses") {
+      const e = (f.expenses || []).find((x) => x.id === r.id);
+      if (!e) return null;
+      const cat = (f.budget || []).find((x) => x.id === e.categoryId)?.name;
+      return { ref: key, kind: "expense", title: e.note || cat || "Expense", tone: "plain", open: ["money"], lines: [`${usd(e.amount)} · ${dayLabel(e.date, today)}`, ...(cat && e.note ? [cat] : [])] };
+    }
+    // Anything else (another hub's items, plugin data): its line from the picture, as it is.
+    const line = lineOf?.(key)?.replace(/^\s*-?\s*\[[^\]]+\]\s*/, "").trim();
+    if (!line) return null;
+    const [title, ...rest] = line.split(" · ");
+    return { ref: key, kind: "item", title: one(title, 80), tone: "plain", open: r.key ? [r.key.split(".")[0]] : [], lines: rest.slice(0, 3).map((x) => one(x, 80)) };
+  }
+}

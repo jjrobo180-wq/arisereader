@@ -2,7 +2,7 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowLeft, Bell, Bookmark, Brain, Check, Copy, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
+import { ArrowLeft, Bell, Bookmark, Brain, Check, ChevronRight, Copy, Flag, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
@@ -14,11 +14,15 @@ import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel } from "@shared/officeActions";
 import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
-import type { Ref } from "@shared/lifeAssistant";
+import { factCards, type FactCard, type Ref } from "@shared/lifeAssistant";
 
 type Change = { label: string; done: Done; undone?: boolean; /** Nothing to undo (an app was opened). */ fixed?: boolean };
 type Turn = { role: "user" | "assistant"; content: string; changes?: Change[]; searched?: string; /** Answered by the device itself. */ onPhone?: false | "iphone" | "computer";
-  /** Files sent with this message (names, and a small picture for photos). */ files?: { name: string; thumb?: string }[]; /** Saved to Notes. */ saved?: boolean };
+  /** Files sent with this message (names, and a small picture for photos). */ files?: { name: string; thumb?: string }[]; /** Saved to Notes. */ saved?: boolean;
+  /** The things this answer is about (refs, "money:2026-12", "food:today"), what each ref pointed to, and the picture's
+   *  line for refs only the picture knows: the fact cards under the answer are built from these and the data as it is
+   *  now, so a card changes the moment the thing does. */ show?: string[]; cardRefs?: Record<string, Ref>; cardLines?: Record<string, string>;
+  /** What the AI was given for this answer (for "That's wrong"), and whether it was reported. Kept on this screen only. */ pic?: string; reported?: boolean };
 /** A file attached to the next message: a photo (made a JPEG), a PDF, or a document (sent as it is). */
 type Att = { name: string; type: string; data: string; thumb?: string };
 /** A saved conversation (kept on this device). */
@@ -158,6 +162,20 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     if (out.length) setFiles((x) => [...x, ...out].slice(0, 6));
   };
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" }); }, [turns, busy, open]);
+  // Live while it's open: the hub's data is pulled fresh every 30 seconds and whenever the app comes back to the front
+  // (changes from another device, a check-off on the Tasks screen…). The cards under answers are drawn from it, and
+  // the next message's picture is built from it, so nothing in the chat is ever older than that.
+  const syncRef = useRef(syncNow);
+  syncRef.current = syncNow;
+  const canSync = !!syncNow;
+  useEffect(() => {
+    if (!open || !canSync) return;
+    const pull = () => { if (document.visibilityState === "visible") void syncRef.current?.().catch(() => {}); };
+    const t = window.setInterval(pull, 30_000);
+    window.addEventListener("focus", pull);
+    document.addEventListener("visibilitychange", pull);
+    return () => { window.clearInterval(t); window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", pull); };
+  }, [open, canSync]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { if (settings) setSettings(false); else setOpen(false); } };
@@ -320,7 +338,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       // Something it tried in an app didn't work: never "Got it, I started the timer" when nothing started.
       if (failed.length) reply = changes.length ? `${changes.map((c) => c.label).join("; ")}. But I couldn't do the rest: ${failed.join(" ")}` : `I couldn't do that: ${failed.join(" ")}`;
       else if (!changes.length && claimsWithoutDoing(reply, [])) reply = "I couldn't do that from here, so nothing changed. Tell me exactly what to do (for example \"start the potty timer\") and I'll try again.";
-      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone }]);
+      const show: string[] = Array.isArray(body?.show) ? body.show.filter((x: unknown) => typeof x === "string").slice(0, 8) : [];
+      const cardRefs: Record<string, Ref> = {}, cardLines: Record<string, string> = {};
+      for (const k of show) { if (pic.refs[k]) cardRefs[k] = pic.refs[k]; const line = refText(pic, k); if (line) cardLines[k] = line; }
+      setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone, show, cardRefs, cardLines, pic: pic.text }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;
       setError(e?.message || "Arise Intelligence couldn't answer right now.");
@@ -384,6 +405,19 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   /** Sends an edited message: everything after it is replaced by the new answer. */
   const resend = (i: number, text: string) => { if (!text.trim()) return; void send(text, { base: turns.slice(0, i), files: lastSent.current?.at === i ? lastSent.current.files : [] }); };
   const [copied, setCopied] = useState<number | null>(null);
+  /** "That's wrong": the question, the answer, its cards and what the AI was given, saved for the team to fix. */
+  const report = async (i: number) => {
+    const t = turns[i]; if (!t?.content || t.reported) return;
+    setTurns((all) => all.map((x, j) => (j === i ? { ...x, reported: true } : x)));
+    const q = turns[i - 1]?.role === "user" ? turns[i - 1].content : "";
+    try {
+      await fetch(`${API_BASE}/api/assistant/report`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ hub, question: q, answer: t.content, show: t.show ?? [], cards: cardsOf(t), picture: t.pic ?? "" }) });
+    } catch { /* offline: still marked, nothing else to do */ }
+  };
+  /** A turn's fact cards, from their data as it is right now. */
+  const cardsOf = (t: Turn): FactCard[] => (t.show?.length ? factCards(t.show, t.cardRefs ?? {}, worldNow(), today(), (k) => t.cardLines?.[k] ?? "") : []);
+  const openCard = (c: FactCard) => { const ap = latest.current.app; if (!ap) return; for (const id of c.open) if (ap.open(id)) { setOpen(false); return; } };
   const copy = async (i: number) => { try { await navigator.clipboard.writeText(turns[i].content); setCopied(i); window.setTimeout(() => setCopied(null), 1500); } catch { /* not allowed */ } };
   /** Keeps an answer in Notes (Undo with the change card). */
   const saveNote = (i: number) => {
@@ -530,7 +564,17 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
                     <button type="button" onClick={() => void copy(i)} aria-label="Copy the answer" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100">{copied === i ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === i ? "Copied" : "Copy"}</button>
                     {<button type="button" onClick={() => saveNote(i)} disabled={t.saved} aria-label="Save the answer to Notes" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" /> {t.saved ? "Saved" : "Save to Notes"}</button>}
                     {i === turns.length - 1 && !busy && <button type="button" onClick={() => regenerate(i)} aria-label="Ask again" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100"><RotateCcw className="h-3.5 w-3.5" /> Try again</button>}
+                    <button type="button" onClick={() => void report(i)} disabled={t.reported} aria-label="Tell us this answer is wrong" data-testid="ai-report" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100 disabled:opacity-60"><Flag className="h-3.5 w-3.5" /> {t.reported ? "Thanks, we'll fix it" : "That's wrong"}</button>
                   </div>}
+                  {(() => { const cards = cardsOf(t); return cards.length ? <div className="grid gap-1.5 sm:grid-cols-2" data-testid="ai-fact-cards">
+                    {cards.map((c) => <button key={c.ref} type="button" onClick={() => openCard(c)} data-testid="ai-fact-card"
+                      className={`flex min-h-12 items-start gap-2 rounded-xl border bg-white px-3 py-2 text-left hover:bg-slate-50 ${c.tone === "bad" ? "border-rose-200" : c.tone === "warn" ? "border-amber-200" : c.tone === "ok" ? "border-emerald-200" : "border-slate-200"}`}>
+                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${c.tone === "bad" ? "bg-rose-500" : c.tone === "warn" ? "bg-amber-500" : c.tone === "ok" ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-800">{c.title}</span>
+                        {c.lines.map((l, k) => <span key={k} className={`block truncate text-xs ${k === 0 ? "text-slate-600" : "text-slate-500"}`}>{l}</span>)}</span>
+                      {c.open.length > 0 && <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden />}
+                    </button>)}
+                  </div> : null; })()}
                   {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
                     <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
                     {!c.undone && !c.fixed && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}

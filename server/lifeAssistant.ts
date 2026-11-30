@@ -13,7 +13,7 @@ import { fetchPageText } from "./pageText";
 import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
-import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@shared/lifeAssistant";
+import { ASSISTANT_SYSTEM, claimsWithoutDoing, isKnowledgeQuestion, isQuestion, readAnswer, type Action } from "@shared/lifeAssistant";
 import { isAiApp } from "@shared/appActions";
 import { FACT_CHECK_SYSTEM, aboutTheirData, knownFacts, madeUpFacts, readVerdict } from "./factCheck";
 
@@ -25,7 +25,9 @@ export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; c
 /** Questions where a wrong number hurts (money, totals, health numbers, "how much / how many") and corrections
  *  ("that's wrong"): answered by the smarter model, so it gets them right. */
 export const needsCareful = (text: string) =>
-  /\b(money|budget|budgets|bills?|spend|spent|spending|income|paycheck|pay ?day|salary|save|saving|savings|debt|owe|loan|rent|mortgage|expenses?|afford|left|over-?planned|calorie|calories|protein|macros|weight|steps|how (much|many)|total|average|percent|%|\$)/i.test(text)
+  // Any factual question (about their things or the world) gets the careful model: a wrong fact is never cheap.
+  (isQuestion(text) && (isKnowledgeQuestion(text) || aboutTheirData(text) || /^\s*(who|whom|whose|what|when|where|which|how (many|much|long|old|far|big|tall|fast|often))\b/i.test(text)))
+  || /\b(money|budget|budgets|bills?|spend|spent|spending|income|paycheck|pay ?day|salary|save|saving|savings|debt|owe|loan|rent|mortgage|expenses?|afford|left|over-?planned|calorie|calories|protein|macros|weight|steps|how (much|many)|total|average|percent|%|\$)/i.test(text)
   || /\b(that'?s|thats|this is|you'?re|your|it'?s|its) (false|wrong|not (right|true|correct)|incorrect|off)\b|\bwrong\b|\bnot true\b/i.test(text);
 
 const norm = (raw: string) => { const n = Number(raw.replace(/[,$\s]/g, "")); return Number.isFinite(n) ? n.toFixed(2) : ""; };
@@ -98,6 +100,26 @@ export type AssistantDeps = {
   readAppData?: (userId: number, app: string) => Promise<string | null>;
   listApps?: (userId: number) => Promise<string[]>;
 };
+
+/** Where a web answer came from: the first site or source named in the search results ("weather.gov", "(Open-Meteo)"). */
+export function sourceOf(found: string): string {
+  const url = found.match(/https?:\/\/(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})/i);
+  if (url) return url[1];
+  const domain = found.match(/\b(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|gov|net|edu|io|co|us|uk|news|tv))\b/i);
+  if (domain) return domain[1];
+  const paren = found.trim().split("\n").pop()?.match(/^\(([^()]{3,80})\)$/);
+  if (paren) return paren[1];
+  const named = found.match(/\b(?:according to|source:|from|per|reported by)\s+([A-Z][\w&.' -]{2,40})/);
+  return named ? named[1].trim().replace(/[.,;:]+$/, "") : "";
+}
+/** A reply with web facts names where they're from: if it doesn't already, the source is added at the end. */
+export function withSource(reply: string, found: string): string {
+  if (!found || !reply) return reply;
+  const src = sourceOf(found);
+  if (src && reply.toLowerCase().includes(src.toLowerCase())) return reply;
+  if (/\b(source|according to|per [A-Z]|reported by)\b/i.test(reply) && !src) return reply;
+  return `${reply}\n\nSource: ${src || "a web search (it may not be current)"}`;
+}
 
 /** One look-up: the weather from Open-Meteo (free, no key) for the place named or the one in their Weather
  *  plugin, else their time zone's city; anything else from Google, then OpenAI (webAsk). */
@@ -195,6 +217,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       let extra = "";
       let answer = readAnswer(await call(extra));
       let searched = "";
+      let found = "";
       const looked: string[] = [];
       // Up to two more rounds: looking at plugin data and/or one web search, then the real answer.
       for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
@@ -212,8 +235,8 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         }
         if (answer.search && !searched) {
           searched = answer.search;
-          const found = await search(answer.search, { tz: typeof req.body?.tz === "string" ? req.body.tz.slice(0, 60) : undefined, place: typeof req.body?.place === "string" ? req.body.place.slice(0, 80) : undefined });
-          parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
+          found = await search(answer.search, { tz: typeof req.body?.tz === "string" ? req.body.tz.slice(0, 60) : undefined, place: typeof req.body?.place === "string" ? req.body.place.slice(0, 80) : undefined });
+          parts.push(found ? `Web search results for "${answer.search}":\n${found.slice(0, 3000)}\nSay where these facts are from (name the site or source) in your reply.` : "A web search wasn't possible right now; answer from what you know and say it may not be current.");
         }
         if (!parts.length) break;
         extra += `\n\n${parts.join("\n\n")}`.slice(0, 40000);
@@ -246,14 +269,51 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         const again = readAnswer(await call(`${extra}\n\nIMPORTANT: your last answer ${answer.reply ? "said you did something but had no actions. If they asked for a change, include the action(s) now" : "was empty"}. Reply with the JSON object only.`).catch(() => ""));
         if (again.reply || again.actions.length) answer = { ...again, search: "", look: [] };
       }
-      if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked }); }
+      if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked, show: [] }); }
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
       // Still promising something with nothing behind it: say so plainly instead of pretending.
       if (claimsWithoutDoing(answer.reply, answer.actions)) answer = { ...answer, reply: "I can't do that from here yet, so nothing changed. You can do it in the app itself, and I'll tell the team it's something you want me to do." };
       const actions: Action[] = answer.actions;
-      return res.json({ reply: answer.reply, actions, searched, looked, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
+      // Web facts always say where they're from.
+      const reply = searched && found ? withSource(answer.reply, found) : answer.reply;
+      return res.json({ reply, actions, searched, looked, show: answer.show, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
     } catch (e: any) {
       return res.status(503).json({ message: e?.message === "busy" ? "Arise Intelligence is busy. Try again in a minute." : "Arise Intelligence couldn't answer right now. Try again." });
     }
+  });
+
+  // "That's wrong": the question, the answer and the picture it was given, kept so the cause can be found and fixed.
+  // Newest 80 kept (settings key assistant_reports); an admin reads them at GET /api/assistant/reports.
+  const reportsToday = new Map<string, number>();
+  app.post("/api/assistant/report", auth, async (req: any, res) => {
+    const userId = Number(req.user?.id);
+    if (!userId) return res.status(401).json({ message: "Sign in first." });
+    const day = new Date().toISOString().slice(0, 10), k = `${userId}:${day}`;
+    if ((reportsToday.get(k) ?? 0) >= 30) return res.status(429).json({ message: "Thanks, that's plenty of reports for today." });
+    const text = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\u0000/g, "").slice(0, max) : "");
+    const report = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, userId, at: new Date().toISOString(),
+      hub: text(req.body?.hub, 20), question: text(req.body?.question, 4000), answer: text(req.body?.answer, 8000), note: text(req.body?.note, 1000),
+      show: Array.isArray(req.body?.show) ? req.body.show.slice(0, 8).map((x: unknown) => text(x, 20)) : [],
+      cards: text(JSON.stringify(Array.isArray(req.body?.cards) ? req.body.cards.slice(0, 8) : []), 6000),
+      picture: text(req.body?.picture, 30_000),
+    };
+    if (!report.answer) return res.status(400).json({ message: "Nothing to report." });
+    try {
+      let list: any[] = [];
+      try { list = JSON.parse((await deps.getSetting("assistant_reports")) || "[]"); } catch { list = []; }
+      if (!Array.isArray(list)) list = [];
+      list.push(report);
+      await deps.upsertSetting("assistant_reports", JSON.stringify(list.slice(-80)));
+      reportsToday.set(k, (reportsToday.get(k) ?? 0) + 1);
+      console.error(`[assistant] reported wrong (u${userId}): ${report.question.slice(0, 120)}`);
+      return res.json({ ok: true });
+    } catch { return res.status(503).json({ message: "Couldn't save that right now." }); }
+  });
+  app.get("/api/assistant/reports", auth, async (req: any, res) => {
+    if (!req.user?.isAdmin) return res.status(403).json({ message: "Admins only." });
+    let list: any[] = [];
+    try { list = JSON.parse((await deps.getSetting("assistant_reports")) || "[]"); } catch { list = []; }
+    return res.json({ reports: Array.isArray(list) ? list.slice().reverse() : [] });
   });
 }

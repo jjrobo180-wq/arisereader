@@ -232,7 +232,7 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const fit = life.filter((p) => p.target.kind === "fitPart");
   assert.equal(fit.length, FIT_PLUGINS.length);
   assert.ok(fit.length >= 20);
-  for (const name of ["Water", "Sleep", "Medicine", "Food Diary", "Workouts", "Yoga", "Steps", "Fasting"]) assert.ok(fit.some((p) => p.name === name), name);
+  for (const name of ["Water", "Sleep Score", "Medicine", "Food Diary", "Workouts", "Yoga", "Steps", "Fasting"]) assert.ok(fit.some((p) => p.name === name), name);
   // Every part of every tab belongs to exactly one plugin.
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
