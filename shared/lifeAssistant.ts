@@ -8,7 +8,7 @@
 import { kitDef, type KitDef, type KitRecord } from "./pluginKit";
 import { APP_ACTIONS_HELP, cleanAppAct, type AppAct } from "./appActions";
 import { MAKE_FILE_HELP, cleanMakeFile, type MakeFile } from "./officeActions";
-import { cleanFamily, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
+import { cleanFamily, occursOn, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
 import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
 import { addNight } from "./fitSleep";
@@ -57,6 +57,7 @@ const lockedKeys = (f: Family) => new Set((f.lock?.apps ?? []).map(String));
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = (key: string) => new Date(`${key}T12:00:00`);
 const addDays = (key: string, n: number) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() + n); return dayKey(d); };
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const one = (s: string, max = 80) => s.replace(/\s+/g, " ").trim().slice(0, max);
@@ -70,6 +71,8 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   const lines: string[] = [];
   lines.push(`Name: ${one(who.name || "there", 40)}`);
   lines.push(`Now: ${WEEKDAYS[who.now.getDay()]} ${today} ${pad(who.now.getHours())}:${pad(who.now.getMinutes())}${who.timeZone ? ` (${who.timeZone})` : ""}`);
+  // The days around today with their weekdays, worked out here, so "Friday" or "next Tuesday" is never guessed.
+  lines.push(`Days (use these, never work a date out yourself): ${Array.from({ length: 16 }, (_, k) => { const d = addDays(today, k - 1); return `${k === 0 ? "yesterday " : k === 1 ? "today " : k === 2 ? "tomorrow " : ""}${WEEKDAYS[fromKey(d).getDay()].slice(0, 3)} ${d}`; }).join(", ")}`);
   const f = w.family;
   const people = (f.members || []).slice(0, 10).map((m) => `${one(m.name, 30)} (${m.kind})`);
   if (people.length) lines.push(`Household: ${people.join(", ")}`);
@@ -84,9 +87,15 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     const list = (id: string) => w.lists.find((l) => l.id === id)?.name || "";
     const rank = (t: ATask) => (t.due ? (t.due < today ? 0 : t.due === today ? 1 : 2) : 3);
     const shown = [...open].sort((a, b) => rank(a) - rank(b) || (a.due || "9").localeCompare(b.due || "9") || (a.time || "").localeCompare(b.time || "")).slice(0, 40);
-    lines.push("", `To-dos (${open.length} open${open.length > shown.length ? `, ${shown.length} shown` : ""}):`);
+    const count = (fn: (t: ATask) => boolean) => open.filter(fn).length;
+    const weekEnd = addDays(today, 6);
+    lines.push("", `To-dos (${open.length} open${open.length > shown.length ? `, ${shown.length} shown; look at "tasks" for every one` : ""}). Counts (use these): overdue ${count((t) => !!t.due && t.due < today)}, due today ${count((t) => t.due === today)}, due tomorrow ${count((t) => t.due === addDays(today, 1))}, due in the next 7 days ${count((t) => !!t.due && t.due >= today && t.due <= weekEnd)}, no due date ${count((t) => !t.due)}, done today ${w.tasks.filter((t) => t.done && (t.completedAt || "").slice(0, 10) === today).length}:`);
     if (!shown.length) lines.push("- none");
     shown.forEach((t, i) => lines.push(`- [${ref("t", { kind: "task", id: t.id }, i + 1)}] ${one(t.title)}${t.due ? ` · due ${t.due}${t.due < today ? " (OVERDUE)" : ""}` : ""}${t.time ? ` ${t.time}` : ""}${t.priority === "high" ? " · high" : ""}${t.repeat !== "none" ? ` · repeats ${t.repeat}` : ""}${list(t.listId) ? ` · ${list(t.listId)}` : ""}${t.notes ? ` · note: ${one(t.notes, 60)}` : ""}`));
+    if (open.length > shown.length) {
+      const sorted = [...open].sort((a, b) => rank(a) - rank(b) || (a.due || "9").localeCompare(b.due || "9"));
+      more.tasks = `Every open to-do (${open.length}):\n${sorted.slice(shown.length, 600).map((t, i) => `[${ref("t", { kind: "task", id: t.id }, shown.length + i + 1)}] ${one(t.title)}${t.due ? ` · due ${t.due}${t.due < today ? " (OVERDUE)" : ""}` : ""}${t.time ? ` ${t.time}` : ""}${list(t.listId) ? ` · ${list(t.listId)}` : ""}`).join("\n")}`;
+    }
     const doneToday = w.tasks.filter((t) => t.done && (t.completedAt || "").slice(0, 10) === today).slice(0, 15);
     doneToday.forEach((t, i) => lines.push(`- [${ref("d", { kind: "task", id: t.id }, i + 1)}] DONE today: ${one(t.title)}`));
     if (w.lists.length) lines.push(`Lists: ${w.lists.map((l) => one(l.name, 30)).join(", ")}`);
@@ -97,11 +106,18 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   }
 
   if (shares(prefs, "calendar")) {
-    const end = addDays(today, 14);
-    const ev = (f.events || []).filter((e) => e.date >= addDays(today, -1) && e.date <= end).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 30);
-    lines.push("", "Calendar, next 2 weeks:");
-    if (!ev.length) lines.push("- nothing");
-    ev.forEach((e, i) => lines.push(`- [${ref("e", { kind: "event", id: e.id }, i + 1)}] ${e.date}${e.time ? ` ${e.time}` : ""}${e.endTime ? `-${e.endTime}` : ""} ${one(e.title)}${e.location ? ` @ ${one(e.location, 40)}` : ""}${e.repeat && e.repeat !== "none" ? ` (repeats ${e.repeat})` : ""}`));
+    // Every day's events worked out by the app (repeats placed on their real days, skipped days left out).
+    const on = (from: number, to: number) => { const out: { e: FamilyEvent; d: string }[] = []; for (let k = from; k <= to; k++) { const d = addDays(today, k); for (const e of f.events || []) if (occursOn(e, d)) out.push({ e, d }); } return out.sort((a, b) => (a.d + (a.e.time || "")).localeCompare(b.d + (b.e.time || ""))); };
+    const evRef = new Map<string, string>();
+    let en = 0;
+    const evRow = ({ e, d }: { e: FamilyEvent; d: string }) => { let r = evRef.get(e.id); if (!r) { r = ref("e", { kind: "event", id: e.id }, ++en); evRef.set(e.id, r); } return `[${r}] ${WEEKDAYS[fromKey(d).getDay()].slice(0, 3)} ${d}${e.time ? ` ${e.time}` : " (all day)"}${e.endTime ? `-${e.endTime}` : ""} ${one(e.title)}${e.location ? ` @ ${one(e.location, 40)}` : ""}${e.repeat && e.repeat !== "none" ? ` (repeats ${e.repeat})` : ""}`; };
+    const soon = on(-1, 14);
+    lines.push("", `Calendar, yesterday to 2 weeks out, every day worked out by the app (${soon.length} events; today ${soon.filter((x) => x.d === today).length}, tomorrow ${soon.filter((x) => x.d === addDays(today, 1)).length}):`);
+    if (!soon.length) lines.push("- nothing");
+    soon.slice(0, 60).forEach((x) => lines.push(`- ${evRow(x)}`));
+    const later = on(15, 365), before = on(-90, -2);
+    if (later.length || before.length) more.calendar = `Calendar beyond 2 weeks, every day worked out by the app:\nComing up (${later.length}):\n${later.slice(0, 400).map(evRow).join("\n")}\n\nThe last 90 days (${before.length}):\n${before.slice(-200).map(evRow).join("\n")}`;
+    lines.push(`- For anything further out or in the past, look at "calendar".`);
   }
 
   if (shares(prefs, "goals")) {
@@ -203,6 +219,8 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   const hist = historyMore(w, today, prefs);
   Object.assign(more, hist.more);
   if (hist.lines.length) lines.push("", ...hist.lines);
+  const totals = appTotals(w, today, prefs);
+  if (totals.length) lines.push("", "Totals and averages worked out by the app (quote these; never work one out yourself):", ...totals.map((t) => `- ${t}`));
 
   // Accountability: what each person in their spaces had due today and whether they did it.
   const acct = w.acct;
@@ -236,11 +254,11 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
       if (Array.isArray(v) && !v.length) { empty.push(key); continue; }
       if (v == null || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length) || typeof v !== "object") continue;
       if (Array.isArray(v)) {
-        const rows = v.slice(-40).map((item: any) => {
+        const rows = v.slice(-300).map((item: any) => {
           if (item && typeof item === "object" && typeof item.id === "string") { const k = ref("x", { kind: "item", id: item.id, key }, ++n); const { id: _id, ...rest } = item; return `[${k}] ${blob(rest, 300)}`; }
           return blob(item, 300);
         });
-        more[key] = `${key} (${v.length}${v.length > 40 ? ", newest 40" : ""}):\n${rows.join("\n")}`;
+        more[key] = `${key} (${v.length}${v.length > 300 ? ", newest 300" : ""}):\n${rows.join("\n")}`;
         index.push(`${key} (${v.length})`);
       } else { more[key] = `${key}: ${blob(v, 5000)}`; index.push(key); }
     }
@@ -272,7 +290,45 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
     more.gallery = `Plugin Gallery (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
     lines.push(`Themes: ${app.themes.map((t) => `${t.id} (${one(t.name, 24)})`).join(", ")}`);
   }
-  return { text: lines.join("\n").slice(0, 12000), refs, more };
+  return { text: lines.join("\n").slice(0, 30000), refs, more };
+}
+
+/** The week's and month's totals and averages for every tracker, worked out here so the AI only quotes them. */
+export function appTotals(w: World, today: string, prefs: AssistantPrefs | undefined): string[] {
+  const out: string[] = [];
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const since = (n: number) => addDays(today, -n);
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const fit = w.fit, f = w.family;
+  if (fit && shares(prefs, "food")) {
+    const byDay = new Map<string, { kcal: number; p: number }>();
+    for (const x of fit.foods) { const d = byDay.get(x.date) ?? { kcal: 0, p: 0 }; d.kcal += x.kcal * x.servings; d.p += x.p * x.servings; byDay.set(x.date, d); }
+    for (const n of [7, 30]) { const ds = [...byDay].filter(([d]) => d >= since(n) && d < today).map(([, v]) => v); if (ds.length) out.push(`Food, last ${n} days (not counting today): logged ${ds.length} days, average ${Math.round(avg(ds.map((v) => v.kcal)))} kcal and ${Math.round(avg(ds.map((v) => v.p)))}g protein a day`); }
+    const water = Object.entries(fit.water).filter(([d, ml]) => ml > 0 && d >= since(7) && d < today);
+    if (water.length) out.push(`Water, last 7 days: average ${Math.round(avg(water.map(([, ml]) => ml)))} ml on the ${water.length} days logged; goal met ${water.filter(([, ml]) => ml >= fit.profile.waterGoalMl).length} days`);
+  }
+  if (fit && shares(prefs, "fitness")) {
+    for (const n of [7, 30]) { const ws = fit.workouts.filter((x) => x.date.slice(0, 10) >= since(n) && x.date.slice(0, 10) <= today); out.push(`Workouts, last ${n} days: ${ws.length}, ${Math.round(ws.reduce((a, b) => a + b.secs, 0) / 60)} minutes in all`); }
+    const nights = (fit.sleep?.nights ?? []).filter((x) => x.asleepMin);
+    for (const n of [7, 30]) { const ns = nights.filter((x) => x.date >= since(n)); if (ns.length) out.push(`Sleep, last ${n} nights logged (${ns.length}): average ${r1(avg(ns.map((x) => x.asleepMin! / 60)))} h asleep`); }
+    const u = fit.profile.units, show = (kg: number) => (u === "lb" ? `${r1(kg * 2.20462)} lb` : `${r1(kg)} kg`);
+    const ws = fit.weights.filter((x) => x.date >= since(30)).sort((a, b) => a.date.localeCompare(b.date));
+    if (ws.length >= 2) { const d = ws[ws.length - 1].kg - ws[0].kg; out.push(`Weight, last 30 days: ${show(ws[0].kg)} on ${ws[0].date} to ${show(ws[ws.length - 1].kg)} on ${ws[ws.length - 1].date} (${d <= 0 ? "down" : "up"} ${show(Math.abs(d))})`); }
+  }
+  if (shares(prefs, "goals")) for (const h of (f.habits || []).slice(0, 15)) {
+    const done = new Set(h.days);
+    const inLast = (n: number) => Array.from({ length: n }, (_, k) => addDays(today, -k)).filter((d) => done.has(d)).length;
+    let best = 0, run = 0; for (const d of [...done].sort()) { run = done.has(addDays(d, -1)) ? run + 1 : 1; best = Math.max(best, run); }
+    out.push(`Habit ${one(h.name, 40)}: done ${inLast(7)} of the last 7 days and ${inLast(30)} of the last 30 (today counts); current streak ${streakOf(h, today)}, best streak ${best}`);
+  }
+  if (shares(prefs, "health") && (f.moods || []).length) for (const n of [7, 30]) { const ms = f.moods.filter((m) => m.date >= since(n)); if (ms.length) out.push(`Mood, last ${n} days: average ${r1(avg(ms.map((m) => m.mood)))}/5 over ${ms.length} check-ins`); }
+  if (shares(prefs, "tasks")) { const done = w.tasks.filter((t) => t.done && t.completedAt); out.push(`To-dos checked off: today ${done.filter((t) => String(t.completedAt).slice(0, 10) === today).length}, last 7 days ${done.filter((t) => String(t.completedAt).slice(0, 10) >= since(6)).length}, last 30 days ${done.filter((t) => String(t.completedAt).slice(0, 10) >= since(29)).length}`); }
+  if (shares(prefs, "money") && (f.expenses || []).length) {
+    const month = today.slice(0, 7), last = addMonths(month, -1);
+    const tot = (m: string) => Math.round(f.expenses.filter((e) => e.date.startsWith(m)).reduce((a, e) => a + e.amount, 0) * 100) / 100;
+    out.push(`Spending logged: this month $${tot(month)}, last month $${tot(last)}, last 7 days $${Math.round(f.expenses.filter((e) => e.date >= since(6) && e.date <= today).reduce((a, e) => a + e.amount, 0) * 100) / 100}`);
+  }
+  return out;
 }
 
 /** Their whole history, by day: what they ate (totals for every day, every item for the last 3 weeks), workouts
