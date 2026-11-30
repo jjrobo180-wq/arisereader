@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -59,6 +59,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "screen", label: "Arise Screen", tabs: ["screen"] },
   // Wartime: World War II on the same day it happened (shared/wartime.ts), the same plugin as in LifeHub.
   { id: "wartime", label: "Wartime", tabs: ["wartime"] },
+  // Fidget Spinners: the same ten spinners as in LifeHub.
+  { id: "spinners", label: "Fidget Spinners", tabs: ["spinners"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },

@@ -11,7 +11,7 @@ import { inAppBack } from "@/lib/inAppBack";
 import "./pluginStore.css";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile } from "lucide-react";
+import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile } from "lucide-react";
 import CreatorShelf from "./CreatorShelf";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
@@ -44,6 +44,7 @@ const nativeBlurb = (text: string) => text.replace(/\s*The full browser, with ev
 export const ICONS: Record<string, LucideIcon> = {
   Clapperboard: ClapperboardTile,
   Swords: SwordsTile,
+  Disc3: Disc3Tile,
   ShieldAlert, MessagesSquare, FileCheck, Lightbulb: LightbulbCoach,
   AudioLines: AudioLinesTile, Podcast: PodcastTile3, Rocket, Apple, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, CheckSquare, ClipboardCheck, Clock, Droplets, Forward,
   GraduationCap, Handshake, HeartPulse, Landmark, Mail, MessageCircle, Newspaper, Pill, Plane, Smile, SmilePlus, Sparkles, StickyNote, Target, Timer,

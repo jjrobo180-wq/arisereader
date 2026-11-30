@@ -74,7 +74,7 @@ import {
   WandSparkles,
   X,
   MoreHorizontal,
-  Swords,
+  Swords, Disc3,
   ArrowUpDown,
   List as ListIcon,
   ChevronLeft as RailHide, ChevronRight as RailShow, LayoutGrid as AppsIcon, Search as AppsSearch,
@@ -244,6 +244,7 @@ import HubBehavior from "@/components/teacher-hub/HubBehavior";
 import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
+import Spinners from "@/components/Spinners";
 import GetTodoApp from "@/components/GetTodoApp";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
@@ -298,6 +299,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "passes", label: "Hall passes", icon: <DoorOpen className="h-4 w-4" /> },
   { id: "screen", label: "Arise Screen", icon: <Clapperboard className="h-4 w-4" /> },
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
+  { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -2129,6 +2131,7 @@ function TeacherHubPage() {
           {tab === "passes" && <HubHallPasses />}
           {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
           {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
+          {tab === "spinners" && <Spinners />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
