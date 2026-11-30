@@ -19,7 +19,7 @@ test("the school link shows the plan in words and the files, never students, mar
   for (const secret of ["Amani", "Diego", "4/10", "reteach", "PRIVATE", "Key", "7/abc.pdf"]) assert.ok(!text.includes(secret), `${secret} stays private`);
   assert.equal(out.lessons.length, 1, "ideas aren't shown");
   const l = out.lessons[0];
-  assert.equal(l.parts[0].label, "Plan"); assert.match(l.parts[0].text, /main idea/);
+  assert.equal(l.parts[0].label, "The plan"); assert.match(l.parts[0].text, /main idea/);
   assert.deepEqual(l.materials.map((m) => m.name), ["Main idea practice.pdf", "Directions", "Slides"]);
   assert.equal(l.materials.find((m) => m.name === "Directions")!.text, "Underline the topic sentence.");
   assert.ok(l.materials[0].file && !("path" in l.materials[0]));
@@ -54,4 +54,31 @@ test("the link works without signing in, and turning it off or making a new one 
   assert.equal((await call("GET", "/api/public/lesson-plans/:token", {}, { token })).status, 404, "the old link stops");
   await call("POST", "/api/teacher-hub/lesson-share", { on: false });
   assert.equal((await call("GET", "/api/public/lesson-plans/:token", {}, { token: fresh.body.token })).status, 404, "off means off");
+});
+
+test("students, notes and answer keys show only when the teacher turns each on", () => {
+  const withNote = { ...ws, notes: [{ id: "n1", student: "", type: "Note", body: "Parent asked about this", date: "2026-11-10", links: [{ kind: "lesson", id: "l1" }] }, { id: "n2", student: "", type: "Note", body: "LOCKED", date: "2026-11-10", locked: true, links: [{ kind: "lesson", id: "l1" }] }] };
+  const out = sharePlans(withNote, "Mr. Robinson", "2026-11-01", "2026-11-30", { students: true, notes: true, keys: true });
+  const l = out.lessons[0];
+  assert.deepEqual(l.students!.map((s) => s.name), ["Diego B"], "the lesson's own students");
+  assert.deepEqual(l.notes!.map((n) => n.text), ["PRIVATE went badly", "Parent asked about this"]);
+  assert.ok(!JSON.stringify(out).includes("LOCKED"), "locked notes stay private");
+  assert.ok(l.materials.some((m) => m.kind === "answerKey"));
+  assert.deepEqual(sharedFilePath(ws, 7, "l1", "f2", { students: false, notes: false, keys: true }), { path: "7/key.pdf", name: "Key" });
+  const off = sharePlans(withNote, "Mr. Robinson", "2026-11-01", "2026-11-30").lessons[0];
+  assert.equal(off.students, undefined); assert.equal(off.notes, undefined);
+});
+
+test("worksheets and slides made in the app go out whole, so the school can view, print and present them", () => {
+  const w2 = { ...ws, lessons: [{ ...ws.lessons[0], files: [{ id: "g1", kind: "worksheet", name: "Practice", worksheet: { title: "Practice", instructions: "Do it", sections: [{ heading: "Part 1", items: [{ kind: "short", prompt: "What is 2 + 2?", answer: "4" }] }] } }, { id: "g2", kind: "slides", name: "Deck", slides: [{ title: "One", bullets: ["a"] }] }] }] };
+  const l = sharePlans(w2, "T", "2026-11-01", "2026-11-30").lessons[0];
+  assert.equal(l.materials[0].worksheet?.title, "Practice");
+  assert.equal(l.materials[1].slides?.[0].title, "One");
+});
+
+test("a lesson that wasn't finished says why and where the class stopped", () => {
+  const w3 = { ...ws, lessons: [{ ...ws.lessons[0], status: "partial", stopWhy: "Fire drill", stopAt: "Half the we do" }] };
+  const l = sharePlans(w3, "T", "2026-11-01", "2026-11-30").lessons[0];
+  assert.equal(l.status, "Didn't finish");
+  assert.deepEqual(l.stopped, { why: "Fire drill", at: "Half the we do" });
 });

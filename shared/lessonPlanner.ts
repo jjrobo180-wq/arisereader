@@ -17,9 +17,11 @@ const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
 
 // ─── Kinds ──────────────────────────────────────────────────────────────────
 
-export const LESSON_STATUSES = ["idea", "draft", "ready", "taught"] as const;
+export const LESSON_STATUSES = ["idea", "draft", "ready", "taught", "partial"] as const;
 export type LessonStatus = (typeof LESSON_STATUSES)[number];
-export const STATUS_LABEL: Record<LessonStatus, string> = { idea: "Idea", draft: "Draft", ready: "Ready to teach", taught: "Taught" };
+export const STATUS_LABEL: Record<LessonStatus, string> = { idea: "Idea", draft: "Draft", ready: "Ready to teach", taught: "Taught", partial: "Didn't finish" };
+/** Why a lesson was taught but not finished (Nov 30, 2026: "in case I couldn't finish, a fire drill…"). */
+export const UNFINISHED_REASONS = ["Ran out of time", "Fire drill", "Lockdown or emergency", "Assembly", "Schedule change", "Students needed more time", "I was out (sub)", "Other"] as const;
 
 /** How a student did on a lesson. */
 export const CHECKS = ["mastered", "good", "reteach", "absent"] as const;
@@ -126,6 +128,9 @@ export type LessonPlan = Lesson & {
   assessment?: string;
   homework?: string;
   reflection?: string;
+  /** Taught but not finished (status "partial"): why, and where the class stopped. */
+  stopWhy?: string;
+  stopAt?: string;
   files?: LessonMaterial[];
   /** How each student did: their name to a mark. */
   marks?: Record<string, StudentMark>;
@@ -153,6 +158,12 @@ export type LessonClass = {
   /** Who teaches it (the class's teacher, for a push-in or co-taught class). */
   teacher?: string;
   students: string[];
+  /** A/B day schools: the class meets on A days or on B days (the school's A/B calendar, abDayOf), not set weekdays. */
+  rotation?: "A" | "B";
+  /** Days it doesn't meet even though it normally would ("class does not meet this day"). */
+  off?: string[];
+  /** The school's A/B calendar, attached while planning (withCalendar). Never saved with the class. */
+  cal?: AbCalendar | null;
 };
 
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
@@ -215,6 +226,8 @@ export function cleanClass(raw: any): LessonClass | null {
     room: line(raw.room, 40),
     teacher: line(raw.teacher, 80),
     students: strings(raw.students, LIMITS.rosterPerClass, 80),
+    ...(raw.rotation === "A" || raw.rotation === "B" ? { rotation: raw.rotation } : {}),
+    ...(Array.isArray(raw.off) && raw.off.some((d: unknown) => day(d)) ? { off: Array.from(new Set<string>(raw.off.map((d: unknown) => day(d)).filter(Boolean))).sort().slice(-400) } : {}),
   };
 }
 
@@ -360,6 +373,8 @@ export function cleanLesson(raw: any): LessonPlan | null {
     if (v.trim()) out[k] = v;
   }
   if (line(raw.reteachOf, 60)) out.reteachOf = line(raw.reteachOf, 60);
+  if (line(raw.stopWhy, 80)) out.stopWhy = line(raw.stopWhy, 80);
+  if (str(raw.stopAt, 600).trim()) out.stopAt = str(raw.stopAt, 600).trim();
   const forStudents = strings(raw.forStudents, LIMITS.rosterPerClass, 80);
   if (forStudents.length) out.forStudents = forStudents;
   return out;
@@ -410,15 +425,61 @@ export const addMonths = (d: string, n: number): string => {
   return iso(x);
 };
 
+// ─── A/B days ───────────────────────────────────────────────────────────────
+// Schools that alternate A and B days (Nov 30, 2026: "some weeks start with B and some with A, so there are no set
+// days"): the days alternate A, B, A, B over school days, skipping weekends and days with no school. The teacher says
+// what one day is (the anchor), and can set any day to A, B or no school; the days after follow from there.
+
+export type AbType = "A" | "B" | "off";
+export type AbCalendar = { on: boolean; anchor: string; anchorDay: "A" | "B"; set: Record<string, AbType> };
+export function cleanAbCalendar(raw: any): AbCalendar | null {
+  if (!raw || typeof raw !== "object" || !day(raw.anchor)) return null;
+  const set: Record<string, AbType> = {};
+  for (const [k, v] of Object.entries(raw.set && typeof raw.set === "object" ? raw.set : {}).slice(-500)) if (day(k) && (v === "A" || v === "B" || v === "off")) set[day(k)] = v;
+  return { on: raw.on !== false, anchor: day(raw.anchor), anchorDay: raw.anchorDay === "B" ? "B" : "A", set };
+}
+const weekend = (d: string) => { const w = weekdayOf(d); return w === "Sat" || w === "Sun"; };
+const flip = (t: "A" | "B", n: number): "A" | "B" => (n % 2 ? (t === "A" ? "B" : "A") : t);
+/** What a day is on the A/B calendar: "A", "B", "off" (no school), or null (a weekend, or no A/B calendar). */
+export function abDayOf(cal: AbCalendar | null | undefined, d: string): AbType | null {
+  if (!cal?.on || !d || weekend(d)) return null;
+  if (cal.set[d]) return cal.set[d];
+  const marks: [string, "A" | "B"][] = [[cal.anchor, cal.anchorDay], ...Object.entries(cal.set).filter((e): e is [string, "A" | "B"] => e[1] !== "off")];
+  const before = marks.filter(([x]) => x <= d).sort((a, b) => b[0].localeCompare(a[0]))[0];
+  const school = (x: string) => !weekend(x) && cal.set[x] !== "off";
+  if (before) {
+    let n = 0;
+    for (let x = addDays(before[0], 1), guard = 0; x <= d && guard < 800; x = addDays(x, 1), guard++) if (school(x)) n++;
+    return flip(before[1], n);
+  }
+  const after = marks.sort((a, b) => a[0].localeCompare(b[0]))[0];
+  let n = 0;
+  for (let x = d, guard = 0; x < after[0] && guard < 800; x = addDays(x, 1), guard++) if (school(x)) n++;
+  return flip(after[1], n);
+}
+/** The A/B calendar after the teacher sets one day: A, B, no school, or back to following the days before it. */
+export function setAbDay(cal: AbCalendar, d: string, to: AbType | null): AbCalendar {
+  const set = { ...cal.set };
+  if (to) set[d] = to; else delete set[d];
+  return { ...cal, set };
+}
+/** Classes with the school's A/B calendar attached, so meetsOn and nextMeetings know A and B days. */
+export const withCalendar = (classes: LessonClass[], cal: AbCalendar | null): LessonClass[] => (cal ? classes.map((c) => ({ ...c, cal })) : classes);
+
 /** Does a class meet on this day? */
-export const meetsOn = (c: Pick<LessonClass, "days">, d: string): boolean => {
+export const meetsOn = (c: Partial<Pick<LessonClass, "days" | "rotation" | "off" | "cal">>, d: string): boolean => {
   const w = weekdayOf(d);
   if (w === "Sat" || w === "Sun") return false;
-  return !c.days.length || c.days.includes(w);
+  if (c.off?.includes(d)) return false;
+  const t = abDayOf(c.cal, d);
+  if (t === "off") return false;
+  if (c.rotation && t) return t === c.rotation;
+  const days = c.days ?? [];
+  return !days.length || days.includes(w);
 };
 
 /** The next `count` days a class meets, starting on `from` (included), skipping days in `skip`. */
-export function nextMeetings(c: Pick<LessonClass, "days">, from: string, count: number, skip: Set<string> = new Set()): string[] {
+export function nextMeetings(c: Partial<Pick<LessonClass, "days" | "rotation" | "off" | "cal">>, from: string, count: number, skip: Set<string> = new Set()): string[] {
   const out: string[] = [];
   let d = from;
   for (let guard = 0; out.length < count && guard < 800; guard++) {
@@ -530,8 +591,11 @@ export function needsReteach(lesson: LessonPlan, lessons: LessonPlan[]): string[
 
 /** A copy of a lesson for another day (or class), without the student marks or reflection. */
 export function copyLesson(l: LessonPlan, id: string, changes: Partial<LessonPlan> = {}): LessonPlan {
-  const { marks: _m, reflection: _r, ...rest } = l;
-  return { ...rest, id, status: l.status === "taught" ? "ready" : l.status, marks: {}, files: (l.files || []).map((f) => ({ ...f })), ...changes };
+  const { marks: _m, reflection: _r, stopWhy: _w, stopAt: _a, ...rest } = l;
+  // A lesson that wasn't finished, copied to the next class: it picks up where the class stopped.
+  const pickUp = l.status === "partial" ? `Pick up where we stopped${l.stopWhy ? ` (${l.stopWhy.toLowerCase()})` : ""}${l.stopAt ? `: ${l.stopAt}` : "."}` : "";
+  return { ...rest, id, status: l.status === "taught" || l.status === "partial" ? "ready" : l.status, marks: {}, files: (l.files || []).map((f) => ({ ...f })),
+    ...(pickUp ? { summary: [pickUp, l.summary || ""].filter(Boolean).join("\n\n") } : {}), ...changes };
 }
 
 /**

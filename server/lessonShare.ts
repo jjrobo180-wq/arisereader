@@ -1,9 +1,10 @@
 // The no-login lesson plan link (shared/lessonShare.ts): a teacher turns it on, copies the link and gives it to
 // their school. Anyone with the link sees the plans, read only, and opens the files (short-lived signed links).
-// Nothing about students goes out. Turning it off, or making a new link, stops the old one at once.
+// Students, the teacher's notes and answer keys go out only when the teacher turns each on (`show`, off until then).
+// Turning it off, or making a new link, stops the old one at once.
 import type { Express, RequestHandler } from "express";
 import { randomBytes } from "node:crypto";
-import { sharePlans, sharedFilePath } from "@shared/lessonShare";
+import { SHARE_SHOW_NONE, cleanShow, sharePlans, sharedFilePath, type ShareShow } from "@shared/lessonShare";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 
 type Deps = {
@@ -15,7 +16,7 @@ type Deps = {
   fileUrl: (path: string, name: string) => Promise<string | null>;
   now?: () => Date;
 };
-type Link = { userId: number; on: boolean; createdAt: string };
+type Link = { userId: number; on: boolean; createdAt: string; show?: ShareShow };
 
 const tokenKey = (t: string) => `lesson_share:${t}`;
 const userKey = (id: number) => `lesson_share_user:${id}`;
@@ -34,11 +35,11 @@ export function registerLessonShareRoutes(app: Express, auth: RequestHandler, de
   const mine = async (userId: number) => {
     const t = (await deps.getSetting(userKey(userId)).catch(() => "")) || "";
     const l = t ? await readLink(t) : null;
-    return l && l.userId === userId ? { token: t, on: l.on } : null;
+    return l && l.userId === userId ? { token: t, on: l.on, show: cleanShow(l.show) } : null;
   };
 
   app.get("/api/teacher-hub/lesson-share", auth, async (req: any, res) => {
-    try { res.json(await mine(Number(req.user.id)) ?? { token: null, on: false }); } catch { res.status(500).json({ message: "Couldn't load the link. Try again." }); }
+    try { res.json(await mine(Number(req.user.id)) ?? { token: null, on: false, show: SHARE_SHOW_NONE }); } catch { res.status(500).json({ message: "Couldn't load the link. Try again." }); }
   });
   /** Turn the link on or off, or make a new one (the old one stops working). */
   app.post("/api/teacher-hub/lesson-share", auth, async (req: any, res) => {
@@ -46,12 +47,14 @@ export function registerLessonShareRoutes(app: Express, auth: RequestHandler, de
       const userId = Number(req.user.id);
       const on = req.body?.on !== false, fresh = req.body?.fresh === true;
       const cur = await mine(userId);
-      if (cur && (fresh || !on)) await deps.upsertSetting(tokenKey(cur.token), JSON.stringify({ userId, on: false, createdAt: now().toISOString() }));
-      if (!on) return res.json({ token: cur?.token ?? null, on: false });
+      // What the link shows besides the plans: kept as it was unless this call changes it.
+      const show = req.body?.show ? cleanShow(req.body.show) : cur?.show ?? SHARE_SHOW_NONE;
+      if (cur && (fresh || !on)) await deps.upsertSetting(tokenKey(cur.token), JSON.stringify({ userId, on: false, createdAt: now().toISOString(), show }));
+      if (!on) return res.json({ token: cur?.token ?? null, on: false, show });
       const token = cur && !fresh ? cur.token : randomBytes(18).toString("base64url");
-      await deps.upsertSetting(tokenKey(token), JSON.stringify({ userId, on: true, createdAt: now().toISOString() }));
+      await deps.upsertSetting(tokenKey(token), JSON.stringify({ userId, on: true, createdAt: now().toISOString(), show }));
       await deps.upsertSetting(userKey(userId), token);
-      res.json({ token, on: true });
+      res.json({ token, on: true, show });
     } catch { res.status(500).json({ message: "Couldn't change the link. Try again." }); }
   });
 
@@ -68,7 +71,7 @@ export function registerLessonShareRoutes(app: Express, auth: RequestHandler, de
       const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from || "")) ? String(req.query.from) : add(today, -60);
       const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to || "")) ? String(req.query.to) : add(today, 120);
       res.set("Cache-Control", "no-store");
-      res.json(sharePlans(ws, await deps.nameOf(link.userId), from, to));
+      res.json(sharePlans(ws, await deps.nameOf(link.userId), from, to, cleanShow(link.show)));
     } catch { res.status(500).json({ message: "Couldn't load the lesson plans. Try again." }); }
   });
 
@@ -81,7 +84,7 @@ export function registerLessonShareRoutes(app: Express, auth: RequestHandler, de
     try {
       const link = await readLink(String(req.params.token || ""));
       if (!link || !link.on) { bad.fail(address); return res.status(404).send("This link isn't on."); }
-      const f = sharedFilePath(await deps.workHub(link.userId), link.userId, String(req.params.lesson), String(req.params.material));
+      const f = sharedFilePath(await deps.workHub(link.userId), link.userId, String(req.params.lesson), String(req.params.material), cleanShow(link.show));
       if (!f) return res.status(404).send("That file isn't on these lesson plans.");
       const url = await deps.fileUrl(f.path, f.name);
       if (!url) return res.status(404).send("That file couldn't be opened.");

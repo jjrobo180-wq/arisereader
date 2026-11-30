@@ -16,7 +16,7 @@ import { cleanDriveFiles } from "@shared/driveApp";
 import { blockName, schoolBlocks } from "@shared/hubBlocks";
 import {
   CHECK_LABEL, CLASS_COLORS, US_STATES, weekdayOf, GRADES, LESSON_STATUSES, LESSON_SUBJECTS, STATUS_LABEL, WEEKDAYS, addDays, addMonths, bumpLessons, classOf, cleanClasses,
-  cleanLessons, copyLesson, meetsOn, monthWeeks, needsReteach, nextMeetings, planFullness, removeStudent, renameStudent, schoolWeek, standardCode, studentRecords,
+  cleanLessons, copyLesson, meetsOn, abDayOf, cleanAbCalendar, setAbDay, withCalendar, type AbCalendar, type AbType, monthWeeks, needsReteach, nextMeetings, planFullness, removeStudent, renameStudent, schoolWeek, standardCode, studentRecords,
   type LessonClass, type LessonPlan, type LessonStatus, type UnitLesson,
 } from "@shared/lessonPlanner";
 import { useSavedChoice } from "@/lib/useSavedChoice";
@@ -45,7 +45,9 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
 }) {
   const today = localToday();
   const lessons = useMemo(() => cleanLessons(workspace.lessons), [workspace.lessons]);
-  const classes = useMemo(() => cleanClasses((workspace as any).lessonClasses), [(workspace as any).lessonClasses]);
+  // A/B day schools: the calendar is the school's, attached to each class so every "does it meet?" knows it.
+  const cal = useMemo(() => cleanAbCalendar((workspace as any).lessonCalendar), [(workspace as any).lessonCalendar]);
+  const classes = useMemo(() => withCalendar(cleanClasses((workspace as any).lessonClasses), cal), [(workspace as any).lessonClasses, cal]);
   const state = String((workspace as any).lessonState || "");
   const blocks = schoolBlocks(workspace);
   const drive = cleanDriveFiles((workspace as any).drive);
@@ -75,6 +77,10 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
   const setLessons = (fn: (all: LessonPlan[]) => LessonPlan[]) => setWorkspace((p) => ({ ...p, lessons: fn(cleanLessons(p.lessons)) as any }));
   const setClasses = (fn: (all: LessonClass[]) => LessonClass[]) => setWorkspace((p) => ({ ...p, lessonClasses: fn(cleanClasses((p as any).lessonClasses)) } as any));
   const setState = (s: string) => setWorkspace((p) => ({ ...p, lessonState: s } as any));
+  const setCal = (next: AbCalendar | null) => setWorkspace((p) => ({ ...p, lessonCalendar: next } as any));
+  const setDayType = (d: string, to: AbType | null) => cal && setCal(setAbDay(cal, d, to));
+  /** "Class does not meet this day" (or it does again). */
+  const toggleOff = (classId: string, d: string) => setClasses((all) => all.map((c) => (c.id !== classId ? c : { ...c, off: c.off?.includes(d) ? c.off.filter((x) => x !== d) : [...(c.off || []), d].sort() })));
   const saveLesson = (l: LessonPlan) => setLessons((all) => all.map((x) => (x.id === l.id ? l : x)));
 
   function newLesson(date = cursor, classId = activeClass?.id || "", extra: Partial<LessonPlan> = {}) {
@@ -118,7 +124,7 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
     : view === "year" ? `${nice(`${cursor.slice(0, 7)}-01`, { month: "short", year: "numeric" })} – ${nice(addMonths(cursor, 9), { month: "short", year: "numeric" })}` : "";
 
   const upcoming = lessons.filter((l) => inScope(l) && l.date >= today && l.date <= addDays(today, 6));
-  const notReady = upcoming.filter((l) => l.status !== "ready" && l.status !== "taught");
+  const notReady = upcoming.filter((l) => l.status !== "ready" && l.status !== "taught" && l.status !== "partial");
   const openReteaches = useMemo(() => studentRecords(lessons, classes, activeClass?.id || "").reduce((n, r) => n + (r.openReteach.length ? 1 : 0), 0), [lessons, classes, activeClass]);
 
   return (
@@ -185,8 +191,8 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
         </div>
       )}
 
-      {view === "week" && <WeekView week={schoolWeek(cursor)} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} />}
-      {view === "day" && <DayView day={cursor} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} />}
+      {view === "week" && <WeekView week={schoolWeek(cursor)} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} cal={cal} onDayType={setDayType} onToggleOff={toggleOff} />}
+      {view === "day" && <DayView day={cursor} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} cal={cal} onDayType={setDayType} onToggleOff={toggleOff} />}
       {view === "month" && <MonthView cursor={cursor} today={today} classes={classes} lessons={lessons.filter(inScope)} onOpen={setOpenId} onNew={(d) => newLesson(d)} onDay={(d) => { setCursor(d); setView("day"); }} />}
       {view === "year" && <YearView cursor={cursor} classes={classes} lessons={lessons.filter(inScope)} onOpen={setOpenId} onMonth={(d) => { setCursor(d); setView("month"); }} onUnit={() => setUnitOpen(true)} />}
       {view === "list" && (
@@ -213,7 +219,7 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
         />
       )}
       {exemplar && <HubExemplarModal which={exemplar} onClose={() => setExemplar(null)} />}
-      {classesOpen && <ClassesManager classes={classes} setClasses={setClasses} caseload={caseload} blocks={blocks} makeId={makeId} lessons={lessons} onClose={() => setClassesOpen(false)} />}
+      {classesOpen && <ClassesManager cal={cal} setCal={setCal} today={today} classes={classes} setClasses={setClasses} caseload={caseload} blocks={blocks} makeId={makeId} lessons={lessons} onClose={() => setClassesOpen(false)} />}
       {unitOpen && <UnitPlanner token={token} classes={classes} lessons={lessons} state={state} onState={setState} defaultClass={activeClass?.id || classes[0]?.id || ""} today={today}
         onAdd={(made) => { setLessons((all) => [...made, ...all]); say(`${made.length} lessons added to your plan.`); setView("year"); }} onClose={() => setUnitOpen(false)} makeId={makeId} />}
       {copiesOpen && <StudentCopiesMaker token={token} state={state} className={activeClass?.name || ""}
@@ -260,9 +266,31 @@ function LessonCard({ l, classes, onOpen, compact }: { l: LessonPlan; classes: L
 
 // ─── Week ───────────────────────────────────────────────────────────────────
 
-function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, onNew, showUnassigned }: {
+/** The A/B (or no school) of a day, changeable: "Auto" follows the days before it. Only for A/B day schools. */
+function AbPick({ cal, d, onDayType, className = "" }: { cal: AbCalendar | null; d: string; onDayType: (d: string, to: AbType | null) => void; className?: string }) {
+  if (!cal?.on) return null;
+  const t = abDayOf(cal, d), set = cal.set[d];
+  const look = t === "A" ? "bg-indigo-600 text-white" : t === "B" ? "bg-amber-500 text-white" : "bg-slate-200 text-slate-600";
+  return <select aria-label={`${nice(d, { weekday: "long", month: "short", day: "numeric" })}: A day, B day or no school`} value={set ?? ""} onChange={(e) => onDayType(d, (e.target.value || null) as AbType | null)}
+    className={`h-7 cursor-pointer appearance-none rounded-full border-0 px-2.5 text-center text-[11px] font-bold ${look} ${className}`} data-testid="ab-day">
+    <option value="">{set ? "Automatic" : t === "off" ? "No school" : `${t} day`}</option>
+    {(["A", "B", "off"] as const).filter((v) => set || v !== t).map((v) => <option key={v} value={v}>{v === "off" ? "No school" : `${v} day`}</option>)}
+  </select>;
+}
+
+/** "Doesn't meet this day" for a class that normally would, or "Meets again" to undo it. */
+function OffToggle({ c, d, onToggleOff, wide }: { c: LessonClass; d: string; onToggleOff: (classId: string, d: string) => void; wide?: boolean }) {
+  const off = !!c.off?.includes(d);
+  return <button type="button" onClick={() => onToggleOff(c.id, d)} className={`inline-flex min-h-7 items-center justify-center rounded-lg px-2 text-[11px] font-semibold ${off ? "bg-white text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50" : `text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${wide ? "focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" : ""}`} ${wide ? "w-full" : ""}`} data-testid="class-off-toggle">
+    {off ? "It meets after all" : "Doesn't meet"}
+  </button>;
+}
+const noMeetWords = (c: LessonClass, d: string) => (c.off?.includes(d) ? "Doesn't meet this day" : abDayOf(c.cal, d) === "off" ? "No school" : c.rotation && abDayOf(c.cal, d) ? `${c.rotation} days only` : "Doesn't meet");
+
+function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, onNew, showUnassigned, cal, onDayType, onToggleOff }: {
   week: string[]; today: string; classes: LessonClass[]; allClasses: LessonClass[]; lessons: LessonPlan[]; blocks: ReturnType<typeof schoolBlocks>;
   onOpen: (id: string) => void; onNew: (date: string, classId: string) => void; showUnassigned: boolean;
+  cal: AbCalendar | null; onDayType: (d: string, to: AbType | null) => void; onToggleOff: (classId: string, d: string) => void;
 }) {
   const loose = lessons.filter((l) => !classOf(l, allClasses) && week.includes(l.date));
   const rows: { c: LessonClass | null }[] = [...classes.map((c) => ({ c })), ...(showUnassigned && (loose.length || !classes.length) ? [{ c: null }] : [])];
@@ -272,11 +300,11 @@ function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, o
     <div className="space-y-3 md:hidden" data-testid="lesson-week-phone">
       {week.map((d) => (
         <section key={d} className={`rounded-2xl border bg-white p-3 ${d === today ? "border-teal-300 ring-1 ring-teal-200" : "border-slate-200"}`}>
-          <div className={`mb-2 text-sm font-semibold ${d === today ? "text-teal-800" : "text-slate-700"}`}>{nice(d, { weekday: "long", month: "short", day: "numeric" })}{d === today ? " · Today" : ""}</div>
+          <div className={`mb-2 flex items-center gap-2 text-sm font-semibold ${d === today ? "text-teal-800" : "text-slate-700"}`}><span className="min-w-0 flex-1">{nice(d, { weekday: "long", month: "short", day: "numeric" })}{d === today ? " · Today" : ""}</span><AbPick cal={cal} d={d} onDayType={onDayType} /></div>
           <div className="space-y-2">
             {rows.map(({ c }) => {
               const here = lessons.filter((l) => l.date === d && (c ? classOf(l, allClasses)?.id === c.id : !classOf(l, allClasses)));
-              if (c && !meetsOn(c, d) && !here.length) return null;
+              if (c && !meetsOn(c, d) && !here.length && !c.off?.includes(d)) return null;
               const color = c ? COLOR[c.color] : NO_CLASS;
               return (
                 <div key={c?.id || "none"} className="flex items-start gap-2">
@@ -284,7 +312,8 @@ function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, o
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className={`text-[11px] font-semibold ${color.text}`}>{c?.name || "No class"}</div>
                     {here.map((l) => <LessonCard key={l.id} l={l} classes={allClasses} onOpen={onOpen} />)}
-                    {!here.length && <button type="button" onClick={() => onNew(d, c?.id || "")} className="flex min-h-10 w-full items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 text-xs font-medium text-slate-400"><Plus className="h-3.5 w-3.5" /> Plan</button>}
+                    {c && !meetsOn(c, d) ? <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500"><span className="min-w-0 flex-1">{noMeetWords(c, d)}</span>{c.off?.includes(d) && <OffToggle c={c} d={d} onToggleOff={onToggleOff} />}</div>
+                      : <div className="flex gap-1.5">{!here.length && <button type="button" onClick={() => onNew(d, c?.id || "")} className="flex min-h-10 flex-1 items-center justify-center gap-1 rounded-xl border border-dashed border-slate-200 text-xs font-medium text-slate-400"><Plus className="h-3.5 w-3.5" /> Plan</button>}{c && <OffToggle c={c} d={d} onToggleOff={onToggleOff} />}</div>}
                   </div>
                 </div>
               );
@@ -299,10 +328,11 @@ function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, o
         {week.map((d) => (
           <div key={d} className={`border-b border-l border-slate-200 px-2 py-2 text-center text-xs font-semibold ${d === today ? "bg-teal-50 text-teal-800" : "bg-slate-50 text-slate-500"}`}>
             {nice(d, { weekday: "short" })} <span className={`ml-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full ${d === today ? "bg-teal-600 px-1.5 text-white" : ""}`}>{d.slice(8).replace(/^0/, "")}</span>
+            {cal?.on && <div className="mt-1"><AbPick cal={cal} d={d} onDayType={onDayType} /></div>}
           </div>
         ))}
         {rows.map(({ c }) => (
-          <Row key={c?.id || "none"} c={c} week={week} today={today} lessons={lessons.filter((l) => (c ? classOf(l, allClasses)?.id === c.id : !classOf(l, allClasses)))} classes={allClasses} blocks={blocks} onOpen={onOpen} onNew={onNew} />
+          <Row key={c?.id || "none"} c={c} week={week} today={today} lessons={lessons.filter((l) => (c ? classOf(l, allClasses)?.id === c.id : !classOf(l, allClasses)))} classes={allClasses} blocks={blocks} onOpen={onOpen} onNew={onNew} onToggleOff={onToggleOff} />
         ))}
       </div>
     </div>
@@ -310,25 +340,27 @@ function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, o
   );
 }
 
-function Row({ c, week, today, lessons, classes, blocks, onOpen, onNew }: { c: LessonClass | null; week: string[]; today: string; lessons: LessonPlan[]; classes: LessonClass[]; blocks: ReturnType<typeof schoolBlocks>; onOpen: (id: string) => void; onNew: (date: string, classId: string) => void }) {
+function Row({ c, week, today, lessons, classes, blocks, onOpen, onNew, onToggleOff }: { c: LessonClass | null; week: string[]; today: string; lessons: LessonPlan[]; classes: LessonClass[]; blocks: ReturnType<typeof schoolBlocks>; onOpen: (id: string) => void; onNew: (date: string, classId: string) => void; onToggleOff: (classId: string, d: string) => void }) {
   const color = c ? COLOR[c.color] : NO_CLASS;
   return (
     <>
       <div className={`sticky left-0 z-10 border-b border-slate-200 ${color.soft} px-3 py-2`}>
         <div className={`flex items-center gap-1.5 text-sm font-semibold ${color.text}`}><span className={`mt-1 h-2.5 w-2.5 shrink-0 self-start rounded-full ${color.dot}`} /><span className="leading-tight [overflow-wrap:anywhere]">{c?.name || "No class"}</span></div>
-        {c && <div className="mt-0.5 text-[11px] text-slate-500">{[blockName(blocks, c.block), c.grade && `Gr ${c.grade}`, c.students.length && `${c.students.length} students`].filter(Boolean).join(" · ")}</div>}
+        {c && <div className="mt-0.5 text-[11px] text-slate-500">{[c.rotation && c.cal?.on && `${c.rotation} days`, blockName(blocks, c.block), c.grade && `Gr ${c.grade}`, c.students.length && `${c.students.length} students`].filter(Boolean).join(" · ")}</div>}
       </div>
       {week.map((d) => {
         const here = lessons.filter((l) => l.date === d);
         const meets = !c || meetsOn(c, d);
         return (
-          <div key={d} className={`min-h-[96px] space-y-1.5 border-b border-l border-slate-200 p-1.5 ${d === today ? "bg-teal-50/30" : ""} ${!meets ? "bg-[repeating-linear-gradient(45deg,#f8fafc,#f8fafc_6px,#f1f5f9_6px,#f1f5f9_12px)]" : ""}`}>
+          <div key={d} className={`group min-h-[96px] space-y-1.5 border-b border-l border-slate-200 p-1.5 ${d === today ? "bg-teal-50/30" : ""} ${!meets ? "bg-[repeating-linear-gradient(45deg,#f8fafc,#f8fafc_6px,#f1f5f9_6px,#f1f5f9_12px)]" : ""}`}>
             {here.map((l) => <LessonCard key={l.id} l={l} classes={classes} onOpen={onOpen} compact />)}
             {meets && (
-              <button type="button" onClick={() => onNew(d, c?.id || "")} aria-label={`Add a lesson${c ? ` for ${c.name}` : ""} on ${nice(d)}`} className={`flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 text-xs font-medium text-slate-400 transition hover:border-slate-400 hover:text-slate-700 ${here.length ? "min-h-7" : "min-h-[80px]"}`}>
+              <button type="button" onClick={() => onNew(d, c?.id || "")} aria-label={`Add a lesson${c ? ` for ${c.name}` : ""} on ${nice(d)}`} className={`flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 text-xs font-medium text-slate-400 transition hover:border-slate-400 hover:text-slate-700 ${here.length ? "min-h-7" : "min-h-[52px]"}`}>
                 <Plus className="h-3.5 w-3.5" />{here.length ? "" : "Plan"}
               </button>
             )}
+            {c && !meets && <p className="px-1 pt-1 text-center text-[11px] font-semibold text-slate-400">{noMeetWords(c, d)}</p>}
+            {c && (meets || c.off?.includes(d)) && <OffToggle c={c} d={d} onToggleOff={onToggleOff} wide />}
           </div>
         );
       })}
@@ -338,16 +370,17 @@ function Row({ c, week, today, lessons, classes, blocks, onOpen, onNew }: { c: L
 
 // ─── Day ────────────────────────────────────────────────────────────────────
 
-function DayView({ day, today, classes, allClasses, lessons, blocks, onOpen, onNew, showUnassigned }: {
+function DayView({ day, today, classes, allClasses, lessons, blocks, onOpen, onNew, showUnassigned, cal, onDayType, onToggleOff }: {
   day: string; today: string; classes: LessonClass[]; allClasses: LessonClass[]; lessons: LessonPlan[]; blocks: ReturnType<typeof schoolBlocks>;
   onOpen: (id: string) => void; onNew: (date: string, classId: string) => void; showUnassigned: boolean;
+  cal: AbCalendar | null; onDayType: (d: string, to: AbType | null) => void; onToggleOff: (classId: string, d: string) => void;
 }) {
   const order = (c: LessonClass) => { const i = blocks.findIndex((b) => b.id === c.block); return i < 0 ? 99 : i; };
   const sorted = [...classes].sort((a, b) => order(a) - order(b));
   const loose = lessons.filter((l) => l.date === day && !classOf(l, allClasses));
   return (
     <div className="space-y-3">
-      {day === today && <div className="text-xs font-semibold uppercase tracking-wide text-teal-700">Today</div>}
+      {(day === today || cal?.on) && <div className="flex items-center gap-2">{day === today && <span className="text-xs font-semibold uppercase tracking-wide text-teal-700">Today</span>}<AbPick cal={cal} d={day} onDayType={onDayType} /></div>}
       {sorted.map((c) => {
         const here = lessons.filter((l) => l.date === day && classOf(l, allClasses)?.id === c.id);
         const meets = meetsOn(c, day);
@@ -358,7 +391,7 @@ function DayView({ day, today, classes, allClasses, lessons, blocks, onOpen, onN
                 <div className="font-semibold text-slate-900">{c.name}</div>
                 <div className="text-xs text-slate-500">{[blockName(blocks, c.block), c.room && `Room ${c.room}`, c.students.length && `${c.students.length} students`].filter(Boolean).join(" · ") || " "}</div>
               </div>
-              {meets ? <button type="button" onClick={() => onNew(day, c.id)} className={smallBtn}><Plus className="h-3.5 w-3.5" /> Lesson</button> : <span className="text-xs text-slate-400">Doesn't meet today</span>}
+              <div className="flex items-center gap-1.5">{meets ? <button type="button" onClick={() => onNew(day, c.id)} className={smallBtn}><Plus className="h-3.5 w-3.5" /> Lesson</button> : <span className="text-xs text-slate-400">{noMeetWords(c, day)}</span>}{(meets || c.off?.includes(day)) && <OffToggle c={c} d={day} onToggleOff={onToggleOff} />}</div>
             </div>
             {here.length ? <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">{here.map((l) => <DayLesson key={l.id} l={l} lessons={lessons} onOpen={onOpen} />)}</div> : meets && <p className="mt-3 text-sm text-slate-400">Nothing planned yet.</p>}
           </section>
@@ -439,7 +472,7 @@ function YearView({ cursor, classes, lessons, onOpen, onMonth, onUnit }: { curso
           const here = lessons.filter((l) => l.date.startsWith(key)).sort((a, b) => a.date.localeCompare(b.date));
           const units = new Map<string, LessonPlan[]>();
           for (const l of here) { const u = l.unit || "Other lessons"; units.set(u, [...(units.get(u) || []), l]); }
-          const ready = here.filter((l) => l.status === "ready" || l.status === "taught").length;
+          const ready = here.filter((l) => l.status === "ready" || l.status === "taught" || l.status === "partial").length;
           return (
             <section key={key} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-3">
               <button type="button" onClick={() => onMonth(m)} className="flex items-center justify-between gap-2 text-left">
@@ -587,7 +620,27 @@ function StudentsView({ lessons, classes, classId, onOpen, onReteach, onPickClas
 
 // ─── Classes & periods ──────────────────────────────────────────────────────
 
-export function ClassesManager({ classes, setClasses, caseload, blocks, makeId, lessons, onClose, initialId }: {
+/** A/B day schools: turn it on and say what today is; the days alternate from there (weekends and no-school days
+ *  skipped). Any day can be changed on the week (its A/B chip), and the days after follow. */
+function AbSettings({ cal, setCal, today }: { cal: AbCalendar | null; setCal: (c: AbCalendar | null) => void; today: string }) {
+  let school = today; while (["Sat", "Sun"].includes(weekdayOf(school))) school = addDays(school, 1);
+  const now = abDayOf(cal, school);
+  const start = (day: "A" | "B") => setCal({ on: true, anchor: school, anchorDay: day, set: { ...(cal?.set || {}) } });
+  return <div className="mb-4 rounded-2xl bg-indigo-50/60 p-3 ring-1 ring-indigo-100" data-testid="ab-settings">
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-0 flex-1"><p className="text-sm font-bold text-indigo-950">A/B days</p><p className="text-xs text-indigo-900/80">For schools that alternate A and B days. Weeks can start on either; change any day on the week and the days after follow.</p></div>
+      <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-indigo-950"><input type="checkbox" role="switch" checked={!!cal?.on} onChange={(e) => (e.target.checked ? (cal ? setCal({ ...cal, on: true }) : start("A")) : cal && setCal({ ...cal, on: false }))} className="h-5 w-5 accent-indigo-600" data-testid="ab-on" />My school has A/B days</label>
+    </div>
+    {cal?.on && <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-indigo-950">
+      <span>{school === today ? "Today" : nice(school, { weekday: "long" })} is</span>
+      {(["A", "B"] as const).map((d) => <button key={d} type="button" aria-pressed={now === d} onClick={() => start(d)} className={`min-h-9 rounded-lg px-3 text-xs font-bold ${now === d ? (d === "A" ? "bg-indigo-600 text-white" : "bg-amber-500 text-white") : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{d} day</button>)}
+      <span className="text-xs text-indigo-900/70">Then pick A days or B days for each class below.</span>
+    </div>}
+  </div>;
+}
+
+export function ClassesManager({ classes, setClasses, caseload, blocks, makeId, lessons, onClose, initialId, cal, setCal, today }: {
+  cal?: AbCalendar | null; setCal?: (c: AbCalendar | null) => void; today?: string;
   initialId?: string; classes: LessonClass[]; setClasses: (fn: (all: LessonClass[]) => LessonClass[]) => void; caseload: string[]; blocks: ReturnType<typeof schoolBlocks>; makeId: () => string; lessons: LessonPlan[]; onClose: () => void;
 }) {
   const [editId, setEditId] = useState<string | null>(initialId || classes[0]?.id || null);
@@ -607,6 +660,7 @@ export function ClassesManager({ classes, setClasses, caseload, blocks, makeId, 
   const lessonCount = (id: string) => lessons.filter((l) => l.classId === id).length;
   return (
     <HubModal title="Classes & periods" onClose={onClose} size="lg" footer={<div className="flex justify-end"><button type="button" onClick={onClose} className="inline-flex min-h-10 items-center rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white">Done</button></div>}>
+      {setCal && <AbSettings cal={cal ?? null} setCal={setCal} today={today || ""} />}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[14rem_1fr]">
         <div className="space-y-1.5">
           {classes.map((c) => (
@@ -628,10 +682,14 @@ export function ClassesManager({ classes, setClasses, caseload, blocks, makeId, 
               <label className="text-xs font-semibold text-slate-500">Teacher<input value={editing.teacher || ""} onChange={(e) => update({ teacher: e.target.value })} placeholder="e.g. Ms. Lee" className="mt-1 block min-h-10 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal text-slate-900" /></label>
               <label className="text-xs font-semibold text-slate-500">Grade<select value={editing.grade} onChange={(e) => update({ grade: e.target.value })} className="mt-1 block min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm font-normal text-slate-900"><option value="">Pick one</option>{GRADES.map((g) => <option key={g} value={g}>Grade {g}</option>)}<option value="Mixed">Mixed grades</option></select></label>
             </div>
-            <div>
+            {cal?.on && <div data-testid="class-rotation">
+              <div className="mb-1 text-xs font-semibold text-slate-500">A/B days</div>
+              <div className="flex flex-wrap gap-1.5">{([["A", "A days"], ["B", "B days"], ["", "Both / set weekdays"]] as const).map(([v, label]) => <button key={v || "none"} type="button" aria-pressed={(editing.rotation ?? "") === v} onClick={() => update({ rotation: (v || undefined) as any })} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${(editing.rotation ?? "") === v ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600"}`}>{label}</button>)}</div>
+            </div>}
+            {!(cal?.on && editing.rotation) && <div>
               <div className="mb-1 text-xs font-semibold text-slate-500">Meets on <span className="font-normal">(none picked = every day)</span></div>
               <div className="flex flex-wrap gap-1.5">{WEEKDAYS.map((d) => { const on = editing.days.includes(d); return <button key={d} type="button" aria-pressed={on} onClick={() => update({ days: on ? editing.days.filter((x) => x !== d) : [...editing.days, d] })} className={`min-h-9 rounded-lg border px-3 text-xs font-semibold ${on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 text-slate-600"}`}>{d}</button>; })}</div>
-            </div>
+            </div>}
             <div>
               <div className="mb-1 text-xs font-semibold text-slate-500">Color</div>
               <div className="flex flex-wrap gap-1.5">{CLASS_COLORS.map((c) => <button key={c} type="button" aria-label={c} aria-pressed={editing.color === c} onClick={() => update({ color: c })} className={`h-8 w-8 rounded-full ${COLOR[c].dot} ${editing.color === c ? "ring-2 ring-offset-2 ring-slate-900" : ""}`} />)}</div>

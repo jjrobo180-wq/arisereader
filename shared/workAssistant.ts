@@ -57,7 +57,7 @@ const STUDENT_KEYS = new Set(["parentLogs", "assignments", "goals", "behavior", 
   "helpLogs", "ariseRecords", "spedContacts", "pmFiles", "questions", "results", "recorded", "goalIds", "goalsStd", "arise", "profiles"]);
 /** WorkHub's settings and bookkeeping, and the lists the main AI handles itself (to-dos, notes). */
 const WORK_SKIP = new Set(["tasks", "notes", "layout", "sheetsInstalled", "notesInstalled", "kit", "bundleSet", "superPages", "sections", "layers", "members", "quickAdd", "pinned", "recent", "notify", "visibleTabs", "groupOrder", "pins", "lock", "version", "profile", "kitInstalled",
-  "hiddenEvents", "hiddenCalendars", "extraCalendars", "minutesShared", "lessonState", "assistant", "daily", "taskLists", "guideLinks", "calendars", "minuteOptionalDays"]);
+  "hiddenEvents", "hiddenCalendars", "extraCalendars", "minutesShared", "lessonState", "lessonCalendar", "assistant", "daily", "taskLists", "guideLinks", "calendars", "minuteOptionalDays"]);
 /** Every WorkHub list the AI may look at and change: all of them but settings, and students' only when shared. */
 export function workListKeys(ws: Workspace, studentsShared: boolean): string[] {
   // Never the hub's own settings: what's added to the menu or the order of things (Nov 30, 2026: a tracker it was

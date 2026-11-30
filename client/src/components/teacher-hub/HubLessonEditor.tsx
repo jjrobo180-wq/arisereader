@@ -2,11 +2,11 @@
 // (worksheets, PowerPoints, answer keys), how each student did, and the teacher's reflection.
 // Every change is kept as it's typed (the Hub saves a moment later), so nothing is lost by closing.
 import { useMemo, useState } from "react";
-import { BookCheck, CalendarPlus, Check, ClipboardList, Copy, FileStack, Lightbulb, NotebookPen, Pencil, Printer, RotateCcw, Sparkles, Trash2, UserPlus, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, BookCheck, CalendarPlus, Check, ClipboardList, Copy, FileStack, Lightbulb, NotebookPen, Pencil, Printer, RotateCcw, Sparkles, Trash2, UserPlus, Users, Wand2 } from "lucide-react";
 import type { DriveFile } from "@shared/driveApp";
 import { schoolBlocks, blockName, type SchoolBlock } from "@shared/hubBlocks";
 import {
-  CHECKS, CHECK_LABEL, LESSON_STATUSES, PLAN_FIELDS, PLAN_LABEL, STATUS_LABEL, addDays, classOf, needsReteach, planFullness, rosterOf,
+  CHECKS, CHECK_LABEL, LESSON_STATUSES, PLAN_FIELDS, PLAN_LABEL, STATUS_LABEL, UNFINISHED_REASONS, addDays, classOf, nextMeetings, needsReteach, planFullness, rosterOf,
   type LessonCheck, type LessonClass, type LessonIdea, type LessonPlan, type PlanFields, type StudentMark,
 } from "@shared/lessonPlanner";
 import { MarkChips } from "./HubMarkChips";
@@ -185,6 +185,23 @@ export default function HubLessonEditor({
         </div>
         {lesson.reteachOf && <p className="mt-2 px-2 text-xs font-semibold text-rose-700"><RotateCcw className="mr-1 inline h-3.5 w-3.5" />Reteach{lesson.forStudents?.length ? ` for ${lesson.forStudents.join(", ")}` : ""}</p>}
       </div>
+
+      {/* Taught but not finished: why (a fire drill, ran out of time…), where the class stopped, and one tap to
+          put the rest on the class's next day. */}
+      {lesson.status === "partial" && (() => {
+        const next = lesson.date ? nextMeetings(cls ?? { days: [] }, addDays(lesson.date, 1), 1)[0] : "";
+        return <div className="mb-4 rounded-2xl bg-orange-50 p-3 ring-1 ring-orange-200" data-testid="lesson-unfinished">
+          <p className="flex items-center gap-2 text-sm font-bold text-orange-900"><AlertTriangle className="h-4 w-4" />Taught, but didn't finish. What happened?</p>
+          <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Why it wasn't finished">
+            {UNFINISHED_REASONS.map((r) => <button key={r} type="button" aria-pressed={lesson.stopWhy === r} onClick={() => set({ stopWhy: lesson.stopWhy === r ? undefined : r })}
+              className={`min-h-9 rounded-full px-3 text-xs font-semibold ring-1 ${lesson.stopWhy === r ? "bg-orange-600 text-white ring-orange-600" : "bg-white text-orange-900 ring-orange-200 hover:bg-orange-100"}`}>{r}</button>)}
+          </div>
+          <label className="mt-2 block"><span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-orange-800">Where we stopped</span>
+            <textarea value={lesson.stopAt || ""} onChange={(e) => set({ stopAt: e.target.value || undefined })} rows={2} placeholder="Finished the I do and half of the we do; didn't get to the exit ticket." className="w-full rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm leading-6" data-testid="lesson-stop-at" />
+          </label>
+          {next && <button type="button" onClick={() => onDuplicate(next, cls?.id || "")} className="mt-2 inline-flex min-h-10 items-center gap-2 rounded-xl bg-orange-600 px-3 text-sm font-semibold text-white hover:bg-orange-700" data-testid="lesson-finish-next"><CalendarPlus className="h-4 w-4" />Finish it {new Date(`${next}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</button>}
+        </div>;
+      })()}
 
       {dup && (
         <div className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl bg-slate-50 p-3 ring-1 ring-slate-200">

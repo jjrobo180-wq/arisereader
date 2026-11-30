@@ -35,7 +35,7 @@ export const COLOR: Record<ClassColor, { dot: string; chip: string; bar: string;
 export const NO_CLASS = COLOR.slate;
 
 export const STATUS_STYLE: Record<string, string> = {
-  idea: "bg-slate-100 text-slate-600", draft: "bg-amber-100 text-amber-800", ready: "bg-sky-100 text-sky-800", taught: "bg-emerald-100 text-emerald-800",
+  idea: "bg-slate-100 text-slate-600", draft: "bg-amber-100 text-amber-800", ready: "bg-sky-100 text-sky-800", taught: "bg-emerald-100 text-emerald-800", partial: "bg-orange-100 text-orange-800",
 };
 
 export const smallBtn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
