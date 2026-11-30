@@ -273,7 +273,8 @@ export function cleanKit(v: unknown, max = 20000): KitRecord[] {
     const r = raw as Record<string, any>;
     const id = typeof r.id === "string" ? r.id.slice(0, 100) : "";
     const plugin = typeof r.plugin === "string" ? r.plugin.slice(0, 40) : "";
-    if (!id || !plugin || seen.has(id) || !kitDef(plugin)) continue;
+    // A Kit plugin, or one someone made in the Plugin Gallery (shared/creatorStore.ts, ids "u-…").
+    if (!id || !plugin || seen.has(id) || !(kitDef(plugin) || /^u-[a-z0-9]{8,16}$/.test(plugin))) continue;
     const date = typeof r.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : "";
     const data: KitRecord["data"] = {};
     if (r.data && typeof r.data === "object" && !Array.isArray(r.data)) {

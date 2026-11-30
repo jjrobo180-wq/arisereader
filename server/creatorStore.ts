@@ -1,0 +1,458 @@
+// Plugins people make and sell in the Plugin Gallery (the rules and money are explained in shared/creatorStore.ts).
+// Everything is small JSON in the settings table (server/fitKv.ts):
+//   creator:plugin:<id>      a plugin               creator:index           [id, owner, status] of every plugin
+//   creator:me:<uid>         handle, bio, follows, blocked                 creator:handle:<h> → uid
+//   creator:wallet:<uid>     credits and their history                     creator:tx:<id>   an Apple or card purchase, counted once
+//   creator:owned:<uid>      plugins someone has                           creator:records:<uid>:<id>  what they keep in one
+//   creator:earn:<uid>       a creator's earnings, sales and payouts       creator:connect:<uid>  their Stripe payout account
+//   creator:reviews:<id>     ratings and reviews                           creator:followers:<uid>  how many follow them
+// Students can't buy, sell or use plugins people make. Admins check every plugin before it's listed.
+import { randomBytes, randomUUID } from "node:crypto";
+import type { Express, RequestHandler } from "express";
+import {
+  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, isCreatorId, packOfProduct, rating, shelf, toKitDef,
+  type CreatorPlugin, type Shelf,
+} from "../shared/creatorStore";
+import { cleanKit } from "../shared/pluginKit";
+import { APPLE_APPS, AppleVerifyError, verifyAppleJws, type AppleTransaction, type VerifyOptions } from "./appleStore";
+import { createSupabaseKv, type FitKv } from "./fitKv";
+
+export type CreatorDeps = {
+  kv?: FitKv;
+  stripeKey?: () => Promise<string>;
+  appUrl?: string;
+  isAdmin?: (req: any) => boolean;
+  appleVerify?: VerifyOptions;
+  fetch?: typeof fetch;
+  now?: () => number;
+};
+type Me = { handle: string; bio: string; follows: number[]; blocked: number[]; createdAt: number };
+type Wallet = { credits: number; log: { at: number; credits: number; what: string }[] };
+type Earn = { cents: number; total: number; sales: { at: number; plugin: string; name: string; credits: number; cents: number; tip?: boolean }[]; payouts: { at: number; cents: number; id: string }[] };
+type Review = { uid: number; handle: string; stars: number; text: string; at: number; reply?: string };
+type Index = { id: string; owner: number; status: CreatorPlugin["status"] }[];
+
+class Refused extends Error { constructor(message: string, public status = 400) { super(message); } }
+const SITE = "https://arisetodo.com";
+const stripeForm = (o: Record<string, unknown>, prefix = ""): string[] =>
+  Object.entries(o).flatMap(([k, v]) => { const key = prefix ? `${prefix}[${k}]` : k; return v && typeof v === "object" ? stripeForm(v as Record<string, unknown>, key) : v === undefined ? [] : [`${encodeURIComponent(key)}=${encodeURIComponent(String(v))}`]; });
+
+export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: CreatorDeps = {}) {
+  const kv = deps.kv ?? createSupabaseKv();
+  const now = deps.now ?? Date.now;
+  const doFetch = deps.fetch ?? fetch;
+  let chain: Promise<unknown> = Promise.resolve();
+  /** One change at a time, so two purchases at once can't spend the same credits. */
+  const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run; };
+  const K = {
+    plugin: (id: string) => `creator:plugin:${id}`, index: "creator:index", me: (u: number) => `creator:me:${u}`, handle: (h: string) => `creator:handle:${h}`,
+    wallet: (u: number) => `creator:wallet:${u}`, tx: (t: string) => `creator:tx:${t}`, owned: (u: number) => `creator:owned:${u}`, records: (u: number, id: string) => `creator:records:${u}:${id}`,
+    earn: (u: number) => `creator:earn:${u}`, connect: (u: number) => `creator:connect:${u}`, reviews: (id: string) => `creator:reviews:${id}`, followers: (u: number) => `creator:followers:${u}`,
+    appleToken: (u: number) => `creator:apple-token:${u}`, appleTokenOwner: (t: string) => `creator:apple-owner:${t}`, pend: (u: number) => `creator:pend:${u}`,
+  };
+  const get = async <T,>(k: string, d: T): Promise<T> => ((await kv.get(k)) as T) ?? d;
+  const wrap = (fn: (req: any, res: any) => Promise<unknown>) => async (req: any, res: any) => {
+    try { res.set?.("Cache-Control", "no-store"); res.json(await fn(req, res)); }
+    catch (e: any) { if (e instanceof Refused) res.status(e.status).json({ message: e.message }); else { console.error("[creator]", e?.message || e); res.status(500).json({ message: "Something went wrong. Nothing was charged." }); } }
+  };
+  const uid = (req: any) => { const id = Number(req.user?.id); if (!id || req.adminPreview) throw new Refused("Sign in to your own account.", 403); return id; };
+  const adult = (req: any) => { const id = uid(req); if (req.user?.role === "student" || !req.user?.role) throw new Refused("Plugins people make aren't available on student accounts.", 403); return id; };
+  const isAdmin = (req: any) => !!deps.isAdmin?.(req);
+
+  const meOf = (u: number) => get<Me | null>(K.me(u), null);
+  const pluginOf = (id: string) => (isCreatorId(id) ? get<CreatorPlugin | null>(K.plugin(id), null) : Promise.resolve(null));
+  const savePlugin = async (p: CreatorPlugin) => {
+    await kv.set(K.plugin(p.id), p);
+    const idx = await get<Index>(K.index, []);
+    const at = idx.findIndex((x) => x.id === p.id);
+    const row = { id: p.id, owner: p.owner, status: p.status };
+    if (at < 0) idx.push(row); else idx[at] = row;
+    await kv.set(K.index, idx);
+  };
+  const allPlugins = async (status?: CreatorPlugin["status"][]) => {
+    const idx = await get<Index>(K.index, []);
+    const ids = idx.filter((x) => !status || status.includes(x.status)).map((x) => x.id);
+    return (await Promise.all(ids.map((id) => pluginOf(id)))).filter((p): p is CreatorPlugin => !!p);
+  };
+  const owns = async (u: number, id: string) => (await get<{ id: string }[]>(K.owned(u), [])).some((o) => o.id === id);
+  /** What a buyer sees: the listed version, its creator, rating and price. */
+  const view = (p: CreatorPlugin, extra: Record<string, unknown> = {}) => ({
+    id: p.id, handle: p.handle, def: p.def, price: p.price, status: p.status, buyers: p.buyers, rating: rating(p), ratings: p.ratingCount, publishedAt: p.publishedAt ?? null, kit: toKitDef(p.id, p.def), ...extra,
+  });
+
+  // ——— You as a creator ———————————————————————————————————————————————————————————————————————————————————
+  app.get("/api/creator/me", auth, wrap(async (req) => {
+    const u = adult(req);
+    const [me, wallet, earn, connect, mine] = await Promise.all([meOf(u), get<Wallet>(K.wallet(u), { credits: 0, log: [] }), get<Earn>(K.earn(u), { cents: 0, total: 0, sales: [], payouts: [] }), get<any>(K.connect(u), null), allPlugins()]);
+    const owned = await get<{ id: string; at: number }[]>(K.owned(u), []);
+    return {
+      me, credits: wallet.credits, history: wallet.log.slice(0, 30), earnings: { ...earn, sales: earn.sales.slice(0, 50) }, payouts: { started: !!connect?.account, ready: !!connect?.ready, min: PAYOUT_MIN_CENTS, configured: !!(await deps.stripeKey?.().catch(() => "")) },
+      mine: mine.filter((p) => p.owner === u && p.status !== "removed").map((p) => ({ ...view(p), pending: p.pending ?? null, note: p.note ?? "" })),
+      owned: owned.map((o) => o.id), packs: CREDIT_PACKS,
+    };
+  }));
+  app.put("/api/creator/me", auth, wrap(async (req) => {
+    const u = adult(req);
+    const handle = cleanHandle(req.body?.handle);
+    if (!handle) throw new Refused("Pick a name of 3 to 20 letters, numbers, dots or underscores.");
+    return serial(async () => {
+      const me = (await meOf(u)) ?? { handle: "", bio: "", follows: [], blocked: [], createdAt: now() };
+      if (handle !== me.handle) {
+        const taken = Number(await kv.get(K.handle(handle)));
+        if (taken && taken !== u) throw new Refused("That name is taken. Try another.", 409);
+        if (me.handle) await kv.set(K.handle(me.handle), null);
+        await kv.set(K.handle(handle), u);
+      }
+      const next: Me = { ...me, handle, bio: String(req.body?.bio ?? me.bio).replace(/\s+/g, " ").trim().slice(0, 160) };
+      await kv.set(K.me(u), next);
+      // The new name shows on their plugins too.
+      for (const p of (await allPlugins()).filter((p) => p.owner === u && p.handle !== handle)) await savePlugin({ ...p, handle });
+      return { me: next };
+    });
+  }));
+
+  // ——— Making and sending a plugin for review ——————————————————————————————————————————————————————————————
+  app.post("/api/creator/plugins", auth, wrap(async (req) => {
+    const u = adult(req);
+    const me = await meOf(u);
+    if (!me?.handle) throw new Refused("Pick your creator name first.");
+    const mine = (await allPlugins()).filter((p) => p.owner === u && p.status !== "removed");
+    if (mine.length >= 50) throw new Refused("You can have up to 50 plugins.");
+    const { def } = cleanCreatorDef(req.body?.def);
+    const p: CreatorPlugin = { id: `u-${randomBytes(6).toString("hex")}`, owner: u, handle: me.handle, def, price: cleanPrice(req.body?.price), status: "draft", createdAt: now(), updatedAt: now(), buyers: 0, ratingSum: 0, ratingCount: 0, reports: [] };
+    await serial(() => savePlugin(p));
+    return { plugin: view(p) };
+  }));
+  app.put("/api/creator/plugins/:id", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p || p.owner !== u || p.status === "removed") throw new Refused("That plugin wasn't found.", 404);
+      const { def } = cleanCreatorDef(req.body?.def);
+      const price = cleanPrice(req.body?.price);
+      // A listed plugin keeps selling as it is while the change waits for Arise's check.
+      const next: CreatorPlugin = p.status === "live" || p.status === "hidden" ? { ...p, pending: { def, price }, updatedAt: now() } : { ...p, def, price, status: p.status === "review" ? "draft" : p.status, updatedAt: now() };
+      await savePlugin(next);
+      return { plugin: { ...view(next), pending: next.pending ?? null } };
+    });
+  }));
+  app.post("/api/creator/plugins/:id/submit", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p || p.owner !== u || p.status === "removed") throw new Refused("That plugin wasn't found.", 404);
+      const { problems } = cleanCreatorDef(p.pending?.def ?? p.def);
+      if (problems.length) throw new Refused(`Before it can be checked, it needs ${problems.join(", ")}.`);
+      if (p.price > 0 && !(await get<any>(K.connect(u), null))?.account) throw new Refused("To sell it, set up payouts first so we can pay you. Or make it free.");
+      const next: CreatorPlugin = p.status === "live" || p.status === "hidden" ? { ...p, updatedAt: now() } : { ...p, status: "review", note: "", updatedAt: now() };
+      await savePlugin(next);
+      return { plugin: view(next), message: "Sent to Arise for a check. Most are done within a day." };
+    });
+  }));
+  app.delete("/api/creator/plugins/:id", auth, wrap(async (req) => {
+    const u = uid(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p || (p.owner !== u && !isAdmin(req))) throw new Refused("That plugin wasn't found.", 404);
+      await savePlugin({ ...p, status: "removed", pending: null, updatedAt: now() });
+      return { ok: true, message: "Taken down. People who already have it keep it." };
+    });
+  }));
+
+  // ——— The gallery ————————————————————————————————————————————————————————————————————————————————————————
+  app.get("/api/creator/gallery", auth, wrap(async (req) => {
+    const u = adult(req);
+    const me = await meOf(u);
+    const which = (["trending", "paid", "free", "new"].includes(String(req.query.shelf)) ? req.query.shelf : "trending") as Shelf;
+    const q = String(req.query.q || "").trim().toLowerCase().slice(0, 60);
+    let list = shelf(await allPlugins(["live"]), which, now()).filter((p) => !me?.blocked.includes(p.owner));
+    if (q) list = list.filter((p) => `${p.def.name} ${p.def.tagline} ${p.handle} ${p.def.category}`.toLowerCase().includes(q));
+    const owned = new Set((await get<{ id: string }[]>(K.owned(u), [])).map((o) => o.id));
+    return { plugins: list.slice(0, 60).map((p) => view(p, { owned: owned.has(p.id) || p.owner === u })) };
+  }));
+  app.get("/api/creator/plugins/:id", auth, wrap(async (req) => {
+    const u = adult(req);
+    const p = await pluginOf(String(req.params.id));
+    if (!p || (p.status !== "live" && p.owner !== u && !isAdmin(req) && !(await owns(u, p.id)))) throw new Refused("That plugin isn't available.", 404);
+    const reviews = (await get<Review[]>(K.reviews(p.id), [])).slice(0, 30).map(({ uid: _u, ...r }) => r);
+    return { plugin: view(p, { owned: p.owner === u || (await owns(u, p.id)), mine: p.owner === u }), reviews };
+  }));
+  /** Get a plugin: free ones right away, paid ones with credits (70% to the creator). */
+  app.post("/api/creator/plugins/:id/get", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p || p.status !== "live") throw new Refused("That plugin isn't available.", 404);
+      if (p.owner === u || (await owns(u, p.id))) return { owned: true, credits: (await get<Wallet>(K.wallet(u), { credits: 0, log: [] })).credits };
+      const wallet = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
+      if (wallet.credits < p.price) throw new Refused(`You need ${p.price - wallet.credits} more credits for this one.`, 402);
+      if (p.price > 0) {
+        await kv.set(K.wallet(u), { credits: wallet.credits - p.price, log: [{ at: now(), credits: -p.price, what: `Bought ${p.def.name}` }, ...wallet.log].slice(0, 200) });
+        const earn = await get<Earn>(K.earn(p.owner), { cents: 0, total: 0, sales: [], payouts: [] });
+        const cents = creatorCut(p.price);
+        await kv.set(K.earn(p.owner), { ...earn, cents: earn.cents + cents, total: earn.total + cents, sales: [{ at: now(), plugin: p.id, name: p.def.name, credits: p.price, cents }, ...earn.sales].slice(0, 500) });
+      }
+      const owned = await get<{ id: string; at: number; credits: number }[]>(K.owned(u), []);
+      await kv.set(K.owned(u), [{ id: p.id, at: now(), credits: p.price }, ...owned].slice(0, 2000));
+      await savePlugin({ ...p, buyers: p.buyers + 1 });
+      return { owned: true, credits: wallet.credits - p.price };
+    });
+  }));
+  app.post("/api/creator/plugins/:id/review", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p || !(await owns(u, p.id))) throw new Refused("Get the plugin before you rate it.", 403);
+      const stars = Math.round(Number(req.body?.stars));
+      if (!(stars >= 1 && stars <= 5)) throw new Refused("Pick 1 to 5 stars.");
+      const me = await meOf(u);
+      const list = await get<Review[]>(K.reviews(p.id), []);
+      const had = list.find((r) => r.uid === u);
+      const r: Review = { uid: u, handle: me?.handle || "someone", stars, text: String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 500), at: now() };
+      await kv.set(K.reviews(p.id), [r, ...list.filter((x) => x.uid !== u)].slice(0, 1000));
+      await savePlugin({ ...p, ratingSum: p.ratingSum - (had?.stars ?? 0) + stars, ratingCount: p.ratingCount + (had ? 0 : 1) });
+      return { ok: true };
+    });
+  }));
+  /** Anyone can report a plugin; three reports hide it until an admin looks. */
+  app.post("/api/creator/plugins/:id/report", auth, wrap(async (req) => {
+    const u = uid(req);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p) throw new Refused("That plugin wasn't found.", 404);
+      if (!p.reports.includes(u)) {
+        const reports = [...p.reports, u];
+        await savePlugin({ ...p, reports, status: p.status === "live" && reports.length >= 3 ? "hidden" : p.status, note: `Reported: ${String(req.body?.reason ?? "").slice(0, 200)}` });
+      }
+      return { ok: true, message: "Thanks. Arise will take a look." };
+    });
+  }));
+  app.post("/api/creator/block/:uid", auth, wrap(async (req) => {
+    const u = adult(req); const them = Number(req.params.uid);
+    if (!them || them === u) throw new Refused("Who?");
+    return serial(async () => {
+      const me = (await meOf(u)) ?? { handle: "", bio: "", follows: [], blocked: [], createdAt: now() };
+      const blocked = req.body?.on === false ? me.blocked.filter((x) => x !== them) : [...new Set([...me.blocked, them])];
+      await kv.set(K.me(u), { ...me, blocked, follows: me.follows.filter((x) => !blocked.includes(x)) });
+      return { blocked: blocked.includes(them) };
+    });
+  }));
+
+  // ——— Creator pages: follow and tip ———————————————————————————————————————————————————————————————————————
+  const ownerOfHandle = async (h: string) => { const handle = cleanHandle(h); const n = handle ? Number(await kv.get(K.handle(handle))) : 0; if (!n) throw new Refused("That creator wasn't found.", 404); return n; };
+  app.get("/api/creator/c/:handle", auth, wrap(async (req) => {
+    const u = adult(req);
+    const owner = await ownerOfHandle(String(req.params.handle));
+    const [them, me, followers] = await Promise.all([meOf(owner), meOf(u), get<number>(K.followers(owner), 0)]);
+    const plugins = (await allPlugins(["live"])).filter((p) => p.owner === owner);
+    const owned = new Set((await get<{ id: string }[]>(K.owned(u), [])).map((o) => o.id));
+    return { uid: owner, handle: them?.handle ?? "", bio: them?.bio ?? "", since: them?.createdAt ?? null, followers, following: !!me?.follows.includes(owner), blocked: !!me?.blocked.includes(owner), plugins: plugins.map((p) => view(p, { owned: owned.has(p.id) || p.owner === u })), tips: TIP_CHOICES };
+  }));
+  app.post("/api/creator/c/:handle/follow", auth, wrap(async (req) => {
+    const u = adult(req); const owner = await ownerOfHandle(String(req.params.handle));
+    return serial(async () => {
+      const me = (await meOf(u)) ?? { handle: "", bio: "", follows: [], blocked: [], createdAt: now() };
+      const on = req.body?.on !== false;
+      const was = me.follows.includes(owner);
+      if (on === was) return { following: was, followers: await get<number>(K.followers(owner), 0) };
+      await kv.set(K.me(u), { ...me, follows: on ? [...me.follows, owner].slice(-2000) : me.follows.filter((x) => x !== owner) });
+      const n = Math.max(0, (await get<number>(K.followers(owner), 0)) + (on ? 1 : -1));
+      await kv.set(K.followers(owner), n);
+      return { following: on, followers: n };
+    });
+  }));
+  app.post("/api/creator/c/:handle/tip", auth, wrap(async (req) => {
+    const u = adult(req); const owner = await ownerOfHandle(String(req.params.handle));
+    const credits = Number(req.body?.credits);
+    if (!(TIP_CHOICES as readonly number[]).includes(credits)) throw new Refused("Pick a tip.");
+    if (owner === u) throw new Refused("You can't tip yourself.");
+    return serial(async () => {
+      const wallet = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
+      if (wallet.credits < credits) throw new Refused(`You need ${credits - wallet.credits} more credits for that tip.`, 402);
+      const them = await meOf(owner);
+      await kv.set(K.wallet(u), { credits: wallet.credits - credits, log: [{ at: now(), credits: -credits, what: `Tip for @${them?.handle ?? "a creator"}` }, ...wallet.log].slice(0, 200) });
+      const earn = await get<Earn>(K.earn(owner), { cents: 0, total: 0, sales: [], payouts: [] });
+      const cents = creatorCut(credits);
+      await kv.set(K.earn(owner), { ...earn, cents: earn.cents + cents, total: earn.total + cents, sales: [{ at: now(), plugin: "", name: "Tip", credits, cents, tip: true }, ...earn.sales].slice(0, 500) });
+      return { ok: true, credits: wallet.credits - credits };
+    });
+  }));
+
+  // ——— Using a plugin you have: what you keep in it, on every device ————————————————————————————————————————————
+  app.get("/api/creator/records/:id", auth, wrap(async (req) => {
+    const u = adult(req); const id = String(req.params.id);
+    const p = await pluginOf(id);
+    if (!p || (p.owner !== u && !(await owns(u, id)))) throw new Refused("Get this plugin first.", 403);
+    return { records: cleanKit(await get<unknown>(K.records(u, id), [])).filter((r) => r.plugin === id), kit: toKitDef(p.id, p.def) };
+  }));
+  app.put("/api/creator/records/:id", auth, wrap(async (req) => {
+    const u = adult(req); const id = String(req.params.id);
+    const p = await pluginOf(id);
+    if (!p || (p.owner !== u && !(await owns(u, id)))) throw new Refused("Get this plugin first.", 403);
+    const records = cleanKit(req.body?.records, 3000).filter((r) => r.plugin === id);
+    await kv.set(K.records(u, id), records);
+    return { ok: true, count: records.length };
+  }));
+
+  // ——— Credits: Apple in the iPhone app, a card on the website ——————————————————————————————————————————————————
+  const addCredits = (u: number, tx: string, credits: number, what: string) => serial(async () => {
+    if (await kv.get(K.tx(tx))) return { added: 0, credits: (await get<Wallet>(K.wallet(u), { credits: 0, log: [] })).credits };
+    const wallet = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
+    const next = { credits: wallet.credits + credits, log: [{ at: now(), credits, what }, ...wallet.log].slice(0, 200) };
+    await kv.set(K.wallet(u), next);
+    await kv.set(K.tx(tx), { u, credits, at: now() });
+    return { added: credits, credits: next.credits };
+  });
+  app.get("/api/credits/apple-token", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      let t = await kv.get(K.appleToken(u));
+      if (!t) { t = randomUUID().toLowerCase(); await kv.set(K.appleToken(u), t); await kv.set(K.appleTokenOwner(String(t)), u); }
+      return { token: t };
+    });
+  }));
+  /** Apple's signed purchases of a credit pack. Each is counted once, for the account that bought it. */
+  app.post("/api/credits/apple", auth, wrap(async (req) => {
+    const u = adult(req);
+    const list: unknown[] = Array.isArray(req.body?.transactions) ? req.body.transactions.slice(0, 10) : [];
+    let added = 0, credits = (await get<Wallet>(K.wallet(u), { credits: 0, log: [] })).credits;
+    for (const jws of list) {
+      let t: AppleTransaction;
+      try { t = verifyAppleJws<AppleTransaction>(jws, { now: now(), ...(deps.appleVerify ?? {}) }); } catch (e) { if (e instanceof AppleVerifyError) continue; throw e; }
+      const pack = packOfProduct(t.productId);
+      if (!pack || !(APPLE_APPS as readonly string[]).includes(t.bundleId) || t.productId !== `${t.bundleId}.credits.${pack.id}` || t.revocationDate) continue;
+      if (t.appAccountToken) { const owner = Number(await kv.get(K.appleTokenOwner(String(t.appAccountToken).toLowerCase()))); if (owner && owner !== u) throw new Refused("That purchase belongs to a different Arise account.", 403); }
+      const r = await addCredits(u, `apple:${t.transactionId}`, pack.credits, `${pack.credits} credits from the App Store`);
+      added += r.added; credits = r.credits;
+    }
+    return { added, credits };
+  }));
+  async function stripe(method: "GET" | "POST", path: string, params?: Record<string, unknown>): Promise<any> {
+    const key = (await deps.stripeKey?.().catch(() => "")) || "";
+    if (!key) throw new Refused("Card payments aren't set up yet. Try again soon.", 409);
+    const res = await doFetch(`https://api.stripe.com/v1${path}`, { method, headers: { Authorization: `Bearer ${key}`, ...(method === "POST" ? { "Content-Type": "application/x-www-form-urlencoded" } : {}) }, body: method === "POST" && params ? stripeForm(params).join("&") : undefined });
+    const data: any = await res.json().catch(() => ({}));
+    if (!res.ok) { console.error("[creator] Stripe refused", res.status, data?.error?.code); throw new Refused("The payment service couldn't do that. Nothing was charged.", 502); }
+    return data;
+  }
+  const back = (req: any) => {
+    const asked = String(req.body?.returnTo || "");
+    try { const x = new URL(asked); if (x.protocol === "https:" && [new URL(deps.appUrl || SITE).host, "arisetodo.com", "www.arisetodo.com"].includes(x.host)) return x.origin + x.pathname; } catch { /* default */ }
+    return (deps.appUrl || SITE).replace(/\/$/, "") + "/";
+  };
+  /** A card checkout for a pack (the website; the iPhone app sells packs with Apple). */
+  app.post("/api/credits/checkout", auth, wrap(async (req) => {
+    const u = adult(req);
+    const pack = CREDIT_PACKS.find((p) => p.id === String(req.body?.pack));
+    if (!pack) throw new Refused("Pick a pack.");
+    const base = back(req);
+    const s = await stripe("POST", "/checkout/sessions", {
+      mode: "payment", client_reference_id: String(u), success_url: `${base}?credits={CHECKOUT_SESSION_ID}`, cancel_url: base,
+      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: pack.cents, product_data: { name: `${pack.credits} Arise Credits`, description: "For plugins people make in the Plugin Gallery" } } } },
+      metadata: { arise_credits: String(pack.credits), arise_user: String(u) },
+    });
+    const pend = await get<{ sid: string; at: number }[]>(K.pend(u), []);
+    await kv.set(K.pend(u), [{ sid: String(s.id), at: now() }, ...pend].slice(0, 20));
+    return { url: s.url };
+  }));
+  const settleCard = async (u: number, sid: string) => {
+    const s = await stripe("GET", `/checkout/sessions/${encodeURIComponent(sid)}`);
+    if (String(s?.metadata?.arise_user) !== String(u)) throw new Refused("That payment belongs to someone else.", 403);
+    if (s?.status !== "complete" || s?.payment_status !== "paid") return null;
+    const credits = CREDIT_PACKS.find((p) => p.credits === Number(s?.metadata?.arise_credits))?.credits ?? 0;
+    return credits ? addCredits(u, `card:${sid}`, credits, `${credits} credits by card`) : null;
+  };
+  app.post("/api/credits/confirm", auth, wrap(async (req) => {
+    const u = adult(req); const sid = String(req.body?.session || "");
+    if (!/^cs_[A-Za-z0-9_]{8,200}$/.test(sid)) throw new Refused("That payment wasn't found.");
+    const r = await settleCard(u, sid);
+    if (!r) throw new Refused("The payment hasn't gone through yet.", 409);
+    await kv.set(K.pend(u), (await get<{ sid: string; at: number }[]>(K.pend(u), [])).filter((p) => p.sid !== sid));
+    return r;
+  }));
+  /** Card checkouts that never came back to the app (closed the tab): counted the next time credits are looked at. */
+  app.get("/api/credits", auth, wrap(async (req) => {
+    const u = adult(req);
+    const pend = await get<{ sid: string; at: number }[]>(K.pend(u), []);
+    if (pend.length) {
+      const keep: typeof pend = [];
+      for (const p of pend) { if (now() - p.at > 2 * 864e5) continue; const r = await settleCard(u, p.sid).catch(() => null); if (!r) keep.push(p); }
+      await kv.set(K.pend(u), keep);
+    }
+    const w = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
+    return { credits: w.credits, history: w.log.slice(0, 30), packs: CREDIT_PACKS };
+  }));
+
+  // ——— Payouts (Stripe Connect, like trainers' payments) ————————————————————————————————————————————————————————
+  type Connect = { account: string; ready: boolean; checked: number };
+  const connectReady = async (u: number): Promise<Connect | null> => {
+    const c = await get<Connect | null>(K.connect(u), null); if (!c) return null;
+    if (c.ready && now() - c.checked < 10 * 60_000) return c;
+    const a = await stripe("GET", `/accounts/${encodeURIComponent(c.account)}`);
+    const next = { ...c, ready: !!a?.payouts_enabled, checked: now() };
+    await kv.set(K.connect(u), next);
+    return next;
+  };
+  app.post("/api/creator/payouts/setup", auth, wrap(async (req) => {
+    const u = adult(req);
+    const me = await meOf(u);
+    if (!me?.handle) throw new Refused("Pick your creator name first.");
+    let c = await get<Connect | null>(K.connect(u), null);
+    if (!c) {
+      const a = await stripe("POST", "/accounts", { type: "express", country: "US", business_type: "individual", capabilities: { transfers: { requested: true } },
+        business_profile: { product_description: "Plugins sold in the Arise Plugin Gallery", mcc: "5734" }, metadata: { arise_creator: String(u) } });
+      c = { account: String(a.id), ready: false, checked: 0 }; await kv.set(K.connect(u), c);
+    }
+    const base = back(req);
+    const link = await stripe("POST", "/account_links", { account: c.account, type: "account_onboarding", refresh_url: `${base}?payouts=retry`, return_url: `${base}?payouts=done` });
+    return { url: link.url };
+  }));
+  app.get("/api/creator/payouts", auth, wrap(async (req) => {
+    const u = adult(req);
+    const c = await connectReady(u).catch(() => get<Connect | null>(K.connect(u), null));
+    const earn = await get<Earn>(K.earn(u), { cents: 0, total: 0, sales: [], payouts: [] });
+    return { started: !!c, ready: !!c?.ready, cents: earn.cents, total: earn.total, min: PAYOUT_MIN_CENTS, payouts: earn.payouts.slice(0, 20) };
+  }));
+  app.post("/api/creator/payouts/dashboard", auth, wrap(async (req) => {
+    const c = await get<Connect | null>(K.connect(adult(req)), null); if (!c) throw new Refused("Set up payouts first.");
+    const l = await stripe("POST", `/accounts/${encodeURIComponent(c.account)}/login_links`, {});
+    return { url: l.url };
+  }));
+  /** Sends what you've earned to your bank (through your Stripe account), once it's at least $10. */
+  app.post("/api/creator/payouts/withdraw", auth, wrap(async (req) => {
+    const u = adult(req);
+    return serial(async () => {
+      const c = await connectReady(u);
+      if (!c?.ready) throw new Refused("Finish setting up payouts first.", 409);
+      const earn = await get<Earn>(K.earn(u), { cents: 0, total: 0, sales: [], payouts: [] });
+      if (earn.cents < PAYOUT_MIN_CENTS) throw new Refused(`Payouts start at $${(PAYOUT_MIN_CENTS / 100).toFixed(2)}.`);
+      const t = await stripe("POST", "/transfers", { amount: earn.cents, currency: "usd", destination: c.account, description: "Arise Plugin Gallery earnings", metadata: { arise_creator: String(u) } });
+      const next: Earn = { ...earn, cents: 0, payouts: [{ at: now(), cents: earn.cents, id: String(t.id) }, ...earn.payouts].slice(0, 200) };
+      await kv.set(K.earn(u), next);
+      return { sent: earn.cents };
+    });
+  }));
+
+  // ——— Arise's check (admins) ———————————————————————————————————————————————————————————————————————————————
+  app.get("/api/creator/admin/queue", auth, wrap(async (req) => {
+    if (!isAdmin(req)) throw new Refused("Only the site owner can do that.", 403);
+    const all = await allPlugins(["review", "live", "hidden"]);
+    const waiting = all.filter((p) => p.status === "review" || p.status === "hidden" || p.pending);
+    return { plugins: waiting.map((p) => ({ ...view(p), pending: p.pending ?? null, reports: p.reports.length, note: p.note ?? "" })) };
+  }));
+  app.post("/api/creator/admin/:id/decide", auth, wrap(async (req) => {
+    if (!isAdmin(req)) throw new Refused("Only the site owner can do that.", 403);
+    return serial(async () => {
+      const p = await pluginOf(String(req.params.id));
+      if (!p) throw new Refused("That plugin wasn't found.", 404);
+      const ok = req.body?.ok === true;
+      const note = String(req.body?.note ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+      let next: CreatorPlugin;
+      if (p.pending) next = ok ? { ...p, def: p.pending.def, price: p.pending.price, pending: null, note: "" } : { ...p, pending: null, note: note || "That change wasn't approved." };
+      else if (p.status === "hidden") next = ok ? { ...p, status: "live", reports: [], note: "" } : { ...p, status: "removed", note: note || "Removed after reports." };
+      else next = ok ? { ...p, status: "live", note: "", publishedAt: p.publishedAt ?? now() } : { ...p, status: "rejected", note: note || "It isn't ready to list yet." };
+      await savePlugin({ ...next, updatedAt: now() });
+      return { plugin: view(next) };
+    });
+  }));
+}

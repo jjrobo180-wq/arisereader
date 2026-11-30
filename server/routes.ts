@@ -130,6 +130,8 @@ import { registerGradePlanRoutes } from "./gradePlans";
 import { registerProblemSolverRoutes } from "./problemSolver";
 import { registerAccountLookRoutes } from "./accountLook";
 import { registerWikiRoutes } from "./wikiFeed";
+import { registerScreenRoutes } from "./screenFeed";
+import { registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
@@ -1769,6 +1771,12 @@ export async function registerRoutes(
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
     sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, options) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
   });
+  // Plugins people make and sell in the Plugin Gallery (server/creatorStore.ts): credits, the review queue, payouts.
+  registerCreatorRoutes(app, authMiddleware, {
+    stripeKey: () => plans.adminTodo.stripeKey(),
+    appUrl: APP_URL,
+    isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
+  });
   // Arise Talk (server/talk.ts): backups, Premium and the AI helpers for the talking app.
   registerTalkRoutes(app, authMiddleware, {
     stripeKey: () => plans.adminTodo.stripeKey(),
@@ -2056,6 +2064,8 @@ export async function registerRoutes(
   registerAccountLookRoutes(app, authMiddleware, storage as any);
   // Arise Wiki (shared/wikiFeed.ts): its learned taste, saves, like counts and comments.
   registerWikiRoutes(app, authMiddleware, storage as any);
+  // Arise Screen (shared/screenFeed.ts): movies and shows from TMDB, trailers, taste and watchlist.
+  registerScreenRoutes(app, authMiddleware, storage as any);
   registerProblemSolverRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   registerGradePlanRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // Asking everyone for a time that works for an IEP or re-evaluation meeting.

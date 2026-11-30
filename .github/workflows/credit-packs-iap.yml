@@ -1,0 +1,22 @@
+name: Arise Credits packs (App Store Connect)
+# Sets up the Arise Credits packs (500, 1000 and 2500 credits) as consumable in-app purchases for To Duo. Credits
+# buy plugins people make and sell in the Plugin Gallery. Safe to run again. See .github/scripts/credit_packs_iap.py.
+on:
+  workflow_dispatch:
+    inputs:
+      apps:
+        description: Bundle ids, separated by spaces
+        default: com.arisereader.arisetodo
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect
+        env:
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APPS: ${{ github.event.inputs.apps }}
+        run: python3 .github/scripts/credit_packs_iap.py
