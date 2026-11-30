@@ -1156,3 +1156,9 @@ html.duo-focus main[data-tour="life-content"] { padding-top: max(3.25rem, calc(e
 @keyframes mindIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes mindBreathe { 0% { transform: scale(.55); } 40% { transform: scale(1); } 100% { transform: scale(.55); } }
 @media (prefers-reduced-motion: reduce) { [class*="animate-[mindBreathe"], [class*="animate-[mindIn"] { animation: none !important; } }
+
+/* Calculator answers (plugin-kit Result): always the deep purple card with white words, in every look and in night
+   mode. Some looks recolored the card and its pale violet words to the same color, so the hints couldn't be read. */
+html body [data-kit-result] { background-image: linear-gradient(135deg, #2d2555, #6d5ce7) !important; background-color: #2d2555 !important; color: #ffffff !important; }
+html body [data-kit-result] .text-violet-100, html body [data-kit-result] .text-violet-200 { color: rgba(255, 255, 255, .86) !important; }
+html body [data-kit-result] .text-white, html body [data-kit-result] p, html body [data-kit-result] span { color: inherit; }

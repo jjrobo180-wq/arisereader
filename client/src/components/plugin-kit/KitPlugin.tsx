@@ -239,7 +239,7 @@ function CardsDeck({ def, records, setRecords, today, makeId, say }: KitProps & 
 const num = (v: string) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const Field = ({ label, value, onChange, suffix, type = "number" }: { label: string; value: string; onChange: (v: string) => void; suffix?: string; type?: string }) =>
   <label className="block text-xs font-bold text-slate-500">{label}<span className="mt-1 flex items-center gap-2"><input type={type} inputMode={type === "number" ? "decimal" : undefined} value={value} onChange={(e) => onChange(e.target.value)} className={inputClass + " text-lg font-black"} />{suffix && <span className="text-sm text-slate-400">{suffix}</span>}</span></label>;
-const Result = ({ children }: { children: ReactNode }) => <section className="flex flex-col justify-center rounded-[1.5rem] bg-gradient-to-br from-[#2d2555] to-[#6d5ce7] p-7 text-white shadow-[0_18px_40px_#4b3fa033]" aria-live="polite">{children}</section>;
+const Result = ({ children }: { children: ReactNode }) => <section data-kit-result className="flex flex-col justify-center rounded-[1.5rem] bg-gradient-to-br from-[#2d2555] to-[#6d5ce7] p-7 text-white shadow-[0_18px_40px_#4b3fa033]" aria-live="polite">{children}</section>;
 const Big = ({ label, value }: { label: string; value: ReactNode }) => <div><p className="text-sm font-bold text-violet-200">{label}</p><p className="text-4xl font-black tracking-tight">{value}</p></div>;
 
 /** Reads "1 1/2", "1/2", "½", "2.5" at the start of an ingredient line. */

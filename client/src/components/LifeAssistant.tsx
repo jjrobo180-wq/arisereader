@@ -553,7 +553,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
             {!turns.length && <div>
               <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""} 👋</p>
               <p className="mb-3 mt-1 text-sm text-slate-600">I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Send me photos, screenshots, PDFs, documents or links too.</p>
-              <div className="grid grid-cols-1 gap-2">{(hub === "work" ? WORK_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
+              <div className="grid grid-cols-1 gap-2">{(hub === "work" ? WORK_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
             </div>}
             {turns.map((t, i) => t.role === "user"
               ? <div key={i} className="group flex flex-col items-end gap-1">

@@ -107,7 +107,7 @@ export default function WeekPlanner({ records, setRecords, today, makeId, say }:
         const landing = over?.day === day;
         return <section key={day}
           onDragOver={(e) => dragOver(e, day)} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(null); }} onDrop={(e) => { e.preventDefault(); drop(day, over?.day === day ? over.before : undefined); }}
-          className={`flex min-h-[14rem] min-w-0 flex-col rounded-[1.25rem] border p-3 transition ${isToday ? "border-violet-300 bg-violet-50/40 shadow-[0_6px_24px_#6e5ae014]" : "border-slate-200/80 bg-white"} ${landing ? "ring-2 ring-violet-300" : ""}`}
+          className={`flex min-h-[14rem] min-w-0 flex-col rounded-[1.25rem] border p-3 transition ${isToday ? "border-violet-300 bg-white shadow-[0_6px_24px_#6e5ae014]" : "border-slate-200/80 bg-white"} ${landing ? "ring-2 ring-violet-300" : ""}`}
           aria-label={`${WEEKDAYS[i]}, ${short(day, { month: "long", day: "numeric" })}`}>
           <header className="mb-2 flex items-baseline justify-between gap-2 px-1">
             <div>
