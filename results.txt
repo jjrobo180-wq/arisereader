@@ -1,0 +1,38 @@
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030521787","role":"todo","name":"TypeError","message":"undefined is not an object (evaluating 'a?.spaces.find')","where":"nN@https://arisetodo.com/assets/lifeApps-C_A9--lW.js:1:67887 < div < Zp@https://arisetodo.com/assets/FamilyCalendar-Dh390ugQ.js:906:7555"}
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030521787","role":"todo","name":"TypeError","message":"undefined is not an object (evaluating 'a?.spaces.find')","where":"nN@https://arisetodo.com/assets/lifeApps-C_A9--lW.js:1:67887 < div < Zp@https://arisetodo.com/assets/FamilyCalendar-Dh390ugQ.js:906:7555"}
+CRASH night life-accountability: the page showed "Something went wrong"
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030549413","role":"plugin","name":"TypeError","message":"Cooked PT: undefined is not an object (evaluating 'l?.library.quickReplies')","where":"gn@https://arisetodo.com/assets/TrainerApp-tSQoR4j-.js:7:2232 < div < et@https://arisetodo.com/assets/CookedPtInDuo-IlbQN-ph.js:1:6539"}
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030549413","role":"plugin","name":"TypeError","message":"Cooked PT: undefined is not an object (evaluating 'l?.library.quickReplies')","where":"gn@https://arisetodo.com/assets/TrainerApp-tSQoR4j-.js:7:2232 < div < et@https://arisetodo.com/assets/CookedPtInDuo-IlbQN-ph.js:1:6539"}
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030551888","role":"plugin","name":"TypeError","message":"Arise Notes: undefined is not an object (evaluating 'S?.settings.night')","where":"Cs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26655 < vs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:16440 < Is@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26563"}
+CRASH night: {"host":"arisetodo.com","route":"#/to-do?t=1796030551888","role":"plugin","name":"TypeError","message":"Arise Notes: undefined is not an object (evaluating 'S?.settings.night')","where":"Cs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26655 < vs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:16440 < Is@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26563"}
+CRASH night: RangeError: Maximum call stack size exceeded.
+
+night · life-week-planner · 2 hard to read
+  2.75:1  "Mon"  text rgb(185,176,255) on rgb(106,105,118)  div.text-[11px] font-extrabold uppercase tracking-[.16em] text-violet-600
+  2.75:1  "· Today"  text rgb(185,176,255) on rgb(106,105,118)  div.text-[11px] font-extrabold uppercase tracking-[.16em] text-violet-600
+  1.57:1  "How many calories do I have left?"  text rgb(51,65,85) on rgb(31,29,56)  [hub-chat] button.min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50
+
+night · ai-chat · 1 hard to read
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031225200","role":"todo","name":"TypeError","message":"undefined is not an object (evaluating 'a?.spaces.find')","where":"nN@https://arisetodo.com/assets/lifeApps-C_A9--lW.js:1:67887 < div < Zp@https://arisetodo.com/assets/FamilyCalendar-Dh390ugQ.js:906:7555"}
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031225200","role":"todo","name":"TypeError","message":"undefined is not an object (evaluating 'a?.spaces.find')","where":"nN@https://arisetodo.com/assets/lifeApps-C_A9--lW.js:1:67887 < div < Zp@https://arisetodo.com/assets/FamilyCalendar-Dh390ugQ.js:906:7555"}
+CRASH studio life-accountability: the page showed "Something went wrong"
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031254574","role":"plugin","name":"TypeError","message":"Cooked PT: undefined is not an object (evaluating 'l?.library.quickReplies')","where":"gn@https://arisetodo.com/assets/TrainerApp-tSQoR4j-.js:7:2232 < div < et@https://arisetodo.com/assets/CookedPtInDuo-IlbQN-ph.js:1:6539"}
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031254574","role":"plugin","name":"TypeError","message":"Cooked PT: undefined is not an object (evaluating 'l?.library.quickReplies')","where":"gn@https://arisetodo.com/assets/TrainerApp-tSQoR4j-.js:7:2232 < div < et@https://arisetodo.com/assets/CookedPtInDuo-IlbQN-ph.js:1:6539"}
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031257062","role":"plugin","name":"TypeError","message":"Arise Notes: undefined is not an object (evaluating 'S?.settings.night')","where":"Cs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26655 < vs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:16440 < Is@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26563"}
+CRASH studio: {"host":"arisetodo.com","route":"#/to-do?t=1796031257062","role":"plugin","name":"TypeError","message":"Arise Notes: undefined is not an object (evaluating 'S?.settings.night')","where":"Cs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26655 < vs@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:16440 < Is@https://arisetodo.com/assets/NotesApp-CTNEmiAD.js:5:26563"}
+CRASH studio: RangeError: Maximum call stack size exceeded.
+
+studio · life-age-calc · 1 hard to read
+  1.24:1  "Pick a birthday."  text rgb(255,139,122) on rgb(255,106,85)  p.text-violet-200
+
+studio · life-paint-calc · 1 hard to read
+  1.24:1  "Type the room's length and width."  text rgb(255,139,122) on rgb(255,106,85)  p.text-violet-200
+  1.24:1  "hourly pay"  text rgb(255,139,122) on rgb(255,106,85)  p.text-violet-200
+
+studio · life-pay-rate · 2 hard to read
+  1.24:1  "Type the"  text rgb(255,139,122) on rgb(255,106,85)  p.text-violet-200
+
+studio · ai-chat · 1 hard to read
+  1.11:1  "How many calories do I have left?"  text rgb(244,243,240) on rgb(255,255,255)  [hub-chat] button.min-h-11 rounded-2xl border border-slate-200 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50
+
+Done: 8 hard-to-read bits of text, 16 crashes.
