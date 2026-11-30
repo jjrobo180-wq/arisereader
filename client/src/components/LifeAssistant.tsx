@@ -13,7 +13,7 @@ import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus
 import { premiumAppsOn, runAiAppAct } from "@/lib/aiAppActions";
 import { docsApi } from "@/lib/cloudDocs";
 import { fileContent, fileLabel } from "@shared/officeActions";
-import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
+import { AREAS, LOCAL_SYSTEM, agreedAppAction, applyAll, findPlugin, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import { factCards, type FactCard, type Ref } from "@shared/lifeAssistant";
 
@@ -252,6 +252,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       } catch { /* not reachable: answered without it */ }
     }
     const pic = picture({ ...worldNow(), acct }, { name, now, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, latest.current.prefs, appNow && shares(latest.current.prefs, "app") ? appNow.info : undefined);
+    // Where they are: plugins it adds or opens go to this hub, and it never offers another one.
+    pic.text = `They're in ${hub === "work" ? "WorkHub" : hub === "family" ? "FamilyHub" : "LifeHub"} right now: anything you add or open goes here.\n${pic.text}`;
     if (extra) { const x = extra.picture(latest.current.prefs); pic.text = `${pic.text}\n\n${x.text}`.slice(0, 30000); Object.assign(pic.more, x.more); Object.assign(pic.refs, x.refs); }
     try {
       // The cloud AI is asked right away. For a quick question about their own things (never a change), the iPhone's
@@ -298,6 +300,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       const lastReply = [...base].reverse().find((t) => t.role === "assistant")?.content ?? "";
       const checked = onlyAsked(actions, content, (ref) => refText(pic, ref), lastReply);
       actions = checked.keep;
+      // "Yes" to its own offer to add, open or switch to something, and no change came: the change it offered.
+      const agreed = agreedAppAction(content, lastReply, latest.current.app?.info, actions);
+      if (agreed) actions = [...actions, agreed];
       const held = checked.skipped.length > 0;
       let changes: Change[] = [];
       const failed: string[] = [];
@@ -334,6 +339,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       }
       // No internal ids ("(food1)", "[t3]") in what they read.
       let reply = String(body?.reply || (changes.length ? "Done." : "")).replace(/\s*[[(](?:[a-z]{1,5}|\$)\d{1,4}[\])]/g, "");
+      // A yes it carried out here: what was done, never the server's "I can't do that" from before.
+      if (agreed && changes.length && (/can'?t do that|couldn'?t do that|nothing changed/i.test(reply) || claimsWithoutDoing(reply, []))) reply = `Done: ${changes.map((c) => c.label).join("; ")}.`;
       if (held && !changes.length && claimsWithoutDoing(reply, [])) reply = "I didn't change anything, since your message didn't ask me to. Tell me what you'd like me to do and I'll do it.";
       else if (held && claimsWithoutDoing(reply, [])) reply = `Done: ${changes.map((c) => c.label).join("; ")}.`;
       // Something it tried in an app didn't work: never "Got it, I started the timer" when nothing started.
@@ -437,7 +444,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     if (!ap || !shares(latest.current.prefs, "app")) return null;
     const keep = (label: string, undo: () => void): Change => ({ label, done: { label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { undo(); return { world: w, prefs: p }; } } });
     if (a.type === "add_plugin" || a.type === "remove_plugin") {
-      const p = ap.info.gallery.find((g) => g.id === a.id); if (!p) return null;
+      // By its id, the same plugin in this hub, or its name (the AI sometimes says "Meditations" or the other hub's id).
+      const p = findPlugin(ap.info.gallery, a.id);
+      if (!p) return { label: `I couldn't find "${a.id}" in the Plugin Gallery, so nothing was added. Open Plugins to pick it.`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };
       const on = a.type === "add_plugin";
       const said = ap.setPlugin(p.id, on);
       if (!said.ok) return { label: said.label, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };
@@ -453,7 +462,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       return keep(a.on ? "Night mode on" : "Day mode on", () => latest.current.app?.setNight(was));
     }
     if (a.type === "open_app") {
-      const it = ap.info.apps.find((x) => x.id === a.id); if (!it || !ap.open(it.id)) return null;
+      const hit = findPlugin(ap.info.apps.map((x) => ({ ...x, name: x.label })), a.id);
+      const it = hit ? ap.info.apps.find((x) => x.id === hit.id) : undefined;
+      if (!it || !ap.open(it.id)) return { label: `I couldn't open "${a.id}": it isn't in your menu. Add it from Plugins first.`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => ({ world: w, prefs: p }) } };
       return { label: `Opened ${it.label}`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => ({ world: w, prefs: p }) } };
     }
     return null;

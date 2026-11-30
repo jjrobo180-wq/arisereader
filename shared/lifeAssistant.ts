@@ -802,6 +802,9 @@ off, move or change a to-do they didn't name. Only change things for what their 
 redo or repeat changes you already made. If they say you did something they didn't ask for, say sorry briefly (it's
 already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it").
 Only offer what your actions can do. A reminder IS an add_task with a due date and a time: the app sends a notification then.
+Plugins: before you suggest one, look at "gallery" and use its exact name; add it with its exact id from there, to the
+hub they're in now (never offer to add it somewhere else). When they say yes to adding or opening one, send the
+add_plugin or open_app action in that same answer.
 When they say yes ("sure", "ok", "yes please") to something you offered, DO it in this answer with the action, never
 just talk about it; if no time was named, pick a sensible one (about two hours from Now, or 8:00 the next morning when
 that would be late at night) and say exactly when. When someone is overwhelmed, be brief and kind, and offer one
@@ -891,6 +894,36 @@ export function wantsCloud(q: string): boolean {
     || /\b(recipes?|trips?|journal|contacts?|countdown|tracker)\b/.test(t)
     // Anything about the past: the history is only with the cloud AI.
     || /\b(yesterday|last (week|month|night|time|year)|ago|history|average|so far|this (week|month|year)|since|record|best|most|ever|compared?|usually)\b/.test(t);
+}
+
+/** A plugin in the gallery from what the AI sent: its exact id, the same plugin's id in this hub ("work-meditate" for
+ *  "life-meditate"), or its name ("Meditations", "meditate"). Null when nothing matches. */
+export function findPlugin<T extends { id: string; name: string }>(gallery: T[], said: string): T | null {
+  const norm = (x: string) => x.toLowerCase().replace(/^(life|work|family)[-:]/, "").replace(/[^a-z0-9]+/g, "");
+  const want = norm(said);
+  if (!want) return null;
+  return gallery.find((g) => g.id === said)
+    ?? gallery.find((g) => norm(g.id) === want)
+    ?? gallery.find((g) => norm(g.name) === want)
+    ?? gallery.find((g) => norm(g.name).replace(/s$/, "") === want.replace(/s$/, ""))
+    ?? (want.length >= 5 ? gallery.find((g) => norm(g.name).startsWith(want) || want.startsWith(norm(g.name))) ?? null : null);
+}
+
+/** "Yes" to the AI's own offer to add, open or switch to something, when the AI then sent no change: the change it
+ *  offered, found in what it said (a name in quotes first, else the longest plugin or theme name it mentions), so a
+ *  yes is never met with "I couldn't do that". */
+export function agreedAppAction(q: string, lastReply: string, app: Pick<AppInfo, "gallery" | "themes" | "apps"> | undefined, actions: Action[]): Action | null {
+  if (!app || !saidYes(q) || actions.some(isAppAction)) return null;
+  const quoted = [...lastReply.matchAll(/["“]([^"”]{2,50})["”]/g)].map((m) => m[1]);
+  const named = <T extends { id: string; name: string }>(list: T[]) => {
+    for (const qn of quoted) { const hit = findPlugin(list, qn); if (hit) return hit; }
+    const low = lastReply.toLowerCase();
+    return [...list].sort((a, b) => b.name.length - a.name.length).find((g) => g.name.length >= 4 && new RegExp(`\\b${g.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low)) ?? null;
+  };
+  if (/\b(add|install|turn on|get you|set up)\b/i.test(lastReply)) { const p = named(app.gallery); if (p && !p.installed) return { type: "add_plugin", id: p.id }; }
+  if (/\b(open|take you|pull up|go to)\b/i.test(lastReply)) { const p = named(app.apps.map((x) => ({ id: x.id, name: x.label }))); if (p) return { type: "open_app", id: p.id }; }
+  if (/\b(theme|look)\b/i.test(lastReply)) { const t = named(app.themes); if (t) return { type: "set_theme", id: t.id }; }
+  return null;
 }
 
 /** A plain yes ("sure", "ok", "yes please", "do it"). */
