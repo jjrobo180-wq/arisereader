@@ -354,6 +354,18 @@ html body [data-light-island] [class*="text-[#1"], html body [data-light-island]
 html body [data-light-island] [class*="text-[#5"], html body [data-light-island] [class*="text-[#6"], html body [data-light-island] [class*="text-[#7"], html body [data-light-island] .text-slate-500, html body [data-light-island] .text-slate-600 { color: #5d5a6b !important; }
 html body [data-light-island] h1, html body [data-light-island] h2, html body [data-light-island] h3 { color: #111018 !important; }
 html body [data-light-island] .text-white { color: #ffffff !important; }
+/* The rest of a light island (Arise Intelligence's chat, setup screens): its answer bubbles, gray text, borders and
+   text boxes stay light too, so no theme or night mode leaves dark boxes or dark words inside a light panel. */
+html body [data-light-island] .bg-slate-100, html body [data-light-island] .hover\:bg-slate-100:hover { background-color: #f1f5f9 !important; }
+html body [data-light-island] .bg-slate-200 { background-color: #e2e8f0 !important; }
+html body [data-light-island] .bg-emerald-50 { background-color: #ecfdf5 !important; }
+html body [data-light-island] .text-slate-700 { color: #334155 !important; }
+html body [data-light-island] .text-slate-400 { color: #64748b !important; }
+html body [data-light-island] .text-emerald-900 { color: #064e3b !important; }
+html body [data-light-island] .border-slate-200, html body [data-light-island] .border-slate-300, html body [data-light-island] .border-t, html body [data-light-island] .border-b { border-color: #e2e8f0 !important; }
+html body [data-light-island] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), html body [data-light-island] textarea, html body [data-light-island] select {
+  background-color: #ffffff !important; color: #111018 !important; -webkit-text-fill-color: #111018 !important; border-color: #cbd5e1 !important; }
+html body [data-light-island] input::placeholder, html body [data-light-island] textarea::placeholder { color: #6b7280 !important; -webkit-text-fill-color: #6b7280 !important; opacity: 1; }
 
 /* 2. Every dark theme and night mode: fixed dark text becomes the theme's text color, and fixed light
       backgrounds become its card color, so a word is never dark-on-dark (or light-on-light). */

@@ -172,7 +172,10 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
   const [err, setErr] = useState("");
   const load = useCallback(() => {
     setErr(""); setPools(null);
-    api(`/api/earshot/feed?genres=${genres.join(",")}${ex}`).then((b) => setPools(b.pools || {})).catch((e) => setErr(e.message));
+    const get = () => api(`/api/earshot/feed?genres=${genres.join(",")}${ex}`).then((b) => b.pools || {});
+    const empty = (p: Record<string, unknown[]>) => !Object.values(p).some((x) => Array.isArray(x) && x.length);
+    // Every genre empty (the podcast directory was slow to answer): asked once more before showing anything.
+    get().then((p) => (empty(p) ? new Promise((r) => setTimeout(r, 1500)).then(get) : p)).then((p) => setPools(p)).catch((e) => setErr(e.message));
   }, [api, genres, ex]);
   useEffect(() => { load(); }, [load]);
   const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
@@ -642,7 +645,10 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
     const chipCls = (on: boolean) => `h-8 shrink-0 whitespace-nowrap rounded-lg px-3 text-sm font-medium ${on ? "bg-[#0f0f0f] text-white" : "bg-[#f2f2f2] hover:bg-[#e5e5e5]"}`;
     const topic = chip.startsWith("t:") ? chip.slice(2) : null;
     const more = !topic && chip !== "all" && !genres.includes(chip) ? extra[chip] : null;
-    const shown = chip === "all" ? feed : Array.isArray(more) ? more : cardsOf(chip, pools?.[chip] || []);
+    // Home is never blank when there are shows: if the picker found none it could use, their genres' shows are shown as they are.
+    const fallback = chip === "all" && !feed.length && pools ? genres.flatMap((g) => cardsOf(g, pools[g] || [])) : [];
+    const shown = chip === "all" ? (feed.length ? feed : fallback) : Array.isArray(more) ? more : cardsOf(chip, pools?.[chip] || []);
+    const noShows = chip === "all" && !!pools && !shown.length;
     content = <div className="min-w-0 flex-1 px-4 pb-16 sm:px-6">
       <section aria-label="Why Podster" className="ps-keep relative mb-5 mt-3 flex h-11 items-center overflow-hidden rounded-full bg-[#0f0f0f] text-white ring-1 ring-white/10">
         <style>{"@keyframes ps-tag{0%{opacity:0;transform:translateY(70%);filter:blur(3px)}60%{filter:blur(0)}100%{opacity:1;transform:translateY(0)}}.ps-tag{animation:ps-tag .6s cubic-bezier(.2,.8,.2,1) both}@keyframes ps-tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}.ps-tick{animation:ps-tick 70s linear infinite}.ps-strip:hover .ps-tick,.ps-strip:active .ps-tick,.ps-strip:focus-within .ps-tick{animation-play-state:paused}@media (prefers-reduced-motion:reduce){.ps-tick,.ps-tag{animation:none}}"}</style>
@@ -697,6 +703,7 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
         : more === "error" ? <p className="py-20 text-center text-[#606060]">Couldn't load {GENRE[chip]?.name}. Try again in a moment.</p>
         : chip === "all" && shown.length ? <><Grid list={shown} onOpen={openEp} /><div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
         : shown.length ? <Endless key={chip} resetKey={chip} seed={shown} more={moreFor(chip, Array.isArray(more) ? (extraPools[chip] || []) : (pools?.[chip] || []))} grid={(list) => <Grid list={list} onOpen={openEp} />} />
+        : noShows ? <div className="py-20 text-center" data-testid="pod-empty"><p className="text-[#606060]">Podcasts didn't load. Check your connection and try again.</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : <p className="py-20 text-center text-[#606060]">Nothing here yet. Try another topic.</p>}
     </div>;
   }
