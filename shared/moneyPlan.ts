@@ -509,3 +509,25 @@ export function paydaysToConfirm(plan: MoneyPlan, month: string, today: string) 
   return plan.sources.flatMap((s) => paydays(s, month).filter((d) => d <= today && !loggedPay(plan, s.id, d)).map((date) => ({ source: s, date })))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** One month exactly as the Budget screen shows it (components/family-hub/Money.tsx uses this too, so Arise
+ *  Intelligence and the screen can never disagree): that month's own bills, income and limits (viewMonth), only that
+ *  month's money on hand, its own "Count expected pay", and the same headline and fourth figure. */
+export function budgetScreen(f: { money: MoneyPlan; bills: PlanBill[] | Bill[]; budget: BudgetCategory[]; expenses: Expense[]; income?: number }, month: string, today: string) {
+  const nowMonth = today.slice(0, 7);
+  const view = viewMonth(f.money, f.bills as PlanBill[], f.budget, month);
+  const p0 = { ...view.plan, onHand: onHandIn(view.plan, month, nowMonth), onHandOnly: onHandOnlyFor(f.money, month, nowMonth) || undefined };
+  const plan: MoneyPlan = p0.sources.length || !((f.income ?? 0) > 0) ? p0
+    : { ...p0, sources: [{ id: "legacy-income", name: "Monthly income", kind: "other" as const, frequency: "irregular" as const, amount: f.income!, days: [], anchor: "" }] };
+  const isNow = month === nowMonth;
+  const ref = isNow ? today : month < nowMonth ? `${month}-31` : `${month}-01`;
+  const pic = monthPicture(plan, view.bills, f.expenses, view.budget, month, ref);
+  const safe = isNow && plan.style === "paycheck" ? safeToSpend(plan, view.bills, f.expenses, month, today) : null;
+  const onlyHand = !!plan.onHandOnly;
+  const label = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  const headline = onlyHand ? { label: "Left after the bills still due", value: pic.leftover }
+    : safe ? { label: `Safe to spend until ${safe.until}`, value: safe.amount }
+    : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover };
+  const fourth = { label: pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned", value: Math.abs(pic.unplanned) };
+  return { plan, bills: view.bills, budget: view.budget, ref, pic, safe, headline, fourth, label, isNow, onlyHand };
+}

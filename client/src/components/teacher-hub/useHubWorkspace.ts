@@ -66,6 +66,8 @@ export type HubSync = {
   bytes: number;
   /** Tries a save that failed again right now. */
   retryNow(): void;
+  /** Saves what's waiting and takes other devices' changes, right now (Arise Intelligence, before each message). */
+  syncNow(): Promise<void>;
   /** Two devices changed the Hub: keep this one. */
   keepMine(): void;
   /** Two devices changed the Hub: take the other one. */
@@ -320,5 +322,10 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
     flush: async () => { await saver.current?.flush(); },
     adopt,
     reload: () => setRound((n) => n + 1),
+    /** Right now, for Arise Intelligence: sends what's waiting, then takes changes from other devices (2.5s at most). */
+    syncNow: () => Promise.race([
+      (async () => { await (saver.current?.flush() ?? Promise.resolve()).catch(() => {}); lastCheck.current = 0; await checkRef.current?.(); })(),
+      new Promise<void>((done) => setTimeout(done, 2500)),
+    ]),
   };
 }

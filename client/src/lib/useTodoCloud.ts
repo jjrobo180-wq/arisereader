@@ -344,5 +344,11 @@ export function useTodoCloud<W extends object>({
     flush: () => saver.current?.flush() || Promise.resolve(),
     retry: () => { if (error) setRound(r => r + 1); else saver.current?.retryNow(); },
     refresh: () => { void check(); },
+    /** Right now, for Arise Intelligence: sends what's waiting to be saved, then takes any change made on another
+     *  device, so it answers from the account as it is this second. Never waits more than 2.5 seconds. */
+    syncNow: () => Promise.race([
+      (async () => { await (saver.current?.flush() || Promise.resolve()).catch(() => {}); lastCheck.current = 0; await checkRef.current?.(); })(),
+      new Promise<void>((done) => setTimeout(done, 2500)),
+    ]),
   };
 }

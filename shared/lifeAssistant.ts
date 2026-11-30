@@ -12,7 +12,7 @@ import { cleanFamily, type Family, type Goal, type Habit, type GroceryItem, type
 import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
 import { addNight } from "./fitSleep";
-import { billStatus, monthPicture, safeToSpend, type PlanBill } from "./moneyPlan";
+import { billStatus, budgetScreen, shiftMonth as addMonths, type PlanBill } from "./moneyPlan";
 import { checkinFor, dueOn, isDone, type AcctTask, type Checkin as AcctCheckin } from "./accountability";
 import { CATALOG_BY_ID, PROGRAMS, nextProgramDay } from "./fit";
 import { digestForAi } from "./fitInsights";
@@ -155,28 +155,38 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   }
   if (shares(prefs, "money")) {
     const month = today.slice(0, 7);
-    const bills = (f.bills || []) as PlanBill[];
     const m = f.money;
-    if (m?.setUp || bills.length || (f.budget || []).some((c) => c.limit > 0) || (f.expenses || []).length) {
-      const pic = monthPicture(m, bills, f.expenses || [], f.budget || [], month, today);
-      const safe = m.style === "paycheck" ? safeToSpend(m, bills, f.expenses || [], month, today) : null;
-      lines.push("", `Money this month (${month}, from the Budget plugin):`);
-      lines.push(`- Left this month after bills and spending: $${pic.leftover}${safe ? ` · safe to spend until ${safe.until}: $${safe.amount}` : ""}`);
-      lines.push(`- Not given a job yet (income less bills, budgets, goals${m.cushion ? " and cushion" : ""}): $${pic.unplanned}`);
-      lines.push(`- Income expected $${pic.expected}, received $${pic.received}, on hand $${pic.onHand} · bills $${pic.billsOwed} ($${pic.billsLeft} still to pay${pic.late ? `, ${pic.late} late` : ""}) · spent $${pic.spent} of $${pic.budgeted} budgeted · savings goals $${pic.goals}/mo`);
-      const spentBy = new Map<string, number>();
-      for (const e of f.expenses || []) if (e.date.startsWith(month)) spentBy.set(e.categoryId, (spentBy.get(e.categoryId) ?? 0) + e.amount);
-      const cats = (f.budget || []).filter((c) => c.limit > 0 || spentBy.get(c.id));
-      if (cats.length) lines.push(`- Budgets: ${cats.map((c) => `${one(c.name, 24)} $${Math.round((spentBy.get(c.id) ?? 0) * 100) / 100}/$${c.limit}`).join("; ")}`);
-      const due = bills.map((x) => ({ x, st: billStatus(m, x, month, today) })).filter((y) => y.st.left > 0).sort((p, q) => (p.st.nextDue || "9").localeCompare(q.st.nextDue || "9")).slice(0, 10);
-      if (due.length) lines.push(`- Bills still to pay: ${due.map(({ x, st }) => `${one(x.name, 26)} $${st.left}${st.nextDue ? ` due ${st.nextDue}` : ""}${st.state === "late" ? " LATE" : ""}${x.autopay ? " (autopay)" : ""}`).join("; ")}`);
+    const rawBills = (f.bills || []) as PlanBill[];
+    if (m?.setUp || rawBills.length || (f.budget || []).some((c) => c.limit > 0) || (f.expenses || []).length || Object.keys(m?.months || {}).length) {
+      const src = { money: m, bills: rawBills, budget: f.budget || [], expenses: f.expenses || [], income: (f as any).income };
+      // Each month exactly as their Budget screen shows it (shared/moneyPlan.ts budgetScreen, the same function the screen uses).
+      const monthLines = (mo: string, when: string) => {
+        const b = budgetScreen(src, mo, today);
+        const pic = b.pic;
+        const out = [`Money in ${b.label} (${when}), exactly as their Budget screen shows it:`,
+          `- ${b.headline.label}: $${b.headline.value}`,
+          b.fourth.label === "Over-planned" || b.fourth.label === "Short" ? `- ${b.fourth.label.toUpperCase()} by $${b.fourth.value} (shown in red: they've planned more than they have)` : `- ${b.fourth.label}: $${b.fourth.value}`,
+          `- ${b.onlyHand ? `On hand $${pic.onHand} (expected pay not counted)` : `Coming in $${pic.income} ($${pic.received} received so far)`} · Bills left $${pic.billsLeft} of $${pic.billsOwed} · Spent $${pic.spent} of $${pic.budgeted} planned${pic.goals ? ` · $${pic.goals} to savings goals` : ""}${b.plan.cushion ? ` · cushion $${b.plan.cushion}` : ""}${pic.late ? ` · ${pic.late} bill(s) LATE` : ""}`];
+        const spentBy = new Map<string, number>();
+        for (const e of f.expenses || []) if (e.date.startsWith(mo)) spentBy.set(e.categoryId, (spentBy.get(e.categoryId) ?? 0) + e.amount);
+        const cats = b.budget.filter((c) => c.limit > 0 || spentBy.get(c.id));
+        if (cats.length) out.push(`- Budgets: ${cats.map((c) => `${one(c.name, 24)} $${Math.round((spentBy.get(c.id) ?? 0) * 100) / 100} of $${c.limit}`).join("; ")}`);
+        const bl = b.bills.map((x) => ({ x, st: billStatus(b.plan, x, mo, b.ref) })).sort((p, q) => (p.st.nextDue || "9").localeCompare(q.st.nextDue || "9"));
+        if (bl.length) out.push(`- Bills (${bl.length}, $${pic.billsOwed} in all): ${bl.slice(0, 25).map(({ x, st }) => `${one(x.name, 26)} $${st.owed}${st.nextDue ? ` due ${st.nextDue}` : ""}${st.state === "paid" ? " PAID" : st.state === "late" ? " LATE" : st.left > 0 && st.left < st.owed ? ` ($${st.left} left)` : ""}${x.autopay ? " (autopay)" : ""}`).join("; ")}`);
+        return out;
+      };
+      lines.push("", ...monthLines(month, "this month"));
+      const next = addMonths(month, 1);
+      lines.push("", ...monthLines(next, "next month"));
       const goalsM = (m.goals || []).slice(0, 8);
       if (goalsM.length) lines.push(`- Savings goals: ${goalsM.map((g: any) => `${one(String(g.name ?? g.title ?? "Goal"), 26)}${g.target ? ` $${g.saved ?? 0}/$${g.target}` : ""}${g.monthly ? `, $${g.monthly}/mo` : ""}`).join("; ")}`);
       let mn = 0;
       const rows = (key: string, list: any[]) => list.map((x) => { const r = ref("$", { kind: "item", id: x.id, key }, ++mn); const { id: _id, ...rest } = x; return `[${r}] ${blob(rest, 260)}`; }).join("\n");
-      more.money = [`Budget plan (data_set key "money"): ${blob(m, 5000)}`, `Budget categories (key "budget"):\n${rows("budget", f.budget || [])}`, `Bills (key "bills"):\n${rows("bills", bills)}`,
+      const otherMonths = [-2, -1, 2, 3, 4, 5].map((k) => monthLines(addMonths(month, k), k < 0 ? `${-k} month${k === -1 ? "" : "s"} ago` : `in ${k} months`).join("\n"));
+      more.money = [`Other months, exactly as their Budget screen shows them:\n${otherMonths.join("\n\n")}`,
+        `Budget plan (data_set key "money"): ${blob(m, 5000)}`, `Budget categories (key "budget"):\n${rows("budget", f.budget || [])}`, `Bills (key "bills"):\n${rows("bills", rawBills)}`,
         `Expenses, last 2 months (key "expenses"):\n${rows("expenses", (f.expenses || []).filter((e) => e.date >= addDays(today, -62)).slice(-80))}`].join("\n\n");
-      lines.push(`- Look at "money" for every bill, budget, expense and the income plan.`);
+      lines.push(`- For any other month, or every bill, budget, expense and the income plan, look at "money".`);
     } else lines.push("", "Money: the Budget plugin isn't set up yet.");
   }
   if (shares(prefs, "mind")) {
@@ -713,7 +723,13 @@ themselves, be caring and share the 988 Suicide & Crisis Lifeline (call or text 
 
 Be warm and brief. Use their name now and then. Talk about their
 real things with real numbers ("You have 1,330 calories left today", "$412 left this month after bills"). Never invent facts
-about them; if something isn't below, LOOK for it (see "look") before saying you don't have it. You have their whole
+about them; if something isn't below, LOOK for it (see "look") before saying you don't have it.
+ACCURACY COMES FIRST. Every number you say about them (dollars, dates, counts, calories, minutes) must be one written
+below or in what you looked at, copied exactly. Never add, subtract, round or estimate a total yourself: their app has
+already worked it out, so quote its figure and name it the way their screen does. If a number isn't there, say you
+don't have it rather than guess. Money: answer for the month they asked about ("December" is its own month: use that
+month's lines, never this month's); for a month that isn't below, look at "money" first. If that month is OVER-PLANNED
+or SHORT, say so first, with the amount. If they say you're wrong, believe them, look again, and correct it plainly. You have their whole
 history: for anything about the past (yesterday, last week, last month, averages, records, trends, "when did I last…"), look
 at the history.* lists, then answer with real numbers and dates. Notice patterns and say them (streaks, drops, what's working).
 

@@ -71,6 +71,8 @@ test("each month is its own: money in, spending, income and bill payments stay i
   assert.match(ui, /const pay = \(b: PlanBill, amount: number, date = inMonth\) =>/);
   assert.doesNotMatch(ui, /setIncome\(\{[^}]*date: today \}\)/, "new income is dated in the month being looked at");
   assert.match(ui, /setExpense\(\(x\) => \(\{ \.\.\.x, date: month === today\.slice\(0, 7\) \? today : sameDayIn\(today, month\) \}\)\)/);
-  assert.match(ui, /onHand: onHandIn\(view\.plan, month, today\.slice\(0, 7\)\)/);
+  // The screen's month comes from budgetScreen, which counts only that month's money on hand.
+  assert.match(ui, /budgetScreen\(/);
+  assert.match(read("shared/moneyPlan.ts"), /onHand: onHandIn\(view\.plan, month, nowMonth\)/);
 });
 function read(p: string) { return readFileSync(new URL(`../${p}`, import.meta.url), "utf8"); }

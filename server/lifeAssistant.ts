@@ -19,7 +19,24 @@ import { isAiApp } from "@shared/appActions";
 export const ASSISTANT_DAILY_LIMIT = 100;
 const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
 
-export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; content: string | any[] }[], json: boolean) => Promise<string>;
+export type AssistantAsk = (messages: { role: "system" | "user" | "assistant"; content: string | any[] }[], json: boolean, opts?: { careful?: boolean }) => Promise<string>;
+
+/** Questions where a wrong number hurts (money, totals, health numbers, "how much / how many") and corrections
+ *  ("that's wrong"): answered by the smarter model, so it gets them right. */
+export const needsCareful = (text: string) =>
+  /\b(money|budget|budgets|bills?|spend|spent|spending|income|paycheck|pay ?day|salary|save|saving|savings|debt|owe|loan|rent|mortgage|expenses?|afford|left|over-?planned|calorie|calories|protein|macros|weight|steps|how (much|many)|total|average|percent|%|\$)/i.test(text)
+  || /\b(that'?s|thats|this is|you'?re|your|it'?s|its) (false|wrong|not (right|true|correct)|incorrect|off)\b|\bwrong\b|\bnot true\b/i.test(text);
+
+const norm = (raw: string) => { const n = Number(raw.replace(/[,$\s]/g, "")); return Number.isFinite(n) ? n.toFixed(2) : ""; };
+/** Every number in a text, so the dollar amounts in an answer can be checked against them. */
+export const numbersIn = (text: string): Set<string> => new Set((text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map(norm).filter(Boolean));
+/** Dollar amounts in an answer that aren't anywhere in what the AI was given (their data, what it looked at, their own
+ *  messages): made up, or worked out wrong. */
+export function madeUpAmounts(reply: string, known: Set<string>): string[] {
+  const out: string[] = [];
+  for (const m of reply.match(/\$\s?\d[\d,]*(?:\.\d+)?/g) ?? []) { const v = norm(m); if (v && !known.has(v) && !out.includes(m.replace(/\s/g, ""))) out.push(m.replace(/\s/g, "")); }
+  return out;
+}
 
 /** Files sent with a message: photos and screenshots (as pictures), PDFs (as files the AI reads), and Word,
  *  Excel, CSV, text, Markdown, JSON and web pages (their text). Up to 6, 15 MB each. */
@@ -50,12 +67,14 @@ export function readFiles(raw: unknown): { parts: any[]; text: string; names: st
 export const linksIn = (text: string) => [...new Set((text.match(/https?:\/\/[^\s<>"')]+/g) ?? []).map((u) => u.replace(/[.,;:!?]+$/, "")))].slice(0, 2);
 
 /** The site's AI (OpenAI's chat endpoint; server/aiProvider.ts sends it on to the backup when OpenAI is off). */
-export const assistantAsk: AssistantAsk = async (messages, json) => {
+export const assistantAsk: AssistantAsk = async (messages, json, opts) => {
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "arise-ai", temperature: 0.4, max_tokens: 1200, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
-    signal: AbortSignal.timeout(60_000),
+    // Careful answers ask for room to think (max_tokens 4000), which server/aiProvider.ts needsSmart sends to the
+    // smarter model; everyday ones stay fast. Low temperature: fewer guesses.
+    body: JSON.stringify({ model: "arise-ai", temperature: 0.2, max_tokens: opts?.careful ? 4000 : 1200, messages, ...(json ? { response_format: { type: "json_object" } } : {}) }),
+    signal: AbortSignal.timeout(opts?.careful ? 90_000 : 60_000),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -161,12 +180,14 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       return [...t.slice(0, -1), { role: "user" as const, content: files.parts.length ? [{ type: "text", text: note }, ...files.parts] : note }];
     };
     const recent = withFiles(turns.slice(-8)) as any[];
+    const lastText = typeof last?.content === "string" ? last.content : "";
+    const careful = last?.role === "user" && needsCareful(lastText);
     const call = async (extra: string) => {
-      try { return await ask([{ role: "system" as const, content: system + extra }, ...recent], false); }
+      try { return await ask([{ role: "system" as const, content: system + extra }, ...recent], false, { careful }); }
       catch (e: any) {
         if (e?.message === "busy") throw e;
         const small = `${ASSISTANT_SYSTEM}\n\nAbout them (shortened):\n${about.slice(0, 4000)}${extra.slice(0, 3000)}`;
-        return ask([{ role: "system" as const, content: small }, ...recent.slice(-3)], false);
+        return ask([{ role: "system" as const, content: small }, ...recent.slice(-3)], false, { careful });
       }
     };
     try {
@@ -196,6 +217,16 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         if (!parts.length) break;
         extra += `\n\n${parts.join("\n\n")}`.slice(0, 24000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
+      }
+      // Every dollar amount it says must be one it was given (their data, what it looked at, what they wrote, a web
+      // search). One that isn't was made up or worked out wrong: it's asked again with only their real figures, and the
+      // answer with fewer unknown amounts is kept.
+      const known = numbersIn(`${about}\n${extra}\n${turns.filter((t) => t.role === "user").map((t) => (typeof t.content === "string" ? t.content : "")).join("\n")}\n${attached}`);
+      const unknown = madeUpAmounts(answer.reply, known);
+      if (unknown.length) {
+        console.error(`[assistant] amounts not in their data: ${unknown.join(", ")} — asking again`);
+        const fixed = readAnswer(await call(`${extra}\n\nIMPORTANT: your answer used ${unknown.join(", ")}, which ${unknown.length === 1 ? "isn't" : "aren't"} in their data. Answer again using ONLY the exact figures written above (copy them; don't add, subtract or estimate). If the figure they want isn't there, look at "money" (or the right data) or say you don't have it. Reply with the JSON object only.`).catch(() => ""));
+        if ((fixed.reply || fixed.actions.length) && madeUpAmounts(fixed.reply, known).length < unknown.length) answer = { ...fixed, search: "", look: [] };
       }
       // It said it did something but sent no change, or said nothing at all: asked once more, plainly.
       if (claimsWithoutDoing(answer.reply, answer.actions) || (!answer.reply && !answer.actions.length)) {

@@ -2148,7 +2148,7 @@ function TeacherHubPage() {
       {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
           only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
       {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}
-        name={user?.displayName || ""} data={workToLife(workspace) as any}
+        name={user?.displayName || ""} data={workToLife(workspace) as any} syncNow={sync.syncNow}
         setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
         app={{
           info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, plan: "WorkHub" },

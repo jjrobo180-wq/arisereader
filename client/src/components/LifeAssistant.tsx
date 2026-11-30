@@ -78,7 +78,9 @@ export type AssistantExtra = {
   apply: (a: Action, refs: Record<string, Ref>, prefs: AssistantPrefs) => { label: string; undo: () => void } | null;
 };
 
-export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData, app, hub = "life", extra }: {
+export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name, data, setData, app, hub = "life", extra, syncNow }: {
+  /** Saves what's waiting and takes other devices' changes, so every answer is from the account as it is this second. */
+  syncNow?: () => Promise<unknown>;
   token: string | null; accent: string; lift?: boolean; raiseRem?: number; name: string;
   data: Workspace; setData: (fn: (d: any) => any) => void; app?: AssistantApp;
   /** life: LifeHub. family: a FamilyHub shared with the family (what it remembers is shared too). work: WorkHub. */
@@ -218,6 +220,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         return;
       }
     }
+    // Up to the second: the account as it is right now (changes from another device included), then a moment for
+    // the hub to hand the new data back to this screen (latest.current), before anything is read.
+    if (syncNow) { await syncNow().catch(() => {}); await new Promise((done) => setTimeout(done, 40)); }
     // Accountability lives on the server (shared with the people they invited): fetched only when the question is
     // about it, or kept from the last 2 minutes, so other messages don't wait on it.
     let acct: AcctData | null = acctCache.current && Date.now() - acctCache.current.at < 120_000 ? acctCache.current.data : null;

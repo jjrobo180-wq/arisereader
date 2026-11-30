@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import {
-  billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, monthsBack, payPeriods,
+  billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
   paydays, paydaysToConfirm, receivedIn, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
@@ -49,18 +49,17 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const setMonth = (m: string) => { setMonthNow(m); try { localStorage.setItem(MONTH_KEY, m); } catch { /* this visit only */ } };
   // Each month has its own bills, income and spending limits once it has been changed (shared/moneyPlan.ts viewMonth),
   // so editing one month never touches another.
+  // The month exactly as shown here, from shared/moneyPlan.ts budgetScreen: that month's own bills, income and limits
+  // (viewMonth), only its own money on hand, and its own "Count expected pay". Arise Intelligence uses the same function.
+  const screen = useMemo(() => budgetScreen({ money: family.money, bills: family.bills as PlanBill[], budget: family.budget, expenses: family.expenses, income: family.income }, month, today),
+    [family.money, family.bills, family.budget, family.expenses, family.income, month, today]);
+  const plan = screen.plan;
+  /** This month's own income sources as set (without the old single income line), for the Income tab. */
   const view = useMemo(() => viewMonth(family.money, family.bills as PlanBill[], family.budget, month), [family.money, family.bills, family.budget, month]);
-  // Each month is its own month: only this month's money in counts (shared/moneyPlan.ts onHandIn).
-  const plan = useMemo(() => {
-    // "Count expected pay" belongs to this month alone (onHandOnlyFor): what monthPicture reads as onHandOnly.
-    const p = { ...view.plan, onHand: onHandIn(view.plan, month, today.slice(0, 7)), onHandOnly: onHandOnlyFor(family.money, month, today.slice(0, 7)) || undefined };
-    return p.sources.length || !(family.income > 0) ? p
-      : { ...p, sources: [{ id: "legacy-income", name: "Monthly income", kind: "other" as const, frequency: "irregular" as const, amount: family.income, days: [], anchor: "" }] };
-  }, [view.plan, family.income, family.money, month, today]);
   /** A day in the month being looked at, for anything new: today in this month, else the same day of that month. */
   const inMonth = month === today.slice(0, 7) ? today : sameDayIn(today, month);
-  const bills = view.bills;
-  const budget = view.budget;
+  const bills = screen.bills;
+  const budget = screen.budget;
   /** Changes this month's bills, income or limits only. */
   const editThisMonth = (edit: Parameters<typeof editMonth>[2], setUp?: boolean) => setFamily((f) => ({ ...f, ...editMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, month, edit, setUp) }));
   const [tab, setTab] = useState<Tab>(() => { try { return (sessionStorage.getItem("budget-tab") as Tab) || "overview"; } catch { return "overview"; } });
@@ -86,9 +85,9 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 
   const label = fromDay(`${month}-01`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   const isNow = month === today.slice(0, 7);
-  const ref = isNow ? today : month < today.slice(0, 7) ? `${month}-31` : `${month}-01`;
-  const pic = useMemo(() => monthPicture(plan, bills, family.expenses, budget, month, ref), [plan, bills, family.expenses, budget, month, ref]);
-  const safe = useMemo(() => (isNow && plan.style === "paycheck" ? safeToSpend(plan, bills, family.expenses, month, today) : null), [isNow, plan, bills, family.expenses, month, today]);
+  const ref = screen.ref;
+  const pic = screen.pic;
+  const safe = screen.safe;
   const periods = useMemo(() => payPeriods(plan, bills, month, ref), [plan, bills, month, ref]);
   const cats = useMemo(() => byCategory(family.expenses, budget, month), [family.expenses, budget, month]);
   const billRows = useMemo(() => bills.map((b) => ({ b, st: billStatus(plan, b, month, ref) })).sort((a, z) => (a.st.state === "paid" ? 1 : 0) - (z.st.state === "paid" ? 1 : 0) || (a.st.nextDue || "9").localeCompare(z.st.nextDue || "9")), [bills, plan, month, ref]);

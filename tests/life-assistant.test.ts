@@ -137,9 +137,9 @@ test("money: what's left this month, budgets and bills, with the detail to look 
   w.family.budget = [{ id: "food", name: "Food", limit: 400 }];
   w.family.expenses = [{ id: "e1", categoryId: "food", amount: 50, date: "2026-11-20", note: "Groceries" }];
   const p = picture(w, { name: "Jay", now }, emptyAssistant());
-  assert.match(p.text, /Money this month \(2026-11/);
-  assert.match(p.text, /Left this month after bills and spending: \$/);
-  assert.match(p.text, /Food \$50\/\$400/);
+  assert.match(p.text, /Money in November 2026 \(this month\), exactly as their Budget screen shows it:/);
+  assert.match(p.text, /- Left to spend this month: \$/);
+  assert.match(p.text, /Food \$50 of \$400/);
   assert.match(p.text, /Rent \$1200/);
   assert.match(p.more.money, /Groceries/);
   const ref = Object.entries(p.refs).find(([, r]) => r.key === "expenses")![0];
