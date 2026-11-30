@@ -208,16 +208,18 @@ function TodayTab({ layout, data, update, onApp, onAllApps, onStartProgram, onSe
   return <div data-layout={layout}>{header}{body}{footer}</div>;
 }
 
-/** On Train (moved off Today so Today stays short): Ask Cooked, the coach, your split and a trip. */
-function TrainExtras({ token, data, update, list, onStart, onCoach, onVacation }: { token: string | null; data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onStart: (a: NonNullable<ReturnType<typeof readActive>>) => void; onCoach: () => void; onVacation: () => void }) {
-  const [asking, setAsking] = useState(false);
+/** On Train (moved off Today so Today stays short): your split and a trip, under today's workout. Ask Fit is a small
+ *  button at the top of Train, and the trainer banner isn't on Train any more (Nov 29, 2026): your trainer is on
+ *  Today and in Coaching. */
+function TrainExtras({ data, update, onStart, onVacation }: { data: FitData; update: Update; onStart: (a: NonNullable<ReturnType<typeof readActive>>) => void; onVacation: () => void }) {
   return <div data-testid="fit-train-extras">
-    <div className="mt-1"><CoachCard token={token} data={data} list={list} onStart={onStart} onOpen={onCoach} /></div>
     <SplitCard data={data} update={update} onStart={onStart} />
     {data.vacation && <VacationCard data={data} onOpen={onVacation} />}
-    <AskFitCard onOpen={() => setAsking(true)} />
-    {asking && <FitAsk token={token} onClose={() => setAsking(false)} />}
   </div>;
+}
+function TrainWithAsk({ token, ...p }: Omit<Parameters<typeof TrainTab>[0], "onAsk"> & { token: string | null }) {
+  const [asking, setAsking] = useState(false);
+  return <><TrainTab {...p} onAsk={() => setAsking(true)} />{asking && <FitAsk token={token} onClose={() => setAsking(false)} />}</>;
 }
 
 /** This week, Monday to Sunday: a filled day for each day trained, today ringed, and the streak. */
@@ -596,7 +598,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "grocery": return <GroceryList inline={inline} token={token} data={data} update={update} say={say} onClose={close} />;
       case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
-      case "train": return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train"><TrainExtras token={token} data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} onCoach={() => setCoach(true)} onVacation={() => setOver("vacation")} /><TrainTab data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} /></Sheet>;
+      case "train": return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train"><TrainWithAsk token={token} after={<TrainExtras data={data} update={update} onStart={(a) => { close(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} /></Sheet>;
       case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;

@@ -122,7 +122,18 @@ test("the screens: My maxes lists logged lifts with a chart, the button counts t
   assert.match(ui, /maxTimeline\(row\.exId, data\.maxes \?\? \[\], data\.workouts, units\)/);
   assert.match(ui, /startWorkout\(\{ name: r\.name, routineId: r\.id, exercises: planned\(data, r\.exercises, list\) \}\)/);
   const train = read("client/src/pages/fit/FitTrain.tsx");
-  assert.match(train, /\{maxSummary\(data\)\}/);
+  // Small buttons at the top of Train since Nov 29, 2026, so the workout of the day is on screen without scrolling.
+  assert.match(train, /data-testid="fit-train-maxes"><Trophy[^>]*\/>My maxes</);
   assert.match(train, /templateAfterWorkout\(r, w\) \?\? r/);
   assert.match(train, /updated with today's weights/);
+});
+
+test("Train: no trainer banner, small buttons, today's workout right after them (Nov 29, 2026)", () => {
+  const train = read("client/src/pages/fit/FitTrain.tsx");
+  const app = read("client/src/pages/fit/FitApp.tsx");
+  const quick = train.slice(train.indexOf('data-testid="fit-train-quick"'), train.indexOf('<SmartWorkoutCard data={data} list={list} onStart={onStart} testId="fit-train-smart" />'));
+  for (const id of ["fit-ask-card", "fit-my-gym", "fit-scan-machine", "fit-train-gyms", "fit-train-maxes", "fit-train-templates"]) assert.ok(quick.includes(id), id);
+  assert.ok(!/min-h-\[64px\]/.test(quick), "no big cards before today's workout");
+  const extras = app.slice(app.indexOf("function TrainExtras"), app.indexOf("function TrainWithAsk"));
+  assert.ok(!extras.includes("CoachCard") && !extras.includes("AskFitCard"));
 });

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile } from "lucide-react";
 import CreatorShelf from "./CreatorShelf";
+import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
@@ -593,7 +594,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             {spotlightCard(spotlight)}
           </section>}
 
-          {view === "creators" && creators && <CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} />}
+          {view === "creators" && creators && <SuperBoundary name="Made by people"><CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} /></SuperBoundary>}
 
           {/* Made by people: plugins others make (and the way to make and sell your own). */}
           {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row">

@@ -9,7 +9,8 @@ const read = (p: string) => readFileSync(p, "utf8");
 test("every hub's Plugin Gallery has Made by people, except for students", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const creators = !!token && !!user && user\.role !== "student";/);
-  assert.match(store, /view === "creators" && creators && <CreatorShelf /);
+  // In its own error boundary (Nov 29, 2026): if it ever breaks, only Made by people says so, not the whole hub.
+  assert.match(store, /view === "creators" && creators && <SuperBoundary name="Made by people"><CreatorShelf /);
   assert.match(store, /data-testid="plugin-store-creators">Made by people</);
   assert.match(store, /data-testid="plugin-creators-row"/);
   for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /<PluginStore/, hub);
@@ -34,4 +35,11 @@ test("the maker: kinds, live preview, prices with what the creator earns, payout
   const apple = read("client/src/lib/appleStore.ts");
   assert.match(apple, /export async function buyCreditsWithApple/);
   assert.match(apple, /isCreditPurchase\(jws\) \? api\("\/api\/credits\/apple"/);
+});
+
+test("the maker's preview never crashes the page: an empty card deck or a list with no fields shows a note (Nov 29, 2026)", () => {
+  const kit = read("client/src/components/plugin-kit/KitPlugin.tsx");
+  assert.match(kit, /if \(!items\.length\) return <p[^>]*>No \{props\.def\.noun \|\| "card"\}s yet/);
+  assert.match(kit, /def\.fields\?\.length \? <ListTool/);
+  assert.match(read("client/src/components/plugin-store/CreatorStudio.tsx"), /<SuperBoundary key=\{JSON\.stringify\(kit\)\} name="The preview"><KitPlugin def=\{kit\}/);
 });

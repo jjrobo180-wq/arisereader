@@ -156,7 +156,7 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
     for (const name of ["A.R.I.S.E. Docs", "A.R.I.S.E. Sheets", "A.R.I.S.E. Slides", "Drive", "Drop", "A.R.I.S.E. Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
-    if (hub === "life") for (const name of ["Arise Health and Fitness plugin bundle", "Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
+    if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
@@ -174,7 +174,9 @@ test("Health Lite is gone from the gallery, even for anyone who had it; its tool
   // Its tools went later too: every health & fitness plugin is gone, Cooked covers fitness and food.
   for (const id of ["life-health", "life-cycle", "life-pills", "life-mood", "life-sleep", "life-workouts", "life-meditate", "life-habits", "life-medical", "life-checkups", "life-pro-couch-5k", "life-ai-workout-plan"])
     assert.ok(!life.some((p) => p.id === id), id);
-  assert.ok(life.some((p) => p.id === "life-cooked"), "Cooked stays");
+  // The all-in-one Health & Fitness app went too (Nov 29, 2026): each tracker is its own plugin, added together by the Health & Fitness pack.
+  assert.ok(!life.some((p) => p.id === "life-cooked"));
+  assert.ok(life.some((p) => p.id === "life-fit-food"));
   assert.ok(!read("client/src/components/DuoSetup.tsx").includes('"life-healthlite"'));
 });
 
@@ -197,7 +199,7 @@ test("search finds things by what people call them, best match first", () => {
   assert.equal(top("docs"), "A.R.I.S.E. Docs");
   assert.equal(top("podcast"), "Arise Podcasts");
   assert.equal(top("spreadsheet")?.endsWith("Sheets"), true);
-  assert.ok(["Arise Health and Fitness plugin bundle", "Food & Nutrition"].includes(top("calorie")!));
+  assert.ok(["Food Diary", "Food & Nutrition"].includes(top("calorie")!), top("calorie"));
   assert.equal(top("resume"), "Résumé Builder");
   // A plural finds the plain word, and "notes" isn't cut to "not".
   assert.ok(searchPlugins(life, "notes").every((p) => !/\bnot\b|nothing/i.test(p.name)));
@@ -237,7 +239,14 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
   for (const p of fit) { assert.equal(pluginOpens(p), null, "its own app, not a page of Health & Fitness"); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
-  assert.equal(life.find((p) => p.id === "life-cooked")?.name, "Arise Health and Fitness plugin bundle");
+  // Not a premium app any more: the Health & Fitness pack in Bundles & packs names and adds every tracker.
+  assert.ok(!life.some((p) => p.id === "life-cooked"));
+  const { packsFor, templatePlugins } = await import("../shared/pluginStore");
+  const pack = packsFor("life", { teacher: false }).find((t) => t.id === "life-pack-fitness")!;
+  assert.deepEqual(templatePlugins(pack).map((p) => p.id), FIT_PLUGINS.map((f) => f.id));
+  for (const f of FIT_PLUGINS) assert.ok(pack.description.includes(f.name), f.name);
+  assert.doesNotMatch(`${pack.name} ${pack.tagline}`, /bundle/i);
+  assert.ok(!packsFor("life", { teacher: false }).some((t) => t.id !== pack.id && t.plugins.some((id) => id === "life-cooked" || id.startsWith("life-fit-"))), "one pack for fitness");
 });
 
 test("each Health & Fitness tracker is its own app: added, opened and removed on its own", async () => {

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CircleDollarSign, Eye, Loader2, Plus, Send, Trash2 } from "lucide-react";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
+import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitRecord } from "@shared/pluginKit";
 import {
@@ -166,7 +167,7 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Preview">
         <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{creditsLabel(price)}</p></div></div>
-        <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></div>
+        <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><SuperBoundary key={JSON.stringify(kit)} name="The preview"><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></SuperBoundary></div>
         {problems.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900" data-testid="creator-problems">Before it can be checked, it needs {problems.join(", ")}.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy || def.name.trim().length < 1} onClick={() => save(false)} className={softBtn}>Save</button>

@@ -19,7 +19,7 @@ test("WorkHub and LifeHub each have their packs, with unique ids, and Teacher es
   assert.ok(workPacks.findIndex((t) => !t.industry) === workPacks.filter((t) => t.industry).length, "bundles by job first");
   for (const n of ["Working with families", "Special education", "Classroom management", "Planning & prep", "Teacher wellness", "Office & meetings"]) assert.ok(work.includes(n), n);
   const life = packsFor("life", { teacher: false }).map((t) => t.name);
-  for (const n of ["Family", "Couples", "Health & wellness", "Baby & toddler", "Kids & school", "Money", "Home", "Get organized", "Family fun", "Student"]) assert.ok(life.includes(n), n);
+  for (const n of ["Family", "Couples", "Health & Fitness", "Calm & wellness", "Baby & toddler", "Kids & school", "Money", "Home", "Get organized", "Family fun", "Student"]) assert.ok(life.includes(n), n);
 });
 
 test("teacher packs are only shown to teachers", () => {

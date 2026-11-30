@@ -1,14 +1,14 @@
 // Cooked training: the exercise library, the live workout (sets, rest timer, records, what to lift
 // next time), programs, routines and history.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock3, Dumbbell, Flame, History, MapPin, Minus, Pause, Play, PlayCircle, Plus, ScanEye, ScanLine, Search, Timer, Trash2, Trophy } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeftRight, Check, ChevronRight, ClipboardList, Clock3, Dumbbell, Flame, History, MapPin, Minus, Pause, Play, PlayCircle, Plus, ScanEye, ScanLine, Search, Sparkles, Timer, Trash2, Trophy } from "lucide-react";
 import {
   CATALOG, CATALOG_BY_ID, PROGRAMS, PROGRAM_BY_ID, dayKey, e1rm, fromKg, lastTime, newRecords, nextProgramDay, nextTime, plates, records, repRange, templateAfterWorkout, uid,
   type FitData, type FitExercise, type Program, type Routine, type Units, type Workout,
 } from "@shared/fit";
 import { videoFor } from "@shared/fitVideos";
 import { enteredOneRm, workingWeight } from "@shared/fitMaxes";
-import { TemplateEditor, maxSummary, startTemplate, templateFrom } from "./FitMaxes";
+import { TemplateEditor, startTemplate, templateFrom } from "./FitMaxes";
 import { SESSION_BY_ID, nextC25K, sessionMins, sessionsIn, type Session, type SessionCategory } from "@shared/fitSessions";
 import { BodyMap } from "./FitBody";
 import { SmartWorkoutCard } from "./FitSmart";
@@ -501,7 +501,10 @@ const FORM_GROUPS = [
   { id: "mobility", label: "Mobility", ids: ["worlds-greatest", "hip-flexor-stretch", "hamstring-stretch", "cat-cow", "childs-pose"] },
 ] as const;
 
-export function TrainTab({ data, update, list, onStart, say, onCoach, onGyms, onMaxes, onTemplates }: { data: FitData; update: Update; list: LibraryExercise[]; onStart: (a: Active) => void; say: (m: string) => void; onCoach?: () => void; onGyms?: () => void; onMaxes?: () => void; onTemplates?: () => void }) {
+const QUICK = "fit-in inline-flex min-h-10 shrink-0 items-center whitespace-nowrap gap-1.5 rounded-full px-3.5 text-[14px] font-semibold active:scale-[.97]";
+const QUICK_STYLE = { background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` } as const;
+
+export function TrainTab({ data, update, list, onStart, say, onCoach, onGyms, onMaxes, onTemplates, onAsk, after }: { data: FitData; update: Update; list: LibraryExercise[]; onStart: (a: Active) => void; say: (m: string) => void; onCoach?: () => void; onGyms?: () => void; onMaxes?: () => void; onTemplates?: () => void; onAsk?: () => void; after?: ReactNode }) {
   const [lib, setLib] = useState(false);
   const [prog, setProg] = useState<Program | null>(null);
   const [routine, setRoutine] = useState<Routine | null>(null);
@@ -522,23 +525,18 @@ export function TrainTab({ data, update, list, onStart, say, onCoach, onGyms, on
   const next = active && data.program ? nextProgramDay(active, data.program.done) : null;
   const startDay = () => { if (!active || !next) return; onStart(startWorkout({ name: `${active.name}: ${next.day.name}`, programId: active.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) })); setProg(null); };
   return <div>
-    {/* Your gym (workouts use only its equipment) and scanning a machine you're standing at. */}
-    <div className="mb-3 grid grid-cols-2 gap-2">
-      <button type="button" onClick={() => setGymOpen(true)} className="fit-in flex min-h-[64px] items-center gap-2.5 rounded-[14px] px-3 text-left active:scale-[.98]" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-my-gym">
-        <Dumbbell className="h-6 w-6 shrink-0" style={{ color: C.lime }} /><span className="min-w-0"><span className="block text-[17px] leading-none" style={display}>My gym</span><span className="mt-0.5 block truncate text-[12px]" style={{ color: C.dim }}>{data.profile.gym ? gymLabel(data.profile.gym) : "Pick yours"}</span></span></button>
-      <button type="button" onClick={() => setScan(true)} className="fit-in flex min-h-[64px] items-center gap-2.5 rounded-[14px] px-3 text-left active:scale-[.98]" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-scan-machine">
-        <ScanLine className="h-6 w-6 shrink-0" style={{ color: C.lime }} /><span className="min-w-0"><span className="block text-[17px] leading-none" style={display}>Scan a machine</span><span className="mt-0.5 block truncate text-[12px]" style={{ color: C.dim }}>QR code or photo</span></span></button>
-      {onGyms && <button type="button" onClick={onGyms} className="fit-in col-span-2 flex min-h-[48px] items-center gap-2.5 rounded-[14px] px-3 text-left active:scale-[.98]" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-train-gyms">
-        <MapPin className="h-5 w-5 shrink-0" style={{ color: C.lime }} /><span className="flex-1 text-[16px] leading-none" style={display}>Gyms near me<PlusTag /></span><span className="text-[12px]" style={{ color: C.dim }}>Prices · busy times</span></button>}
+    {/* Small buttons in one row, so today's workout below is on screen without scrolling (Nov 29, 2026):
+        Ask Fit, your gym (workouts use only its equipment), scanning a machine, gyms near you, maxes, templates. */}
+    <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="fit-train-quick">
+      {onAsk && <button type="button" onClick={onAsk} className={QUICK} style={QUICK_STYLE} data-testid="fit-ask-card"><Sparkles className="h-4 w-4" style={{ color: C.lime }} />Ask Fit</button>}
+      <button type="button" onClick={() => setGymOpen(true)} className={QUICK} style={QUICK_STYLE} data-testid="fit-my-gym"><Dumbbell className="h-4 w-4" style={{ color: C.lime }} />{data.profile.gym ? gymLabel(data.profile.gym) : "My gym"}</button>
+      <button type="button" onClick={() => setScan(true)} className={QUICK} style={QUICK_STYLE} data-testid="fit-scan-machine"><ScanLine className="h-4 w-4" style={{ color: C.lime }} />Scan a machine</button>
+      {onGyms && <button type="button" onClick={onGyms} className={QUICK} style={QUICK_STYLE} data-testid="fit-train-gyms"><MapPin className="h-4 w-4" style={{ color: C.lime }} />Gyms near me<PlusTag /></button>}
+      {onMaxes && <button type="button" onClick={onMaxes} className={QUICK} style={QUICK_STYLE} data-testid="fit-train-maxes"><Trophy className="h-4 w-4" style={{ color: C.lime }} />My maxes</button>}
+      {onTemplates && <button type="button" onClick={onTemplates} className={QUICK} style={QUICK_STYLE} data-testid="fit-train-templates"><ClipboardList className="h-4 w-4" style={{ color: C.lime }} />My templates{data.routines.length ? ` · ${data.routines.length}` : ""}</button>}
     </div>
-    {/* Their maxes and their own workout templates (FitMaxes.tsx). */}
-    {(onMaxes || onTemplates) && <div className="mb-3 grid grid-cols-2 gap-2">
-      {onMaxes && <button type="button" onClick={onMaxes} className="fit-in flex min-h-[64px] items-center gap-2.5 rounded-[14px] px-3 text-left active:scale-[.98]" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-train-maxes">
-        <Trophy className="h-6 w-6 shrink-0" style={{ color: C.lime }} /><span className="min-w-0"><span className="block text-[17px] leading-none" style={display}>My maxes</span><span className="mt-0.5 block truncate text-[12px]" style={{ color: C.dim }}>{maxSummary(data)}</span></span></button>}
-      {onTemplates && <button type="button" onClick={onTemplates} className="fit-in flex min-h-[64px] items-center gap-2.5 rounded-[14px] px-3 text-left active:scale-[.98]" style={{ background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}` }} data-testid="fit-train-templates">
-        <ClipboardList className="h-6 w-6 shrink-0" style={{ color: C.lime }} /><span className="min-w-0"><span className="block text-[17px] leading-none" style={display}>My templates</span><span className="mt-0.5 block truncate text-[12px]" style={{ color: C.dim }}>{data.routines.length ? `${data.routines.length} saved` : "Build your own"}</span></span></button>}
-    </div>}
     <SmartWorkoutCard data={data} list={list} onStart={onStart} testId="fit-train-smart" />
+    {after}
     {active && next && <Title>Your program</Title>}
     {active && next ? <CoverCard art={programArt(active)} className="!p-5" testId="fit-next-program">
       <span className="text-[12px] tracking-[.14em]" style={{ ...display, color: C.lime }}>{active.name} · Week {next.week}</span>

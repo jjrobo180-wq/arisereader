@@ -816,7 +816,9 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 
 /** Plugins no longer offered: a bundle whose pages are now each their own Mini plugin. */
 // Arise Feed is a theme now (shared/appThemes.ts "feed"), not a plugin; anyone who had added it can still remove it.
-const RETIRED_IDS = new Set<string>(["life-feed"]);
+// "life-cooked" (the all-in-one Health & Fitness app) isn't offered any more: each tracker is its own plugin and the
+// Health & Fitness pack in Bundles & packs adds them all (Nov 29, 2026). Anyone who had it keeps every tracker.
+const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked"]);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
 
@@ -1059,6 +1061,7 @@ const stem = (w: string): string => {
 /** Words people search with that aren't in the name: "period" finds Cycle, "podcast" finds Podster.
  *  Keyed by the id without its hub, so both hubs' copies get them. Scored just under the name. */
 const SEARCH_ALIASES: Readonly<Record<string, string>> = {
+  "fit-food": "calorie calories calorie counter diet nutrition macros", "fit-workouts": "gym lifting strength exercise", "fit-water": "hydration drink",
   cycle: "period menstrual", health: "food diet nutrition calories", pills: "medicine meds vitamins", podster: "podcast podcasts podster audiobook radio music",
   mindset: "mindset mind self help self-help motivation motivational quotes affirmations advice inspiration inspire bible verses stories dream board vision board goals journal reflection mental health growth confidence discipline anxiety calm tiktok feed",
   feed: "feed swipe tiktok reels scroll week everything cards arise feed", lifescore: "life score scores stats statistics dashboard wellbeing well-being happiness sleep stress screen time faith relationships health apple health watch steps calories heart rate hrv cancer prevention screening longevity self improvement", cooked: "fitness workout recipes meals coach calorie calories food diary diet nutrition macros water weight steps run running gym exercise health cooked health fitness", cookedpt: "personal trainer clients coach", "arise-notes": "transcribe transcription recording meeting",
@@ -1213,9 +1216,14 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
   { id: "life-pack-couples", hub: "life", name: "Couples", tagline: "Dates, gifts, questions and places to go", icon: "Heart", color: "#e11d48",
     description: "For the two of you, added together: gifts and dates, relationships, a date night jar, at-home date ideas, questions for couples, travel ideas, cafés to try, shows and events, and movies you've seen.",
     plugins: ["life-datehub", "life-relationships", "life-kit-date-jar", "life-kit-home-dates", "life-kit-couple-questions", "life-kit-travel-ideas", "life-kit-coffee-shops", "life-kit-concerts", "life-kit-movies-seen"] },
-  { id: "life-pack-health", hub: "life", name: "Health & wellness", tagline: "Food, fitness, calm and a journal", icon: "HeartPulse", color: "#dc2626",
-    description: "Feeling good, added together: every Health & Fitness tracker as its own app (Water, Sleep, Food Diary, Workouts, Steps and the rest), Cooked PT for fitness, a journal with daily inspiration, focus and routines, goals, a calm corner, calm sounds, worry time and a thought record.",
-    plugins: ["life-cooked", "life-cookedpt", "life-inspire", "life-focushub", "life-goals", "life-pro-calm-corner", "life-pro-sounds", "life-pro-worry", "life-ai-thought-reframe"] },
+  // Health & Fitness: each tracker is its own plugin, and this pack adds them all (the owner, Nov 29, 2026: name each
+  // plugin, show it with the bundles and packs, not as a premium app).
+  { id: "life-pack-fitness", hub: "life", name: "Health & Fitness", tagline: FIT_PLUGINS.slice(0, 4).map((f) => f.name).join(", ") + ` and ${FIT_PLUGINS.length - 4} more`, icon: "HeartPulse", color: "#dc2626",
+    description: `Every Health & Fitness tracker, each its own plugin in your menu: ${FIT_PLUGINS.map((f) => f.name).join(", ")}. They share one set of data, so water logged in Water counts everywhere.`,
+    plugins: FIT_PLUGINS.map((f) => f.id) },
+  { id: "life-pack-health", hub: "life", name: "Calm & wellness", tagline: "A journal, calm, focus and goals", icon: "Sun", color: "#0d9488",
+    description: "Feeling good, added together: a journal with daily inspiration, focus and routines, goals, a calm corner, calm sounds, worry time and a thought record. For workouts, food, sleep and the rest, add the Health & Fitness pack.",
+    plugins: ["life-inspire", "life-focushub", "life-goals", "life-pro-calm-corner", "life-pro-sounds", "life-pro-worry", "life-ai-thought-reframe"] },
   { id: "life-pack-baby", hub: "life", name: "Baby & toddler", tagline: "Feedings, naps, diapers and firsts", icon: "Baby", color: "#0ea5e9",
     description: "The early years, added together: feedings, naps, diapers and tummy time, baby's firsts, a growth chart, new baby essentials, baby-proofing, the diaper bag, calm-down strategies and parenting tips.",
     plugins: ["life-kit-feedings", "life-kit-nap-log", "life-kit-diaper-log", "life-kit-tummy-time", "life-kit-first-words", "life-kit-growth-chart", "life-kit-new-baby", "life-kit-baby-proofing", "life-kit-toddler-bag", "life-kit-calm-down", "life-kit-parenting-tips"] },

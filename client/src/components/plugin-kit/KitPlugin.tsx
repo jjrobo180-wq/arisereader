@@ -35,7 +35,7 @@ export default function KitPlugin(props: KitProps) {
       <div className="min-w-0 flex-1"><PageHead eyebrow={eyebrow} title={def.name} blurb={def.description} /></div>
     </div>
     {def.type === "week" ? <Suspense fallback={null}><WeekPlanner {...props} /></Suspense>
-      : def.type === "list" ? <ListTool {...props} def={def} />
+      : def.type === "list" ? (def.fields?.length ? <ListTool key={def.fields.map((f) => f.key + f.type).join()} {...props} def={def} /> : <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Add a field and the list shows up here.</p>)
       : def.type === "checklist" ? <ChecklistTool {...props} def={def} />
       : def.type === "log" ? <LogTool {...props} def={def} />
       : def.type === "cards" ? <CardsTool {...props} def={def} />
@@ -197,7 +197,14 @@ function LogTool({ def, records, setRecords, today, makeId }: KitProps & { def: 
 
 // ── Cards ────────────────────────────────────────────────────────────────────
 
-function CardsTool({ def, records, setRecords, today, makeId, say }: KitProps & { def: KitCards }) {
+/** A deck with no cards yet (a plugin being made in Creator Studio, Nov 29, 2026) shows a note instead of crashing. */
+function CardsTool(props: KitProps & { def: KitCards }) {
+  const items = (props.def.items ?? []).filter((c) => c && typeof c.t === "string" && c.t.trim());
+  if (!items.length) return <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">No {props.def.noun || "card"}s yet. Add some and they show up here.</p>;
+  return <CardsDeck key={items.length} {...props} def={{ ...props.def, items }} />;
+}
+
+function CardsDeck({ def, records, setRecords, today, makeId, say }: KitProps & { def: KitCards }) {
   const daily = forDay(def.items, today, salt(def.id));
   const [shown, setShown] = useState(daily);
   const [revealed, setRevealed] = useState(false);
