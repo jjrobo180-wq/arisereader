@@ -2859,7 +2859,10 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
           <PrimaryButton type="submit"><Plus className="h-4 w-4" /> Add block</PrimaryButton>
         </form>
       </AddCard>
-      {warnings.length > 0 && <ScheduleClashes clashes={warnings} onFine={(key) => setWorkspace((w) => ({ ...w, scheduleOk: [...(((w as any).scheduleOk as string[]) ?? []), key].slice(-300) } as any))} />}
+      {/* Closed with X: stays closed until a clash shows up that wasn't there when it was closed. */}
+      {warnings.some((c) => !(((workspace as any).scheduleClashHide as string[] | undefined) ?? []).includes(c.key)) && <ScheduleClashes clashes={warnings}
+        onFine={(key) => setWorkspace((w) => ({ ...w, scheduleOk: [...(((w as any).scheduleOk as string[]) ?? []), key].slice(-300) } as any))}
+        onClose={() => setWorkspace((w) => ({ ...w, scheduleClashHide: warnings.map((c) => c.key).slice(-300) } as any))} />}
       <Card title="Student schedules">
         <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
       </Card>
