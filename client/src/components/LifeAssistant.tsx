@@ -9,6 +9,7 @@ import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
 import { downloadComputerAi, localAiStatus, localAsk, localWhy, type LocalStatus } from "@/lib/localAi";
+import { runAiAppAct } from "@/lib/aiAppActions";
 import { AREAS, LOCAL_SYSTEM, applyAll, claimsWithoutDoing, emptyAssistant, isAppAction, localAnswerOk, localPrompt, onlyAsked, picture, quickCommand, readAnswer, refText, shares, wantsLocal, wantsUndo, type Action, type AppAction, type AppInfo, type AcctData, type AssistantPrefs, type ATask, type AList, type Done, type World } from "@shared/lifeAssistant";
 import type { Family } from "@shared/familyHub";
 import type { Ref } from "@shared/lifeAssistant";
@@ -271,6 +272,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       actions = checked.keep;
       const held = checked.skipped.length > 0;
       let changes: Change[] = [];
+      const failed: string[] = [];
       if (actions.length) {
         const before = worldNow();
         const r = applyAll(actions, before, latest.current.prefs, pic.refs, new Date(), uid);
@@ -285,11 +287,21 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         let opened = false;
         for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
         if (opened) window.setTimeout(() => setOpen(false), 900);
+        // Premium apps' own data (Potty Training's log and reminder, any pro-… app): saved like the app saves it.
+        for (const a of actions) {
+          if (a.type !== "app") continue;
+          const r = await runAiAppAct(token, a);
+          if (r.ok) { const u = r.undo; changes.push({ label: r.label, done: { label: r.label, world: worldNow(), prefs: latest.current.prefs, undo: (w, p) => { void u(); return { world: w, prefs: p }; } } }); }
+          else failed.push(r.why);
+        }
       }
       // No internal ids ("(food1)", "[t3]") in what they read.
       let reply = String(body?.reply || (changes.length ? "Done." : "")).replace(/\s*[[(](?:[a-z]{1,5}|\$)\d{1,4}[\])]/g, "");
       if (held && !changes.length && claimsWithoutDoing(reply, [])) reply = "I didn't change anything, since your message didn't ask me to. Tell me what you'd like me to do and I'll do it.";
       else if (held && claimsWithoutDoing(reply, [])) reply = `Done: ${changes.map((c) => c.label).join("; ")}.`;
+      // Something it tried in an app didn't work: never "Got it, I started the timer" when nothing started.
+      if (failed.length) reply = changes.length ? `${changes.map((c) => c.label).join("; ")}. But I couldn't do the rest: ${failed.join(" ")}` : `I couldn't do that: ${failed.join(" ")}`;
+      else if (!changes.length && claimsWithoutDoing(reply, [])) reply = "I couldn't do that from here, so nothing changed. Tell me exactly what to do (for example \"start the potty timer\") and I'll try again.";
       setTurns((t) => [...t, { role: "assistant", content: reply, changes, searched: body?.searched || undefined, onPhone }]);
     } catch (e: any) {
       if (ctl.signal.aborted) return;

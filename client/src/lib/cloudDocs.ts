@@ -183,6 +183,8 @@ export type SharedOwner = { ownerId: number; ownerName: string; access: "view" |
 export const SharedOwnerContext = createContext<SharedOwner | null>(null);
 /** Fired when someone with View-only access tries to change something, so the page can say why nothing changed. */
 export const READ_ONLY_EVENT = "arise-shared-read-only";
+/** Something else (Arise Intelligence) saved an app's data: an open copy of that app reloads it. */
+export const APP_DATA_CHANGED = "arise-app-data-changed";
 
 /**
  * State for a premium app that saves itself to the account (and to this device, so it opens
@@ -242,6 +244,25 @@ export function useAppData<T>(app: string, clean: (raw: unknown) => T) {
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app, token, cacheKey, ownerQ]);
+
+  // Arise Intelligence changed this app's data (lib/aiAppActions.ts): load the saved copy now, so the screen shows
+  // it at once. Edits on this screen that haven't gone up yet are merged with it, never lost.
+  useEffect(() => {
+    if (!token || shared) return;
+    const reload = (ev: Event) => {
+      if ((ev as CustomEvent).detail?.app !== app) return;
+      call<{ data: unknown; updatedAt: string | null }>(token, `/api/app-data/${app}`).then((r) => {
+        if (r.data === null) return;
+        const next = dirty.current ? clean(merge3(baseData.current, latest.current, r.data as T)) : clean(r.data);
+        baseData.current = r.data;
+        latest.current = next; setDataState(next);
+        try { localStorage.setItem(cacheKey, JSON.stringify({ data: r.data, at: r.updatedAt })); } catch { /* fine */ }
+      }).catch(() => {});
+    };
+    window.addEventListener(APP_DATA_CHANGED, reload);
+    return () => window.removeEventListener(APP_DATA_CHANGED, reload);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app, token, cacheKey, shared]);
 
   const push = useCallback(async () => {
     if (!dirty.current || !token || sending.current || readOnly) return;

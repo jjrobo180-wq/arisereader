@@ -14,6 +14,7 @@ import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
 import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@shared/lifeAssistant";
+import { isAiApp } from "@shared/appActions";
 
 export const ASSISTANT_DAILY_LIMIT = 100;
 const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
@@ -73,6 +74,9 @@ export type AssistantDeps = {
   ask?: AssistantAsk;
   search?: (query: string, where: { tz?: string; place?: string }) => Promise<string>;
   configured?: () => boolean;
+  /** A premium app's saved data ({ data, updatedAt } as saved by /api/app-data), and which apps they have. */
+  readAppData?: (userId: number, app: string) => Promise<string | null>;
+  listApps?: (userId: number) => Promise<string[]>;
 };
 
 /** One look-up: the weather from Open-Meteo (free, no key) for the place named or the one in their Weather
@@ -118,7 +122,24 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const where = hub === "work"
       ? "\n\nYou're in their WorkHub (work and school). Its to-dos and notes work like LifeHub's. Its other lists use keys like \"work.meetings\", \"work.lessons\", \"work.emails\" with data_add/data_update/data_remove (look first to see their fields). Don't bring up their personal life here."
       : hub === "family" ? "\n\nYou're in their FamilyHub, shared with their family: to-dos, calendar, groceries and plugins here are the family's. Anything you remember here, the family can see." : "";
-    const system = `${ASSISTANT_SYSTEM}${where}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}`;
+    // Their premium apps (Potty Training and the rest): named here so the AI knows it can act in them, with
+    // Potty Training's children and its running reminder, since "she just ate" needs no look first.
+    const appData = async (id: string): Promise<any> => { try { const raw = await deps.readAppData?.(userId, id); return raw ? JSON.parse(raw).data ?? null : null; } catch { return null; } };
+    let apps: string[] = [];
+    try { apps = ((await deps.listApps?.(userId)) || []).filter(isAiApp).slice(0, 60); } catch { apps = []; }
+    let appsLine = "";
+    if (apps.length) {
+      const bits: string[] = [];
+      for (const id of apps) {
+        if (id !== "pro-potty") { bits.push(id); continue; }
+        const d = await appData(id);
+        const kids = Array.isArray(d?.kids) ? d.kids.map((k: any) => `${String(k?.name || "").slice(0, 30)}${k?.id === d.cur ? " (current)" : ""}`).filter(Boolean) : [];
+        const t = d?.timer && Number(d.timer.endAt) > Date.now() ? `reminder running, ${Math.max(1, Math.round((Number(d.timer.endAt) - Date.now()) / 60_000))} min left` : "no reminder running";
+        bits.push(`pro-potty (Potty Training: ${kids.length ? `children ${kids.join(", ")}` : "no child set up yet"}; ${t})`);
+      }
+      appsLine = `\n\nTheir premium apps: ${bits.join("; ")}. Look at ["app:<id>"] to see one's data.`;
+    }
+    const system = `${ASSISTANT_SYSTEM}${where}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}${appsLine}`;
     // No JSON mode: some AIs fail outright when their JSON doesn't parse; readAnswer finds the JSON in the text.
     // If a call fails, it's tried once more with less: the start of the picture and only the last few messages.
     // What they attached and linked, with their newest message: pictures and PDFs for the AI to see, the rest as text.
@@ -154,7 +175,16 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
         const parts: string[] = [];
         const want = answer.look.filter((k) => !looked.includes(k));
-        for (const k of want) { looked.push(k); parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(16000 / want.length))}` : `There is no "${k}" data.`); }
+        for (const k of want) {
+          looked.push(k);
+          // A premium app's data, read here on the server: "app:pro-potty".
+          if (k.startsWith("app:") && isAiApp(k.slice(4))) {
+            const d = await appData(k.slice(4));
+            parts.push(d !== null ? `Their ${k.slice(4)} data (JSON):\n${JSON.stringify(d).slice(0, Math.floor(16000 / want.length))}` : `They have no "${k.slice(4)}" data yet.`);
+            continue;
+          }
+          parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(16000 / want.length))}` : `There is no "${k}" data.`);
+        }
         if (answer.search && !searched) {
           searched = answer.search;
           const found = await search(answer.search, { tz: typeof req.body?.tz === "string" ? req.body.tz.slice(0, 60) : undefined, place: typeof req.body?.place === "string" ? req.body.place.slice(0, 80) : undefined });
@@ -171,6 +201,8 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       }
       if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked }); }
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
+      // Still promising something with nothing behind it: say so plainly instead of pretending.
+      if (claimsWithoutDoing(answer.reply, answer.actions)) answer = { ...answer, reply: "I can't do that from here yet, so nothing changed. You can do it in the app itself, and I'll tell the team it's something you want me to do." };
       const actions: Action[] = answer.actions;
       return res.json({ reply: answer.reply, actions, searched, looked, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
     } catch (e: any) {

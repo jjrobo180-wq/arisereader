@@ -1920,7 +1920,10 @@ export async function registerRoutes(
   attachLivePods(httpServer, getAdminSupabase);
   { const extra = String(process.env.PODSCROLL_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean); attachListenParties(httpServer, (origin) => podscrollAllowed(origin, extra)); }
   registerPassLockRoutes(app, authMiddleware, { passwordHash: async (id) => (await storage.getUser(id))?.password });
-  registerAssistantRoutes(app, authMiddleware, { getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value) });
+  registerAssistantRoutes(app, authMiddleware, { getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    // Premium apps' saved data (server/userDocs.ts), so Arise Intelligence can see and act in them.
+    readAppData: (userId, appId) => userDocStore.read(`${userId}/apps/${appId}.json`),
+    listApps: async (userId) => (await userDocStore.list(`${userId}/apps`)).map((f) => f.split("/").pop()!.replace(/\.json$/, "")) });
   registerHubChatRoutes(app, authMiddleware, undefined, undefined, {
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),

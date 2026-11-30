@@ -5,6 +5,7 @@
 //
 // Nothing is made up about the person: only what's in this picture. Items get short refs (t3, e2, g1) so the AI
 // never sees or invents real ids. Which areas are shared is the person's choice (AssistantPrefs.share).
+import { APP_ACTIONS_HELP, cleanAppAct, type AppAct } from "./appActions";
 import { cleanFamily, type Family, type Goal, type Habit, type GroceryItem, type Note, type FamilyEvent } from "./familyHub";
 import { cleanFit, goals as fitGoals, type FitData, type Meal as FitMeal } from "./fit";
 import { addWater, logMeal, logWeight, logWorkout, markHabit } from "./dailyCheckins";
@@ -362,7 +363,9 @@ export type Action =
   | { type: "data_set"; key: string; changes: Record<string, unknown> }
   // The app itself (made by the screen, not here: see AppAction).
   | { type: "add_plugin"; id: string } | { type: "remove_plugin"; id: string }
-  | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string };
+  | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string }
+  // A premium app's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
+  | AppAct;
 export type AppAction = Extract<Action, { type: "add_plugin" | "remove_plugin" | "set_theme" | "set_night" | "open_app" }>;
 export const isAppAction = (a: Action): a is AppAction => ["add_plugin", "remove_plugin", "set_theme", "set_night", "open_app"].includes(a.type);
 
@@ -409,6 +412,7 @@ export function cleanActions(raw: unknown): Action[] {
       case "data_set": { const key = str(x.key, 40); if (/^(fit\.)?[a-zA-Z]+$/.test(key) && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_set", key, changes: x.changes }); break; }
       case "add_plugin": case "remove_plugin": case "set_theme": case "open_app": { const id = str(x.id, 80); if (/^[\w:.-]+$/.test(id)) out.push({ type: x.type, id } as Action); break; }
       case "set_night": out.push({ type: "set_night", on: x.on !== false }); break;
+      case "app": { const a = cleanAppAct(x); if (a) out.push(a); break; }
     }
   }
   return out;
@@ -625,7 +629,8 @@ const titleOf = (x: any) => one(String(x?.title ?? x?.name ?? x?.text ?? x?.labe
 export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, refs: Record<string, Ref>, now: Date, id: Ids): { world: World; prefs: AssistantPrefs; done: Done[] } {
   const done: Done[] = [];
   for (const a of actions) {
-    if (isAppAction(a)) continue;
+    // The app itself and premium apps' own data are changed by the screen (LifeAssistant, lib/aiAppActions.ts).
+    if (isAppAction(a) || a.type === "app") continue;
     const d = apply(a, w, prefs, refs, now, id);
     if (!d) continue;
     done.push(d); w = d.world; prefs = d.prefs;
@@ -704,7 +709,10 @@ Any plugin's data (use the same field names you see when you look at it; keys fr
 Expenses: {"type":"data_add","key":"expenses","item":{"categoryId":"<a budget id from money>","amount":12.5,"date":"YYYY-MM-DD","note":"..."}}
 Goal progress, events, habits, groceries and notes can also be changed with data_update by their ref.
 The app: {"type":"add_plugin","id":"<gallery id>"}  {"type":"remove_plugin","id":"..."}  {"type":"set_theme","id":"<theme id>"}
-{"type":"set_night","on":true}  {"type":"open_app","id":"<menu app id>"}`;
+{"type":"set_night","on":true}  {"type":"open_app","id":"<menu app id>"}
+${APP_ACTIONS_HELP}
+NEVER say you did, are doing or will do something ("I'll start the timer", "Logged it") unless the matching action is in
+"actions". If there's no action for it, say plainly that you can't do that yet and how they can do it in the app.`;
 
 /** The AI's answer, made safe: the reply text, the changes, and a web search if it asked for one. */
 export function readAnswer(raw: string): { reply: string; actions: Action[]; search: string; look: string[] } {
@@ -716,7 +724,7 @@ export function readAnswer(raw: string): { reply: string; actions: Action[]; sea
   let body: any = null;
   if (start >= 0 && end > start) { try { body = JSON.parse(text.slice(start, end + 1)); } catch { body = null; } }
   if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "", look: [] };
-  const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k)).slice(0, 8);
+  const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k) || /^app:(pro|notes)-[a-z0-9-]{1,50}$/.test(k)).slice(0, 8);
   return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look };
 }
 
@@ -795,7 +803,7 @@ export function localAnswerOk(a: { reply: string; actions: Action[]; search: str
   if (!a.reply.trim() && !a.actions.length) return false;
   // The on-device model never changes anything (it made up to-dos and checked off the wrong ones): any change goes
   // to the cloud AI, and so does anything that asks for one.
-  if (a.actions.length || wantsChange(question)) return false;
+  if (a.actions.length || wantsChange(question) || claimsWithoutDoing(a.reply, [])) return false;
   // A food entry with no calories, or a note nobody asked for: the small model guessed.
   if (a.actions.some((x) => (x.type === "log_food" && (!x.items.length || x.items.some((i) => !(Number(i.kcal) > 0)))) || (x.type === "add_note" && !/\b(note|write (it|that|this) down|save)\b/i.test(question)))) return false;
   // It said the same thing again.
@@ -898,6 +906,8 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q);
     case "data_add": case "data_set": return wantsChange(q) || !isQuestion(q) || yes;
     case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));
+    // A premium app (Potty Training…): anything they tell or ask it to do there ("she just ate", "start the timer").
+    case "app": return wantsChange(q) || !isQuestion(q) || yes || /\b(start|stop|log|track|set|add|timer|remind)\b/i.test(q);
     default: return false;
   }
 }
@@ -930,4 +940,8 @@ export function wantsLocal(q: string): boolean {
 }
 
 /** The reply says it did something ("I've switched", "added", "logged") but no change came with it. */
-export const claimsWithoutDoing = (reply: string, actions: Action[]) => !actions.length && /\b(i'?ve|i have|i)\s+(just\s+)?(switched|turned|added|logged|set|moved|checked|marked|removed|changed|scheduled|put|updated|created|saved)\b/i.test(reply);
+export const claimsWithoutDoing = (reply: string, actions: Action[]) => !actions.length && (
+  /\b(i'?ve|i have|i)\s+(just\s+)?(switched|turned|added|logged|set|moved|checked|marked|removed|changed|scheduled|put|updated|created|saved|started|stopped|tracked|booked)\b/i.test(reply)
+  // "I'll start the potty training timer now", "I'm starting it", "Starting the timer": a promise with nothing behind it.
+  || /\b(i'?ll|i will|i'?m going to|i am going to|i'?m|i am|let me)\s+(now\s+)?(go ahead and\s+)?(start|starting|switch|turn|add|adding|log|logging|set|setting|move|check|mark|remove|change|schedule|put|update|create|save|track|tracking|stop|book)\b/i.test(reply)
+  || /^\s*(starting|logging|adding|setting|tracking|all set)\b/i.test(reply));
