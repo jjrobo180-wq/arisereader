@@ -282,7 +282,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
   app.post("/api/creator/c/:handle/bundle", auth, wrap(async (req) => {
     const u = adult(req); const owner = await ownerOfHandle(String(req.params.handle));
     if (owner === u) throw new Refused("These are your own plugins.");
-    const asked: string[] = Array.isArray(req.body?.ids) ? [...new Set<string>(req.body.ids.map(String))].slice(0, 20) : [];
+    const asked: string[] = Array.isArray(req.body?.ids) ? Array.from(new Set<string>(req.body.ids.map(String))).slice(0, 20) : [];
     return serial(async () => {
       const owned = await get<{ id: string; at: number; credits: number }[]>(K.owned(u), []);
       const have = new Set(owned.map((o) => o.id));
