@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEve
 import { ArrowLeft, Bell, Bookmark, Brain, Check, ChevronRight, Copy, Flag, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useFitData } from "@/pages/fit/fitStore";
+import { smartPlanForAi } from "@/pages/fit/smartPlan";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
 import { listen, speak, stopSpeaking, voiceSupport, type Listening } from "@/lib/voice";
 import { askForCheckins, checkinsAvailable, installCheckinTaps, scheduleCheckins } from "@/lib/aiCheckins";
@@ -191,7 +192,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     if (after.fit && after.fit !== before.fit) { const nf = after.fit; fit.update(() => nf); }
   };
   // WorkHub: no personal fitness data in the picture.
-  const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: hub === "work" ? null : latest.current.fit });
+  const worldNow = (): World => ({ tasks: latest.current.data.tasks, lists: latest.current.data.lists, family: latest.current.data.family, fit: hub === "work" ? null : latest.current.fit, fitToday: hub === "work" || !latest.current.fit ? null : smartPlanForAi(latest.current.fit) });
 
   /** Sends a message. `base` is the chat before it (for an edited or re-asked message); while an answer is coming,
    * sending again stops it and sends the new message now. */

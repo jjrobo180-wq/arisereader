@@ -440,3 +440,14 @@ test("the guard reads to-do names from the real picture", async () => {
   assert.equal(onlyAsked([{ type: "complete_task", ref: rent } as any], "I paid the rent", title).keep.length, 1);
   assert.equal(onlyAsked([{ type: "complete_task", ref: rent } as any], "I drank a Dr Pepper", title).keep.length, 0);
 });
+
+test("asked what workout is planned today, it knows today's built-for-you workout, on the phone too (Nov 29, 2026)", async () => {
+  const { localPicture, wantsLocal } = await import("../shared/lifeAssistant");
+  const w: World = { ...world(), fitToday: { title: "Legs day", why: "Your legs are the most recovered", mins: 45, items: [{ name: "Back Squat", sets: 4, reps: "8-12" }, { name: "Romanian Deadlift", sets: 3, reps: "8-12" }] } };
+  for (let i = 0; i < 40; i++) w.tasks.push(task({ id: `t${i}`, title: `A to-do with a fairly long name number ${i}`, due: "2026-11-28" }));
+  const p = picture(w, { name: "Jay", now }, emptyAssistant());
+  assert.match(p.text, /Today's workout, built for them on the Workouts screen[^\n]*Legs day, about 45 min: Back Squat 4×8-12, Romanian Deadlift 3×8-12/);
+  const q = "What workout is planned for today";
+  assert.ok(wantsLocal(q));
+  assert.match(localPicture(p.text, q), /Today's workout, built for them[^\n]*Legs day/, "the to-do list doesn't crowd it out");
+});

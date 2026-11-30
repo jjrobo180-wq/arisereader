@@ -139,3 +139,16 @@ test("Perplexity is never called: its requests are answered by Google's search, 
   // Neither: nothing (no Perplexity).
   assert.equal(await webAsk("x", "y", { fetch: base, env: {} }), "");
 });
+
+test("a model the OpenAI account can't use (gpt-5-mini before verification): the everyday model answers, not Groq, and it's skipped for an hour", async () => {
+  const r: AiRoute = { groqKey: "gsk_x", groqModel: "openai/gpt-oss-120b", groqVisionModel: "groq-vision", openaiKey: "sk-real", openaiModel: "gpt-4o-mini", openaiSmartModel: "gpt-5-mini-test", main: "openai" } as AiRoute;
+  const big = chat({ messages: [{ role: "user", content: "x".repeat(50_000) }] });
+  const denied = () => new Response(JSON.stringify({ error: { message: "Your organization must be verified to use the model `gpt-5-mini`." } }), { status: 404 });
+  const f = fake([denied, () => ok("from 4o-mini")]);
+  const res = await aiRouter(f.base, r)(OPENAI, big);
+  assert.equal((await res.json()).choices[0].message.content, "from 4o-mini");
+  assert.deepEqual(f.calls.map((c) => [c.url, c.body.model]), [[OPENAI, "gpt-5-mini-test"], [OPENAI, "gpt-4o-mini"]]);
+  const g = fake([() => ok("again")]);
+  await aiRouter(g.base, r)(OPENAI, big);
+  assert.deepEqual(g.calls.map((c) => c.body.model), ["gpt-4o-mini"], "straight to the model that works");
+});

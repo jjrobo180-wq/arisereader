@@ -136,6 +136,14 @@ export function forOpenAi(j: any, model: string, key: string, init: RequestInit 
   return { ...init, headers, body: JSON.stringify(body) };
 }
 
+/** OpenAI saying this account can't use a model (not verified, no access, no such model). */
+export function modelUnavailable(status: number, body: string): boolean {
+  return (status === 403 || status === 404 || status === 400) && /must be verified|model_not_found|does not exist|do not have access|not have access to model|unsupported model/i.test(body);
+}
+const blocked = new Map<string, number>();
+export const modelBlocked = (m: string | undefined, now = Date.now()) => !!m && (blocked.get(m) ?? 0) > now;
+export const blockModel = (m: string, now = Date.now()) => { blocked.set(m, now + 3_600_000); };
+
 /** A fetch that sends OpenAI chat requests to Groq, then OpenAI as the backup; everything else untouched. */
 export function aiRouter(base: Fetch, r: AiRoute): Fetch {
   return (async (input: Parameters<Fetch>[0], init?: RequestInit) => {
@@ -146,8 +154,21 @@ export function aiRouter(base: Fetch, r: AiRoute): Fetch {
     try { j = JSON.parse(String(init?.body ?? "")); } catch { return base(input, init); }
     // Arise Intelligence asks by name ("arise-ai"): its own model (OPENAI_ASSISTANT_MODEL, default gpt-4.1-mini, sharper at
     // following its many rules than gpt-4o-mini, with no thinking pause); with a photo or document, the smart model.
-    const model = r.openaiSmartModel && needsSmart(j) ? r.openaiSmartModel : j.model === "arise-ai" ? (r.openaiAssistantModel || r.openaiModel) : r.openaiModel;
-    const openai = () => base(OPENAI_CHAT, forOpenAi(j, model, r.openaiKey, init));
+    const plainModel = j.model === "arise-ai" ? (r.openaiAssistantModel || r.openaiModel) : r.openaiModel;
+    const wantSmart = !!r.openaiSmartModel && needsSmart(j) && !modelBlocked(r.openaiSmartModel);
+    const model = wantSmart ? r.openaiSmartModel! : modelBlocked(plainModel) ? r.openaiModel : plainModel;
+    // A model this OpenAI account can't use (Nov 29, 2026: gpt-5-mini needs a verified organization, so every big
+    // Arise Intelligence question failed over to Groq, which was over its limit: "busy"): the account's everyday
+    // model answers instead, and the blocked one is skipped for an hour.
+    const openai = async () => {
+      const res = await base(OPENAI_CHAT, forOpenAi(j, model, r.openaiKey, init));
+      if (res.ok || model === r.openaiModel) return res;
+      const why = await res.clone().text().catch(() => "");
+      if (!modelUnavailable(res.status, why)) return res;
+      blockModel(model);
+      console.error(`[ai] OpenAI can't use ${model} (${res.status}); using ${r.openaiModel} for the next hour`);
+      return base(OPENAI_CHAT, forOpenAi(j, r.openaiModel, r.openaiKey, init));
+    };
     const pictures = hasImages(j);
     // OpenAI main: it answers; Groq only when OpenAI fails (pictures stay on OpenAI, Groq's main model can't see).
     if ((r.main ?? "openai") === "openai" && r.openaiKey && (!pictures || !r.groqKey)) {

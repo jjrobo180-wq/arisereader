@@ -24,6 +24,9 @@ export * from "./assistantPrefs";
 export type ATask = { id: string; title: string; notes: string; listId: string; due: string; time: string; priority: "low" | "normal" | "high"; repeat: "none" | "daily" | "weekly" | "monthly"; done: boolean; createdAt: string; completedAt?: string; archived?: boolean; assignee: string };
 export type AList = { id: string; name: string };
 export type World = { tasks: ATask[]; lists: AList[]; family: Family; fit: FitData | null;
+  /** Today's workout as the Workouts screen shows it ("Today's workout, built for you"), with their swaps and
+   *  options (client/src/pages/fit/FitSmart.tsx smartPlanForAi). */
+  fitToday?: { title: string; why: string; mins: number; items: { name: string; sets: number; reps: string }[] } | null;
   /** Accountability: the spaces they're in with people they invited (a spouse, a friend), from the server. Read only. */
   acct?: AcctData | null };
 export type AcctData = { me: number; tasks: AcctTask[]; checkins: AcctCheckin[]; spaces: { id: string; name: string; members: { userId: number; name: string }[] }[] };
@@ -157,6 +160,8 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
       const nx = nextProgramDay(prog, fit.program.done);
       lines.push(`Training program: ${one(prog.name, 40)}, ${fit.program.done.length} days done. Next up (today's workout if they train today): week ${nx.week}, ${one(nx.day.name, 40)}: ${nx.day.items.slice(0, 8).map((e) => `${one(CATALOG_BY_ID.get(e.exId)?.name ?? e.exId, 28)} ${e.sets}x${e.reps}`).join(", ")}`);
     } else lines.push("Training program: none started (Health & Fitness > Train has programs).");
+    // The workout on their Workouts screen today (Nov 29, 2026: asked "what workout is planned for today", it said none).
+    if (w.fitToday?.items.length) lines.push(`Today's workout, built for them on the Workouts screen (this IS their planned workout today; started from Workouts > Start): ${one(w.fitToday.title, 40)}, about ${w.fitToday.mins} min: ${w.fitToday.items.slice(0, 10).map((e) => `${one(e.name, 30)} ${e.sets}×${e.reps}`).join(", ")}${w.fitToday.why ? ` (${one(w.fitToday.why, 120)})` : ""}`);
     if (fit.routines.length) lines.push(`Saved workout templates: ${fit.routines.slice(0, 10).map((r) => `${one(r.name, 30)} (${r.exercises.length} exercises${r.used ? `, last ${r.used.slice(0, 10)}` : ""})`).join("; ")}`);
     try { more.fitness = digestForAi(fit, who.now); } catch { /* not enough logged yet */ }
     lines.push(`Look at "fitness" for training stats, strength, body trends, sleep and food averages.`);
@@ -890,7 +895,7 @@ const LOCAL_TOPICS: [RegExp, RegExp][] = [
   [/\b(task|to-?do|todo|due|remind|overdue|list|plate|today|tomorrow|finish|check off)/i, /^To-dos|^- \[d/],
   [/\b(eat|ate|food|meal|breakfast|lunch|dinner|snack|calorie|kcal|protein|carb|fat|water|drink|drank)/i, /^Food today|^Water today|^Foods they often/],
   [/\b(calendar|event|meeting|appointment|schedule|week|weekend|tomorrow|tonight)/i, /^Calendar/],
-  [/\b(workout|gym|run|ran|walk|lift|exercise|weight|weigh|sleep|slept)/i, /^Fitness|^Weigh-ins|^Recent workouts|^Workouts today|^Last sleep/],
+  [/\b(workout|work out|train|training|gym|run|ran|walk|lift|exercise|weight|weigh|sleep|slept|leg day|push day|pull day)/i, /^Fitness|^Weigh-ins|^Recent workouts|^Workouts today|^Today's workout|^Training program|^Last sleep/],
   [/\b(habit|goal|streak)/i, /^Goals|^Habits/],
   [/\b(grocer|shopping|store|buy)/i, /^Grocery list/],
   [/\b(note|notes)/i, /^Recent notes/],
@@ -903,7 +908,10 @@ export function localPicture(text: string, question: string, max = 4200): string
   const blocks = text.split("\n\n");
   const head = blocks[0];
   const rest = blocks.slice(1).filter((b) => !/^(Plugin data|Their plan:|Apps in their menu|Plugin Gallery|Themes:|Money|Accountability|Their why|Vision board|Mindset goals)/.test(b.trim()));
-  const wanted = LOCAL_TOPICS.filter(([q]) => q.test(question)).map(([, b]) => b);
+  // The specific subject first: "what workout is planned today" is about workouts, not to-dos ("today" matches both),
+  // so the to-do list never crowds the workout out (Nov 29, 2026).
+  const hits = LOCAL_TOPICS.filter(([q]) => q.test(question));
+  const wanted = [...hits.slice(hits[0] === LOCAL_TOPICS[0] ? 1 : 0), ...(hits[0] === LOCAL_TOPICS[0] ? [LOCAL_TOPICS[0]] : [])].map(([, b]) => b);
   const pick = (re: RegExp) => rest.filter((b) => re.test(b.trim()) || b.split("\n").some((l) => re.test(l.trim())));
   const memory = rest.filter((b) => b.trim().startsWith("Remembered"));
   const chosen = new Set<string>(memory);
