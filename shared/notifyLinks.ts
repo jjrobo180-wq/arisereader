@@ -25,6 +25,8 @@ export function checkinLink(base: string, id: string): string {
   if (kind === "routine") return link(base, "routines", { focus: `routine:${rest}` });
   if (kind === "chore") return link(base, "chores", { focus: `chore:${rest}` });
   if (kind === "acct") return link(base, "accountability", { task: rest });
+  // Wartime's day (shared/wartime.ts WAR_CHECKIN): straight to today's story.
+  if (id === "custom:wartime") return link(base, "wartime");
   return link(base, "tasks", { view: "today", focus: `checkin:${id}` });
 }
 

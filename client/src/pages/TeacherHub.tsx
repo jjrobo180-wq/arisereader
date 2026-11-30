@@ -74,6 +74,7 @@ import {
   WandSparkles,
   X,
   MoreHorizontal,
+  Swords,
   ArrowUpDown,
   List as ListIcon,
   ChevronLeft as RailHide, ChevronRight as RailShow, LayoutGrid as AppsIcon, Search as AppsSearch,
@@ -242,6 +243,7 @@ import { ADMIN_SECTIONS, SETTINGS_SECTIONS, adminSectionLabel, settingsSectionLa
 import HubBehavior from "@/components/teacher-hub/HubBehavior";
 import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
+import Wartime from "@/components/Wartime";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -294,6 +296,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "behavior", label: "Behavior", icon: <Sparkles className="h-4 w-4" /> },
   { id: "passes", label: "Hall passes", icon: <DoorOpen className="h-4 w-4" /> },
   { id: "screen", label: "Arise Screen", icon: <Clapperboard className="h-4 w-4" /> },
+  { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -740,6 +743,10 @@ function TeacherHubPage() {
         setTab("tasks");
         const askId = params.get("ask");
         openAsk(askId && isAskId(askId) ? askId : "");
+      } else if (go === "wartime") {
+        // Wartime's daily reminder (shared/notifyLinks.ts): straight to today's story.
+        closeApps();
+        setTab("wartime");
       } else if (go === "wall") {
         // A family wrote (server/classRecords.ts): the Student wall's messages.
         closeApps();
@@ -2118,6 +2125,8 @@ function TeacherHubPage() {
           {tab === "behavior" && <HubBehavior legacy={<Behavior workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} totals={behaviorTotals} />} />}
           {tab === "passes" && <HubHallPasses />}
           {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
+          {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
+          {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
           {tab === "wall" && <HubStudentWall />}

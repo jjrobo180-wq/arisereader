@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -57,6 +57,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "email", label: "Email", tabs: ["email"] },
   // Arise Screen: movies and shows with trailers as a swipe feed (shared/screenFeed.ts), the same plugin as in LifeHub.
   { id: "screen", label: "Arise Screen", tabs: ["screen"] },
+  // Wartime: World War II on the same day it happened (shared/wartime.ts), the same plugin as in LifeHub.
+  { id: "wartime", label: "Wartime", tabs: ["wartime"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
@@ -69,7 +71,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lessons", gradebook: "Gradebook",
   behavior: "Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen",
+  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
