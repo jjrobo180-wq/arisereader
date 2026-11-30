@@ -10,7 +10,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
-  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, isCreatorId, packOfProduct, rating, shelf, toKitDef,
+  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, isCreatorId, packOfProduct, rating, shelf, toKitDef,
   type CreatorPlugin, type Shelf,
 } from "../shared/creatorStore";
 import { cleanKit } from "../shared/pluginKit";
@@ -275,6 +275,30 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
       const cents = creatorCut(credits);
       await kv.set(K.earn(owner), { ...earn, cents: earn.cents + cents, total: earn.total + cents, sales: [{ at: now(), plugin: "", name: "Tip", credits, cents, tip: true }, ...earn.sales].slice(0, 500) });
       return { ok: true, credits: wallet.credits - credits };
+    });
+  }));
+
+  /** A creator's bundle: several of their paid plugins at once, 15% off two, 30% off three or more. */
+  app.post("/api/creator/c/:handle/bundle", auth, wrap(async (req) => {
+    const u = adult(req); const owner = await ownerOfHandle(String(req.params.handle));
+    if (owner === u) throw new Refused("These are your own plugins.");
+    const asked: string[] = Array.isArray(req.body?.ids) ? [...new Set<string>(req.body.ids.map(String))].slice(0, 20) : [];
+    return serial(async () => {
+      const owned = await get<{ id: string; at: number; credits: number }[]>(K.owned(u), []);
+      const have = new Set(owned.map((o) => o.id));
+      const picked = (await Promise.all(asked.map((id) => pluginOf(id)))).filter((p): p is CreatorPlugin => !!p && p.owner === owner && p.status === "live" && p.price > 0 && !have.has(p.id));
+      if (picked.length < 2) throw new Refused("Pick at least 2 of their paid plugins you don't have yet.");
+      const { price, full } = bundlePrice(picked.map((p) => p.price));
+      const wallet = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
+      if (wallet.credits < price) throw new Refused(`You need ${price - wallet.credits} more credits for this bundle.`, 402);
+      const names = picked.map((p) => p.def.name).join(", ");
+      await kv.set(K.wallet(u), { credits: wallet.credits - price, log: [{ at: now(), credits: -price, what: `Bundle: ${names}`.slice(0, 120) }, ...wallet.log].slice(0, 200) });
+      const earn = await get<Earn>(K.earn(owner), { cents: 0, total: 0, sales: [], payouts: [] });
+      const cents = creatorCut(price);
+      await kv.set(K.earn(owner), { ...earn, cents: earn.cents + cents, total: earn.total + cents, sales: [{ at: now(), plugin: picked[0].id, name: `Bundle: ${names}`.slice(0, 120), credits: price, cents }, ...earn.sales].slice(0, 500) });
+      await kv.set(K.owned(u), [...picked.map((p, i) => ({ id: p.id, at: now(), credits: i === 0 ? price : 0 })), ...owned].slice(0, 2000));
+      for (const p of picked) await savePlugin({ ...p, buyers: p.buyers + 1 });
+      return { owned: picked.map((p) => p.id), credits: wallet.credits - price, price, saved: full - price };
     });
   }));
 

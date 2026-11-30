@@ -10,7 +10,8 @@ test("general Arise To Do accounts: no Arise learning apps, teacher apps grouped
   const life = pluginsFor("life", { teacher: false, arise: false });
   assert.ok(!life.some((p) => p.category === "Arise apps"));
   const parent = pluginsFor("life", { teacher: false, arise: true });
-  assert.ok(parent.some((p) => p.category === "Arise apps"));
+  // Arise Math, History and Social were retired from the gallery for everyone.
+  assert.ok(!parent.some((p) => p.category === "Arise apps"));
   const work = pluginsFor("work", { teacher: false, arise: false });
   assert.ok(!work.some((p) => ["Students & IEPs", "Classroom", "Teaching tools", "Arise apps"].includes(p.category)));
   assert.ok(work.some((p) => p.category === "For teachers" && p.name === "Caseload"));
@@ -23,7 +24,9 @@ test("general Arise To Do accounts: no Arise learning apps, teacher apps grouped
   // Para Team isn't pre-installed: it's in the Plugin Gallery.
   assert.ok(work.some((p) => p.id === "work-para-team") && life.some((p) => p.id === "life-para-team"));
   const hub = read("client/src/pages/TeacherHub.tsx");
-  assert.match(hub, /\(user\.role === "teacher" \|\| !!user\.isAdmin\) && LEARNING_APPS\.filter/);
+  // The Arise Learning apps only show for teachers (and the site owner), in the menu and the phone's app grid.
+  assert.match(hub, /\(user\.role === "teacher" \|\| !!user\.isAdmin\) \? LEARNING_APPS\.map/);
+  assert.match(hub, /\(user\.role === "teacher" \|\| user\.isAdmin\) && learning\}/);
   assert.match(hub, /isTabOn\("caseload", visible, seeAll\)\s*\? tile\("Students"/);
 });
 
