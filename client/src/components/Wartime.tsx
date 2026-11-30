@@ -101,6 +101,43 @@ function useWarProfile(token: string | null | undefined, userId: number | undefi
   return [profile, update] as const;
 }
 
+/* Life on this day (server/wartimeDay.ts): the day as it was lived around the world, written from Wikipedia's month
+   page for that day. Kept on this device once loaded, so a day opens instantly the next time. */
+export type WarDayLife = { date: string; headline: string; war: string[]; america: string[]; britain: string[]; world: string[]; culture: string[]; scene: string; source: string };
+const LIFE_KEY = "arise-wartime-life:v1";
+const lifeCache: Record<string, WarDayLife> = (() => { try { return JSON.parse(localStorage.getItem(LIFE_KEY) || "{}"); } catch { return {}; } })();
+function useDayLife(date: string | undefined, level: Level, token: string | null | undefined) {
+  const key = `${level}:${date}`;
+  const [state, setState] = useState<{ key: string; life: WarDayLife | null; status: "idle" | "loading" | "done" | "none" | "error" }>({ key: "", life: null, status: "idle" });
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!date) return;
+    if (lifeCache[key]) { setState({ key, life: lifeCache[key], status: "done" }); return; }
+    if (!token) { setState({ key, life: null, status: "none" }); return; }
+    let live = true;
+    setState({ key, life: null, status: "loading" });
+    fetch(`${API_BASE}/api/wartime/day?date=${date}&level=${level}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => {
+        if (!live) return;
+        const life: WarDayLife | null = b?.life ?? null;
+        if (life) {
+          lifeCache[key] = life;
+          const keys = Object.keys(lifeCache);
+          if (keys.length > 120) for (const k of keys.slice(0, keys.length - 120)) delete lifeCache[k];
+          try { localStorage.setItem(LIFE_KEY, JSON.stringify(lifeCache)); } catch { /* this visit only */ }
+        }
+        setState({ key, life, status: life ? "done" : "none" });
+      })
+      .catch(() => { if (live) setState({ key, life: null, status: "error" }); });
+    return () => { live = false; };
+  }, [key, token, tries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = state.key === key ? state : { key, life: lifeCache[key] ?? null, status: lifeCache[key] ? "done" as const : "loading" as const };
+  return { ...now, retry: () => setTries((n) => n + 1) };
+}
+type DayLife = ReturnType<typeof useDayLife>;
+export const LIFE_PARTS: [keyof WarDayLife, string][] = [["war", "The war today"], ["america", "At home in America"], ["britain", "In Britain"], ["world", "Around the world"], ["culture", "At the pictures, on the radio"]];
+
 export default function Wartime({ say, token, userId, today, daily, setDaily }: Props) {
   const [p, update] = useWarProfile(token, userId, today);
   const [tab, setTab] = useState<Tab>("today");
@@ -117,6 +154,7 @@ export default function Wartime({ say, token, userId, today, daily, setDaily }: 
   const story = real ? storyOf(realDate, level) : stories.find((s) => s.year === (year ?? bestYear(stories))) ?? stories[0] ?? null;
   const relivedToday = p.relived.includes(today);
   const fronts = useMemo(() => frontsOn(real ? realDate : view, level), [real, realDate, view, level]);
+  const life = useDayLife(story?.date, level, token);
   const pics = usePictures([...stories.flatMap((x) => [...x.events, x.near?.ev]), ...(story ? [...story.events, story.near?.ev] : []), ...(tab === "fronts" ? fronts.flatMap((g) => g.events) : []), ...(tab === "timeline" ? milestones(level) : [])]);
 
   const setSettingsP = (patch: Partial<WarProfile>) => update((x) => ({ ...x, ...patch, setAt: Date.now() }));
@@ -154,14 +192,14 @@ export default function Wartime({ say, token, userId, today, daily, setDaily }: 
       </div>
 
       <div className="mt-4">
-        {tab === "today" && (story ? <TodayTab real={real} stories={stories} story={story} pick={setYear} relived={relivedToday} saved={p.saved} pics={pics} onRead={() => setReading(story)} onSave={toggleSave} p={p} today={today} /> : <Empty>No war day here.</Empty>)}
+        {tab === "today" && (story ? <TodayTab real={real} stories={stories} story={story} pick={setYear} relived={relivedToday} saved={p.saved} pics={pics} onRead={() => setReading(story)} onSave={toggleSave} p={p} today={today} life={life} /> : <Empty>No war day here.</Empty>)}
         {tab === "fronts" && <Fronts date={real ? realDate : view} real={real} level={level} groups={fronts} pics={pics} saved={p.saved} onSave={toggleSave} />}
         {tab === "timeline" && <Timeline at={story?.date ?? realDate} level={level} pics={pics} />}
         {tab === "calendar" && <Calendar relived={p.relived} today={today} level={level} />}
         {tab === "journal" && <Journal p={p} onDelete={(id) => update((x) => ({ ...x, gone: [...x.gone, id], journal: x.journal.filter((j) => j.id !== id) }))} />}
       </div>
 
-      {reading && <Reader story={reading} level={level} pics={pics} onClose={() => setReading(null)}
+      {reading && <Reader story={reading} level={level} pics={pics} life={life.life?.date === reading.date ? life.life : null} onClose={() => setReading(null)}
         onSaveNote={(text, prompt) => { update((x) => ({ ...x, journal: [...x.journal, { id: uid(), war: reading.date, prompt, text, at: Date.now() }] })); say("Saved to your war journal."); }}
         onDone={() => { finished(reading); setReading(null); }} />}
       {settings && <SettingsSheet p={p} today={today} onClose={() => setSettings(false)} onMode={(mode, start) => setSettingsP({ mode, ...(start ? { start } : {}) })} onLevel={(lv) => setSettingsP({ level: lv })} onTime={setTime} canRemind={!!setDaily} />}
@@ -187,7 +225,7 @@ function Pill({ on, onClick, children, role, wide, tight }: { on: boolean; onCli
 const RedButton = ({ onClick, children, testId, className = "" }: { onClick: () => void; children: ReactNode; testId?: string; className?: string }) =>
   <button type="button" onClick={onClick} data-testid={testId} className={`min-h-12 w-full rounded-2xl text-[15.5px] font-bold ${className}`} style={{ ...W, background: RED }}>{children}</button>;
 
-function TodayTab({ real, stories, story, pick, relived, saved, pics, onRead, onSave, p, today }: { real: boolean; stories: YearStory[]; story: YearStory; pick: (y: number) => void; relived: boolean; saved: string[]; pics: Record<string, string>; onRead: () => void; onSave: (e: WarEvent) => void; p: WarProfile; today: string }) {
+function TodayTab({ real, stories, story, pick, relived, saved, pics, onRead, onSave, p, today, life }: { real: boolean; stories: YearStory[]; story: YearStory; pick: (y: number) => void; relived: boolean; saved: string[]; pics: Record<string, string>; onRead: () => void; onSave: (e: WarEvent) => void; p: WarProfile; today: string; life: DayLife }) {
   const ev = story.events[0];
   const lead = ev ?? story.near?.ev;
   const s = streak(p.relived, today);
@@ -208,6 +246,7 @@ function TodayTab({ real, stories, story, pick, relived, saved, pics, onRead, on
         {until(story) && <p className="mt-3 text-[13.5px] font-bold" style={{ color: RED }}>{until(story)}</p>}
       </div>
     </div>
+    <LifeOnThisDay story={story} life={life} />
     <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
       <p className="text-[12px] font-bold uppercase tracking-[.08em] text-slate-500">Where things stood · {story.phase.title}</p>
       <p className="mt-1.5 text-[14.5px] leading-relaxed text-slate-700">{story.phase.text}</p>
@@ -217,12 +256,46 @@ function TodayTab({ real, stories, story, pick, relived, saved, pics, onRead, on
   </div>;
 }
 
+/** The day as people lived it: a short scene that puts you there, then the war, home in America and Britain, the
+    rest of the world, and what was showing and playing, all from that day's Wikipedia entries. */
+function LifeOnThisDay({ story, life }: { story: YearStory; life: DayLife }) {
+  if (life.status === "none" || life.status === "idle") return null;
+  const head = <p className="text-[12px] font-bold uppercase tracking-[.08em] text-slate-500">Life on this day · {monthDay(story.date)}, {story.year}</p>;
+  if (life.status === "loading") return <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4" data-testid="wartime-life-loading" aria-busy="true">
+    {head}
+    <p className="mt-1.5 text-[14.5px] text-slate-500">Reading the papers for {longDate(story.date)}…</p>
+    <div className="mt-3 space-y-2" aria-hidden>{[92, 80, 86, 60].map((w) => <div key={w} className="h-3 animate-pulse rounded bg-slate-200" style={{ width: `${w}%` }} />)}</div>
+  </div>;
+  if (life.status === "error" || !life.life) return <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+    {head}
+    <p className="mt-1.5 text-[14.5px] text-slate-600">This day's life didn't load.</p>
+    <button type="button" onClick={life.retry} className="mt-2 inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-3.5 text-[13.5px] font-bold text-slate-700">Try again</button>
+  </div>;
+  const l = life.life;
+  return <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="wartime-life">
+    <div className="p-4">
+      {head}
+      <p className="mt-1.5 text-[20px] font-extrabold leading-snug text-slate-900">{l.headline}</p>
+      {l.scene && <p className="mt-3 border-l-[3px] pl-3 text-[15.5px] italic leading-relaxed text-slate-700" style={{ borderColor: RED }}>{l.scene}</p>}
+    </div>
+    {LIFE_PARTS.map(([k, label]) => {
+      const items = l[k] as string[];
+      return items.length ? <div key={k} className="border-t border-slate-200 px-4 py-3.5">
+        <p className="text-[12.5px] font-bold uppercase tracking-[.08em]" style={{ color: RED }}>{label}</p>
+        <ul className="mt-1.5 space-y-1.5">{items.map((x) => <li key={x} className="flex gap-2 text-[14.5px] leading-relaxed text-slate-700"><span className="mt-[9px] h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" aria-hidden />{x}</li>)}</ul>
+      </div> : null;
+    })}
+    <p className="border-t border-slate-200 px-4 py-2.5 text-[12px] text-slate-500">From Wikipedia's <a href={l.source} target="_blank" rel="noreferrer" className="underline">{monthName(+story.date.slice(5, 7))} {story.year}</a> page.</p>
+  </div>;
+}
+
 /** The day as full-screen slides over its pictures. Everything here is on a photo, so it's fixed white on dark. */
-function Reader({ story, level, pics, onClose, onDone, onSaveNote }: { story: YearStory; level: Level; pics: Record<string, string>; onClose: () => void; onDone: () => void; onSaveNote: (text: string, prompt: string) => void }) {
+function Reader({ story, level, pics, life, onClose, onDone, onSaveNote }: { story: YearStory; level: Level; pics: Record<string, string>; life: WarDayLife | null; onClose: () => void; onDone: () => void; onSaveNote: (text: string, prompt: string) => void }) {
   const prompt = promptFor(story);
   const tomorrow = storyOf(new Date(Date.UTC(+story.date.slice(0, 4), +story.date.slice(5, 7) - 1, +story.date.slice(8, 10) + 1)).toISOString().slice(0, 10), level);
-  type Slide = { kind: "intro" } | { kind: "event"; ev: WarEvent; near?: number } | { kind: "ask" } | { kind: "next" };
-  const slides: Slide[] = [{ kind: "intro" }, ...(story.events.length ? story.events.map((ev) => ({ kind: "event" as const, ev })) : story.near ? [{ kind: "event" as const, ev: story.near.ev, near: story.near.days }] : []), { kind: "ask" }, { kind: "next" }];
+  type Slide = { kind: "intro" } | { kind: "scene" } | { kind: "life"; label: string; items: string[] } | { kind: "event"; ev: WarEvent; near?: number } | { kind: "ask" } | { kind: "next" };
+  const lifeSlides: Slide[] = life ? [...(life.scene ? [{ kind: "scene" as const }] : []), ...LIFE_PARTS.filter(([k]) => k !== "war" && (life[k] as string[]).length).map(([k, label]) => ({ kind: "life" as const, label, items: (life[k] as string[]).slice(0, 4) }))] : [];
+  const slides: Slide[] = [{ kind: "intro" }, ...lifeSlides.slice(0, 1), ...(story.events.length ? story.events.map((ev) => ({ kind: "event" as const, ev })) : story.near ? [{ kind: "event" as const, ev: story.near.ev, near: story.near.days }] : []), ...lifeSlides.slice(1), { kind: "ask" }, { kind: "next" }];
   const [i, setI] = useState(0);
   const [note, setNote] = useState("");
   const s = slides[i];
@@ -246,6 +319,16 @@ function Reader({ story, level, pics, onClose, onDone, onSaveNote }: { story: Ye
         <p className="mt-2 text-[48px] font-black leading-none" style={W}>Day {fmt(story.day)}</p>
         <div className="mt-3"><Banner>{story.phase.title}</Banner></div>
         <p className="mt-4 text-[16.5px] leading-relaxed" style={W}>{story.phase.text}</p>
+      </>}
+      {s.kind === "scene" && life && <>
+        <p className="text-[13px] font-bold uppercase tracking-[.1em]" style={dim}>Picture it · {monthDay(story.date)}, {story.year}</p>
+        <div className="mt-3"><Banner>{life.headline}</Banner></div>
+        <p className="mt-4 text-[17px] italic leading-relaxed" style={W}>{life.scene}</p>
+      </>}
+      {s.kind === "life" && <>
+        <p className="text-[13px] font-bold uppercase tracking-[.1em]" style={dim}>Life on this day</p>
+        <div className="mt-3"><Banner>{s.label}</Banner></div>
+        <ul className="mt-4 space-y-2.5">{s.items.map((x) => <li key={x} className="flex gap-2.5 text-[16px] leading-relaxed" style={W}><span className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full bg-white" aria-hidden />{x}</li>)}</ul>
       </>}
       {s.kind === "event" && <>
         <p className="text-[13px] font-bold uppercase tracking-[.1em]" style={dim}>{FRONTS[s.ev.f]}{s.near !== undefined ? ` · ${monthDay(s.ev.d)}, ${ago(s.near)}` : ""}</p>
