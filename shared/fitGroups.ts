@@ -106,3 +106,59 @@ export function moveGroup(p: FitGroupPrefs, id: FitGroupId, by: -1 | 1): FitGrou
   const swap = on[j];
   return { ...p, order: p.order.map((x) => (x === id ? swap : x === swap ? id : x)) };
 }
+
+// ── One plugin per tracker (Nov 29, 2026) ──────────────────────────────────────────────────────────────────────
+// The owner: Health & Fitness "separated into more plugins: food should be one, workouts another, sleep…". Each
+// plugin below is one or a few parts of a tab; adding it turns those parts on (and Health & Fitness itself, if it
+// wasn't), removing it turns them off. Nothing is stored apart from the tabs' own settings (FitGroupPrefs), so what
+// people had added before shows as added here. All of them together are the Health and Fitness plugin bundle.
+export type FitPlugin = { id: string; name: string; tagline: string; icon: string; color: string; description: string; features: string[]; group: FitGroupId; parts: FitPartId[] };
+const fp = (id: string, name: string, group: FitGroupId, parts: FitPartId[], icon: string, color: string, tagline: string, description: string, features: string[]): FitPlugin =>
+  ({ id: `life-fit-${id}`, name, group, parts, icon, color, tagline, description, features });
+export const FIT_PLUGINS: FitPlugin[] = [
+  fp("water", "Water", "g-daily", ["water"], "Droplets", "#0ea5e9", "Glasses and bottles toward your goal", "Tap in a glass or a bottle, watch the day fill toward your goal, and get a nudge when you fall behind. Works from the Home Screen widget and Apple Watch too.", ["One-tap glasses and bottles", "A daily goal that fits you", "Reminders when you fall behind", "Widget and Apple Watch"]),
+  fp("sleep", "Sleep", "g-daily", ["sleep", "sounds", "pillow"], "Moon", "#6366f1", "Last night, your sleep score and sleep sounds", "Log or track last night's sleep, see your sleep score and week, fall asleep to rain, ocean or a fan, and wake with a smart alarm.", ["Bedtime, wake time and quality", "Sleep score and your week", "Sleep sounds on a timer", "Smart alarm (Premium)"]),
+  fp("meds", "Medicine", "g-daily", ["meds"], "Pill", "#db2777", "Today's doses and refills", "Every medicine and vitamin with its times, checked off as you take them, with a heads-up before you run out.", ["Doses and times", "Check off as you take them", "Refill reminders"]),
+  fp("fasting", "Fasting", "g-daily", ["fast"], "Timer", "#f59e0b", "A fasting timer and streak", "Start a fast, watch the timer through each stage, and keep your streak going. 16:8, 18:6, OMAD or your own.", ["Fasting timer with stages", "Your streak and history", "Popular plans or your own"]),
+  fp("period", "Period Tracker", "g-daily", ["period"], "CalendarHeart", "#e11d48", "Your cycle, symptoms and what's next", "Log your period and symptoms, and see when the next one and your fertile days are likely. Private to you.", ["Period and symptom log", "Next period and fertile days", "Private to you"]),
+  fp("breathe", "Breathing & Meditation", "g-daily", ["mind", "counter"], "Wind", "#14b8a6", "Guided breathing, meditation and a quiet counter", "Box breathing, 4-7-8 and calm-down breaths with a guide to follow, short meditations, and a counter for breaths or rounds.", ["Guided breathing patterns", "Short meditations", "A breath and round counter"]),
+  fp("food", "Food Diary", "g-food", ["food"], "Apple", "#16a34a", "Calories and macros for everything you eat", "Log what you eat with calories, protein, carbs and fat. Scan a barcode, snap a photo of your plate or just type it, and see what's left today.", ["Calories and macros", "Barcode and photo logging", "What's left today", "Your goal, worked out for you"]),
+  fp("meal-prep", "Meal Prep & Grocery List", "g-food", ["prep", "grocery"], "CalendarRange", "#65a30d", "Plan the week's meals and shop for them", "Plan breakfast, lunch and dinner for the week, then turn the plan into a grocery list sorted by aisle.", ["Plan the week's meals", "A grocery list from your plan", "Sorted by aisle"]),
+  fp("recipes", "Healthy Recipes", "g-food", ["recipes"], "ChefHat", "#ca8a04", "Meals that fit what's left today", "Recipes with their calories and macros, picked to fit what you have left today, and logged in one tap when you cook one.", ["Recipes with macros", "Picked for what's left today", "Log a recipe in one tap"]),
+  fp("eat-out", "Eat Out", "g-food", ["eat"], "Utensils", "#b45309", "What to order to stay on plan", "At a restaurant, see what to order from the menu to stay on plan. Part of Health & Fitness Premium.", ["Picks from the menu", "Stays within your day", "Premium"]),
+  fp("workouts", "Workouts", "g-train", ["train", "templates", "maxes"], "Dumbbell", "#ea580c", "Programs, live workouts and personal bests", "Lifting programs with every set, rep and rest timer, your own workout templates, the exercise library, and your best on every lift.", ["Programs and live workouts", "Your own templates", "Exercise library", "Personal bests"]),
+  fp("hiit", "HIIT & Intervals", "g-train", ["hiit"], "Zap", "#f97316", "Interval workouts and a timer", "Ready-made HIIT workouts and an interval timer you can set for any work and rest.", ["HIIT workouts", "Custom interval timer"]),
+  fp("running", "Running & Couch to 5K", "g-train", ["run", "c25k"], "Route", "#dc2626", "GPS runs, walks and nine weeks to a 5K", "Track runs, walks and trails with GPS, and go from the couch to 30 minutes of running in nine weeks.", ["GPS runs, walks and trails", "Couch to 5K plan", "Pace and distance"]),
+  fp("form", "Form Check & Gym Machines", "g-train", ["form", "scan"], "ScanFace", "#7c3aed", "The camera coaches each rep and explains machines", "Point the camera at yourself for coaching on each rep, or at a gym machine to learn how to use it.", ["Form coaching on every rep", "Scan any gym machine"]),
+  fp("gyms", "Gyms & Travel", "g-train", ["gyms", "travel"], "MapPin", "#0891b2", "Gyms near you and training on a trip", "Find gyms near you with prices and how busy they are, and keep training and eating well while you travel.", ["Gyms near me (Premium)", "Travel mode"]),
+  fp("yoga", "Yoga", "g-yoga", ["yoga"], "Flower2", "#8b5cf6", "Guided yoga flows", "Guided yoga flows with a pose for every step, for any level.", ["Guided flows", "A pose for every step", "For any level"]),
+  fp("mobility", "Mobility & Stretching", "g-yoga", ["mobility"], "PersonStanding", "#a855f7", "Stretches for hips, back and desk days", "Short mobility routines for tight hips, sore backs and long days at a desk.", ["Hips, back and shoulders", "Desk-day routines", "Short and easy"]),
+  fp("stats", "Fitness Stats", "g-progress", ["progress"], "BarChart3", "#0284c7", "Volume, records, calories and weight over time", "Your training volume, records, calories and weight over time, on charts you can read at a glance.", ["Training volume and records", "Calories and weight charts"]),
+  fp("recovery", "Recovery", "g-progress", ["recovery"], "HeartPulse", "#0369a1", "Today's readiness and fresh muscles", "How ready you are to train today and which muscles are fresh, from your workouts and sleep.", ["Readiness score", "Fresh and tired muscles"]),
+  fp("steps", "Steps", "g-progress", ["steps"], "Footprints", "#0d9488", "Daily steps and your week", "Today's steps toward your goal and your week, from your phone or Apple Health.", ["Daily steps and goal", "Your week", "From Apple Health"]),
+  fp("friends", "Workout Friends", "g-friends", ["friends"], "Users", "#0d9488", "Your workout circle and buddy", "Work out with friends: a circle that sees each other's workouts, and a buddy to keep you going.", ["Your workout circle", "A workout buddy"]),
+  fp("coach", "Personal Trainer", "g-friends", ["coach"], "UserCheck", "#0f766e", "Plans and check-ins with a real trainer", "Work with a real personal trainer: plans made for you, check-ins, and you choose what they can see.", ["Plans from a real trainer", "Check-ins", "You choose what they see"]),
+];
+export const FIT_PLUGIN_BY_ID = new Map(FIT_PLUGINS.map((p) => [p.id, p]));
+
+/** A tracker plugin is added when Health & Fitness is on, its tab is on, and its main part is on. */
+export function fitPluginOn(p: FitGroupPrefs, cookedOn: boolean, x: Pick<FitPlugin, "group" | "parts">): boolean {
+  return cookedOn && !p.off.includes(x.group) && !p.partsOff.includes(x.parts[0]);
+}
+/** Adds or removes one tracker plugin. The first one added to Health & Fitness (or to a tab that was off) shows
+ *  only itself, not everything else. `cooked` is whether Health & Fitness should be on afterwards. */
+export function setFitPlugin(p: FitGroupPrefs, cookedOn: boolean, x: Pick<FitPlugin, "group" | "parts">, on: boolean): { prefs: FitGroupPrefs; cooked: boolean } {
+  const all = FIT_GROUPS.flatMap((g) => g.parts.map((q) => q.id));
+  const tab = FIT_GROUP_BY_ID.get(x.group)!.parts.map((q) => q.id);
+  if (on) {
+    let partsOff = p.partsOff, off = p.off;
+    if (!cookedOn) { off = FIT_GROUPS.map((g) => g.id).filter((g) => g !== x.group); partsOff = all.filter((id) => !x.parts.includes(id)); }
+    else if (p.off.includes(x.group)) { off = p.off.filter((g) => g !== x.group); partsOff = [...new Set([...p.partsOff, ...tab])].filter((id) => !x.parts.includes(id)); }
+    else partsOff = p.partsOff.filter((id) => !x.parts.includes(id));
+    return { prefs: { ...p, off, partsOff }, cooked: true };
+  }
+  const partsOff = [...new Set([...p.partsOff, ...x.parts])];
+  const off = tab.every((id) => partsOff.includes(id)) ? [...new Set([...p.off, x.group])] : p.off;
+  const next = { ...p, off, partsOff };
+  return { prefs: next, cooked: cookedOn && groupsOn(next).length > 0 };
+}

@@ -225,11 +225,42 @@ test("FamilyHub's gallery offers only what makes sense to share", async () => {
   assert.ok(shared > 150 && shared < life.length - 100, String(shared));
 });
 
-test("Arise Health & Fitness is six plugins, and the bundle has them all", async () => {
-  const { pluginsFor, pluginOpens, familyShareable } = await import("../shared/pluginStore");
+test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, workouts…), and the bundle has them all", async () => {
+  const { pluginsFor, pluginOpens, familyShareable, isAddable } = await import("../shared/pluginStore");
+  const { FIT_GROUPS, FIT_PLUGINS } = await import("../shared/fitGroups");
   const life = pluginsFor("life", { teacher: false, arise: false });
-  const fit = life.filter((p) => p.target.kind === "fitGroup");
-  assert.deepEqual(fit.map((p) => (p.target as any).group), ["g-daily", "g-food", "g-train", "g-yoga", "g-progress", "g-friends"]);
-  for (const p of fit) { assert.deepEqual(pluginOpens(p), { section: "cooked" }); assert.equal(familyShareable(p), false); }
+  const fit = life.filter((p) => p.target.kind === "fitPart");
+  assert.equal(fit.length, FIT_PLUGINS.length);
+  assert.ok(fit.length >= 20);
+  for (const name of ["Water", "Sleep", "Medicine", "Food Diary", "Workouts", "Yoga", "Steps", "Fasting"]) assert.ok(fit.some((p) => p.name === name), name);
+  // Every part of every tab belongs to exactly one plugin.
+  const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
+  assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
+  for (const p of fit) { assert.deepEqual(pluginOpens(p), { section: "cooked" }); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
   assert.equal(life.find((p) => p.id === "life-cooked")?.name, "Arise Health and Fitness plugin bundle");
+});
+
+test("adding and removing one Health & Fitness tracker changes only that tracker", async () => {
+  const { FIT_PLUGIN_BY_ID, defaultGroupPrefs, fitPluginOn, setFitPlugin, groupsOn } = await import("../shared/fitGroups");
+  const water = FIT_PLUGIN_BY_ID.get("life-fit-water")!, sleep = FIT_PLUGIN_BY_ID.get("life-fit-sleep")!, food = FIT_PLUGIN_BY_ID.get("life-fit-food")!, work = FIT_PLUGIN_BY_ID.get("life-fit-workouts")!;
+  // The first one, with Health & Fitness off: only Water shows.
+  let r = setFitPlugin(defaultGroupPrefs(), false, water, true);
+  assert.equal(r.cooked, true);
+  assert.equal(fitPluginOn(r.prefs, true, water), true);
+  for (const x of [sleep, food, work]) assert.equal(fitPluginOn(r.prefs, true, x), false, x.name);
+  // Then Food, in another tab: Food shows, Meal prep (same tab) still doesn't.
+  r = setFitPlugin(r.prefs, true, food, true);
+  assert.equal(fitPluginOn(r.prefs, true, food), true);
+  assert.equal(fitPluginOn(r.prefs, true, FIT_PLUGIN_BY_ID.get("life-fit-meal-prep")!), false);
+  assert.deepEqual(groupsOn(r.prefs).map((g) => g.id), ["g-daily", "g-food"]);
+  // Sleep joins Water's tab.
+  r = setFitPlugin(r.prefs, true, sleep, true);
+  assert.equal(fitPluginOn(r.prefs, true, sleep) && fitPluginOn(r.prefs, true, water), true);
+  // Removing Food empties its tab; removing the last one turns Health & Fitness off.
+  r = setFitPlugin(r.prefs, true, food, false);
+  assert.equal(groupsOn(r.prefs).some((g) => g.id === "g-food"), false);
+  r = setFitPlugin(setFitPlugin(r.prefs, true, water, false).prefs, true, sleep, false);
+  assert.equal(r.cooked, false);
+  // Someone who already had everything on: each tracker shows as added.
+  for (const x of [water, sleep, food, work]) assert.equal(fitPluginOn({ ...defaultGroupPrefs(), partsOff: [] }, true, x), true);
 });
