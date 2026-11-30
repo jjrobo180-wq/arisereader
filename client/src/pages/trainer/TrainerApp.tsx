@@ -59,7 +59,7 @@ export default function TrainerApp({ embed }: { embed?: TrainerEmbed } = {}) {
     void post(token, "/trainer/listing/confirm", { session: m[1] }).then(() => { say("Your listing is live!"); reload(); setTab("business"); }).catch((e) => say(e.message));
   }, [token, reload]);
   const saveLib = async (library: Library) => { if (!data) return; setData({ ...data, library }); try { await put(token, "/trainer/library", { library }); } catch (e: any) { say(e.message); } };
-  const quick = data?.library.quickReplies ?? [];
+  const quick = data?.library?.quickReplies ?? [];
   const unread = (data?.clients ?? []).reduce((t, c) => t + c.unread, 0);
   const requests = (data?.clients ?? []).filter((c) => c.status === "requested").length;
   const tabs: [Tab, string, typeof Users, number][] = [["clients", "Clients", Users, requests], ["inbox", "Inbox", Inbox, unread], ["schedule", "Schedule", CalendarDays, 0], ["library", "Library", BookOpen, 0], ["business", "Business", Briefcase, 0]];

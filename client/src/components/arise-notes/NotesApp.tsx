@@ -259,7 +259,7 @@ function Shell({ mode, hub = "life", onExit, startNote, duo }: { mode: "standalo
   const ownAppearance = useAppearance();
   // Inside To Do, To Do's Day or Night decides.
   const appearance = duo ? { ...ownAppearance, mode: (duo.night ? "dark" : "light") as typeof ownAppearance.mode, dark: duo.night } : ownAppearance;
-  useEffect(() => { if (meRaw?.settings.night && !hasAppearance()) setAppearance("dark"); }, [meRaw?.settings.night]);
+  useEffect(() => { if (meRaw?.settings?.night && !hasAppearance()) setAppearance("dark"); }, [meRaw?.settings?.night]);
   // Inside To Do, Notes wears To Do's look (the classic one, recolored by super-apps/notes-duo.css) whatever look was picked here.
   const me = useMemo(() => (meRaw ? { ...meRaw, settings: { ...meRaw.settings, night: appearance.dark, ...(duo ? { theme: "classic" as Me["settings"]["theme"] } : {}) } } : null), [meRaw, appearance.dark, !!duo]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = me?.settings;

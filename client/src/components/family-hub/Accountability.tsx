@@ -83,10 +83,10 @@ export default function Accountability({ say }: SectionProps) {
   }, [api]);
   useEffect(() => { void load(); const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000); const f = () => { if (document.visibilityState === "visible") void load(); }; document.addEventListener("visibilitychange", f); return () => { clearInterval(t); document.removeEventListener("visibilitychange", f); }; }, [load]);
 
-  const space = data?.spaces.find((s) => s.id === spaceId) ?? data?.spaces[0] ?? null;
+  const space = data?.spaces?.find((s) => s.id === spaceId) ?? data?.spaces?.[0] ?? null;
   // Sharing with someone: the iPhone app signs up for notifications (asking iOS the first time), so "she did it",
   // "he asked you" and approvals arrive. It only did that when reminders were on, so most phones never heard.
-  const sharing = !!data?.spaces.some((s) => s.members.length > 1);
+  const sharing = !!data?.spaces?.some((s) => s.members.length > 1);
   useEffect(() => { if (sharing && isNativeApp()) void startApplePush(true); }, [sharing]);
   useEffect(() => { if (space && space.id !== spaceId) setSpaceId(space.id); if (space) { try { localStorage.setItem(SPACE_KEY, space.id); } catch { /* fine */ } } }, [space?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const today = localNow(Date.now(), TZ).day;
