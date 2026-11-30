@@ -1,0 +1,35 @@
+// Arise To Do is on the App Store (Nov 30, 2026): the same two ways as Arise Reader. A bar at the top of the home
+// page plus an App Store button in its hero, and a "Get the app" card on the website's home in every hub.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const URL_ = "https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417";
+
+test("the one place the link is set", () => {
+  const links = JSON.parse(read("client/public/app-links.json"));
+  assert.equal(links.todo, URL_);
+  assert.match(links.reader, /^https:\/\/apps\.apple\.com\//, "Reader's link is untouched");
+});
+
+test("the home page: a bar on top, a button in the hero, and the FAQ says yes", () => {
+  const home = read("client/public/educator.html");
+  assert.ok(home.includes('<a class="appbar" data-app-link'));
+  assert.ok(home.includes('<a class="appbtn" data-app-link'));
+  assert.ok(home.includes("d.todo"), "shown from app-links.json");
+  for (const p of ["client/public/educator.html", "client/public/iphone-duo/index.html", "client/public/iphone-duo-to-do-app/index.html"]) {
+    const s = read(p);
+    assert.ok(!s.includes("A native iPhone app is on the way"), p);
+    assert.ok(s.includes("free on the App Store for iPhone and iPad"), p);
+  }
+});
+
+test("the card in every hub, never inside the app itself", () => {
+  const card = read("client/src/components/GetTodoApp.tsx");
+  assert.ok(card.includes('useAppUrl("todo")'));
+  const links = read("client/src/lib/appLinks.ts");
+  assert.ok(links.includes("if (isNativeApp()) return;") && links.includes('return isNativeApp() ? "" : url;'));
+  assert.ok(read("client/src/pages/AriseTodo.tsx").includes('{shown === "home" && <GetTodoApp className="mb-4" />}'), "LifeHub and FamilyHub");
+  assert.ok(read("client/src/pages/TeacherHub.tsx").includes('{tab === "overview" && <GetTodoApp className="mb-4" />}'), "WorkHub");
+});

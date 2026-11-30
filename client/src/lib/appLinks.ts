@@ -4,26 +4,32 @@
 import { useEffect, useState } from "react";
 import { isNativeApp } from "@/lib/nativeApp";
 
-let cached: string | null = null;
-let pending: Promise<string> | null = null;
+// "todo" is Arise To Do's (shown by components/GetTodoApp.tsx and on the To Do home page, public/educator.html).
+export type AppKey = "reader" | "todo";
+let cached: Record<AppKey, string> | null = null;
+let pending: Promise<Record<AppKey, string>> | null = null;
+const link = (v: unknown) => (typeof v === "string" && /^https:\/\//.test(v.trim()) ? v.trim() : "");
 
-function load(): Promise<string> {
+function load(): Promise<Record<AppKey, string>> {
   if (cached !== null) return Promise.resolve(cached);
   pending ??= fetch("/app-links.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : {}))
-    .then((j: { reader?: unknown }) => (cached = typeof j.reader === "string" && /^https:\/\//.test(j.reader.trim()) ? j.reader.trim() : ""))
-    .catch(() => (cached = ""));
+    .then((j: Record<string, unknown>) => (cached = { reader: link(j.reader), todo: link(j.todo) }))
+    .catch(() => (cached = { reader: "", todo: "" }));
   return pending;
 }
 
-/** The Reader app's download link, or "" when there is none yet or when this already is the app. */
-export function useReaderAppUrl(): string {
-  const [url, setUrl] = useState(cached ?? "");
+/** An app's download link, or "" when there is none yet or when this already is the app. */
+export function useAppUrl(key: AppKey): string {
+  const [url, setUrl] = useState(cached?.[key] ?? "");
   useEffect(() => {
     if (isNativeApp()) return;
     let live = true;
-    void load().then((u) => { if (live) setUrl(u); });
+    void load().then((u) => { if (live) setUrl(u[key]); });
     return () => { live = false; };
-  }, []);
+  }, [key]);
   return isNativeApp() ? "" : url;
 }
+
+/** The Reader app's download link, or "" when there is none yet or when this already is the app. */
+export const useReaderAppUrl = () => useAppUrl("reader");

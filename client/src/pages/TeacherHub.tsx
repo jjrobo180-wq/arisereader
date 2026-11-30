@@ -244,6 +244,7 @@ import HubBehavior from "@/components/teacher-hub/HubBehavior";
 import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
+import GetTodoApp from "@/components/GetTodoApp";
 import HubClassAttendance from "@/components/teacher-hub/HubClassAttendance";
 import HubClassGradebook from "@/components/teacher-hub/HubClassGradebook";
 import HubStudentWall from "@/components/teacher-hub/HubStudentWall";
@@ -1944,6 +1945,8 @@ function TeacherHubPage() {
 
           {!osCore && <LockedApp locked={tab !== "overview" && appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>
           {/* The Arise Feed theme: Home is the swipe feed of WorkHub's to-dos, notes and the rest. */}
+          {/* The App Store app, on the website only (components/GetTodoApp.tsx; same card in LifeHub and FamilyHub). */}
+          {tab === "overview" && <GetTodoApp className="mb-4" />}
           {tab === "overview" && layout.theme === "feed" && (() => { const life = workToLife(workspace); return <AriseFeed family={life.family} today={TODAY()} makeId={id} say={(m) => toasts.show(m)}
             setFamily={(fn: any) => setWorkspace((p) => { const l = workToLife(p); return lifeToWork(p, { ...l, family: typeof fn === "function" ? fn(l.family) : fn }); })}
             token={token} lifeTasks={life.tasks as any} lists={life.lists} userName={(user.displayName || "").split(" ")[0]}
