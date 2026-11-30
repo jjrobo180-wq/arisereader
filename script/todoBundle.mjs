@@ -25,7 +25,7 @@ export const TODO_LEFT_OUT_FILES = [
   // LiveQuiz, TeacherScenes and the student pages from inside WorkHub.)
   ...["AvatarWorld", "Games", "MeetingPoll", "LessonPlansPublic", "TvLink", "AriseCity", "ClubTheater", "HomeInterior",
     "BoardGameWorld", "MidnightMystery", "UltimateChess", "PaintballArena", "SkyboundSprint", "AuroraRally", "StandaloneGame",
-    "QuizPermission", "TodoAdmin", "AmbientStandby", "AriseReader", "StudentSceneLive", "Library", "Quiz",
+    "QuizPermission", "TodoAdmin", "AriseReader", "StudentSceneLive", "Library", "Quiz",
     "ReadBook", "Tutorial", "LeaderboardPage", "StudentProgress", "Competition", "TimedCompetition", "Polls", "EnglishExplorer",
     "Beginners", "CoursePage", "ReadingAssessment", "GrowthCheck", "ARISECityComingLater", "ReadingLevelUp", "QuizBuilder",
     "About", "FypPage", "FypSharePage",

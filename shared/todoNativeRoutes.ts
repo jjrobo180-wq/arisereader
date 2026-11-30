@@ -9,6 +9,8 @@ const ALLOWED = [
   "/fit", "/trainer", "/trainers", "/t", "/c", "/goal-quiz", "/all-access", "/try",
   "/signin", "/register", "/register-independent", "/reset-password", "/teacher-signup", "/parent-signup",
   "/updates", "/plans", "/join", "/share", "/meet", "/drop", "/billing", "/pricing", "/subscribe", "/profile",
+  // A.R.I.S.E. Standby: a To Duo plugin in its own Plugin Gallery (shared/pluginStore.ts), so its page is in the app.
+  "/ambient",
 ] as const;
 
 /** Can this address open inside the To Do iPhone app? (Path only: "#/lifehub?go=x" → "/lifehub".) */

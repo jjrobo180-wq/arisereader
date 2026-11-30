@@ -179,3 +179,10 @@ test("the long-scene player, link box and picker are wired in", () => {
   assert.match(photo, /load\(from, slot\[to\]\.clip \+ 1\)/, "the next clip is queued while the current one plays");
   assert.match(css, /\.ambient-night-yt\.ambient-video-on/);
 });
+
+test("A.R.I.S.E. Standby opens in the To Duo iPhone app: its page is in the app and allowed", async () => {
+  const { todoNativeAllows } = await import("../shared/todoNativeRoutes");
+  assert.equal(todoNativeAllows("/ambient"), true);
+  const { TODO_LEFT_OUT_FILES } = await import("../script/todoBundle.mjs" as any);
+  assert.ok(!TODO_LEFT_OUT_FILES.includes("client/src/pages/AmbientStandby"));
+});
