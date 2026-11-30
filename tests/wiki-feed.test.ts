@@ -158,3 +158,13 @@ test("the opening line is tidy, pictures are sharp, and the front page is today'
   for (const id of ["wiki-featured", "wiki-most-read", "wiki-on-this-day", "wiki-browse"]) assert.ok(ui.includes(`data-testid="${id}"`), id);
   assert.match(ui, /const bigPic = !!c\.image && \(c\.imageW \?\? 0\) >= 520 && !tall;/, "small pictures sit in a frame instead of being blown up");
 });
+
+test("subject tiles open their feed on tap, and the front page uses the app's font and colors (Nov 29, 2026)", () => {
+  const ui = readFileSync(new URL("../client/src/components/family-hub/WikiFeed.tsx", import.meta.url), "utf8");
+  // The list used to open below every tile, off the bottom of a phone screen: a tap seemed to do nothing.
+  assert.ok(ui.includes("onClick={() => openTopic(t.id)}"));
+  assert.ok(!ui.includes("setBrowse("));
+  // No newspaper serif or fixed cream and black: plain app colors, which night mode and the looks restyle.
+  for (const gone of ["Georgia", "#fbf8f2", "bg-[#1c1917]", "text-[#1c1917]", "#e7e0d2"]) assert.ok(!ui.includes(gone), gone);
+  assert.ok(ui.includes("bg-[#6e5ae0]"));
+});
