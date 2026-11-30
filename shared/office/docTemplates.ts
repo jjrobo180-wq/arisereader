@@ -1,11 +1,12 @@
 // Ready-made documents to start from.
 import { blankDoc, type DocContent } from "./docModel";
+import { MORE_DOC_TEMPLATES } from "./docTemplatesMore";
 
 export type DocTemplate = { id: string; name: string; blurb: string; emoji: string; color: string; make: () => DocContent };
 const d = (html: string, patch: Partial<DocContent> = {}): DocContent => ({ ...blankDoc(html), ...patch });
 const today = () => new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
 
-export const DOC_TEMPLATES: DocTemplate[] = [
+const BASE_DOC_TEMPLATES: DocTemplate[] = [
   { id: "parent-letter", name: "Letter to families", emoji: "✉️", color: "#2563eb", blurb: "A warm letter home with the key details and a sign-off.",
     make: () => d(`<p style="text-align: right">${today()}</p><p>Dear Families,</p><p>I'm excited to share what's coming up in our classroom. Over the next few weeks we will be learning about <strong>[topic]</strong>, and your child will be working on <strong>[skill]</strong>.</p><h3>Important dates</h3><ul><li><strong>[Date]</strong> — [Event]</li><li><strong>[Date]</strong> — [Event]</li></ul><h3>How you can help at home</h3><ul><li>Ask your child to tell you one thing they learned today.</li><li>Read together for 20 minutes each night.</li></ul><p>Please reach out any time with questions. Thank you for your support!</p><p>Warmly,</p><p><strong>[Your name]</strong><br>[Room / school]<br>[Email]</p>`) },
   { id: "permission", name: "Permission slip", emoji: "🚌", color: "#ea580c", blurb: "Field trip details with a tear-off signature section.",
@@ -27,3 +28,6 @@ export const DOC_TEMPLATES: DocTemplate[] = [
   { id: "recipe", name: "Recipe card", emoji: "🍲", color: "#dc2626", blurb: "Ingredients, steps and notes for a family favourite.",
     make: () => d(`<h1>[Recipe name]</h1><p><strong>Serves:</strong> 4 &nbsp; <strong>Prep:</strong> 15 min &nbsp; <strong>Cook:</strong> 30 min</p><h2>Ingredients</h2><ul data-check=""><li data-checked="false">…</li><li data-checked="false">…</li></ul><h2>Steps</h2><ol><li>…</li><li>…</li></ol><h2>Notes</h2><p>…</p>`) },
 ];
+
+/** Every template: the first set, then the ones added Nov 29, 2026. */
+export const DOC_TEMPLATES: DocTemplate[] = [...BASE_DOC_TEMPLATES, ...MORE_DOC_TEMPLATES];
