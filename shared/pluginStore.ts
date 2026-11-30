@@ -754,7 +754,7 @@ export function pluginTier(p: Plugin): PluginTier {
   return "mini";
 }
 
-export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "Office & files", "Sleep & Standby", "Learning apps"];
+export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Sleep & Standby", "Learning apps"];
 export const MINI_SHELVES: Record<PluginHub, readonly string[]> = {
   work: ["Teaching", "School & study", "Work & planning", "Everyday tools", "Checklists", "Health & wellness", "Family", "Kitchen", "Money & home", "Fun & inspiration", "Connections", "For teachers"],
   life: ["Family", "Everyday tools", "Connections", "Health & wellness", "Kitchen", "Money & home", "School & study", "Work & planning", "Checklists", "Fun & inspiration", "Teaching"],
@@ -783,7 +783,7 @@ export function pluginShelf(p: Plugin): string {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (p.category === "Super apps" || /-(arise-notes|para-team)$/.test(p.id)) return "Super apps";
-    return "Office & files";
+    return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";
   const k = p.target.kind;
@@ -866,7 +866,7 @@ export function notesAppPlugin(hub: PluginHub, id: string): Plugin | undefined {
 export function sheetsAppPlugin(hub: PluginHub, id: string): Plugin | undefined {
   return allPlugins().find((p) => p.hub === hub && p.id === id && p.target.kind === "sheetsApp");
 }
-/** An installed A.R.I.S.E. Office or AI tool, stored in the same synchronized plugin-id list. */
+/** An installed Arise WorkHub Essentials or AI tool, stored in the same synchronized plugin-id list. */
 export function officeAppPlugin(hub: PluginHub, id: string): Plugin | undefined {
   return allPlugins().find((p) => p.hub === hub && p.id === id && p.target.kind === "officeApp");
 }

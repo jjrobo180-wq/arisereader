@@ -69,7 +69,7 @@ export const canUseApps = (role: "lead" | "para", perms: ParaPerms) => role === 
 // ─── the catalog ──────────────────────────────────────────────────────────────────────────────
 
 /** One app a team can add: a LifeHub app, a Plugin Kit app (from either hub), or an Office app
- *  (a link into the person's own Arise Office, since those files belong to one account). */
+ *  (a link into the person's own Arise WorkHub Essentials, since those files belong to one account). */
 export type ParaApp = {
   key: string;
   kind: "section" | "kit" | "office";

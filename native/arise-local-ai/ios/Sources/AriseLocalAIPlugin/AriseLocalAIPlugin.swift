@@ -14,6 +14,11 @@ import Foundation
 import Capacitor
 import Speech
 import AVFoundation
+import Photos
+import UIKit
+//   saveFile({ name, data (base64), photo }) -> { saved: "photos" | "shared" | "cancelled" }
+//     A file made in the app (a design, a PDF, a spreadsheet): pictures go straight to Photos; other files open the
+//     share sheet, where "Save to Files" keeps them. (A web page's download link does nothing in the iPhone app.)
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -28,8 +33,38 @@ public class AriseLocalAIPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesize
         CAPPluginMethod(name: "listen", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopListening", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "stopSpeaking", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "stopSpeaking", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveFile", returnType: CAPPluginReturnPromise)
     ]
+
+    // MARK: Saving files
+
+    @objc func saveFile(_ call: CAPPluginCall) {
+        let name = (call.getString("name") ?? "file").replacingOccurrences(of: "/", with: "-")
+        guard let b64 = call.getString("data"), let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters), !data.isEmpty else { call.reject("no_data"); return }
+        if call.getBool("photo") ?? false, let image = UIImage(data: data) {
+            PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
+                guard status == .authorized || status == .limited else { DispatchQueue.main.async { self.shareFile(name: name, data: data, call: call) }; return }
+                PHPhotoLibrary.shared().performChanges({ PHAssetChangeRequest.creationRequestForAsset(from: image) }) { ok, _ in
+                    if ok { call.resolve(["saved": "photos"]) } else { DispatchQueue.main.async { self.shareFile(name: name, data: data, call: call) } }
+                }
+            }
+            return
+        }
+        DispatchQueue.main.async { self.shareFile(name: name, data: data, call: call) }
+    }
+
+    private func shareFile(name: String, data: Data, call: CAPPluginCall) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do { try data.write(to: url, options: .atomic) } catch { call.reject("write_failed"); return }
+        guard let top = bridge?.viewController else { call.reject("no_screen"); return }
+        let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        if let pop = sheet.popoverPresentationController { pop.sourceView = top.view; pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 40, width: 1, height: 1); pop.permittedArrowDirections = [] }
+        sheet.completionWithItemsHandler = { _, done, _, _ in call.resolve(["saved": done ? "shared" : "cancelled"]) }
+        var shown = top
+        while let next = shown.presentedViewController { shown = next }
+        shown.present(sheet, animated: true)
+    }
 
     // MARK: Talking
 

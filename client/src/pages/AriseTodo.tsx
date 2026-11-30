@@ -173,6 +173,7 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 // Premium apps (Potty Training, Water, Sleep…) open inside LifeHub, with the menu beside them, not on a page of their own.
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
+import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -1240,7 +1241,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, active: notesAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setNotesAppOpen(p.id); } })),
     ...pinnableSheets.map((p) => ({ id: `sheets-app-${p.id}`, label: p.name, icon: <Table />, active: sheetsAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setSheetsAppOpen(p.id); } })),
     ...installedOffice.map((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; return { id: `office-app-${p.id}`, label: p.name, icon: <OfficeAppIcon icon={p.icon} />, active: !!pro && kitOpen === `pro:${pro}`, color: p.color, onClick: () => { closeApps(); if (pro) setKitOpen(`pro:${pro}`); else if (p.target.kind === "officeApp") window.location.hash = p.target.href; } }; }),
-    { id: "arise-office", label: "Office", icon: <Table />, active: false, color: "#4f46e5", onClick: () => { window.location.hash = "#/office"; } },
+    { id: "arise-office", label: "WorkHub Essentials", icon: <Table />, active: false, color: "#4f46e5", onClick: () => { window.location.hash = "#/office"; } },
     { id: "arise-ai-apps", label: "AI Apps", icon: <Sparkles />, active: false, color: "#7c3aed", onClick: () => { window.location.hash = "#/ai-apps"; } },
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
@@ -1764,9 +1765,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         when that menu is along the bottom or the right, so it never covers the menu's own buttons. */}
     <div ref={addRef} data-duo-chrome="" className={`${osOn && hubLook.look ? "los-addwrap " : ""}fixed z-50 lg:bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:right-4 ${tabBar ? "max-lg:bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] max-lg:left-1/2 max-lg:right-auto" : layout.menuSide === "bottom" && phone.open ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"} ${tabBar ? "lg:left-auto" : layout.menuSide === "right" && phone.open ? "right-[88px]" : "right-4"}`}>
       {addMenu && (
-        <div role="menu" aria-label="Add to your To Do" data-testid="life-add-menu"
-          className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-lg:bottom-0 max-lg:right-auto max-lg:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
-          {[
+        (() => {
+          // The + menu, which the person can edit (components/hub-pieces/QuickAddMenu.tsx): the hub's own items, and
+          // any app in the menu as an "Open" shortcut.
+          const own = [
             // On a phone the AI assistant opens from here, so only one round button sits over the page.
             ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "ai", label: "Arise Intelligence", detail: "Knows your day, updates your app", icon: <Sparkles size={16} />, go: () => openAi() }] : []),
             { key: "task", label: "Task", detail: "", icon: <CheckSquare size={16} />, go: openAdd },
@@ -1776,18 +1778,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             { key: "notes", label: "Note", detail: "", icon: <StickyNote size={16} />, go: () => goSection("notes"), section: "notes" },
             ...(family.widgets.stickies ? [{ key: "sticky", label: "Sticky note", detail: "On your Home page", icon: <StickyNote size={16} />, go: () => { if (shown !== "home") setSection("home"); window.setTimeout(() => window.dispatchEvent(new Event(ADD_STICKY_EVENT)), shown === "home" ? 0 : 350); } }] : []),
             { key: "money", label: "Bill or expense", detail: "", icon: <Wallet size={16} />, go: () => goSection("money"), section: "money" },
-          ].filter((item) => !item.section || sections.includes(item.section as FamilySection)).map((item) => (
-            <button key={item.key} type="button" role="menuitem" data-testid={`life-add-${item.key}`}
-              onClick={() => { setAddMenu(false); closeApps(); item.go(); }}
-              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
-              <span className="text-slate-500">{item.icon}</span>
-              <span className="min-w-0">
-                <span className="block truncate">{item.label}</span>
-                {item.detail && <span className="block truncate text-xs text-slate-500">{item.detail}</span>}
-              </span>
-            </button>
-          ))}
-        </div>
+          ].filter((item) => !item.section || sections.includes(item.section as FamilySection));
+          const all: QuickItem[] = [...own.map(({ section: _s, ...i }: any) => i), ...phoneItems.filter((i) => i.id !== "home" && !own.some((o: any) => o.key === i.id)).map((i) => ({ key: `app:${i.id}`, label: i.label, detail: "Open it", icon: i.icon, go: i.onClick }))];
+          return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}
+            onPick={(item) => { setAddMenu(false); closeApps(); item.go(); }} label="Add to your To Do" testId="life-add-menu" prefix="life"
+            className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-64 ${tabBar ? "max-lg:bottom-0 max-lg:right-auto max-lg:-translate-x-1/2" : ""} rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`} />;
+        })()
       )}
       <button type="button" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}
         aria-label="Add to your To Do" data-testid="life-add-button"

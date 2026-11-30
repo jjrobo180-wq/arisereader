@@ -1,4 +1,4 @@
-// Arise Office and the premium apps: each person's own saved files, kept on the server.
+// Arise WorkHub Essentials and the premium apps: each person's own saved files, kept on the server.
 //
 // Sheets, Docs and Slides files can be big (a workbook with thousands of cells, a document with
 // many pages), far too big to ride along inside the one JSON a hub is saved as (capped at a few

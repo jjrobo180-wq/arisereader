@@ -1,4 +1,4 @@
-// A.R.I.S.E. Office: Sheets, Docs and Slides — full spreadsheet, word-processor and presentation
+// Arise WorkHub Essentials: Sheets, Docs and Slides — full spreadsheet, word-processor and presentation
 // apps whose files are saved to the person's account (server/userDocs.ts) and open on every device.
 // The hubs open it at #/office?kind=sheet|doc|slides (App Store entries in shared/pluginStore.ts).
 import { hubNightClass } from "@/lib/hubNight";
@@ -34,10 +34,10 @@ export default function AriseOffice() {
           <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
         </a>
         <div className="mr-auto min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-slate-500">A.R.I.S.E.</p>
-          <h1 className="text-xl font-extrabold leading-tight tracking-tight">Office</h1>
+          <p className="text-[11px] font-bold uppercase tracking-[.16em] text-slate-500">Arise</p>
+          <h1 className="text-xl font-extrabold leading-tight tracking-tight">WorkHub Essentials</h1>
         </div>
-        <nav className="grid w-full grid-cols-4 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex sm:w-auto sm:rounded-full" aria-label="Office apps">
+        <nav className="grid w-full grid-cols-4 gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200 sm:flex sm:w-auto sm:rounded-full" aria-label="WorkHub Essentials apps">
           {(Object.keys(OFFICE_KINDS) as DocKind[]).map((k) => <button key={k} type="button" onClick={() => setKind(k)} aria-current={kind === k ? "page" : undefined} data-testid={`office-kind-${k}`}
             className={`inline-flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-3 text-[11px] font-bold sm:min-h-9 sm:flex-row sm:gap-1.5 sm:rounded-full sm:text-sm ${kind === k ? "text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}`} style={kind === k ? { background: OFFICE_KINDS[k].color } : undefined}>
             {OFFICE_KINDS[k].icon}<span>{OFFICE_KINDS[k].title}</span>

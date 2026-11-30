@@ -1,4 +1,4 @@
-// Arise Office: the home screen for Sheets, Docs and Slides — start a new file (blank or from a
+// Arise WorkHub Essentials: the home screen for Sheets, Docs and Slides — start a new file (blank or from a
 // template), import one, and find files again (recent, starred, trash). Files live in the person's
 // account (server/userDocs.ts), so they open on every device. Opening one shows its editor.
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
@@ -54,7 +54,7 @@ export default function OfficeApp({ config, legacy, say }: { config: OfficeKind;
 }
 
 /** An open file takes the whole screen (above the hub's sidebar and tabs), on phones too, in Arise To Do,
- *  Arise Notes and Arise Office alike, inside the iPhone's safe areas. The page behind stops scrolling. */
+ *  Arise Notes and Arise WorkHub Essentials alike, inside the iPhone's safe areas. The page behind stops scrolling. */
 function FullScreen({ children }: { children: ReactNode }) {
   useEffect(() => {
     const b = document.body, prev = b.style.overflow; b.style.overflow = "hidden";

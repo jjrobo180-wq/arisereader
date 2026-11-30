@@ -1989,7 +1989,7 @@ export async function registerRoutes(
   // Adding to the Hub from AI, photos, files, pasted text and connected calendars.
   registerTeacherHubImportRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // The Lesson Planner's AI helper: ideas, full plans, standards, worksheets, slides, units and reteaches.
-  // Arise Office (Sheets, Docs, Slides) and the premium apps: each person's own files and app data.
+  // Arise WorkHub Essentials (Sheets, Docs, Slides) and the premium apps: each person's own files and app data.
   const userDocStore = supabaseDocStore(getAdminSupabase);
   // Linked profiles: share premium apps (Potty Training…) and LifeHub pages with another account (server/profileLinks.ts).
   const profileLinks = registerProfileLinkRoutes(app, authMiddleware, {

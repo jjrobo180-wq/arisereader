@@ -6,6 +6,8 @@ import { EmailWords, ForwardingCard, OPEN_EMAIL_EVENT, openHubEmail, useHubInbox
 import { PICTURE_ART } from "@/lib/pictureArt";
 import { useParaTeamAutoAdd } from "@/lib/paraTeam";
 import { markEmailRead } from "@shared/hubInbox";
+import { createPortal } from "react-dom";
+import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
@@ -496,6 +498,8 @@ function TeacherHubPage() {
     goToReader();
   }, [tab, setTab]);
   const [customize, setCustomize] = useState(false);
+  /** The phone side menu's Edit sheet (move apps up and down, remove them). */
+  const [railEdit, setRailEdit] = useState(false);
   // Which Customize tab to open on: the header's Duo button opens straight to "Split screen".
   const [customizeTab, setCustomizeTab] = useState<string | undefined>(undefined);
   const [lockSettings, setLockSettings] = useState(false);
@@ -513,7 +517,7 @@ function TeacherHubPage() {
   useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
   const holdFor = (id: string) => ({
     onContextMenu: (e: { preventDefault: () => void }) => { e.preventDefault(); setItemMenu(id); },
-    onTouchStart: () => { held.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { held.current = true; setItemMenu(id); }, 500); },
+    onTouchStart: () => { held.current = false; if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = window.setTimeout(() => { held.current = true; if (window.matchMedia?.("(max-width: 767px)").matches) setRailEdit(true); else setItemMenu(id); }, 500); },
     onTouchEnd: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = null; },
     onTouchMove: () => { if (holdTimer.current) window.clearTimeout(holdTimer.current); holdTimer.current = null; },
   });
@@ -1670,6 +1674,26 @@ function TeacherHubPage() {
               const byId = new Map(menu.map((m) => [m.id as string, m]));
               const extraByKey = new Map(extras.map((x) => [`x:${x.key}`, x]));
               const home = byId.get("home");
+              // The phone's Edit sheet (and press-and-hold): move apps up and down and remove them, like the app drawer.
+              const railLabel = (k: string) => extraByKey.get(k)?.label ?? (byId.get(k) ? groupLabel(k as any, visible) : k);
+              const railRemove = (k: string): (() => void) | null => { const x = extraByKey.get(k); if (x) return x.remove ?? null; const g = byId.get(k); return g ? () => dropGroup(g, isStoreGroup(g)) : null; };
+              const railEditor = railEdit && createPortal(<div className="fixed inset-0 z-[490] flex items-end justify-center bg-slate-950/40 md:hidden" onClick={() => setRailEdit(false)}>
+                <div role="dialog" aria-modal="true" aria-label="Edit the menu" data-testid="hub-rail-editor" onClick={(e) => e.stopPropagation()}
+                  className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
+                  <div className="flex items-center gap-2 px-5 pb-2 pt-4"><h2 className="flex-1 text-lg font-extrabold text-slate-900">Edit the menu</h2>
+                    <button type="button" onClick={() => setRailEdit(false)} className="min-h-11 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Done</button></div>
+                  <p className="px-5 pb-2 text-sm text-slate-500">Move apps up and down, or remove them. Hidden apps come back from Customize menu.</p>
+                  <ul className="flex-1 overflow-y-auto overscroll-contain px-3">
+                    {menuOrder.filter((k) => byId.has(k) || extraByKey.has(k)).map((k) => { const rm = railRemove(k); return <li key={k} className="flex min-h-14 items-center gap-2 rounded-2xl px-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{railLabel(k)}</span>
+                      <button type="button" onClick={() => moveMenuBy(k, -1)} disabled={!canMove(k, -1)} aria-label={`Move ${railLabel(k)} up`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronUp className="h-5 w-5" /></button>
+                      <button type="button" onClick={() => moveMenuBy(k, 1)} disabled={!canMove(k, 1)} aria-label={`Move ${railLabel(k)} down`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ChevronDown className="h-5 w-5" /></button>
+                      {rm && <button type="button" onClick={rm} aria-label={`Remove ${railLabel(k)} from the menu`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-rose-600 hover:bg-rose-50"><X className="h-4 w-4" /></button>}
+                    </li>; })}
+                  </ul>
+                  <button type="button" onClick={() => { setRailEdit(false); setCustomize(true); }} className="mx-5 mt-2 min-h-11 rounded-xl bg-slate-100 text-sm font-semibold text-slate-800">Customize menu</button>
+                </div>
+              </div>, document.body);
               // Home, then Arise Learning (teachers and admins; parents have it in LifeHub), then everything else in
               // one list, in the order you set: no line between built-in apps and plugins.
               return <>
@@ -1697,6 +1721,11 @@ function TeacherHubPage() {
                       {open && entry.items.map((x) => byId.get(x.id)).filter((item): item is (typeof menu)[number] => !!item).map((item) => navItem(item, menu.indexOf(item), true))}
                     </Fragment>;
                   })}
+                <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 md:hidden`}>
+                  <button type="button" onClick={() => setRailEdit(true)} aria-label="Edit the menu" data-testid="hub-rail-edit"
+                    className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-500 hover:bg-slate-100"><Pencil className="h-5 w-5" /><span className={MENU_LABEL}>Edit</span></button>
+                </div>
+                {railEditor}
               </>;
             })()}
             <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 md:mt-2 md:w-full md:border-t md:border-slate-100 md:pt-2`}>
@@ -2137,9 +2166,10 @@ function TeacherHubPage() {
       {canUseHub && loaded && !loadError && !needsPlan && (
         <div ref={addRef} data-duo-chrome="" className={`${osOn ? "los-addwrap " : ""}fixed z-50 md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:right-4 ${tabBar ? "max-md:bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] max-md:left-1/2 max-md:right-auto md:left-auto" : side === "bottom" && menuOpen ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"} ${tabBar ? "" : side === "right" && menuOpen ? "right-[88px]" : "right-4"}`}>
           {addMenu && (
-            <div role="menu" aria-label="Add to your Hub" data-testid="quick-add-menu"
-              className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-60 ${tabBar ? "max-md:bottom-0 max-md:right-auto max-md:-translate-x-1/2" : ""} overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`}>
-              {[
+            (() => {
+              // The + menu, which the person can edit (components/hub-pieces/QuickAddMenu.tsx): WorkHub's own items, and
+              // any app in the menu as an "Open" shortcut.
+              const own = [
                 // On a phone the AI assistant opens from here, so only one round button sits over the page.
                 ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Arise Intelligence", detail: "Knows your work, updates WorkHub", icon: <Sparkles className="h-4 w-4" />, go: () => openAi() }] : []),
                 { key: "ai", label: "With AI", detail: "Paste, photo or file", icon: <WandSparkles className="h-4 w-4" />, go: () => startAdding({}) },
@@ -2150,18 +2180,12 @@ function TeacherHubPage() {
                 { key: "meeting", label: "Meeting", detail: "", icon: <CalendarDays className="h-4 w-4" />, go: () => setTab("iep"), tab: "iep" as HubTab },
                 { key: "goal", label: "Goal", detail: "", icon: <Target className="h-4 w-4" />, go: () => setTab("goals"), tab: "goals" as HubTab },
                 { key: "note", label: "Note", detail: "", icon: <StickyNote className="h-4 w-4" />, go: () => setTab("notes"), tab: "notes" as HubTab },
-              ].filter((item) => !item.tab || visible[item.tab] !== false).map((item) => (
-                <button key={item.key} type="button" role="menuitem" data-testid={`quick-add-${item.key}`}
-                  onClick={() => { setAddMenu(false); item.go(); }}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-medium text-slate-700 hover:bg-slate-50">
-                  <span className="text-slate-500">{item.icon}</span>
-                  <span className="min-w-0">
-                    <span className="block truncate">{item.label}</span>
-                    {item.detail && <span className="block truncate text-xs text-slate-500">{item.detail}</span>}
-                  </span>
-                </button>
-              ))}
-            </div>
+              ].filter((item) => !item.tab || visible[item.tab] !== false);
+              const all: QuickItem[] = [...own.map(({ tab: _t, ...i }: any) => i), ...menu.filter((m) => m.id !== "home").map((m) => ({ key: `app:${m.id}`, label: groupLabel(m.id, visible), detail: "Open it", icon: GROUP_ICON[m.id], go: () => goGroup(m.id) }))];
+              return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}
+                onPick={(item) => { setAddMenu(false); item.go(); }} label="Add to your Hub" testId="quick-add-menu" prefix="quick"
+                className={`absolute bottom-[calc(100%+0.6rem)] right-0 w-64 ${tabBar ? "max-md:bottom-0 max-md:right-auto max-md:-translate-x-1/2" : ""} rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl`} />;
+            })()
           )}
           <button type="button" onClick={() => setAddMenu((v) => !v)} aria-haspopup="menu" aria-expanded={addMenu}
             aria-label="Add to your Hub" data-testid="quick-add-event"

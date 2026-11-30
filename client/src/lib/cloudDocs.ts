@@ -1,4 +1,4 @@
-// Saving Arise Office files and premium-app data to the person's account (server/userDocs.ts).
+// Saving Arise WorkHub Essentials files and premium-app data to the person's account (server/userDocs.ts).
 //
 // Every change saves by itself a moment after typing stops. A copy is also kept on this device the
 // whole time, so nothing is lost if the signal drops or the tab closes mid-save: it is sent the next

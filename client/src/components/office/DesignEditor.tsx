@@ -637,12 +637,13 @@ function DownloadDialog({ design, pageIndex, name, onClose, say }: { design: Des
     setBusy(true);
     try {
       const base = safeName(name || "Design");
-      if (type === "pdf") downloadBlob(`${base}.pdf`, await exportPdf(design, which === "all" ? undefined : [pageIndex]), "application/pdf");
+      let said = "";
+      if (type === "pdf") said = await downloadBlob(`${base}.pdf`, await exportPdf(design, which === "all" ? undefined : [pageIndex]), "application/pdf");
       else {
         const pages = which === "all" ? design.pages.map((_, i) => i) : [pageIndex];
-        for (const i of pages) downloadBlob(`${base}${pages.length > 1 ? ` - page ${i + 1}` : ""}.${type}`, await exportImage(design, i, type, hi ? 2 : 1), type === "png" ? "image/png" : "image/jpeg");
+        for (const i of pages) said = await downloadBlob(`${base}${pages.length > 1 ? ` - page ${i + 1}` : ""}.${type}`, await exportImage(design, i, type, hi ? 2 : 1), type === "png" ? "image/png" : "image/jpeg");
       }
-      say("Downloaded."); onClose();
+      if (said) say(said); onClose();
     } catch (e: any) { say(e?.message || "That couldn't be downloaded. Try again."); } finally { setBusy(false); }
   };
   const choice = (on: boolean, onClick: () => void, title: string, sub: string) => <button type="button" onClick={onClick} className={`rounded-xl border-2 p-3 text-left ${on ? "border-violet-500 bg-violet-50" : "border-slate-200"}`}><span className="block text-sm font-black">{title}</span><span className="text-xs text-slate-500">{sub}</span></button>;

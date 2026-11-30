@@ -1,4 +1,4 @@
-// The three Arise Office apps as the Office home screen sees them: what a blank file is, the
+// The three Arise WorkHub Essentials apps as the Office home screen sees them: what a blank file is, the
 // templates, how files are imported and downloaded, and which editor opens them.
 import { lazy } from "react";
 import { cleanWorkbook, blankWorkbook, Calc, type Workbook } from "@shared/office/workbook";

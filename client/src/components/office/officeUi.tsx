@@ -1,4 +1,5 @@
 // Pieces shared by Arise Sheets, Docs and Slides: menus, toolbar buttons, colour pickers, dialogs.
+import { isNativeApp } from "@/lib/nativeApp";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
@@ -167,7 +168,21 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-export function downloadBlob(name: string, data: BlobPart, type: string) {
+/** Saves a file the app made. In the iPhone app a download link does nothing, so there pictures go to Photos and
+ *  other files open the share sheet (Save to Files); in a browser it downloads. Says what happened. */
+export async function downloadBlob(name: string, data: BlobPart, type: string): Promise<string> {
+  const plugin: any = isNativeApp() ? (window as any).Capacitor?.Plugins?.AriseLocalAI : null;
+  if (plugin?.saveFile) {
+    const blob = new Blob([data], { type });
+    const b64 = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+    const r = await plugin.saveFile({ name, data: b64, photo: /^image\/(png|jpe?g)$/.test(type) }).catch(() => null);
+    if (!r) return "That couldn't be saved. Try again.";
+    return r?.saved === "photos" ? "Saved to Photos." : r?.saved === "shared" ? "Saved." : "";
+  }
+  webDownload(name, data, type);
+  return "Downloaded.";
+}
+function webDownload(name: string, data: BlobPart, type: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement("a");
   a.href = url; a.download = name;

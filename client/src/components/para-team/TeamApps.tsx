@@ -2,7 +2,7 @@
 // Polls, every Plugin Kit app from both hubs, and the Office apps) can be added to a team. Added
 // apps show in the team's menu and work just as they do in LifeHub, on one shared copy of the data
 // that everyone on the team sees and changes (shared/paraApps.ts). Office apps open the person's
-// own Arise Office, since those files belong to one account.
+// own Arise WorkHub Essentials, since those files belong to one account.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Lock, Plus, Puzzle, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { ICONS } from "@/components/plugin-store/PluginStore";
@@ -173,7 +173,7 @@ export function TeamAppPage({ appKey }: { appKey: string }) {
       <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-white" style={{ background: app.color }}><Icon className="h-7 w-7" /></span>
       <h1 className="mt-3 text-2xl font-black text-slate-950">{app.name}</h1>
       <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">{app.description}</p>
-      <p className="mx-auto mt-2 max-w-md text-xs text-slate-500">This one opens your own Arise Office in a new tab, and saves to your account. To share a file, add it to Docs & files.</p>
+      <p className="mx-auto mt-2 max-w-md text-xs text-slate-500">This one opens your own Arise WorkHub Essentials in a new tab, and saves to your account. To share a file, add it to Docs & files.</p>
       <button type="button" className={`${PRIMARY} mt-4`} onClick={() => openOffice(app)}><ExternalLink className="h-4 w-4" />Open {app.name}</button>
     </div>;
   } else if (app.kind === "kit") {

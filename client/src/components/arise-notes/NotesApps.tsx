@@ -1,7 +1,7 @@
 // Apps for Arise Notes: the App Gallery (#/apps) and each app (#/app/<id>). Sticky Notes, Checklists,
 // Whiteboard, Flashcards and Focus Timer are built in here and keep their data in the account
 // (useAppData, server/userDocs.ts /api/app-data), so they open on every device and work offline.
-// Sheets, Slides and Docs are A.R.I.S.E. Office (components/office), whose files are in the account too.
+// Sheets, Slides and Docs are Arise WorkHub Essentials (components/office), whose files are in the account too.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { Check, Eraser, Layers, Minus, Pause, Pin, Play, Plus, RotateCcw, Shuffle, SkipForward, Trash2, Undo2, X } from "lucide-react";
 import { useAppData } from "@/lib/cloudDocs";

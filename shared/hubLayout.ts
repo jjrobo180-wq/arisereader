@@ -140,6 +140,8 @@ export type AnyLayout = {
   drawerOrder?: string[];
   /** Apps taken off the app drawer with its ✕ (they can be put back while arranging). */
   drawerHidden?: string[];
+  /** What the + button's quick menu shows, in order (set with its Edit button). Not set: the hub's usual items. */
+  quickAdd?: string[];
   menuClose: MenuClose;
   /** Every part of Home, in the person's order. Besides the hub's built-in parts, this can hold a
    *  pinned app's id (see pinId/unpinId below) for an installed app pinned to Home. */
@@ -210,8 +212,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const theme: HubThemeId = isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
-  const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200);
-  return { menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
+  return { menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
 
