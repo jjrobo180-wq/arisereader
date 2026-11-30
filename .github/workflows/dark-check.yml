@@ -3,6 +3,12 @@ name: Dark mode check (every page, in a browser)
 # dark theme: text under 3:1 against what's behind it, and crashes. Results go to the dark-check branch.
 on:
   workflow_dispatch:
+  push:
+    branches: ['dark-fixes']
+    paths:
+      - 'script/darkCheck.ts'
+      - '.github/workflows/dark-check.yml'
+      - 'client/src/index.css'
 permissions:
   contents: write
 concurrency:
