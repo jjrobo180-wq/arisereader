@@ -15,6 +15,7 @@ import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
 import { ASSISTANT_SYSTEM, claimsWithoutDoing, readAnswer, type Action } from "@shared/lifeAssistant";
 import { isAiApp } from "@shared/appActions";
+import { FACT_CHECK_SYSTEM, aboutTheirData, knownFacts, madeUpFacts, readVerdict } from "./factCheck";
 
 export const ASSISTANT_DAILY_LIMIT = 100;
 const limiter = createAttemptLimiter({ max: 40, windowMs: 10 * 60_000 });
@@ -218,15 +219,27 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         extra += `\n\n${parts.join("\n\n")}`.slice(0, 24000);
         answer = readAnswer(await call(`${extra}\n\nNow answer them${round === 1 ? "; don't ask to look or search again" : ""}.`));
       }
-      // Every dollar amount it says must be one it was given (their data, what it looked at, what they wrote, a web
-      // search). One that isn't was made up or worked out wrong: it's asked again with only their real figures, and the
-      // answer with fewer unknown amounts is kept.
-      const known = numbersIn(`${about}\n${extra}\n${turns.filter((t) => t.role === "user").map((t) => (typeof t.content === "string" ? t.content : "")).join("\n")}\n${attached}`);
-      const unknown = madeUpAmounts(answer.reply, known);
-      if (unknown.length) {
-        console.error(`[assistant] amounts not in their data: ${unknown.join(", ")} — asking again`);
-        const fixed = readAnswer(await call(`${extra}\n\nIMPORTANT: your answer used ${unknown.join(", ")}, which ${unknown.length === 1 ? "isn't" : "aren't"} in their data. Answer again using ONLY the exact figures written above (copy them; don't add, subtract or estimate). If the figure they want isn't there, look at "money" (or the right data) or say you don't have it. Reply with the JSON object only.`).catch(() => ""));
-        if ((fixed.reply || fixed.actions.length) && madeUpAmounts(fixed.reply, known).length < unknown.length) answer = { ...fixed, search: "", look: [] };
+      // The fact check (server/factCheck.ts), up to two rounds: every dollar amount, time and date must be in what it
+      // was given, and for a question about their own things a second AI reads their data and the answer and lists any
+      // claim the data doesn't back. Anything flagged is written again from their data only.
+      const given = `${about}\n${extra}\n${turns.filter((t) => t.role === "user").map((t) => (typeof t.content === "string" ? t.content : "")).join("\n")}\n${attached}`;
+      const known = knownFacts(given, day);
+      const checkAbout = last?.role === "user" && aboutTheirData(lastText);
+      const problems = async (reply: string): Promise<string[]> => {
+        if (!reply) return [];
+        const exact = madeUpFacts(reply, known).map((x) => `"${x}" isn't anywhere in their data`);
+        if (exact.length || !checkAbout) return exact;
+        const verdict = await ask([{ role: "system" as const, content: FACT_CHECK_SYSTEM },
+          { role: "user" as const, content: `Their data (today is ${day}):\n${given.slice(0, 40_000)}\n\nTheir question: ${lastText.slice(0, 2000)}\n\nThe answer to check:\n${reply}` }], true, { careful }).catch(() => "");
+        return readVerdict(verdict);
+      };
+      for (let round = 0; round < 2; round++) {
+        const wrong = await problems(answer.reply);
+        if (!wrong.length) break;
+        console.error(`[assistant] fact check round ${round + 1}: ${wrong.join(" | ").slice(0, 400)}`);
+        const fixed = readAnswer(await call(`${extra}\n\nIMPORTANT: your answer had things their data doesn't back:\n${wrong.map((w) => `- ${w}`).join("\n")}\nAnswer again using ONLY what's written above about them (copy numbers, dates, times and names exactly; don't add, subtract or estimate). If what they want isn't there, look at the right data or say you don't have it. Reply with the JSON object only.`).catch(() => ""));
+        if (!fixed.reply && !fixed.actions.length) break;
+        answer = { ...fixed, search: "", look: [] };
       }
       // It said it did something but sent no change, or said nothing at all: asked once more, plainly.
       if (claimsWithoutDoing(answer.reply, answer.actions) || (!answer.reply && !answer.actions.length)) {

@@ -115,6 +115,8 @@ test("the server route sends the picture, does one web search when asked, and re
     getSetting: async (k) => settings.get(k) ?? "", upsertSetting: async (k, v) => { settings.set(k, v); }, configured: () => true,
     search: async (q) => { seen.push(`search:${q}`); return "Sunny, 60F"; },
     ask: async (messages) => {
+      // The fact check (server/factCheck.ts) reads the answer against their data: here it finds nothing wrong.
+      if (String(messages[0].content).startsWith("You check an assistant's answer")) { seen.push("checked"); return '{"ok": true}'; }
       calls++; seen.push(messages[0].content.includes("Name: Jay") ? "had picture" : "no picture");
       return calls === 1 ? '{"reply":"","search":"weather denver today"}' : JSON.stringify({ reply: "Sunny! Added it.", actions: [{ type: "add_task", title: "Bring sunglasses" }, { type: "evil" }] });
     },
@@ -123,7 +125,7 @@ test("the server route sends the picture, does one web search when asked, and re
   const res: any = { status(s: number) { status = s; return res; }, json(b: any) { out = b; return res; }, set() { return res; } };
   await routes["/api/assistant"]({ user: { id: 7 }, body: { today: "2026-11-28", about: "Name: Jay", messages: [{ role: "user", content: "weather? and remind me sunglasses" }] } }, res);
   assert.equal(status, 200);
-  assert.deepEqual(seen, ["had picture", "search:weather denver today", "had picture"]);
+  assert.deepEqual(seen, ["had picture", "search:weather denver today", "had picture", "checked"]);
   assert.equal(out.reply, "Sunny! Added it.");
   assert.deepEqual(out.actions.map((a: any) => a.type), ["add_task"]);
   assert.equal(out.searched, "weather denver today");
