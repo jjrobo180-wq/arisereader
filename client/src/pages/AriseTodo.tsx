@@ -176,7 +176,7 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
-import { FIT_PLUGIN_BY_ID, allFitPlugins, fitBundleOn, setFitInstalled } from "@shared/fitGroups";
+import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, setFitInstalled, splitCombinedFit } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -883,7 +883,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The Arise Reader tab is the parent portal, so only parents have it.
   // Getting started was replaced by the first-run walkthrough (components/AppWalkthrough.tsx).
   const sections = sectionOrderFor(family).filter(id => id !== "start" && !parentOf(id) && isOn(id, family) && (id !== "reader" || user?.role === "parent"));
-  const installedSections = sections.filter((id) => ADD_ON_SECTIONS.includes(id));
+  // Health & Fitness is its trackers, each its own app (family.fitInstalled): the old all-in-one app stays out of the
+  // menu once someone has them (its section stays on, so links into it still open it).
+  const installedSections = sections.filter((id) => ADD_ON_SECTIONS.includes(id) && (id !== "cooked" || familySpace || combinedFitInMenu(family)));
   // Sharing ("linked") opens from Settings (the You sheet and Family & settings), not from the app list.
   const builtInSections = sections.filter((id) => !ADD_ON_SECTIONS.includes(id) && id !== "linked");
   const trial = useLifeHubTrial();
@@ -935,6 +937,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : null;
   const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p);
   // Already on a para team: Para Team is added to LifeHub's apps once.
+  // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
+  // splitCombinedFit). Only after the account has loaded, so it acts on their real data.
+  const cookedOn = isOn("cooked", family);
+  useEffect(() => {
+    if (familySpace || !sync.loaded || sync.recovery || !splitCombinedFit(family, cookedOn)) return;
+    setFamily((f) => splitCombinedFit(f, isOn("cooked", f)) ?? f);
+  }, [familySpace, sync.loaded, sync.recovery, cookedOn, family.fitSplit]); // eslint-disable-line react-hooks/exhaustive-deps
   useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
     const p = officeAppPlugin("life", "life-para-team");
     if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));

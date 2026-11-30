@@ -344,6 +344,9 @@ export type Family = {
   kitInstalled?: string[];
   /** Health & Fitness trackers added as their own apps (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS). */
   fitInstalled?: string[];
+  /** The old all-in-one Health & Fitness app was split into its trackers for this account (shared/fitGroups.ts
+   *  splitCombinedFit): the combined app is out of the menu and each tracker is its own app. */
+  fitSplit?: boolean;
   /** The side menu's order, one list for every section and plugin (shared/menuOrder.ts): section ids,
    *  and "x:" + a plugin's key ("x:notes:<id>", "x:kit:<id>", "x:drive"...). */
   menuOrder?: string[];
@@ -794,6 +797,7 @@ export function cleanFamily(input: unknown): Family {
     kit: cleanKit(raw.kit),
     kitInstalled: Array.isArray(raw.kitInstalled) ? raw.kitInstalled.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) : [],
     fitInstalled: Array.isArray(raw.fitInstalled) ? [...new Set(raw.fitInstalled.filter((x: unknown): x is string => typeof x === "string" && /^life-fit-[a-z-]{2,20}$/.test(x)))].slice(0, 40) as string[] : [],
+    ...(raw.fitSplit === true ? { fitSplit: true } : {}),
     ...(Array.isArray(raw.menuOrder) ? { menuOrder: raw.menuOrder.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) } : {}),
     savedQuotes: Array.isArray(raw.savedQuotes) ? [...new Set(raw.savedQuotes.filter((x: unknown) => typeof x === "string" && x && (x as string).length <= 40))].slice(0, LIMITS.savedQuotes) as string[] : [],
     lock: cleanLock(raw.lock),

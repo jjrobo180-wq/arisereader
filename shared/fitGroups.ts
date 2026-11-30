@@ -157,3 +157,16 @@ export function fitPluginGroup(p: FitPlugin): FitGroup {
   const parts = p.parts.map((id) => FIT_GROUPS.flatMap((g) => g.parts).find((x) => x.id === id)!).filter(Boolean);
   return { id: p.group, label: p.name, icon: p.icon, detail: p.tagline, parts };
 }
+
+/**
+ * Someone who had the old all-in-one Health & Fitness app (section "cooked" on) gets every tracker as its own app,
+ * once (family.fitSplit). The combined app leaves the menu (AriseTodo.tsx), but its section stays on, so links into it
+ * (a meal reminder, the Home card) and the daily check-ins it feeds keep working. Trackers they had already are kept.
+ * Returns null when there's nothing to do.
+ */
+export function splitCombinedFit<F extends { fitInstalled?: string[]; fitSplit?: boolean }>(f: F, combinedOn: boolean): F | null {
+  if (f.fitSplit || !combinedOn) return null;
+  return { ...f, fitInstalled: [...new Set([...(f.fitInstalled ?? []), ...allFitPlugins()])], fitSplit: true };
+}
+/** Whether the combined Health & Fitness app shows in the menu: not once it's been split into its trackers. */
+export const combinedFitInMenu = (f: { fitSplit?: boolean; fitInstalled?: string[] }) => !f.fitSplit && !(f.fitInstalled?.length);
