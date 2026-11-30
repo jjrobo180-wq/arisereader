@@ -85,6 +85,11 @@ jobs:
           sips -z 1024 1024 -s format png "$RUNNER_TEMP/todo-icon.jpg" --out "$ICON/AppIcon-1024.png" >/dev/null
           printf '%s' '{"images":[{"filename":"AppIcon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ICON/Contents.json"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" ios/App/App/Info.plist
+          # The app's version (Nov 30, 2026): Apple closed 1.0 for new builds once it was approved, so builds go to 1.0.1.
+          # Raise this after each version Apple approves. The widget, share and watch extensions copy it from the app.
+          sed -i '' -E 's/MARKETING_VERSION = [0-9.]+;/MARKETING_VERSION = 1.0.1;/g' ios/App/App.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.1" ios/App/App/Info.plist
+          grep -c "MARKETING_VERSION = 1.0.1;" ios/App/App.xcodeproj/project.pbxproj
       - name: Permission text, name and export compliance (Info.plist)
         working-directory: arisetodo/ios-app
         run: |
