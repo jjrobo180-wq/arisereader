@@ -77,3 +77,33 @@ test("when the AI turns a schedule down, it retries once with another model, say
   const hub = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
   assert.ok(hub.includes('html.style.overflowX = "clip"; body.style.overflowX = "clip";'));
 });
+
+test("times are copied to the minute, the parts of a class are kept apart, and a class is shown once with its days (Nov 30, 2026)", async () => {
+  const { schedulePhotoPrompt, cleanScheduleRows, groupBlocks, daysText, clock12 } = await import("../shared/hubSchedulePhoto");
+  const prompt = schedulePhotoPrompt("Martin");
+  assert.match(prompt, /Copy the EXACT minutes printed/);
+  assert.match(prompt, /Never round a time/);
+  assert.match(prompt, /"Ross, Sandra213 Period Advisory" is teacher "Ross, Sandra", room "213", period "Advisory"/);
+  const rows = cleanScheduleRows([
+    { day: "Monday", start: "8:47", end: "9:21", course: "Advisory", teacher: "Ross, Sandra", room: "213", period: "Advisory" },
+    { day: "Tuesday", start: "08:47", end: "09:21", course: "Advisory", teacher: "Ross, Sandra", room: "213", period: "Advisory" },
+    { day: "Monday", start: "9:25", end: "10:18", course: "Math 7", teacher: "Padilla, Francisco", room: "215", period: "1" },
+    { day: "Wednesday", start: "1:40 PM", end: "2:32 PM", label: "Science 7 · Rm 211" },
+  ]);
+  assert.deepEqual(rows.map((r) => [r.day, r.start, r.end, r.label]), [
+    ["Monday", "08:47", "09:21", "Advisory · Ross, Sandra · Rm 213"],
+    ["Monday", "09:25", "10:18", "Math 7 · Padilla, Francisco · Rm 215 · Per 1"],
+    ["Tuesday", "08:47", "09:21", "Advisory · Ross, Sandra · Rm 213"],
+    ["Wednesday", "13:40", "14:32", "Science 7 · Rm 211"],
+  ]);
+  const g = groupBlocks(rows);
+  assert.deepEqual(g.map((x) => [x.label.split(" · ")[0], x.days]), [["Advisory", ["Monday", "Tuesday"]], ["Math 7", ["Monday"]], ["Science 7", ["Wednesday"]]]);
+  assert.equal(daysText(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]), "Every day");
+  assert.equal(daysText(["Monday", "Tuesday", "Wednesday", "Thursday"]), "Mon–Thu");
+  assert.equal(daysText(["Monday", "Wednesday", "Friday"]), "Mon, Wed, Fri");
+  assert.equal(clock12("13:40"), "1:40 PM");
+  const { readFileSync } = await import("node:fs");
+  const hub = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
+  assert.match(hub, /<HubScheduleBoard workspace=\{workspace\} setWorkspace=\{setWorkspace\} \/>/);
+  assert.match(readFileSync(new URL("../client/src/components/teacher-hub/HubSchedulePhoto.tsx", import.meta.url), "utf8"), /groupBlocks\(found\)/);
+});

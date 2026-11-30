@@ -170,6 +170,7 @@ import { workAlerts } from "@shared/hubAlerts";
 import HubImport, { localDay } from "@/components/teacher-hub/HubImport";
 import HubParentUpdate from "@/components/teacher-hub/HubParentUpdate";
 import HubSchedulePhoto from "@/components/teacher-hub/HubSchedulePhoto";
+import HubScheduleBoard from "@/components/teacher-hub/HubScheduleBoard";
 import HubIncidents from "@/components/teacher-hub/HubIncidents";
 import HubOneOnOne from "@/components/teacher-hub/HubOneOnOne";
 import HubProfiles from "@/components/teacher-hub/HubProfiles";
@@ -2856,7 +2857,7 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
   }
   return (
     <>
-      <AddCard title="Weekly student schedules" label="Add schedule">
+      <AddCard title="Add a class yourself" label="Add a class">
         <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-6">
           <div className="flex gap-1.5 md:col-span-1"><Select value={form.student} onChange={(e) => setForm({ ...form, student: e.target.value })} required>{studentOptions()}</Select>
             <AddStudentButton workspace={workspace} setWorkspace={setWorkspace} makeId={id} seats={seats} label="" className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" onAdded={(name) => setForm((f) => ({ ...f, student: name }))} /></div>
@@ -2868,8 +2869,8 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
         </form>
       </AddCard>
       {warnings.length > 0 && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex gap-2 font-semibold text-amber-900"><AlertTriangle className="h-5 w-5" /> Schedule overlap</div><div className="mt-2 space-y-1 text-sm text-amber-800">{warnings.map((w) => <div key={w}>{w}</div>)}</div></div>}
-      <Card title="Schedule blocks">
-        {workspace.schedules.length ? <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{workspace.schedules.map((s) => <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div><div className="font-medium">{s.student} · {s.label || "Schedule block"}</div><div className="text-xs text-slate-500">{s.day} · {s.start}–{s.end}</div></div><button aria-label="Delete" className="-m-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600" onClick={() => remove("schedules", s.id)}><Trash2 className="h-4 w-4" /></button></div>)}</div> : <Empty>No schedule blocks yet.</Empty>}
+      <Card title="Student schedules">
+        <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
       </Card>
     </>
   );
