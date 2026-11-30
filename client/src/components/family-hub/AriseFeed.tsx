@@ -7,7 +7,7 @@
 // add any idea as a to-do; or open the part of the app it came from. The list is fixed when the feed opens (so
 // cards don't jump while you swipe); numbers on it (water, food, jars) stay live.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, BookOpen, Bookmark, Check, Clock, Copy, Pause, Play, Plus, Search, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, Bookmark, Check, Clock, Copy, Palette, Pause, Play, Plus, Search, Sparkles, X } from "lucide-react";
 import { SwipeFeed, type SwipeFeedHandle } from "@/components/swipe/SwipeFeed";
 import { confetti, tap } from "@/lib/celebrate";
 import { useHubTasks } from "@/lib/hubTasksBridge";
@@ -26,6 +26,8 @@ type HubTask = { id: string; title: string; due: string; time?: string; done: bo
 type Props = SectionProps & {
   token?: string | null; lifeTasks?: HubTask[]; lists?: { id: string; name: string }[]; familySpace?: boolean; userName?: string;
   onToggleTask?: (id: string) => void; onMoveTask?: (id: string, due: string) => void; go?: (section: string) => void;
+  /** The theme's Edit button: opens Customize > Look to change the theme. */
+  onEditTheme?: () => void;
 };
 type Logged = { name: string; kcal: number; p: number; c: number; f: number; serving?: string };
 
@@ -70,13 +72,15 @@ function usePodcasts(family: any, token: string | null | undefined, today: strin
 }
 
 export default function AriseFeed(props: Props) {
-  const { family, setFamily, today, say, token, lifeTasks, lists, familySpace = false, userName, onToggleTask, onMoveTask, go } = props;
+  const { family, setFamily, today, say, token, lifeTasks, lists, familySpace = false, userName, onToggleTask, onMoveTask, go, onEditTheme } = props;
   const bridge = useHubTasks();
   const extra = useExtra(token, familySpace);
   const podcasts = usePodcasts(family, token, today);
   const [fitOver, setFitOver] = useState<any>(null);
   const fit = fitOver ?? extra.fit;
-  const [openFeed, setOpenFeed] = useState(true);
+  // Arise Feed is a theme (Nov 29, 2026): Home IS the feed, always open, inside the hub (menu, header, night mode and
+  // Arise Intelligence all stay). There's no ✕: it's not something you close, it's your Home. Edit changes the theme.
+  const openFeed = true;
   const [filter, setFilter] = useState<FeedCat | "all">("all");
   const [pages, setPages] = useState(2);
   const [handled, setHandled] = useState<Record<string, string>>({});
@@ -166,7 +170,6 @@ export default function AriseFeed(props: Props) {
   };
   const openIt = (c: FeedCard) => {
     if (!c.open) return;
-    setOpenFeed(false);
     if (c.open === "workhub") { window.location.hash = "#/workhub"; return; }
     go?.(c.open);
   };
@@ -244,7 +247,7 @@ export default function AriseFeed(props: Props) {
 
   const top = (
     <div className="flex max-w-[calc(100vw-5rem)] gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {FILTERS.map((f) => <button key={f.id} type="button" onClick={() => { setFilter(f.id); feedRef.current?.goTo(0); }} aria-pressed={filter === f.id}
+      {FILTERS.map((f) => <button key={f.id} type="button" onClick={() => { setFilter(f.id); setIndex(0); feedRef.current?.goTo(0, true); }} aria-pressed={filter === f.id} data-testid={`arise-feed-tab-${f.id}`}
         className={`min-h-9 shrink-0 rounded-full px-3.5 text-[13px] font-bold backdrop-blur transition ${filter === f.id ? "bg-white text-[#0b0b0f]" : "bg-black/30 text-white"}`}>{f.label}</button>)}
     </div>
   );
@@ -257,15 +260,10 @@ export default function AriseFeed(props: Props) {
     <FeedPage key={c.id} c={c} pos={`${i + 1}`} handled={handled[c.id]} live={{ water, waterGoal, jar: jar(c.ref), food, quickFoods, cooked }} act={act} active={i === index} />
   ));
 
+  const edit = onEditTheme && <button type="button" onClick={onEditTheme} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-black/35 px-3.5 text-[13px] font-bold text-white backdrop-blur" data-testid="arise-feed-edit"><Palette className="h-4 w-4" />Edit</button>;
   return (
-    <div className="mx-auto w-full max-w-2xl py-6" data-testid="arise-feed">
-      <div className="overflow-hidden rounded-[28px] bg-[#0e0e12] p-6 text-white sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#c6f432]">Arise Feed</p>
-        <h1 className="mt-2 text-[32px] font-extrabold leading-tight tracking-[-0.02em]">Your whole life, one swipe at a time.</h1>
-        <p className="mt-2 max-w-md text-[15px] leading-6 text-white/70">To-dos from every hub, your week, food and workouts, Bible reading, podcasts to discover, money, home, hobbies and ideas, trivia, Life Score and Mindset. It never runs out.</p>
-        <button type="button" onClick={() => { setOpenFeed(true); setIndex(0); }} className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c6f432] px-6 text-[15px] font-extrabold text-[#16161d]" data-testid="arise-feed-open"><Play className="h-4 w-4" fill="currentColor" />Open the feed</button>
-      </div>
-      {openFeed && <SwipeFeed ref={feedRef} pages={pagesOut} label="Arise Feed" top={top} onClose={() => setOpenFeed(false)} onIndex={setIndex} onNearEnd={nearEnd} />}
+    <div className="h-[calc(100dvh-10.5rem)] min-h-[520px] w-full overflow-hidden rounded-[28px]" data-testid="arise-feed">
+      <SwipeFeed key={filter} ref={feedRef} inline pages={pagesOut} label="Arise Feed" top={top} corner={edit} onIndex={setIndex} onNearEnd={nearEnd} />
     </div>
   );
 }

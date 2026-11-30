@@ -7,6 +7,7 @@ import { DESK_SIDES, FOLDER_LIMIT, setTheme, type AnyLayout, type MenuFolder } f
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
+import FeedThemePreview from "@/components/looks/FeedThemePreview";
 
 /** Tile and Old Computer are not looks: their preview is drawn from the colors they set on the hub. */
 function plainColors(t: (typeof HUB_THEMES)[number]): PreviewColors {
@@ -21,7 +22,7 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
     <h3 className="text-sm font-black text-slate-900">Theme</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">A different look for your whole hub. Extreme customization is the whole point — try a few.</p>
     <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {(HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
-    <LookPicker current={layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t) }))} accent="#7c5cff" />
+    <LookPicker current={layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
   </section>;
 }
 

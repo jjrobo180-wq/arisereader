@@ -478,4 +478,6 @@ export function introCard(x: FeedCtx, left: number): FeedCard {
 }
 
 /** Cards for a filter ("all" shows everything). */
-export const inFilter = (c: FeedCard, filter: FeedCat | "all") => filter === "all" || c.kind === "intro" || c.cat === filter;
+/** The cards for a tab: every card for "For you" (with the hello card first); only that tab's own cards otherwise, so each
+ *  tab really changes what you see. */
+export const inFilter = (c: FeedCard, filter: FeedCat | "all") => filter === "all" || (c.kind !== "intro" && c.cat === filter);

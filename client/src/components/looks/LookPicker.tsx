@@ -1,6 +1,6 @@
 // The look shelf, used by Arise Notes (Settings > Appearance) and by To Do and WorkHub (Customize):
 // every look in its group, and a preview sheet that opens before anything changes.
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { LOOK_GROUPS, groupedLooks, type LookInfo } from "@shared/lookCatalog";
 import { familyOf } from "@shared/lookFamilies";
@@ -13,7 +13,9 @@ import HubLookPreview, { type PreviewColors } from "./HubLookPreview";
 const C = { ink: "var(--an-ink, #0f172a)", muted: "var(--an-muted, #475569)", card: "var(--an-card, #ffffff)", line: "var(--an-line, rgba(15,23,42,.12))" };
 
 /** A theme that is not a look (To Do's Tile and Old Computer): shown in its own small group. */
-export type PlainTheme = { id: string; name: string; blurb: string; swatch: string[]; colors?: PreviewColors };
+export type PlainTheme = { id: string; name: string; blurb: string; swatch: string[]; colors?: PreviewColors;
+  /** Its own picture, when the colors alone can't show it (Arise Feed: Home is the swipe feed). `small` is the card. */
+  preview?: (small: boolean) => ReactNode };
 
 function Swatch({ colors, className = "h-12" }: { colors: string[]; className?: string }) {
   return <span className={`flex overflow-hidden rounded-[10px] ${className}`} style={{ boxShadow: `0 0 0 1px ${C.line}` }} aria-hidden>{colors.map((c, i) => <span key={i} className="flex-1" style={{ background: c }} />)}</span>;
@@ -49,7 +51,8 @@ function Sheet({ info, plain, on, onUse, onClose, accent, variants = [], onVaria
           <span className="h-5 w-5 rounded-full" style={{ background: `linear-gradient(135deg, ${v.bg} 50%, ${v.dot} 50%)`, boxShadow: "0 0 0 1px rgba(15,23,42,.2)" }} aria-hidden />{v.color}</button>)}
       </div>}
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3">
-        {hub && (info || plain?.colors) ? <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-[28px]" style={{ boxShadow: "0 0 0 1px rgba(15,23,42,.14), 0 12px 30px rgba(15,23,42,.14)" }} data-testid="hub-look-preview"><HubLookPreview colors={info ? info.look : plain!.colors!} /></div>
+        {plain?.preview ? <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-[28px]" style={{ boxShadow: "0 0 0 1px rgba(15,23,42,.14), 0 12px 30px rgba(15,23,42,.14)" }} data-testid="hub-look-preview">{plain.preview(false)}</div>
+          : hub && (info || plain?.colors) ? <div className="mx-auto w-full max-w-[340px] overflow-hidden rounded-[28px]" style={{ boxShadow: "0 0 0 1px rgba(15,23,42,.14), 0 12px 30px rgba(15,23,42,.14)" }} data-testid="hub-look-preview"><HubLookPreview colors={info ? info.look : plain!.colors!} /></div>
           : info ? <Suspense fallback={<div className="grid h-60 place-items-center text-sm" style={{ color: "#475569" }}>Drawing the preview…</div>}><LookPreview look={info.look} /></Suspense>
           : <div className="py-3"><Swatch colors={swatch} className="h-24" /><p className="mt-3 text-[13px]" style={{ color: "#475569" }}>This one restyles the hub itself. Pick it to see it everywhere.</p></div>}
       </div>
@@ -85,13 +88,13 @@ export default function LookPicker({ current, onPick, plain = [], accent = "#5b4
     const fam = familyOf(id); if (!fam) return [];
     return fam.variants.map((v) => { const l = find(v.id); return l ? { id: v.id, color: v.color, bg: l.look.bg, dot: l.look.accent, on: v.id === open } : null; }).filter(Boolean) as { id: string; color: string; bg: string; dot: string; on: boolean }[];
   };
-  const card = (id: string, name: string, blurb: string, swatch: string[], colors?: PreviewColors) => {
+  const card = (id: string, name: string, blurb: string, swatch: string[], colors?: PreviewColors, preview?: PlainTheme["preview"]) => {
     const fam = familyOf(id);
     const on = current === id || (!!fam && curFam?.id === fam.id);
     if (fam) { name = fam.name; blurb = `${fam.variants.length} colors · ${fam.blurb}`; }
     return <button key={id} type="button" aria-pressed={on} onClick={() => setOpen(id)} data-testid={`${testPrefix}-${id}`}
       className="flex min-w-0 flex-col rounded-2xl border p-2.5 text-left transition active:scale-[.98]" style={{ background: C.card, color: C.ink, borderColor: on ? accent : C.line, boxShadow: on ? `0 0 0 2px ${accent}` : undefined }}>
-      {hub && colors ? <span className="block overflow-hidden rounded-[12px]" style={{ boxShadow: `0 0 0 1px ${C.line}` }}><HubLookPreview colors={colors} crop={500} /></span> : <Swatch colors={swatch} />}
+      {preview ? <span className="block overflow-hidden rounded-[12px]" style={{ boxShadow: `0 0 0 1px ${C.line}` }}>{preview(true)}</span> : hub && colors ? <span className="block overflow-hidden rounded-[12px]" style={{ boxShadow: `0 0 0 1px ${C.line}` }}><HubLookPreview colors={colors} crop={500} /></span> : <Swatch colors={swatch} />}
       <span className="mt-2 flex items-center justify-between gap-1 text-[15px] font-bold leading-tight" style={{ color: C.ink }}>{name}{on && <Check className="h-4 w-4 shrink-0" style={{ color: accent }} strokeWidth={3} aria-label="Current" />}</span>
       <span className="mt-0.5 line-clamp-3 text-[12px] leading-snug" style={{ color: C.muted }}>{blurb}</span>
     </button>;
@@ -107,7 +110,7 @@ export default function LookPicker({ current, onPick, plain = [], accent = "#5b4
       </section>;
     })}
     {plain.length > 0 && <section><h3 className="text-[16px] font-black" style={{ color: C.ink }}>Just for the hubs</h3><p className="mb-2.5 text-[13px]" style={{ color: C.muted }}>Whole-hub styles that change how Home is laid out.</p>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{plain.map((p) => card(p.id, p.name, p.blurb, p.swatch, p.colors))}</div></section>}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{plain.map((p) => card(p.id, p.name, p.blurb, p.swatch, p.colors, p.preview))}</div></section>}
     {(openInfo || openPlain) && <Sheet key={open ? familyOf(open)?.id ?? open : ""} info={openInfo} plain={openPlain} on={current === open} accent={accent} onUse={() => onPick(open!)} onClose={() => setOpen(null)} variants={open ? variantsOf(open) : []} onVariant={setOpen} hub={hub} />}
   </div>;
 }

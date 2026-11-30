@@ -489,6 +489,8 @@ export function cleanFamily(input: unknown): Family {
   const sections: Partial<Record<FamilySection, boolean>> = {};
   const rawSections = obj(raw.sections) || {};
   for (const key of TOGGLEABLE) if (typeof rawSections[key] === "boolean") sections[key] = rawSections[key];
+  // Arise Feed is a theme (shared/appThemes.ts "feed"), not a plugin (Nov 29, 2026): it's gone from every menu.
+  delete sections.feed;
   // These were on for every family until Oct 12, 2026, when they became App Store add-ons that
   // start off. A family already using one never chose to add it, so it would have vanished with
   // their data still inside (and pill reminders stopped). One that has something saved in it

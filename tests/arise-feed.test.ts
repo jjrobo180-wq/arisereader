@@ -65,23 +65,41 @@ test("intro and filters", () => {
   assert.ok(c.filter((x) => inFilter(x, "money")).every((x) => x.cat === "money"));
 });
 
-test("Arise Feed is a theme (no longer offered as a plugin), and AriseTodo gives it the to-dos to check off and move", async () => {
+test("Arise Feed is a theme only: no plugin, no menu item, Home is the feed with an Edit button and no close", async () => {
   const { readFileSync } = await import("node:fs");
-  const { FAMILY_SECTIONS, TOGGLEABLE, ADD_ON_SECTIONS } = await import("../shared/familyHub.ts");
+  const { cleanFamily, emptyFamily } = await import("../shared/familyHub.ts");
   const { pluginsFor } = await import("../shared/pluginStore.ts");
-  assert.ok(FAMILY_SECTIONS.includes("feed" as any) && TOGGLEABLE.includes("feed" as any) && ADD_ON_SECTIONS.includes("feed" as any));
-  // A theme since Nov 29, 2026: not offered in the gallery (still listed, as retired, for anyone who added it).
-  assert.ok(!pluginsFor("life", {} as any).some((p: any) => p.id === "life-feed"));
-  assert.ok(pluginsFor("life", { includeRetired: true } as any).some((p: any) => p.id === "life-feed" && p.retired));
+  // Gone from the gallery, even for someone who had added it, and off in every menu.
+  assert.ok(!pluginsFor("life", { includeRetired: true } as any).some((p: any) => p.id === "life-feed"));
+  assert.equal(cleanFamily({ ...emptyFamily(), sections: { feed: true, goals: true } }).sections.feed, undefined);
   const { HUB_THEMES } = await import("../shared/appThemes.ts");
   assert.ok(HUB_THEMES.some((t) => t.id === "feed"));
   const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
-  assert.match(todo, /shown === "feed" \? <AriseFeed/);
+  assert.doesNotMatch(todo, /shown === "feed" \? <AriseFeed/);
   assert.match(todo, /shown === "home" && layout\.theme === "feed" \? feedHome/);
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /layout\.theme === "feed" && \(\(\) => \{ const life = workToLife/);
+  // Edit opens Customize > Look, in both hubs.
+  assert.match(todo, /onEditTheme=\{\(\) => \{ setCustomizeTab\("look"\); setCustomizing\(true\); \}\}/);
+  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  assert.match(work, /layout\.theme === "feed" && \(\(\) => \{ const life = workToLife/);
+  assert.match(work, /onEditTheme=\{\(\) => \{ setCustomizeTab\("look"\); setCustomize\(true\); \}\}/);
   assert.match(todo, /onToggleTask=\{\(id\) => \{ const task = data\.tasks\.find/);
   const app = readFileSync("client/src/components/family-hub/AriseFeed.tsx", "utf8");
+  // In the page (the hub's menu, header, night mode and Arise Intelligence stay), never a full-screen layer with an ✕.
+  assert.match(app, /<SwipeFeed key=\{filter\} ref=\{feedRef\} inline /);
+  assert.doesNotMatch(app, /Open the feed|onClose=/);
+  assert.match(app, /data-testid="arise-feed-edit"/);
   for (const k of ["onNearEnd={nearEnd}", "setDay(f.health", "pillDoses", "choreDone", "gratitude", "journal", "/api/earshot/feed", "/api/fit/data", "/api/lifehub/bible", "savedVerses", "savedWords", "collections", "earshot", "meditations"]) assert.ok(app.includes(k), k);
+  // The theme's preview is the feed itself, not a recolored hub.
+  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /t\.id === "feed" \? \{ preview: \(small: boolean\) => <FeedThemePreview small=\{small\} \/> \}/);
+});
+
+test("each tab shows its own cards: the hello card is only on For you", async () => {
+  const { inFilter } = await import("../shared/ariseFeed.ts");
+  const intro = { kind: "intro", cat: "todo" } as any, faith = { kind: "verse", cat: "faith" } as any;
+  assert.equal(inFilter(intro, "all"), true);
+  assert.equal(inFilter(intro, "faith"), false);
+  assert.equal(inFilter(faith, "faith"), true);
+  assert.equal(inFilter(faith, "home"), false);
 });
 
 test("faith, food and fitness come up front: verse of the day, today's reading, food so far, the meal to log, a workout", () => {

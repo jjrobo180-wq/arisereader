@@ -1942,7 +1942,7 @@ function TeacherHubPage() {
             token={token} lifeTasks={life.tasks as any} lists={life.lists} userName={(user.displayName || "").split(" ")[0]}
             onToggleTask={(tid) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, done: !t.done, ...(t.done ? {} : { doneAt: new Date().toISOString() }) } : t)) }))}
             onMoveTask={(tid, due) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === tid ? { ...t, dueDate: due } : t)) }))}
-            go={() => goTab("tasks")} />; })()}
+            go={() => goTab("tasks")} onEditTheme={() => { setCustomizeTab("look"); setCustomize(true); }} />; })()}
           {tab === "overview" && layout.theme !== "feed" && (
             <>
               {(() => {

@@ -36,10 +36,10 @@ test("WorkHub: every App Store screen is in the store, and no built-in or always
   for (const t of tabs) assert.ok(!ALWAYS_SHOWN.includes(t), t);
 });
 
-test("LifeHub: every section a family can switch off is in the store, except the built-in Calendar and Notes and retired apps", () => {
+test("LifeHub: every section a family can switch off is in the store, except the built-in Calendar and Notes, Arise Feed (a theme) and retired apps", () => {
   const sections = PLUGINS.flatMap((p) => (p.target.kind === "section" ? [p.target.section] : []));
   // Health & fitness sections are retired (Cooked covers them) but their plugin entries stay, so old installs still clean up.
-  assert.deepEqual([...sections].filter((s) => !RETIRED_SECTIONS.includes(s)).sort(), TOGGLEABLE.filter((s) => s !== "calendar" && s !== "notes" && !RETIRED_SECTIONS.includes(s)).sort());
+  assert.deepEqual([...sections].filter((s) => !RETIRED_SECTIONS.includes(s)).sort(), TOGGLEABLE.filter((s) => s !== "calendar" && s !== "notes" && s !== "feed" && !RETIRED_SECTIONS.includes(s)).sort());
 });
 
 test("adding and removing a WorkHub tab only changes that tab", () => {

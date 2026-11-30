@@ -1353,7 +1353,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const feedHome = <AriseFeed {...appProps} token={token} lifeTasks={data.tasks as any} lists={data.lists} familySpace={familySpace} userName={(user?.displayName || "").split(" ")[0]}
     onToggleTask={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }}
     onMoveTask={(id, due) => setData((previous) => ({ ...previous, tasks: previous.tasks.map((row) => (row.id === id ? { ...row, due } : row)) }))}
-    go={(next) => setSection(next as FamilySection)} />;
+    go={(next) => setSection(next as FamilySection)} onEditTheme={() => { setCustomizeTab("look"); setCustomizing(true); }} />;
   const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} openFitness={!familySpace && isOn("cooked", family) ? () => setSection("cooked" as FamilySection) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
@@ -1368,10 +1368,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Arise Feed: the week as a swipe feed; its cards check off to-dos and move them, and open the part they came from.
     : shown === "wiki" ? <WikiFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
     : shown === "screen" ? <ScreenFeed say={appProps.say} token={token} student={user?.role === "student"} userId={user?.id} />
-    : shown === "feed" ? <AriseFeed {...appProps} token={token} lifeTasks={data.tasks as any} lists={data.lists} familySpace={familySpace} userName={(user?.displayName || "").split(" ")[0]}
-        onToggleTask={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }}
-        onMoveTask={(id, due) => setData((previous) => ({ ...previous, tasks: previous.tasks.map((row) => (row.id === id ? { ...row, due } : row)) }))}
-        go={(next) => setSection(next as FamilySection)} />
+    // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).
     : shown === "family" ? <div className="space-y-6">{LIFE_VIEWS.family!(appProps)}{!familySpace && <HubAutoOpenSettings family={family} setFamily={setFamily} say={setMessage} />}<MoveBetweenHubs space={familySpace ? "family" : "life"} token={token} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} /></div>
     : LIFE_VIEWS[shown] ? LIFE_VIEWS[shown]!(appProps)
