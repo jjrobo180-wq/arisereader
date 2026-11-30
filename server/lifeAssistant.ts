@@ -13,7 +13,7 @@ import { fetchPageText } from "./pageText";
 import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
-import { ASSISTANT_SYSTEM, claimsWithoutDoing, isKnowledgeQuestion, isQuestion, readAnswer, type Action } from "@shared/lifeAssistant";
+import { ASSISTANT_SYSTEM, agreedReminder, claimsWithoutDoing, isKnowledgeQuestion, isQuestion, readAnswer, type Action } from "@shared/lifeAssistant";
 import { isAiApp } from "@shared/appActions";
 import { FACT_CHECK_SYSTEM, aboutTheirData, knownFacts, madeUpFacts, readVerdict } from "./factCheck";
 
@@ -268,6 +268,12 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       if (claimsWithoutDoing(answer.reply, answer.actions) || (!answer.reply && !answer.actions.length)) {
         const again = readAnswer(await call(`${extra}\n\nIMPORTANT: your last answer ${answer.reply ? "said you did something but had no actions. If they asked for a change, include the action(s) now" : "was empty"}. Reply with the JSON object only.`).catch(() => ""));
         if (again.reply || again.actions.length) answer = { ...again, search: "", look: [] };
+      }
+      // "Sure" to its own offer to remind them, and still no reminder: made here, so a yes is never met with "I can't".
+      if (!answer.actions.some((x) => x.type === "add_task")) {
+        const before = turns[turns.length - 2];
+        const r = agreedReminder(lastText, before?.role === "assistant" && typeof before.content === "string" ? before.content : "", about);
+        if (r) answer = { ...answer, actions: [...answer.actions, r.action], reply: `Done. "${r.action.title}" is on your list ${r.when}, and you'll get a reminder then.` };
       }
       if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked, show: [] }); }
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});

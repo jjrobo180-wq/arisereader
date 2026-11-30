@@ -800,7 +800,12 @@ did. When they tell you something they ate, drank, did, weighed or slept, LOG it
 never make a to-do or reminder for it. Make a to-do only when they ask for one ("remind me", "add a task"). Never check
 off, move or change a to-do they didn't name. Only change things for what their LAST message asks or tells you: a question gets an answer and no actions, and never
 redo or repeat changes you already made. If they say you did something they didn't ask for, say sorry briefly (it's
-already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it"). When a question builds on the last answer ("what's the difference", "why", "and that?"), answer
+already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it").
+Only offer what your actions can do. A reminder IS an add_task with a due date and a time: the app sends a notification then.
+When they say yes ("sure", "ok", "yes please") to something you offered, DO it in this answer with the action, never
+just talk about it; if no time was named, pick a sensible one (about two hours from Now, or 8:00 the next morning when
+that would be late at night) and say exactly when. When someone is overwhelmed, be brief and kind, and offer one
+concrete small thing from their own list or a reminder, not open-ended questions. When a question builds on the last answer ("what's the difference", "why", "and that?"), answer
 the new question; never repeat your earlier answer. Ask first before removing things or changing many at once, or when a request is unclear. Refer to existing items only by
 their [ref] (like "t3" or "x12"). Dates are YYYY-MM-DD, times 24h HH:MM, worked out from "Now". For food, estimate calories and
 macros from typical portions if they don't say. When they share a lasting fact or preference, add a "remember" action.
@@ -886,6 +891,35 @@ export function wantsCloud(q: string): boolean {
     || /\b(recipes?|trips?|journal|contacts?|countdown|tracker)\b/.test(t)
     // Anything about the past: the history is only with the cloud AI.
     || /\b(yesterday|last (week|month|night|time|year)|ago|history|average|so far|this (week|month|year)|since|record|best|most|ever|compared?|usually)\b/.test(t);
+}
+
+/** A plain yes ("sure", "ok", "yes please", "do it"). */
+export const saidYes = (q: string) => /^\s*(yes|yeah|yep|yup|sure|ok(ay)?|k|please( do)?|yes,? please|do it|go ahead|sounds good|that works|that'?d be (great|good|nice)|let'?s do it)\b/i.test(q);
+
+/** "Sure" to the AI's own offer to remind them, when the AI then didn't make the reminder: made here instead, so a
+ *  yes is never met with "I can't do that". A to-do due at a time is the reminder (the app notifies then). Its time:
+ *  what the offer said ("in an hour", "in 30 minutes"), else two hours from now, or 8:00 the next morning when that
+ *  would be after 9 PM. `about` is the picture the AI gets; its "Now: <weekday> YYYY-MM-DD HH:MM" line gives the time. */
+export function agreedReminder(q: string, lastReply: string, about: string): { action: Extract<Action, { type: "add_task" }>; when: string } | null {
+  if (!saidYes(q) || !/\b(remind|reminder|check in|check-in|nudge)\b/i.test(lastReply)) return null;
+  const now = /Now: \w+ (\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/.exec(about);
+  if (!now) return null;
+  const inX = /\bin (an?|one|\d{1,3}) (hours?|hrs?|minutes?|mins?)\b/i.exec(lastReply);
+  const n = inX ? (/^\d+$/.test(inX[1]) ? Number(inX[1]) : 1) : 2;
+  const add = inX ? (/^h/i.test(inX[2]) ? n * 60 : n) : 120;
+  let date = now[1], at = Number(now[2]) * 60 + Number(now[3]) + add;
+  at = Math.ceil(at / 5) * 5;
+  let next = false;
+  if (at >= 21 * 60) {
+    const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + 1);
+    date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    at = 8 * 60; next = true;
+  }
+  const time = `${String(Math.floor(at / 60)).padStart(2, "0")}:${String(at % 60).padStart(2, "0")}`;
+  const about2 = /\bremind you (?:to|about) ([^.?!\n]{3,80})/i.exec(lastReply)?.[1]?.replace(/\s+(in (an?|one|\d+) \w+|at \d.*|later|tonight|tomorrow.*|when you.*)$/i, "").trim();
+  const title = about2 ? about2.charAt(0).toUpperCase() + about2.slice(1) : "Check in: pick one small thing to do";
+  const h = Math.floor(at / 60), clock = `${h % 12 || 12}:${String(at % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+  return { action: { type: "add_task", title, due: date, time }, when: next ? `tomorrow at ${clock}` : `at ${clock}` };
 }
 
 /** Sounds like they want something changed ("log", "add", "remind me", "I ate") rather than only asked. */
@@ -1016,7 +1050,7 @@ export function names(q: string, title: string): boolean {
 /** Whether their message asks for this change. `titleOf` gives the name of the item a ref points to (a to-do's
  *  title); `lastReply` is the AI's previous answer, for "yes, do it" and "check that one off". */
 export function asked(a: Action, q: string, titleOf: (ref: string) => string, lastReply = ""): boolean {
-  const yes = /^\s*(yes|yeah|yep|sure|ok(ay)?|please do|do it|go ahead|sounds good|that works)\b/i.test(q);
+  const yes = saidYes(q);
   const follow = yes || isFollowUp(q);
   const named = (ref: string) => { const t = titleOf(ref); return names(q, t) || (follow && !!t && lastReply.toLowerCase().includes(t.toLowerCase().slice(0, 40))); };
   switch (a.type) {
@@ -1026,7 +1060,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "log_workout": return MOVE(q) || yes;
     case "log_weight": return WEIGH(q) || yes;
     case "log_sleep": return SLEEP(q) || yes;
-    case "add_task": return TASK_NEW(q) || (yes && /\b(to-?do|task|remind)/i.test(lastReply));
+    case "add_task": return TASK_NEW(q) || (yes && /\b(to-?do|task|remind|reminder|check in|check-in|nudge)/i.test(lastReply));
     // "I paid the rent", "called mom": a to-do they name and say they did.
     case "complete_task": return (TASK_EDIT(q) || yes || /\b(\w{3,}ed|paid|did|went|got|made|bought|sent|took|gave|wrote|met|ran|done|finished)\b/i.test(q)) && named(a.ref);
     case "reopen_task": case "update_task": case "remove_task": return (TASK_EDIT(q) || yes) && named(a.ref);
@@ -1056,7 +1090,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
 }
 /** The changes their message asked for, and the ones it didn't (skipped). */
 export function onlyAsked(actions: Action[], q: string, titleOf: (ref: string) => string, lastReply = ""): { keep: Action[]; skipped: Action[] } {
-  if (!mayChange(q) && !/^\s*(yes|yeah|yep|sure|ok(ay)?|do it|go ahead)\b/i.test(q)) return { keep: [], skipped: actions };
+  if (!mayChange(q) && !saidYes(q)) return { keep: [], skipped: actions };
   const keep: Action[] = [], skipped: Action[] = [];
   for (const a of actions) (asked(a, q, titleOf, lastReply) ? keep : skipped).push(a);
   return { keep, skipped };
