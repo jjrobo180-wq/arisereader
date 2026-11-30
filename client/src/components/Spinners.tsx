@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type PointerEvent as PEvent, type ReactNod
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { buzz, setFeel, useFeel, reducedMotion } from "@/components/look-os/feel";
+import { lockPageScroll } from "@/lib/scrollLock";
 
 type Spec = { id: string; name: string; note: string; arms: number; /** Slowing per second (lower spins longer). */ drag: number; draw: (ink: string, mid: string, ground: string) => ReactNode };
 const C = 200; // the drawing is 400 x 400 around (200, 200)
@@ -84,10 +85,10 @@ function FullScreen({ start, light, onClose }: { start: number; light: boolean; 
   const go = (n: number) => { const k = (n + SPINNERS.length) % SPINNERS.length; keep(PICK, SPINNERS[k].id); st.current.w = 0; setI(k); };
 
   useEffect(() => {
-    const prev = document.body.style.overflow; document.body.style.overflow = "hidden";
+    const unlock = lockPageScroll({ fixed: true });
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); if (e.key === "ArrowRight") go(i + 1); if (e.key === "ArrowLeft") go(i - 1); };
     window.addEventListener("keydown", key);
-    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", key); };
+    return () => { unlock(); window.removeEventListener("keydown", key); };
   });
 
   // The spin: degrees per second, slowing exponentially on its bearing plus a little rolling friction, so it settles.
