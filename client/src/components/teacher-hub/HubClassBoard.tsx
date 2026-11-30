@@ -2,6 +2,7 @@
 // mark each student's minutes (usual minutes, other minutes, absent), how each did and a note for each, a note for
 // the class itself (the lesson, what was taught, follow up, with files and scaffolds one tap away), and add or take
 // out students. The class notes are the push-in notes (shared/pushIn.ts); the minutes are the service logs.
+import { StudentTodoBox } from "./StudentTodos";
 import { Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Check, ChevronLeft, ChevronRight, Clock, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Trash2, UserMinus, UserPlus, UserX, Users } from "lucide-react";
@@ -329,6 +330,8 @@ function ClassPage({ workspace, setWorkspace, makeId, today, group, day, onDay, 
                 </div>
                 <MarkChips name={s.student} participation={entry.participation} behavior={entry.behavior} onChange={(c) => setEntry(s.student, c)} />
                 <TextArea value={entry.note || ""} maxLength={PUSH_IN_LIMITS.note} onChange={(e) => setEntry(s.student, { note: e.target.value })} rows={2} aria-label={`Note about ${s.student}`} placeholder={`A note about ${s.student.split(" ")[0]}`} className="mt-2 !min-h-[3rem]" data-testid="class-student-note" />
+                {/* Action steps for this student: WorkHub to-dos too (Tasks, on the Students list). */}
+                <StudentTodoBox workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} student={s.student} />
               </li>
             );
           })}

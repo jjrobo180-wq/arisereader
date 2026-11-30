@@ -54,6 +54,7 @@ export function TaskRow({ plain = false, task, today, workspace, setWorkspace, m
         ) : task.notes && <p className="mt-0.5 line-clamp-2 whitespace-pre-wrap text-xs text-slate-500 [overflow-wrap:anywhere]" data-testid="task-notes">{task.notes}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500">
           {list && <span className="rounded-lg bg-slate-50 px-2 py-1 text-slate-500"><span className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: list.color }} />{list.name}</span>}
+          {task.student && <span className="rounded-lg bg-teal-50 px-2 py-1 text-teal-800" data-testid="task-student">For {task.student}</span>}
           {task.priority === "high" && !task.done && <span className="rounded-lg bg-orange-50 px-2 py-1 text-orange-600">High priority</span>}
           {!task.done && <DueChip date={task.dueDate} time={task.dueTime} today={today} />}
           {task.done && task.dueDate && <span>Was due {friendlyDate(task.dueDate, today)}{task.dueTime ? ` · ${clock12(task.dueTime)}` : ""}</span>}

@@ -264,7 +264,7 @@ test("class notes ride along in the saved workspace, and a teacher with only not
 
 test("the Minutes tab opens on Main: each class opens its page, with the class note and every student's minutes and note", () => {
   const tab = read("client/src/components/teacher-hub/HubProgress.tsx");
-  assert.match(tab, /\[\["main", "Main"\], \["quick", "Quick log"\]\]/);
+  assert.match(tab, /\[\["main", "Main"\], \["quick", "Quick log"\], \["todos", "Student to-dos"\]\]/);
   assert.match(tab, /<ClassBoard workspace=\{workspace\}/);
   const board = read("client/src/components/teacher-hub/HubClassBoard.tsx");
   for (const id of ["class-board", "board-class", "class-page", "class-note", "class-note-title", "class-note-taught", "class-note-more", "class-student-card", "class-student-log", "class-student-absent", "class-student-note", "class-student-remove", "class-add-students", "class-log-all"]) assert.ok(board.includes(`data-testid="${id}"`), id);

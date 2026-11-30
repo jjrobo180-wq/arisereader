@@ -1,5 +1,6 @@
 // Arise WorkHub: IEP goal progress monitoring and service-minute tracking (push-in, pull-out and the rest).
 // The rules are in shared/hubProgress.ts.
+import { StudentTodosPage } from "./StudentTodos";
 import { ItemConnections } from "./HubLinks";
 import { GoalQuizResults } from "./HubGoalQuiz";
 import { useEffect, useMemo, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
@@ -197,9 +198,9 @@ type LogDraft = {
  * Two ways to look at the minutes. Main: the day's classes; tap one to mark each student's minutes, how they did, a note
  * for each and a note for the class, and to add or take out students. Quick log: the week as a grid, one tap a block.
  */
-type MinutesLook = "main" | "quick";
-const LOOKS: [MinutesLook, string][] = [["main", "Main"], ["quick", "Quick log"]];
-const readLook = (): MinutesLook => { try { return localStorage.getItem("arise-hub-minutes-look") === "quick" ? "quick" : "main"; } catch { return "main"; } };
+type MinutesLook = "main" | "quick" | "todos";
+const LOOKS: [MinutesLook, string][] = [["main", "Main"], ["quick", "Quick log"], ["todos", "Student to-dos"]];
+const readLook = (): MinutesLook => { try { const v = localStorage.getItem("arise-hub-minutes-look"); return v === "quick" || v === "todos" ? v : "main"; } catch { return "main"; } };
 /** Another case manager's minutes are only looked at: the Quick log works on them (the Main view writes class notes). */
 const VIEW_ONLY_LOOKS: MinutesLook[] = ["quick"];
 /** A plan being set: counted by the day (a day guide) or by the week. */
@@ -441,6 +442,7 @@ export function MinutesTab({ workspace: own, setWorkspace: setOwn, remove: remov
         )}
       </section>
 
+      {look === "todos" && <StudentTodosPage workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} />}
       {look === "main" && <ClassBoard workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} token={token} say={setSaved}
         onOther={logFrom} onEditLog={editLog} onAddStudents={setClassAdd} onDeleteClass={setClassDelete} onEditClass={(k) => setClassForm(k ?? "")} onSetup={() => setEditing(true)}
         onEditPlan={(planId) => { const p = plans.find((x) => x.id === planId); if (p) editPlan(p); }} />}
