@@ -60,7 +60,7 @@ test("every dollar amount in an answer must be in what the AI was given", () => 
   assert.equal(needsCareful("how many calories do i have left"), true);
   assert.equal(needsCareful("tell me a joke"), false);
   const server = readFileSync("server/lifeAssistant.ts", "utf8");
-  assert.match(server, /const unknown = madeUpAmounts\(answer\.reply, known\);/);
+  assert.match(server, /const exact = madeUpFacts\(reply, known\)/);
   assert.match(server, /max_tokens: opts\?\.careful \? 4000 : 1200/, "careful answers go to the smarter model (needsSmart: 2500+ tokens)");
   assert.match(server, /temperature: 0\.2/);
 });
