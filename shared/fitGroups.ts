@@ -141,24 +141,19 @@ export const FIT_PLUGINS: FitPlugin[] = [
 ];
 export const FIT_PLUGIN_BY_ID = new Map(FIT_PLUGINS.map((p) => [p.id, p]));
 
-/** A tracker plugin is added when Health & Fitness is on, its tab is on, and its main part is on. */
-export function fitPluginOn(p: FitGroupPrefs, cookedOn: boolean, x: Pick<FitPlugin, "group" | "parts">): boolean {
-  return cookedOn && !p.off.includes(x.group) && !p.partsOff.includes(x.parts[0]);
+/** Each tracker is its own app (the owner, Nov 29, 2026: "each plugin should be a separate plugin, not in the same
+ *  plugin"): added to family.fitInstalled, shown in the menu by its own name and opened on its own, with only its own
+ *  screens. The data is Health & Fitness's, so a glass of water logged in Water shows in Health & Fitness too. */
+export const fitInstalledOn = (installed: readonly string[] | undefined, id: string) => !!installed?.includes(id);
+export function setFitInstalled(installed: readonly string[] | undefined, id: string, on: boolean): string[] {
+  const now = (installed ?? []).filter((x) => FIT_PLUGIN_BY_ID.has(x) && x !== id);
+  return on && FIT_PLUGIN_BY_ID.has(id) ? FIT_PLUGINS.map((p) => p.id).filter((x) => x === id || now.includes(x)) : now;
 }
-/** Adds or removes one tracker plugin. The first one added to Health & Fitness (or to a tab that was off) shows
- *  only itself, not everything else. `cooked` is whether Health & Fitness should be on afterwards. */
-export function setFitPlugin(p: FitGroupPrefs, cookedOn: boolean, x: Pick<FitPlugin, "group" | "parts">, on: boolean): { prefs: FitGroupPrefs; cooked: boolean } {
-  const all = FIT_GROUPS.flatMap((g) => g.parts.map((q) => q.id));
-  const tab = FIT_GROUP_BY_ID.get(x.group)!.parts.map((q) => q.id);
-  if (on) {
-    let partsOff = p.partsOff, off = p.off;
-    if (!cookedOn) { off = FIT_GROUPS.map((g) => g.id).filter((g) => g !== x.group); partsOff = all.filter((id) => !x.parts.includes(id)); }
-    else if (p.off.includes(x.group)) { off = p.off.filter((g) => g !== x.group); partsOff = [...new Set([...p.partsOff, ...tab])].filter((id) => !x.parts.includes(id)); }
-    else partsOff = p.partsOff.filter((id) => !x.parts.includes(id));
-    return { prefs: { ...p, off, partsOff }, cooked: true };
-  }
-  const partsOff = [...new Set([...p.partsOff, ...x.parts])];
-  const off = tab.every((id) => partsOff.includes(id)) ? [...new Set([...p.off, x.group])] : p.off;
-  const next = { ...p, off, partsOff };
-  return { prefs: next, cooked: cookedOn && groupsOn(next).length > 0 };
+/** The Health and Fitness plugin bundle: every tracker, each added as its own app. */
+export const allFitPlugins = () => FIT_PLUGINS.map((p) => p.id);
+export const fitBundleOn = (installed: readonly string[] | undefined) => FIT_PLUGINS.every((p) => installed?.includes(p.id));
+/** The parts a tracker app shows, as one page of Health & Fitness (FitGroupPage draws it). */
+export function fitPluginGroup(p: FitPlugin): FitGroup {
+  const parts = p.parts.map((id) => FIT_GROUPS.flatMap((g) => g.parts).find((x) => x.id === id)!).filter(Boolean);
+  return { id: p.group, label: p.name, icon: p.icon, detail: p.tagline, parts };
 }

@@ -33,7 +33,7 @@ import { MaxesApp, TemplatesApp } from "./FitMaxes";
 import { AppsTab, APP_ICONS, FriendsApp, GuidedApp, RecoveryApp, StepsApp, WaterApp, YourAppsRow } from "./FitApps";
 import { FormCheck } from "./FitForm";
 import { FIT_APP_BY_ID, appsOf, type FitAppId } from "@shared/fitApps";
-import { FIT_GROUP_BY_ID, INLINE_PARTS, groupOf, groupPrefsOf, groupsOn, isGroupId, partsOn, type FitGroupId, type FitPartId } from "@shared/fitGroups";
+import { FIT_GROUP_BY_ID, INLINE_PARTS, groupOf, groupPrefsOf, groupsOn, isGroupId, partsOn, type FitGroup, type FitGroupId, type FitPartId } from "@shared/fitGroups";
 import { FitGroupPage } from "./FitGroupPage";
 import { usePluginDots } from "@/lib/pluginDots";
 import { NativeSheet, SheetGroup, SheetRow } from "@/components/NativeSheet";
@@ -403,6 +403,9 @@ export type FitEmbed = {
   start?: string | null;
   /** A trainer's invite code from a link (#/to-do?go=cooked&coach=…). */
   coach?: string | null;
+  /** One Health & Fitness tracker as its own app (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS): only
+   *  its own screens, no Today and no other tabs. */
+  only?: FitGroup;
 };
 
 /** Cooked as a plugin inside Arise To Do: the same screens and data, To Do's look, To Do's messages. */
@@ -470,6 +473,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   /** Inside To Do: shows a part in its tab, if that tab and part are on. */
   const showPart = (id: FitPartId): boolean => {
     const g = groupOf(id);
+    if (embed?.only) return false; // a tracker on its own opens anything else over itself
     if (!embed || !g || !groups.some((x) => x.id === g) || gprefs.partsOff.includes(id) || !INLINE_PARTS.has(id)) return false;
     if (id === "eat" && !plus) { ask("eat-out"); return true; }
     setApp(null); setPartOf((p) => ({ ...p, [g]: id })); go(g);
@@ -612,7 +616,12 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       default: return null;
     }
   };
-  const page = <>
+  // A tracker on its own: just its screens (and its tools), nothing else from Health & Fitness.
+  const only = embed?.only;
+  const [onlyPart, setOnlyPart] = useState<FitPartId | undefined>(only?.parts.find((x) => INLINE_PARTS.has(x.id))?.id);
+  const page = only ? <FitGroupPage group={only} parts={only.parts} current={onlyPart ?? only.parts[0].id} onPick={setOnlyPart}
+    onTool={(id) => openApp(id as FitAppId)} waiting={waiting} render={(id) => screen(id, true, () => {})} />
+  : <>
     {/* key={tab}: each tab's screen re-mounts, so it slides up into place and its rings and bars fill. */}
     <div key={tab} className="fit-in">
       {tab === "today" && <TodayTab layout={layout} data={data} update={update} onApp={openApp} onAllApps={() => go("apps")} onStartProgram={startProgram} onSettings={() => setSettings(true)} onCoach={() => setCoach(true)} onStart={startNow} onOver={setOver} token={token} user={first} list={list} sleepGuess={sleepAuto.guess} onSkipSleep={sleepAuto.skip} say={say} />}

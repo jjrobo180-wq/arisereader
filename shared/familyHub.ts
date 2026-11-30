@@ -341,6 +341,8 @@ export type Family = {
   /** Kit plugins added from WorkHub's shelf (App Store). LifeHub's own kit plugins are menu
    *  sections instead; these are the crossed-over ones, opened like the Notes/Sheets apps. */
   kitInstalled?: string[];
+  /** Health & Fitness trackers added as their own apps (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS). */
+  fitInstalled?: string[];
   /** The side menu's order, one list for every section and plugin (shared/menuOrder.ts): section ids,
    *  and "x:" + a plugin's key ("x:notes:<id>", "x:kit:<id>", "x:drive"...). */
   menuOrder?: string[];
@@ -408,7 +410,7 @@ export const emptyFamily = (): Family => ({
   journal: [], countdowns: [], groceries: [], savedVerses: [], meditations: [], savedQuotes: [],
   widgets: { stickies: false }, stickies: [], randomLists: [], savedWords: [], browserMarks: [], linkPage: { title: "", bio: "", links: [] },
   habits: [], gratitude: [], focusLog: [], recipes: [], meals: [], care: [], birthdays: [], contacts: [], subscriptions: [], jars: [], collections: [], weather: { place: "", unit: "F" },
-  sleep: [], sleepApp: emptySleepApp(), sleepFinder: emptySleepFinder(), earshot: emptyEarshot(), workouts: [], routines: [], milestones: [], ious: [], allowance: [], giftCards: [], warranties: [], mileage: [], mileageRate: 0.7, clocks: [], medical: [], kit: [], kitInstalled: [],
+  sleep: [], sleepApp: emptySleepApp(), sleepFinder: emptySleepFinder(), earshot: emptyEarshot(), workouts: [], routines: [], milestones: [], ious: [], allowance: [], giftCards: [], warranties: [], mileage: [], mileageRate: 0.7, clocks: [], medical: [], kit: [], kitInstalled: [], fitInstalled: [],
   notesInstalled: [], notesApps: {}, lock: null,
   sheetsInstalled: [], sheets: {}, driveInstalled: false, drive: [], dropInstalled: false, briefOff: false, bundleSet: {}, superPages: {}, kitchen: emptyKitchen(),
 });
@@ -788,6 +790,7 @@ export function cleanFamily(input: unknown): Family {
     }),
     kit: cleanKit(raw.kit),
     kitInstalled: Array.isArray(raw.kitInstalled) ? raw.kitInstalled.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) : [],
+    fitInstalled: Array.isArray(raw.fitInstalled) ? [...new Set(raw.fitInstalled.filter((x: unknown): x is string => typeof x === "string" && /^life-fit-[a-z-]{2,20}$/.test(x)))].slice(0, 40) as string[] : [],
     ...(Array.isArray(raw.menuOrder) ? { menuOrder: raw.menuOrder.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) } : {}),
     savedQuotes: Array.isArray(raw.savedQuotes) ? [...new Set(raw.savedQuotes.filter((x: unknown) => typeof x === "string" && x && (x as string).length <= 40))].slice(0, LIMITS.savedQuotes) as string[] : [],
     lock: cleanLock(raw.lock),

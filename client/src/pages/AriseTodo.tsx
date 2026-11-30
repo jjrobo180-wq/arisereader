@@ -168,6 +168,7 @@ import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
 const DailyDoneSync = lazy(() => import("@/components/daily/WithDaily").then((m) => ({ default: m.SafeDailyDoneSync })));
 // Cooked, Cooked PT, Arise Notes and Podster as plugins inside To Do (each loaded when it's first opened).
 const CookedInDuo = lazy(() => import("@/components/super-apps/CookedInDuo"));
+const FitTrackerInDuo = lazy(() => import("@/components/super-apps/CookedInDuo").then((m) => ({ default: m.FitTrackerInDuo })));
 const CookedPtInDuo = lazy(() => import("@/components/super-apps/CookedPtInDuo"));
 const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
 const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
@@ -175,9 +176,7 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
-import { useFitData } from "@/pages/fit/fitStore";
-import { appsOf } from "@shared/fitApps";
-import { fitPluginOn, groupPrefsOf, setFitPlugin } from "@shared/fitGroups";
+import { FIT_PLUGIN_BY_ID, allFitPlugins, fitBundleOn, setFitInstalled } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -390,9 +389,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const hubTitle = familySpace ? "FamilyHub" : "LifeHub";
   const [location, navigate] = useLocation();
   const { user, token, logout } = useAuth();
-  // Arise Health & Fitness's tabs are their own plugins (Daily Health, Food & Nutrition, Workouts...): which are on
-  // is kept with the fitness data (the same switches as its own tab settings).
-  const fitStore = useFitData(space === "family" ? null : token);
   const onTodoSite = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
   const goToSiteHome = () => onTodoSite ? window.location.assign("/") : navigate("/");
   /** The plugin waiting on "Remove it from your menu?" (asked in the page; see removeFromMenu). */
@@ -955,6 +951,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Kit plugins added from WorkHub's shelf. LifeHub's own kits are sections, so these are only
    *  the crossed-over ones; they open full-page like a Notes-app install. */
   // Health & fitness kits are gone (Cooked covers them): hidden from the menu even if added before.
+  /** Health & Fitness trackers added as their own apps (shared/fitGroups.ts), in the gallery's order. Not in FamilyHub. */
+  const myTrackers = familySpace ? [] : (family.fitInstalled ?? []).map((id) => FIT_PLUGIN_BY_ID.get(id)).filter((t): t is NonNullable<ReturnType<typeof FIT_PLUGIN_BY_ID.get>> => !!t);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
   const pinnableApps = [...pinnableNotes, ...pinnableSheets, ...(drivePlugin ? [drivePlugin] : []), ...(dropPlugin ? [dropPlugin] : [])];
   const layout = withSharedLook(cleanLifeLayout(family.layout, pinnableApps.map((p) => p.id)), "life");
@@ -963,7 +961,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.
   const lifeMovable = collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => (TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader") as string[];
   const lifeNatural = [...lifeMovable, ...pinnableNotes.map((p) => `x:notes:${p.id}`), ...installedOffice.map((p) => `x:office:${p.id}`), ...pinnableSheets.map((p) => `x:sheets:${p.id}`),
-    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`)];
+    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`)];
   const lifeOrder = orderMenu(lifeNatural, family.menuOrder);
   // Home and Tasks first, then the list you arrange, then Notifications and Family & settings.
   const lifeFixed = collapseGroups(builtInSections, sections).filter((id) => !(TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader");
@@ -1253,6 +1251,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),
+    ...myTrackers.map((t) => ({ id: `kit-fit:${t.id}`, label: t.name, icon: <OfficeAppIcon icon={t.icon} />, active: kitOpen === `fit:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`fit:${t.id}`); } })),
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
     { id: "app-store", label: "Plugin Gallery", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
   ];
@@ -1414,22 +1413,25 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri in a hub that doesn't have it yet:
   // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
   aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
-  const fitPrefs = () => { const a = appsOf(fitStore.data.apps); return groupPrefsOf(a.groups, a.added); };
-  /** A Health & Fitness tracker plugin (Water, Sleep, Food Diary, Workouts…) is added when Health & Fitness is on and
-   *  that tracker is switched on in it (shared/fitGroups.ts). */
-  const isInstalledHere = (p: Plugin) => p.target.kind === "fitPart" ? fitPluginOn(fitPrefs(), isOn("cooked", family), p.target) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
+  /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
+   *  the bundle is added when Health & Fitness itself is on or every tracker is. */
+  const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? isOn("cooked", family) || fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
   const togglePlugin = (p: Plugin, on: boolean) => {
         if (p.target.kind === "fitPart") {
-          const t = p.target, was = isOn("cooked", family);
-          const cooked = PLUGINS.find((x) => x.id === "life-cooked");
-          const r = setFitPlugin(fitPrefs(), was, t, on);
-          fitStore.update((d) => { const a = appsOf(d.apps); return { ...d, apps: { ...a, groups: setFitPlugin(groupPrefsOf(a.groups, a.added), was, t, on).prefs } }; });
-          if (cooked && r.cooked !== was) setFamily((f) => setLifePlugin(f, cooked, r.cooked));
-          if (on) setMessage(`${p.name} added. It's in Health & Fitness in your menu.`);
+          const id = p.id;
+          setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, on) }));
+          if (on) setMessage(`${p.name} added. It's in your menu as its own app.`);
+          else if (kitOpen === `fit:${id}`) setKitOpen(null);
           return;
         }
-        // The bundle: every tab on again.
-        if (on && p.id === "life-cooked") fitStore.update((d) => { const a = appsOf(d.apps); return { ...d, apps: { ...a, groups: { ...groupPrefsOf(a.groups, a.added), off: [], partsOff: [] } } }; });
+        // The Health and Fitness plugin bundle: every tracker, each added as its own app. Removing it removes them all
+        // (and the combined Health & Fitness app, for anyone who had it).
+        if (p.id === "life-cooked") {
+          setFamily((f) => { const next = { ...f, fitInstalled: on ? allFitPlugins() : [] }; return on ? next : setLifePlugin(next, p, false); });
+          if (on) setMessage("All 22 Health & Fitness apps added. Each one is in your menu.");
+          else if (kitOpen?.startsWith("fit:")) setKitOpen(null);
+          return;
+        }
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
         if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
@@ -1529,6 +1531,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === d.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
                 <Puzzle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{d.name}</span>
               </button>{removeX(d.name, () => setRemoving({ label: d.name, run: () => { setFamily((f) => ({ ...f, kitInstalled: (f.kitInstalled ?? []).filter((k) => k !== d.id) })); if (kitOpen === d.id) setKitOpen(null); } }), `lifehub-remove-kit-${d.id}`)}
+            </> }));
+  myTrackers.forEach((t) => lifeExtras.set(`x:fit:${t.id}`, { label: t.name, body: <>
+              <button type="button" onClick={() => { closeApps(); setKitOpen(`fit:${t.id}`); }} aria-current={kitOpen === `fit:${t.id}` ? "page" : undefined} data-testid={`lifehub-fit-${t.id}`}
+                className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `fit:${t.id}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
+                <OfficeAppIcon icon={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{t.name}</span>
+              </button>{removeX(t.name, () => setRemoving({ label: t.name, run: () => { setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, t.id, false) })); if (kitOpen === `fit:${t.id}`) setKitOpen(null); } }), `lifehub-remove-fit-${t.id}`)}
             </> }));
   /** Up and down arrows on hover, for any item in the computer's side menu. */
   const lifeArrows = (key: string, label: string) => (
@@ -1689,8 +1697,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       onToggle={togglePlugin}
       onOpen={(p: Plugin) => {
         const at = pluginOpens(p);
-        // A Health & Fitness tracker opens on its own page.
-        if (p.target.kind === "fitPart") setSuperStart({ app: "cooked", page: p.target.parts[0], s: null, e: null, coach: null, at: Date.now() });
+        // A Health & Fitness tracker is its own app.
+        if (p.target.kind === "fitPart") { closeApps(); setKitOpen(`fit:${p.id}`); setStore(false); return; }
         if (at && "section" in at) setSection(at.section);
         if (p.target.kind === "brief") { setBriefOpen(true); setStore(false); return; }
         if (p.target.kind === "sheetsApp") { setSheetsAppOpen(p.target.id); setStore(false); return; }
@@ -1914,6 +1922,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
             </div>
             <DropApp say={setMessage} token={token} />
+          </div>}
+          {kitOpen?.startsWith("fit:") && FIT_PLUGIN_BY_ID.get(kitOpen.slice(4)) && <div className="mt-2" data-testid="lifehub-fit-app">
+            <SuperBoundary key={kitOpen} name={FIT_PLUGIN_BY_ID.get(kitOpen.slice(4))!.name}><Suspense fallback={superWaiting}><FitTrackerInDuo id={kitOpen.slice(4)} say={setMessage} night={night} /></Suspense></SuperBoundary>
           </div>}
           {kitOpen?.startsWith("pro:") && <div className="mt-2" data-testid="lifehub-pro-app">
             <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><ProAppInHub id={kitOpen.slice(4)} /></Suspense></SuperBoundary>

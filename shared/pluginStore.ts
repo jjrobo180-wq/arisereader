@@ -470,7 +470,7 @@ export const PLUGINS: readonly Plugin[] = [
     features: ["A button on every page and in the tab bar", "Knows your whole app and its history", "Photos, PDFs, documents and talking", "Every change has an Undo"], target: { kind: "assistant" } },
   // Arise Health & Fitness, one plugin per tracker (Nov 29, 2026): Water, Sleep, Medicine, Food Diary, Workouts,
   // Running, Yoga, Steps… (shared/fitGroups.ts FIT_PLUGINS). All of them together are the "Arise Health and Fitness
-  // plugin bundle" (life-cooked). Each opens Health & Fitness on its own page.
+  // plugin bundle" (life-cooked). Each is its own app in the menu (family.fitInstalled).
   ...FIT_PLUGINS.map((f): Plugin => ({ id: f.id, hub: "life", name: f.name, tagline: f.tagline, category: "Health & Fitness", icon: f.icon, color: f.color,
     description: f.description, features: f.features, target: { kind: "fitPart", group: f.group, parts: f.parts } })),
   WIDGETS_PLUGIN("life"),
@@ -910,7 +910,8 @@ export function pluginOpens(p: Plugin): { tab: HubTab } | { section: FamilySecti
   if (t.kind === "section") return { section: t.section };
   if (t.kind === "layer" || t.kind === "widget") return { section: t.opens };
   if (t.kind === "connection") return t.needs;
-  if (t.kind === "fitPart") return { section: "cooked" };
+  // A Health & Fitness tracker is its own app, opened by the hub (AriseTodo.tsx "fit:<id>"), not a page of one.
+  if (t.kind === "fitPart") return null;
   return null;
 }
 
@@ -988,6 +989,7 @@ export function lifeInstalled(p: Plugin, family: Pick<Family, "sections" | "laye
   if (t.kind === "assistant") return !!(family.widgets as { chat?: boolean } | undefined)?.chat;
   // A Kit plugin from WorkHub's shelf, added here. LifeHub's own kits are sections instead.
   if (t.kind === "kit") return !!family.kitInstalled?.includes(t.id);
+  if (t.kind === "fitPart") return !!(family as { fitInstalled?: string[] }).fitInstalled?.includes(p.id);
   if (t.kind === "notesApp") return !!notesInstalled?.includes(t.id);
   if (t.kind === "sheetsApp" || t.kind === "officeApp") return !!sheetsInstalled?.includes(t.id);
   if (t.kind === "driveApp") return !!family.driveInstalled;
@@ -1214,7 +1216,7 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
     description: "For the two of you, added together: gifts and dates, relationships, a date night jar, at-home date ideas, questions for couples, travel ideas, cafés to try, shows and events, and movies you've seen.",
     plugins: ["life-datehub", "life-relationships", "life-kit-date-jar", "life-kit-home-dates", "life-kit-couple-questions", "life-kit-travel-ideas", "life-kit-coffee-shops", "life-kit-concerts", "life-kit-movies-seen"] },
   { id: "life-pack-health", hub: "life", name: "Health & wellness", tagline: "Food, fitness, calm and a journal", icon: "HeartPulse", color: "#dc2626",
-    description: "Feeling good, added together: Cooked for food, Cooked PT for fitness, a journal with daily inspiration, focus and routines, goals, a calm corner, calm sounds, worry time and a thought record.",
+    description: "Feeling good, added together: every Health & Fitness tracker as its own app (Water, Sleep, Food Diary, Workouts, Steps and the rest), Cooked PT for fitness, a journal with daily inspiration, focus and routines, goals, a calm corner, calm sounds, worry time and a thought record.",
     plugins: ["life-cooked", "life-cookedpt", "life-inspire", "life-focushub", "life-goals", "life-pro-calm-corner", "life-pro-sounds", "life-pro-worry", "life-ai-thought-reframe"] },
   { id: "life-pack-baby", hub: "life", name: "Baby & toddler", tagline: "Feedings, naps, diapers and firsts", icon: "Baby", color: "#0ea5e9",
     description: "The early years, added together: feedings, naps, diapers and tummy time, baby's firsts, a growth chart, new baby essentials, baby-proofing, the diaper bag, calm-down strategies and parenting tips.",

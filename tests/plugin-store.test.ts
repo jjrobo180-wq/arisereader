@@ -236,31 +236,36 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   // Every part of every tab belongs to exactly one plugin.
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
-  for (const p of fit) { assert.deepEqual(pluginOpens(p), { section: "cooked" }); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
+  for (const p of fit) { assert.equal(pluginOpens(p), null, "its own app, not a page of Health & Fitness"); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
   assert.equal(life.find((p) => p.id === "life-cooked")?.name, "Arise Health and Fitness plugin bundle");
 });
 
-test("adding and removing one Health & Fitness tracker changes only that tracker", async () => {
-  const { FIT_PLUGIN_BY_ID, defaultGroupPrefs, fitPluginOn, setFitPlugin, groupsOn } = await import("../shared/fitGroups");
-  const water = FIT_PLUGIN_BY_ID.get("life-fit-water")!, sleep = FIT_PLUGIN_BY_ID.get("life-fit-sleep")!, food = FIT_PLUGIN_BY_ID.get("life-fit-food")!, work = FIT_PLUGIN_BY_ID.get("life-fit-workouts")!;
-  // The first one, with Health & Fitness off: only Water shows.
-  let r = setFitPlugin(defaultGroupPrefs(), false, water, true);
-  assert.equal(r.cooked, true);
-  assert.equal(fitPluginOn(r.prefs, true, water), true);
-  for (const x of [sleep, food, work]) assert.equal(fitPluginOn(r.prefs, true, x), false, x.name);
-  // Then Food, in another tab: Food shows, Meal prep (same tab) still doesn't.
-  r = setFitPlugin(r.prefs, true, food, true);
-  assert.equal(fitPluginOn(r.prefs, true, food), true);
-  assert.equal(fitPluginOn(r.prefs, true, FIT_PLUGIN_BY_ID.get("life-fit-meal-prep")!), false);
-  assert.deepEqual(groupsOn(r.prefs).map((g) => g.id), ["g-daily", "g-food"]);
-  // Sleep joins Water's tab.
-  r = setFitPlugin(r.prefs, true, sleep, true);
-  assert.equal(fitPluginOn(r.prefs, true, sleep) && fitPluginOn(r.prefs, true, water), true);
-  // Removing Food empties its tab; removing the last one turns Health & Fitness off.
-  r = setFitPlugin(r.prefs, true, food, false);
-  assert.equal(groupsOn(r.prefs).some((g) => g.id === "g-food"), false);
-  r = setFitPlugin(setFitPlugin(r.prefs, true, water, false).prefs, true, sleep, false);
-  assert.equal(r.cooked, false);
-  // Someone who already had everything on: each tracker shows as added.
-  for (const x of [water, sleep, food, work]) assert.equal(fitPluginOn({ ...defaultGroupPrefs(), partsOff: [] }, true, x), true);
+test("each Health & Fitness tracker is its own app: added, opened and removed on its own", async () => {
+  const { FIT_PLUGINS, setFitInstalled, fitBundleOn, allFitPlugins, fitPluginGroup, FIT_PLUGIN_BY_ID } = await import("../shared/fitGroups");
+  const { pluginsFor, lifeInstalled } = await import("../shared/pluginStore");
+  const { emptyFamily, cleanFamily } = await import("../shared/familyHub");
+  const life = pluginsFor("life", { teacher: false, arise: false });
+  const water = life.find((p) => p.id === "life-fit-water")!, sleep = life.find((p) => p.id === "life-fit-sleep")!;
+  let f: any = { ...emptyFamily(), fitInstalled: setFitInstalled([], water.id, true) };
+  assert.equal(lifeInstalled(water, f), true);
+  assert.equal(lifeInstalled(sleep, f), false, "adding Water adds only Water");
+  assert.equal(f.sections.cooked ?? false, false, "and not the combined Health & Fitness app");
+  f = { ...f, fitInstalled: setFitInstalled(f.fitInstalled, sleep.id, true) };
+  f = { ...f, fitInstalled: setFitInstalled(f.fitInstalled, water.id, false) };
+  assert.deepEqual(f.fitInstalled, ["life-fit-sleep"]);
+  // Saved and loaded again; nonsense is dropped.
+  assert.deepEqual(cleanFamily({ ...emptyFamily(), fitInstalled: ["life-fit-sleep", "x", 5, "life-fit-sleep"] }).fitInstalled, ["life-fit-sleep"]);
+  // The bundle is all of them, each its own app.
+  assert.equal(fitBundleOn(allFitPlugins()), true);
+  assert.equal(fitBundleOn(["life-fit-water"]), false);
+  assert.equal(allFitPlugins().length, FIT_PLUGINS.length);
+  // Each one opens with only its own screens: Sleep is sleep, sleep sounds and the smart alarm, nothing else.
+  assert.deepEqual(fitPluginGroup(FIT_PLUGIN_BY_ID.get("life-fit-sleep")!).parts.map((p) => p.id), ["sleep", "sounds", "pillow"]);
+  assert.equal(fitPluginGroup(FIT_PLUGIN_BY_ID.get("life-fit-water")!).label, "Water");
+  // The hub wires it: its own menu item and its own screen.
+  const { readFileSync } = await import("node:fs");
+  const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(todo, /myTrackers\.map\(\(t\) => \(\{ id: `kit-fit:\$\{t\.id\}`/);
+  assert.match(todo, /<FitTrackerInDuo id=\{kitOpen\.slice\(4\)\}/);
+  assert.match(todo, /if \(p\.target\.kind === "fitPart"\) \{ closeApps\(\); setKitOpen\(`fit:\$\{p\.id\}`\)/);
 });

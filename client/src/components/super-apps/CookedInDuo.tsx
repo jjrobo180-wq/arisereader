@@ -3,6 +3,7 @@
 // own; Edit (FitTabsEditor.tsx) turns tabs and Today's tools on and off and puts them in order.
 import { useMemo } from "react";
 import { superAppOf } from "@shared/superApps";
+import { FIT_PLUGIN_BY_ID, fitPluginGroup } from "@shared/fitGroups";
 import type { FitEmbed } from "@/pages/fit/FitApp";
 import { FitInDuo } from "@/pages/fit/FitApp";
 import { PageStrip, SuperHead } from "./SuperShell";
@@ -21,4 +22,17 @@ export default function CookedInDuo({ say, night, start, coach }: { say: (m: str
     },
   }), [night, start, coach]); // eslint-disable-line react-hooks/exhaustive-deps
   return <InDuoCtx.Provider value><div className="super-cooked" data-testid="super-app-cooked"><FitInDuo say={say} embed={embed} /></div></InDuoCtx.Provider>;
+}
+
+/** One Health & Fitness tracker as its own app in To Do's menu (Water, Sleep, Food Diary…, shared/fitGroups.ts
+ *  FIT_PLUGINS): its own name at the top and only its own screens. The data is Health & Fitness's. */
+export function FitTrackerInDuo({ id, say, night }: { id: string; say: (m: string) => void; night: boolean }) {
+  const base = superAppOf("cooked")!;
+  const t = FIT_PLUGIN_BY_ID.get(id);
+  const embed = useMemo<FitEmbed | null>(() => (t ? {
+    night, only: fitPluginGroup(t),
+    top: ({ openSettings }) => <SuperHead app={{ ...base, id: `fit-${t.id.slice(9)}` as any, name: t.name, tagline: t.tagline, color: t.color }} onSettings={openSettings} settingsLabel={`${t.name} settings`} />,
+  } : null), [night, id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!t || !embed) return null;
+  return <InDuoCtx.Provider value><div className="super-cooked" data-testid={`fit-tracker-${t.id}`}><FitInDuo say={say} embed={embed} /></div></InDuoCtx.Provider>;
 }
