@@ -2150,8 +2150,8 @@ function TeacherHubPage() {
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "focus" && <FocusTimer log={Array.isArray((workspace as any).focusLog) ? (workspace as any).focusLog : []} today={TODAY()} say={(t) => toasts.show(t, [])}
             onFocused={(minutes) => setWorkspace((p) => ({ ...p, focusLog: [...(Array.isArray((p as any).focusLog) ? (p as any).focusLog : []), { id: id(), date: TODAY(), minutes }].slice(-500) } as typeof p))} />}
-          {tab === "schedules" && <><HubSchedulePhoto workspace={workspace} setWorkspace={setWorkspace} token={token} seats={seats} makeId={id} say={(t) => toasts.show(t, [])} students={[...new Set([...workspace.students.map((s) => s.name), ...workspace.schedules.map((s) => s.student)].filter(Boolean))].sort((a, b) => a.localeCompare(b))} />
-            <Schedules workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} warnings={scheduleWarnings} seats={seats} /></>}
+          {tab === "schedules" && <Schedules workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} warnings={scheduleWarnings} seats={seats}
+            reader={<HubSchedulePhoto workspace={workspace} setWorkspace={setWorkspace} token={token} seats={seats} makeId={id} say={(t) => toasts.show(t, [])} students={[...new Set([...workspace.students.map((s) => s.name), ...workspace.schedules.map((s) => s.student)].filter(Boolean))].sort((a, b) => a.localeCompare(b))} />} />}
           {tab === "email" && <ForwardingCard token={token} isAdmin={!!user?.isAdmin} />}
           {tab === "email" && <Emails workspace={workspace} setWorkspace={setWorkspace} remove={remove} toast={(text, actions) => { toasts.show(text, actions); }} onViewTasks={() => setTab("tasks")} openId={openEmailId} />}
           </LockedApp>}
@@ -2839,16 +2839,25 @@ function Parents({ workspace, setWorkspace, remove, studentOptions }: SectionPro
   );
 }
 
-function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats }: SectionProps & { studentOptions: () => ReactNode; warnings: ScheduleClash[]; seats: number | null }) {
+// Student schedules: the schedules first; reading one with AI and adding a class are two buttons that open above them.
+function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats, reader }: SectionProps & { studentOptions: () => ReactNode; warnings: ScheduleClash[]; seats: number | null; reader: ReactNode }) {
   const [form, setForm] = useState({ student: "", day: "Monday", start: "08:00", end: "08:30", label: "" });
+  const [panel, setPanel] = useState<"" | "ai" | "add">(() => (workspace.schedules.length ? "" : "ai"));
   function add(e: FormEvent) {
     e.preventDefault();
     setWorkspace((p) => ({ ...p, schedules: [...p.schedules, { id: id(), ...form }] }));
     setForm({ student: "", day: "Monday", start: "08:00", end: "08:30", label: "" });
   }
+  const pill = (v: "ai" | "add", icon: ReactNode, label: string) => <button type="button" onClick={() => setPanel(panel === v ? "" : v)} aria-expanded={panel === v} data-testid={`schedules-${v}`}
+    className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold ${panel === v ? "bg-slate-950 text-white" : "bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{icon}{label}</button>;
   return (
     <>
-      <AddCard title="Add a class yourself" label="Add a class">
+      <div className="flex flex-wrap gap-2">
+        {pill("ai", <Sparkles className="h-4 w-4" />, "Read a schedule with AI")}
+        {pill("add", <Plus className="h-4 w-4" />, "Add a class")}
+      </div>
+      {panel === "ai" && reader}
+      {panel === "add" && <Card title="Add a class yourself">
         <form onSubmit={add} className="grid grid-cols-1 gap-3 md:grid-cols-6">
           <div className="flex gap-1.5 md:col-span-1"><Select value={form.student} onChange={(e) => setForm({ ...form, student: e.target.value })} required>{studentOptions()}</Select>
             <AddStudentButton workspace={workspace} setWorkspace={setWorkspace} makeId={id} seats={seats} label="" className="inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" onAdded={(name) => setForm((f) => ({ ...f, student: name }))} /></div>
@@ -2858,14 +2867,12 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
           <Field placeholder="Class / service" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           <PrimaryButton type="submit"><Plus className="h-4 w-4" /> Add block</PrimaryButton>
         </form>
-      </AddCard>
+      </Card>}
       {/* Closed with X: stays closed until a clash shows up that wasn't there when it was closed. */}
       {warnings.some((c) => !(((workspace as any).scheduleClashHide as string[] | undefined) ?? []).includes(c.key)) && <ScheduleClashes clashes={warnings}
         onFine={(key) => setWorkspace((w) => ({ ...w, scheduleOk: [...(((w as any).scheduleOk as string[]) ?? []), key].slice(-300) } as any))}
         onClose={() => setWorkspace((w) => ({ ...w, scheduleClashHide: warnings.map((c) => c.key).slice(-300) } as any))} />}
-      <Card title="Student schedules">
-        <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
-      </Card>
+      <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
     </>
   );
 }

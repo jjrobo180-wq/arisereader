@@ -21,3 +21,11 @@ test("one line per clash for all its days; empty and alternating blocks aren't c
   assert.equal(shortBlock(out[0].b.label), "Math 7 · Per 1");
   assert.equal(scheduleClashes(rows, [out[0].key]).length, 0);
 });
+
+test("saved labels read cleanly: no \"Per Per 1\" or \"Per Advisory\"", async () => {
+  const { tidyLabel, labelParts } = await import("../shared/hubSchedulePhoto");
+  assert.equal(tidyLabel("Math 7 · Isaac, Kennedy · Rm 213 · Per Per 1"), "Math 7 · Isaac, Kennedy · Rm 213 · Per 1");
+  assert.equal(tidyLabel("Advisory · Ross, Sandra · Rm 213 · Per Advisory"), "Advisory · Ross, Sandra · Rm 213");
+  assert.equal(tidyLabel("No Scheduled Course · Per L/R"), "No Scheduled Course · L/R");
+  assert.deepEqual(labelParts("Math 7 · Rm 213 · Per 1"), { main: "Math 7", rest: "Rm 213 · Per 1" });
+});

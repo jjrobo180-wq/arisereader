@@ -58,8 +58,17 @@ export function blockLabel(r: any): string {
   if (!course && !teacher && !room && !period) return one(r?.label);
   const rm = room && !/^(rm|room)\b/i.test(room) ? `Rm ${room}` : room;
   const per = period && !/^(per|period)\b/i.test(period) && /^\d/.test(period) ? `Per ${period}` : period.replace(/^period\s+/i, "Per ").replace(/^per\s+/i, "Per ");
-  return [course, teacher, rm, per && per.toLowerCase() !== course.toLowerCase() ? per : ""].filter(Boolean).join(" · ");
+  return tidyLabel([course, teacher, rm, per && per.toLowerCase() !== course.toLowerCase() ? per : ""].filter(Boolean).join(" · "));
 }
+/** A saved label read cleanly: "Per Per 1" is "Per 1", "Per Advisory" is "Advisory", and the period isn't repeated
+ *  when it's the class ("Advisory · Per Advisory"). Older blocks were saved with these. */
+export function tidyLabel(label: string): string {
+  const parts = String(label || "").split(" · ").map((x) => x.trim()).filter(Boolean)
+    .map((x) => x.replace(/^(?:per(?:iod)?\.?\s+)+(?=\d)/i, "Per ").replace(/^(?:per(?:iod)?\.?\s+)+(?=[a-z])/i, ""));
+  return parts.filter((x, i) => i === 0 || x.toLowerCase() !== parts[0].toLowerCase()).join(" · ");
+}
+/** The class part of a label ("Math 7") and the rest ("Isaac, Kennedy · Rm 213 · Per 1"). */
+export const labelParts = (label: string) => { const [main, ...rest] = tidyLabel(label || "Schedule block").split(" · "); return { main: main || "Schedule block", rest: rest.join(" · ") }; };
 
 /** The same block on several days, shown once: "Math 7 · 8:47–9:38 · Mon Tue Thu Fri". In time order. */
 export type BlockGroup<T> = { start: string; end: string; label: string; days: ScheduleDay[]; items: T[] };

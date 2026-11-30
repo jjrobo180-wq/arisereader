@@ -56,7 +56,7 @@ test("the prompt names the student and guards against instructions in the photo;
   assert.ok(server.includes("if (!(await deps.gate(req, res))) return;"));
   const page = readFileSync(new URL("../client/src/components/teacher-hub/HubSchedulePhoto.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("/api/teacher-hub/import/schedule") && page.includes("Authorization: `Bearer ${token}`") && page.includes("addScheduleRows("));
-  assert.match(readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8"), /\{tab === "schedules" && <><HubSchedulePhoto /);
+  assert.match(readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8"), /\{tab === "schedules" && <Schedules [^\n]*\n\s*reader=\{<HubSchedulePhoto /);
 });
 
 test("a schedule can be a PDF or a Word, Excel or text file too, not only a photo", () => {
