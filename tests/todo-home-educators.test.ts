@@ -32,3 +32,23 @@ test("the iPhone Duo page lives at /iphone-duo/, in the sitemap, with its own ad
   assert.match(duo, /<a href="\/">For teachers &amp; schools<\/a>/);
   assert.match(read("server/index.ts"), /\{ path: "\/iphone-duo\/", lastmod: "2026-11-22", priority: "0\.9" \}/);
 });
+
+test("the home page explains selling plugins to visitors, with the store's real numbers", async () => {
+  const home = read("client/public/educator.html");
+  const { CREATOR_SHARE, PRICE_TIERS, CREDIT_PACKS, PAYOUT_MIN_CENTS, CREATOR_KINDS } = await import("../shared/creatorStore");
+  assert.match(home, /<section class="mk" id="creators"/);
+  assert.match(home, /Make a plugin\. Sell it\. <span class="gradient-text">Get paid\.<\/span>/);
+  // The numbers on the page are the store's own.
+  assert.ok(home.includes(`You keep ${CREATOR_SHARE * 100}% of every sale and every tip`));
+  assert.ok(home.includes(`Arise keeps ${100 - CREATOR_SHARE * 100}% of each sale and tip`));
+  assert.ok(home.includes(`Math.floor(c*${CREATOR_SHARE})`), "the earnings picker uses the store's share");
+  for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);
+  for (const p of CREDIT_PACKS) assert.ok(home.includes(`<strong>${p.credits.toLocaleString("en-US")}</strong><span>$${(p.cents / 100).toFixed(2)}</span>`), `pack ${p.id}`);
+  assert.ok(home.includes(`once you reach $${PAYOUT_MIN_CENTS / 100}`));
+  assert.equal(CREATOR_KINDS.length, 4);
+  for (const k of ["Checklist", "List", "Daily tracker", "Card deck"]) assert.ok(home.includes(`<span>${k}</span>`), k);
+  // An example, labeled as one; no made-up ratings or reviews.
+  assert.match(home, /<span class="mk-tag">EXAMPLE<\/span>/);
+  assert.ok(!/mk-[^"]*star|★/.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="studio"'))));
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="studio"'), "right after the Plugin Gallery section");
+});
