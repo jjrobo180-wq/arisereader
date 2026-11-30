@@ -321,7 +321,7 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
   const titleH = c.title.length > 28 ? 150 : 120;
   // Bigger type on a computer (19px, not 17px) fits fewer words a page.
   const k = wide ? 0.88 : 1;
-  const firstBudget = budgetFor(textW * k, (wide ? h - titleH - 300 : h - heroH - titleH - (c.image ? (framed ? 150 : 110) : 200)) * k);
+  const firstBudget = budgetFor(textW * k, (wide ? h - titleH - 300 : h - heroH - titleH - (c.image ? (framed ? 190 : 110) : 200)) * k);
   const budget = budgetFor(textW * k, (h - 215) * k);
   const pages = useMemo(() => {
     if (!blocks?.length) return null;
@@ -381,7 +381,7 @@ function Card({ c, liked, saved, stats, active, near, onLike, onSave, onComment,
           {bigPic ? <div className="relative w-full overflow-hidden" style={{ height: heroH + 56 }}>
             <img src={c.image} alt={c.title} className="h-full w-full object-cover" loading={active ? "eager" : "lazy"} draggable={false} />
             <div className="absolute inset-0 bg-gradient-to-b from-black/30 via-transparent to-[#100e1c]" />
-          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(env(safe-area-inset-top)+4rem))]" style={{ height: heroH + 76 }}>
+          </div> : framed ? <div className="flex justify-center pt-[max(4.75rem,calc(env(safe-area-inset-top)+4rem))]" style={{ minHeight: heroH + 76 }}>
             <img src={c.image} alt={c.title} className="h-[150px] max-w-[70%] rounded-2xl object-cover shadow-[0_20px_40px_-14px_rgba(0,0,0,.8)] ring-1 ring-white/10" loading={active ? "eager" : "lazy"} draggable={false} />
           </div> : <div style={{ height: 96 }} />}
           <div className={`relative mx-auto max-w-[700px] ${pad} ${bigPic ? "-mt-14" : framed ? "mt-4" : ""}`}>{head}</div>

@@ -419,6 +419,24 @@ export const weight = (b: Block, budget: number) => (b.kind === "h" ? 90 : b.kin
  * characters, the rest budget each. A heading never ends a page (it moves with what it heads), and a page has at
  * most one photo. At most maxPages pages.
  */
+/** Characters of reading in some html (the tags don't count). */
+export const textLength = (html: string) => html.replace(/<[^>]*>/g, "").replace(/&[a-z#0-9]+;/gi, " ").length;
+/** Some html cut at the last sentence end that keeps the first part within `max` characters of text, never inside a
+ *  tag or a link: [first part, the rest], or ["", html] when no sentence ends in time. */
+export function splitAtSentence(html: string, max: number): [string, string] {
+  let depth = 0, inTag = false, text = 0, cut = -1;
+  for (let i = 0; i < html.length; i++) {
+    const ch = html[i];
+    if (ch === "<") { inTag = true; if (html[i + 1] === "a") depth++; if (html.startsWith("</a", i)) depth = Math.max(0, depth - 1); continue; }
+    if (inTag) { if (ch === ">") inTag = false; continue; }
+    text++;
+    if (text > max) break;
+    if (depth === 0 && /[.!?]/.test(ch) && html[i + 1] === " " && /[A-Z0-9"“(]/.test(html[i + 2] || "")) cut = i + 1;
+  }
+  if (cut < 0) return ["", html];
+  return [html.slice(0, cut), html.slice(cut + 1)];
+}
+
 export function paginate(blocks: Block[], firstBudget: number, budget: number, maxPages = 80): Block[][] {
   const pages: Block[][] = [];
   let cur: Block[] = [], used = 0, cap = Math.max(120, firstBudget);
@@ -429,6 +447,19 @@ export function paginate(blocks: Block[], firstBudget: number, budget: number, m
     if (b.kind === "img" && (pages.length === 0 || cur.some((x) => x.kind === "img"))) continue;
     let w = weight(b, budget);
     if (b.kind === "h") { const next = blocks[i + 1]; if (next) w += Math.min(weight(next, budget), budget * 0.3); }
+    // A paragraph that doesn't fit fills the rest of the page up to a sentence's end, and carries on on the next page
+    // (Nov 30, 2026: whole paragraphs moving over left pages half empty).
+    if (b.kind === "p" && cur.length && used + w > cap && cap - used >= 90) {
+      const [head, rest] = splitAtSentence(b.html, cap - used - 20);
+      if (head && rest) {
+        const a: Block = { ...b, html: head, text: textLength(head) }, z: Block = { ...b, html: rest, text: textLength(rest) };
+        cur.push(a); used += weight(a, budget);
+        blocks = [...blocks.slice(0, i), a, z, ...blocks.slice(i + 1)]; i++;
+        flush();
+        cur.push(z); used += weight(z, budget);
+        continue;
+      }
+    }
     if (used + w > cap && cur.length) flush();
     // A photo that won't fit beside what's on a page waits for a page of its own (it's dropped if the page is full).
     if (b.kind === "img" && used + weight(b, budget) > cap) continue;
