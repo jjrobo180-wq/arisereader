@@ -38,7 +38,7 @@ test("Notes' apps are minimal: thin line icons in the look's color, hairline row
 test("iPad notes: a New note button is always visible, the dock + works while Notes is open, swipe layer hidden at rest", () => {
   const rd = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   const view = rd("client/src/components/arise-notes/pages/PagesView.tsx");
-  assert.match(view, /wide && filter\.kind !== "trash" && <button[^>]*aria-label="New note"/);
+  assert.match(view, /filter\.kind !== "trash" && <button type="button" className="pp-new" onClick=\{\(\) => create\(PAGE_TEMPLATES\[0\]\)\} data-testid="pages-new">/);
   assert.match(view, /addEventListener\("arise-notes-new"/);
   assert.match(view, /pages-new-empty/);
   assert.match(rd("client/src/components/arise-notes/NotesApp.tsx"), /dispatchEvent\(new Event\("arise-notes-new"\)\)/);
@@ -47,7 +47,9 @@ test("iPad notes: a New note button is always visible, the dock + works while No
 
 test("New note is a labelled button in the list header, well above the bottom bar", () => {
   const view = readFileSync(new URL("../client/src/components/arise-notes/pages/PagesView.tsx", import.meta.url), "utf8");
-  assert.match(view, /data-testid="pages-new-quick"><SquarePen[^>]*\/>New note<\/button>/);
+  assert.match(view, /data-testid="pages-new"><Plus[^>]*\/>New note<\/button>/);
+  // And on the Folders screen too (Nov 30, 2026: there was no way to make a note from it).
+  assert.match(view, /data-testid="pages-new-folders"><Plus[^>]*\/>New note<\/button>/);
 });
 
 test("an open note can fill the whole page on a tablet and shrink back", () => {
