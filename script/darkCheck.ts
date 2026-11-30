@@ -133,6 +133,8 @@ for (const mode of MODES) {
       localStorage.setItem("arise-shared-look", JSON.stringify({ theme, night, at: "2030-01-01T00:00:00.000Z" }));
     } catch { /* fine */ }
   }, [session, mode.night, mode.theme] as const);
+  // tsx keeps function names with a helper (__name) that the page doesn't have: give it one.
+  await ctx.addInitScript({ content: "window.__name = function (f) { return f; };" });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => { crashes++; note(`CRASH ${mode.id}: ${String(e?.message || e).slice(0, 300)}`); });
   try {
