@@ -7,7 +7,7 @@
 // Each pane is the real app in a frame named "duo-pane-left" / "duo-pane-right", so it keeps the
 // phone layout that fits half the screen, remembers its own place (useStayOnRefresh), and saves
 // straight to the account. When one pane saves, the other catches up at once (lib/paneSync).
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { Redirect, useLocation } from "wouter";
 import { GripVertical, GripHorizontal, Plus, Sparkles, X } from "lucide-react";
 import type { DuoPaneAction, DuoPaneReply } from "@/lib/duoPaneBridge";
@@ -36,7 +36,14 @@ export default function DuoSplit() {
   const [drag, setDrag] = useState<{ x: number; y: number; over: Side } | null>(null);
   const [toast, setToast] = useState("");
   const panes = useRef<Record<Side, HTMLElement | null>>({ left: null, right: null });
-  const frames = useRef<Record<Side, HTMLIFrameElement | null>>({ left: null, right: null });
+  // Every view opened here stays loaded (hidden when it isn't showing), so changing a side, swapping sides or
+  // coming back to a view is instant: nothing reloads. The views sit in one layer over both sides.
+  const [loaded, setLoaded] = useState<string[]>([]);
+  const frameEls = useRef<Record<string, HTMLIFrameElement | null>>({});
+  /** Where the fold is, as a share of the screen (drag the handle to change it; remembered on this device). */
+  const [split, setSplit] = useState(() => { try { const v = Number(localStorage.getItem("arise_duo_split_at")); return v >= 0.2 && v <= 0.8 ? v : 0.5; } catch { return 0.5; } });
+  const area = useRef<HTMLDivElement | null>(null);
+  const handleDrag = useRef<{ moved: boolean } | null>(null);
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
@@ -49,6 +56,8 @@ export default function DuoSplit() {
   }, []);
 
   useEffect(() => { try { localStorage.setItem(FAB_KEY, fabSide); } catch { /* not remembered */ } }, [fabSide]);
+  useEffect(() => { try { localStorage.setItem("arise_duo_split_at", String(split)); } catch { /* not remembered */ } }, [split]);
+  useEffect(() => { setLoaded((was) => { const add = [picks.left, picks.right].filter((id) => !was.includes(id)); return add.length ? [...was, ...add].slice(-6) : was; }); }, [picks.left, picks.right]);
 
   // A pane answers when it couldn't do what the button asked (no AI assistant added there, say).
   useEffect(() => {
@@ -56,7 +65,7 @@ export default function DuoSplit() {
       if (e.origin !== window.location.origin) return;
       const r = e.data as Partial<DuoPaneReply> | null;
       if (!r || r.type !== "arise-duo-result" || r.ok) return;
-      setToast(r.action === "ai" ? "The AI assistant isn't added on this side yet. Add it from that hub's Plugin Gallery." : "There's nothing to add on this side.");
+      setToast(r.action === "ai" ? "Arise Intelligence couldn't open on this side." : "There's nothing to add on this side.");
     };
     window.addEventListener("message", onReply);
     return () => window.removeEventListener("message", onReply);
@@ -104,7 +113,7 @@ export default function DuoSplit() {
   };
   const act = (action: DuoPaneAction) => {
     setFabMenu(false);
-    frames.current[fabSide]?.contentWindow?.postMessage({ type: "arise-duo-action", action }, window.location.origin);
+    frameEls.current[picks[fabSide]]?.contentWindow?.postMessage({ type: "arise-duo-action", action }, window.location.origin);
   };
 
   const fab = (
@@ -125,25 +134,49 @@ export default function DuoSplit() {
 
   const pane = (side: Side) => {
     const opt = optFor(side);
-    const src = `${window.location.pathname}#${opt.path}`;
     return (
       <section key={side} ref={(el) => { panes.current[side] = el; }} aria-label={`${sideName(side)}: ${opt.label}`}
-        className="relative flex min-h-0 min-w-0 flex-1 basis-0 flex-col bg-white"
-        style={side === "left" && knowsFold() ? { flexBasis: dir === "book" ? "env(viewport-segment-width 0 0, 50%)" : "env(viewport-segment-height 0 0, 50%)", flexGrow: 0 } : undefined}
+        className="pointer-events-none relative min-h-0 min-w-0 bg-transparent"
+        style={side === "left" ? { flex: `0 0 ${fold()}` } : { flex: "1 1 0" }}
         data-testid={`duo-pane-${side}`}>
-        <iframe key={opt.id} ref={(el) => { frames.current[side] = el; }} name={`duo-pane-${side}`} title={opt.label} src={src} className="min-h-0 w-full flex-1 border-0" />
         {drag && <div aria-hidden className={`pointer-events-none absolute inset-0 z-20 transition ${drag.over === side ? "bg-[#6e5ae0]/10 ring-4 ring-inset ring-[#6e5ae0]/60" : ""}`} />}
         {fabSide === side && fab}
       </section>
     );
   };
 
+  // The fold: where the browser says it is (a folding phone), else where they dragged it.
+  const fold = () => (knowsFold() && split === 0.5 ? (dir === "book" ? "env(viewport-segment-width 0 0, 50%)" : "env(viewport-segment-height 0 0, 50%)") : `${split * 100}%`);
+  const place = (id: string): CSSProperties => {
+    const side: Side | null = picks.left === id ? "left" : picks.right === id ? "right" : null;
+    if (!side) return { display: "none" };
+    const at = fold();
+    if (dir === "book") return side === "left" ? { left: 0, top: 0, bottom: 0, width: at } : { left: `calc(${at} + 1px)`, top: 0, bottom: 0, right: 0 };
+    return side === "left" ? { left: 0, right: 0, top: 0, height: at } : { left: 0, right: 0, top: `calc(${at} + 1px)`, bottom: 0 };
+  };
+  const onHandleDown = (e: ReactPointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); handleDrag.current = { moved: false }; };
+  const onHandleMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!handleDrag.current || !area.current) return;
+    const r = area.current.getBoundingClientRect();
+    const at = dir === "book" ? (e.clientX - r.left) / r.width : (e.clientY - r.top) / r.height;
+    if (Math.abs(at - split) < 0.01 && !handleDrag.current.moved) return;
+    handleDrag.current.moved = true;
+    setSplit(Math.min(0.8, Math.max(0.2, at)));
+  };
+  const onHandleUp = () => { const d = handleDrag.current; handleDrag.current = null; if (d && !d.moved) setFoldMenu(true); };
+
   return (
-    <div className={`fixed inset-0 flex bg-[#292446] ${dir === "book" ? "flex-row" : "flex-col"}`} data-testid="duo-split">
+    <div ref={area} className={`fixed inset-0 flex bg-[#292446] ${dir === "book" ? "flex-row" : "flex-col"}`} data-testid="duo-split">
+      {/* Every view opened here, kept loaded; each is placed over its side (or hidden). */}
+      {loaded.map((id) => { const o = options.find((x) => x.id === id); if (!o) return null; const side = picks.left === id ? "left" : picks.right === id ? "right" : "hidden";
+        return <iframe key={id} ref={(el) => { frameEls.current[id] = el; }} name={`duo-pane-${side === "hidden" ? "left" : side}`} title={o.label} src={`${window.location.pathname}#${o.path}`}
+          className="absolute z-0 border-0 bg-white" style={place(id)} data-testid={`duo-frame-${id}`} />; })}
       {pane("left")}
       <div className={`relative z-40 shrink-0 bg-[#292446] ${dir === "book" ? "w-px" : "h-px"}`}>
-        <button type="button" onClick={() => setFoldMenu(true)} aria-label="Choose what each side shows" title="Choose views"
-          className={`absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-md hover:text-slate-800 ${dir === "book" ? "h-16 w-6" : "h-6 w-16"}`} data-testid="duo-fold-handle">
+        <button type="button" onPointerDown={onHandleDown} onPointerMove={onHandleMove} onPointerUp={onHandleUp} onPointerCancel={() => { handleDrag.current = null; }}
+          onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setFoldMenu(true); if (e.key === "ArrowLeft" || e.key === "ArrowUp") setSplit((v) => Math.max(0.2, v - 0.05)); if (e.key === "ArrowRight" || e.key === "ArrowDown") setSplit((v) => Math.min(0.8, v + 0.05)); }}
+          aria-label="Choose what each side shows, or drag to resize" title="Tap to choose views, drag to resize"
+          className={`pointer-events-auto absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 touch-none place-items-center rounded-full border border-slate-300 bg-white text-slate-500 shadow-md hover:text-slate-800 ${dir === "book" ? "h-16 w-6" : "h-6 w-16"}`} data-testid="duo-fold-handle">
           {dir === "book" ? <GripVertical className="h-4 w-4" /> : <GripHorizontal className="h-4 w-4" />}
         </button>
       </div>
