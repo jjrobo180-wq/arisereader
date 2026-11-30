@@ -120,3 +120,34 @@ export function addScheduleRows(schedules: ScheduleEntry[], student: string, row
     .map((r): ScheduleEntry => ({ id: makeId(), student: student.trim(), day: r.day, start: r.start, end: r.end, label: r.label }));
   return [...kept, ...added];
 }
+
+// ─── Clashes (Nov 30, 2026: the overlap box listed every day of every pair, including empty and alternating blocks) ──
+
+/** Two classes of one student at the same time, once for all the days it happens. */
+export type ScheduleClash = { key: string; student: string; a: { label: string; start: string; end: string }; b: { label: string; start: string; end: string }; days: ScheduleDay[] };
+const partsOf = (label: string) => label.split(" · ").map((s) => s.trim()).filter(Boolean);
+/** The class's name and period only ("Math 7 · Per 1"): enough to tell which one. */
+export const shortBlock = (label: string) => { const p = partsOf(label); const per = p.slice(1).find((x) => /^(per\b|alt\s*\d|advisory$|l\/r$)/i.test(x)); return [p[0] || "Block", per].filter(Boolean).join(" · "); };
+const periodOf = (label: string) => partsOf(label).slice(1).find((x) => /^(per\b|alt\s*\d)/i.test(x)) ?? "";
+/** Not a real class: nothing scheduled, a free or passing period. */
+const empty = (label: string) => /^(no scheduled course|no class|free|open|passing|unscheduled)\b/i.test(partsOf(label)[0] || "");
+/** Alternating periods (Alt1 and Alt2, A and B) share a time on purpose. */
+const alternating = (a: string, b: string) => { const x = /^alt\s*(\d+)/i.exec(periodOf(a)), y = /^alt\s*(\d+)/i.exec(periodOf(b)); return !!x && !!y && x[1] !== y[1]; };
+
+/** Each pair of a student's classes that really overlap, with the days it happens, minus the ones marked fine. */
+export function scheduleClashes(entries: ScheduleEntry[], fine: readonly string[] = []): ScheduleClash[] {
+  const map = new Map<string, ScheduleClash>();
+  for (let i = 0; i < entries.length; i++) for (let j = i + 1; j < entries.length; j++) {
+    const a = entries[i], b = entries[j];
+    if (a.student.trim().toLowerCase() !== b.student.trim().toLowerCase() || a.day !== b.day) continue;
+    if (!a.start || !b.start || !(a.start < (b.end || b.start) && b.start < (a.end || a.start))) continue;
+    if (empty(a.label) || empty(b.label) || alternating(a.label, b.label)) continue;
+    const [x, y] = [a, b].sort((p, q) => p.start.localeCompare(q.start) || p.label.localeCompare(q.label));
+    const key = `${a.student.trim().toLowerCase()}|${x.label.trim().toLowerCase()}|${y.label.trim().toLowerCase()}`;
+    const c = map.get(key) ?? { key, student: a.student.trim(), a: { label: x.label, start: x.start, end: x.end }, b: { label: y.label, start: y.start, end: y.end }, days: [] };
+    if ((SCHEDULE_DAYS as readonly string[]).includes(a.day) && !c.days.includes(a.day as ScheduleDay)) c.days.push(a.day as ScheduleDay);
+    map.set(key, c);
+  }
+  return [...map.values()].filter((c) => !fine.includes(c.key)).map((c) => ({ ...c, days: SCHEDULE_DAYS.filter((d) => c.days.includes(d)) }))
+    .sort((p, q) => p.student.localeCompare(q.student) || p.a.start.localeCompare(q.a.start));
+}

@@ -171,6 +171,8 @@ import HubImport, { localDay } from "@/components/teacher-hub/HubImport";
 import HubParentUpdate from "@/components/teacher-hub/HubParentUpdate";
 import HubSchedulePhoto from "@/components/teacher-hub/HubSchedulePhoto";
 import HubScheduleBoard from "@/components/teacher-hub/HubScheduleBoard";
+import { scheduleClashes, type ScheduleClash } from "@shared/hubSchedulePhoto";
+import ScheduleClashes from "@/components/teacher-hub/ScheduleClashes";
 import HubIncidents from "@/components/teacher-hub/HubIncidents";
 import HubOneOnOne from "@/components/teacher-hub/HubOneOnOne";
 import HubProfiles from "@/components/teacher-hub/HubProfiles";
@@ -988,19 +990,8 @@ function TeacherHubPage() {
     return totals;
   }, [workspace.behavior]);
 
-  const scheduleWarnings = useMemo(() => {
-    const warnings: string[] = [];
-    const entries = [...workspace.schedules];
-    for (let i = 0; i < entries.length; i++) {
-      for (let j = i + 1; j < entries.length; j++) {
-        const a = entries[i];
-        const b = entries[j];
-        if (a.student !== b.student || a.day !== b.day) continue;
-        if (a.start < b.end && b.start < a.end) warnings.push(`${a.student}: ${a.day} ${a.label} overlaps ${b.label}`);
-      }
-    }
-    return [...new Set(warnings)];
-  }, [workspace.schedules]);
+  // Real clashes only, once per pair for all its days (shared/hubSchedulePhoto.ts scheduleClashes).
+  const scheduleWarnings = useMemo(() => scheduleClashes(workspace.schedules, (workspace as any).scheduleOk ?? []), [workspace.schedules, (workspace as any).scheduleOk]);
 
   function update<K extends keyof Workspace>(key: K, value: Workspace[K]) {
     setWorkspace((prev) => ({ ...prev, [key]: value }));
@@ -2848,7 +2839,7 @@ function Parents({ workspace, setWorkspace, remove, studentOptions }: SectionPro
   );
 }
 
-function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats }: SectionProps & { studentOptions: () => ReactNode; warnings: string[]; seats: number | null }) {
+function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, seats }: SectionProps & { studentOptions: () => ReactNode; warnings: ScheduleClash[]; seats: number | null }) {
   const [form, setForm] = useState({ student: "", day: "Monday", start: "08:00", end: "08:30", label: "" });
   function add(e: FormEvent) {
     e.preventDefault();
@@ -2868,7 +2859,7 @@ function Schedules({ workspace, setWorkspace, remove, studentOptions, warnings, 
           <PrimaryButton type="submit"><Plus className="h-4 w-4" /> Add block</PrimaryButton>
         </form>
       </AddCard>
-      {warnings.length > 0 && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4"><div className="flex gap-2 font-semibold text-amber-900"><AlertTriangle className="h-5 w-5" /> Schedule overlap</div><div className="mt-2 space-y-1 text-sm text-amber-800">{warnings.map((w) => <div key={w}>{w}</div>)}</div></div>}
+      {warnings.length > 0 && <ScheduleClashes clashes={warnings} onFine={(key) => setWorkspace((w) => ({ ...w, scheduleOk: [...(((w as any).scheduleOk as string[]) ?? []), key].slice(-300) } as any))} />}
       <Card title="Student schedules">
         <HubScheduleBoard workspace={workspace} setWorkspace={setWorkspace} />
       </Card>
