@@ -10,9 +10,9 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 
 test("LifeHub's Home shows the look the whole hub is showing, the shared one included", () => {
   const home = read("client/src/components/family-hub/FamilyHome.tsx");
-  assert.match(home, /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, myNotesApps\.map\(\(p\) => p\.id\)\), "life"\);/);
+  assert.match(home, /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, myNotesApps\.map\(\(p\) => p\.id\)\), setupFamily \? undefined : "life"\);/);
   // The same as the hub around it.
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, pinnableApps\.map\(\(p\) => p\.id\)\), "life"\);/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /const layout = withSharedLook\(cleanLifeLayout\(family\.layout, pinnableApps\.map\(\(p\) => p\.id\)\), familySpace \? undefined : "life"\);/);
 });
 
 test("on a computer the Tile theme keeps LifeHub's menu, as WorkHub does", () => {

@@ -64,7 +64,8 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
   // The look the whole hub is showing, which can come from the other hub (lib/sharedLook.ts). Home read only
   // this hub's saved one, so after Tile was picked in WorkHub the hub hid its menu for Tile's start screen
   // while Home still drew the ordinary page, without the app tiles: no way to get anywhere.
-  const layout = withSharedLook(cleanLifeLayout(family.layout, myNotesApps.map((p) => p.id)), "life");
+  // In FamilyHub the layout is the family's: it never sets your light/dark (Dec 1, 2026).
+  const layout = withSharedLook(cleanLifeLayout(family.layout, myNotesApps.map((p) => p.id)), setupFamily ? undefined : "life");
   // Widened past Record<LifePart, ...> below so a pinned Notes app (see pinId) can add its own entry.
   const look = useActiveLook();
   const part: Record<string, ReactNode | null> = {
