@@ -143,6 +143,10 @@ else:
             counts[k] = len(q(f"appScreenshotSets/{sid}/appScreenshots")["data"])
         print(f"  screenshots: {counts or 'none'}")
         phone = sum(n for k, n in counts.items() if k.startswith("APP_IPHONE_67") or k.startswith("APP_IPHONE_69") or k.startswith("APP_IPHONE_65"))
+        # An update carries over the screenshots of the version Apple already approved; whatever size those are, they passed
+        # review (App Store Connect itself still says no when it really needs another size, and the submit stops there).
+        if not phone and is_update:
+            phone = sum(n for k, n in counts.items() if k.startswith("APP_IPHONE"))
         pad = sum(n for k, n in counts.items() if k.startswith("APP_IPAD_PRO_3GEN_129") or k.startswith("APP_IPAD_PRO_129") or k.startswith("APP_IPAD_13"))
         if not phone:
             problems.append(f"No 6.5\"/6.7\"/6.9\" iPhone screenshots ({la['locale']}).")
