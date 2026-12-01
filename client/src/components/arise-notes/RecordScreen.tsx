@@ -2,8 +2,8 @@
 // "this part matters" highlights. Every few minutes the part so far is written down, so the
 // transcript grows while you record; when you stop, the summary is written and the note opens.
 import { useEffect, useRef, useState } from "react";
-import { Mic, Pause, Play, Square, Star, Download, RefreshCw } from "lucide-react";
-import { fmtClock, NOTES_PLANS, type NotesTemplateId, type Segment } from "@shared/ariseNotes";
+import { Mic, Pause, Play, Square, Star, Download, RefreshCw, ChevronDown } from "lucide-react";
+import { fmtClock, NOTES_PLANS, PREVIEW_SECS, type NotesTemplateId, type Segment } from "@shared/ariseNotes";
 import { localDay, notesApi, NotesError, type FullNote, type PieceReply } from "./api";
 import { NotesRecorder, canRecord } from "./recorder";
 import { createPhoneSender, createSender, type OutPiece, type Sender } from "./sender";
@@ -27,12 +27,18 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
   const [speakers, setSpeakers] = useState(true);
   const [told, setTold] = useState(!me.settings.consent);
   const [phase, setPhase] = useState<Phase>("setup");
+  const [options, setOptions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<{ text: string; canSave?: boolean } | null>(null);
   const [secs, setSecs] = useState(0);
   const [paused, setPaused] = useState(false);
   const [level, setLevel] = useState(0);
   const [lines, setLines] = useState<Segment[]>([]);
+  // Live words (Dec 1, 2026): what was just said, shown within about half a minute. The pieces still make the real
+  // transcript (with speakers); each live line goes away once the real one for that time is in.
+  const [live, setLive] = useState<{ start: number; end: number; text: string }[]>([]);
+  const liveQueue = useRef<Promise<void>>(Promise.resolve());
+  const liveWaiting = useRef(0);
   const [highlights, setHighlights] = useState<number[]>([]);
   const [outOfMinutes, setOutOfMinutes] = useState("");
   const [sent, setSent] = useState({ done: 0, total: 0 });
@@ -95,7 +101,11 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
       rememberPrivacy(privacy);
     }
     const onReply = (_p: OutPiece, r: PieceReply) => {
-      if (r.ok && r.segments?.length) { heard.current = [...heard.current, ...r.segments].sort((a, b) => a.idx - b.idx); setLines(heard.current); }
+      if (r.ok && r.segments?.length) {
+        heard.current = [...heard.current, ...r.segments].sort((a, b) => a.idx - b.idx); setLines(heard.current);
+        const upTo = Math.max(...heard.current.map((x) => x.end));
+        setLive((l) => l.filter((x) => x.start >= upTo - 1));
+      }
       if (!r.ok && (r.code === "minutes" || r.code === "cap")) setOutOfMinutes(r.message || "Out of minutes.");
       if (!r.ok && r.code === "failed") say("A part couldn't be written down yet. It's saved; you can retry it from the note.");
       if (r.usage) void ctx.refreshMe();
@@ -124,10 +134,24 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
         onPhone: privacy === "private" ? { hints: hintsFor(template) } : undefined,
       });
     }
+    const livePreview = privacy === "standard" && me.services.speech;
     const r = new NotesRecorder({
       onPiece, onLevel: setLevel, onTick: setSecs,
+      // Each bit goes in order; if the connection falls behind, older bits are skipped so what shows stays current.
+      onPreview: livePreview ? (p) => {
+        const id = note.current?.id;
+        if (!id || liveWaiting.current > 2) return;
+        liveWaiting.current++;
+        liveQueue.current = liveQueue.current.then(async () => {
+          try {
+            const got = await notesApi.preview(id, p);
+            const upTo = heard.current.length ? Math.max(...heard.current.map((x) => x.end)) : 0;
+            if (got.lines?.length) setLive((l) => [...l, ...got.lines].filter((x) => x.start >= upTo - 1).slice(-80));
+          } catch { /* live words are a nicety */ } finally { liveWaiting.current--; }
+        });
+      } : undefined,
       onAutoStop: (why) => { say(why === "limit" ? `That's the longest recording on ${NOTES_PLANS[me.plan].name} (${minutesText(limits.current.maxSecs)}). It's saved.` : "The microphone stopped (another app may be using it). What was recorded is saved."); void finish(); },
-    }, created.limits);
+    }, { ...created.limits, previewSecs: livePreview ? PREVIEW_SECS : 0 });
     try { await r.start(); }
     catch (e: any) {
       setBusy(false);
@@ -230,24 +254,37 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
   if (phase === "setup") {
     return <>
       <TopBar ctx={ctx} title="Record" back={() => ctx.go({ name: "home" })} />
+      {/* Simple to start (Dec 1, 2026: "it's complicated to get started"): a name if you want one, then Start. The kind
+          of recording, speakers and privacy are under Options, already set to what you used last. */}
       <main className="mx-auto max-w-2xl space-y-4 px-4 pb-24 pt-5 sm:px-5">
         {!canRecord() && <Notice tone="bad">Recording doesn't work in this browser. Try Chrome or Safari, or upload a recording instead.</Notice>}
-        {device.available && <Section><PrivacyPicker value={privacy} onChange={setPrivacy} st={device.st} /></Section>}
         {me.usage.left <= 0 && privacy !== "strict" && <Notice tone="bad">{me.usage.capLeft <= 0 ? "This account has used its monthly safety limit." : "You're out of minutes for this month."} You can still record: the audio is saved and written down when minutes come back.</Notice>}
-        <Section>
+        <section className="an-card px-5 py-6">
           <label className="block">
             <span className="mb-1.5 block text-[14px] font-bold">Name it <span className="font-normal text-[var(--an-faint)]">(optional)</span></span>
             <input className="an-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Staff meeting, Biology lecture…" maxLength={140} data-testid="notes-title" />
           </label>
-        </Section>
-        <Section><TemplatePicker me={me} value={template} onChange={setTemplate} onLocked={() => { say("That template comes with a paid plan."); ctx.go({ name: "settings", tab: "plan" }); }} /></Section>
-        {privacy === "standard" && (me.features.speakers ? me.services.speakers : true) && <Section><SpeakersToggle me={me} on={speakers} onChange={setSpeakers} onLocked={() => ctx.go({ name: "settings", tab: "plan" })} /></Section>}
-        {me.settings.consent && <ConsentCard checked={told} onChange={setTold} />}
-        {problem && <Notice tone="bad" action={problem.canSave ? <Btn kind="primary" onClick={() => void begin(true)}>Record and save for later</Btn> : undefined}>{problem.text}</Notice>}
-        <Btn kind="record" className="w-full !min-h-14 text-[17px]" busy={busy} disabled={!told || !canRecord()} onClick={() => void begin(privacy === "standard" && me.usage.left <= 0)} data-testid="notes-start">
-          <Mic className="h-5 w-5" />Start recording
-        </Btn>
-        <p className="text-center text-[13px] leading-relaxed text-[var(--an-muted)]">{privacy === "strict" ? "Strict recordings stay on this iPhone and don't use minutes (up to 2 hours)." : <>Up to {minutesText(me.usage.maxSecs)} on {me.planName}. {me.usage.left > 0 ? `${me.usage.left.toLocaleString("en-US")} minutes left this month.` : ""}</>} Keep this screen open while recording{/iPhone|iPad/.test(navigator.userAgent) ? "; locking an iPhone pauses the microphone" : ""}.</p>
+          {me.settings.consent && <div className="mt-4"><ConsentCard checked={told} onChange={setTold} /></div>}
+          {problem && <div className="mt-4"><Notice tone="bad" action={problem.canSave ? <Btn kind="primary" onClick={() => void begin(true)}>Record and save for later</Btn> : undefined}>{problem.text}</Notice></div>}
+          <Btn kind="record" className="mt-5 w-full !min-h-14 text-[17px]" busy={busy} disabled={!told || !canRecord()} onClick={() => void begin(privacy === "standard" && me.usage.left <= 0)} data-testid="notes-start">
+            <Mic className="h-5 w-5" />Start recording
+          </Btn>
+          <p className="mt-3 text-center text-[13px] leading-relaxed text-[var(--an-muted)]">{privacy === "strict" ? "Strict recordings stay on this iPhone and don't use minutes (up to 2 hours)." : <>Up to {minutesText(me.usage.maxSecs)} on {me.planName}. {me.usage.left > 0 ? `${me.usage.left.toLocaleString("en-US")} minutes left this month.` : ""}</>} You'll see the words as you talk. Keep this screen open{/iPhone|iPad/.test(navigator.userAgent) ? "; locking an iPhone pauses the microphone" : ""}.</p>
+        </section>
+        <section className="an-card">
+          <button type="button" onClick={() => setOptions(!options)} aria-expanded={options} className="flex w-full items-center gap-3 px-5 py-4 text-left" data-testid="notes-options">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[14px] font-bold">Options</span>
+              <span className="block truncate text-[13px] text-[var(--an-muted)]">{[me.templates.find((t) => t.id === template)?.label || "General", privacy === "standard" && me.features.speakers && speakers ? "who said what" : "", privacy !== "standard" ? (privacy === "strict" ? "Strict privacy" : "Private") : ""].filter(Boolean).join(" · ")}</span>
+            </span>
+            <ChevronDown className={`h-5 w-5 shrink-0 text-[var(--an-faint)] transition ${options ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {options && <div className="space-y-5 border-t border-[var(--an-line)] px-5 py-5">
+            <TemplatePicker me={me} value={template} onChange={setTemplate} onLocked={() => { say("That template comes with a paid plan."); ctx.go({ name: "settings", tab: "plan" }); }} />
+            {privacy === "standard" && (me.features.speakers ? me.services.speakers : true) && <SpeakersToggle me={me} on={speakers} onChange={setSpeakers} onLocked={() => ctx.go({ name: "settings", tab: "plan" })} />}
+            {device.available && <PrivacyPicker value={privacy} onChange={setPrivacy} st={device.st} />}
+          </div>}
+        </section>
       </main>
     </>;
   }
@@ -279,11 +316,15 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
         {lost.length === 1 ? "One part" : `${lost.length} parts`} of the recording couldn't be sent (no connection). It's still on this device: check your connection, then send again. Don't close this page until it's sent.
         <button type="button" className="mt-2 flex items-center gap-1.5 font-semibold underline underline-offset-2" onClick={saveLost}><Download className="h-4 w-4" aria-hidden />Save it to this device too</button>
       </Notice>}
-      <Section title="Transcript so far" right={<span className="text-[12px] font-semibold text-[var(--an-faint)]">{sent.total ? `${sent.done}/${sent.total} parts written down` : ""}</span>}>
-        <div ref={lineBox} className="an-read max-h-[40vh] space-y-2 overflow-y-auto pr-1" aria-live="polite">
-          {lines.length ? lines.map((l) => <p key={l.idx} className="text-[15px] leading-relaxed"><span className="an-time mr-2">{fmtClock(l.start)}</span>{l.speaker && <b className="mr-1 text-[var(--an-violet-ink)]">S{l.speaker}:</b>}{l.text}</p>)
-            : <p className="text-[14px] text-[var(--an-muted)]">What's said appears here a few minutes in, then every {Math.round(limits.current.pieceSecs / 60)} minutes, as each part is written down.</p>}
+      <Section title="Transcript so far" right={<span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--an-faint)]">{live.length > 0 && phase === "recording" && <><span className="h-2 w-2 rounded-full bg-[var(--an-coral)]" aria-hidden />Live</>}{sent.total ? `${live.length ? " · " : ""}${sent.done}/${sent.total} parts done` : ""}</span>}>
+        <div ref={lineBox} className="an-read max-h-[40vh] space-y-2 overflow-y-auto pr-1" aria-live="polite" data-testid="notes-transcript">
+          {lines.map((l) => <p key={l.idx} className="text-[15px] leading-relaxed"><span className="an-time mr-2">{fmtClock(l.start)}</span>{l.speaker && <b className="mr-1 text-[var(--an-violet-ink)]">S{l.speaker}:</b>}{l.text}</p>)}
+          {live.map((l, i) => <p key={`live${i}-${l.start}`} className="text-[15px] leading-relaxed text-[var(--an-muted)]" data-testid="notes-live-line"><span className="an-time mr-2">{fmtClock(l.start)}</span>{l.text}</p>)}
+          {!lines.length && !live.length && <p className="text-[14px] text-[var(--an-muted)]">{privacy === "standard" && me.services.speech
+            ? "What's said shows up here within about half a minute. The full transcript, with who said what, is put together as you go and when you stop."
+            : `What's said appears here as each part is written down (every ${Math.round(limits.current.pieceSecs / 60)} minutes).`}</p>}
         </div>
+        {live.length > 0 && <p className="mt-2 text-[12px] text-[var(--an-faint)]">Gray lines are live. They're replaced by the full transcript, with speakers, as it's written down.</p>}
       </Section>
     </main>
   </>;

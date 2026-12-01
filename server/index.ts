@@ -265,6 +265,7 @@ app.use(/^\/api\/(podscroll|earshot)\/studio\/transcribe$/, express.raw({ type: 
 // Arise Notes (server/ariseNotes.ts): a piece of a recording or a voice memo arrives as raw audio.
 // The sign-in is checked first, so a stranger can't make the server read 26 MB just to turn them away.
 app.use(/^\/api\/notes\/[^/]+\/pieces$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "26mb" }));
+app.use(/^\/api\/notes\/[^/]+\/preview$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "3mb" }));
 app.use("/api/notes/memo", (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.raw({ type: "*/*", limit: "9mb" }));
 // Arise Talk: a backup with photo buttons, a photo to read, and a short recording to hear.
 // Arise Notes → Notes: a note with pictures or handwritten pages (up to 6 MB, a little more as JSON).

@@ -62,6 +62,8 @@ export const notesApi = {
   patch: (id: string, b: Record<string, unknown>) => api<{ note: FullNote }>(`notes/${id}`, { method: "PATCH", body: b }),
   remove: (id: string) => api(`notes/${id}`, { method: "DELETE" }),
   piece: (id: string, p: { idx: number; start: number; secs: number; ext: string; blob: Blob }, signal?: AbortSignal) => api<PieceReply>(`notes/${id}/pieces`, { method: "POST", raw: p.blob, query: { idx: p.idx, start: p.start, secs: p.secs, ext: p.ext }, signal }),
+  /** Live words while recording: the last few seconds, written down and sent back, never kept (server: /preview). */
+  preview: (id: string, p: { start: number; secs: number; ext: string; blob: Blob }) => api<{ lines: { start: number; end: number; text: string }[] }>(`notes/${id}/preview`, { method: "POST", raw: p.blob, query: { start: p.start, secs: p.secs, ext: p.ext } }),
   /** Private mode: a piece the iPhone wrote down; only the text goes. */
   pieceText: (id: string, p: { idx: number; start: number; secs: number; lines: { start: number; end: number; text: string }[] }) => api<PieceReply>(`notes/${id}/pieces/text`, { method: "POST", body: p }),
   resume: (id: string) => api<{ done: number; left: number; message: string; note: FullNote; usage: UsageView }>(`notes/${id}/resume`, { body: {} }),

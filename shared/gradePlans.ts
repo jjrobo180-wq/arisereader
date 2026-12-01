@@ -13,7 +13,11 @@ export const CONCERN_LABEL: Record<ConcernKind, string> = { missing: "Missing", 
 
 /** One assignment a student needs to fix, as read from the grades. */
 export type Concern = { id: string; student: string; assignment: string; subject: string; teacher: string; score: string; kind: ConcernKind; due: string };
-export type PlanEmail = { to: string; name: string; subject: string; body: string };
+/**
+ * One email of a plan. `sentAt` is the day the teacher marked it sent (they send it from their own email), and
+ * `repliedAt` the day they marked the reply in; between the two it's waiting for a reply (Dec 1, 2026).
+ */
+export type PlanEmail = { to: string; name: string; subject: string; body: string; sentAt?: string; repliedAt?: string; replyNote?: string };
 export type Retake = { date: string; start: string; end: string; where: string; eventId?: string; makeupId?: string };
 
 export type GradePlan = {
@@ -48,7 +52,12 @@ export function cleanConcern(raw: any, id: string): Concern | null {
   if (!student || !assignment) return null;
   return { id: str(raw?.id, 60) || id, student, assignment, subject: str(raw?.subject, 60), teacher: str(raw?.teacher, 80), score: str(raw?.score, 30), kind: kindOf(raw?.kind), due: isDay(raw?.due) ? raw.due : "" };
 }
-const cleanEmail = (raw: any): PlanEmail => ({ to: str(raw?.to, 200), name: str(raw?.name, 80), subject: str(raw?.subject, 200), body: str(raw?.body, 4000) });
+const cleanEmail = (raw: any): PlanEmail => {
+  const e: PlanEmail = { to: str(raw?.to, 200), name: str(raw?.name, 80), subject: str(raw?.subject, 200), body: str(raw?.body, 4000) };
+  if (isDay(raw?.sentAt)) e.sentAt = raw.sentAt;
+  if (e.sentAt && isDay(raw?.repliedAt)) { e.repliedAt = raw.repliedAt; const note = str(raw?.replyNote, 600); if (note) e.replyNote = note; }
+  return e;
+};
 
 export function cleanGradePlans(raw: unknown): GradePlan[] {
   if (!Array.isArray(raw)) return [];
@@ -200,4 +209,55 @@ export function fillEmail(text: string, concerns: Concern[], retake?: Retake): s
     out = lines.join("\n").replace(/\n{3,}/g, "\n\n");
   }
   return fillRetake(out, retake);
+}
+
+// ── Sent and waiting ────────────────────────────────────────────────────────
+
+export type EmailState = "draft" | "sent" | "replied";
+export const emailState = (e: PlanEmail): EmailState => (e.repliedAt ? "replied" : e.sentAt ? "sent" : "draft");
+/** Whole days since it was sent, while there's no reply yet (0 when not waiting). */
+export const daysWaiting = (e: PlanEmail, today: string) => {
+  if (!e.sentAt || e.repliedAt || !isDay(today)) return 0;
+  return Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${e.sentAt}T12:00:00Z`)) / 86_400_000));
+};
+/** After this many days with no reply, the plan offers a follow-up. */
+export const FOLLOW_UP_DAYS = 3;
+
+/** A plan's emails, in order: each class teacher, the parents, the advisor. Empty ones (never written) are left out. */
+export function planEmails(plan: Pick<GradePlan, "teacherEmails" | "parentEmail" | "advisorEmail">): { key: string; who: "teacher" | "parent" | "advisor"; label: string; email: PlanEmail }[] {
+  return [
+    ...plan.teacherEmails.map((e, i) => ({ key: `t${i}`, who: "teacher" as const, label: e.name || "Class teacher", email: e })),
+    { key: "parent", who: "parent" as const, label: plan.parentEmail.name ? `Parents (${plan.parentEmail.name})` : "Parents", email: plan.parentEmail },
+    { key: "advisor", who: "advisor" as const, label: plan.advisorEmail.name ? `Advisor (${plan.advisorEmail.name})` : "Advisor", email: plan.advisorEmail },
+  ].filter((x) => x.email.body || x.email.subject);
+}
+
+/** Where a plan's emails stand: how many sent, who it's still waiting on, and who's been waiting longest. */
+export function emailTally(plan: Pick<GradePlan, "teacherEmails" | "parentEmail" | "advisorEmail">, today = "") {
+  const all = planEmails(plan);
+  const waiting = all.filter((x) => emailState(x.email) === "sent");
+  return {
+    total: all.length,
+    sent: all.filter((x) => x.email.sentAt).length,
+    replied: all.filter((x) => x.email.repliedAt).length,
+    waiting: waiting.length,
+    waitingOn: waiting.map((x) => x.email.name || x.label),
+    longest: waiting.reduce((m, x) => Math.max(m, daysWaiting(x.email, today)), 0),
+  };
+}
+
+/** A plan still waiting on at least one reply (and not done). */
+export const isWaiting = (plan: GradePlan) => plan.status !== "done" && planEmails(plan).some((x) => emailState(x.email) === "sent");
+
+/**
+ * A short, polite follow-up to an email that hasn't been answered: written here, not by the AI, so it's instant
+ * and never adds anything. "Hi Ms. Rivera, I wanted to follow up on my email from Monday, December 1 about…"
+ */
+export function followUp(e: PlanEmail, student: string, sender: string): { subject: string; body: string } {
+  const first = student.split(/[\s,]+/)[0] || student;
+  const hi = e.name ? `Hi ${e.name},` : "Hi,";
+  const when = e.sentAt ? ` from ${niceDay(e.sentAt)}` : "";
+  const subject = e.subject ? (/^re:/i.test(e.subject) ? e.subject : `Re: ${e.subject}`) : `Following up about ${first}`;
+  const body = [hi, "", `I wanted to follow up on my email${when} about ${first}'s work. When you have a moment, could you let me know your thoughts?`, "", "Thank you,", sender || ""].join("\n").trim();
+  return { subject, body };
 }

@@ -14,7 +14,7 @@ import type { Express, RequestHandler } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  DEFAULT_SETTINGS, DIARIZE_PIECE_SECS, MEMO_MAX_SECS, NOTES_PLANS, NOTES_TEMPLATES, PIECE_MAX_BYTES, PIECE_SECS, PROVIDER_CENTS_PER_MIN,
+  DEFAULT_SETTINGS, DIARIZE_PIECE_SECS, MEMO_MAX_SECS, NOTES_PLANS, NOTES_TEMPLATES, PIECE_MAX_BYTES, PIECE_SECS, PREVIEW_MAX_BYTES, PREVIEW_SECS, PROVIDER_CENTS_PER_MIN,
   aiCents, allows, capText, cleanFamilyCode, cleanIep, cleanSettings, dayWords, familyCode, fmtClock, isTemplateId, monthStartOf, nextMonthStart, noteHtml, noteText,
   planFor, rollAccount, searchQuery, segmentIdx, speakerName, templateAllowed, templateOf, transcribeCheck, transcriptForAi, usageView, warningDue,
   type IepDraft, type NoteForExport, type NoteSummary, type NotesFeature, type NotesPlanId, type NotesTemplateId, type Segment, type UsageView,
@@ -77,6 +77,10 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
   const now = deps.now ?? Date.now;
   const ais = createAttemptLimiter({ max: 60, windowMs: 3600_000, now });
   const pieceLimit = createAttemptLimiter({ max: 400, windowMs: 3600_000, now });
+  // Live words while recording: about two a minute (PREVIEW_SECS), so room for a long meeting and a retry or two.
+  const previewLimit = createAttemptLimiter({ max: 260, windowMs: 3600_000, now });
+  /** Seconds of live words heard per note, so one recording can't be heard twice over (kept a day). */
+  const previewed = new Map<string, { secs: number; at: number }>();
   const shareViews = createAttemptLimiter({ max: 120, windowMs: 600_000, now });
   const joins = createAttemptLimiter({ max: 10, windowMs: 3600_000, now });
 
@@ -419,6 +423,39 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const out = await transcribePiece(ctx, note, piece, audio, String(req.headers?.["content-type"] || ""));
       res.status(out.ok ? 200 : out.code === "failed" ? 502 : 402).json(out);
     } catch (e) { fail(res, e, "piece"); }
+  });
+
+  // Live words while recording (Dec 1, 2026: "no transcript is showing"). With speaker labels a piece is 30 minutes, so
+  // nothing showed until then. Every PREVIEW_SECS the phone or browser sends the last few seconds; they're written down
+  // and sent straight back to show on the screen, and nothing is kept: the real transcript still comes from the pieces,
+  // with speakers. It doesn't use the person's minutes, but it needs some left, and only up to the recording's length.
+  app.post("/api/notes/:id/preview", auth, async (req: any, res) => {
+    try {
+      const user = await who(req, res);
+      if (!user) return;
+      if (limited(previewLimit, `u${user.id}`, res)) return;
+      const note = await noteFor(user, req.params.id, res);
+      if (!note) return;
+      if (note.status !== "recording") return res.json({ lines: [] });
+      const audio: Buffer | null = Buffer.isBuffer(req.body) ? req.body : null;
+      if (!audio?.length) return res.json({ lines: [] });
+      if (audio.length > PREVIEW_MAX_BYTES) return res.status(413).json({ message: "That bit of audio is too big." });
+      const start = Number(req.query?.start), secs = Number(req.query?.secs) || 0;
+      const ext = String(req.query?.ext || "").toLowerCase();
+      if (!Number.isFinite(start) || start < 0 || secs <= 0 || secs > PREVIEW_SECS * 3 || !EXTS.has(ext)) return res.status(400).json({ message: "That bit of audio doesn't look right." });
+      const ctx = await ctxOf(user);
+      if (ctx.usage.left <= 0 || !deps.hear.available()) return res.json({ lines: [] });
+      const t = now();
+      for (const [k, v] of previewed) if (t - v.at > 86_400_000) previewed.delete(k);
+      const used = previewed.get(note.id)?.secs ?? 0;
+      if (used + secs > ctx.usage.maxSecs + 120) return res.json({ lines: [] });
+      previewed.set(note.id, { secs: used + secs, at: t });
+      const heard = await deps.hear.hear({ audio, ext, mime: String(req.headers?.["content-type"] || "") || MIME[ext] || "", speakers: false, prompt: WHISPER_HINT[note.template] });
+      res.json({ lines: heard.lines.map((l) => ({ start: r2(start + l.start), end: r2(start + Math.max(l.end, l.start)), text: l.text.slice(0, 2000) })).filter((l) => l.text.trim()) });
+    } catch (e: any) {
+      console.error("[notes] preview:", e?.message);
+      if (!res.headersSent) res.json({ lines: [] }); // live words are a nicety: the transcript still comes
+    }
   });
 
   // Private mode: a piece the iPhone already wrote down. Only its text and times arrive, never audio.
