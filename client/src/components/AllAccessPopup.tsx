@@ -55,7 +55,7 @@ export default function AllAccessPopup({ userId, token, ready, doneKey, dark = f
       </div>
       <h2 className="mt-3 text-[22px] font-bold leading-tight">You're all set. Want more?</h2>
       <p className={`mt-1.5 text-[15px] leading-snug ${dark ? "text-white/70" : "text-[#6b6879]"}`}>{intro || "Everything you need is free to use. Arise To Do Unlimited unlocks the extras in every Arise app with one plan."}</p>
-      <AllAccessOffer dark={dark} className="mt-4" note={NATIVE_NO_PURCHASE} authToken={handoff ? null : token} app={app} handoff={handoff} onBought={close} />
+      <AllAccessOffer compact dark={dark} className="mt-4" note={NATIVE_NO_PURCHASE} authToken={handoff ? null : token} app={app} handoff={handoff} onBought={close} />
       <button type="button" onClick={close} className={`mt-3 h-11 w-full text-[15px] font-semibold ${dark ? "text-white/80" : "text-[#5b4fe0]"}`} data-testid="all-access-popup-later">Not now</button>
     </div>
   </div>;

@@ -77,6 +77,19 @@ test("Arise To Do's code email comes from Arise To Do, in its own look", () => {
   assert.match(read("server/routes.ts"), /todoEmailCodeEmail\(displayName, code\), \{ brand: "Arise To Do" \}/);
 });
 
+test("WorkHub Home: IEP meetings and the school profile are off for people who aren't teachers", () => {
+  const hub = read("client/src/pages/TeacherHub.tsx");
+  assert.match(hub, /meetings: !\(user\.role === "teacher" \|\| user\.isAdmin \|\| upcomingMeetings\.length\) \? null :/);
+  assert.match(hub, /profile: !\(user\.role === "teacher" \|\| user\.isAdmin \|\| workspace\.profile\.school/);
+});
+
+test("the upgrade pop-up is a compact card that fits the screen", () => {
+  const box = read("client/src/components/hub-pieces/TodoPlan.tsx");
+  assert.match(box, /max-h-\[min\(100%,640px\)\] w-full max-w-sm/);
+  assert.match(box, /<AllAccessOffer compact /);
+  assert.match(read("client/src/components/AllAccessPopup.tsx"), /<AllAccessOffer compact /);
+});
+
 test("FamilyHub's start page uses the same header as the other hubs", () => {
   const f = read("client/src/pages/FamilyHub.tsx");
   assert.match(f, /mx-auto flex max-w-\[1500px\] items-center justify-between gap-2 px-3 py-2\.5/);

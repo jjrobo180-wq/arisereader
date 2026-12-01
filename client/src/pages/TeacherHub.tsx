@@ -2025,7 +2025,8 @@ function TeacherHubPage() {
               // The same calendar as the Calendar tab (Home still showed the older one).
               <div data-testid="home-calendar"><HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} /></div>
                   ),
-                  meetings: (
+                  // IEP meetings and the school profile are for teachers: off for everyone else, unless they already use them.
+                  meetings: !(user.role === "teacher" || user.isAdmin || upcomingMeetings.length) ? null : (
               <Card title="Upcoming IEP / reevaluation meetings" collapseKey="home-meetings">
                 {upcomingMeetings.length ? (
                   <div className="space-y-2">
@@ -2058,7 +2059,7 @@ function TeacherHubPage() {
               <WidgetBoard items={(workspace as any).widgetItems} makeId={id} accent="bg-slate-950"
                 setItems={(update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) }))} />
                   ) : null,
-                  profile: (
+                  profile: !(user.role === "teacher" || user.isAdmin || workspace.profile.school || workspace.profile.gradeBand || workspace.profile.subject) ? null : (
               <Card title="Workspace profile" collapseKey="home-profile">
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   <Field placeholder="School" value={workspace.profile.school} onChange={(e) => setWorkspace((p) => ({ ...p, profile: { ...p.profile, school: e.target.value } }))} />

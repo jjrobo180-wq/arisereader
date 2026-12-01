@@ -149,22 +149,22 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
   const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
 
   return (
-    <div className="fixed inset-0 kb-sheet z-[900] flex items-end justify-center bg-slate-950/55 p-0 pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)] backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" data-testid="todo-upgrade" data-light-island="" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="relative flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl">
+    <div className="fixed inset-0 z-[900] flex items-center justify-center bg-slate-950/55 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)] backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" data-testid="todo-upgrade" data-light-island="" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      {/* A compact card in the middle of the screen, never taller than it: the close button always shows, the rest scrolls. */}
+      <div className="relative flex max-h-[min(100%,640px)] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
         {/* The header stays put (and its X with it); everything under it scrolls. */}
-        <div className="relative shrink-0 bg-gradient-to-br from-violet-600 to-indigo-600 px-5 pb-4 pt-5 text-white">
-          <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20"><InfinityIcon className="h-5 w-5" /></span>
-          <h2 id="upgrade-title" className="mt-2.5 pr-12 text-[20px] font-extrabold leading-tight">{title}</h2>
-          <p className="mt-1 text-[14px] leading-snug text-white/90">{lead}</p>
+        <div className="relative shrink-0 bg-gradient-to-br from-violet-600 to-indigo-600 px-5 pb-3.5 pt-4 text-white">
+          <button type="button" onClick={close} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
+          <h2 id="upgrade-title" className="pr-11 text-[18px] font-extrabold leading-tight">{title}</h2>
+          <p className="mt-1 text-[13px] leading-snug text-white/90">{lead}</p>
           {trial > 0 && <p className="mt-2.5 inline-flex rounded-full bg-emerald-400 px-2.5 py-1 text-[11.5px] font-black uppercase tracking-wide text-emerald-950" data-testid="todo-upgrade-trial-badge">{trial}-day free trial</p>}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-testid="todo-upgrade-body">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-3" data-testid="todo-upgrade-body">
           {native
-            ? <div data-testid="todo-plan-native"><AllAccessOffer note={NATIVE_NO_PURCHASE} authToken={token} onBought={refreshTodoPlan} /></div>
+            ? <div data-testid="todo-plan-native"><AllAccessOffer compact note={NATIVE_NO_PURCHASE} authToken={token} onBought={refreshTodoPlan} /></div>
             : <>
               <p className="text-[12px] font-bold uppercase tracking-wide text-slate-500">What's included</p>
-              <ul className="mt-2 space-y-2.5" data-testid="todo-upgrade-perks">{perks.map((p) => <li key={p.app} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden /><span className="min-w-0"><span className="block text-[14.5px] font-bold leading-snug">{p.app}</span><span className="block text-[12.5px] leading-snug text-slate-600">{p.detail}</span></span></li>)}</ul>
+              <ul className="mt-2 space-y-1.5" data-testid="todo-upgrade-perks">{perks.map((p) => <li key={p.app} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden /><span className="min-w-0 text-[14px] font-bold leading-snug">{p.app}</span></li>)}</ul>
               <div className="mt-4 rounded-2xl bg-slate-50 px-3.5 py-3 text-[12.5px] leading-snug text-slate-600">
                 <b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders, {FREE_APPS} plugins of your choice shared by your hubs, and {FREE_AI_TRIES} tries of the AI. Nothing is ever deleted if you go back to Free.
               </div>
@@ -172,7 +172,7 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
           {note && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700" role="status">{note}</p>}
           <div className="mt-4">
             {native
-              ? <button type="button" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">{plan?.unlimited ? "Done" : "Not now"}</button>
+              ? <button type="button" onClick={close} className="flex min-h-11 w-full items-center justify-center rounded-2xl text-sm font-semibold text-slate-500 hover:bg-slate-50">{plan?.unlimited ? "Done" : "Not now"}</button>
               : !plan
               ? <button type="button" onClick={refreshTodoPlan} className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" data-testid="todo-upgrade-check-plan">Checking your plan… Tap to retry</button>
               : plan.unlimited

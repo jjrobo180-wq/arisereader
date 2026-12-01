@@ -11,8 +11,9 @@ import { LEGAL, isNativeApp, openOutside } from "@/lib/nativeApp";
 import { API_BASE } from "@/lib/queryClient";
 import { allAccessAppleOffer, appStoreCountry, appleStoreReady, buyAllAccessWithApple, restoreApplePurchases } from "@/lib/appleStore";
 
-export default function AllAccessOffer({ dark = false, className = "", note, authToken, onBought, app = "todo", handoff }: {
+export default function AllAccessOffer({ dark = false, className = "", note, authToken, onBought, app = "todo", handoff, compact = false }: {
   dark?: boolean; className?: string; note?: string;
+  /** In a pop-up: what's included as short lines (names only), so it fits on one screen. */ compact?: boolean;
   /** Which app this is in: the website page wears its name and colors. */
   app?: AllAccessApp;
   /** Makes the one-use sign-in code (Podster, whose accounts are its own). Left out: the Arise session's. */
@@ -80,7 +81,7 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
       {shownPrice && <p className={`text-[15px] font-bold ${ink}`}>{shownPrice}<span className={`ml-1 text-[13px] font-medium ${soft}`}>{ALL_ACCESS.per}</span></p>}
     </div>
     <p className={`mt-0.5 text-[13px] ${soft}`}>Everything in Arise To Do. Signing up is free.</p>
-    <ul className="mt-3 space-y-2.5">{ALL_ACCESS.perks.filter((p) => !(isNativeApp() && p.app === "Arise Podcasts")).map((p) => isNativeApp() ? { ...p, detail: p.detail.replace(/, with a guest pass for a friend/, "") } : p).map((p) => <li key={p.app} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5b4fe0]" aria-hidden /><span className="min-w-0"><span className={`block text-[14px] font-semibold leading-snug ${ink}`}>{p.app}</span><span className={`block text-[12px] leading-snug ${soft}`}>{p.detail}</span></span></li>)}</ul>
+    <ul className={compact ? "mt-2.5 grid grid-cols-1 gap-1.5" : "mt-3 space-y-2.5"} data-compact={compact ? "" : undefined}>{ALL_ACCESS.perks.filter((p) => !(isNativeApp() && p.app === "Arise Podcasts")).map((p) => isNativeApp() ? { ...p, detail: p.detail.replace(/, with a guest pass for a friend/, "") } : p).map((p) => <li key={p.app} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5b4fe0]" aria-hidden /><span className="min-w-0"><span className={`block text-[14px] font-semibold leading-snug ${ink}`}>{p.app}</span>{!compact && <span className={`block text-[12px] leading-snug ${soft}`}>{p.detail}</span>}</span></li>)}</ul>
     {inApp && (authToken
       ? <>
           <button type="button" onClick={() => void buy()} disabled={!!busy} data-testid="all-access-apple-buy" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#5b4fe0] text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-60">{busy === "buy" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{trialDays ? `Start ${trialDays}-day free trial` : `Subscribe · ${applePrice} a month`}</button>
