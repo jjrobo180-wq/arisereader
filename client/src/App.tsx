@@ -36,6 +36,7 @@ const TrainersPage = lazy(() => import("@/pages/coach/TrainersPage"));
 const TrainerSitePage = lazy(() => import("@/pages/coach/TrainerSite"));
 // TTS Buddy: worksheets read aloud on a student's laptop (shared/ttsBuddy.ts). No sign-in.
 const TtsBuddyPage = lazy(() => import("@/pages/buddy/TtsBuddy"));
+const TakeQuizPage = lazy(() => import("@/pages/TakeQuiz"));
 const BrandAppPage = lazy(() => import("@/pages/coach/Brand"));
 const NotesApp = lazy(() => import("@/components/arise-notes/NotesApp"));
 const TalkApp = lazy(() => import("@/pages/talk/TalkApp"));
@@ -674,6 +675,9 @@ function AppRoutes() {
       <Route path="/t/:slug"><TrainerSitePage /></Route>
       {/* TTS Buddy (arisetodo.com/buddy): the teacher's phone and the student's laptop. No sign-in. */}
       <Route path="/buddy"><TtsBuddyPage /></Route>
+      {/* An online quiz kids take on their laptops (arisetodo.com/q/CODE, shared/onlineQuiz.ts). No sign-in. */}
+      <Route path="/q"><TakeQuizPage /></Route>
+      <Route path="/q/:code">{(p: any) => <TakeQuizPage code={p.code} />}</Route>
       <Route path="/buddy/:mode">{(p: any) => <TtsBuddyPage mode={p.mode} />}</Route>
       {/* A trainer's own branded web app (shared/coachBrand.ts). No sign-in to see it. */}
       <Route path="/c/:slug"><BrandAppPage /></Route>

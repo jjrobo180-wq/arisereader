@@ -413,8 +413,16 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
   const askBest = deps.askBest ?? deps.ask ?? askBestOpenAI;
   const configured = deps.aiConfigured ?? (() => !!process.env.OPENAI_API_KEY);
 
-  app.post("/api/teacher-hub/lessons/ai", authMiddleware, async (req: any, res) => {
-    const hub = await deps.gate(req, res);
+  // Online quizzes (shared/onlineQuiz.ts) are made the same way, as a worksheet, from any hub (Dec 1, 2026): anyone
+  // signed in who isn't a student. Metered like every AI use (server/routes.ts).
+  const quizGate = async (req: any, res: any) => {
+    if (!req.user || req.user.role === "student") { res.status(403).json({ message: "Sign in with a teacher or parent account to make a quiz." }); return null; }
+    return req.user;
+  };
+  app.post("/api/quizzes/ai", authMiddleware, (req: any, res) => { req.body = { ...(req.body || {}), mode: "worksheet" }; return handle(quizGate)(req, res); });
+  app.post("/api/teacher-hub/lessons/ai", authMiddleware, (req: any, res) => handle(deps.gate)(req, res));
+  function handle(gate: (req: any, res: any) => Promise<unknown | null>) { return async (req: any, res: any) => {
+    const hub = await gate(req, res);
     if (!hub) return;
     if (!configured()) return res.status(503).json({ message: "The AI helper isn't set up on this site yet." });
     const a = cleanAsk(req.body);
@@ -501,5 +509,5 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       console.error("[lesson-planner] failed:", error?.message || error);
       res.status(500).json({ message: "The AI helper ran into a problem. Try again." });
     }
-  });
+  }; }
 }

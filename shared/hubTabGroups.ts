@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "checkin";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "checkin";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -63,6 +63,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "wartime", label: "Wartime", tabs: ["wartime"] },
   // Fidget Spinners: the same ten spinners as in LifeHub.
   { id: "spinners", label: "Fidget Spinners", tabs: ["spinners"] },
+  // Online quizzes (shared/onlineQuiz.ts): kids take them on their laptops; the same in LifeHub and FamilyHub.
+  { id: "quizzes", label: "Online quizzes", tabs: ["quizzes"] },
   // Daily Check-in: the 60-second check-in card, added from the Plugin Gallery (off until then).
   { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;

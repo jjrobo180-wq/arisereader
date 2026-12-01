@@ -249,6 +249,7 @@ import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import Spinners from "@/components/Spinners";
+import OnlineQuizzes from "@/components/OnlineQuizzes";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
@@ -306,6 +307,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "screen", label: "Arise Screen", icon: <Clapperboard className="h-4 w-4" /> },
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
+  { id: "quizzes", label: "Online quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
@@ -2141,6 +2143,7 @@ function TeacherHubPage() {
           {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
           {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
           {tab === "spinners" && <Spinners />}
+          {tab === "quizzes" && <OnlineQuizzes token={token} />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}

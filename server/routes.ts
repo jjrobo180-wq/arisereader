@@ -153,6 +153,7 @@ import { createSupabaseKv } from "./fitKv";
 import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerKhaElaRoutes } from "./khaEla";
+import { registerOnlineQuizRoutes } from "./onlineQuizzes";
 import { registerClassBehaviorRoutes, createSupabaseBehaviorStore } from "./classBehavior";
 import { registerClassRecordsRoutes, createSupabaseRecordFiles, recordShareKey } from "./classRecords";
 import { cleanShare } from "../shared/classRecords";
@@ -1683,7 +1684,7 @@ export async function registerRoutes(
     if (appCounts.size > 5000) appCounts.delete(appCounts.keys().next().value!);
     return n;
   };
-  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
   app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace"], authMiddleware, async (req: any, res, next) => {
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
@@ -2399,6 +2400,8 @@ export async function registerRoutes(
   registerSpedExemplarRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
   // Kha ELA Worksheet Maker (Math Lessons → "Kha ELA"): poems, 10 questions, a comic and a teacher key. See server/khaEla.ts.
   registerKhaElaRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
+  // Online quizzes kids take on their laptops (shared/onlineQuiz.ts).
+  registerOnlineQuizRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
   // Class behavior (WorkHub's Behavior tab): points, hall passes, and what parents see. See server/classBehavior.ts.
   registerClassBehaviorRoutes(app, authMiddleware, {
     directory: {
