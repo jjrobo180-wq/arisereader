@@ -64,8 +64,9 @@ export const driveFolders = (list: DriveFile[]): string[] => [...new Set(list.ma
 export const driveBytesUsed = (list: DriveFile[]): number => list.reduce((sum, f) => sum + f.size, 0);
 
 /** Free-plan storage allowance before Drive asks the family to buy more space (see shared/plans.ts
- *  for the paid storage tiers). 500 MB keeps a few hundred phone photos without feeling tight. */
-export const FREE_STORAGE_BYTES = 500 * 1024 * 1024;
+ *  for the paid storage tiers). 1 GB (Nov 30, 2026; it was 500 MB) keeps several hundred phone photos without
+ *  feeling tight; To Do Unlimited has 50 GB. */
+export const FREE_STORAGE_BYTES = 1024 * 1024 * 1024;
 
 /** A size people can read: "12 KB", "3.4 MB", "1.2 GB" (never "0 MB" for a small file). */
 export function formatBytes(n: number): string {

@@ -8,13 +8,13 @@ export const ALL_ACCESS = {
   url: "https://arisetodo.com/app#/all-access",
   /** A free trial for first-time subscribers (website: Stripe; iPhone: the introductory offer in App Store Connect). */
   trialDays: 3,
-  /** Storage that comes with it (Drive, files and photos). Free accounts have 500 MB (shared/driveApp.ts). */
-  storageGb: 20,
+  /** Storage that comes with it (Drive, files and photos). Free accounts have 1 GB (shared/driveApp.ts). */
+  storageGb: 50,
   /** What it includes, most important first, then what it adds in the other Arise apps (shown smaller). */
   perks: [
     { app: "All 500+ plugins", detail: "Every plugin in the Plugin Gallery, in LifeHub, FamilyHub and WorkHub" },
     { app: "Arise Intelligence", detail: "The AI that knows your day: adds tasks, plans your week, makes documents and answers anything" },
-    { app: "20 GB of storage", detail: "For your files, photos and documents (Free has 500 MB)" },
+    { app: "50 GB of storage", detail: "For your files, photos and documents (Free has 1 GB)" },
     { app: "Notes", detail: "Notes Plus: 1,500 recording minutes a month" },
     { app: "Cooked Fitness by Arise", detail: "Premium All in one Health & Fitness App, with a guest pass for a friend" },
     { app: "Arise Podcasts", detail: "Ad-free listening" },

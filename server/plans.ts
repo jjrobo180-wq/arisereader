@@ -1083,7 +1083,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return ALL_ACCESS.trialDays;
   };
   const ALL_ACCESS_NAME = "Arise To Do Unlimited";
-  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 20 GB of storage, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
+  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
   /** Opens Stripe's payment page for To Do Unlimited. `returnPath` (in the body) says which app to come back to. */
   const allAccessCheckout = async (req: any): Promise<string> => {
     const buyer: AnyUser = req.user;

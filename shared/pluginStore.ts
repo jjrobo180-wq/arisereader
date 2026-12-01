@@ -407,8 +407,8 @@ export const PLUGINS: readonly Plugin[] = [
   // ── Arise LifeHub ──────────────────────────────────────────────────────────
   ...BUNDLES.filter((b) => true).map((b): Plugin => ({ id: `life-${b.id}`, hub: "life", name: b.name, tagline: b.tagline, category: b.category, icon: b.icon, color: b.color, featured: true, target: section(b.section), description: b.description, features: b.features })),
   { id: "life-drive", hub: "life", name: "Drive", tagline: "Upload photos from your camera roll", category: "Premium", icon: "FolderOpen", color: "#2563eb", featured: true,
-    description: "A simple photo drive for the family: upload pictures straight from a phone's camera roll or a computer, browse them in one place, and share what you need. 500MB free, with paid storage tiers for more room.",
-    features: ["Upload from camera roll or files", "500MB free storage", "More space in Billing when you need it", "Private to your hub"], target: { kind: "driveApp" } },
+    description: "A simple photo drive for the family: upload pictures straight from a phone's camera roll or a computer, browse them in one place, and share what you need. 1 GB free, and 50 GB with To Do Unlimited.",
+    features: ["Upload from camera roll or files", "1 GB free storage", "50 GB with To Do Unlimited", "Private to your hub"], target: { kind: "driveApp" } },
   { id: "life-sheets", hub: "life", name: "Sheets", tagline: "A simple spreadsheet, right in LifeHub", category: "Premium", icon: "Table", color: "#16a34a", featured: true,
     description: "A real spreadsheet for budgets, packing lists or anything with rows and columns: text or number cells, and formulas like SUM, AVERAGE and basic math between cells. No external app, no export needed.",
     features: ["A real grid: up to 60 rows, 18 columns", "SUM, AVERAGE, MIN, MAX, COUNT and +-*/", "Save as many sheets as you like", "Saved to your account on every device"], target: { kind: "sheetsApp", id: "life-sheets", label: "Sheets" } },

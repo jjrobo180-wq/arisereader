@@ -1391,7 +1391,7 @@ function TeacherHubPage() {
           return events.length;
         }} />}
       {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 20 GB of storage." />}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 50 GB of storage." />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         initialOpen={storeOpenApp ?? undefined}

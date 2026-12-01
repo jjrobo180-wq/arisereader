@@ -73,7 +73,7 @@ test("one guide: the old coach and spotlight tour are gone, and every hub passes
 test("To Do Unlimited lists plugins, AI and storage, with a 3-day free trial", () => {
   assert.equal(ALL_ACCESS.trialDays, 3);
   const names = ALL_ACCESS.perks.map((p) => p.app);
-  assert.deepEqual(names.slice(0, 3), ["All 500+ plugins", "Arise Intelligence", "20 GB of storage"]);
+  assert.deepEqual(names.slice(0, 3), ["All 500+ plugins", "Arise Intelligence", "50 GB of storage"]);
   const plans = read("server/plans.ts");
   assert.match(plans, /subscription_data: \{ \.\.\.\(trialDays \? \{ trial_period_days: trialDays \} : \{\}\), metadata \}/);
   assert.doesNotMatch(plans, /a month for every app and AI/, "no stale $5 price in the AI message");
@@ -97,4 +97,14 @@ test("look previews use made-up tasks, never real students or notes", () => {
 
 test("FamilyHub's start page colors the strip behind the clock", () => {
   assert.match(read("client/src/pages/FamilyHub.tsx"), /useNativeBackdrop\(page, \[\]\)/);
+});
+
+test("storage: Free has 1 GB, To Do Unlimited has 50 GB in all, and no more storage add-ons are offered", async () => {
+  const { FREE_STORAGE_BYTES } = await import("../shared/driveApp");
+  const { PLANS } = await import("../shared/plans");
+  assert.equal(FREE_STORAGE_BYTES, 1024 ** 3);
+  assert.equal(PLANS.allAccess.storageGb, 50);
+  assert.equal(ALL_ACCESS.storageGb, 50);
+  assert.match(read("server/routes.ts"), /unlimited \? PLANS\.allAccess\.storageGb \* 1024 \* 1024 \* 1024 : 0/);
+  assert.doesNotMatch(read("server/driveApp.ts"), /add more storage in Billing/);
 });

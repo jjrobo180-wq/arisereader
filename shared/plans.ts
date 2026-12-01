@@ -106,11 +106,12 @@ export const PLANS = {
    */
   allAccess: {
     monthlyCents: 1000,
-    /** Storage it adds on top of the free 500 MB (server/routes.ts storageLimitFor). */
-    storageGb: 20,
+    /** The storage it comes with, in all (server/routes.ts storageLimitFor). Free has 1 GB. */
+    storageGb: 50,
   },
   /**
-   * Arise Drive storage tiers: extra cloud storage for the Drive app, on top of the free 500MB
+   * Arise Drive storage tiers: no longer sold (Nov 30, 2026: To Do Unlimited includes 50 GB instead); anyone who has
+   * one keeps its space. Extra cloud storage for the Drive app, on top of the free space
    * (shared/driveApp.ts). Priced against real Supabase Storage cost (~$0.021/GB-month, plus a
    * conservative egress estimate for a personal photo drive) to keep a healthy margin at every
    * tier: roughly 80% / 62% / 40% gross margin as the tiers get bigger and cost scales up.

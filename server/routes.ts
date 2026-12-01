@@ -1976,12 +1976,10 @@ export async function registerRoutes(
           }
         } catch { /* ignore malformed grant */ }
       }
-      // Arise To Do Unlimited comes with 20 GB (shared/allAccess.ts); a bigger storage plan wins.
-      try {
-        const u: any = await storage.getUser(userId);
-        if (u && (await plans.todoUnlimited(u)).unlimited) best = Math.max(best, PLANS.allAccess.storageGb * 1024 * 1024 * 1024);
-      } catch { /* Free's space still applies */ }
-      return FREE_STORAGE_BYTES + best;
+      // Arise To Do Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
+      let unlimited = false;
+      try { const u: any = await storage.getUser(userId); unlimited = !!u && (await plans.todoUnlimited(u)).unlimited; } catch { /* Free's space still applies */ }
+      return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
     },
   });
   registerDropAppRoutes(app, authMiddleware, raw, {

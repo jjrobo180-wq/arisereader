@@ -100,7 +100,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const usedSoFar = Number(req.headers["x-drive-used-bytes"]) || 0;
       const limit = await deps.storageLimitFor(userId).catch(() => FREE_STORAGE_BYTES);
       if (usedSoFar + body.length > limit) {
-        return res.status(413).json({ message: "You're out of Drive storage. Free up space or add more storage in Billing.", code: "drive_storage_full" });
+        return res.status(413).json({ message: "You're out of Drive storage. Free up space, or get To Do Unlimited for 50 GB.", code: "drive_storage_full" });
       }
 
       const adminDb = deps.getAdminSupabase();
@@ -136,7 +136,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       if (size > MAX_DIRECT_BYTES) return res.status(413).json({ message: "Keep each Drive file under 5 GB." });
       const usedSoFar = Number(req.body?.usedBytes) || 0;
       const limit = await deps.storageLimitFor(userId).catch(() => FREE_STORAGE_BYTES);
-      if (usedSoFar + size > limit) return res.status(413).json({ message: "You're out of Drive storage. Free up space or add more storage in Billing.", code: "drive_storage_full" });
+      if (usedSoFar + size > limit) return res.status(413).json({ message: "You're out of Drive storage. Free up space, or get To Do Unlimited for 50 GB.", code: "drive_storage_full" });
       const adminDb = deps.getAdminSupabase();
       await ensureBucket(adminDb);
       const fromName = (sentName.match(/\.([A-Za-z0-9]{1,8})$/)?.[1] || "").toLowerCase();
