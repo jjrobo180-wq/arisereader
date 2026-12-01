@@ -638,7 +638,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const [autoNight, setAutoNight] = useState(nightAuto);
   const setNightMode = (mode: "day" | "night" | "auto") => {
     if (mode === "auto") { writeNightAuto(true); const on = systemDark(); pushAccountNight(token, on, API_BASE, true); setNight(on); setAutoNight(true); return; }
-    const on = mode === "night"; writeNight("life", on, NIGHT_KEY); pushAccountNight(token, on, API_BASE); setNight(on); setAutoNight(false); setFamily((f) => ({ ...f, layout: withNight(f.layout as LifeLayout, on) }));
+    const on = mode === "night"; writeNight("life", on, NIGHT_KEY); pushAccountNight(token, on, API_BASE); setNight(on); setAutoNight(false); if (!familySpace) setFamily((f) => ({ ...f, layout: withNight(f.layout as LifeLayout, on) }));
   };
   const toggleNight = () => setNightMode(night ? "day" : "night");
   const [, setLookTick] = useState(0);
@@ -983,7 +983,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const myTrackers = familySpace ? [] : (family.fitInstalled ?? []).map((id) => FIT_PLUGIN_BY_ID.get(id)).filter((t): t is NonNullable<ReturnType<typeof FIT_PLUGIN_BY_ID.get>> => !!t);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
   const pinnableApps = [...pinnableNotes, ...pinnableSheets, ...(drivePlugin ? [drivePlugin] : []), ...(dropPlugin ? [dropPlugin] : [])];
-  const layout = withSharedLook(cleanLifeLayout(family.layout, pinnableApps.map((p) => p.id)), "life");
+  // FamilyHub's layout is the family's: it never sets your light/dark (one setting for every hub, Dec 1, 2026).
+  const layout = withSharedLook(cleanLifeLayout(family.layout, pinnableApps.map((p) => p.id)), familySpace ? undefined : "life");
   // The computer's side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Gallery apps and the other
   // plugins (Notes, Sheets and Office apps, Drive, Dropbox, kits) move up and down past each other freely.
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.

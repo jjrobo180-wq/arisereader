@@ -93,6 +93,9 @@ function decodeSession(raw: string): any {
 }
 function saveSessionCookie(user: AuthUser | null, token: string | null) {
   if (isSampleMode()) return; // the sample never touches the visitor's sign-in
+  // A split-screen side never writes or clears the saved sign-in: it borrows the app's (below). Signing in or out
+  // is the app's to do, so a side that lost track of the sign-in can't sign the whole app out (Dec 1, 2026).
+  if (inSplitPane()) return;
   if (user && token) {
     const data = encodeSession({ user, token });
     setCookie(COOKIE_NAME, data, SESSION_DAYS);
@@ -103,7 +106,23 @@ function saveSessionCookie(user: AuthUser | null, token: string | null) {
   }
 }
 /** A side of the split screen (pages/DuoSplit.tsx): the app again, in a frame, signed in as the app around it. */
-const inSplitPane = () => { try { return window.self !== window.top && window.name.startsWith("duo-pane-"); } catch { return false; } };
+function inSplitPane() { try { return window.self !== window.top && window.name.startsWith("duo-pane-"); } catch { return false; } }
+/**
+ * The split screen's sides take the sign-in straight from the app around them (Dec 1, 2026). Reading it from the
+ * cookie or storage failed in the iPhone app: each side showed the sign-in page. The app keeps its sign-in on
+ * window.__ariseAuth (same page origin, so a side can read it), and also answers a side that asks (DuoSplit.tsx).
+ */
+export const PANE_AUTH_ASK = "arise-duo-auth-ask", PANE_AUTH = "arise-duo-auth";
+type Shared = { user: AuthUser | null; token: string | null };
+function shareAuth(user: AuthUser | null, token: string | null) {
+  try { if (window.self === window.top) (window as any).__ariseAuth = user && token ? { user, token } : null; } catch { /* fine */ }
+}
+function appSession(): Shared | null {
+  if (!inSplitPane()) return null;
+  try { const s = (window.parent as any).__ariseAuth; return s && typeof s.token === "string" && s.user ? { user: s.user, token: s.token } : null; } catch { return null; }
+}
+/** The page's origin for messages ("*" where the app's custom scheme reports none). */
+const msgOrigin = () => { try { const o = window.location.origin; return o && o !== "null" ? o : "*"; } catch { return "*"; } };
 function loadSessionCookie(): { user: AuthUser | null; token: string | null } {
   // Inside the sample Duo viewer: the made-up sample profile, never the visitor's own sign-in.
   if (isSampleMode()) return { user: SAMPLE_USER as AuthUser, token: SAMPLE_TOKEN };
@@ -113,6 +132,8 @@ function loadSessionCookie(): { user: AuthUser | null; token: string | null } {
     // iPhone app a frame can see an old cookie the app itself no longer uses (an account signed out of long ago), and
     // checking that one signed the person out of everything (Nov 30, 2026).
     const pane = inSplitPane();
+    const fromApp = appSession();
+    if (fromApp) return fromApp;
     let raw = pane ? readSessionBackup() || getCookie(COOKIE_NAME) : getCookie(COOKIE_NAME);
     let fromBackup = false;
     if (!raw) { raw = readSessionBackup(); fromBackup = !!raw; }
@@ -157,6 +178,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // and the server check below runs behind it: no spinner on every launch. Everyone else waits for the check.
   const [isLoading, setIsLoading] = useState(!!sessionRef.current.token && !isSampleMode() && !isHubAccount(sessionRef.current.user));
   const [sessionValidated, setSessionValidated] = useState(() => isSampleMode());
+  // A split-screen side with no sign-in yet waits for the app around it (a moment), instead of showing the sign-in page.
+  const [waitingForApp, setWaitingForApp] = useState(() => inSplitPane() && !sessionRef.current.token);
+  useEffect(() => { shareAuth(user, token); }, [user, token]);
+  useEffect(() => {
+    if (!inSplitPane()) return;
+    const take = (e: MessageEvent) => {
+      const d = e.data as { type?: string; user?: AuthUser | null; token?: string | null } | null;
+      if (!d || d.type !== PANE_AUTH || e.source !== window.parent) return;
+      if (d.user && typeof d.token === "string" && d.token) {
+        if (d.token !== sessionRef.current.token) {
+          sessionRef.current = { user: d.user, token: d.token };
+          setUser(d.user); setToken(d.token);
+        }
+      } else if (!d.token) { sessionRef.current = { user: null, token: null }; setUser(null); setToken(null); }
+      setWaitingForApp(false);
+    };
+    window.addEventListener("message", take);
+    try { window.parent.postMessage({ type: PANE_AUTH_ASK }, msgOrigin()); } catch { /* the stored sign-in is used */ }
+    const giveUp = window.setTimeout(() => setWaitingForApp(false), 4000);
+    return () => { window.removeEventListener("message", take); window.clearTimeout(giveUp); };
+  }, []);
   const firstCheckDone = useRef(false);
   const [retryTick, setRetryTick] = useState(0);
   const [adminPreviewMode, setAdminPreviewMode] = useState<AdminPreviewMode>(() => {
@@ -537,7 +579,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       completeWebHandoff,
       register,
       logout,
-      isLoading,
+      isLoading: isLoading || waitingForApp,
       refreshUser,
     }}>
       {children}

@@ -26,6 +26,8 @@ let last = "";
 /** Paints the strips (and sets the status bar text) to `hex`. Repeats are skipped. */
 export function sendBackdrop(hex: string): void {
   if (!isNativeApp() || !/^#[0-9a-f]{6}$/i.test(hex) || hex === last) return;
+  // A side of the split screen doesn't paint the strips: the split screen around it does (two sides fought over them).
+  try { if (window.self !== window.top) return; } catch { return; }
   last = hex;
   void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: hex }).catch(() => { last = ""; });
   // "DARK" is Capacitor's name for the style made for dark backgrounds (white text).

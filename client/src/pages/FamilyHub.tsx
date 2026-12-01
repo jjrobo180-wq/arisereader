@@ -69,8 +69,10 @@ function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: 
   return <main ref={page} className="min-h-screen bg-[#f6f7fc] pb-16" data-light-island="" data-testid="family-start">
     <header className="sticky top-0 z-40 bg-[#f6f7fc] py-1" data-duo-chrome="">
       <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
-        <span className="flex min-w-0 items-center gap-2"><span className="flex h-7 w-7 shrink-0 overflow-hidden rounded-lg sm:h-8 sm:w-8"><HubMark tone="family" className="h-full w-full" /></span><span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">FamilyHub</span></span>
-        {showSwitch && <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><HubSwitch current="family" /></div>}
+        <span className="flex min-w-0 items-center gap-2"><span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="family" className="h-full w-full" /></span><span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">FamilyHub</span></span>
+        {/* The hub switch in the same spot as in every hub: the other hubs have Search, the bell and More to its right,
+            so the same room is kept here (Dec 1, 2026: it jumped to the edge on this page). */}
+        {showSwitch && <div className="flex shrink-0 items-center gap-2"><HubSwitch current="family" /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /></div>}
       </div>
     </header>
     <div className="px-4">

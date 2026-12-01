@@ -11,10 +11,12 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as R
 import { Redirect, useLocation } from "wouter";
 import { GripVertical, GripHorizontal, Plus, Sparkles, X } from "lucide-react";
 import type { DuoPaneAction, DuoPaneReply } from "@/lib/duoPaneBridge";
-import { useAuth } from "@/context/AuthContext";
+import { PANE_AUTH, PANE_AUTH_ASK, useAuth } from "@/context/AuthContext";
 import { DUO_OFF_MESSAGE, splitDirection } from "@/lib/useAriseDuo";
 import { PANE_OPTIONS, paneOptionsFor, useSplitPicks, type SplitSide } from "@/lib/duoSplit";
 import DuoControls, { DUO_CLOSE_SPLIT_MESSAGE } from "@/components/DuoControls";
+import { useNight } from "@/lib/useNight";
+import { sendBackdrop } from "@/lib/nativeBackdrop";
 
 // Kept for anything that imported the list from here before it moved to lib/duoSplit.ts.
 export { PANE_OPTIONS };
@@ -25,7 +27,12 @@ type Side = SplitSide;
 const knowsFold = () => { try { return CSS.supports("width", "env(viewport-segment-width 0 0, 1px)"); } catch { return false; } };
 
 export default function DuoSplit() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
+  // The strips behind the iPhone's clock and Home bar: the hubs' page color, day or night (one setting for every hub).
+  // The two sides sit between them; a side can't see the iPhone's safe area, so it used to run under the clock.
+  const night = useNight("life");
+  const strip = night ? "#111a2e" : "#f6f7fc";
+  useEffect(() => { sendBackdrop(strip); document.documentElement.style.backgroundColor = strip; document.body.style.backgroundColor = strip; }, [strip]);
   const [, navigate] = useLocation();
   const canWork = !!user && (user.role === "teacher" || !!user.isAdmin);
   const [picks, setPicks] = useSplitPicks(canWork);
@@ -81,6 +88,24 @@ export default function DuoSplit() {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [backTo, navigate]);
+  // Each side is signed in as this app: a side asks when it opens, and both are told again if the sign-in changes
+  // (AuthContext). Only to our own two frames.
+  const auth = useRef({ user, token });
+  // Our own page's origin ("*" only where the iPhone app's custom scheme reports none).
+  const here = (() => { try { const o = window.location.origin; return o && o !== "null" ? o : "*"; } catch { return "*"; } })();
+  auth.current = { user, token };
+  useEffect(() => {
+    const ours = (w: MessageEventSource | null) => Object.values(frameEls.current).some((f) => f?.contentWindow && f.contentWindow === w);
+    const onAsk = (e: MessageEvent) => {
+      if ((e.data as { type?: string } | null)?.type !== PANE_AUTH_ASK || !ours(e.source)) return;
+      (e.source as Window).postMessage({ type: PANE_AUTH, ...auth.current }, here);
+    };
+    window.addEventListener("message", onAsk);
+    return () => window.removeEventListener("message", onAsk);
+  }, []);
+  useEffect(() => {
+    for (const f of Object.values(frameEls.current)) try { f?.contentWindow?.postMessage({ type: PANE_AUTH, user, token }, here); } catch { /* not open yet: it asks */ }
+  }, [user, token]);
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 3500); return () => window.clearTimeout(t); }, [toast]);
 
   if (!user) return <Redirect to="/signin" replace />;
@@ -117,7 +142,7 @@ export default function DuoSplit() {
   };
 
   const fab = (
-    <div className="pointer-events-none absolute bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-30 flex flex-col items-end gap-2">
+    <div className="pointer-events-none absolute bottom-4 right-4 z-30 flex flex-col items-end gap-2">
       {fabMenu && <div role="menu" aria-label={`For the ${sideName(fabSide).toLowerCase()}`} className="pointer-events-auto w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" data-testid="duo-fab-menu">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">{sideName(fabSide)}: {optFor(fabSide).label}</p>
         <button type="button" role="menuitem" onClick={() => act("add")} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"><Plus className="h-4 w-4 text-[#6e5ae0]" /> Add</button>
@@ -168,7 +193,8 @@ export default function DuoSplit() {
   const onHandleUp = () => { const d = handleDrag.current; handleDrag.current = null; if (d && !d.moved) setFoldMenu(true); };
 
   return (
-    <div ref={area} className={`fixed inset-0 flex bg-[#292446] ${dir === "book" ? "flex-row" : "flex-col"}`} data-testid="duo-split">
+    <div className="fixed inset-0 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)]" style={{ background: strip }} data-testid="duo-split-safe">
+    <div ref={area} className={`relative flex h-full w-full bg-[#292446] ${dir === "book" ? "flex-row" : "flex-col"}`} data-testid="duo-split">
       {/* Every view opened here, kept loaded; each is placed over its side (or hidden). */}
       {loaded.map((id) => { const o = options.find((x) => x.id === id); if (!o) return null; const side = picks.left === id ? "left" : picks.right === id ? "right" : "hidden";
         return <iframe key={id} ref={(el) => { frameEls.current[id] = el; }} name={`duo-pane-${side === "hidden" ? "left" : side}`} title={o.label} src={`${window.location.pathname}#${o.path}`}
@@ -200,6 +226,7 @@ export default function DuoSplit() {
       </div>}
 
       {toast && <div role="status" className="fixed bottom-24 left-1/2 z-50 w-[min(92vw,420px)] -translate-x-1/2 rounded-2xl bg-[#292446] px-4 py-3 text-center text-sm font-semibold text-white shadow-xl">{toast}</div>}
+    </div>
     </div>
   );
 }

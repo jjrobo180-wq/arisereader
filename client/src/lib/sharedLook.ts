@@ -39,16 +39,20 @@ try {
   if (mq.addEventListener) mq.addEventListener("change", changed); else (mq as any).addListener?.(changed);
 } catch { /* no window (tests) */ }
 
+// Night mode is ONE setting for LifeHub, FamilyHub and WorkHub (the owner, Dec 1, 2026: it must carry over between
+// hubs). "Same settings in both hubs" still decides the theme and the menu, never light/dark. The hub arguments stay
+// for the callers, and the old per-hub keys are only read when the one setting was never saved.
 export function readNight(hub: Hub, oldKey: string = OLD_NIGHT[hub]): boolean {
   if (nightAuto()) return systemDark();
-  if (sameBothHubs()) { const v = get(NIGHT_KEY); if (v !== null) return v === "1"; }
+  const v = get(NIGHT_KEY);
+  if (v !== null) return v === "1";
   return get(oldKey) === "1";
 }
 /** Day or Night, picked by the person (turns Automatic off). */
 export function writeNight(hub: Hub, on: boolean, oldKey: string = OLD_NIGHT[hub]) {
   set(AUTO_KEY, "0");
-  set(oldKey, on ? "1" : "0");
-  if (sameBothHubs()) { set(NIGHT_KEY, on ? "1" : "0"); set(OLD_NIGHT.life, on ? "1" : "0"); set(OLD_NIGHT.work, on ? "1" : "0"); }
+  const v = on ? "1" : "0";
+  set(oldKey, v); set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v);
   const l = readLocal(); set(LOOK_KEY, JSON.stringify({ ...l, night: on, at: new Date().toISOString() }));
   window.dispatchEvent(new Event(SHARED_LOOK_EVENT));
 }
@@ -64,7 +68,9 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   if (time(l.lookAt) > time(local.at)) {
     const look: Look = { at: l.lookAt };
     for (const k of LOOK_PARTS) if (typeof l[k] === "string") look[k] = l[k];
-    if (typeof l.night === "boolean") { look.night = l.night; if (hub && readNight(hub) !== l.night) { const old = OLD_NIGHT[hub]; set(old, l.night ? "1" : "0"); if (sameBothHubs()) { set(NIGHT_KEY, l.night ? "1" : "0"); set(OLD_NIGHT.life, l.night ? "1" : "0"); set(OLD_NIGHT.work, l.night ? "1" : "0"); } setTimeout(() => window.dispatchEvent(new Event(SHARED_LOOK_EVENT)), 0); } }
+    // Your own hub's layout (newer, from another device) sets light/dark for every hub at once. FamilyHub's layout is
+    // the whole family's, so it's read without a hub and never sets yours (it switched you to someone else's choice).
+    if (hub && typeof l.night === "boolean") { look.night = l.night; if (readNight(hub) !== l.night) { const v = l.night ? "1" : "0"; set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v); setTimeout(() => window.dispatchEvent(new Event(SHARED_LOOK_EVENT)), 0); } }
     else if (typeof local.night === "boolean") look.night = local.night;
     set(LOOK_KEY, JSON.stringify(look));
     return layout;
