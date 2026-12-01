@@ -5,7 +5,7 @@
 import { StudentTodoBox } from "./StudentTodos";
 import { Undo2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Check, ChevronLeft, ChevronRight, Clock, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Trash2, UserMinus, UserPlus, UserX, Users } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, FileCheck2, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Trash2, UserMinus, UserPlus, UserX, Users } from "lucide-react";
 import { schoolBlocks } from "@shared/hubBlocks";
 import { friendlyDate } from "@shared/hubDates";
 import { countedPlan, optionalDays, planText, serviceStatus } from "@shared/hubProgress";
@@ -17,6 +17,8 @@ import { Empty, TextArea } from "./ui";
 import { useClassGroups } from "./HubClassMinutes";
 import { NoteEditor } from "./HubPushInNotes";
 import { MarkChips } from "./HubMarkChips";
+import { AddTest, openModTests } from "./HubModTests";
+import { classTests, cleanModTests, daysUntil, readiness, type ModTest } from "@shared/modTests";
 
 type Setter = Dispatch<SetStateAction<Workspace>>;
 export type BoardProps = {
@@ -44,6 +46,8 @@ const STATUS_ON: Record<LessonCheck, string> = {
   reteach: "border-amber-500 bg-amber-500 text-slate-950",
   absent: "border-slate-500 bg-slate-500 text-white",
 };
+/** "Today", "Tomorrow", "Thu", "Dec 14": when a test is. */
+const testWhen = (d: string, today: string) => { const n = daysUntil(d, today), x = new Date(`${d}T12:00:00Z`); return n === 0 ? "Today" : n === 1 ? "Tomorrow" : x.toLocaleDateString("en-US", n < 7 ? { weekday: "long", timeZone: "UTC" } : { month: "short", day: "numeric", timeZone: "UTC" }); };
 const longDay = (d: string) => { const x = new Date(`${d}T00:00:00Z`); return Number.isNaN(+x) ? d : x.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }); };
 
 /** How far along a class is on a day: the students due, how many are logged or marked absent. */
@@ -100,6 +104,7 @@ export function ClassBoard(props: BoardProps) {
 
   const totals = groups.reduce((t, g) => { const p = progress(g); return { due: t.due + p.due, left: t.left + p.left }; }, { due: 0, left: 0 });
   const dayNotes = notes.filter((n) => n.date === day);
+  const tests = cleanModTests((workspace as any).modTests);
   return (
     <div className="space-y-4" data-testid="class-board">
       <section className="rounded-[1.75rem] bg-gradient-to-br from-slate-950 via-slate-900 to-teal-900 p-5 text-white shadow-[0_20px_40px_-28px_rgba(15,23,42,.9)]">
@@ -147,6 +152,10 @@ export function ClassBoard(props: BoardProps) {
                   <span className={`flex items-center gap-2 rounded-2xl px-3 py-2 text-sm ${lesson ? "bg-violet-50 text-violet-900" : "bg-slate-50 text-slate-500"}`}>
                     <NotebookPen className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate">{lesson ? lesson.title || lesson.taught.slice(0, 60) || "Class note" : "No class note yet"}</span>
                   </span>
+                  {(() => { const next = classTests(tests, g.key, today)[0]; return next && <span className="flex items-center gap-2 rounded-2xl bg-indigo-50 px-3 py-2 text-sm text-indigo-900" data-testid="board-class-test">
+                    <FileCheck2 className="h-4 w-4 shrink-0" aria-hidden /><span className="truncate"><b>{testWhen(next.date, today)}:</b> {next.title}</span>
+                    <span className={`ml-auto shrink-0 text-xs font-bold ${readiness(next).ready ? "text-emerald-700" : "text-amber-800"}`}>{readiness(next).ready ? "Ready" : "To modify"}</span>
+                  </span>; })()}
                 </button>
               </li>
             );
@@ -271,6 +280,8 @@ function ClassPage({ workspace, setWorkspace, makeId, today, group, day, onDay, 
         </div>
       </section>
 
+      <ClassTests workspace={workspace} setWorkspace={setWorkspace} makeId={makeId} today={today} group={group} day={day} say={say} />
+
       {/* Students */}
       <section aria-label="Students" data-testid="class-students">
         <div className="mb-2 flex items-baseline justify-between px-1">
@@ -353,5 +364,30 @@ function ClassPage({ workspace, setWorkspace, makeId, today, group, day, onDay, 
         </section>
       )}
     </div>
+  );
+}
+
+/** The class's tests coming up: mark one, and open it in IEP → Modified tests to make the modified copies. */
+function ClassTests({ workspace, setWorkspace, makeId, today, group, day, say }: { workspace: Workspace; setWorkspace: Setter; makeId: () => string; today: string; group: ClassGroup; day: string; say: (msg: string) => void }) {
+  const tests = classTests(cleanModTests((workspace as any).modTests), group.key, today);
+  const [adding, setAdding] = useState(false);
+  const save = (t: ModTest) => { setWorkspace((w) => ({ ...w, modTests: [t, ...cleanModTests((w as any).modTests)] } as Workspace)); setAdding(false); say(`${t.title} marked for ${longDay(t.date)}. Tap it to make the modified copies.`); };
+  return (
+    <section className="rounded-3xl border border-indigo-200 bg-gradient-to-b from-indigo-50 to-white p-4" aria-label="Tests" data-testid="class-tests">
+      <div className="flex items-center gap-2">
+        <FileCheck2 className="h-5 w-5 text-indigo-700" aria-hidden />
+        <h4 className="flex-1 text-base font-extrabold text-slate-950">Tests</h4>
+        {!adding && <button type="button" onClick={() => setAdding(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-bold text-indigo-800 ring-1 ring-indigo-200 hover:bg-indigo-50" data-testid="class-test-add"><CalendarDays className="h-4 w-4" /> Mark a test</button>}
+      </div>
+      {adding && <div className="mt-3"><AddTest groups={[group]} fixedKey={group.key} startDate={day} today={today} makeId={makeId} onCancel={() => setAdding(false)} onSave={save} /></div>}
+      {tests.length > 0 ? <ul className="mt-3 space-y-2">{tests.map((t) => { const r = readiness(t); return (
+        <li key={t.id}><button type="button" onClick={() => openModTests(t.id)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left ring-1 ring-indigo-100 transition hover:ring-indigo-300" data-testid="class-test">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-600 text-center text-[10px] font-bold uppercase leading-tight text-white">{new Date(`${t.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}<br /><span className="text-sm">{Number(t.date.slice(8))}</span></span>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-extrabold text-slate-950">{t.title}</span><span className={`block truncate text-xs font-semibold ${r.ready ? "text-emerald-700" : "text-amber-800"}`}>{r.word}</span></span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-indigo-700">Modify <ChevronRight className="h-4 w-4" /></span>
+        </button></li>); })}</ul>
+        : !adding && <p className="mt-1 text-sm text-slate-600">A unit test coming up? Mark it here, then make the modified copies.</p>}
+      {tests.length > 0 && <button type="button" onClick={() => openModTests()} className="mt-3 inline-flex min-h-10 items-center gap-1 px-1 text-sm font-bold text-indigo-700 hover:underline" data-testid="class-tests-all">All modified tests <ChevronRight className="h-4 w-4" /></button>}
+    </section>
   );
 }

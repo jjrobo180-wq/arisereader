@@ -621,7 +621,8 @@ export function bumpLessons(lessons: LessonPlan[], classes: LessonClass[], class
 
 // ─── What the AI answers ────────────────────────────────────────────────────
 
-export const AI_MODES = ["ideas", "build", "standards", "worksheet", "slides", "unit", "reteach", "scaffold", "modify"] as const;
+/** "modtest": a modified test, study guide or practice made from a teacher's original test (shared/modTests.ts). */
+export const AI_MODES = ["ideas", "build", "standards", "worksheet", "slides", "unit", "reteach", "scaffold", "modify", "modtest"] as const;
 export type AiMode = (typeof AI_MODES)[number];
 
 export type LessonIdea = { title: string; summary: string; activity: string };

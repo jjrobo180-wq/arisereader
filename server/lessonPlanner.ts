@@ -17,6 +17,7 @@ import {
   AI_MODES, PLAN_FIELDS, US_STATES, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode,
 } from "@shared/lessonPlanner";
 import { supportWords } from "@shared/pushIn";
+import { cleanStyles, type ModStyle } from "@shared/modTests";
 import { BACKUPS, findBackup, perplexityKey } from "./aiProvider";
 import { PageError, fetchPageText, linksFrom, pagesText } from "./pageText";
 import { UploadError, readUploads } from "./uploadText";
@@ -185,6 +186,11 @@ export function cleanAsk(body: any) {
     supports: cleanSupportsAsked(body?.supports),
     standards: list(body?.standards, 20, 400),
     lesson: Object.fromEntries(PLAN_FIELDS.map((k) => [k, s(lesson[k], 3000)]).filter(([, v]) => v)) as Record<string, string>,
+    /** A modified test (mode "modtest"): what to make, and the modifications, from the known list only. */
+    makeKind: ["test", "worksheet", "studyGuide"].includes(body?.makeKind) ? (body.makeKind as "test" | "worksheet" | "studyGuide") : "test",
+    styles: cleanStyles(body?.styles),
+    /** The students' accommodations together, without names (shared/modTests.ts accommodationsFor). */
+    accommodations: list(body?.accommodations, 25, 200),
   };
 }
 export type CleanAsk = ReturnType<typeof cleanAsk>;
@@ -255,6 +261,24 @@ const MODIFY_RULES = `Rewording rules: the teacher gave you their ORIGINAL page 
 - NEVER add anything that is not on the page (no answer choices, no Yes/No, no blanks or lines, no new questions, no hints) and NEVER answer anything.
 - Never write a grade, a level or "modified" anywhere.`;
 
+/** Modified tests (shared/modTests.ts): each modification the teacher can pick, as the one sentence the AI is told. */
+const STYLE_RULES: Record<ModStyle, string> = {
+  scaffolded: "Scaffolded: before the first question of each kind, put a short worked example (in the section's directions or passage); give written answers a sentence frame inside the answer; add a short hint to the hardest questions. The help fades toward the end.",
+  simplified: "Simpler wording: shorter sentences and everyday words. Keep every name, number, date, fact and key term exactly; when a hard key term must stay, add its meaning in brackets right after it. Same question, same answer.",
+  fewerChoices: "Fewer answer choices: each multiple-choice question has 3 choices: the correct one and the two most likely wrong ones.",
+  fewerQuestions: "Fewer questions: keep about two-thirds of the questions, keeping at least one of every kind and every skill; drop the repeats first.",
+  chunked: "Chunked: one idea at a time. Break each multi-step question into labelled parts (a, b, c) the student answers one by one; keep each section short with a clear heading.",
+  wordBank: "Word bank: put the key terms the student needs in a word bank at the top of the section that uses them (only words, never answers given away).",
+  visuals: "Visual supports: add a picture (\"visual\") wherever it helps the student understand: a number line, a table, a fraction picture, a graph, a shape with its labels.",
+  largePrint: "Large print: fewer questions on each part of the page and more room to work.",
+  readAloud: "Read-aloud friendly: directions short and plain, one direction per sentence, nothing that depends on how the page looks to be understood.",
+};
+const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test (below), from a general-education class. You make what their students with IEPs need from it.
+- Every question must be about what is on the original test: the same skills, the same content, the same vocabulary. Never add a new topic.
+- Keep it respectful and age-appropriate: a capable student who needs a way in. Never babyish.
+- NEVER write "modified", "IEP", "accommodation", "special education", a level or a student's name anywhere on the page. The title is the original's title.
+- Every question has a correct answer for the answer key. Solve each one carefully.`;
+
 /** The system and user messages for each job, and how long the answer may be. */
 export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user: string; maxTokens: number } {
   const ctx = context(a);
@@ -280,6 +304,17 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
       const kind = a.kind || "practice worksheet";
       return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}\n${SCAFFOLD_RULES}`, user: `${ctx}\n\nMake a scaffolded ${kind} for students who need extra support with exactly this lesson, with about ${Math.min(a.count, 12)} questions${a.grade ? `, for grade ${a.grade}` : ""}.\nBuild in these supports:\n${(a.supports.length ? a.supports : ["a worked example first", "sentence frames", "a word bank"]).map((x) => `- ${x}`).join("\n")}\nGroup the questions into 2-4 sections that move from most help to least: watch it done, try it together with help, then a few on your own with a little help. Return ${WORKSHEET_SHAPE}.` };
     }
+    case "modtest": {
+      const styles = a.styles.map((x) => `- ${STYLE_RULES[x]}`).join("\n");
+      const acc = a.accommodations.length ? `\n\nThe students who get this have these accommodations (apply the ones that belong on paper):\n${a.accommodations.map((x) => `- ${x}`).join("\n")}` : "";
+      const job = a.makeKind === "studyGuide"
+        ? `Make a STUDY GUIDE for this test. One section for each skill on the test, in the test's order: a short "What to know" (key terms and the method, in the section's "passage"), one worked example, then 2 to 3 practice questions like the test's (new numbers and wording, never the test's own questions). End with a short mixed review section.`
+        : a.makeKind === "worksheet"
+        ? `Make a PRACTICE WORKSHEET for this test with about ${Math.min(a.count, 20)} questions: new questions that are exact models of the test's (same skills, same kinds of question, new numbers, names and wording), never the test's own questions.`
+        : `Make the MODIFIED VERSION of this test: the same questions in the same order (same skills, same correct answers wherever the question allows), changed ONLY by the modifications below. Keep any reading passage the questions need.`;
+      return { maxTokens: 8000, system: `${BASE}\n${WORKSHEET_RULES}\n${MODTEST_RULES}`,
+        user: `${job}${styles ? `\n\nModifications:\n${styles}` : ""}${acc}${a.grade ? `\n\nGrade: ${a.grade}.` : ""}${a.subject ? ` Subject: ${a.subject}.` : ""}${a.topic ? `\nThe test: ${a.topic}.` : ""}${a.notes ? `\nThe teacher's notes: ${a.notes}` : ""}\n\n${example || "(No original was given.)"}\n\nReturn ${WORKSHEET_SHAPE}` };
+    }
     case "slides":
       return { maxTokens: 4000, system: BASE, user: `${ctx}\n\nMake a slide deck the teacher can present for this lesson, about ${Math.min(a.count, 20)} slides: a title slide, the learning objective ("I can…"), warm-up, vocabulary, teaching slides with worked examples, guided practice, independent practice directions, and an exit ticket. Keep bullets short (under 15 words each, at most 6 per slide). Put what the teacher says in notes.\nReturn {"slides": [{"title": string, "bullets": string[], "notes": string}]}.` };
     case "unit":
@@ -298,7 +333,7 @@ export function readAnswer(mode: AiMode, rawText: string): any {
     case "build": case "reteach": { const plan = cleanPlanFields(raw); if (!Object.keys(plan).length) break; return { plan }; }
     case "standards": return { standards: cleanFoundStandards(raw) };
     case "modify": { const reworded = cleanReworded(raw); if (!reworded) break; return { reworded }; }
-    case "worksheet": case "scaffold": { const worksheet = cleanWorksheet(raw); if (!worksheet) break; return { worksheet }; }
+    case "worksheet": case "scaffold": case "modtest": { const worksheet = cleanWorksheet(raw); if (!worksheet) break; return { worksheet }; }
     case "slides": { const slides = cleanSlides(raw?.slides); if (!slides) break; return { slides }; }
     case "unit": { const unit = cleanUnit(raw); if (!unit.lessons.length) break; return unit; }
   }
@@ -318,7 +353,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     // An example to copy (worksheet only): typed text, links, files (PDF, Word, ...) and photos.
     let example = "";
     let attachments: string[] = [];
-    if (a.mode === "worksheet" || a.mode === "modify") {
+    if (a.mode === "worksheet" || a.mode === "modify" || a.mode === "modtest") {
       try {
         const exampleText = s(req.body?.exampleText, 12_000);
         const links = linksFrom(req.body?.links);
@@ -346,6 +381,18 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
           pages.length && `EXAMPLE from a web page:\n${pagesText(pages, 12_000)}`,
           read.length && `EXAMPLE problems read from ${read.length} photo(s) the teacher uploaded:\n${read.map((t, i) => `Photo ${i + 1}:\n${t}`).join("\n\n")}`,
         ].filter(Boolean).join("\n\n").slice(0, a.mode === "modify" ? 14_000 : 20_000);
+        // A modified test also reads the class teacher's documents (their study guide, notes, answer key).
+        if (a.mode === "modtest") {
+          const docs = readUploads(req.body?.docFiles, 12_000);
+          const docPdfs = docs.attachments.filter((x) => x.startsWith("data:application/pdf")).map((u) => pdfToText(Buffer.from(u.slice(u.indexOf(",") + 1), "base64"), 8_000)).filter((t) => t.replace(/\s+/g, "").length >= 40);
+          const docPhotos: string[] = (Array.isArray(req.body?.docImages) ? req.body.docImages : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, 3);
+          const docRead: string[] = [];
+          for (const u of docPhotos) docRead.push(await see(u));
+          const docText = [docs.text, ...docPdfs, ...docRead].filter(Boolean).join("\n\n").slice(0, 10_000);
+          example = example.replace(/^EXAMPLE problems the teacher typed or pasted:/, "The ORIGINAL TEST, typed or pasted:").replace(/EXAMPLE from the teacher's (files|PDFs?):/g, "The ORIGINAL TEST:").replace(/EXAMPLE problems read from (\d+) photo\(s\) the teacher uploaded:/, "The ORIGINAL TEST, read from $1 photo(s):").replace(/EXAMPLE from a web page:/, "The ORIGINAL TEST, from a link:")
+            + (docText ? `\n\nThe class teacher's own documents (study guide, notes, answer key), to match what was taught:\n${docText}` : "");
+          example = example.slice(0, 24_000);
+        }
       } catch (e: any) {
         if (e instanceof UploadError || e instanceof PageError) return res.status(400).json({ message: e.message });
         if (e instanceof LessonAiError) return res.status(502).json({ message: e.message });
@@ -353,6 +400,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       }
     }
     if (a.mode === "modify" && !example) return res.status(400).json({ message: "Add the assignment first: upload it, paste it, or link it." });
+    if (a.mode === "modtest" && !example.trim() && !a.notes) return res.status(400).json({ message: "Add the original test first: upload it, paste it, or link it." });
     if (!a.topic && !example && !Object.keys(a.lesson).length && !a.standards.length) return res.status(400).json({ message: "Type a topic or skill first, or add an example, so the AI knows what the worksheet is about." });
     const who = `u${req.user?.id}`;
     const wait = limits.retryAfter(who);

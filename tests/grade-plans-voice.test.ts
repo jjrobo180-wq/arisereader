@@ -1,0 +1,27 @@
+// Grade Plans' emails sound like the owner writes (Dec 1, 2026): no introducing yourself, no "reaching out", no
+// numbered questions, in the tone picked on the page (the same choice as Missing work & retakes).
+// Run with: npx tsx --test tests/grade-plans-voice.test.ts
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { voiceRule } from "../server/gradePlans";
+
+test("the AI is told the owner's own way of writing, with the student's first name, in the picked tone", () => {
+  const warm = voiceRule("Maya", "warm");
+  assert.match(warm, /During tutoring, Maya and I worked on/);
+  assert.match(warm, /Never introduce yourself/);
+  assert.match(warm, /I'm reaching out/);
+  assert.match(warm, /No numbered list of questions/);
+  assert.match(voiceRule("Maya", "professional"), /more formal/);
+  assert.match(voiceRule("Maya", "short"), /two to four sentences/);
+  assert.match(voiceRule("Maya", "casual"), /coworker/);
+});
+
+test("Grade Plans sends the tone, and the route uses it", () => {
+  const page = readFileSync(new URL("../client/src/components/teacher-hub/HubGradePlans.tsx", import.meta.url), "utf8");
+  assert.match(page, /advisorName: settings\.advisorName, tone,/);
+  assert.match(page, /data-testid="grades-tone"/);
+  const server = readFileSync(new URL("../server/gradePlans.ts", import.meta.url), "utf8");
+  assert.match(server, /voiceRule\(first, cleanTone\(req\.body\?\.tone\)\)/);
+  assert.ok(!/Write warm, professional/.test(server));
+});

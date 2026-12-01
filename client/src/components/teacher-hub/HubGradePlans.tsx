@@ -11,6 +11,7 @@ import {
   parentEmailsFor, retakeWords, type Concern, type GradePlan, type GradePlanSettings, type PlanEmail, type Retake, type Slot,
 } from "@shared/gradePlans";
 import { cleanMakeups, type Makeup } from "@shared/hubMakeups";
+import { EMAIL_TONES, cleanTone, type EmailTone } from "@shared/hubRetakes";
 import type { HubEvent, Task, Workspace } from "@shared/teacherHub";
 import { API_BASE } from "@/lib/queryClient";
 import { pdfsForAi } from "@/lib/pdfPages";
@@ -65,6 +66,9 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
   const [found, setFound] = useState<Concern[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [making, setMaking] = useState("");
+  // How the emails sound: the same choice as Missing work & retakes' emails.
+  const [tone, setToneState] = useState<EmailTone>(() => { try { return cleanTone(localStorage.getItem("hub-retake-email-tone")); } catch { return "warm"; } });
+  const setTone = (t: EmailTone) => { setToneState(t); try { localStorage.setItem("hub-retake-email-tone", t); } catch { /* not kept */ } };
   const [filter, setFilter] = useState<"open" | "all">("open");
   const hasGrades = !!(text.trim() || links.trim() || files.length || photos.length);
 
@@ -107,7 +111,7 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
     const data = await askGradeAi(token, {
       mode: "plan", firstName: student.split(/[\s,]+/)[0], pronouns: s?.pronouns || "", grade: s?.grade || "", accommodations: s?.accommodations || "",
       concerns: concerns.map(({ assignment, subject, teacher, score, kind, due }) => ({ assignment, subject, teacher, score, kind, due })),
-      sender: workspace.profile.senderName || "", senderRole: workspace.profile.role || "", parentNames: parents.names, advisorName: settings.advisorName,
+      sender: workspace.profile.senderName || "", senderRole: workspace.profile.role || "", parentNames: parents.names, advisorName: settings.advisorName, tone,
     });
     const teacherEmails: PlanEmail[] = (data.teacherEmails || []).map((e: any) => ({ to: contactEmail(e.name || "", workspace.spedContacts || []), name: e.name || "", subject: e.subject || "", body: e.body || "" }));
     const plan: GradePlan = {
@@ -187,6 +191,10 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
 
       {/* 2. What was found */}
       {found && found.length > 0 && <Card title="2. Pick what to plan for" right={<button type="button" className={ai} disabled={!pickedGroups.length || !!making} onClick={() => void makePlans(pickedGroups)} data-testid="grades-plan-all"><Sparkles className="h-4 w-4" />{making || `Make ${pickedGroups.length} plan${pickedGroups.length === 1 ? "" : "s"}`}</button>}>
+        <div className="mb-3 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="How the emails sound" data-testid="grades-tone">
+          <span className="text-xs font-semibold text-slate-600">Emails sound</span>
+          {EMAIL_TONES.map((t) => <button key={t.id} type="button" role="radio" aria-checked={tone === t.id} onClick={() => setTone(t.id)} className={`h-9 rounded-full px-3.5 text-sm font-semibold transition ${tone === t.id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{t.label}</button>)}
+        </div>
         <div className="space-y-3">
           {groups.map((g) => {
             const known = roster.includes(g.student);

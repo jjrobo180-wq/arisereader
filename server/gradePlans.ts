@@ -14,7 +14,7 @@ import { UploadError, readUploads } from "./uploadText";
 import { pdfToText } from "./pdfText";
 import { ASSIGNMENTS_SLOT, RETAKE_SLOT, cleanConcern } from "../shared/gradePlans";
 import { pronounRule } from "../shared/pronouns";
-import { cleanRow } from "../shared/hubRetakes";
+import { cleanRow, cleanTone, type EmailTone } from "../shared/hubRetakes";
 
 export type GradePlanDeps = { gate(req: any, res: any): Promise<unknown | null>; ask?: LessonAsk; seePhoto?: (dataUrl: string) => Promise<string> };
 
@@ -29,8 +29,21 @@ const READ_SYSTEM = `You read a K-12 teacher's grade report (a gradebook export,
 - subject: the class (Math, ELA, Science…) when the report says it; teacher: the class teacher's name when it says it; score: as written ("45%", "12/30", "M"); due: YYYY-MM-DD when a date is given, else "".
 Return {"concerns": [{"student": string, "assignment": string, "subject": string, "teacher": string, "score": string, "kind": "missing" | "failed" | "low", "due": string}]}. Return {"concerns": []} when nothing needs fixing.`;
 
-const PLAN_SYSTEM = `You help a special education teacher (or case manager) make a plan for one student who has missing or failed work. Return JSON only. Write warm, professional, short emails a busy teacher can send as they are: no more than about 120 words each, plain text, no markdown.
-- teacherEmails: ONE email for each class teacher involved. Ask, kindly, if the student may retake or redo the listed work, or turn in the missing work late; where the teacher keeps it (Google Classroom, a paper copy in the room, an online link) so the case manager can get it; whether there is a study guide; and say the case manager will pull the student to do it at ${RETAKE_SLOT}. Mention the student's accommodations only if given, in one short phrase.
+/** How the emails sound (Dec 1, 2026): the way the owner writes to a colleague, in the tone picked on the page. */
+const TONE_RULE: Record<EmailTone, string> = {
+  warm: "Tone: friendly and kind, like the example.",
+  professional: "Tone: polished and a little more formal (\"Good morning, Ms. Ken,\" ... \"Thank you for your time.\"), still short and still no introducing yourself.",
+  casual: "Tone: relaxed, like a quick note to a coworker you know well (\"Hey Ms. Ken,\").",
+  short: "Tone: as short as it can be: two to four sentences, just what happened and the ask.",
+};
+export const voiceRule = (first: string, tone: EmailTone) => `How the emails sound: the way this teacher writes to colleagues. Their own example, to a class teacher:
+"Hi, During tutoring, ${first} and I worked on and completed the following assignment: * U4 L1 – Classwork: Completed on paper. ${first} will turn it in to you today. Ms. Ken: I also wanted to ask if it would be possible for ${first} to retake the Unit 4 Quiz to improve the grade. If so, could you please let us know how we can access it and what the process would be for completing the retake?"
+- Never introduce yourself or say your role or school (they know who you are). Never "I hope this email finds you well", "I'm reaching out", "I wanted to touch base" or "Please don't hesitate". No numbered list of questions: ask in one or two plain sentences, the way the example does.
+- Open with a short greeting ("Hi Ms. Ken," or "Hi,") and get straight to the point. Plain, natural sentences, nothing that sounds like a form letter.
+- ${TONE_RULE[tone]}`;
+
+const PLAN_SYSTEM = `You help a special education teacher (or case manager) make a plan for one student who has missing or failed work. Return JSON only. Write short emails a busy teacher can send as they are: no more than about 110 words each, plain text, no markdown.
+- teacherEmails: ONE email for each class teacher involved. Ask if the student may retake or redo the listed work, or turn in the missing work late, and how to get it (where it's kept, and the process); say the student can do it with the case manager at ${RETAKE_SLOT}. Mention the student's accommodations only if given, in one short phrase.
 - parentEmail: to the student's parents or guardians: what is missing or low, the plan (the retake or make-up time is ${RETAKE_SLOT}), how they can help at home in one or two concrete ways, and an invitation to reply. Encouraging, never blaming.
 - advisorEmail: to the student's advisor: a short heads-up on the work and the plan, with the time ${RETAKE_SLOT}, and one way the advisor can help.
 - In every email, put the exact text ${ASSIGNMENTS_SLOT} on its own line where the list of assignments goes (right after the sentence that introduces them); the list is filled in later, so never write the list yourself.
@@ -125,7 +138,7 @@ export function registerGradePlanRoutes(app: Express, authMiddleware: RequestHan
         s(req.body?.advisorName, 80) && `Advisor: ${s(req.body?.advisorName, 80)}`,
         s(req.body?.notes, 600) && `The teacher's notes: ${s(req.body?.notes, 600)}`,
       ].filter(Boolean).join("\n");
-      const raw = json(await ask(PLAN_SYSTEM, user, 3500));
+      const raw = json(await ask(`${PLAN_SYSTEM}\n\n${voiceRule(first, cleanTone(req.body?.tone))}`, user, 3500));
       if (!raw || typeof raw !== "object") throw new LessonAiError("The AI didn't send a usable plan. Try again.");
       const email = (e: any) => ({ subject: s(e?.subject, 200), body: s(e?.body, 4000) });
       return res.json({
