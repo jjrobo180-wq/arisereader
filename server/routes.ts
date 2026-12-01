@@ -1724,6 +1724,8 @@ export async function registerRoutes(
         // One paid plan, Arise To Do Unlimited ($10 a month on the website; the Apple subscription in the app).
         priceCents: PLANS.allAccess.monthlyCents, yearlyCents: null, allAccess: true,
         payment, paidByYou: !!paidProduct, paidProduct, fairUse: FAIR_USE,
+        // The website's free trial for a first-time subscriber (the iPhone app asks Apple instead).
+        trialDays: plan.unlimited || user.isAdmin ? 0 : await plans.webTrialDays(id).catch(() => 0),
       });
     } catch (error: any) {
       res.status(500).json({ message: "Your plan could not be loaded." });
@@ -1974,6 +1976,11 @@ export async function registerRoutes(
           }
         } catch { /* ignore malformed grant */ }
       }
+      // Arise To Do Unlimited comes with 20 GB (shared/allAccess.ts); a bigger storage plan wins.
+      try {
+        const u: any = await storage.getUser(userId);
+        if (u && (await plans.todoUnlimited(u)).unlimited) best = Math.max(best, PLANS.allAccess.storageGb * 1024 * 1024 * 1024);
+      } catch { /* Free's space still applies */ }
       return FREE_STORAGE_BYTES + best;
     },
   });

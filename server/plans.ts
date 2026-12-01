@@ -22,6 +22,7 @@
 // new package is needed.
 import type { Express, RequestHandler } from "express";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { ALL_ACCESS } from "../shared/allAccess";
 import { AppleVerifyError, allAccessState, isAllAccessProduct, verifyAppleJws, type AppleTransaction, type VerifyOptions } from "./appleStore";
 import {
   APP_IDS, APP_NAMES, PLANS, PLAN_KINDS, PREMIUM_REQUIRED, appAccessFor, appOfClassKind, classAppCents, classGrantCovers, classKindOf, clampBlocks, isAppId, isClassAppKind, entitlementFor, grantLive, hubAccessFor, isAddonKind, isDemoAccount, isFreeSchoolName, isHubKind, isPlanKind, todoAccessFor,
@@ -1072,8 +1073,17 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     }
     return { live: false, admin: false, grant };
   };
+  /** The website's free trial (shared/allAccess.ts ALL_ACCESS.trialDays): only for someone who has never paid for
+   *  To Do Unlimited or one of the plans it replaced, on the website or in the iPhone app. 0 = no trial. */
+  const webTrialDays = async (userId: number): Promise<number> => {
+    for (const k of ["all_access", "todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "notes_family", "fit_plus"] as PlanKind[]) {
+      const g = await readGrant(k, userId).catch(() => null);
+      if (g && (g.source === "stripe" || g.source === "apple")) return 0;
+    }
+    return ALL_ACCESS.trialDays;
+  };
   const ALL_ACCESS_NAME = "Arise To Do Unlimited";
-  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: every plugin and unlimited AI, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
+  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 20 GB of storage, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
   /** Opens Stripe's payment page for To Do Unlimited. `returnPath` (in the body) says which app to come back to. */
   const allAccessCheckout = async (req: any): Promise<string> => {
     const buyer: AnyUser = req.user;
@@ -1090,13 +1100,15 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     let customer: string | undefined;
     for (const k of PLAN_KINDS) { const g = await readGrant(k, buyer.id); if (g?.buyerId === buyer.id && g.stripeCustomerId) { customer = g.stripeCustomerId; break; } }
     const back = addonReturn(req);
+    const trialDays = await webTrialDays(buyer.id);
     const session = await stripe("POST", "/checkout/sessions", {
       mode: "subscription",
       client_reference_id: `${kind}:${buyer.id}`,
       ...(customer ? { customer } : email ? { customer_email: email } : {}),
       line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: priceOf(kind).cents, recurring: { interval: "month" }, product_data: { name: ALL_ACCESS_NAME, description: ALL_ACCESS_ABOUT } } }],
       metadata,
-      subscription_data: { metadata },
+      // A first-time subscriber starts with the free trial; Stripe shows "free for 3 days, then $10 a month".
+      subscription_data: { ...(trialDays ? { trial_period_days: trialDays } : {}), metadata },
       success_url: back.done,
       cancel_url: back.back,
     });
@@ -1116,6 +1128,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
         live: own.live, admin: own.admin, source: own.grant?.source ?? null, priceCents: PLANS.allAccess.monthlyCents, payment: !!(await stripeKey()),
         endsAt: g?.endsAt ?? null, cancelAtPeriodEnd: !!g?.cancelAtPeriodEnd, canManage: !!g?.stripeCustomerId && g.buyerId === user.id,
         canBuy: !user.isAdmin && user.role !== "student" && !!user.role, about: ALL_ACCESS_ABOUT,
+        trialDays: own.live || user.isAdmin ? 0 : await webTrialDays(user.id),
       });
     } catch (e) { fail(res, e, "all access"); }
   });
@@ -1606,7 +1619,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
           code: AI_LIMIT, limit: usage.limit, used: usage.used, unlimited: usage.unlimited,
           message: usage.unlimited
             ? `You've reached this month's fair-use limit of ${usage.limit} AI uses. It resets on the 1st.`
-            : `AI is part of Arise To Do Unlimited: $${UNLIMITED_MONTHLY_CENTS / 100} a month for every app and AI.`,
+            : "AI is part of Arise To Do Unlimited, along with every plugin in the Plugin Gallery.",
         });
       }
       res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user).catch(() => {}); });
@@ -2088,7 +2101,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return { cents: charge.cents - charge.refundedCents, at: charge.at };
   };
 
-  return { notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
+  return { notesPlan: notesPlanOf, fitPlusOwn, allAccess: allAccessOwn, entitlement, hubAccess, readerAccess, adminTodo: { planInfos: todoPlanInfos, customerOwners, payments: stripePayments, personPayments, personCustomer, giveTrial, endTrial, programInfos, giveProgram, endProgram, cancelPaid, keepPlan, refundLast, readVip, vipSet, stripeKey }, socialAccess, appStatus, appAccess, todoStatus, isPremium, isFreeSchool, enforced, blockFreeStudent, parentLinkAllowed, seatCheck, seatCheckFor, teacherGate, applyEvent, forget, todoUnlimited, webTrialDays, aiUsage, aiMeter, stripeReady: async () => !!(await stripeKey()), unlimitedPaidBy: async (userId: number) => { { const g = await readGrant("all_access", userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return "all_access" as const; } for (const k of ["todo_unlimited", "todo_unlimited_year"] as const) { const g = await readGrant(k, userId); if (g && g.buyerId === userId && g.stripeCustomerId && grantLive(g, now())) return k === "todo_unlimited_year" ? "unlimited_year" : "unlimited"; } return null; } };
 }
 
 export type Plans = ReturnType<typeof registerPlanRoutes>;

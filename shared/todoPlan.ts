@@ -21,6 +21,9 @@ import { kitHub } from "./kitIndex";
 import { notesAppPlugin, officeAppPlugin, sheetsAppPlugin, type Plugin } from "./pluginStore";
 
 export const FREE_APPS = 3;
+/** Add-on sections every account comes with, which never use one of Free's 3 plugins: Reminders (the routine made in
+ *  setup; "AI Reminders" in the Plugin Gallery) is part of the app (the owner, Nov 30, 2026). */
+export const INCLUDED_SECTIONS: ReadonlySet<string> = new Set(["lifeplan"]);
 /** Unlimited's AI is for everyday use; this ceiling only stops runaway use (see FAIR_USE). */
 export const UNLIMITED_AI_PER_MONTH = 300;
 export { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS, UNLIMITED_YEARLY_OFFER } from "./todoPrices";
@@ -42,7 +45,7 @@ export function lifeApps(workspace: unknown): string[] {
   const family: Family = cleanFamily(w.family);
   return [
     // A bundled plugin (Health Lite, Kitchen…) is one app, however many pages it holds (shared/appBundles.ts).
-    ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isSuperApp(id) && isOn(id, family)).map((id) => `section:${id}`),
+    ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isSuperApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`),
     // The App Store also offers independent widgets, the AI toggle and a
     // WorkHub calendar layer. They count just like any other installed app.
     ...(family.widgets?.board ? ["widget:board"] : []),
@@ -81,7 +84,7 @@ export function countsAsApp(hub: "work" | "life", p: Plugin): boolean {
   if (t.kind === "widget" || t.kind === "assistant" || t.kind === "layer") return true;
   if (hub === "work" && t.kind === "tab") return WORK_ADD_ON_TABS.includes(t.tab);
   // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version.
-  return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isSuperApp(t.section);
+  return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isSuperApp(t.section) && !INCLUDED_SECTIONS.has(t.section);
 }
 
 export const appsIn = (hub: "work" | "life", workspace: unknown) => (hub === "work" ? workApps(workspace) : lifeApps(workspace)).length;

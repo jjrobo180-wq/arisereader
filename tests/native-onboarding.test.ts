@@ -22,7 +22,8 @@ test("the iPhone app signs in on its own screen; the website keeps its page", ()
 
 test("the app's first run shows the full-screen tour; iPhone connections open only when asked for", () => {
   const w = read("client/src/components/AppWalkthrough.tsx");
-  assert.match(w, /if \(isNativeApp\(\)\) return <NativeTour/);
+  // One tour everywhere (Nov 30, 2026): the website gets the same tour on the live app.
+  assert.match(w, /return <NativeTour steps=\{pages\}/);
   assert.match(w, /data-testid=\{`setup-\$\{r\.id\}-go`\}/, "each row has its own button");
   assert.match(w, /await turnOnNativeReminders\(hub\)/, "the notifications button raises iOS's permission prompt");
   assert.match(w, /data-testid="native-notify-later"/);
@@ -32,7 +33,7 @@ test("the app's first run shows the full-screen tour; iPhone connections open on
   const fit = read("client/src/pages/fit/FitOnboard.tsx");
   assert.doesNotMatch(fit, />Not now</);
   assert.doesNotMatch(fit.match(/const ORDER: StepId\[\] = \[[^\]]*\]/)![0], /"access"/);
-  assert.match(w, /steps\.filter\(\(s\) => s\.id !== "notify"\)/, "no second reminders page");
+  assert.match(w, /native \? st\.id !== "notify"/, "no second reminders page on the iPhone");
 });
 
 test("the Apple Health write explanation matches what Health & Fitness saves (App Review 5.1.1)", () => {

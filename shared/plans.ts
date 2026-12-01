@@ -106,6 +106,8 @@ export const PLANS = {
    */
   allAccess: {
     monthlyCents: 1000,
+    /** Storage it adds on top of the free 500 MB (server/routes.ts storageLimitFor). */
+    storageGb: 20,
   },
   /**
    * Arise Drive storage tiers: extra cloud storage for the Drive app, on top of the free 500MB

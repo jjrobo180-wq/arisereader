@@ -18,7 +18,9 @@ export async function appStoreCountry(): Promise<string> {
   try { return String((await call("storefront"))?.country || ""); } catch { return ""; }
 }
 
-export type AppleOffer = { price: string; trialDays: number };
+/** trialDays: the free trial this Apple ID can still start (0 when none or used). offerDays: the trial set in App Store
+ *  Connect for new subscribers, whether or not this Apple ID can still have it. */
+export type AppleOffer = { price: string; trialDays: number; offerDays: number };
 /** To Do Unlimited in the App Store here: Apple's price ("$9.99") and the free trial this Apple ID can still
  *  start (0 when there's none, or they've had it); null when the App Store doesn't offer it. */
 export async function allAccessAppleOffer(): Promise<AppleOffer | null> {
@@ -27,7 +29,7 @@ export async function allAccessAppleOffer(): Promise<AppleOffer | null> {
     const p = await call("product", { id: allAccessProductId() });
     if (!p?.available) return null;
     const days = Math.max(0, Math.floor(Number(p.trialDays) || 0));
-    return { price: String(p.displayPrice), trialDays: p.trialEligible === true ? days : 0 };
+    return { price: String(p.displayPrice), trialDays: p.trialEligible === true ? days : 0, offerDays: days };
   } catch { return null; }
 }
 /** The price Apple shows for To Do Unlimited here ("$9.99"), or null when the App Store doesn't offer it. */

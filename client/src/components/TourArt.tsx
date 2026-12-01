@@ -19,6 +19,14 @@ const CSS = `
 @keyframes ta-slide{0%,40%{transform:translateX(0)}50%,90%{transform:translateX(86px)}100%{transform:translateX(0)}}
 .ta-pill .on1{animation:ta-c1 3.2s infinite}.ta-pill .on2{animation:ta-c2 3.2s infinite}
 @keyframes ta-c1{0%,40%{color:#1e1b33}50%,90%{color:#fff}100%{color:#1e1b33}}@keyframes ta-c2{0%,40%{color:#fff}50%,90%{color:#1e1b33}100%{color:#fff}}
+.ta-pill3{position:absolute;left:50%;top:44px;width:270px;height:44px;margin-left:-135px;border-radius:22px;background:rgba(255,255,255,.22);display:flex;align-items:center;padding:4px}
+.ta-pill3 span{position:relative;z-index:1;flex:1;text-align:center;font:700 13px/36px system-ui;color:#fff}
+.ta-knob3{position:absolute;top:4px;left:4px;width:87px;height:36px;border-radius:18px;background:#fff;animation:ta-slide3 4.8s ease-in-out infinite}
+@keyframes ta-slide3{0%,26%{transform:translateX(0)}33%,59%{transform:translateX(87px)}66%,92%{transform:translateX(174px)}100%{transform:translateX(0)}}
+.ta-pill3 .h1{animation:ta-h1 4.8s infinite}.ta-pill3 .h2{animation:ta-h2 4.8s infinite}.ta-pill3 .h3{animation:ta-h3 4.8s infinite}
+@keyframes ta-h1{0%,26%{color:#1e1b33}33%,92%{color:#fff}100%{color:#1e1b33}}
+@keyframes ta-h2{0%,26%{color:#fff}33%,59%{color:#1e1b33}66%,100%{color:#fff}}
+@keyframes ta-h3{0%,59%{color:#fff}66%,92%{color:#1e1b33}100%{color:#fff}}
 .ta-plus{position:absolute;left:50%;bottom:16px;width:40px;height:40px;margin-left:-20px;border-radius:20px;background:#fff;color:#1e1b33;display:grid;place-items:center;animation:ta-pulse 2.6s ease-in-out infinite}
 @keyframes ta-pulse{0%,100%{transform:scale(1)}20%{transform:scale(.86)}30%{transform:scale(1.08)}}
 .ta-card{position:absolute;left:50%;top:22px;width:200px;margin-left:-100px;border-radius:14px;background:#fff;color:#1e1b33;padding:10px 12px;font:600 13px/1.3 system-ui;display:flex;gap:8px;align-items:center;animation:ta-pop 2.6s ease-in-out infinite}
@@ -63,7 +71,8 @@ const sparks = (n = 6) => Array.from({ length: n }, (_, i) => <span key={i} clas
 export function TourArt({ id, tint }: { id: string; tint: string }) {
   let scene: ReactNode;
   switch (id) {
-    case "welcome": scene = <><div className="ta-pill"><div className="ta-knob" /><span className="on1">LifeHub</span><span className="on2">WorkHub</span></div>{sparks(5)}</>; break;
+    case "welcome": scene = <><div className="ta-pill3"><div className="ta-knob3" /><span className="h1">LifeHub</span><span className="h2">FamilyHub</span><span className="h3">WorkHub</span></div>{sparks(5)}</>; break;
+    case "ai": scene = <><div className="ta-big"><Sparkles /></div>{sparks(7)}</>; break;
     case "tabs": scene = <div className="ta-phone"><div className="ta-line" style={{ width: "60%" }} /><div className="ta-line" /><div className="ta-line" style={{ width: "75%" }} />
       <div className="ta-bar"><Home /><ListChecks /><Plus /><LayoutGrid /><User /></div><span className="ta-hi" /></div>; break;
     case "add": scene = <><div className="ta-card"><Check size={16} color="#16a34a" /><span className="ta-type">Dentist tomorrow 3pm</span></div><div className="ta-plus"><Plus size={22} /></div></>; break;

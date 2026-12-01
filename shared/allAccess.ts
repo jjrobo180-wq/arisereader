@@ -6,10 +6,16 @@ export const ALL_ACCESS = {
   per: "a month",
   /** Where it's bought (the website; the iPhone apps link here only where Apple allows it). */
   url: "https://arisetodo.com/app#/all-access",
-  /** Each app's name, then what To Do Unlimited adds in it (shown smaller). */
+  /** A free trial for first-time subscribers (website: Stripe; iPhone: the introductory offer in App Store Connect). */
+  trialDays: 3,
+  /** Storage that comes with it (Drive, files and photos). Free accounts have 500 MB (shared/driveApp.ts). */
+  storageGb: 20,
+  /** What it includes, most important first, then what it adds in the other Arise apps (shown smaller). */
   perks: [
-    { app: "Plugins", detail: "Every plugin in the Plugin Gallery and unlimited AI" },
-    { app: "Notes", detail: "1,500 recording minutes a month" },
+    { app: "All 500+ plugins", detail: "Every plugin in the Plugin Gallery, in LifeHub, FamilyHub and WorkHub" },
+    { app: "Arise Intelligence", detail: "The AI that knows your day: adds tasks, plans your week, makes documents and answers anything" },
+    { app: "20 GB of storage", detail: "For your files, photos and documents (Free has 500 MB)" },
+    { app: "Notes", detail: "Notes Plus: 1,500 recording minutes a month" },
     { app: "Cooked Fitness by Arise", detail: "Premium All in one Health & Fitness App, with a guest pass for a friend" },
     { app: "Arise Podcasts", detail: "Ad-free listening" },
   ],
@@ -29,10 +35,10 @@ export function usRegion(lang?: string | null): boolean {
 /** The app a person came from: the To Do Unlimited page wears that app's name and colors and sends them back to it. */
 export type AllAccessApp = "todo" | "fit" | "notes" | "podster";
 export const ALL_ACCESS_APPS: Record<AllAccessApp, { name: string; from: string; to: string; site: string; perk: string }> = {
-  todo: { name: "Arise To Do", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: "Arise To Do" },
+  todo: { name: "Arise To Do", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: "All 500+ plugins" },
   fit: { name: "Cooked Fitness by Arise", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Cooked Fitness by Arise" },
-  notes: { name: "Arise Notes", from: "#5169ed", to: "#11b9af", site: "https://arisetodo.com/notes/", perk: "Arise Notes" },
-  podster: { name: "Podster", from: "#8b64e9", to: "#5169ed", site: "https://arisetodo.com/podster/", perk: "Podster" },
+  notes: { name: "Arise Notes", from: "#5169ed", to: "#11b9af", site: "https://arisetodo.com/notes/", perk: "Notes" },
+  podster: { name: "Podster", from: "#8b64e9", to: "#5169ed", site: "https://arisetodo.com/podster/", perk: "Arise Podcasts" },
 };
 export const isAllAccessApp = (v: unknown): v is AllAccessApp => typeof v === "string" && v in ALL_ACCESS_APPS;
 

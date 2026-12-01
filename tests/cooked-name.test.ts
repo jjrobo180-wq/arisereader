@@ -10,7 +10,9 @@ test("subscription pages show the full Cooked Fitness by Arise name", () => {
     assert.ok(read(f).includes(FULL), `${f} shows the full name`);
   }
   // Perk lists: the app name, then the description in smaller type.
-  for (const f of ["shared/allAccess.ts", "client/src/pages/AllAccess.tsx", "client/src/components/arise-notes/SettingsScreen.tsx"]) {
+  // The To Do Unlimited page lists shared/allAccess.ts's perks (one list for the website, the apps and the upgrade box).
+  assert.match(read("client/src/pages/AllAccess.tsx"), /ALL_ACCESS\.perks\.map/);
+  for (const f of ["shared/allAccess.ts", "client/src/components/arise-notes/SettingsScreen.tsx"]) {
     const s = read(f);
     assert.ok(s.includes('"Cooked Fitness by Arise"') && s.includes('"Premium All in one Health & Fitness App'), `${f} splits name and description`);
   }

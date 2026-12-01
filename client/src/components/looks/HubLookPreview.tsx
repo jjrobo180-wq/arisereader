@@ -18,14 +18,15 @@ export const loadLookFont = (href?: string) => {
 /** The few colors a theme that is not a look (Tile, Old Computer, Classic) draws with. */
 export type PreviewColors = Pick<NotesTheme, "bg" | "card" | "line" | "ink" | "muted" | "accent" | "onAccent" | "font" | "display" | "radius"> & Partial<Pick<NotesTheme, "border" | "hardShadow" | "dark" | "fontUrl" | "accentSoft" | "accentInk">>;
 
+// Made-up examples: never anyone's real names or notes (a preview is seen by everyone).
 const TASKS = [
-  { t: "Send Kha’s family the CMAS opt-out form", m: "Overdue · yesterday", late: true },
-  { t: "Email paras the ELA meeting recap", m: "Overdue · Monday", late: true },
-  { t: "Print Emmett Till test for Dec 4", m: "Today · 3:00 PM · Routines" },
-  { t: "Poems for 1:1 kids approved", m: "Done", done: true },
+  { t: "Renew the car registration", m: "Overdue · yesterday", late: true },
+  { t: "Send the team the meeting notes", m: "Overdue · Monday", late: true },
+  { t: "Pick up groceries for dinner", m: "Today · 3:00 PM · Errands" },
+  { t: "Book a dentist appointment", m: "Done", done: true },
 ];
 
-function Screen({ c, height }: { c: PreviewColors; height: number }) {
+function Screen({ c, height, hubName }: { c: PreviewColors; height: number; hubName: string }) {
   const r = Math.min(c.radius, 28), bw = c.border ?? 1;
   const edge = `${bw}px solid ${c.line}`;
   const shadow = c.hardShadow ? `3px 3px 0 ${c.ink}` : c.dark ? "none" : "0 1px 2px rgba(0,0,0,.05)";
@@ -37,7 +38,7 @@ function Screen({ c, height }: { c: PreviewColors; height: number }) {
     <div style={{ padding: "22px 18px 0", display: "flex", flexDirection: "column", gap: 16, flex: 1, minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ width: 30, height: 30, borderRadius: Math.min(r, 9), background: c.accent }} />
-        <b style={{ fontFamily: c.display, fontSize: 17, marginRight: "auto" }}>WorkHub</b>
+        <b style={{ fontFamily: c.display, fontSize: 17, marginRight: "auto" }}>{hubName}</b>
         {[0, 1, 2].map((i) => <span key={i} style={{ width: 36, height: 36, borderRadius: Math.min(r, 18), border: edge, background: c.card }} />)}
       </div>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
@@ -71,7 +72,7 @@ function Screen({ c, height }: { c: PreviewColors; height: number }) {
 
 /** The Tasks screen in this look, scaled to the width it is given. `crop` shows only the top of the
  *  screen (for the small cards); without it the whole phone screen shows, tab bar included. */
-export default function HubLookPreview({ colors, crop, className = "" }: { colors: PreviewColors; crop?: number; className?: string }) {
+export default function HubLookPreview({ colors, crop, className = "", hubName = "WorkHub" }: { colors: PreviewColors; crop?: number; className?: string; hubName?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -88,6 +89,6 @@ export default function HubLookPreview({ colors, crop, className = "" }: { color
   const full = 780, height = crop ?? full;
   const scale = w ? w / W : 0;
   return <div ref={box} className={className} aria-hidden style={{ width: "100%", height: w ? height * scale : undefined, aspectRatio: w ? undefined : `${W} / ${height}`, overflow: "hidden", position: "relative" }}>
-    {w > 0 && <div style={{ width: W, height, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", top: 0, left: 0 }}><Screen c={colors} height={full} /></div>}
+    {w > 0 && <div style={{ width: W, height, transform: `scale(${scale})`, transformOrigin: "top left", position: "absolute", top: 0, left: 0 }}><Screen c={colors} height={full} hubName={hubName} /></div>}
   </div>;
 }

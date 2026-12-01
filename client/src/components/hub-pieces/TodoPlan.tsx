@@ -1,4 +1,4 @@
-// Arise To Do's Free plan and $5 Unlimited upgrade in the hubs (rules in shared/todoPlan.ts):
+// Arise To Do's Free plan and the To Do Unlimited upgrade ($10 a month, 3 days free the first time) in the hubs (rules in shared/todoPlan.ts):
 //  - useTodoPlan: Free or Unlimited, apps added in each hub, and this month's AI, from the server.
 //  - openUpgrade(...): opens the "Get Unlimited" box from anywhere (a 4th app, AI tapped on Free).
 //  - appsBlocked(...): would a change add an app past Free's 3? (The hubs ask before saving.)
@@ -12,11 +12,13 @@ import { API_BASE } from "@/lib/queryClient";
 import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import AllAccessOffer from "@/components/AllAccessOffer";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
+import { ALL_ACCESS } from "@shared/allAccess";
 import { AI_LIMIT, APPS_FULL, FREE_APPS, growsPastFree } from "@shared/todoPlan";
 
 export type TodoPlan = {
   unlimited: boolean; via: string | null; endsAt: string | null; apps: { work: number; life: number; limit: number | null };
   ai: { limit: number; used: number; left: number }; priceCents: number; yearlyCents: number | null; payment: boolean; paidByYou: boolean; paidProduct: "unlimited" | "unlimited_year" | "all_access" | null; allAccess?: boolean; fairUse: string;
+  /** The website's free trial this account can still start (0 = none). */ trialDays?: number;
 };
 type Reason = "apps" | "ai" | "plan";
 
@@ -129,82 +131,76 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
   };
 
   if (!reason) return null;
+  const native = isNativeApp();
   const price = usd(plan?.priceCents ?? 1000);
   const yearly = plan?.yearlyCents ?? null;
   const saves = yearly && plan ? Math.round((1 - yearly / (plan.priceCents * 12)) * 100) : 0;
-  const title = plan?.unlimited ? (plan.via === "all-access" ? "You're on To Do Unlimited" : "You're on Unlimited")
+  const trial = !native && !plan?.unlimited ? plan?.trialDays ?? 0 : 0;
+  const close = () => setReason(null);
+  const title = plan?.unlimited ? "You have Arise To Do Unlimited"
     : reason === "apps" ? `You're using your ${FREE_APPS} free plugins`
-    : reason === "ai" ? "AI is part of To Do Unlimited"
-    : "Get Arise To Do Unlimited";
-  const lead = plan?.unlimited ? "Every plugin in the Plugin Gallery, and AI for everyday use, in WorkHub and LifeHub."
-    : reason === "apps" ? `The free plan includes up to ${FREE_APPS} plugins from the Plugin Gallery. Remove one to make room, or get To Do Unlimited for all ${PLUGIN_COUNT_LABEL}.`
-    : reason === "ai" ? `Add with AI, the AI assistant and meal estimates come with Arise To Do Unlimited, along with every plugin in the Plugin Gallery${isNativeApp() ? "." : `, for ${price} a month.`}`
-    : `Every plugin in the Plugin Gallery (${PLUGIN_COUNT_LABEL}) and AI in To Do, plus Arise Notes Plus, Cooked Fitness by Arise: Premium All in one Health & Fitness App, and ad-free Podster, for one price.`;
+    : reason === "ai" ? "AI comes with Arise To Do Unlimited"
+    : "Arise To Do Unlimited";
+  const lead = plan?.unlimited ? "Everything below is on your account, in LifeHub, FamilyHub and WorkHub."
+    : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with To Do Unlimited.`
+    : reason === "ai" ? "Arise Intelligence, Add with AI and meal estimates are part of To Do Unlimited, along with every plugin."
+    : "One plan for everything in Arise To Do.";
+  // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website it's listed here.
+  const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
 
   return (
-    <div className="fixed inset-0 kb-sheet z-[320] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" data-testid="todo-upgrade" onClick={(e) => { if (e.target === e.currentTarget) setReason(null); }}>
-      <div className="relative w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl">
-        <button type="button" onClick={() => setReason(null)} aria-label="Close" className="absolute right-3 top-3 grid grid-cols-1 h-10 w-10 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
-        <div className="bg-gradient-to-br from-violet-600 to-indigo-600 px-6 pb-5 pt-6 text-white">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20"><InfinityIcon className="h-6 w-6" /></span>
-          <h2 id="upgrade-title" className="mt-3 pr-8 text-xl font-extrabold leading-tight">{title}</h2>
-          <p className="mt-1.5 text-sm leading-6 text-white/90">{lead}</p>
+    <div className="fixed inset-0 kb-sheet z-[900] flex items-end justify-center bg-slate-950/55 p-0 pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)] backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" data-testid="todo-upgrade" data-light-island="" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="relative flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl">
+        {/* The header stays put (and its X with it); everything under it scrolls. */}
+        <div className="relative shrink-0 bg-gradient-to-br from-violet-600 to-indigo-600 px-5 pb-4 pt-5 text-white">
+          <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-white/20"><InfinityIcon className="h-5 w-5" /></span>
+          <h2 id="upgrade-title" className="mt-2.5 pr-12 text-[20px] font-extrabold leading-tight">{title}</h2>
+          <p className="mt-1 text-[14px] leading-snug text-white/90">{lead}</p>
+          {trial > 0 && <p className="mt-2.5 inline-flex rounded-full bg-emerald-400 px-2.5 py-1 text-[11.5px] font-black uppercase tracking-wide text-emerald-950" data-testid="todo-upgrade-trial-badge">{trial}-day free trial</p>}
         </div>
-        <div className="px-6 py-5">
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="rounded-2xl border border-slate-200 p-3">
-              <p className="font-bold text-slate-900">Free</p>
-              <p className="text-xs text-slate-500">$0</p>
-              <ul className="mt-2 space-y-1 text-slate-600">
-                <li>Up to {FREE_APPS} plugins</li>
-                <li>No AI</li>
-              </ul>
-            </div>
-            <div className="rounded-2xl border-2 border-violet-500 bg-violet-50 p-3">
-              <p className="font-bold text-violet-900">To Do Unlimited</p>
-              {!isNativeApp() && <p className="text-xs text-violet-700">{price} a month{yearly ? ` or ${usd(yearly)} a year` : ""}</p>}
-              <ul className="mt-2 space-y-1 text-violet-900">
-                <li className="flex gap-1"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />All {PLUGIN_COUNT_LABEL} plugins</li>
-                <li className="flex gap-1"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />AI every day</li>
-                <li className="flex gap-1"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0" />Notes Plus, Fit+, ad-free Podster</li>
-              </ul>
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-slate-500">Built-in sections like Calendar, Tasks and Notes are always free. Your {FREE_APPS} plugins are shared by WorkHub and LifeHub, and nothing is ever deleted, even if you go back to Free. To Do Unlimited is one plan for To Do, Arise Notes, Cooked Fitness by Arise and Podster.</p>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" data-testid="todo-upgrade-body">
+          {native
+            ? <div data-testid="todo-plan-native"><AllAccessOffer note={NATIVE_NO_PURCHASE} authToken={token} onBought={refreshTodoPlan} /></div>
+            : <>
+              <p className="text-[12px] font-bold uppercase tracking-wide text-slate-500">What's included</p>
+              <ul className="mt-2 space-y-2.5" data-testid="todo-upgrade-perks">{perks.map((p) => <li key={p.app} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden /><span className="min-w-0"><span className="block text-[14.5px] font-bold leading-snug">{p.app}</span><span className="block text-[12.5px] leading-snug text-slate-600">{p.detail}</span></span></li>)}</ul>
+              <div className="mt-4 rounded-2xl bg-slate-50 px-3.5 py-3 text-[12.5px] leading-snug text-slate-600">
+                <b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders and {FREE_APPS} plugins of your choice, shared by your hubs. Nothing is ever deleted if you go back to Free.
+              </div>
+              <p className="mt-2 text-[11.5px] leading-snug text-slate-500">One plan for Arise To Do, Arise Notes, Cooked Fitness by Arise: Premium All in one Health & Fitness App and Podster.</p>
+            </>}
           {note && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700" role="status">{note}</p>}
           <div className="mt-4">
-            {isNativeApp()
-              ? <div className="space-y-2">
-                  <div data-testid="todo-plan-native"><AllAccessOffer note={NATIVE_NO_PURCHASE} authToken={token} onBought={refreshTodoPlan} /></div>
-                  <button type="button" onClick={() => setReason(null)} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">OK</button>
-                </div>
+            {native
+              ? <button type="button" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">{plan?.unlimited ? "Done" : "Not now"}</button>
               : !plan
               ? <button type="button" onClick={refreshTodoPlan} className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-700" data-testid="todo-upgrade-check-plan">Checking your plan… Tap to retry</button>
               : plan.unlimited
               ? (plan.paidByYou
                 ? <button type="button" disabled={busy} onClick={() => go("/api/billing/addon-portal", plan.paidProduct ?? "unlimited")} className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50" data-testid="todo-upgrade-manage">{busy ? "Opening…" : "Manage billing"}</button>
-                : <button type="button" onClick={() => setReason(null)} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">Done</button>)
+                : <button type="button" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">Done</button>)
               : <div className="space-y-2">
                   {yearly && plan?.payment !== false && <button type="button" disabled={busy} onClick={() => go("/api/billing/addon-checkout", "unlimited_year")} className="relative flex min-h-14 w-full flex-col items-center justify-center rounded-2xl bg-violet-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-60" data-testid="todo-upgrade-buy-year">
-                    <span className="absolute -top-2 right-3 rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-amber-950">Limited time</span>
                     <span className="flex items-center gap-2"><Sparkles className="h-4 w-4" />{busy ? "Opening checkout…" : `${usd(yearly)} a year`}</span>
                     {!busy && <span className="text-[11px] font-semibold text-white/85">Save {saves}% vs. monthly</span>}
                   </button>}
-                  <button type="button" disabled={busy || plan?.payment === false} onClick={() => go("/api/billing/addon-checkout", "unlimited")} className={`flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold disabled:opacity-60 ${yearly ? "border border-violet-300 bg-white text-violet-800 hover:bg-violet-50" : "bg-violet-600 text-white shadow-sm hover:bg-violet-700"}`} data-testid="todo-upgrade-buy">
-                    {!yearly && <Sparkles className="h-4 w-4" />}{busy ? "Opening checkout…" : plan?.payment === false ? "Payments aren't set up yet" : `${price} a month`}
+                  <button type="button" disabled={busy || plan?.payment === false} onClick={() => go("/api/billing/addon-checkout", "unlimited")} className="flex min-h-[52px] w-full flex-col items-center justify-center rounded-2xl bg-violet-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-60" data-testid="todo-upgrade-buy">
+                    <span className="flex items-center gap-2"><Sparkles className="h-4 w-4" />{busy ? "Opening checkout…" : plan?.payment === false ? "Payments aren't set up yet" : trial ? `Start your ${trial}-day free trial` : `Get it for ${price} a month`}</span>
+                    {!busy && trial > 0 && plan?.payment !== false && <span className="text-[11.5px] font-semibold text-white/85">Then {price} a month. Cancel any time before and pay nothing.</span>}
                   </button>
+                  <button type="button" onClick={close} className="flex min-h-11 w-full items-center justify-center rounded-2xl text-sm font-semibold text-slate-500 hover:bg-slate-50" data-testid="todo-upgrade-later">Not now</button>
                 </div>}
           </div>
           <details className="mt-3 text-xs text-slate-500">
-            <summary className="cursor-pointer font-semibold">Fair use</summary>
-            <p className="mt-1 leading-5">{plan?.fairUse}</p>
+            <summary className="cursor-pointer py-2 font-semibold">Fair use</summary>
+            <p className="leading-5">{plan?.fairUse}</p>
           </details>
         </div>
       </div>
     </div>
   );
 }
-
 /** Free or Unlimited, with the apps added across both hubs, for the Customize panel and the App Store. `hubApps` is this hub's count now. */
 export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: number }) {
   const plan = useTodoPlan();

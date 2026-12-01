@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEve
 import { ArrowLeft, Bell, Bookmark, Brain, Check, ChevronRight, Copy, Flag, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useNight } from "@/lib/useNight";
+import { aiAllowed, askAiConsent } from "@/lib/aiConsent";
+import { isNativeApp } from "@/lib/nativeApp";
 import { useFitData } from "@/pages/fit/fitStore";
 import { smartPlanForAi } from "@/pages/fit/smartPlan";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
@@ -95,6 +97,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   hub?: "life" | "family" | "work"; extra?: AssistantExtra;
 }) {
   const [open, setOpen] = useState(false);
+  // The iPhone app asks "Send what you type to AI?" as the chat opens the first time, not after the first message,
+  // so nobody sits watching "Thinking…" while the question waits (App Review 5.1.2(i): asked before anything is sent).
+  useEffect(() => { if (open && isNativeApp() && !aiAllowed()) void askAiConsent(); }, [open]);
   const [settings, setSettings] = useState(false);
   // Saved chats, kept on this device: the newest is picked up again if it's from the last 6 hours.
   const CHATS = `${KEY}s-${hub}`;

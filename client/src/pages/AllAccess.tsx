@@ -8,17 +8,13 @@ import { API_BASE } from "@/lib/queryClient";
 import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import AllAccessOffer from "@/components/AllAccessOffer";
 import { appleStoreReady, manageAppleSubscription } from "@/lib/appleStore";
-import { ALL_ACCESS_APPS } from "@shared/allAccess";
+import { ALL_ACCESS, ALL_ACCESS_APPS } from "@shared/allAccess";
 import { allAccessFor } from "@/lib/allAccessFor";
 
-type Status = { live: boolean; admin: boolean; source?: "stripe" | "admin" | "apple" | null; priceCents: number; payment: boolean; endsAt: string | null; cancelAtPeriodEnd: boolean; canManage: boolean; canBuy: boolean; about?: string };
+type Status = { live: boolean; admin: boolean; source?: "stripe" | "admin" | "apple" | null; priceCents: number; payment: boolean; endsAt: string | null; cancelAtPeriodEnd: boolean; canManage: boolean; canBuy: boolean; about?: string; trialDays?: number };
 
-const PERKS: [string, string][] = [
-  ["Arise To Do", "Unlimited: every plugin in the Plugin Gallery and AI, in WorkHub and LifeHub."],
-  ["Arise Notes", "Plus: 1,500 minutes a month, speaker labels, IEP mode and rollover."],
-  ["Cooked Fitness by Arise", "Premium All in one Health & Fitness App, plus a free guest pass for one friend."],
-  ["Arise Podcasts", "Ad-free: ads are found and skipped in the episodes you play."],
-];
+// What it includes, from one list (shared/allAccess.ts) so the website, the iPhone apps and the upgrade box agree.
+const PERKS: [string, string][] = ALL_ACCESS.perks.map((p) => [p.app, p.detail]);
 
 export default function AllAccessPage() {
   const { token } = useAuth();
@@ -67,6 +63,7 @@ export default function AllAccessPage() {
           <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20"><Crown className="h-6 w-6" /></span>
           <h1 className="mt-3 text-2xl font-extrabold leading-tight">{s?.live ? "You have To Do Unlimited" : "Arise To Do Unlimited"}</h1>
           <p className="mt-1.5 text-sm text-white/90">One plan for every Arise app.{!native && !s?.live ? ` ${price} a month.` : ""}</p>
+          {!native && !s?.live && !!s?.trialDays && <p className="mt-2.5 inline-flex rounded-full bg-emerald-400 px-2.5 py-1 text-[11.5px] font-black uppercase tracking-wide text-emerald-950">{s.trialDays}-day free trial</p>}
         </div>
         <div className="px-6 py-5">
           <ul className="space-y-3">{perks.map(([t, d]) => <li key={t} className="flex gap-3"><Check className="mt-0.5 h-5 w-5 shrink-0 text-violet-600" /><span><span className="block font-bold text-slate-900">{t}</span><span className="block text-sm text-slate-600">{d}</span></span></li>)}</ul>
@@ -84,7 +81,8 @@ export default function AllAccessPage() {
               : native ? <AllAccessOffer app={app} note={NATIVE_NO_PURCHASE} authToken={token} onBought={() => void load()} />
               : !s.canBuy ? <p className="text-sm text-slate-600">To Do Unlimited is for adult accounts. Ask a parent or teacher about it.</p>
               : !s.payment ? <p className="text-sm text-slate-600">Payments aren't switched on for this site yet.</p>
-              : <button type="button" disabled={busy} onClick={() => void go("/api/all-access/checkout")} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-sm hover:opacity-90 disabled:opacity-60" style={{ background: brand.from }} data-testid="all-access-buy">{busy ? "Opening checkout…" : `Get To Do Unlimited · ${price} a month`}</button>}
+              : <button type="button" disabled={busy} onClick={() => void go("/api/all-access/checkout")} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-sm hover:opacity-90 disabled:opacity-60" style={{ background: brand.from }} data-testid="all-access-buy">{busy ? "Opening checkout…" : s.trialDays ? `Start your ${s.trialDays}-day free trial` : `Get To Do Unlimited · ${price} a month`}</button>}
+            {s && !s.live && !native && s.canBuy && s.payment && !!s.trialDays && <p className="mt-2 text-center text-[13px] text-slate-600" data-testid="all-access-trial">Free for {s.trialDays} days, then {price} a month. Cancel before the trial ends and you pay nothing.</p>}
           </div>
           <p className="mt-4 text-xs text-slate-500">Cancel any time. Already paying for To Do Unlimited, a Notes plan or Fit+? You keep it. If you switch to To Do Unlimited, those end at the close of their current period so you're never charged twice.</p>
         </div>

@@ -25,7 +25,6 @@ import { lastKnownLocked, readerLocked, teacherLocked, usePlan } from "@/lib/pla
 import { useState, useEffect, lazy, Suspense, type ComponentType } from "react";
 const FitApp = lazy(() => import("@/pages/fit/FitApp"));
 // Not on anyone's first screen, so not in the code every app loads at start (tests/startup-size.test.ts).
-const WorkHubTour = lazy(() => import("@/components/WorkHubTour"));
 const ReaderFirstRun = lazy(() => import("@/components/ReaderFirstRun"));
 const AssessmentPopup = lazy(() => import("./components/AssessmentPopup"));
 const ClassTeachersPopup = lazy(() => import("./components/ClassTeachersPopup"));
@@ -1249,7 +1248,6 @@ function AppInner() {
       {overlays && isStudent && !isEyeGazeStudent && !isAdminPreview && !isDemoStudent && <AssessmentPopup onNavigate={(path) => { window.location.hash = path; }} />}
       {overlays && isStudent && !isEyeGazeStudent && !isAdminPreview && !isDemoStudent && <ClassTeachersPopup />}
       {/* The "add to Home Screen" shortcut pop-ups (WelcomeGuide, InstallAppPrompt) are switched off. */}
-      {overlays && !isAdminPreview && !isReaderApp() && (user?.role === "teacher" || user?.role === "parent" || user?.role === "todo" || user?.isAdmin) && <WorkHubTour />}
       {/* The Reader iPhone apps' first run: notifications (or a daily reading reminder) and a tour. */}
       {isReaderApp() && user && !isAdminPreview && !(nativeFlavor() === "reader" && !isStudent) && !readerLocked(readerPlan) && <ReaderFirstRun userId={user.id} />}
       </Suspense>

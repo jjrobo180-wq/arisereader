@@ -24,6 +24,8 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
   const [applePrice, setApplePrice] = useState<string | null>(null);
   // The free trial this Apple ID can still start (App Store Connect's introductory offer), in days; 0 = none.
   const [trialDays, setTrialDays] = useState(0);
+  // The trial new subscribers get (set in App Store Connect), even when this Apple ID has already had it.
+  const [offerDays, setOfferDays] = useState(0);
   // With the store plugin, only the App Store country decides; the phone's region is the guess for builds without it.
   // The US website link only when the App Store storefront itself is the US one (never guessed from the
   // phone's language), so App Review sees exactly what customers in each storefront see.
@@ -32,7 +34,7 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
   const [msg, setMsg] = useState("");
   useEffect(() => {
     if (!apple) return;
-    void allAccessAppleOffer().then((o) => { setApplePrice(o?.price ?? null); setTrialDays(o?.trialDays ?? 0); });
+    void allAccessAppleOffer().then((o) => { setApplePrice(o?.price ?? null); setTrialDays(o?.trialDays ?? 0); setOfferDays(o?.offerDays ?? 0); });
     void appStoreCountry().then((c) => { if (c) setUs(c === "USA"); });
   }, [apple]);
   const buy = async () => {
@@ -72,6 +74,7 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
   const inApp = apple && !!applePrice;
   const shownPrice = inApp ? applePrice : us ? ALL_ACCESS.price : null;
   return <section data-testid="all-access-offer" className={`rounded-[16px] p-4 text-left ${dark ? "bg-white/[.06] ring-1 ring-white/10" : "bg-white ring-1 ring-black/[.06]"} ${className}`}>
+    {inApp && trialDays > 0 && <p className="mb-2 inline-flex items-center rounded-full bg-emerald-500 px-2.5 py-1 text-[11.5px] font-bold uppercase tracking-wide text-white" data-testid="all-access-trial-badge">{trialDays}-day free trial</p>}
     <div className="flex items-baseline justify-between gap-3">
       <p className={`text-[16px] font-bold ${ink}`}>{ALL_ACCESS.name}</p>
       {shownPrice && <p className={`text-[15px] font-bold ${ink}`}>{shownPrice}<span className={`ml-1 text-[13px] font-medium ${soft}`}>{ALL_ACCESS.per}</span></p>}
@@ -81,7 +84,8 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
     {inApp && (authToken
       ? <>
           <button type="button" onClick={() => void buy()} disabled={!!busy} data-testid="all-access-apple-buy" className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-[12px] bg-[#5b4fe0] text-[15px] font-semibold text-white active:opacity-80 disabled:opacity-60">{busy === "buy" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{trialDays ? `Start ${trialDays}-day free trial` : `Subscribe · ${applePrice} a month`}</button>
-          {trialDays > 0 && <p className={`mt-1.5 text-center text-[12.5px] font-medium ${soft}`} data-testid="all-access-trial">Free for {trialDays} days, then {applePrice} a month</p>}
+          {trialDays > 0 && <p className={`mt-1.5 text-center text-[12.5px] font-medium ${soft}`} data-testid="all-access-trial">Free for {trialDays} days, then {applePrice} a month. Cancel any time before then and you pay nothing.</p>}
+          {!trialDays && offerDays > 0 && <p className={`mt-1.5 text-center text-[12.5px] ${soft}`} data-testid="all-access-trial-used">New subscribers get {offerDays} days free. This Apple ID has already had its free trial.</p>}
           <button type="button" onClick={() => void restore()} disabled={!!busy} className={`mt-1 h-9 w-full text-[13px] font-semibold ${dark ? "text-white/80" : "text-[#5b4fe0]"}`}>{busy === "restore" ? "Restoring…" : "Restore purchases"}</button>
         </>
       : <p className={`mt-3 text-[12.5px] ${soft}`}>Make your free account, then subscribe right in the app.</p>)}

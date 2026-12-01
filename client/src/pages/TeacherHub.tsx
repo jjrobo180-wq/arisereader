@@ -197,7 +197,6 @@ import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/H
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import AllAccessPopup from "@/components/AllAccessPopup";
-import HubCoach from "@/components/HubCoach";
 import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
 import { boardGoals } from "@shared/hubGoalBoard";
 import { HubLinkProvider, ItemConnections } from "@/components/teacher-hub/HubLinks";
@@ -1382,8 +1381,8 @@ function TeacherHubPage() {
     <div ref={hubRootRef} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
       <UpgradeHost hub="work" />
-      {canUseHub && loaded && !loadError && !needsPlan && <HubCoach userId={user.id} hub="work" />}
-      {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" arise={user.role === "teacher" || user.role === "parent"}
+      {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}
+        place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : tab === "overview" ? "home" : `tab:${tab}`}
         onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomize(true); }} onNotificationSettings={() => setNotifyOpen(true)}
         onConnectCalendar={async () => {
           // Same as Calendar → Connect iPhone Calendar (teacher-hub/HubCalendar.tsx).
@@ -1392,7 +1391,7 @@ function TeacherHubPage() {
           return events.length;
         }} />}
       {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="To Do is free with 3 plugins from the Plugin Gallery. Arise To Do Unlimited unlocks every plugin and the AI, plus the extras in Notes, Cooked Fitness by Arise and Podster." />}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 20 GB of storage." />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         initialOpen={storeOpenApp ?? undefined}

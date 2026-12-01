@@ -1,7 +1,7 @@
 // FamilyHub: the third hub beside WorkHub and LifeHub, one that the whole family shares (shared/familySpace.ts).
 // Not in a family yet: start one or join one with its code. In one: the same hub as LifeHub (AriseTodo),
 // saved to the family's shared copy, with "Who's in FamilyHub" in its ⋯ menu for the code and the people.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Copy, LogOut, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
@@ -9,6 +9,7 @@ import AriseTodo from "@/pages/AriseTodo";
 import HubMark from "@/components/HubMark";
 import HubSwitch from "@/components/HubSwitch";
 import type { FamilyInfo } from "@shared/familySpace";
+import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 
 const api = `${API_BASE}/api/family-space`;
 // Which family this account is in, kept on the device so FamilyHub opens straight into the hub (no spinner,
@@ -60,7 +61,10 @@ function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: 
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const go = (path: string, body: object) => async (e: FormEvent) => { e.preventDefault(); setBusy(true); await call(path, body); setBusy(false); };
-  return <main className="min-h-screen bg-[#f6f7fc] px-4 pb-16 pt-[max(1rem,env(safe-area-inset-top))]" data-testid="family-start">
+  // The iPhone app's strip behind the clock takes this page's color (it kept the last hub's dark color before).
+  const page = useRef<HTMLElement>(null);
+  useNativeBackdrop(page, []);
+  return <main ref={page} className="min-h-screen bg-[#f6f7fc] px-4 pb-16 pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]" data-light-island="" data-testid="family-start">
     <header className="mx-auto flex max-w-3xl items-center justify-between gap-3 py-3">
       <span className="flex items-center gap-2"><HubMark tone="family" className="h-8 w-8" /><span className="text-[15px] font-extrabold text-slate-700">FamilyHub</span></span>
       {showSwitch && <HubSwitch current="family" />}

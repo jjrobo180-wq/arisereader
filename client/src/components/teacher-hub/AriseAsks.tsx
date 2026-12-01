@@ -143,7 +143,7 @@ export function AriseAsks({ asks, loaded, open, say }: { asks: AriseAsk[]; loade
             <p className="mt-4 text-lg font-extrabold text-slate-900">Nothing asked yet</p>
             <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">Try adding a task like:</p>
             <ul className="mt-2 space-y-1 text-sm font-semibold text-violet-700">
-              <li>@arise make a worksheet for Kha by Monday</li>
+              <li>@arise make a fractions worksheet by Monday</li>
               <li>@arise plan a week of easy dinners</li>
               <li>@arise email the coach about Saturday on Friday</li>
               <li>@arise what's the weather tomorrow?</li>

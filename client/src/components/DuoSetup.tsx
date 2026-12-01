@@ -1,14 +1,25 @@
 // Arise To Do's first-run setup (Nov 2026): full-screen pages that actually set the app up, before the
 // tour. Pick a look, pick goals, tell it your day (a routine of repeating reminders is made from it), then
 // pick your first apps. It always draws in day mode (on the page body, outside the hub's night mode and
-// theme), each page fits on one screen, and nothing slides sideways. It respects Free's 3 apps: the
-// routine's AI Reminders counts as one, and building with AI is offered only on Unlimited.
+// theme), and nothing slides sideways. It respects Free's 3 plugins: Reminders (the routine) is included
+// and never uses one; Health & Fitness trackers don't either; the rest of the starters each use one.
+//
+// What each page does (Nov 30, 2026):
+//  - Look: tapping a card switches the hub's theme right away (each card is a preview of the Tasks screen in it).
+//  - Goals: a starting point adds its goals; the chips are the goals themselves (up to 12). The goals decide
+//    which reminders the routine gets (shared/lifePlan.ts builtinPlan: a few reminders per goal, at times worked
+//    out from wake, bed and work) and which plugins are suggested first on the plugins page.
+//  - Your day: "Make my routine" turns the goals and times into daily reminders (AI Reminders), which notify you.
+//  - Plugins: the picked ones are added to LifeHub's menu.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Apple, ArrowLeft, Check, Dumbbell, Loader2, Moon, NotebookPen, Sparkles, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Check, CloudSun, Dumbbell, FileText, Globe, Loader2, Moon, Sparkles, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import HubLookPreview, { type PreviewColors } from "@/components/looks/HubLookPreview";
 import { HUB_THEMES } from "@shared/appThemes";
 import { setTheme, type AnyLayout } from "@shared/hubLayout";
-import { PLUGIN_COUNT_LABEL, setLifePlugin, type Plugin } from "@shared/pluginStore";
+import { PLUGIN_COUNT_LABEL, setLifePlugin, setLifeNotesApp, setLifeSheetsApp, setKitInstalled, type Plugin } from "@shared/pluginStore";
+import { setFitInstalled } from "@shared/fitGroups";
+import { countsAsApp } from "@shared/todoPlan";
 import { PLAN_FOCUSES, builtinPlan, cleanLifePlan, cleanPlanRequest, type LifePlan, type PlanFocus, type PlanRequest } from "@shared/lifePlan";
 import type { Family } from "@shared/familyHub";
 import { API_BASE } from "@/lib/queryClient";
@@ -16,6 +27,7 @@ import { useAuth } from "@/context/AuthContext";
 import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { markSeen } from "@/lib/seenOnce";
+import { SETUP_HANDOFF } from "@/components/AppWalkthrough";
 
 /** Day mode, whatever the hub looks like: the page body can carry a theme's classes (so pop-ups match the
  *  hub), and their rules read these variables, so setting them here keeps every page of setup light. */
@@ -37,15 +49,37 @@ export const rememberDuoSetupDone = (id: number | string) => { try { localStorag
 
 /** Twelve looks to start from; the rest are in Customize. */
 const STARTER_THEMES = ["classic", "studio", "bloom", "frost", "aurora", "zen", "tide", "grove", "glass", "cassette", "vinyl", "console"];
-/** Everyday apps most people want first, in this order. */
+/** Classic isn't a Notes look, so its preview colors are its own. */
+const CLASSIC_COLORS: PreviewColors = { bg: "#f6f7fc", card: "#ffffff", line: "#e2e8f0", ink: "#0f172a", muted: "#64748b", accent: "#7566e8", onAccent: "#ffffff", font: SYSTEM_FONT, display: SYSTEM_FONT, radius: 16 };
+/** Everyday plugins most people want first, in this order (the owner's list, Nov 30, 2026). */
 const STARTER_APPS: { id: string; icon: LucideIcon }[] = [
   { id: "life-fit-food", icon: Apple }, { id: "life-moneyhub", icon: Wallet },
-  { id: "life-fit-meal-prep", icon: UtensilsCrossed }, { id: "life-inspire", icon: NotebookPen },
+  { id: "life-fit-meal-prep", icon: UtensilsCrossed }, { id: "life-office-doc", icon: FileText },
   { id: "life-fit-workouts", icon: Dumbbell }, { id: "life-fit-sleep", icon: Moon },
+  { id: "life-wiki", icon: Globe }, { id: "life-atmosphere", icon: CloudSun },
 ];
+/** Which starters fit which goals: those come first, marked "Fits your goals". */
+const FITS: Partial<Record<PlanFocus, string[]>> = {
+  eat: ["life-fit-food", "life-fit-meal-prep"], weight: ["life-fit-food", "life-fit-workouts"], cook: ["life-fit-meal-prep"],
+  move: ["life-fit-workouts"], stretch: ["life-fit-workouts"], sleep: ["life-fit-sleep", "life-atmosphere"],
+  money: ["life-moneyhub"], home: ["life-moneyhub"], journal: ["life-office-doc"], gratitude: ["life-office-doc"],
+  organized: ["life-office-doc"], career: ["life-office-doc"], goals: ["life-office-doc"], create: ["life-office-doc"],
+  read: ["life-wiki"], learn: ["life-wiki"],
+};
 /** How many favorites the step shows: the list above, topped up with the Plugin Gallery's featured ones
  *  (so the step is never empty if a plugin above is renamed or retired). */
 const STARTER_COUNT = 8;
+/** The planner takes up to 12 goals (shared/lifePlan.ts cleanPlanRequest). */
+const MAX_GOALS = 12;
+/** Adds one plugin to LifeHub, whatever kind it is (the same as the Plugin Gallery's Add). */
+function addLifePlugin(f: Family, p: Plugin): Family {
+  const t = p.target;
+  if (t.kind === "fitPart") return { ...f, fitInstalled: setFitInstalled(f.fitInstalled, p.id, true) };
+  if (t.kind === "sheetsApp" || t.kind === "officeApp") return { ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) };
+  if (t.kind === "notesApp") return { ...f, notesInstalled: setLifeNotesApp(f.notesInstalled, p, true) };
+  if (t.kind === "kit") return { ...f, kitInstalled: setKitInstalled(f.kitInstalled, p, true) };
+  return setLifePlugin(f, p, true) as Family;
+}
 /** Quick starts: each one is a handful of the planner's focuses. */
 const PRESETS: { id: string; name: string; blurb: string; focuses: PlanFocus[] }[] = [
   { id: "life", name: "A better life", blurb: "Sleep, food, movement and calm", focuses: ["sleep", "eat", "move", "calm", "water", "family"] },
@@ -63,7 +97,8 @@ const PRESETS: { id: string; name: string; blurb: string; focuses: PlanFocus[] }
 const FOCUSES = PLAN_FOCUSES.filter((f) => f.id !== "faith");
 const DAYS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const STEPS = ["theme", "goals", "day", "apps", "done"] as const;
+// Then the tour carries straight on, counting on from here (AppWalkthrough.tsx SETUP_HANDOFF).
+const STEPS = ["theme", "goals", "day", "apps"] as const;
 type StepId = (typeof STEPS)[number];
 
 export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily, unlimited, room, lifeplanOn, onClose }: {
@@ -73,13 +108,15 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   plugins: Plugin[]; setFamily: (fn: (f: Family) => Family) => void;
   /** On Unlimited: every app and AI. */ unlimited: boolean;
   /** How many more apps a free account can add right now (ignored on Unlimited). */ room: number;
-  /** AI Reminders is already on (then the routine takes no extra app). */ lifeplanOn: boolean;
+  /** AI Reminders is already on. (Kept for callers; Reminders never uses a free plugin now.) */ lifeplanOn?: boolean;
   onClose: () => void;
 }) {
   const { token } = useAuth();
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string[]>([]);
   const [focuses, setFocuses] = useState<PlanFocus[]>([]);
+  // The starting points picked (kept apart from the goals, so picking two that share a goal doesn't tick a third).
+  const [presets, setPresets] = useState<string[]>([]);
   const [wake, setWake] = useState("07:00");
   const [bed, setBed] = useState("22:30");
   const [workFrom, setWorkFrom] = useState("09:00");
@@ -99,24 +136,31 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     const out = STARTER_APPS.map((a) => ({ ...a, p: byId.get(a.id) })).filter((a): a is { id: string; icon: LucideIcon; p: Plugin } => !!a.p);
     for (const p of plugins) {
       if (out.length >= STARTER_COUNT) break;
-      if (p.featured && p.category !== "Arise apps" && !out.some((a) => a.id === p.id)) out.push({ id: p.id, icon: Sparkles, p });
+      if (p.featured && !p.teacherOnly && p.category !== "Arise apps" && p.category !== "For teachers" && !out.some((a) => a.id === p.id)) out.push({ id: p.id, icon: Sparkles, p });
     }
-    return out;
-  }, [byId, plugins]);
+    // The ones that fit the goals picked come first, in the same order otherwise.
+    const fit = new Set(focuses.flatMap((f) => FITS[f] ?? []));
+    // The "Fits your goals" label only means something when it picks out a few.
+    const label = out.filter((a) => fit.has(a.id)).length <= 4;
+    return [...out.filter((a) => fit.has(a.id)), ...out.filter((a) => !fit.has(a.id))].map((a) => ({ ...a, fits: label && fit.has(a.id) }));
+  }, [byId, plugins, focuses]);
   const themes = STARTER_THEMES.map((id) => HUB_THEMES.find((t) => t.id === id)).filter((t): t is (typeof HUB_THEMES)[number] => !!t);
-  const routineSlot = made && !lifeplanOn ? 1 : 0;
-  const canPick = unlimited ? Infinity : Math.max(0, room - routineSlot);
-  const routineBlocked = !unlimited && !lifeplanOn && room <= 0;
-
-  const finish = () => { try { localStorage.setItem(DONE_KEY(userId), "1"); } catch { /* shown again next time */ } markSeen("setup"); onClose(); };
+  // Only plugins that use one of Free's 3 count against it (Health & Fitness trackers and Reminders don't).
+  const uses = (p: Plugin) => !unlimited && countsAsApp("life", p);
+  const usedNow = picked.map((id) => byId.get(id)).filter((p): p is Plugin => !!p && uses(p)).length;
+  const roomLeft = unlimited ? Infinity : Math.max(0, room - usedNow);
+  const finish = (handOff = false) => {
+    try { localStorage.setItem(DONE_KEY(userId), "1"); if (handOff) sessionStorage.setItem(SETUP_HANDOFF, String(STEPS.length)); } catch { /* shown again next time */ }
+    markSeen("setup"); onClose();
+  };
   const toggle = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
   const back = () => setI((x) => Math.max(0, x - 1));
   const next = () => {
     if (step === "apps" && picked.length) {
       const chosen = picked.map((id) => byId.get(id)).filter((p): p is Plugin => !!p);
-      setFamily((f) => chosen.reduce((acc, p) => setLifePlugin(acc, p, true), f));
+      setFamily((f) => chosen.reduce((acc, p) => addLifePlugin(acc, p), f));
     }
-    if (i >= STEPS.length - 1) finish(); else setI(i + 1);
+    if (i >= STEPS.length - 1) finish(true); else setI(i + 1);
   };
 
   const request = (): PlanRequest => cleanPlanRequest({ vision, focuses, wake, bed, workDays, busy: [{ label: "Work", from: workFrom, to: workTo, days: workDays }] });
@@ -126,7 +170,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     setMade(true);
   };
   const build = async (useAi: boolean) => {
-    if (busy || routineBlocked || (!focuses.length && !vision.trim())) return;
+    if (busy || (!focuses.length && !vision.trim())) return;
     setBusy(true); setNote("");
     const req = request();
     try {
@@ -157,8 +201,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   // What the big button at the bottom says and does on each page.
   const primary: { text: string; run: () => void; disabled?: boolean } =
     step === "day" && !made ? { text: "Skip the routine", run: next }
-    : step === "apps" ? { text: picked.length ? `Add ${picked.length} ${picked.length === 1 ? "plugin" : "plugins"}` : "Skip for now", run: next }
-    : step === "done" ? { text: "Show me around", run: next }
+    : step === "apps" ? { text: picked.length ? `Add ${picked.length} ${picked.length === 1 ? "plugin" : "plugins"} and continue` : "Continue", run: next }
     : { text: "Continue", run: next };
 
   // The app behind the setup must not move: lock its scrolling (iPhone scrolls the page behind a
@@ -175,9 +218,9 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     `}</style>
     <div className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between px-3">
-        {i > 0 && step !== "done" ? <button type="button" onClick={back} className="grid h-11 w-11 place-items-center rounded-full text-[#5d5a6b] active:bg-black/5" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button> : <span className="h-11 w-11" />}
+        {i > 0 ? <button type="button" onClick={back} className="grid h-11 w-11 place-items-center rounded-full text-[#5d5a6b] active:bg-black/5" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button> : <span className="h-11 w-11" />}
         <div className="flex gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((s, k) => <span key={s} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-[#111018]" : "w-1.5 bg-black/15"}`} />)}</div>
-        {step !== "done" ? <button type="button" onClick={finish} className="h-11 w-11 text-[15px] font-medium text-[#5d5a6b]" data-testid="duo-setup-skip">Skip</button> : <span className="h-11 w-11" />}
+        <button type="button" onClick={() => finish(true)} className="h-11 w-11 text-[15px] font-medium text-[#5d5a6b]" data-testid="duo-setup-skip">Skip</button>
       </div>
 
       {/* Only up and down, never sideways; each page is laid out to fit without scrolling. */}
@@ -186,25 +229,35 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
           {head("Pick your look", <>Arise To Do is the only app with themes like these. <b className="font-semibold text-[#111018]">New ones arrive every month</b>, and you can change yours any time.</>)}
           <div role="radiogroup" aria-label="Theme" className="mt-5 grid grid-cols-2 gap-2.5">
             {themes.map((t) => { const on = (layout.theme || "classic") === t.id; return <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, t.id))} data-testid={`setup-theme-${t.id}`}
-              className={`min-w-0 rounded-2xl border p-2.5 text-left transition active:scale-[.98] ${on ? "border-[#5b4fe0] bg-[#f4f2ff] ring-2 ring-[#5b4fe0]/25" : "border-black/10 bg-white"}`}>
-              <span className="flex h-12 overflow-hidden rounded-[10px] ring-1 ring-black/5" aria-hidden>{t.swatch.map((c, k) => <span key={k} className="flex-1" style={{ background: c }} />)}</span>
-              <span className="mt-2 flex items-center justify-between gap-1 text-[15px] font-bold leading-tight">{t.name}{on && <Check className="h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-[#5d5a6b]">{t.tagline}</span>
+              className={`min-w-0 rounded-2xl border p-2 text-left transition active:scale-[.98] ${on ? "border-[#5b4fe0] bg-[#f4f2ff] ring-2 ring-[#5b4fe0]/25" : "border-black/10 bg-white"}`}>
+              {/* A small Tasks screen in this look: what the hub will really look like. */}
+              <span className="block overflow-hidden rounded-[12px] ring-1 ring-black/10"><HubLookPreview colors={t.look ?? CLASSIC_COLORS} crop={430} hubName="LifeHub" /></span>
+              <span className="mt-2 flex items-center justify-between gap-1 px-0.5 text-[15px] font-bold leading-tight">{t.name}{on && <Check className="h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
+              <span className="mt-0.5 block px-0.5 text-[12px] leading-snug text-[#5d5a6b]">{t.tagline}</span>
             </button>; })}
           </div>
           <p className="mt-3 text-center text-[13px] text-[#77748a]">{HUB_THEMES.length - themes.length} more in ⋯ → Customize</p>
         </>}
 
         {step === "goals" && <>
-          {head("What do you want more of?", "Pick a starting point, then add or remove anything. Your reminders are built around it.")}
-          <div className="mt-4 grid grid-cols-2 gap-2" data-testid="setup-presets">{PRESETS.map((p) => { const on = p.focuses.every((f) => focuses.includes(f)); return <button key={p.id} type="button" aria-pressed={on} onClick={() => setFocuses(on ? focuses.filter((f) => !p.focuses.includes(f)) : [...new Set([...focuses, ...p.focuses])])} data-testid={`setup-preset-${p.id}`}
+          {head("What do you want more of?", "Pick a starting point or two, then add or remove goals. Your daily reminders and suggested plugins are built from them.")}
+          <div className="mt-4 grid grid-cols-2 gap-2" data-testid="setup-presets">{PRESETS.map((p) => { const on = presets.includes(p.id); return <button key={p.id} type="button" aria-pressed={on} onClick={() => {
+              if (on) {
+                // Take off this starting point's goals, except ones another picked starting point also has.
+                const others = new Set(PRESETS.filter((x) => x.id !== p.id && presets.includes(x.id)).flatMap((x) => x.focuses));
+                setPresets(presets.filter((x) => x !== p.id)); setFocuses(focuses.filter((f) => !p.focuses.includes(f) || others.has(f)));
+              } else { setPresets([...presets, p.id]); setFocuses([...new Set([...focuses, ...p.focuses])].slice(0, MAX_GOALS)); }
+            }} data-testid={`setup-preset-${p.id}`}
             className={`min-w-0 rounded-2xl border px-3 py-2.5 text-left transition active:scale-[.98] ${on ? "border-[#5b4fe0] bg-[#f4f2ff]" : "border-black/10 bg-white"}`}>
             <span className="flex items-center justify-between gap-1 text-[15px] font-bold leading-tight">{p.name}{on && <Check className="h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
             <span className="mt-0.5 block text-[12px] leading-snug text-[#5d5a6b]">{p.blurb}</span>
           </button>; })}</div>
-          {label("Build in")}
-          <div className="flex flex-wrap gap-2" data-testid="setup-focuses">{FOCUSES.map((f) => { const on = focuses.includes(f.id); return <button key={f.id} type="button" aria-pressed={on} onClick={() => setFocuses(toggle(focuses, f.id))}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13.5px] font-semibold transition active:scale-95 ${on ? "border-[#5b4fe0] bg-[#5b4fe0] text-white" : "border-black/10 bg-white text-[#111018]"}`}>{f.label}</button>; })}</div>
+          <div className="mb-2 mt-4 flex items-baseline justify-between px-1">
+            <p className="text-[12px] font-bold uppercase tracking-wide text-[#77748a]">Your goals</p>
+            <p className="text-[12px] font-semibold text-[#77748a]" data-testid="setup-goal-count">{focuses.length ? `${focuses.length} of ${MAX_GOALS}` : "None yet"}</p>
+          </div>
+          <div className="flex flex-wrap gap-2" data-testid="setup-focuses">{FOCUSES.map((f) => { const on = focuses.includes(f.id); const full = !on && focuses.length >= MAX_GOALS; return <button key={f.id} type="button" aria-pressed={on} disabled={full} onClick={() => setFocuses(toggle(focuses, f.id))}
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13.5px] font-semibold transition active:scale-95 disabled:opacity-35 ${on ? "border-[#5b4fe0] bg-[#5b4fe0] text-white" : "border-black/10 bg-white text-[#111018]"}`}>{on && <Check className="h-3.5 w-3.5" strokeWidth={3} />}{f.label}</button>; })}</div>
         </>}
 
         {step === "day" && <>
@@ -219,37 +272,35 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
           <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Work days">{DAYS.map((l, d) => { const on = workDays.includes(d); return <button key={d} type="button" aria-pressed={on} aria-label={DAY_NAMES[d]} onClick={() => setWorkDays(toggle(workDays, d).sort())}
             className={`h-10 min-w-0 rounded-xl text-[14px] font-bold ${on ? "bg-[#111018] text-white" : "bg-[#f4f3f8] text-[#77748a]"}`}>{l}</button>; })}</div>
           {made ? <p role="status" tabIndex={-1} className="mt-5 rounded-2xl border-0 bg-emerald-50 px-4 py-3 outline-none ring-0 [-webkit-tap-highlight-color:transparent] text-[14px] font-semibold text-emerald-800" data-testid="setup-built"><Check className="mr-1 inline h-4 w-4" strokeWidth={3} />Your routine is ready. Reminders repeat every day.{note && <span className="mt-1 block font-normal text-emerald-900">{note}</span>}</p>
-            : routineBlocked ? <p className="mt-5 rounded-2xl bg-amber-50 px-4 py-3 text-[14px] text-amber-900">Your free plan's 3 plugins are in use, and the routine needs one. Unlimited makes room for everything.</p>
             : !focuses.length ? <p className="mt-5 text-center text-[13.5px] text-[#77748a]">Go back and pick at least one goal to build a routine.</p>
             : <div className="mt-5 space-y-2">
               <button type="button" disabled={busy} onClick={() => void build(false)} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#5b4fe0] text-[16px] font-semibold text-white disabled:opacity-60" data-testid="setup-build">
                 {busy ? <><Loader2 className="h-5 w-5 animate-spin" />Building…</> : "Make my routine"}
               </button>
-              {!unlimited && <p className="text-center text-[12.5px] text-[#77748a]">Uses 1 of your 3 free plugins (Reminders).</p>}
+              <p className="text-center text-[12.5px] text-[#77748a]">{focuses.length} {focuses.length === 1 ? "goal" : "goals"}, a few reminders each. Reminders are included with every account.</p>
               {note && <p role="status" className="px-1 text-[13px] text-[#5d5a6b]">{note}</p>}
             </div>}
         </>}
 
         {step === "apps" && <>
           {head("Choose your first plugins", <>Here are favorites to start with. There are <b className="font-semibold text-[#111018]">{PLUGIN_COUNT_LABEL} plugins</b> in the Plugin Gallery whenever you want more.</>)}
-          {!unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-center text-[12.5px] text-[#3f35c9]" data-testid="setup-free-note">{canPick > 0 ? `Free includes 3 plugins. Pick up to ${canPick} now.` : "Your 3 free plugins are in use."} Unlimited unlocks all of them.</p>}
+          {!unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-center text-[12.5px] text-[#3f35c9]" data-testid="setup-free-note">{roomLeft > 0 ? `Free includes 3 plugins. ${roomLeft} left to pick.` : "Your 3 free plugins are picked."} The ones marked Included don't count. Unlimited unlocks every plugin.</p>}
           <div className="mt-3 grid grid-cols-2 gap-2" data-testid="setup-apps">
-            {starters.map(({ id, icon: Icon, p }) => { const on = picked.includes(id); const full = !on && picked.length >= canPick; return <button key={id} type="button" aria-pressed={on} disabled={full} onClick={() => setPicked(toggle(picked, id))} data-testid={`setup-app-${id}`}
+            {starters.map(({ id, icon: Icon, p, fits }) => { const on = picked.includes(id); const counts = uses(p); const full = !on && counts && roomLeft <= 0; return <button key={id} type="button" aria-pressed={on} disabled={full} onClick={() => setPicked(toggle(picked, id))} data-testid={`setup-app-${id}`}
               className={`flex min-w-0 items-start gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[.98] disabled:opacity-40 ${on ? "border-[#5b4fe0] bg-[#f4f2ff]" : "border-black/10 bg-white"}`}>
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: `${p.color}18`, color: p.color }} aria-hidden="true"><Icon className="h-[21px] w-[21px]" strokeWidth={2} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-start justify-between gap-1 text-[14px] font-bold leading-tight">{p.name}{on && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-[#5d5a6b]">{p.tagline}</span>
+                {(fits || (!unlimited && !counts)) && <span className="mt-1 flex flex-wrap gap-1">
+                  {fits && <span className="rounded-full bg-[#5b4fe0]/10 px-1.5 py-px text-[10.5px] font-bold text-[#3f35c9]">Fits your goals</span>}
+                  {!unlimited && !counts && <span className="rounded-full bg-emerald-50 px-1.5 py-px text-[10.5px] font-bold text-emerald-700">Included</span>}
+                </span>}
               </span>
             </button>; })}
           </div>
         </>}
 
-        {step === "done" && <div className="flex min-h-full flex-col items-center justify-center text-center">
-          <span className="grid h-20 w-20 place-items-center rounded-[22px] bg-[#111018] text-white"><Check className="h-10 w-10" strokeWidth={3} /></span>
-          <h1 className="mt-6 text-[28px] font-bold leading-tight tracking-[-.02em]">You're all set</h1>
-          <p className="mt-3 max-w-[21rem] text-[15.5px] leading-[1.45] text-[#5d5a6b]">{picked.length ? `${picked.length} ${picked.length === 1 ? "plugin is" : "plugins are"} added. ` : ""}{made ? "Your routine reminders will notify you. " : ""}New themes arrive every month, and hundreds more apps are in the Plugin Gallery.</p>
-        </div>}
       </div>
 
       <div className="shrink-0 px-5 pt-2">
