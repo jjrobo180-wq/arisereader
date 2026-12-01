@@ -18,6 +18,11 @@ AUTH = token()
 BUNDLE = os.environ.get("BUNDLE", "com.arisereader.reader")
 MODE = os.environ.get("MODE", "check")
 WANT_VERSION = os.environ.get("VERSION", "").strip()
+# "What's New in This Version": every update after the first needs it. Read from store/<bundle>/whats-new.txt
+# (or the WHATS_NEW input) and put on each language of the version before submitting.
+WHATS_NEW = os.environ.get("WHATS_NEW", "").strip()
+if not WHATS_NEW and os.path.isfile(f"store/{BUNDLE}/whats-new.txt"):
+    WHATS_NEW = open(f"store/{BUNDLE}/whats-new.txt", encoding="utf-8").read().strip()
 ATTACH_DIR = os.environ.get("ATTACH_DIR", "").strip()
 # A folder named for the app (app-review/<bundle>/) holds that app's own recording; it wins over the shared folder.
 if ATTACH_DIR and os.path.isdir(os.path.join(ATTACH_DIR, os.environ.get("BUNDLE", "com.arisereader.reader"))):
@@ -113,6 +118,16 @@ if not version:
 else:
     vid = version["id"]
     vlocs = q(f"appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]
+    is_update = any(v["attributes"]["appStoreState"] == "READY_FOR_SALE" for v in versions)
+    for l in vlocs:
+        if not is_update:
+            break
+        if MODE == "submit" and WHATS_NEW and (l["attributes"].get("whatsNew") or "").strip() != WHATS_NEW:
+            api(f"appStoreVersionLocalizations/{l['id']}", {"data": {"type": "appStoreVersionLocalizations", "id": l["id"], "attributes": {"whatsNew": WHATS_NEW[:4000]}}}, method="PATCH")
+            l["attributes"]["whatsNew"] = WHATS_NEW[:4000]
+            print(f"  [{l['attributes']['locale']}] What's New set.")
+        if not (l["attributes"].get("whatsNew") or "").strip() and not WHATS_NEW:
+            problems.append(f"No \"What's New\" text ({l['attributes']['locale']}): add store/{BUNDLE}/whats-new.txt.")
     if not vlocs:
         problems.append("No App Store text (description, keywords, support URL) for this version.")
     for l in vlocs:

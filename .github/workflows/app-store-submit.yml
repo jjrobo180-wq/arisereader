@@ -19,6 +19,10 @@ on:
         description: Version number for the App Store (blank = the build's own)
         required: false
         default: ""
+      whats_new:
+        description: What's New in This Version (blank = store/<bundle>/whats-new.txt)
+        required: false
+        default: ""
   push:
     branches: [master]
     paths: ['.github/workflows/app-store-submit.yml', '.github/scripts/app_store_submit.py']
@@ -37,6 +41,7 @@ jobs:
           BUNDLE: ${{ github.event.inputs.bundle || 'com.arisereader.reader' }}
           MODE: ${{ github.event.inputs.mode || 'check' }}
           VERSION: ${{ github.event.inputs.version || '' }}
+          WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}
           # A branch can carry App Review files (the screen recording) in app-review/; they're attached before submitting.
           ATTACH_DIR: app-review
         run: python3 .github/scripts/app_store_submit.py
