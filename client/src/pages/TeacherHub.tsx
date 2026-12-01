@@ -2115,9 +2115,10 @@ function TeacherHubPage() {
             </>
           )}
 
-          {/* No big title on Tasks (its look has its own top) or on the class-records plugins (each has its own). */}
+          {/* No big title on Tasks (its look has its own top), the class-records plugins, Grade Plans and Online quizzes
+              (each has its own title, so it showed twice). */}
           {tab !== "overview" && tab !== "caseload" && tab !== "minutes" && tab !== "calendar" && tab !== "notes" && tab !== "journal" && !isReaderTab(tab) && tab !== "admin"
-            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && (
+            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && (
             <HubPageHead tab={tab} title={TAB_META.find((m) => m.id === tab)?.label ?? groupLabel(group.id, visible)} workspace={workspace} />
           )}
 
