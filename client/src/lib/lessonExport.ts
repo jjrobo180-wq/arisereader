@@ -1,6 +1,7 @@
 // The Lesson Planner's downloads, made right in the browser with nothing to install:
 //  - a PowerPoint (.pptx) from slides made with AI, speaker notes included;
 //  - a worksheet or its answer key as a printable page, or as a file Word opens (.doc).
+import { polishWorksheet } from "@shared/worksheetQuality";
 import type { GenSlide, GenWorksheet } from "@shared/lessonPlanner";
 import { renderVisual } from "@shared/worksheetVisuals";
 import katex from "@/vendor/katex.mjs";
@@ -205,7 +206,8 @@ const WS_CSS = `
   .match { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 30px; margin-top: 6px; } .match div { padding: 3px 0; }
   .ans { margin-top: 6px; color: #b91c1c; font-weight: 700; } .ans .katex { color: #b91c1c; }
   .blank-ans { color: #b91c1c; font-weight: 700; }
-  .foot { margin-top: 26px; font-size: 8.5pt; color: #9ca3af; display: flex; justify-content: space-between; }
+  .foot { margin-top: 14px; font-size: 8.5pt; color: #9ca3af; display: flex; justify-content: space-between; break-before: avoid; page-break-before: avoid; }
+  .passage { text-indent: 0; }
 `;
 
 function itemHtml(it: GenWorksheet["sections"][number]["items"][number], n: number, answers: boolean, word: boolean): string {
@@ -235,13 +237,15 @@ const norm = (s: string) => String(s || "").replace(/\$/g, "").replace(/^[A-F][.
 /** A worksheet as a full page to print, save as PDF or open in Word. With `answers` it is the answer key. */
 type PageOpts = { className?: string; teacher?: string; word?: boolean; student?: string };
 /** One copy of a worksheet (or its answer key): the name line, title, sections and footer. */
-function worksheetPage(ws: GenWorksheet, answers: boolean, opts: PageOpts): string {
+function worksheetPage(raw: GenWorksheet, answers: boolean, opts: PageOpts): string {
+  // Every worksheet is cleaned as it's printed (shared/worksheetQuality.ts), so older ones print clean too.
+  const ws = polishWorksheet(raw);
   {
     let n = 0;
     const sections = ws.sections.map((s) => {
       const items = s.items.map((it) => itemHtml(it, ++n, answers, !!opts.word)).join("");
       const cols = s.columns && s.columns > 1 ? ` cols-${Math.min(4, s.columns)}` : "";
-      return `<section><h2>${h(s.heading)}</h2>${s.directions ? `<p class="dir">${mathHtml(s.directions, opts.word ? "word" : "katex")}</p>` : ""}${s.passage ? `<div class="passage">${h(s.passage).replace(/\n{2,}/g, "</div><div class=\"passage\" style=\"border:0;padding-top:0;margin-top:-8px\">").replace(/\n/g, "<br>")}</div>` : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items${cols}">${items}</ol></section>`;
+      return `<section><h2>${h(s.heading)}</h2>${s.directions ? `<p class="dir">${mathHtml(s.directions, opts.word ? "word" : "katex")}</p>` : ""}${s.passage ? `<div class="passage">${s.passage.split(/\n{2,}/).map((par) => mathHtml(par, opts.word ? "word" : "katex")).join("</div><div class=\"passage\" style=\"border:0;padding-top:0;margin-top:-8px\">")}</div>` : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items${cols}">${items}</ol></section>`;
     }).join("");
     return `<div class="top"><b>Name</b><span class="who-name">${opts.student ? h(opts.student) : ""}</span><b>Date</b><span style="flex:.45"></span>${opts.className ? `<b>${h(opts.className)}</b>` : "<b>Class</b><span style=\"flex:.35\"></span>"}${ws.score !== false ? `<span class="score" style="border-bottom:2px solid #111827;flex:none">Score: ______ / ${n || ws.sections.reduce((a, s) => a + s.items.length, 0)}</span>` : ""}</div>
       ${ws.subject || ws.grade ? `<div class="tag" style="margin-top:10px">${h([ws.subject, ws.grade && `Grade ${ws.grade}`].filter(Boolean).join(" · "))}</div>` : ""}
@@ -287,7 +291,7 @@ export function cutSheetsHtml(packets: { ws: GenWorksheet; level: string; studen
     const tag = (what: string) => `<div class="strip-head"><span>&#9986; <b>${h(name)}</b></span><span>${what}</span></div>`;
     const parts = ws.sections.flatMap((sec) => {
       const lead = sec.passage || sec.wordBank?.length
-        ? [`<div class="cut strip">${tag(sec.passage ? "Read this first" : "Word bank")}${sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}${sec.passage ? `<div class="passage">${h(sec.passage).replace(/\n/g, "<br>")}</div>` : ""}${sec.wordBank?.length ? `<div class="bank">${sec.wordBank.map(h).join("<span>•</span>")}</div>` : ""}</div>`]
+        ? [`<div class="cut strip">${tag(sec.passage ? "Read this first" : "Word bank")}${sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}${sec.passage ? `<div class="passage">${mathHtml(sec.passage, "katex")}</div>` : ""}${sec.wordBank?.length ? `<div class="bank">${sec.wordBank.map(h).join("<span>•</span>")}</div>` : ""}</div>`]
         : [];
       return [...lead, ...sec.items.map((it) => { n++; return `<div class="cut strip">${tag(`Question ${n}`)}${!sec.passage && !sec.wordBank?.length && sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}<ol class="items">${itemHtml(it, n, false, false)}</ol></div>`; })];
     });

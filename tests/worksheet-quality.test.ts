@@ -1,0 +1,108 @@
+// Dec 1, 2026: a study guide from IEP → Modified tests printed math as code ($\frac{12}{4}=3$), numbered questions
+// twice ("1. 1. Jada…"), printed the choices twice, showed teacher words ("Practice C (fading help)"), asked about a
+// double number line with none drawn, and had a score line. These checks keep any worksheet from looking like that.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { checkPercentAnswers, choicesInPrompt, cleanPrompt, fractionsToMath, percentAnswer, polishWorksheet, worksheetProblems, wrapBareLatex } from "../shared/worksheetQuality";
+import { cleanVisual, renderVisual } from "../shared/worksheetVisuals";
+import { classTests, cleanModTests, isOriginal, newModTest, readiness } from "../shared/modTests";
+
+const bad: any = { title: "Unit 4 Test", subject: "Math", instructions: "Study guide.", sections: [{
+  heading: "Scaling with fractions (fading help)", directions: "What to know: divide", passage: "Worked example: each bread needs \\frac{1}{2} cup, so $3\\div\\frac{1}{2}=6$.",
+  items: [
+    { kind: "work", prompt: "1. 1. Jada brought 36 clementines for 16 people.", answer: "2.25", lines: 6, space: "large" },
+    { kind: "work", prompt: "Practice A (hint: write as division): Each loaf needs 2/5 cup butter. You have 8/5 cups.", answer: "4" },
+    { kind: "choice", prompt: "3. Which expression is equivalent to $3(2x + 4)$? (Choose A–D.)\nA. $6x + 4$\nB. $6x + 12$\nC. $3(2x) + 4$\nD. $2x + 12$", choices: ["A. $6x + 4$", "B. $6x + 12$", "C. $3(2x) + 4$", "D. $2x + 12$"], answer: "B" },
+    { kind: "work", prompt: "Review 2. Which is equivalent to $5(x+2)$? Show steps and choose from: A. $5x+2$ B. $5x+10$ C. $x+10$ D. $25x+2$", answer: "B" },
+    { kind: "short", prompt: "Practice C (fading help): What is 35% of 240? Show steps.", answer: "80" },
+    { kind: "short", prompt: "5. Double number line: 48 is what percent of 80? Fill the blank ticks on the double number line.", answer: "60%" },
+  ] }] };
+
+test("a worksheet is cleaned: one number per question, no teacher words, choices once, maths as maths", () => {
+  const ws = polishWorksheet(bad, "studyGuide");
+  const items = ws.sections[0].items;
+  assert.equal(items[0].prompt, "Jada brought 36 clementines for 16 people.");
+  assert.equal(items[0].lines, 2, "a work box and a short answer line, not a page of both");
+  assert.equal(items[1].prompt, "(Hint: write as division) Each loaf needs $\\frac{2}{5}$ cup butter. You have $\\frac{8}{5}$ cups.");
+  assert.equal(items[2].prompt, "Which expression is equivalent to $3(2x + 4)$?");
+  assert.deepEqual(items[2].choices, ["$6x + 4$", "$6x + 12$", "$3(2x) + 4$", "$2x + 12$"]);
+  assert.equal(items[3].kind, "choice", "choices written into the question become real choices");
+  assert.equal(items[3].prompt, "Which is equivalent to $5(x+2)$? Show steps.");
+  assert.equal(items[4].prompt, "What is 35% of 240? Show steps.");
+  assert.equal(items[4].answer, "84", "a wrong percent answer on the key is corrected");
+  assert.equal(ws.sections[0].heading, "Scaling with fractions");
+  assert.match(ws.sections[0].passage!, /needs \$\\frac\{1\}\{2\}\$ cup/);
+  assert.equal(ws.score, false, "no score line on a study guide");
+  assert.deepEqual(polishWorksheet(ws, "studyGuide"), ws, "cleaning twice changes nothing");
+  assert.equal(polishWorksheet(bad, "test").score, undefined, "a test keeps its score line");
+});
+
+test("what only the AI can fix is listed for it", () => {
+  const problems = worksheetProblems(polishWorksheet(bad, "studyGuide"));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /Question 6 asks about a number line but has no "visual"/);
+  assert.deepEqual(worksheetProblems(polishWorksheet({ ...bad, sections: [{ ...bad.sections[0], items: bad.sections[0].items.slice(0, 5) }] })), []);
+});
+
+test("the small pieces", () => {
+  assert.equal(cleanPrompt("6b. 24 is 120% of what number?"), "24 is 120% of what number?");
+  assert.equal(cleanPrompt("Practice B (harder, hint: percent >100%): 45 is 125% of what number?"), "(Hint: percent >100%) 45 is 125% of what number?");
+  assert.equal(cleanPrompt("Review the table, then answer."), "Review the table, then answer.");
+  assert.equal(fractionsToMath("Due 11/30/2026: use 3/4 cup and 2 1/3 cups ($\\frac{1}{2}$ stays)"), "Due 11/30/2026: use $\\frac{3}{4}$ cup and $2\\frac{1}{3}$ cups ($\\frac{1}{2}$ stays)");
+  assert.equal(wrapBareLatex("that is 3\\times10=30 apples"), "that is $3\\times10=30$ apples");
+  assert.equal(choicesInPrompt("Point A. is on the line"), null);
+  assert.equal(percentAnswer("14 is 50% of what number?"), 28);
+  assert.equal(percentAnswer("18 is what percentage of 30?"), 60);
+  assert.equal(percentAnswer("What is 150% of 26?"), 39);
+  assert.equal(checkPercentAnswers({ title: "", instructions: "", sections: [{ heading: "", items: [{ prompt: "What is 25% of 80?", answer: "$0.25 \\times 80 = 20$" }] }] }).fixed, 0);
+});
+
+test("a double number line can be drawn, with boxes for the blanks", () => {
+  const v = cleanVisual({ type: "double-number-line", topLabel: "Percent", bottomLabel: "Amount", top: ["0%", "25%", "", "100%"], bottom: ["0", "", "40", "80"] });
+  assert.ok(v && v.type === "double-number-line");
+  const svg = renderVisual(v!, {});
+  assert.match(svg, /Double number line/);
+  assert.match(svg, /<rect /, "a blank is a box to write in");
+  assert.equal(cleanVisual({ type: "double-number-line", top: ["0"] }), null);
+});
+
+test("printing renders maths in worked examples and cleans every worksheet", () => {
+  const ex = readFileSync("client/src/lib/lessonExport.ts", "utf8");
+  assert.match(ex, /s\.passage\.split\(\/\\n\{2,\}\/\)\.map\(\(par\) => mathHtml\(par/);
+  assert.match(ex, /const ws = polishWorksheet\(raw\);/);
+  assert.match(ex, /break-before: avoid/);
+});
+
+test("worksheets are written by OpenAI's most capable model, checked, then fixed once if needed", async () => {
+  const lp = await import("../server/lessonPlanner");
+  assert.equal(lp.bestModels({})[0], "gpt-6.2-astra");
+  assert.equal(lp.bestModels({ OPENAI_WORKSHEET_MODEL: "gpt-7" })[0], "gpt-7");
+  assert.ok(lp.bestModels({}).includes("gpt-4.1"), "falls back to a model every account has");
+  const prompt = { system: "s", user: "u", maxTokens: 100 };
+  let asked = "";
+  const fixedWs = { ...bad, sections: [{ ...bad.sections[0], items: bad.sections[0].items.map((it: any, i: number) => (i === 5 ? { ...it, visual: { type: "double-number-line", top: ["0%", "", "100%"], bottom: ["0", "48", "80"] } } : it)) }] };
+  const out = await lp.checkedWorksheet(bad, prompt, { mode: "modtest", makeKind: "studyGuide" } as any, async (_s, u) => { asked = u; return JSON.stringify(fixedWs); });
+  assert.match(asked, /Fix ONLY these problems/);
+  assert.ok(out.sections[0].items[5].visual, "the number line came back");
+  assert.equal(out.score, false);
+  const src = readFileSync("server/lessonPlanner.ts", "utf8");
+  assert.match(src, /const text = await \(sheet \? askBest : ask\)/);
+  assert.match(src, /max_completion_tokens: maxTokens \+ 12_000/);
+});
+
+test("a test can be for several classes, and the practice test or study guide is enough to start", () => {
+  const t = newModTest({ id: "t1", classKey: "b1", classTitle: "Block 1", classes: [{ key: "b1", title: "Block 1" }, { key: "b3", title: "Block 3" }], date: "2026-12-04", title: "Unit 4 Test", students: ["A", "B"], now: "x" });
+  assert.equal(t.classTitle, "Block 1 + Block 3");
+  assert.deepEqual(classTests([t], "b3", "2026-12-01").map((x) => x.id), ["t1"], "it shows in both classes");
+  const old = cleanModTests([{ id: "o", date: "2026-12-04", classKey: "b2", classTitle: "Block 2", title: "Quiz" }])[0];
+  assert.deepEqual(old.classes, [{ key: "b2", title: "Block 2" }], "tests saved before keep their class");
+  const withGuide = cleanModTests([{ ...t, files: [{ id: "f", role: "guide", name: "guide.pdf", path: "p", addedAt: "" }] }])[0];
+  assert.equal(withGuide.files[0].role, "guide");
+  assert.ok(isOriginal(withGuide.files[0]));
+  assert.equal(readiness(withGuide).word, "Original added, make the copy");
+  const page = readFileSync("client/src/components/teacher-hub/HubModTests.tsx", "utf8");
+  assert.match(page, /data-testid="modtest-add-class"/);
+  assert.match(page, /practiceFiles: prac\.files/);
+  assert.match(readFileSync("server/lessonPlanner.ts", "utf8"), /The ORIGINAL STUDY GUIDE the class got/);
+});

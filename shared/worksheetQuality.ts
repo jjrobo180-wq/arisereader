@@ -1,0 +1,178 @@
+// Worksheet quality (Dec 1, 2026). A study guide made in IEP → Modified tests came out unreadable: math printed as code
+// ($\frac{12}{4}=3$), questions numbered twice ("1. 1. Jada…", "7. 3. Which…"), answer choices printed twice, teacher
+// words on the student's page ("Practice C (fading help)", "Example d"), a number line question with no number line,
+// and a score line on a study guide. Every worksheet the AI makes now goes through these checks before anyone sees it,
+// and every worksheet is cleaned again when it's shown or printed, so older ones print clean too.
+//   polishWorksheet: fixes what can be fixed for certain, the same way every time (and does nothing to a clean one).
+//   worksheetProblems: what still needs the AI (server/lessonPlanner.ts asks it once more, with this list).
+//   checkPercentAnswers: works out "What is 25% of 80?"-style questions and corrects a wrong answer on the key.
+import type { GenWorksheet, WorksheetItem, WorksheetSection } from "./lessonPlanner";
+
+export type PolishKind = "test" | "worksheet" | "studyGuide";
+
+/** The parts of a text outside $…$, changed by `fn`; the maths is left as it is. */
+function outsideMath(text: string, fn: (plain: string) => string): string {
+  return String(text || "").split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g).map((p, i) => (i % 2 ? p : fn(p))).join("");
+}
+
+/** LaTeX written without its $ signs ("\frac{1}{2} cup", "3\times10=30") gets them, so it prints as maths. */
+export function wrapBareLatex(text: string): string {
+  return outsideMath(text, (plain) => plain.replace(/(?:[0-9.()+\-= ]*\\(?:d?frac\{[^{}]*\}\{[^{}]*\}|times|div|cdot|le|ge|ne|sqrt\{[^{}]*\}|pi)(?![a-zA-Z])[0-9.()+\-= ]*)+/g, (m) => {
+    const lead = m.match(/^\s*/)?.[0] ?? "", tail = m.match(/\s*$/)?.[0] ?? "";
+    const core = m.trim();
+    return core ? `${lead}$${core}$${tail}` : m;
+  }));
+}
+
+/** Plain fractions in maths ("3/4 cup", "2 1/3") as real stacked fractions. Dates (11/30/2026) and links are left alone. */
+export function fractionsToMath(text: string): string {
+  return outsideMath(text, (plain) => plain
+    .replace(/(^|[^\d/.:])(\d{1,3}) (\d{1,2})\/(\d{1,2})(?![\d/])/g, (_m, pre, w, a, b) => `${pre}$${w}\\frac{${a}}{${b}}$`)
+    .replace(/(^|[^\d/.:\w])(\d{1,3})\/(\d{1,3})(?![\d/])/g, (_m, pre, a, b) => `${pre}$\\frac{${a}}{${b}}$`));
+}
+
+/** "1. ", "2a. ", "(3) ", "Q4: " at the start of a question: the page numbers every question itself. */
+const LEADING_NUMBER = /^\s*(?:(?:Q(?:uestion)?\s*)?\(?\d{1,2}[a-z]?[.):]|\(?[a-h][.)](?=\s+[A-Z$]))\s+/;
+/** Labels meant for the teacher, not the student: "Practice A:", "Practice C (fading help):", "Review 2.", "Example d:". */
+const TEACHER_LABEL = /^\s*(?:Practice|Review|Example|Problem|Exercise|Try it|Mixed review)\s*(?:[A-Z]|\d{1,2})?\s*(?:\(([^)]*)\))?\s*[:.\-–]\s*/i;
+/** Words that tell the teacher how help fades, never for the student. */
+const TEACHER_WORDS = /\s*\((?:fading help|less help|no help|harder|challenge|extension|scaffolded?|independent)\)\s*/gi;
+
+/** A question's text, tidied: no number of its own, no teacher label (a hint in it is kept as a hint). */
+export function cleanPrompt(prompt: string): string {
+  let p = String(prompt || "");
+  for (let i = 0; i < 3; i++) {
+    const before = p;
+    p = p.replace(LEADING_NUMBER, "");
+    p = p.replace(TEACHER_LABEL, (_m, inside: string | undefined) => {
+      const hint = (inside || "").split(/[,;]/).map((x) => x.trim()).find((x) => /^hint\b/i.test(x));
+      return hint ? `(${hint.replace(/^hint\s*[:\-]?\s*/i, "Hint: ")}) ` : "";
+    });
+    if (p === before) break;
+  }
+  return p.replace(TEACHER_WORDS, " ").replace(/\s{2,}/g, " ").trim();
+}
+
+/** "A. 6x + 4" → "6x + 4": the page puts the letters on. */
+export const cleanChoice = (c: string) => String(c || "").replace(/^\s*\(?[A-Fa-f][.):]\s+/, "").trim();
+
+/** Choices written into the question ("…? A. 6x+4 B. 6x+12 C. … D. …", or one per line): where they start, and them. */
+export function choicesInPrompt(prompt: string): { at: number; choices: string[] } | null {
+  const re = /(?:^|\s|\n)\(?A[.)]\s+/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(prompt))) {
+    const rest = prompt.slice(m.index);
+    const parts = rest.split(/(?:^|\s|\n)\(?([A-F])[.)]\s+/).slice(1);
+    const letters: string[] = [], texts: string[] = [];
+    for (let i = 0; i + 1 < parts.length; i += 2) { letters.push(parts[i]); texts.push(parts[i + 1].trim()); }
+    if (letters.length >= 3 && letters.every((l, i) => l === "ABCDEF"[i])) return { at: m.index, choices: texts.map((t) => t.replace(/\s*\(?(?:choose|pick|circle)[^)]*\)?\.?$/i, "").trim()).filter(Boolean) };
+  }
+  return null;
+}
+/** The question with its written-in choices (and "Choose A–D" / "choose from:") taken out. */
+function stripChoices(prompt: string, at: number): string {
+  let p = prompt.slice(0, at);
+  p = p.replace(/\s*\((?:choose|pick|circle)[^)]*\)\s*\.?\s*$/i, "");
+  p = p.replace(/\s*(?:,?\s*(?:and|then)\s+)?(?:choose|pick|circle)\b[^.?!]*[:.]?\s*$/i, "");
+  p = p.replace(/\s*(?:and|then)\s*$/i, "").trim();
+  return /[A-Za-z0-9)$]$/.test(p) ? `${p}.` : p;
+}
+
+const isMathy = (ws: GenWorksheet) => /math|algebra|geometry|calculus|statistics|arithmetic/i.test(`${ws.subject || ""} ${ws.title}`) || ws.sections.some((s) => s.items.some((it) => /\$[^$]+\$/.test(it.prompt)));
+
+function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
+  const fix = (t: string) => (mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t));
+  let prompt = fix(cleanPrompt(it.prompt));
+  let choices = it.choices?.map((c) => fix(cleanChoice(c))).filter(Boolean);
+  let kind = it.kind;
+  const written = choicesInPrompt(prompt);
+  if (written) {
+    // Choices both in the question and as bubbles: keep the bubbles. Only in the question: they become the bubbles.
+    if (!choices?.length && written.choices.length >= 3) { choices = written.choices.map((c) => fix(cleanChoice(c))); kind = "choice"; }
+    prompt = stripChoices(prompt, written.at) || prompt;
+  }
+  const out: WorksheetItem = { ...it, prompt, answer: fix(it.answer) };
+  if (choices?.length) out.choices = choices; else delete out.choices;
+  if (kind) out.kind = kind;
+  // Lines and a big work box on the same question was a page of empty space: work box plus a short answer line.
+  if (out.space && out.lines && out.lines > 2 && (out.kind === "work" || out.kind === "short" || !out.kind)) out.lines = 2;
+  if (out.kind === "choice" && out.lines) delete out.lines;
+  return out;
+}
+
+function polishSection(s: WorksheetSection, mathy: boolean): WorksheetSection {
+  const fix = (t: string) => (mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t));
+  const out: WorksheetSection = { ...s, heading: s.heading.replace(TEACHER_WORDS, " ").replace(/\s{2,}/g, " ").trim(), items: s.items.map((it) => polishItem(it, mathy)) };
+  if (s.directions) out.directions = fix(s.directions.replace(TEACHER_WORDS, " ").trim());
+  if (s.passage) out.passage = fix(s.passage);
+  return out;
+}
+
+/**
+ * A worksheet cleaned so it reads like a real one: maths as maths everywhere, one number per question, no teacher
+ * labels, choices once, no score line on a study guide or practice. Running it twice changes nothing.
+ */
+export function polishWorksheet(ws: GenWorksheet, kind?: PolishKind): GenWorksheet {
+  const mathy = isMathy(ws);
+  const out: GenWorksheet = { ...ws, sections: ws.sections.map((s) => polishSection(s, mathy)) };
+  if (ws.instructions) out.instructions = mathy ? fractionsToMath(wrapBareLatex(ws.instructions)) : wrapBareLatex(ws.instructions);
+  if (kind === "studyGuide" || kind === "worksheet") out.score = false;
+  return checkPercentAnswers(out).ws;
+}
+
+/** What only the AI can fix: each as a plain sentence it's told. Empty when the worksheet is ready. */
+export function worksheetProblems(ws: GenWorksheet): string[] {
+  const out: string[] = [];
+  let n = 0;
+  for (const s of ws.sections) for (const it of s.items) {
+    n++;
+    const p = it.prompt;
+    if (/number line/i.test(p) && !it.visual) out.push(`Question ${n} asks about a number line but has no "visual". Add the picture: a "double-number-line" visual when it compares two amounts (percent and amount), otherwise a "number-line", with "" for each mark the student fills in, and the finished one in "keyVisual".`);
+    if (/\b(table|graph|coordinate plane|bar graph|grid)\b/i.test(p) && /\b(use|complete|fill|plot|draw|read)\b/i.test(p) && !it.visual) out.push(`Question ${n} asks the student to use a table or graph that isn't there. Add the "visual".`);
+    if (it.kind === "choice" && (!it.choices || it.choices.length < 2)) out.push(`Question ${n} is multiple choice but has no "choices". Put the choices in "choices" (not in the prompt).`);
+    if (!String(it.answer || "").trim()) out.push(`Question ${n} has no "answer" for the answer key.`);
+    if (/\\(?:frac|times|div|sqrt)/.test(p.replace(/\$[^$]*\$/g, ""))) out.push(`Question ${n} has maths outside $ signs. Every bit of maths goes between $ signs.`);
+    if (/\(\s*\)|_{3,}\s*(?:cup|cups|ounces|inches)/i.test(p) && /\bneeds\b|\buses\b/i.test(p) && !/\$/.test(p)) out.push(`Question ${n} is missing its numbers. Write the numbers into the question.`);
+  }
+  const seen = new Map<string, number>();
+  n = 0;
+  for (const s of ws.sections) for (const it of s.items) { n++; const k = it.prompt.replace(/\s+/g, " ").trim().toLowerCase(); if (k.length > 20 && seen.has(k)) out.push(`Question ${n} repeats question ${seen.get(k)}. Write a different one.`); else seen.set(k, n); }
+  return out.slice(0, 20);
+}
+
+// ── Answers that can be worked out ────────────────────────────────────────────
+
+const plainNum = (t: string) => {
+  const m = String(t).replace(/\$|\\,|,/g, "").match(/-?\d+(?:\.\d+)?/g);
+  return m ? Number(m[m.length - 1]) : NaN;
+};
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.011, Math.abs(b) * 0.002);
+const nice = (x: number) => (Number.isInteger(x) ? String(x) : String(Math.round(x * 100) / 100));
+
+/** The one number a percent question's answer must be, when the question is one of the plain kinds. */
+export function percentAnswer(prompt: string): number | null {
+  const p = prompt.replace(/\$/g, "").replace(/,/g, "");
+  let m = /what\s+is\s+(\d+(?:\.\d+)?)\s*(?:%|\\%|percent)\s+of\s+(\d+(?:\.\d+)?)/i.exec(p);
+  if (m) return (Number(m[1]) / 100) * Number(m[2]);
+  m = /(\d+(?:\.\d+)?)\s+is\s+(\d+(?:\.\d+)?)\s*(?:%|\\%|percent)\s+of\s+what(?:\s+number)?/i.exec(p);
+  if (m && Number(m[2]) > 0) return Number(m[1]) / (Number(m[2]) / 100);
+  m = /(\d+(?:\.\d+)?)\s+is\s+what\s+(?:percent|percentage)\s+of\s+(\d+(?:\.\d+)?)/i.exec(p);
+  if (m && Number(m[2]) > 0) return (Number(m[1]) / Number(m[2])) * 100;
+  return null;
+}
+
+/** Percent questions with a wrong number on the key get the right one (the steps the AI wrote stay, the result is fixed). */
+export function checkPercentAnswers(ws: GenWorksheet): { ws: GenWorksheet; fixed: number } {
+  let fixed = 0;
+  const sections = ws.sections.map((s) => ({ ...s, items: s.items.map((it) => {
+    if (it.kind === "choice") return it;
+    const want = percentAnswer(it.prompt);
+    if (want === null || !Number.isFinite(want)) return it;
+    const got = plainNum(it.answer);
+    if (Number.isFinite(got) && near(got, want)) return it;
+    fixed++;
+    const isPct = /what\s+(?:percent|percentage)/i.test(it.prompt);
+    return { ...it, answer: `${nice(want)}${isPct ? "%" : ""}` };
+  }) }));
+  return { ws: fixed ? { ...ws, sections } : ws, fixed };
+}

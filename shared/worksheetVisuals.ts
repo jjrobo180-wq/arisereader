@@ -11,6 +11,8 @@ export type WsPoint = { x: number; y: number; label?: string };
 export type WsVisual =
   | { type: "coordinate-plane"; xMin: number; xMax: number; yMin: number; yMax: number; points?: WsPoint[]; lines?: string[]; segments?: { x1: number; y1: number; x2: number; y2: number }[]; grid?: boolean }
   | { type: "number-line"; min: number; max: number; step: number; denominator?: number; labelEvery?: number; points?: { x: number; label?: string }[]; blankLabels?: boolean }
+  /** Two number lines with their tick marks lined up (percent above, amount below). "" is a blank to fill in. */
+  | { type: "double-number-line"; topLabel?: string; bottomLabel?: string; top: string[]; bottom: string[] }
   | { type: "bar-graph" | "line-graph"; title?: string; labels: string[]; values: number[]; yLabel?: string; xLabel?: string; blank?: boolean; yMax?: number; yStep?: number }
   | { type: "pie-chart"; title?: string; labels: string[]; values: number[] }
   | { type: "picture-graph"; title?: string; labels: string[]; values: number[]; key: number; symbol?: string }
@@ -58,6 +60,14 @@ export function cleanVisual(raw: any): WsVisual | null {
       if (t === "tally") return { type: t, labels, values: values.map((v) => Math.min(60, Math.round(v))) };
       if (t === "picture-graph") return { type: t, title: s(raw.title), labels, values, key: n(raw.key, 1, 100, 1), symbol: s(raw.symbol, 2) || "★" };
       return { type: t, title: s(raw.title), labels, values, yLabel: s(raw.yLabel, 30), xLabel: s(raw.xLabel, 30), blank: !!raw.blank, ...(raw.yMax ? { yMax: n(raw.yMax, 1, 1e6, 10) } : {}), ...(raw.yStep ? { yStep: n(raw.yStep, 0.1, 1e5, 1) } : {}) };
+    }
+    case "double-number-line": {
+      const top = strs(raw.top, 13, 10), bottom = strs(raw.bottom, 13, 10);
+      const ticks = Math.max(top.length, bottom.length);
+      if (ticks < 2) return null;
+      while (top.length < ticks) top.push("");
+      while (bottom.length < ticks) bottom.push("");
+      return { type: t, top, bottom, ...(s(raw.topLabel, 16) ? { topLabel: s(raw.topLabel, 16) } : {}), ...(s(raw.bottomLabel, 16) ? { bottomLabel: s(raw.bottomLabel, 16) } : {}) };
     }
     case "fraction-bar": case "fraction-circle": { const parts = Math.round(n(raw.parts, 1, 24, 4)); return { type: t, parts, shaded: Math.round(n(raw.shaded, 0, parts * 4, 1)), count: Math.round(n(raw.count, 1, 4, 1)) }; }
     case "array": return { type: t, rows: Math.round(n(raw.rows, 1, 12, 3)), cols: Math.round(n(raw.cols, 1, 12, 4)) };
@@ -164,6 +174,21 @@ export function renderVisual(v: WsVisual, opts: { answers?: boolean } = {}): str
       }
       for (const p of v.points || []) b += `<circle cx="${sx(p.x)}" cy="${y}" r="5" fill="${ACCENT}"/>${p.label ? txt(sx(p.x), y - 12, p.label, 11, "middle", 'font-weight="bold"') : ""}`;
       return svg(W, H + (v.denominator ? 12 : 0), `<defs><marker id="nl" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker></defs>${b}`, "Number line");
+    }
+    case "double-number-line": {
+      // Blanks are boxes to write in; on the answer key the keyVisual fills them.
+      const W = 540, L = v.topLabel || v.bottomLabel ? 92 : 24, R = 24, y1 = 40, y2 = 98, H = 132;
+      const n = v.top.length, sx = (i: number) => L + (i / (n - 1)) * (W - L - R);
+      let b = `<line x1="${L - 10}" y1="${y1}" x2="${W - R + 12}" y2="${y1}" stroke="${INK}" stroke-width="1.5" marker-end="url(#dnl)"/><line x1="${L - 10}" y1="${y2}" x2="${W - R + 12}" y2="${y2}" stroke="${INK}" stroke-width="1.5" marker-end="url(#dnl)"/>`;
+      if (v.topLabel) b += txt(8, y1 + 4, v.topLabel, 11, "start", 'font-weight="bold"');
+      if (v.bottomLabel) b += txt(8, y2 + 4, v.bottomLabel, 11, "start", 'font-weight="bold"');
+      const cell = (x: number, y: number, val: string) => (val ? txt(x, y, val, 12, "middle") : `<rect x="${x - 17}" y="${y - 14}" width="34" height="19" rx="3" fill="none" stroke="${SOFT}" stroke-width="1.2"/>`);
+      for (let i = 0; i < n; i++) {
+        const x = sx(i);
+        b += `<line x1="${x}" y1="${y1 - 7}" x2="${x}" y2="${y1 + 7}" stroke="${INK}" stroke-width="1.4"/><line x1="${x}" y1="${y2 - 7}" x2="${x}" y2="${y2 + 7}" stroke="${INK}" stroke-width="1.4"/>`;
+        b += cell(x, y1 - 14, v.top[i]) + cell(x, y2 + 26, v.bottom[i]);
+      }
+      return svg(W, H, `<defs><marker id="dnl" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker></defs>${b}`, "Double number line");
     }
     case "bar-graph": case "line-graph": {
       const W = 420, H = 260, L = 46, B = 40, T = v.title ? 26 : 10;

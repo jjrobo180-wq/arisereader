@@ -11,10 +11,11 @@
 //
 // Student names are never sent: the page sends only how many students and the teacher's notes.
 // Nothing is stored here; the page saves what the teacher keeps into their Hub.
+import { polishWorksheet, worksheetProblems, type PolishKind } from "../shared/worksheetQuality";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  AI_MODES, PLAN_FIELDS, US_STATES, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode,
+  AI_MODES, PLAN_FIELDS, US_STATES, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode, type GenWorksheet,
 } from "@shared/lessonPlanner";
 import { supportWords } from "@shared/pushIn";
 import { cleanStyles, type ModStyle } from "@shared/modTests";
@@ -31,6 +32,8 @@ export type LessonPlannerDeps = {
   /** Arise WorkHub's plan check (server/teacherHub.ts's createHubGate). */
   gate(req: any, res: any): Promise<unknown | null>;
   ask?: LessonAsk;
+  /** Worksheets, scaffolds and modified tests: OpenAI's most capable model (askBestOpenAI). Tests pass their own. */
+  askBest?: LessonAsk;
   aiConfigured?: () => boolean;
   /** Reads a photo of example problems into words. Default: Groq's vision model (the site's chat AI cannot see pictures). */
   seePhoto?: (dataUrl: string) => Promise<string>;
@@ -159,6 +162,49 @@ export const askOpenAI: LessonAsk = async (system, user, maxTokens, attachments 
   return String(payload?.choices?.[0]?.message?.content || "");
 };
 
+/**
+ * Worksheets, scaffolds and modified tests are written by OpenAI's most capable model (the owner, Dec 1, 2026: "use
+ * the best AI that OpenAI has"): GPT-6.2 Astra (gpt-6.2-astra, released Nov 17, 2026, on Chat Completions). If it
+ * can't be used (not on this account yet, or it's busy), the next one is tried, down to gpt-4.1. OPENAI_WORKSHEET_MODEL
+ * puts another first. The GPT-6 models think before answering, so they take max_completion_tokens and no temperature.
+ */
+export const BEST_WORKSHEET_MODELS = ["gpt-6.2-astra", "gpt-6-astra", "gpt-6.2-sol", "gpt-4.1"] as const;
+export const bestModels = (env: Record<string, string | undefined> = process.env) => [...new Set([env.OPENAI_WORKSHEET_MODEL?.trim(), ...BEST_WORKSHEET_MODELS].filter(Boolean) as string[])];
+const thinks = (model: string) => /^(gpt-[5-9]|o\d)/.test(model);
+export const askBestOpenAI: LessonAsk = async (system, user, maxTokens, attachments = []) => {
+  const content = attachments.length
+    ? [{ type: "text", text: user }, ...attachments.map((url, i) => url.startsWith("data:application/pdf") ? { type: "file", file: { filename: `example-${i + 1}.pdf`, file_data: url } } : { type: "image_url", image_url: { url, detail: "high" } })]
+    : user;
+  let last: unknown = null;
+  for (const model of bestModels()) {
+    let res: Response;
+    try {
+      res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          ...(thinks(model) ? { max_completion_tokens: maxTokens + 12_000, reasoning_effort: "medium" } : { temperature: 0.4, max_tokens: maxTokens }),
+          response_format: { type: "json_object" },
+          messages: [{ role: "system", content: system }, { role: "user", content }],
+        }),
+        signal: AbortSignal.timeout(thinks(model) ? 240_000 : 90_000),
+      });
+    } catch (error: any) { last = error; console.error("[lesson-planner] best model unreachable:", model, error?.name); continue; }
+    if (!res.ok) {
+      console.error("[lesson-planner] best model failed:", model, res.status, (await res.text().catch(() => "")).slice(0, 300));
+      last = new LessonAiError(res.status === 429 ? "The AI is busy right now. Try again in a minute." : `The AI could not help with that right now (it answered ${res.status}). Try again in a minute.`);
+      if (res.status === 401) break;
+      continue;
+    }
+    const payload: any = await res.json().catch(() => null);
+    const text = String(payload?.choices?.[0]?.message?.content || "");
+    if (payload?.choices?.[0]?.finish_reason === "length" || !text) { last = new LessonAiError("That was too much to make at once. Ask for fewer questions."); continue; }
+    return text;
+  }
+  throw last instanceof LessonAiError ? last : new LessonAiError("The AI could not be reached. Try again in a moment.");
+};
+
 const s = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\u0000/g, "").trim().slice(0, max) : "");
 const list = (v: unknown, max: number, each: number) => (Array.isArray(v) ? v.map((x) => s(x, each)).filter(Boolean).slice(0, max) : []);
 const num = (v: unknown, lo: number, hi: number, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
@@ -223,6 +269,7 @@ const WORKSHEET_RULES = `Worksheet rules:
 - Use "visual" whenever a picture helps. Types (all numbers are plain JSON numbers):
   {"type":"coordinate-plane","xMin":-10,"xMax":10,"yMin":-10,"yMax":10,"points":[{"x":2,"y":3,"label":"A"}],"lines":["2x+1"],"segments":[{"x1":0,"y1":0,"x2":3,"y2":4}]}
   {"type":"number-line","min":0,"max":2,"step":0.25,"denominator":4,"points":[{"x":0.75,"label":"P"}],"blankLabels":false}
+  {"type":"double-number-line","topLabel":"Percent","bottomLabel":"Amount","top":["0%","25%","","75%","100%"],"bottom":["0","20","","60",""]}  ("" = a blank the student fills in)
   {"type":"bar-graph" or "line-graph","title":"","labels":["Mon","Tue"],"values":[4,7],"yLabel":"","xLabel":"","blank":false}
   {"type":"pie-chart","labels":[],"values":[]}  {"type":"picture-graph","labels":[],"values":[],"key":2,"symbol":"★"}  {"type":"tally","labels":[],"values":[]}
   {"type":"fraction-bar" or "fraction-circle","parts":8,"shaded":3,"count":1}  {"type":"array","rows":3,"cols":5}  {"type":"ten-frame","filled":7}
@@ -232,6 +279,11 @@ const WORKSHEET_RULES = `Worksheet rules:
 - When students must draw or plot (plot points, draw the bars, shade the fraction, draw the hands), give the empty "visual" (no points, "blank": true, "shaded": 0, "hands": false) and put the finished picture in "keyVisual" for the answer key.
 - "kind" is one of: "choice" (give 4 "choices"), "short" (give "lines"), "work" (room to show work, give "space": "small|medium|large"), "blank" (fill in the blank: put ____ in the prompt), "truefalse", "graph" (a visual to complete), "match" (give "matches", the right-hand column).
 - Every question has a correct "answer" (with $maths$ when it is maths; for written answers a model answer).
+- Maths goes between $ signs in EVERY field: prompts, choices, answers, the section's "passage" and "directions", worked examples and the instructions. Never write \\frac, \\times or \\div without $ signs, and never 3/4 for a fraction.
+- Never number the questions yourself ("1.", "2a.", "Question 3:"): the page numbers them. Never put teacher labels on the page ("Practice A", "Example d", "Review 1", "fading help", "harder"); a hint is written "(Hint: …)".
+- Multiple choice: the choices go ONLY in "choices" (no letters, no "A."), never also in the prompt.
+- Every number a question needs is written in it. When a question says to use a number line, double number line, table or graph, it has that "visual".
+- Write for the student: short plain sentences, one task per question, (a)/(b) parts only when they belong together.
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
 const WORKSHEET_SHAPE = `{"title": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
@@ -273,7 +325,7 @@ const STYLE_RULES: Record<ModStyle, string> = {
   largePrint: "Large print: fewer questions on each part of the page and more room to work.",
   readAloud: "Read-aloud friendly: directions short and plain, one direction per sentence, nothing that depends on how the page looks to be understood.",
 };
-const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test (below), from a general-education class. You make what their students with IEPs need from it.
+const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test, practice test or study guide (below), from a general-education class. You make what their students with IEPs need from it.
 - Every question must be about what is on the original test: the same skills, the same content, the same vocabulary. Never add a new topic.
 - Keep it respectful and age-appropriate: a capable student who needs a way in. Never babyish.
 - NEVER write "modified", "IEP", "accommodation", "special education", a level or a student's name anywhere on the page. The title is the original's title.
@@ -308,7 +360,7 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
       const styles = a.styles.map((x) => `- ${STYLE_RULES[x]}`).join("\n");
       const acc = a.accommodations.length ? `\n\nThe students who get this have these accommodations (apply the ones that belong on paper):\n${a.accommodations.map((x) => `- ${x}`).join("\n")}` : "";
       const job = a.makeKind === "studyGuide"
-        ? `Make a STUDY GUIDE for this test. One section for each skill on the test, in the test's order: a short "What to know" (key terms and the method, in the section's "passage"), one worked example, then 2 to 3 practice questions like the test's (new numbers and wording, never the test's own questions). End with a short mixed review section.`
+        ? `Make a STUDY GUIDE for this test that a student can read on their own and understand. One section for each skill on the test, in the test's order. The section's "directions" is ONE plain sentence saying what the skill is. The section's "passage" has, on separate lines: "What to know:" with the method in 1 to 3 short steps, then "Example:" with ONE worked example solved one step per line, every number and fraction in $ signs (for example "$\\frac{3}{4} \\div \\frac{1}{2} = \\frac{3}{4} \\times 2 = \\frac{3}{2}$"). Then 2 to 3 practice questions like the test's (new numbers and wording, never the test's own questions), each with room to show work. End with a short mixed review section. No score line.`
         : a.makeKind === "worksheet"
         ? `Make a PRACTICE WORKSHEET for this test with about ${Math.min(a.count, 20)} questions: new questions that are exact models of the test's (same skills, same kinds of question, new numbers, names and wording), never the test's own questions.`
         : `Make the MODIFIED VERSION of this test: the same questions in the same order (same skills, same correct answers wherever the question allows), changed ONLY by the modifications below. Keep any reading passage the questions need.`;
@@ -340,8 +392,26 @@ export function readAnswer(mode: AiMode, rawText: string): any {
   throw new LessonAiError("The AI didn't send anything usable. Try again with a little more detail.");
 }
 
+/**
+ * A worksheet checked before it's sent back (shared/worksheetQuality.ts): what the code can fix, it fixes; what it
+ * can't (a number line question with no number line, a choice question with no choices), the AI is asked to fix once,
+ * with the list. Then it's cleaned again. If the fix doesn't come back usable, the cleaned first one is kept.
+ */
+export async function checkedWorksheet(ws: GenWorksheet, prompt: { system: string; user: string; maxTokens: number }, a: Pick<CleanAsk, "makeKind" | "mode">, askAi: LessonAsk): Promise<GenWorksheet> {
+  const kind: PolishKind = a.mode === "modtest" ? a.makeKind : "worksheet";
+  let best = polishWorksheet(ws, kind);
+  const problems = worksheetProblems(best);
+  if (!problems.length) return best;
+  try {
+    const fixed = cleanWorksheet(JSON.parse(await askAi(prompt.system, `${prompt.user}\n\nYou already wrote this worksheet:\n${JSON.stringify(best)}\n\nFix ONLY these problems and send the whole worksheet back in the same shape:\n${problems.map((p) => `- ${p}`).join("\n")}`, prompt.maxTokens, [])));
+    if (fixed) { const again = polishWorksheet(fixed, kind); if (worksheetProblems(again).length < problems.length) best = again; }
+  } catch (e: any) { console.error("[lesson-planner] worksheet fix:", e?.message || e); }
+  return best;
+}
+
 export function registerLessonPlannerRoutes(app: Express, authMiddleware: RequestHandler, deps: LessonPlannerDeps) {
   const ask = deps.ask ?? askOpenAI;
+  const askBest = deps.askBest ?? deps.ask ?? askBestOpenAI;
   const configured = deps.aiConfigured ?? (() => !!process.env.OPENAI_API_KEY);
 
   app.post("/api/teacher-hub/lessons/ai", authMiddleware, async (req: any, res) => {
@@ -389,9 +459,22 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
           const docRead: string[] = [];
           for (const u of docPhotos) docRead.push(await see(u));
           const docText = [docs.text, ...docPdfs, ...docRead].filter(Boolean).join("\n\n").slice(0, 10_000);
+          // The original practice test and study guide (Dec 1, 2026): either one is enough to start from.
+          const extra = async (filesKey: string, imagesKey: string, max: number) => {
+            const up2 = readUploads(req.body?.[filesKey], max);
+            const pdfs = up2.attachments.filter((x) => x.startsWith("data:application/pdf")).map((u) => pdfToText(Buffer.from(u.slice(u.indexOf(",") + 1), "base64"), max)).filter((t) => t.replace(/\s+/g, "").length >= 40);
+            const pics: string[] = (Array.isArray(req.body?.[imagesKey]) ? req.body[imagesKey] : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, 3);
+            const seen: string[] = [];
+            for (const u of pics) seen.push(await see(u));
+            return [up2.text, ...pdfs, ...seen].filter(Boolean).join("\n\n").slice(0, max);
+          };
+          const practiceText = await extra("practiceFiles", "practiceImages", 10_000);
+          const guideText = await extra("guideFiles", "guideImages", 10_000);
           example = example.replace(/^EXAMPLE problems the teacher typed or pasted:/, "The ORIGINAL TEST, typed or pasted:").replace(/EXAMPLE from the teacher's (files|PDFs?):/g, "The ORIGINAL TEST:").replace(/EXAMPLE problems read from (\d+) photo\(s\) the teacher uploaded:/, "The ORIGINAL TEST, read from $1 photo(s):").replace(/EXAMPLE from a web page:/, "The ORIGINAL TEST, from a link:")
-            + (docText ? `\n\nThe class teacher's own documents (study guide, notes, answer key), to match what was taught:\n${docText}` : "");
-          example = example.slice(0, 24_000);
+            + (practiceText ? `\n\nThe ORIGINAL PRACTICE TEST the class got:\n${practiceText}` : "")
+            + (guideText ? `\n\nThe ORIGINAL STUDY GUIDE the class got:\n${guideText}` : "")
+            + (docText ? `\n\nThe class teacher's own documents (notes, answer key), to match what was taught:\n${docText}` : "");
+          example = example.trim().slice(0, 30_000);
         }
       } catch (e: any) {
         if (e instanceof UploadError || e instanceof PageError) return res.status(400).json({ message: e.message });
@@ -400,7 +483,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       }
     }
     if (a.mode === "modify" && !example) return res.status(400).json({ message: "Add the assignment first: upload it, paste it, or link it." });
-    if (a.mode === "modtest" && !example.trim() && !a.notes) return res.status(400).json({ message: "Add the original test first: upload it, paste it, or link it." });
+    if (a.mode === "modtest" && !example.trim() && !a.notes) return res.status(400).json({ message: "Add the original test, practice test or study guide first: upload it, paste it, or link it." });
     if (!a.topic && !example && !Object.keys(a.lesson).length && !a.standards.length) return res.status(400).json({ message: "Type a topic or skill first, or add an example, so the AI knows what the worksheet is about." });
     const who = `u${req.user?.id}`;
     const wait = limits.retryAfter(who);
@@ -408,8 +491,11 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     limits.fail(who);
     try {
       const prompt = lessonPrompt(a, example);
-      const text = await ask(prompt.system, prompt.user, prompt.maxTokens, attachments);
-      res.json(readAnswer(a.mode, text));
+      const sheet = a.mode === "worksheet" || a.mode === "scaffold" || a.mode === "modtest";
+      const text = await (sheet ? askBest : ask)(prompt.system, prompt.user, prompt.maxTokens, attachments);
+      const out = readAnswer(a.mode, text);
+      if (sheet && out.worksheet) out.worksheet = await checkedWorksheet(out.worksheet, prompt, a, askBest);
+      res.json(out);
     } catch (error: any) {
       if (error instanceof LessonAiError) return res.status(502).json({ message: error.message });
       console.error("[lesson-planner] failed:", error?.message || error);

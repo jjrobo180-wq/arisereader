@@ -5,8 +5,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, CalendarDays, Check, ChevronRight, FileCheck2, FileText, Link2, Loader2, Paperclip, Plus, Printer, Sparkles, Trash2, Upload, Users, X } from "lucide-react";
 import {
-  DEFAULT_STYLES, MOD_KINDS, MOD_LIMITS, MOD_STYLES, accommodationsFor, cleanModTests, daysUntil, madeName, newModTest, readiness, sortTests, testsBytes,
-  type ModFile, type ModKind, type ModMade, type ModStyle, type ModTest,
+  DEFAULT_STYLES, FILE_ROLES, MOD_KINDS, MOD_LIMITS, MOD_STYLES, accommodationsFor, classFields, cleanModTests, daysUntil, isOriginal, madeName, newModTest, readiness, sortTests, testsBytes,
+  type ModClass, type ModFile, type ModKind, type ModMade, type ModStyle, type ModTest,
 } from "@shared/modTests";
 import { cleanDriveFiles, driveBytesUsed } from "@shared/driveApp";
 import { cleanWorksheet, type GenWorksheet } from "@shared/lessonPlanner";
@@ -141,12 +141,15 @@ export function AddTest({ groups, today, onSave, onCancel, makeId, fixedKey, sta
   groups: Group[]; today: string; onSave: (t: ModTest) => void; onCancel: () => void; makeId: () => string;
   /** From a class's page in Minutes: that class, no picking. */ fixedKey?: string; startDate?: string;
 }) {
-  const [key, setKey] = useState(fixedKey ?? groups[0]?.key ?? "");
+  // One class or more: when two classes take the same test, it's marked once for both (Dec 1, 2026).
+  const [keys, setKeys] = useState<string[]>(() => { const k = fixedKey ?? groups[0]?.key ?? ""; return k ? [k] : []; });
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(startDate && startDate >= today ? startDate : today);
-  const g = groups.find((x) => x.key === key);
+  const picks = keys.map((k) => groups.find((x) => x.key === k)).filter(Boolean) as Group[];
+  const g = picks[0];
+  const roster = [...new Set(picks.flatMap((x) => rosterOf(x)))];
   const ok = !!title.trim() && /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const make = () => newModTest({ id: makeId(), classKey: g?.key ?? "", classTitle: g ? groupName(g) : "", date, title, subject: g?.students[0]?.subject ?? "", teacher: g?.teacher ?? "", students: rosterOf(g), now: new Date().toISOString() });
+  const make = () => newModTest({ id: makeId(), classKey: g?.key ?? "", classTitle: g ? groupName(g) : "", classes: picks.map((x) => ({ key: x.key, title: groupName(x), ...(x.teacher ? { teacher: x.teacher } : {}) })), date, title, subject: g?.students[0]?.subject ?? "", teacher: g?.teacher ?? "", students: roster, now: new Date().toISOString() });
   return (
     <form className="rounded-3xl border border-indigo-200 bg-indigo-50/60 p-4" onSubmit={(e) => { e.preventDefault(); if (ok) onSave(make()); }} data-testid="modtest-new">
       <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-indigo-700" aria-hidden /><h4 className="flex-1 text-base font-extrabold text-slate-950">Mark a test</h4>
@@ -154,13 +157,13 @@ export function AddTest({ groups, today, onSave, onCancel, makeId, fixedKey, sta
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <label><span className={label}>Test</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MOD_LIMITS.title} placeholder="Unit 4 Test" className={field} autoFocus data-testid="modtest-new-title" /></label>
         <label><span className={label}>Day</span><input type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} className={field} data-testid="modtest-new-date" /></label>
-        {!fixedKey && <label className="sm:col-span-2"><span className={label}>Class</span>
-          <select value={key} onChange={(e) => setKey(e.target.value)} className={field} data-testid="modtest-new-class">
-            {!groups.length && <option value="">No classes in Minutes yet</option>}
-            {groups.map((x) => <option key={x.key} value={x.key}>{groupName(x)} ({x.students.length})</option>)}
-          </select></label>}
+        <div className="sm:col-span-2"><span className={label}>{fixedKey ? "Classes (add another that takes the same test)" : "Classes (pick every class taking this test)"}</span>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Classes" data-testid="modtest-new-class">
+            {!groups.length && <p className="text-sm text-slate-500">No classes in Minutes yet.</p>}
+            {groups.map((x) => { const on = keys.includes(x.key); return <button key={x.key} type="button" aria-pressed={on} onClick={() => setKeys(on ? keys.filter((k) => k !== x.key) : [...keys, x.key])} className={chip(on)} data-testid="modtest-new-class-pick">{on && <Check className="h-4 w-4" />}{groupName(x)} <span className={on ? "text-white/70" : "text-slate-400"}>{x.students.length}</span></button>; })}
+          </div></div>
       </div>
-      {g && <p className="mt-2 text-sm text-slate-600">{rosterOf(g).length} {rosterOf(g).length === 1 ? "student" : "students"}: {rosterOf(g).join(", ")}</p>}
+      {roster.length > 0 && <p className="mt-2 text-sm text-slate-600">{roster.length} {roster.length === 1 ? "student" : "students"}: {roster.join(", ")}</p>}
       <button type="submit" disabled={!ok} className={`${btn} mt-3 bg-slate-950 text-white`} data-testid="modtest-new-save"><Check className="h-4 w-4" /> Save the test</button>
     </form>
   );
@@ -174,7 +177,10 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
   useEffect(() => { const h = setTimeout(() => { if (t !== test) save(t); }, 350); return () => clearTimeout(h); }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
   const edit = (c: Partial<ModTest>) => setT((x) => ({ ...x, ...c }));
   const g = groups.find((x) => x.key === t.classKey);
-  const roster = [...new Set([...rosterOf(g), ...t.students])];
+  const myGroups = t.classes.map((c) => groups.find((x) => x.key === c.key)).filter(Boolean) as Group[];
+  const roster = [...new Set([...myGroups.flatMap((x) => rosterOf(x)), ...t.students])];
+  const setClasses = (classes: ModClass[], addStudents: string[] = []) => edit({ ...classFields(classes), students: [...new Set([...t.students, ...addStudents])] });
+  const [addingClass, setAddingClass] = useState("");
   const accommodations = accommodationsFor(workspace.students, t.students);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -189,7 +195,9 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
   const [confirmDelete, setConfirmDelete] = useState(false);
   const drive = useMemo(() => cleanDriveFiles((workspace as any).drive), [(workspace as any).drive]);
   const originals = t.files.filter((f) => f.role === "original"), docs = t.files.filter((f) => f.role === "doc");
-  const hasOriginal = originals.length > 0 || !!t.text.trim();
+  const practices = t.files.filter((f) => f.role === "practice"), guides = t.files.filter((f) => f.role === "guide");
+  // The original test, practice test or study guide: any of them is enough to start from.
+  const hasOriginal = t.files.some(isOriginal) || !!t.text.trim();
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
 
   async function upload(role: ModFile["role"], list: FileList | null) {
@@ -263,27 +271,31 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
     try {
       setBusy("Reading the test…");
       const orig = await forAi(originals.filter((f) => !f.url).concat(originals.filter((f) => f.url)), 6);
+      const prac = await forAi(practices.filter((f) => !f.url), 3);
+      const guide = await forAi(guides.filter((f) => !f.url), 3);
       const doc = await forAi(docs.filter((f) => !f.url), 3);
       setBusy(`Writing the ${what}… this takes about a minute.`);
       const data = await askLessonAi(token, {
         mode: "modtest", makeKind: kind, styles: kind === "test" ? styles : styles.filter((s) => s !== "fewerQuestions" && s !== "fewerChoices"),
         topic: t.title, subject: t.subject, notes: t.notes, count: 12, accommodations,
-        exampleText: t.text, links: [...orig.links, ...docs.filter((f) => f.url).map((f) => f.url!)].slice(0, 3).join(" "), files: orig.files, images: orig.images, docFiles: doc.files, docImages: doc.images.slice(0, 3),
+        exampleText: t.text, links: [...orig.links, ...[...practices, ...guides, ...docs].filter((f) => f.url).map((f) => f.url!)].slice(0, 3).join(" "), files: orig.files, images: orig.images, docFiles: doc.files, docImages: doc.images.slice(0, 3),
+        practiceFiles: prac.files, practiceImages: prac.images.slice(0, 3), guideFiles: guide.files, guideImages: guide.images.slice(0, 3),
       });
       const got = cleanWorksheet(data?.worksheet);
       if (!got || !got.sections.some((x) => x.items.length)) throw new Error("The AI's answer couldn't be read. Try again.");
-      const ws: GenWorksheet = { ...got, ...(styles.includes("largePrint") ? { large: true } : {}), ...(t.subject ? { subject: t.subject } : {}) };
+      const ws: GenWorksheet = { ...got, ...(styles.includes("largePrint") ? { large: true } : {}), ...(t.subject ? { subject: t.subject } : {}), ...(kind !== "test" ? { score: false } : {}) };
       if (kind === "test" && !ws.title) ws.title = t.title;
       const m: ModMade = { id: makeId(), kind, styles: kind === "test" ? styles : styles.filter((s) => s !== "fewerQuestions" && s !== "fewerChoices"), worksheet: ws, createdAt: new Date().toISOString() };
       const next = { ...t, made: [m, ...t.made] };
       if (othersBytes + testsBytes([next]) > MOD_LIMITS.bytes) throw new Error("Your saved tests are full. Delete copies you no longer need (past tests keep theirs), then try again.");
       setT(next); save(next);
       setViewing(m);
-      const left = [...orig.skipped, ...doc.skipped];
+      const left = [...orig.skipped, ...prac.skipped, ...guide.skipped, ...doc.skipped];
       setSaid(`Your ${what} is ready. Check it, change anything, then print.${left.length ? ` (Read the first photos only; left out: ${left.join(", ")}.)` : ""}`);
     } catch (e: any) { setError(e.message || "That didn't work. Try again."); } finally { setBusy(""); }
   }
-  const printMade = (m: ModMade, answers: boolean) => { if (!printHtml(worksheetHtml(m.worksheet, { answers, className: t.classTitle }))) setError("Allow pop-ups for this site to print."); };
+  // A study guide or practice has no score line (shared/worksheetQuality.ts cleans the rest as it prints).
+  const printMade = (m: ModMade, answers: boolean) => { if (!printHtml(worksheetHtml(m.kind === "test" ? m.worksheet : { ...m.worksheet, score: false }, { answers, className: t.classTitle }))) setError("Allow pop-ups for this site to print."); };
 
   const fileRow = (f: ModFile) => (
     <li key={f.id} className="flex items-center gap-2 rounded-2xl bg-slate-50 px-3 py-2">
@@ -346,25 +358,38 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
       {/* Students */}
       <section className={card} data-testid="modtest-students">
         <h4 className="flex items-center gap-2 text-base font-extrabold text-slate-950"><Users className="h-5 w-5 text-indigo-700" aria-hidden /> Who gets a modified copy <span className="font-semibold text-slate-400">{t.students.length}</span></h4>
-        <p className="mt-0.5 text-sm text-slate-600">{g ? `From ${groupName(g)} in Minutes. ` : ""}Tap to add or take out.</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="modtest-classes">
+          {t.classes.map((c) => <span key={`${c.key}|${c.title}`} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-indigo-50 pl-3 pr-1 text-sm font-semibold text-indigo-900 ring-1 ring-indigo-200">{c.title || "Class"}
+            {t.classes.length > 1 && <button type="button" onClick={() => setClasses(t.classes.filter((x) => x !== c))} aria-label={`Take ${c.title} off this test`} className="grid h-7 w-7 place-items-center rounded-full text-indigo-700 hover:bg-white"><X className="h-3.5 w-3.5" /></button>}</span>)}
+          {groups.some((x) => !t.classes.some((c) => c.key === x.key)) && <select value={addingClass} onChange={(e) => { const x = groups.find((gg) => gg.key === e.target.value); if (x) setClasses([...t.classes, { key: x.key, title: groupName(x), ...(x.teacher ? { teacher: x.teacher } : {}) }], rosterOf(x)); setAddingClass(""); }} aria-label="Add another class" className="min-h-9 rounded-full border border-dashed border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700" data-testid="modtest-add-class">
+            <option value="">+ Add another class</option>
+            {groups.filter((x) => !t.classes.some((c) => c.key === x.key)).map((x) => <option key={x.key} value={x.key}>{groupName(x)} ({x.students.length})</option>)}
+          </select>}
+        </div>
+        <p className="mt-2 text-sm text-slate-600">{myGroups.length ? `From ${myGroups.map(groupName).join(" and ")} in Minutes. ` : ""}Tap to add or take out.</p>
         <div className="mt-3 flex flex-wrap gap-2">{roster.map((n) => { const on = t.students.includes(n); return <button key={n} type="button" aria-pressed={on} onClick={() => edit({ students: on ? t.students.filter((x) => x !== n) : [...t.students, n] })} className={chip(on)}>{on && <Check className="h-4 w-4" />}{n}</button>; })}
           {!roster.length && <p className="text-sm text-slate-500">No students in this class in Minutes.</p>}</div>
         {accommodations.length > 0 && <details className="mt-3 rounded-2xl bg-slate-50 p-3 text-sm text-slate-700"><summary className="cursor-pointer font-semibold">Their accommodations ({accommodations.length}), used when the AI makes copies</summary><ul className="mt-2 list-disc space-y-0.5 pl-5">{accommodations.map((a) => <li key={a}>{a}</li>)}</ul></details>}
       </section>
 
-      {/* The original test */}
+      {/* The originals: the test, the practice test or the study guide (any of them to start from), then other documents */}
       <section className={card} data-testid="modtest-original">
-        <h4 className="flex items-center gap-2 text-base font-extrabold text-slate-950"><FileText className="h-5 w-5 text-indigo-700" aria-hidden /> The original test {hasOriginal && <Check className="h-4 w-4 text-emerald-600" aria-label="Added" />}</h4>
-        <p className="mt-0.5 mb-3 text-sm text-slate-600">The test as the class teacher gives it: a PDF, a Word file, photos of the pages or a Google Doc link.</p>
-        {originals.length > 0 && <ul className="mb-3 space-y-1.5">{originals.map(fileRow)}</ul>}
-        {fileTools("original")}
-        {pasting && <textarea value={t.text} onChange={(e) => edit({ text: e.target.value })} maxLength={MOD_LIMITS.text} rows={6} placeholder="Paste the test's questions here" className="mt-3 w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" data-testid="modtest-text" />}
+        <h4 className="flex items-center gap-2 text-base font-extrabold text-slate-950"><FileText className="h-5 w-5 text-indigo-700" aria-hidden /> The originals {hasOriginal && <Check className="h-4 w-4 text-emerald-600" aria-label="Added" />}</h4>
+        <p className="mt-0.5 text-sm text-slate-600">Add what the class got: the test, a practice test or the study guide. Any one is enough to start; more makes the copies match better. PDF, Word, photos of the pages or a Google Doc link.</p>
+        <div className="mt-3 divide-y divide-slate-100">
+          {FILE_ROLES.filter((r) => r.id !== "doc").map((r) => { const list = t.files.filter((f) => f.role === r.id); return <div key={r.id} className="py-3 first:pt-0" data-testid={`modtest-role-${r.id}`}>
+            <div className="mb-2 flex flex-wrap items-baseline gap-x-2"><span className="text-sm font-extrabold text-slate-900">{r.label}</span><span className="text-xs text-slate-500">{r.blurb}</span>{list.length > 0 && <Check className="h-4 w-4 text-emerald-600" aria-label="Added" />}</div>
+            {list.length > 0 && <ul className="mb-2 space-y-1.5">{list.map(fileRow)}</ul>}
+            {fileTools(r.id)}
+            {r.id === "original" && pasting && <textarea value={t.text} onChange={(e) => edit({ text: e.target.value })} maxLength={MOD_LIMITS.text} rows={6} placeholder="Paste the test's questions here" className="mt-3 w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100" data-testid="modtest-text" />}
+          </div>; })}
+        </div>
       </section>
 
-      {/* The teacher's documents */}
+      {/* The teacher's other documents */}
       <section className={card} data-testid="modtest-docs">
-        <h4 className="flex items-center gap-2 text-base font-extrabold text-slate-950"><Paperclip className="h-5 w-5 text-indigo-700" aria-hidden /> The teacher's documents</h4>
-        <p className="mt-0.5 mb-3 text-sm text-slate-600">Their study guide, notes or answer key, so the copies match what was taught.</p>
+        <h4 className="flex items-center gap-2 text-base font-extrabold text-slate-950"><Paperclip className="h-5 w-5 text-indigo-700" aria-hidden /> Other documents</h4>
+        <p className="mt-0.5 mb-3 text-sm text-slate-600">The class teacher's notes, slides or answer key, so the copies match what was taught.</p>
         {docs.length > 0 && <ul className="mb-3 space-y-1.5">{docs.map(fileRow)}</ul>}
         {fileTools("doc")}
       </section>
@@ -384,7 +409,7 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
         <button type="button" onClick={() => void make()} disabled={!!busy || (!hasOriginal && !t.notes.trim())} className={`${btn} mt-3 w-full bg-indigo-600 text-white hover:bg-indigo-700 sm:w-auto`} data-testid="modtest-make-go">
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Make the {MOD_KINDS.find((k) => k.id === kind)!.label.toLowerCase()}
         </button>
-        {!hasOriginal && <p className="mt-2 text-sm text-slate-600">Add the original test above first.</p>}
+        {!hasOriginal && <p className="mt-2 text-sm text-slate-600">Add the original test, practice test or study guide above first.</p>}
         <p className="mt-2 text-xs text-slate-500">Students' names are never sent to the AI. Check every copy before it goes to students.</p>
       </section>
 

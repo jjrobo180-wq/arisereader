@@ -96,7 +96,8 @@ test("Minutes → a class → Mark a test, and it opens in IEP → Modified test
   assert.match(iep, /tab === "tests" && <ModTestsPage/);
   assert.match(iep, /tests: testsBadge\(/);
   const page = read("client/src/components/teacher-hub/HubModTests.tsx");
-  assert.ok(page.includes("data-testid={`modtest-upload-${role}`}") && page.includes(`fileTools("original")`) && page.includes(`fileTools("doc")`));
+  // The original test, practice test and study guide each have their own upload (Dec 1, 2026), and other documents too.
+  assert.ok(page.includes("data-testid={`modtest-upload-${role}`}") && page.includes(`fileTools(r.id)`) && page.includes(`fileTools("doc")`));
   for (const id of ["modtest-make-go", "modtest-made-print", "modtest-given"]) assert.ok(page.includes(id), id);
   // Uploaded files live in Drive storage; names never go to the AI (only accommodations do).
   assert.match(page, /\/api\/lifehub\/drive\/upload/);

@@ -35,17 +35,34 @@ export const MOD_STYLES: { id: ModStyle; label: string; blurb: string }[] = [
 /** What's picked to start with: the usual set for a modified test. */
 export const DEFAULT_STYLES: ModStyle[] = ["scaffolded", "simplified", "fewerChoices", "wordBank"];
 
-/** A file kept with a test: the original test, or one of the class teacher's documents. */
-export type ModFile = { id: string; role: "original" | "doc"; name: string; path?: string; url?: string; size?: number; contentType?: string; addedAt: string };
+/**
+ * A file kept with a test: the original test, the original practice test, the original study guide (Dec 1, 2026: any
+ * of the three can be the starting point), or another of the class teacher's documents (notes, answer key).
+ */
+export type ModFileRole = "original" | "practice" | "guide" | "doc";
+export type ModFile = { id: string; role: ModFileRole; name: string; path?: string; url?: string; size?: number; contentType?: string; addedAt: string };
+export const FILE_ROLES: { id: ModFileRole; label: string; blurb: string }[] = [
+  { id: "original", label: "Original test", blurb: "The test as the class teacher gives it" },
+  { id: "practice", label: "Original practice test", blurb: "The class's practice test or review" },
+  { id: "guide", label: "Original study guide", blurb: "The study guide the class got" },
+  { id: "doc", label: "Other documents", blurb: "Notes, slides or the answer key" },
+];
+/** The originals the AI makes from: the test, the practice test, the study guide. */
+export const isOriginal = (f: Pick<ModFile, "role">) => f.role === "original" || f.role === "practice" || f.role === "guide";
+/** One class a test is for (Dec 1, 2026: two classes can take the same test). */
+export type ModClass = { key: string; title: string; teacher?: string };
 
 /** One thing made from the test. */
 export type ModMade = { id: string; kind: ModKind; styles: ModStyle[]; worksheet: GenWorksheet; createdAt: string };
 
 export type ModTest = {
   id: string;
-  /** The Minutes class it's for (shared/hubClassMinutes.ts's ClassGroup key), and how it was named when marked. */
+  /** The Minutes class it's for (shared/hubClassMinutes.ts's ClassGroup key), and how it was named when marked: the
+   *  first of `classes` ("Block 1 + Block 3" when there are more). */
   classKey: string;
   classTitle: string;
+  /** Every class taking this test (one, or more when classes share it). */
+  classes: ModClass[];
   /** The day of the test, "YYYY-MM-DD". */
   date: string;
   /** "Unit 4 Test". */
@@ -79,7 +96,8 @@ function cleanFile(raw: any): ModFile | null {
   const id = line(raw?.id, 60), name = line(raw?.name, 160);
   const path = line(raw?.path, 400), url = /^https?:\/\//i.test(String(raw?.url ?? "")) ? line(raw.url, 1000) : "";
   if (!id || !name || (!path && !url)) return null;
-  return { id, role: raw?.role === "doc" ? "doc" : "original", name, ...(path ? { path } : {}), ...(url ? { url } : {}),
+  const role: ModFileRole = raw?.role === "doc" || raw?.role === "practice" || raw?.role === "guide" ? raw.role : "original";
+  return { id, role, name, ...(path ? { path } : {}), ...(url ? { url } : {}),
     ...(Number(raw?.size) > 0 ? { size: Math.round(Number(raw.size)) } : {}), ...(line(raw?.contentType, 120) ? { contentType: line(raw.contentType, 120) } : {}), addedAt: line(raw?.addedAt, 40) };
 }
 function cleanMade(raw: any): ModMade | null {
@@ -98,8 +116,9 @@ export function cleanModTests(raw: unknown): ModTest[] {
     ids.add(id);
     const files = (Array.isArray(x.files) ? x.files : []).map(cleanFile).filter(Boolean).slice(0, MOD_LIMITS.files) as ModFile[];
     const made = (Array.isArray(x.made) ? x.made : []).map(cleanMade).filter(Boolean).slice(0, MOD_LIMITS.made) as ModMade[];
+    const classes = cleanClasses(x.classes, line(x.classKey, 200), line(x.classTitle, 160), line(x.teacher, 80));
     out.push({
-      id, classKey: line(x.classKey, 200), classTitle: line(x.classTitle, 160), date, title: line(x.title, MOD_LIMITS.title) || "Test",
+      id, ...classFields(classes), date, title: line(x.title, MOD_LIMITS.title) || "Test",
       subject: line(x.subject, 60), teacher: line(x.teacher, 80),
       students: [...new Set((Array.isArray(x.students) ? x.students : []).map((s: unknown) => line(s, 80)).filter(Boolean))].slice(0, MOD_LIMITS.students) as string[],
       notes: str(x.notes, MOD_LIMITS.notes).trim(), text: str(x.text, MOD_LIMITS.text).trim(), files, made,
@@ -109,9 +128,23 @@ export function cleanModTests(raw: unknown): ModTest[] {
   return out;
 }
 
-/** A new test for a class, with its students. */
-export function newModTest(o: { id: string; classKey: string; classTitle: string; date: string; title: string; subject?: string; teacher?: string; students: string[]; now: string }): ModTest {
-  return { id: o.id, classKey: o.classKey, classTitle: o.classTitle, date: o.date, title: line(o.title, MOD_LIMITS.title) || "Test", subject: line(o.subject, 60), teacher: line(o.teacher, 80),
+/** The classes, made safe: from `classes`, or the one class saved before there could be more. */
+export function cleanClasses(raw: unknown, key = "", title = "", teacher = ""): ModClass[] {
+  const out: ModClass[] = [];
+  for (const c of Array.isArray(raw) ? raw.slice(0, 8) : []) {
+    const k = line((c as any)?.key, 200), t = line((c as any)?.title, 160), te = line((c as any)?.teacher, 80);
+    if ((k || t) && !out.some((x) => x.key === k && x.title === t)) out.push({ key: k, title: t, ...(te ? { teacher: te } : {}) });
+  }
+  if (!out.length && (key || title)) out.push({ key, title, ...(teacher ? { teacher } : {}) });
+  return out;
+}
+/** classKey and classTitle follow the classes: the first one's key, and every name together. */
+export const classFields = (classes: ModClass[]) => ({ classes, classKey: classes[0]?.key ?? "", classTitle: classes.map((c) => c.title).filter(Boolean).join(" + ") });
+
+/** A new test for one class or more, with their students. */
+export function newModTest(o: { id: string; classKey: string; classTitle: string; classes?: ModClass[]; date: string; title: string; subject?: string; teacher?: string; students: string[]; now: string }): ModTest {
+  const classes = o.classes?.length ? cleanClasses(o.classes) : cleanClasses([], o.classKey, o.classTitle, o.teacher);
+  return { id: o.id, ...classFields(classes), date: o.date, title: line(o.title, MOD_LIMITS.title) || "Test", subject: line(o.subject, 60), teacher: line(o.teacher, 80),
     students: [...new Set(o.students.map((s) => line(s, 80)).filter(Boolean))].slice(0, MOD_LIMITS.students), notes: "", text: "", files: [], made: [], createdAt: o.now, updatedAt: o.now };
 }
 
@@ -122,8 +155,8 @@ export function sortTests(tests: ModTest[], today: string): { upcoming: ModTest[
   return { upcoming, past };
 }
 
-/** A class's tests coming up. */
-export const classTests = (tests: ModTest[], classKey: string, today: string) => sortTests(tests.filter((t) => t.classKey === classKey), today).upcoming;
+/** A class's tests coming up (a test shared by two classes shows in both). */
+export const classTests = (tests: ModTest[], classKey: string, today: string) => sortTests(tests.filter((t) => t.classKey === classKey || t.classes.some((c) => c.key === classKey)), today).upcoming;
 
 /** Days from today to the test (0 is today). */
 export const daysUntil = (date: string, today: string) => Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
@@ -131,7 +164,7 @@ export const daysUntil = (date: string, today: string) => Math.round((Date.parse
 /** How ready a test is: what's still to do before it's given. */
 export function readiness(t: ModTest): { word: string; ready: boolean } {
   if (t.given) return { word: "Given", ready: true };
-  const hasOriginal = t.files.some((f) => f.role === "original") || !!t.text.trim();
+  const hasOriginal = t.files.some(isOriginal) || !!t.text.trim();
   const hasTest = t.made.some((m) => m.kind === "test");
   if (hasTest) return { word: "Modified copy ready", ready: true };
   if (hasOriginal) return { word: "Original added, make the copy", ready: false };
