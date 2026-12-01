@@ -1,10 +1,9 @@
-A better start, and more for everyone:
+Fixes and improvements:
 
-• New setup: see a live preview of every theme, pick your goals, and get a daily routine of reminders.
-• One guide for the whole app: it shows you LifeHub, FamilyHub and WorkHub, then gives a quick tip the first time you open a hub or a plugin.
-• More starter plugins to choose from, including A.R.I.S.E. Docs, Arise Wiki, Food Diary, Workouts, Goals and Trips.
-• Try Arise Intelligence free: every account gets 5 free AI requests.
-• More storage: free accounts now get 1 GB, and Arise To Do Unlimited includes 50 GB.
-• Arise To Do Unlimited now shows everything it includes: all 500+ plugins, Arise Intelligence, 50 GB of storage and premium fitness and health plugins.
-• WorkHub is set up for any job: teacher-only cards are off unless you're a teacher.
-• Fixes: the AI asks permission before the chat opens, upgrade screens fit the screen, FamilyHub's header matches the other hubs, and split screen keeps you signed in.
+• Split screen keeps you signed in, and both sides now sit neatly below the clock.
+• Night mode is one setting: it stays on (or off) as you move between LifeHub, FamilyHub and WorkHub.
+• The hub switch is in the same spot in every hub.
+• Wartime: every day of the war now has "Life on this day", with the news, life at home and what people were watching and hearing.
+• Health & Fitness opens straight to your trackers (Food Diary, Workouts, Water and more).
+• Pages opened from LifeHub take you back to LifeHub.
+• Easier-to-read text in night mode.
