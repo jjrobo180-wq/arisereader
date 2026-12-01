@@ -160,6 +160,23 @@ export function mathHtml(text: string, mode: "katex" | "word" = "katex"): string
   }).join("");
 }
 
+/**
+ * A reading passage or worked example: ONE box, its paragraphs inside (Dec 1, 2026: only the first paragraph was
+ * boxed). A short first line with no full stop ("How the Westview School Garden Changed Town", "By Jordan Park") is
+ * the article's title and byline, shown as such.
+ */
+export function passageHtml(passage: string, mode: "katex" | "word" = "katex"): string {
+  const paras = String(passage || "").split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  if (!paras.length) return "";
+  const first = paras[0].split("\n");
+  let head = "";
+  if (paras.length > 1 && first.length <= 3 && first.every((l) => l.trim().length <= 90 && !/[.?!:]["”']?$/.test(l.trim()))) {
+    head = `<div class="ptitle">${first.map((l, i) => (i === 0 ? `<b>${mathHtml(l, mode)}</b>` : `<span>${mathHtml(l, mode)}</span>`)).join("<br>")}</div>`;
+    paras.shift();
+  }
+  return `<div class="passage">${head}${paras.map((p) => `<p>${mathHtml(p, mode)}</p>`).join("")}</div>`;
+}
+
 /** LaTeX as plain HTML Word understands: ³⁄₄-style fractions, superscripts, √, ×, ÷. */
 export function latexToSimpleHtml(tex: string): string {
   let s = tex;
@@ -207,7 +224,8 @@ const WS_CSS = `
   .ans { margin-top: 6px; color: #b91c1c; font-weight: 700; } .ans .katex { color: #b91c1c; }
   .blank-ans { color: #b91c1c; font-weight: 700; }
   .foot { margin-top: 14px; font-size: 8.5pt; color: #9ca3af; display: flex; justify-content: space-between; break-before: avoid; page-break-before: avoid; }
-  .passage { text-indent: 0; }
+  .passage { text-indent: 0; } .passage p { margin: 0 0 8px; } .passage p:last-child { margin-bottom: 0; }
+  .passage .ptitle { margin-bottom: 8px; line-height: 1.4; } .passage .ptitle b { font-size: 12.5pt; } .passage .ptitle span { color: #4b5563; font-style: italic; }
 `;
 
 function itemHtml(it: GenWorksheet["sections"][number]["items"][number], n: number, answers: boolean, word: boolean): string {
@@ -245,7 +263,7 @@ function worksheetPage(raw: GenWorksheet, answers: boolean, opts: PageOpts): str
     const sections = ws.sections.map((s) => {
       const items = s.items.map((it) => itemHtml(it, ++n, answers, !!opts.word)).join("");
       const cols = s.columns && s.columns > 1 ? ` cols-${Math.min(4, s.columns)}` : "";
-      return `<section><h2>${h(s.heading)}</h2>${s.directions ? `<p class="dir">${mathHtml(s.directions, opts.word ? "word" : "katex")}</p>` : ""}${s.passage ? `<div class="passage">${s.passage.split(/\n{2,}/).map((par) => mathHtml(par, opts.word ? "word" : "katex")).join("</div><div class=\"passage\" style=\"border:0;padding-top:0;margin-top:-8px\">")}</div>` : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items${cols}">${items}</ol></section>`;
+      return `<section><h2>${h(s.heading)}</h2>${s.directions ? `<p class="dir">${mathHtml(s.directions, opts.word ? "word" : "katex")}</p>` : ""}${s.passage ? passageHtml(s.passage, opts.word ? "word" : "katex") : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items${cols}">${items}</ol></section>`;
     }).join("");
     return `<div class="top"><b>Name</b><span class="who-name">${opts.student ? h(opts.student) : ""}</span><b>Date</b><span style="flex:.45"></span>${opts.className ? `<b>${h(opts.className)}</b>` : "<b>Class</b><span style=\"flex:.35\"></span>"}${ws.score !== false ? `<span class="score" style="border-bottom:2px solid #111827;flex:none">Score: ______ / ${n || ws.sections.reduce((a, s) => a + s.items.length, 0)}</span>` : ""}</div>
       ${ws.subject || ws.grade ? `<div class="tag" style="margin-top:10px">${h([ws.subject, ws.grade && `Grade ${ws.grade}`].filter(Boolean).join(" · "))}</div>` : ""}
@@ -291,7 +309,7 @@ export function cutSheetsHtml(packets: { ws: GenWorksheet; level: string; studen
     const tag = (what: string) => `<div class="strip-head"><span>&#9986; <b>${h(name)}</b></span><span>${what}</span></div>`;
     const parts = ws.sections.flatMap((sec) => {
       const lead = sec.passage || sec.wordBank?.length
-        ? [`<div class="cut strip">${tag(sec.passage ? "Read this first" : "Word bank")}${sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}${sec.passage ? `<div class="passage">${mathHtml(sec.passage, "katex")}</div>` : ""}${sec.wordBank?.length ? `<div class="bank">${sec.wordBank.map(h).join("<span>•</span>")}</div>` : ""}</div>`]
+        ? [`<div class="cut strip">${tag(sec.passage ? "Read this first" : "Word bank")}${sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}${sec.passage ? passageHtml(sec.passage, "katex") : ""}${sec.wordBank?.length ? `<div class="bank">${sec.wordBank.map(h).join("<span>•</span>")}</div>` : ""}</div>`]
         : [];
       return [...lead, ...sec.items.map((it) => { n++; return `<div class="cut strip">${tag(`Question ${n}`)}${!sec.passage && !sec.wordBank?.length && sec.directions ? `<p class="dir">${mathHtml(sec.directions, "katex")}</p>` : ""}<ol class="items">${itemHtml(it, n, false, false)}</ol></div>`; })];
     });

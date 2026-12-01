@@ -69,7 +69,7 @@ test("a double number line can be drawn, with boxes for the blanks", () => {
 
 test("printing renders maths in worked examples and cleans every worksheet", () => {
   const ex = readFileSync("client/src/lib/lessonExport.ts", "utf8");
-  assert.match(ex, /s\.passage\.split\(\/\\n\{2,\}\/\)\.map\(\(par\) => mathHtml\(par/);
+  assert.match(ex, /\$\{s\.passage \? passageHtml\(s\.passage/);
   assert.match(ex, /const ws = polishWorksheet\(raw\);/);
   assert.match(ex, /break-before: avoid/);
 });
@@ -87,8 +87,7 @@ test("worksheets are written by OpenAI's most capable model, checked, then fixed
   assert.ok(out.sections[0].items[5].visual, "the number line came back");
   assert.equal(out.score, false);
   const src = readFileSync("server/lessonPlanner.ts", "utf8");
-  assert.match(src, /const text = await \(sheet \? askBest : ask\)/);
-  assert.match(src, /max_completion_tokens: maxTokens \+ 12_000/);
+  assert.match(src, /sheet \|\| a\.mode === "modify" \? askBest : ask/, "Modify for students too");
 });
 
 test("a test can be for several classes, and the practice test or study guide is enough to start", () => {
@@ -105,4 +104,58 @@ test("a test can be for several classes, and the practice test or study guide is
   assert.match(page, /data-testid="modtest-add-class"/);
   assert.match(page, /practiceFiles: prac\.files/);
   assert.match(readFileSync("server/lessonPlanner.ts", "utf8"), /The ORIGINAL STUDY GUIDE the class got/);
+});
+
+test("a worksheet for paper: plain numbers, write and copy not type and paste, no teacher notes, lines for writing", async () => {
+  const { paperWords, unwrapPlainNumbers } = await import("../shared/worksheetQuality");
+  const ws = polishWorksheet({ title: "December $2$, $2026$ Classwork", subject: "ELA", instructions: "Respond in complete sentences. There are no right or wrong answers.", sections: [{ heading: "Article", passage: "How the Garden Changed Town\nBy Jordan Park\n\nIn $2018$, students asked.", items: [
+    { kind: "work", prompt: "Mina thinks it would be (type here) because (type here)", answer: "x", space: "medium" },
+    { kind: "choice", prompt: "Whose point of view is it? (Highlight one choice.)", choices: ["First", "Third", "Second", "None"], answer: "Third" },
+    { kind: "short", prompt: "The article is written by (paste the author's name here).", answer: "Jordan Park", lines: 1 },
+    { kind: "work", prompt: "Highlight task (teacher: students may use highlighters)\nPaste a sentence that shows it.", answer: "x", space: "large" },
+  ] }] } as any);
+  assert.equal(ws.title, "December 2, 2026 Classwork");
+  assert.equal(ws.instructions, "Respond in complete sentences.", "not true when some questions have an answer");
+  assert.match(ws.sections[0].passage!, /^How the Garden Changed Town\nBy Jordan Park\n\nIn 2018, students/);
+  const [a, b, c, d] = ws.sections[0].items;
+  assert.equal(a.prompt, "Mina thinks it would be __________ because __________");
+  assert.deepEqual([a.kind, a.lines, a.space], ["short", 5, undefined], "lines to write on, not a Show your work box");
+  assert.equal(b.prompt, "Whose point of view is it? (Circle one choice.)");
+  assert.deepEqual([c.kind, c.prompt], ["blank", "The article is written by __________."]);
+  assert.equal(d.prompt, "Highlight task\nCopy a sentence that shows it.");
+  assert.equal(unwrapPlainNumbers("costs $4 and $5"), "costs $4 and $5");
+  assert.equal(unwrapPlainNumbers("$\\frac{1}{2}$ and $25\\%$"), "$\\frac{1}{2}$ and 25%");
+  assert.equal(paperWords("Type your answer"), "Write your answer");
+});
+
+test("a passage is one box, with the article's title and byline", async () => {
+  const src = readFileSync("client/src/lib/lessonExport.ts", "utf8");
+  assert.match(src, /export function passageHtml/);
+  assert.match(src, /<div class="ptitle">/);
+});
+
+test("every worksheet maker uses the best model", () => {
+  const best = readFileSync("server/bestModel.ts", "utf8");
+  assert.match(best, /BEST_WORKSHEET_MODELS = \["gpt-6\.2-astra", "gpt-6-astra", "gpt-6\.2-sol", "gpt-4\.1"\]/);
+  assert.match(best, /max_completion_tokens: maxTokens \+ 12_000/);
+  assert.match(readFileSync("server/spedExemplar.ts", "utf8"), /bestModels\(process\.env, process\.env\.SPED_EXEMPLAR_MODEL\)/, "Exemplar Maker and ELA comic worksheets");
+  assert.match(readFileSync("server/ariseMathPrep.ts", "utf8"), /askBestJson\(\{ system: ask\.system/, "Math Prep");
+  assert.match(readFileSync("server/accountability.ts", "utf8"), /askBestJson\(\{ system, content: user/, "Accountability worksheets and quizzes");
+  const asks = readFileSync("server/todoAsks.ts", "utf8");
+  assert.match(asks, /\{ best: isWorksheetAsk\(started\.ask\) \}/, "@arise make a worksheet");
+});
+
+test("the best model is tried first, and one this account can't use is passed over", async () => {
+  const { askBestJson, bestModels } = await import("../server/bestModel");
+  const tried: string[] = [];
+  const fake: any = async (_u: string, init: any) => {
+    const body = JSON.parse(init.body);
+    tried.push(body.model);
+    if (body.model === "gpt-6.2-astra") return new Response("{}", { status: 404 });
+    assert.ok(body.max_completion_tokens && body.temperature === undefined, "a thinking model gets room to think and no temperature");
+    return new Response(JSON.stringify({ choices: [{ message: { content: "{\"ok\":true}" }, finish_reason: "stop" }] }), { status: 200 });
+  };
+  assert.equal(await askBestJson({ system: "s", content: "u", maxTokens: 100, label: "t", fetchImpl: fake }), "{\"ok\":true}");
+  assert.deepEqual(tried, ["gpt-6.2-astra", "gpt-6-astra"]);
+  assert.equal(bestModels({}, "gpt-9")[0], "gpt-9");
 });

@@ -16,6 +16,7 @@
 //  3. a second AI solves each problem cold, seeing only the problem, and its answer must match;
 //  4. whatever fails is rewritten once and checked again; if it still fails it is kept but marked
 //     "double-check this one", never presented as sure.
+import { bestModels, modelParams, modelTimeout, tryNext } from "./bestModel";
 import { OpenAIBusyError, OpenAIQuotaError, postChat, readOpenAIError } from "./openaiFetch";
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
@@ -45,20 +46,27 @@ export type SpedDeps = {
 
 export class SpedAiError extends Error {}
 const IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-const MODEL = () => process.env.SPED_EXEMPLAR_MODEL || process.env.MATH_PREP_MODEL || process.env.MATH_TUTOR_MODEL || "gpt-4.1";
 
 export async function askOpenAI(ask: SpedAsk): Promise<string> {
   const content: any[] = [{ type: "text", text: ask.text }];
   // A PDF goes to the AI as a file (it reads the text and the pages); a photo as an image.
   ask.images.forEach((url, i) => content.push(url.startsWith("data:application/pdf") ? { type: "file", file: { filename: `lesson-${i + 1}.pdf`, file_data: url } } : { type: "image_url", image_url: { url, detail: "high" } }));
-  let response: Response;
-  try {
-    // Rate limits are waited out and retried; an account out of credit says so (server/openaiFetch.ts).
-    response = await postChat({ model: MODEL(), temperature: 0, max_tokens: ask.maxTokens ?? 16000, response_format: { type: "json_object" }, messages: [{ role: "system", content: ask.system }, { role: "user", content: ask.images.length ? content : ask.text }] }, { label: "sped-exemplar", timeoutMs: 170_000, maxWaitMs: 120_000 });
-  } catch (error: any) {
-    if (error instanceof OpenAIQuotaError || error instanceof OpenAIBusyError) throw new SpedAiError(error.message);
-    throw new SpedAiError(error?.name === "TimeoutError" ? "That took too long. Try pasting fewer problems at a time." : "The AI can’t be reached right now. Try again in a moment.");
+  let response: Response | null = null;
+  // The best model first (server/bestModel.ts); one this account can't use yet is passed over for the next.
+  const models = bestModels(process.env, process.env.SPED_EXEMPLAR_MODEL);
+  for (const [i, model] of models.entries()) {
+    try {
+      // Rate limits are waited out and retried; an account out of credit says so (server/openaiFetch.ts).
+      response = await postChat({ ...modelParams(model, ask.maxTokens ?? 16000, 0), response_format: { type: "json_object" }, messages: [{ role: "system", content: ask.system }, { role: "user", content: ask.images.length ? content : ask.text }] }, { label: "sped-exemplar", timeoutMs: modelTimeout(model, 170_000), maxWaitMs: 120_000 });
+    } catch (error: any) {
+      if (error instanceof OpenAIQuotaError) throw new SpedAiError(error.message);
+      if (i < models.length - 1) continue;
+      if (error instanceof OpenAIBusyError) throw new SpedAiError(error.message);
+      throw new SpedAiError(error?.name === "TimeoutError" ? "That took too long. Try pasting fewer problems at a time." : "The AI can’t be reached right now. Try again in a moment.");
+    }
+    if (response.ok || !tryNext(response.status) || i === models.length - 1) break;
   }
+  if (!response) throw new SpedAiError("The AI can’t be reached right now. Try again in a moment.");
   if (!response.ok) {
     const why = await readOpenAIError(response);
     throw new SpedAiError(ask.images.length ? `The AI couldn’t read those photos or files (${why.code || why.type || response.status}). Paste the lesson text instead, or try clearer photos.` : `The AI couldn’t do that (${why.code || why.type || response.status}${why.msg ? `: ${why.msg.slice(0, 120)}` : ""}). Try again.`);

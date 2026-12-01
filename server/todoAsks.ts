@@ -10,12 +10,15 @@
 //   POST   /api/arise-todo/asks/:id/retry  makes it again
 //   DELETE /api/arise-todo/asks/:id
 // Making one is metered like every To Do AI use (plans.aiMeter), so it's part of Unlimited.
+import { askBestJson } from "./bestModel";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { ASK_LIMITS, TZ, askKind, askSystemPrompt, cleanAsks, isAskId, needsLookup, newAskId, type AriseAsk } from "../shared/ariseAsks";
 import type { Lookup } from "./askLookup";
 
-export type AskAi = (system: string, user: string) => Promise<string>;
+export type AskAi = (system: string, user: string, opts?: { best?: boolean }) => Promise<string>;
+/** An ask for a worksheet, quiz or test: made by the best model, like every worksheet maker (server/bestModel.ts). */
+export const isWorksheetAsk = (ask: string) => /\b(worksheets?|quiz(zes)?|practice (sheet|test|problems)|study guide|test)\b/i.test(ask);
 export type AsksDeps = {
   read: (key: string) => Promise<string>;
   write: (key: string, value: string) => Promise<void>;
@@ -34,7 +37,8 @@ const STALE_MS = 10 * 60_000;
 type DueRow = { u: number; id: string; at: number };
 
 /** The site's AI, asked for JSON. */
-export const askOpenAiJson: AskAi = async (system, user) => {
+export const askOpenAiJson: AskAi = async (system, user, opts) => {
+  if (opts?.best) return askBestJson({ system, content: user, maxTokens: 3000, temperature: 0.6, timeoutMs: 120_000, label: "todo-asks", own: process.env.TODO_ASK_MODEL });
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -102,7 +106,7 @@ export function createAsks(deps: AsksDeps) {
     if (deps.lookup && (started.kind === "answer" || needsLookup(started.ask))) live = await deps.lookup(started.ask, started.tz, today).catch(() => null);
     const asked = `Request: ${started.ask}\nKind: ${started.kind}${started.due ? `\nIt's needed by: ${started.due}` : ""}`
       + (live ? `\n\nLive information (use this for anything current):\n${live.facts}` : (started.kind === "answer" && needsLookup(started.ask) ? "\n\nNo live information could be fetched for this right now." : ""));
-    try { made = readMade(await deps.ai(askSystemPrompt(today, people), asked)); }
+    try { made = readMade(await deps.ai(askSystemPrompt(today, people), asked, { best: isWorksheetAsk(started.ask) })); }
     catch (e: any) { console.error("[todo-asks] AI:", e?.message || e); }
     const finished = await update(userId, id, (a) => made
       ? { ...a, status: "done", title: made.title, summary: made.summary, result: made.markdown, finishedAt: new Date(now()).toISOString(), error: undefined, seen: false, ...(live ? { source: live.source } : {}) }

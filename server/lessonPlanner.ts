@@ -11,6 +11,7 @@
 //
 // Student names are never sent: the page sends only how many students and the teacher's notes.
 // Nothing is stored here; the page saves what the teacher keeps into their Hub.
+import { BestAiError, askBestJson } from "./bestModel";
 import { polishWorksheet, worksheetProblems, type PolishKind } from "../shared/worksheetQuality";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -162,47 +163,14 @@ export const askOpenAI: LessonAsk = async (system, user, maxTokens, attachments 
   return String(payload?.choices?.[0]?.message?.content || "");
 };
 
-/**
- * Worksheets, scaffolds and modified tests are written by OpenAI's most capable model (the owner, Dec 1, 2026: "use
- * the best AI that OpenAI has"): GPT-6.2 Astra (gpt-6.2-astra, released Nov 17, 2026, on Chat Completions). If it
- * can't be used (not on this account yet, or it's busy), the next one is tried, down to gpt-4.1. OPENAI_WORKSHEET_MODEL
- * puts another first. The GPT-6 models think before answering, so they take max_completion_tokens and no temperature.
- */
-export const BEST_WORKSHEET_MODELS = ["gpt-6.2-astra", "gpt-6-astra", "gpt-6.2-sol", "gpt-4.1"] as const;
-export const bestModels = (env: Record<string, string | undefined> = process.env) => [...new Set([env.OPENAI_WORKSHEET_MODEL?.trim(), ...BEST_WORKSHEET_MODELS].filter(Boolean) as string[])];
-const thinks = (model: string) => /^(gpt-[5-9]|o\d)/.test(model);
+/** Worksheets, scaffolds, Modify for students and modified tests: OpenAI's most capable model (server/bestModel.ts). */
+export { BEST_WORKSHEET_MODELS, bestModels } from "./bestModel";
 export const askBestOpenAI: LessonAsk = async (system, user, maxTokens, attachments = []) => {
   const content = attachments.length
     ? [{ type: "text", text: user }, ...attachments.map((url, i) => url.startsWith("data:application/pdf") ? { type: "file", file: { filename: `example-${i + 1}.pdf`, file_data: url } } : { type: "image_url", image_url: { url, detail: "high" } })]
     : user;
-  let last: unknown = null;
-  for (const model of bestModels()) {
-    let res: Response;
-    try {
-      res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          ...(thinks(model) ? { max_completion_tokens: maxTokens + 12_000, reasoning_effort: "medium" } : { temperature: 0.4, max_tokens: maxTokens }),
-          response_format: { type: "json_object" },
-          messages: [{ role: "system", content: system }, { role: "user", content }],
-        }),
-        signal: AbortSignal.timeout(thinks(model) ? 240_000 : 90_000),
-      });
-    } catch (error: any) { last = error; console.error("[lesson-planner] best model unreachable:", model, error?.name); continue; }
-    if (!res.ok) {
-      console.error("[lesson-planner] best model failed:", model, res.status, (await res.text().catch(() => "")).slice(0, 300));
-      last = new LessonAiError(res.status === 429 ? "The AI is busy right now. Try again in a minute." : `The AI could not help with that right now (it answered ${res.status}). Try again in a minute.`);
-      if (res.status === 401) break;
-      continue;
-    }
-    const payload: any = await res.json().catch(() => null);
-    const text = String(payload?.choices?.[0]?.message?.content || "");
-    if (payload?.choices?.[0]?.finish_reason === "length" || !text) { last = new LessonAiError("That was too much to make at once. Ask for fewer questions."); continue; }
-    return text;
-  }
-  throw last instanceof LessonAiError ? last : new LessonAiError("The AI could not be reached. Try again in a moment.");
+  try { return await askBestJson({ system, content, maxTokens, temperature: 0.4, timeoutMs: 90_000, label: "lesson-planner" }); }
+  catch (e: any) { throw new LessonAiError(e instanceof BestAiError ? e.message : "The AI could not be reached. Try again in a moment."); }
 };
 
 const s = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).replace(/\u0000/g, "").trim().slice(0, max) : "");
@@ -284,6 +252,11 @@ const WORKSHEET_RULES = `Worksheet rules:
 - Multiple choice: the choices go ONLY in "choices" (no letters, no "A."), never also in the prompt.
 - Every number a question needs is written in it. When a question says to use a number line, double number line, table or graph, it has that "visual".
 - Write for the student: short plain sentences, one task per question, (a)/(b) parts only when they belong together.
+- Only maths goes in $ signs. Plain numbers, years, dates, times and page numbers never do ("December 2, 2026", "In 2018").
+- It is printed on paper: students write, copy, circle and underline. Never "type", "paste", "click", "select" or "(type here)"; a blank to fill is ________.
+- Nothing on the page is for the teacher: no "(teacher: …)", no notes about grading or materials.
+- A reading passage keeps its paragraphs apart with a blank line; an article starts with its title line, then "By …". Every sentence must make sense where it is: read it through once as a student would.
+- The instructions are true for the whole page (never "no right or wrong answers" when some questions have one).
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
 const WORKSHEET_SHAPE = `{"title": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
@@ -492,7 +465,8 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     try {
       const prompt = lessonPrompt(a, example);
       const sheet = a.mode === "worksheet" || a.mode === "scaffold" || a.mode === "modtest";
-      const text = await (sheet ? askBest : ask)(prompt.system, prompt.user, prompt.maxTokens, attachments);
+      // Every worksheet maker, Modify for students too, uses the best model.
+      const text = await (sheet || a.mode === "modify" ? askBest : ask)(prompt.system, prompt.user, prompt.maxTokens, attachments);
       const out = readAnswer(a.mode, text);
       if (sheet && out.worksheet) out.worksheet = await checkedWorksheet(out.worksheet, prompt, a, askBest);
       res.json(out);

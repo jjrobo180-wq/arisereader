@@ -3,6 +3,7 @@
 // a filled-in worksheet, a quiz a child took). Spaces, members, tasks and check-ins are rows in
 // Supabase (acct_* tables), so everyone in a space sees the same thing on every device. Proof files
 // sit in a private bucket and are only ever opened through short signed links, by members.
+import { askBestJson } from "./bestModel";
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -49,17 +50,10 @@ function ensureBucket(db: Db) {
   return bucketReady;
 }
 
-/** The site's AI (OpenAI), asked for a JSON object. */
+/** Worksheets and quizzes are made by OpenAI's best model (server/bestModel.ts), asked for a JSON object. */
 const openAiJson: Ask = async (system, user) => {
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: "gpt-4.1-mini", temperature: 0.7, max_tokens: 2500, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
-    signal: AbortSignal.timeout(45_000),
-  });
-  if (!res.ok) throw new Error(res.status === 429 ? "busy" : "failed");
-  const body: any = await res.json().catch(() => null);
-  return String(body?.choices?.[0]?.message?.content || "");
+  try { return await askBestJson({ system, content: user, maxTokens: 2500, temperature: 0.7, timeoutMs: 45_000, label: "accountability" }); }
+  catch (e: any) { throw new Error(e?.status === 429 ? "busy" : "failed"); }
 };
 
 export function registerAccountabilityRoutes(app: Express, authMiddleware: RequestHandler, deps: AccountabilityDeps) {

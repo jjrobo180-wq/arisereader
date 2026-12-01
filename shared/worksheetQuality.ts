@@ -31,6 +31,25 @@ export function fractionsToMath(text: string): string {
     .replace(/(^|[^\d/.:\w])(\d{1,3})\/(\d{1,3})(?![\d/])/g, (_m, pre, a, b) => `${pre}$\\frac{${a}}{${b}}$`));
 }
 
+/** A plain number, year or percent the AI put in maths ("December $2$, $2026$", "In $2018$") is just text again. */
+export const unwrapPlainNumbers = (text: string) => String(text || "").replace(/\$(\d[\d,]*(?:\.\d+)?\s*(?:\\?%)?)\$/g, (_m, n: string) => n.replace(/\\%/g, "%"));
+
+/**
+ * Words for a screen, on a paper worksheet (Dec 1, 2026: "(type here)", "Paste a sentence", "Highlight one choice"):
+ * a blank to write on, copy, circle. And a note meant for the teacher ("(teacher: students may use highlighters)")
+ * comes off the student's page.
+ */
+export function paperWords(text: string): string {
+  return String(text || "")
+    .replace(/\s*\((?:teacher|teachers|note to (?:the )?teacher|for (?:the )?teacher)\s*[:\-][^)]*\)/gi, "")
+    .replace(/\((?:type|paste|write|enter|insert)\b[^)]*\bhere\)/gi, "__________")
+    .replace(/\[(?:type|paste|write|enter|insert)\b[^\]]*\bhere\]/gi, "__________")
+    .replace(/\b(Highlight|Click|Select|Tap)\s+(one|the|your|an?)\s+(choice|answer|option)\b/gi, (_m, _v, a, b) => `Circle ${a} ${b}`)
+    .replace(/\bPaste\b/g, "Copy").replace(/\bpaste\b/g, "copy")
+    .replace(/\bType\s+your\b/g, "Write your").replace(/\btype\s+your\b/g, "write your")
+    .replace(/[ \t]{2,}/g, " ").trim();
+}
+
 /** "1. ", "2a. ", "(3) ", "Q4: " at the start of a question: the page numbers every question itself. */
 const LEADING_NUMBER = /^\s*(?:(?:Q(?:uestion)?\s*)?\(?\d{1,2}[a-z]?[.):]|\(?[a-h][.)](?=\s+[A-Z$]))\s+/;
 /** Labels meant for the teacher, not the student: "Practice A:", "Practice C (fading help):", "Review 2.", "Example d:". */
@@ -81,8 +100,8 @@ function stripChoices(prompt: string, at: number): string {
 const isMathy = (ws: GenWorksheet) => /math|algebra|geometry|calculus|statistics|arithmetic/i.test(`${ws.subject || ""} ${ws.title}`) || ws.sections.some((s) => s.items.some((it) => /\$[^$]+\$/.test(it.prompt)));
 
 function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
-  const fix = (t: string) => (mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t));
-  let prompt = fix(cleanPrompt(it.prompt));
+  const fix = (t: string) => unwrapPlainNumbers(mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t));
+  let prompt = fix(paperWords(cleanPrompt(it.prompt)));
   let choices = it.choices?.map((c) => fix(cleanChoice(c))).filter(Boolean);
   let kind = it.kind;
   const written = choicesInPrompt(prompt);
@@ -97,14 +116,22 @@ function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
   // Lines and a big work box on the same question was a page of empty space: work box plus a short answer line.
   if (out.space && out.lines && out.lines > 2 && (out.kind === "work" || out.kind === "short" || !out.kind)) out.lines = 2;
   if (out.kind === "choice" && out.lines) delete out.lines;
+  // A one-line answer with the blank already in the sentence: the blank is where it's written.
+  if (out.kind === "short" && (out.lines || 0) <= 1 && /_{5,}/.test(out.prompt) && !out.space) { out.kind = "blank"; delete out.lines; }
+  // Writing (not maths) gets lines to write on, not a box labeled "Show your work".
+  if (!mathy && (out.kind === "work" || out.space) && out.kind !== "choice" && !out.visual) {
+    const lines = Math.max(out.lines || 0, out.space === "large" ? 8 : out.space === "small" ? 3 : 5);
+    delete out.space;
+    out.kind = "short"; out.lines = lines;
+  }
   return out;
 }
 
 function polishSection(s: WorksheetSection, mathy: boolean): WorksheetSection {
-  const fix = (t: string) => (mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t));
+  const fix = (t: string) => unwrapPlainNumbers(paperWords(mathy ? fractionsToMath(wrapBareLatex(t)) : wrapBareLatex(t)));
   const out: WorksheetSection = { ...s, heading: s.heading.replace(TEACHER_WORDS, " ").replace(/\s{2,}/g, " ").trim(), items: s.items.map((it) => polishItem(it, mathy)) };
   if (s.directions) out.directions = fix(s.directions.replace(TEACHER_WORDS, " ").trim());
-  if (s.passage) out.passage = fix(s.passage);
+  if (s.passage) out.passage = unwrapPlainNumbers(mathy ? fractionsToMath(wrapBareLatex(s.passage)) : wrapBareLatex(s.passage));
   return out;
 }
 
@@ -114,8 +141,13 @@ function polishSection(s: WorksheetSection, mathy: boolean): WorksheetSection {
  */
 export function polishWorksheet(ws: GenWorksheet, kind?: PolishKind): GenWorksheet {
   const mathy = isMathy(ws);
-  const out: GenWorksheet = { ...ws, sections: ws.sections.map((s) => polishSection(s, mathy)) };
-  if (ws.instructions) out.instructions = mathy ? fractionsToMath(wrapBareLatex(ws.instructions)) : wrapBareLatex(ws.instructions);
+  const out: GenWorksheet = { ...ws, title: unwrapPlainNumbers(ws.title).replace(/\$/g, ""), sections: ws.sections.map((s) => polishSection(s, mathy)) };
+  if (ws.instructions) {
+    let inst = unwrapPlainNumbers(paperWords(mathy ? fractionsToMath(wrapBareLatex(ws.instructions)) : wrapBareLatex(ws.instructions)));
+    // "There are no right or wrong answers" on a page with questions that have one isn't true.
+    if (out.sections.some((x) => x.items.some((it) => it.kind === "choice" || it.kind === "truefalse"))) inst = inst.replace(/\s*There (?:are|is) no right or wrong answers?\.?/i, "").trim();
+    out.instructions = inst;
+  }
   if (kind === "studyGuide" || kind === "worksheet") out.score = false;
   return checkPercentAnswers(out).ws;
 }

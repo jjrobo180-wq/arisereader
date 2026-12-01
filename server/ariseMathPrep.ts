@@ -12,6 +12,7 @@
 // Behind the Arise Math add-on gate like the rest of /api/math. Photos go to the AI service to be read
 // and are not kept. Sets live in the key-value store (podcast_cache): "mathprep:set:<id>",
 // "mathprep:list:<userId>" (ids, newest first) and "mathprep:prog:<userId>:<setId>".
+import { askBestJson } from "./bestModel";
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -39,31 +40,15 @@ export type MathPrepDeps = {
 class PrepAiError extends Error {}
 const CHECK_FAILED = "I built your practice but couldn’t double-check the math just now. Tap Build again.";
 const IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
-const MODEL = () => process.env.MATH_PREP_MODEL || process.env.MATH_TUTOR_MODEL || "gpt-4.1";
 
 async function askOpenAI(ask: PrepAsk): Promise<string> {
   const content: any[] = [{ type: "text", text: ask.text }];
   for (const url of ask.images) content.push({ type: "image_url", image_url: { url, detail: "high" } });
-  let response: Response;
-  try {
-    response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: MODEL(), temperature: 0.2, max_tokens: 16000, response_format: { type: "json_object" },
-        messages: [{ role: "system", content: ask.system }, { role: "user", content }],
-      }),
-      signal: AbortSignal.timeout(150_000),
-    });
-  } catch (error: any) {
-    throw new PrepAiError(error?.name === "TimeoutError" ? "That took too long. Try fewer pages, or type the lesson name." : "The math helper can’t be reached right now. Try again in a moment.");
+  // The best model first (server/bestModel.ts), MATH_PREP_MODEL ahead of it when set.
+  try { return await askBestJson({ system: ask.system, content, maxTokens: 16000, temperature: 0.2, timeoutMs: 150_000, label: "arise-math-prep", own: process.env.MATH_PREP_MODEL }); }
+  catch (error: any) {
+    throw new PrepAiError(error?.status === 429 ? "The math helper is busy. Try again in a minute." : /too long/.test(error?.message || "") ? "That took too long. Try fewer pages, or type the lesson name." : "The math helper couldn’t read that. Try clearer photos, or type the lesson or standard.");
   }
-  if (!response.ok) {
-    console.error("[arise-math-prep] AI request failed:", response.status);
-    throw new PrepAiError(response.status === 429 ? "The math helper is busy. Try again in a minute." : "The math helper couldn’t read that. Try clearer photos, or type the lesson or standard.");
-  }
-  const payload: any = await response.json().catch(() => null);
-  return String(payload?.choices?.[0]?.message?.content || "");
 }
 
 const setKey = (id: string) => `mathprep:set:${id}`;
