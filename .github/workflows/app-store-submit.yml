@@ -12,7 +12,7 @@ on:
         required: true
         default: com.arisereader.reader
       mode:
-        description: check or submit
+        description: check, submit, or replace (take back the version waiting for review and send the newest build)
         required: true
         default: check
       version:

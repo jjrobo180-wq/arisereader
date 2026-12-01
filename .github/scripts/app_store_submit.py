@@ -103,6 +103,26 @@ editable = [v for v in versions if v["attributes"]["appStoreState"] in ("PREPARE
 live = [v for v in versions if v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE", "PROCESSING_FOR_APP_STORE")]
 for v in versions:
     print(f"Version {v['attributes']['versionString']}: {v['attributes']['appStoreState']}")
+# mode "replace": take back the version waiting for review and send it again with the newest build (a newer build
+# came after it was submitted). App Review starts over.
+REPLACE = MODE == "replace"
+if REPLACE:
+    import time
+    waiting = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS"})["data"]
+               if x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW")]
+    for x in waiting:
+        api(f"reviewSubmissions/{x['id']}", {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}}, method="PATCH")
+        print(f"Took back the submission waiting for review ({x['attributes'].get('state')}).")
+    for _ in range(30):
+        versions = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 5})["data"]
+        if not any(v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") for v in versions):
+            break
+        time.sleep(5)
+    editable = [v for v in versions if v["attributes"]["appStoreState"] in ("PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY")]
+    live = [v for v in versions if v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE", "READY_FOR_SALE", "PROCESSING_FOR_APP_STORE")]
+    for v in versions:
+        print(f"Now: version {v['attributes']['versionString']}: {v['attributes']['appStoreState']}")
+    MODE = "submit"
 version = editable[0] if editable else None
 if any(v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") for v in live):
     print("A version is already waiting for or in review. Nothing to do.")
@@ -162,6 +182,8 @@ else:
     except RuntimeError:
         problems.append("No App Review contact (name, phone, email), and no demo account for the reviewer.")
     cur = q(f"appStoreVersions/{vid}/build")["data"]
+    if cur and REPLACE and build and cur["id"] != build["id"]:
+        cur = None  # replacing: the newest build goes on instead
     if cur:
         build = cur  # keep the build App Review already has
     print(f"  build on the version: {cur['attributes']['version'] if cur else 'none'}")
