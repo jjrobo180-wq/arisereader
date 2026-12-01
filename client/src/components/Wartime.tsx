@@ -460,7 +460,7 @@ function Setup({ p, today, onDone }: { p: WarProfile; today: string; onDone: (pa
 
 function SettingsSheet({ p, today, onClose, onMode, onLevel, onTime, canRemind }: { p: WarProfile; today: string; onClose: () => void; onMode: (m: Mode, start?: string) => void; onLevel: (l: Level) => void; onTime: (t: string) => void; canRemind: boolean }) {
   const plain = "min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-[13.5px] font-semibold text-slate-700";
-  return <div className="fixed inset-0 z-[440] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+  return <div className="fixed inset-0 kb-sheet z-[440] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
     <div className="max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[26px] bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:rounded-[26px]" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Wartime settings">
       <div className="flex items-center justify-between"><h2 className="text-[22px] font-extrabold text-slate-900">Wartime settings</h2><button type="button" onClick={onClose} aria-label="Close" className="grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-700"><X className="h-5 w-5" /></button></div>
       <Label>How to follow it</Label><ModeCards mode={p.mode} onPick={(m) => onMode(m, m === "real" && !p.start ? today : undefined)} />

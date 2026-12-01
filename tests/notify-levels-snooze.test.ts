@@ -52,31 +52,19 @@ test("to-dos still to do: a long list sends the first few on their own and one f
   assert.match(list[list.length - 1].title, /^\+ 4 more to-dos still to do/);
 });
 
-test("food not tracked: nothing logged, a missing meal, and nothing once it's all logged", () => {
-  const none = dueTodoReminders(ws({}), at("19:31"), ZONE, {}).find((x) => x.key.startsWith("todo:nudge:food"));
-  assert.match(none!.title, /haven't tracked your food today/);
-  assert.match(none!.url, /go=health/);
-  const lunchOnly = ws({}, { food: [{ id: "f", memberId: "me", date: DAY, meal: "lunch", name: "Soup", calories: 200 }, { id: "g", memberId: "me", date: DAY, meal: "breakfast", name: "Eggs", calories: 200 }] });
-  const missing = dueTodoReminders(lunchOnly, at("19:31"), ZONE, {}).find((x) => x.key.startsWith("todo:nudge:food"));
-  assert.match(missing!.title, /Dinner isn't tracked yet/);
-  const all = ws({}, { food: ["breakfast", "lunch", "dinner"].map((meal, i) => ({ id: `x${i}`, memberId: "me", date: DAY, meal, name: "Food", calories: 100 })) });
-  assert.equal(dueTodoReminders(all, at("19:31"), ZONE, {}).find((x) => x.key.startsWith("todo:nudge:food")), undefined);
+test("the retired Food & fitness page sends none of its old food, meal or water reminders (the trackers' check-ins do)", () => {
+  // shared/familyHub.ts RETIRED_SECTIONS: food and water are logged in the Health & Fitness trackers now, which the
+  // server can't see, so these old reminders would nag about meals already logged. Meals come as daily check-ins.
+  const meals = { on: true, which: ["dinner"], times: { ...defaultNotify().meals.times, dinner: "18:00" }, skipIfLogged: true };
+  for (const t of ["18:01", "19:31"]) {
+    const due = dueTodoReminders(ws({ level: "persistent", meals, water: { ...defaultNotify().water, on: true } }), at(t), ZONE, {});
+    assert.ok(!keys(due).some((k) => /^todo:(nudge:food|meal|water):/.test(k)), `${t}: ${keys(due).join(",")}`);
+  }
 });
 
-test("only important leaves out the nudges; keep after me follows up until it's done", () => {
+test("only important leaves out the nudges", () => {
   const important = dueTodoReminders(ws({ level: "important" }, { tasks: [{ id: "a", title: "T", due: DAY }] }), at("12:31"), ZONE, {});
   assert.equal(important.filter((x) => x.key.includes("nudge")).length, 0);
-  const meals = { on: true, which: ["dinner"], times: { ...defaultNotify().meals.times, dinner: "18:00" }, skipIfLogged: true };
-  const first = dueTodoReminders(ws({ level: "persistent", meals }), at("18:01"), ZONE, {});
-  assert.ok(keys(first).includes(`todo:meal:dinner:${DAY}`));
-  const sent = { [`todo:meal:dinner:${DAY}`]: 1 };
-  const again = dueTodoReminders(ws({ level: "persistent", meals }), at("18:46"), ZONE, sent);
-  assert.ok(keys(again).includes(`todo:meal:dinner:${DAY}:f1`), "follows up 45 minutes later");
-  assert.match(again.find((x) => x.key.endsWith(":f1"))!.title, /Still need to log dinner/);
-  const logged = ws({ level: "persistent", meals }, { food: [{ id: "f", memberId: "me", date: DAY, meal: "dinner", name: "Pasta", calories: 500 }] });
-  assert.ok(!keys(dueTodoReminders(logged, at("18:46"), ZONE, sent)).some((k) => k.endsWith(":f1")), "no follow-up once it's logged");
-  const standard = dueTodoReminders(ws({ meals }), at("18:46"), ZONE, sent);
-  assert.ok(!keys(standard).some((k) => k.endsWith(":f1")), "standard sends it once");
 });
 
 test("snooze: signed per person and reminder; buttons on the notification; tap opens the app, not the welcome page", () => {

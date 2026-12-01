@@ -10,6 +10,7 @@ import {
   type HelpLog, type LessonPrep, type LiveCoach, type SituationId, type StrategyId,
 } from "@shared/hubCoach";
 import type { Workspace } from "@shared/teacherHub";
+import { sayAI, stopAiVoice } from "@/lib/aiVoice";
 
 type Props = { workspace: Workspace; setWorkspace: Dispatch<SetStateAction<Workspace>>; today: string; makeId: () => string; say: (text: string) => void; token: string | null; initialStudent?: string };
 type Part = "live" | "works" | "prep";
@@ -27,19 +28,9 @@ async function post<T>(token: string | null, path: string, body: unknown): Promi
 
 // ── Speaking (into AirPods when they're connected: the phone sends speech there by itself) ──
 const WHISPER_KEY = "workhub-coach-whisper";
-function speakOut(text: string) {
-  try {
-    const s = window.speechSynthesis;
-    if (!s || !text) return;
-    s.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 1.02; u.pitch = 1; u.volume = 1;
-    const voice = s.getVoices().find((v) => /en[-_]US/i.test(v.lang) && /Samantha|Ava|Allison|Google US English/i.test(v.name)) || s.getVoices().find((v) => /^en/i.test(v.lang));
-    if (voice) u.voice = voice;
-    s.speak(u);
-  } catch { /* no speech here */ }
-}
-const stopSpeaking = () => { try { window.speechSynthesis?.cancel(); } catch { /* none */ } };
+// The app's AI voice (lib/aiVoice.ts), never the phone's built-in robot voice.
+function speakOut(text: string) { if (text) void sayAI(text, { fastStart: true }); }
+const stopSpeaking = () => stopAiVoice();
 
 // ── Dictation (where the browser has it; otherwise the keyboard's own mic works in the box) ──
 type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; onresult: ((e: any) => void) | null; onend: (() => void) | null; onerror: ((e: any) => void) | null };

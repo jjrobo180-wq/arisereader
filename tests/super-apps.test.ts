@@ -55,7 +55,8 @@ test("Plugin Gallery: each app is a featured Super apps plugin for everyone, and
   assert.ok(PLUGIN_CATEGORIES.life.includes("Super apps"));
   for (const teacher of [false, true]) {
     const life = pluginsFor("life", { teacher });
-    for (const a of SUPER_APPS) {
+    // The all-in-one Health & Fitness app (cooked) left the gallery (Nov 29, 2026): each tracker is its own plugin.
+    for (const a of SUPER_APPS.filter((x) => x.id !== "cooked")) {
       const p = life.find((x) => x.target.kind === "section" && x.target.section === a.id);
       assert.ok(p, `${a.id} is in the gallery`);
       assert.equal(p!.category, "Super apps");
@@ -71,7 +72,7 @@ test("Plugin Gallery: each app is a featured Super apps plugin for everyone, and
   assert.equal(officeAppPlugin("life", "life-arise-notes"), undefined);
   assert.ok(officeAppPlugin("work", "work-arise-notes"), "WorkHub's Arise Notes is unchanged");
   const f = emptyFamily();
-  for (const a of SUPER_APPS) {
+  for (const a of SUPER_APPS.filter((x) => x.id !== "cooked")) {
     const p = PLUGINS.find((x) => x.target.kind === "section" && x.target.section === a.id)!;
     assert.equal(isOn(a.id, f), false, `${a.id} starts off`);
     const on = setLifePlugin(f, p, true);

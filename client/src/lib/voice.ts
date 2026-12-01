@@ -3,6 +3,7 @@
 //   - a browser: the Web Speech API where it has one (Chrome, Edge, Safari), and the browser's voices.
 // Everywhere else there's no mic button.
 import { hasNativePlugin } from "@/lib/nativeApp";
+import { sayAI, stopAiVoice } from "./aiVoice";
 
 const PLUGIN = /AriseLocalAI/;
 const plugin = (): any => { try { const cap = (window as any).Capacitor; return cap?.Plugins?.AriseLocalAI ?? cap?.registerPlugin?.("AriseLocalAI") ?? null; } catch { return null; } };
@@ -80,26 +81,16 @@ export async function listen(onText: (text: string, final: boolean) => void, onE
   return null;
 }
 
-let webVoiceDone: (() => void) | null = null;
-/** Reads text aloud; resolves when it's done (or stopped). */
+/** Reads text aloud; resolves when it's done (or stopped). On the website it's the app's AI voice (lib/aiVoice.ts),
+ *  never the browser's built-in robot voice. */
 export async function speak(text: string): Promise<void> {
   const words = speakable(text);
   if (!words) return;
   if (voiceSupport() === "iphone") { try { await plugin()?.speak?.({ text: words }); } catch { /* no voice */ } return; }
-  const synth = (window as any).speechSynthesis;
-  if (!synth) return;
-  synth.cancel();
-  await new Promise<void>((done) => {
-    const u = new SpeechSynthesisUtterance(words);
-    u.lang = navigator.language || "en-US";
-    webVoiceDone = done;
-    u.onend = u.onerror = () => { webVoiceDone = null; done(); };
-    synth.speak(u);
-  });
+  await sayAI(words, { fastStart: true });
 }
 
 export function stopSpeaking(): void {
   if (voiceSupport() === "iphone") { plugin()?.stopSpeaking?.().catch(() => {}); return; }
-  try { (window as any).speechSynthesis?.cancel(); } catch { /* none */ }
-  webVoiceDone?.(); webVoiceDone = null;
+  stopAiVoice();
 }

@@ -1705,7 +1705,7 @@ function TeacherHubPage() {
               // The phone's Edit sheet (and press-and-hold): move apps up and down and remove them, like the app drawer.
               const railLabel = (k: string) => extraByKey.get(k)?.label ?? (byId.get(k) ? groupLabel(k as any, visible) : k);
               const railRemove = (k: string): (() => void) | null => { const x = extraByKey.get(k); if (x) return x.remove ?? null; const g = byId.get(k); return g ? () => dropGroup(g, isStoreGroup(g)) : null; };
-              const railEditor = railEdit && createPortal(<div className="fixed inset-0 z-[490] flex items-end justify-center bg-slate-950/40 md:hidden" onClick={() => setRailEdit(false)}>
+              const railEditor = railEdit && createPortal(<div className="fixed inset-0 kb-sheet z-[490] flex items-end justify-center bg-slate-950/40 md:hidden" onClick={() => setRailEdit(false)}>
                 <div role="dialog" aria-modal="true" aria-label="Edit the menu" data-testid="hub-rail-editor" onClick={(e) => e.stopPropagation()}
                   className="flex max-h-[85dvh] w-full max-w-md flex-col rounded-t-3xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl">
                   <div className="flex items-center gap-2 px-5 pb-2 pt-4"><h2 className="flex-1 text-lg font-extrabold text-slate-900">Edit the menu</h2>

@@ -337,7 +337,7 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
     {dragging && <div className="pointer-events-none fixed inset-0 z-[70] grid place-items-center bg-slate-900/20 backdrop-blur-sm"><span className="rounded-2xl bg-white px-5 py-3 text-base font-semibold text-slate-800 shadow-xl">Drop to upload</span></div>}
 
     {/* Rename, move, new folder, delete: asked here */}
-    {ask && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" data-testid="drive-ask" onClick={() => setAsk(null)}>
+    {ask && <div className="fixed inset-0 kb-sheet z-[90] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" data-testid="drive-ask" onClick={() => setAsk(null)}>
       <form className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); answer(); }}>
         <h2 className="text-base font-bold text-slate-900">{ask.kind === "rename" ? "Rename" : ask.kind === "folder" ? "New folder" : ask.kind === "move" ? (ask.ids.length > 1 ? `Move ${ask.ids.length} files` : "Move to") : ask.ids.length > 1 ? `Delete ${ask.ids.length} files?` : `Delete "${files.find((f) => f.id === ask.ids[0])?.name ?? "this file"}"?`}</h2>
         {ask.kind === "delete" ? <p className="mt-1.5 text-sm text-slate-600">This can't be undone.</p>

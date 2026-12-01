@@ -38,27 +38,16 @@ test("reminders spread evenly and quiet hours can run past midnight", () => {
   assert.equal(dailyEstimate({ ...defaultNotify(), level: "important", water: { ...defaultNotify().water, on: true, perDay: 6 } }, 5), 1, "only important: just the morning summary");
 });
 
-test("water reminders: as many as chosen, each once, and they stop at the goal", () => {
-  const ws = space((f) => { f.notify.water = { ...f.notify.water, on: true, perDay: 4, from: "08:00", until: "20:00" }; f.notify.morning.on = false; });
-  const noon = dueTodoReminders(ws, at("12:05"), ZONE, {});
-  assert.deepEqual(noon.map((r) => r.key), ["todo:water:2026-10-09:1"]); // the 8:00 one is too old by now
-  assert.deepEqual(dueTodoReminders(ws, at("12:10"), ZONE, { "todo:water:2026-10-09:1": 1 }), []);
-  ws.family.health.days = [{ id: "me:2026-10-09", memberId: "me", date: TODAY, water: 8, steps: 0, fruitVeg: 0 }];
-  assert.deepEqual(dueTodoReminders(ws, at("16:00"), ZONE, {}), []);
-});
-
-test("meal, workout and weigh-in reminders skip what is already logged", () => {
+test("water, meal, workout and weigh-in reminders from the retired Food & fitness page are not sent", () => {
+  // They read the retired page's log; the Health & Fitness trackers' daily check-ins remind about meals and workouts now.
   const ws = space((f) => {
     f.notify.morning.on = false;
+    f.notify.water = { ...f.notify.water, on: true, perDay: 4, from: "08:00", until: "20:00" };
     f.notify.meals = { ...f.notify.meals, on: true };
     f.notify.workout = { ...f.notify.workout, on: true, time: "12:30", days: [5] };
     f.notify.weighIn = { ...f.notify.weighIn, on: true, time: "12:30", days: [5] };
   });
-  assert.deepEqual(dueTodoReminders(ws, at("12:31"), ZONE, {}).map((r) => r.key).sort(), ["todo:meal:lunch:2026-10-09", "todo:weigh:2026-10-09", "todo:workout:2026-10-09"]);
-  ws.family.health.food = [{ id: "f", memberId: "me", date: TODAY, meal: "lunch", name: "Salad", servings: 1, calories: 300, protein: 5, carbs: 10, fat: 5 }];
-  ws.family.health.exercise = [{ id: "x", memberId: "me", date: TODAY, name: "Walk", minutes: 30, calories: 120 }];
-  ws.family.health.weights = [{ id: "w", memberId: "me", date: TODAY, weight: 170 }];
-  assert.deepEqual(dueTodoReminders(ws, at("12:31"), ZONE, {}), []);
+  for (const t of ["12:05", "12:31"]) assert.deepEqual(dueTodoReminders(ws, at(t), ZONE, {}).map((r) => r.key), [], t);
 });
 
 test("news reminders are marked for the server to fill in; quiet hours hold everything back", () => {

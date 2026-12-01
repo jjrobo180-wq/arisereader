@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { liveProApps, AI_TOOL_TO_PRO } from "../shared/pro/apps";
-import { GALLERY_MERGES, pluginsFor, workInstalled, lifeInstalled, officeAppPlugin, setWorkSheetsApp, setLifeSheetsApp, isAddable } from "../shared/pluginStore";
+import { liveProApps, AI_TOOL_TO_PRO, PRO_GROUPS } from "../shared/pro/apps";
+import { GALLERY_MERGES, pluginsFor, workInstalled, lifeInstalled, officeAppPlugin, setWorkSheetsApp, setLifeSheetsApp, isAddable, isHealthPlugin } from "../shared/pluginStore";
 import { countsAsApp, workApps, lifeApps } from "../shared/todoPlan";
 import { emptyWorkspace } from "../shared/teacherHub";
 import { emptyFamily } from "../shared/familyHub";
@@ -15,9 +15,11 @@ for (const hub of ["work", "life"] as const) {
     const replaced = Object.values(AI_TOOL_TO_PRO).filter((id) => liveProApps().some((a) => a.id === id)).length;
     // Premium apps that do the same job as another app were combined into it (GALLERY_MERGES, Oct 2026).
     const merged = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
-    const kept = liveProApps().filter((a) => !merged.has(a.name));
+    // Health & fitness plugins aren't offered any more (shared/pluginStore.ts isHealthPlugin).
+    const kept = liveProApps().filter((a) => !merged.has(a.name) && !isHealthPlugin({ id: "", category: PRO_GROUPS[a.group].category }));
     assert.ok(office.length >= 20 && office.length <= 23 + liveProApps().length - replaced + 3, `${office.length} office apps`);
     for (const id of [`${hub}-atmosphere`, `${hub}-sleep-studio`]) {
+      if (hub === "life" && id.endsWith("sleep-studio")) continue; // a LifeHub health plugin, not offered
       const app = officeAppPlugin(hub, id);
       assert.ok(app, `${id} is discoverable and installable`);
       assert.ok(isAddable(app) && countsAsApp(hub, app));
@@ -26,7 +28,7 @@ for (const hub of ["work", "life"] as const) {
     assert.equal(new Set(office.map((p) => p.name)).size, office.length, "No two listings with the same name");
     for (const a of kept) assert.ok(office.some((p) => p.target.kind === "officeApp" && p.target.href === `#/pro?app=${a.id}&hub=${hub}`), a.id);
     assert.equal(new Set(office.map((p) => p.id)).size, office.length);
-    for (const slug of wanted) {
+    for (const slug of wanted.filter((x) => x !== "ai-meal-plan")) {
       const p = officeAppPlugin(hub, `${hub}-${slug}`);
       assert.ok(p, slug);
       assert.ok(isAddable(p));

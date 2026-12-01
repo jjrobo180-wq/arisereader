@@ -25,10 +25,10 @@ const family = (): Family => ({
 
 test("the Life side has every app that's on, and nothing that's off", () => {
   const p = lifeWatchPart(family(), [{ id: "t1", title: "Call mom", due: today, listId: "l", done: false }], [{ id: "l", name: "Home" }], today);
-  assert.deepEqual(p.features, ["calendar", "chores", "grocery", "habits", "pills", "money", "countdowns", "notes"]);
+  // Habits and Pills were retired with the Health & wellness pages (shared/familyHub.ts RETIRED_SECTIONS).
+  assert.deepEqual(p.features, ["calendar", "chores", "grocery", "money", "countdowns", "notes"]);
   assert.equal((p.tasks as any[])[0].list, "Home");
   assert.equal((p.groceries as any[])[0].name, "Milk");
-  assert.equal((p.habits as any[])[0].streak, 2);
   assert.equal((p.countdowns as any[])[0].days, 10);
   assert.equal((p.notes as any[]).length, 1, "locked notes stay off the watch");
   assert.equal((p.bills as any[])[0].left, 60);

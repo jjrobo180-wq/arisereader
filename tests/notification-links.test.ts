@@ -15,14 +15,11 @@ import fs from "node:fs";
 import { dueTodoReminders, goUrl } from "../shared/todoReminders";
 import { dosesOn } from "../shared/pills";
 
-test("a pill reminder opens Pills, and the link becomes the right hash", () => {
+test("the retired Pills page sends no reminders, even with pills saved (Medicine took over)", () => {
   const ws = { family: { sections: { pills: true }, pills: [{ id: "p1", name: "Vitamin D", dose: "1 tablet", memberId: "m1", times: ["09:00"], days: [0, 1, 2, 3, 4, 5, 6], active: true, start: "", end: "", supply: 30, perDose: 1, refillAt: 5, notes: "" }], pillDoses: [] }, tasks: [] };
   const now = Date.parse("2026-11-09T16:02:00Z"); // 9:02 AM in Denver
-  const due = dueTodoReminders(ws, now, "America/Denver", {});
-  const pill = due.find((r) => r.key.startsWith("todo:pill:"));
-  assert.ok(pill, `a pill reminder should be due, got: ${JSON.stringify(due.map((r) => r.key))}; doses: ${JSON.stringify(ws.family)}`);
-  assert.equal(pill!.url, goUrl("pills"));
-  assert.equal(notificationHash(pill!.url), "/lifehub?go=pills");
+  assert.ok(!dueTodoReminders(ws, now, "America/Denver", {}).some((r) => r.key.startsWith("todo:pill:")));
+  assert.equal(notificationHash(goUrl("pills")), "/lifehub?go=pills", "old pill links still open somewhere");
 });
 
 test("every LifeHub reminder link names a screen the hub can open", () => {

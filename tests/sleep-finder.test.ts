@@ -139,7 +139,8 @@ test("Sleep Finder is in the App Store and wired into LifeHub", () => {
   assert.ok(p && p.target.kind === "section" && p.target.section === "sleepfinder");
   const f = emptyFamily();
   assert.equal(isOn("sleepfinder", f), false, "off until added");
-  assert.equal(lifeInstalled(p, setLifePlugin(f, p, true)), true);
+  // Retired with the Health & wellness pages (shared/familyHub.ts RETIRED_SECTIONS): adding it no longer turns it on.
+  assert.equal(lifeInstalled(p, setLifePlugin(f, p, true)), false);
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   assert.match(read("client/src/components/family-hub/lifeApps.tsx"), /sleepfinder: \(p\) => <SleepFinder/);
   assert.match(read("client/src/components/family-hub/Members.tsx"), /sleepfinder: \{ label: "Sleep Finder"/);

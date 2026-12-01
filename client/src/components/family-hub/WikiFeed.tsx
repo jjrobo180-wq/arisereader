@@ -223,7 +223,7 @@ function Comments({ title, auth, onClose, onPosted }: { title: string; auth?: Re
     await fetch(`${API_BASE}/api/wiki/comments/${encodeURIComponent(c.id)}/report`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ title }) }).catch(() => null);
     setList((l) => (l ?? []).filter((x) => x.id !== c.id)); setNote("Reported. Thanks for keeping it kind.");
   };
-  return <div className="fixed inset-0 z-[530] flex items-end justify-center bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Comments on ${title}`}>
+  return <div className="fixed inset-0 kb-sheet z-[530] flex items-end justify-center bg-black/50" onClick={onClose} role="dialog" aria-modal="true" aria-label={`Comments on ${title}`}>
     <div onClick={(e) => e.stopPropagation()} className="flex max-h-[75dvh] w-full max-w-xl flex-col rounded-t-[28px] bg-[#16142a] text-white shadow-2xl">
       <div className="flex items-center justify-between px-5 pb-2 pt-4">
         <p className="text-[15px] font-extrabold">{list ? `${list.length} comment${list.length === 1 ? "" : "s"}` : "Comments"}</p>

@@ -279,13 +279,13 @@ test("an ask made from the Work Hub opens the Work Hub from its notification; on
 test("@arise works in the Work Hub: Tasks, Home's quick add and pop-up, the notification link and the finished toast", () => {
   const hub = read("client/src/pages/TeacherHub.tsx");
   assert.match(hub, /const ariseAsks = useAriseAsks\(user \? token : null\);/);
-  assert.match(hub, /<Tasks workspace=\{workspace\}[\s\S]{0,200}arise=\{\{ asks: ariseAsks\.asks, loaded: ariseAsks\.loaded, open: ariseAsks\.open, people: \[\], hub: "work" \}\} \/>/);
+  assert.match(hub, /<Tasks [^\n]{0,80}workspace=\{workspace\}[\s\S]{0,240}arise=\{\{ asks: ariseAsks\.asks, loaded: ariseAsks\.loaded, open: ariseAsks\.open, people: \[\], hub: "work" \}\}/);
   // Home: the quick add and the pop-up both try "@arise" first, before the to-do is added.
   assert.match(hub, /if \(sendHomeAsk\(title\)\) return; const found = smartDate\(title\);/);
   assert.match(hub, /const addHomeTask = \(fields: TaskFields\) => \{[\s\S]{0,400}if \(sendHomeAsk\(/);
   assert.match(hub, /startTaskAsk\(text, nid, \[\], "work"\)/);
   // The notification's link ("#/workhub?go=asks&ask=…") opens Tasks on the Arise tab; a finished ask says so.
-  assert.match(hub, /params\.get\("go"\) !== "asks"/);
+  assert.match(hub, /if \(go === "asks"\) \{\s*setTab\("tasks"\);[\s\S]{0,120}openAsk\(/);
   assert.match(hub, /onAskFinished\(/);
   // The Work Hub never sends student names to the AI.
   assert.doesNotMatch(hub, /startTaskAsk\([^)]*students/);

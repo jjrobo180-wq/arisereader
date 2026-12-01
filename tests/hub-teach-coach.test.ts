@@ -93,5 +93,5 @@ test("Coach is a WorkHub plugin, on the menu, with What works on each student's 
   const profile = readFileSync(new URL("../client/src/components/teacher-hub/HubStudentProfile.tsx", import.meta.url), "utf8");
   assert.ok(profile.includes('data-testid="profile-what-works"'));
   const page = readFileSync(new URL("../client/src/components/teacher-hub/HubCoach.tsx", import.meta.url), "utf8");
-  for (const t of ['data-testid="coach-whisper"', "speechSynthesis", 'data-testid="coach-tracker"', 'data-testid="coach-progress-note"', 'data-testid="coach-prep-result"']) assert.ok(page.includes(t), t);
+  for (const t of ['data-testid="coach-whisper"', "sayAI(text", 'data-testid="coach-tracker"', 'data-testid="coach-progress-note"', 'data-testid="coach-prep-result"']) assert.ok(page.includes(t), t);
 });

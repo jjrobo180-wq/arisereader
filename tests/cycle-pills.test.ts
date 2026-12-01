@@ -65,21 +65,16 @@ test("pills and cycle clean up and old workspaces get empty lists and default se
   assert.deepEqual(cleanNotify({ period: { on: true, daysBefore: 30 } }).period, { on: true, daysBefore: 7 });
 });
 
-test("reminders: pill doses at their time (even in quiet hours), refills in the morning, period heads-up", () => {
+test("Pills and Cycle are retired (Medicine and Period Tracker took over): their old data sends no reminders", () => {
+  // shared/familyHub.ts RETIRED_SECTIONS: the old Pills and Cycle pages are gone on every account; the data stays.
   const family = emptyFamily();
   family.pills = [pill({ supply: 5 })];
+  family.sections = { ...family.sections, pills: true, cycle: true } as any;
   family.notify = { ...defaultNotify(), morning: { on: false, time: "07:00" }, quiet: { on: true, from: "19:00", until: "07:00" }, period: { on: true, daysBefore: 2 } };
-  // Periods on Sept 13 and Oct 11 → 28-day cycle, next expected Oct 11 (2 days from Oct 9).
   family.cycleLogs = ["2026-09-13", "2026-09-14", "2026-09-15", "2026-08-16", "2026-08-17"].map((d) => ({ id: `me:${d}`, memberId: "me", date: d, flow: "medium" as const, symptoms: [], note: "" }));
   const ws = { version: 2, lists: [], tasks: [], family };
-  const morning = dueTodoReminders(ws, at("08:05"), ZONE, {});
-  assert.ok(morning.some((r) => r.key === `todo:pill:p1:${TODAY}:08:00` && /Vitamin D/.test(r.title)));
-  assert.ok(morning.some((r) => r.key === `todo:refill:p1:${TODAY}` && /5 left/.test(r.body)));
-  assert.ok(morning.some((r) => r.key === "todo:period:me:2026-10-11"), morning.map((r) => r.key).join(","));
-  const evening = dueTodoReminders(ws, at("20:10"), ZONE, {});
-  assert.deepEqual(evening.map((r) => r.key), [`todo:pill:p1:${TODAY}:20:00`], "pills come through quiet hours, nothing else does");
-  family.notify = { ...family.notify, pills: { on: true, loud: false, refill: true } };
-  assert.deepEqual(dueTodoReminders(ws, at("20:10"), ZONE, {}), []);
-  family.pillDoses = [{ id: `p1:${TODAY}:08:00`, pillId: "p1", date: TODAY, time: "08:00", status: "taken", at: "" }];
-  assert.ok(!dueTodoReminders(ws, at("08:05"), ZONE, {}).some((r) => r.key.startsWith("todo:pill:")), "no reminder for a dose already taken");
+  for (const t of ["08:05", "20:10"]) {
+    const keys = dueTodoReminders(ws, at(t), ZONE, {}).map((r) => r.key);
+    assert.ok(!keys.some((k) => /^todo:(pill|refill|period):/.test(k)), `${t}: ${keys.join(",")}`);
+  }
 });

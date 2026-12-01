@@ -94,7 +94,7 @@ function FamilyPeople({ family, meId, call, error, onClose }: { family: FamilyIn
   const [leaving, setLeaving] = useState(false);
   const others = family.members.filter((m) => m.id !== meId).length;
   const copy = async () => { try { await navigator.clipboard.writeText(family.code); setCopied(true); window.setTimeout(() => setCopied(false), 2000); } catch { /* the code is on screen */ } };
-  return <div className="fixed inset-0 z-[700] flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+  return <div className="fixed inset-0 kb-sheet z-[700] flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div role="dialog" aria-modal="true" aria-label="Who's in FamilyHub" className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl" data-testid="family-people">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-black text-slate-900"><Users className="h-5 w-5 text-amber-600" /> {family.name}</h2>

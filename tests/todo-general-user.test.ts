@@ -40,7 +40,8 @@ test("one app for one job in the Plugin Gallery", () => {
   const life = pluginsFor("life", { teacher: false });
   // Health Lite left the gallery (November 2026): its tools are each a Mini plugin again.
   assert.ok(!life.some((p) => p.name === "Health Lite"));
-  for (const name of ["Calorie counter", "Medications", "Mood tracker", "Cycle", "Workout log"]) assert.ok(life.some((p) => p.name === name && p.tier === "mini"), name);
+  // The health minis left with the Health & wellness shelf; the Health & Fitness trackers do their jobs now.
+  for (const name of ["Calorie counter", "Medications", "Mood tracker", "Cycle", "Workout log"]) assert.ok(!life.some((p) => p.name === name), name);
   assert.match(read("client/src/components/family-hub/Members.tsx"), /health: \{ label: "Calorie counter"/);
 });
 

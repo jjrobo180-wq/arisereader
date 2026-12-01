@@ -105,7 +105,7 @@ function Card({ c, active, near, saved, d, sound, onSound, onSave, onSeen, onSha
 
 /** The details sheet: poster, tagline, rating, cast, where it streams, and the same buttons. */
 function Details({ c, d, saved, onClose, onSave, onSeen, onShare, onPlay }: { c: ScreenTitle; d?: ScreenDetails; saved: boolean; onClose: () => void; onSave: () => void; onSeen: () => void; onShare: () => void; onPlay?: () => void }) {
-  return <div className="fixed inset-0 z-[530] flex items-end justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
+  return <div className="fixed inset-0 kb-sheet z-[530] flex items-end justify-center bg-black/60 backdrop-blur-sm" onClick={onClose}>
     <div role="dialog" aria-modal="true" aria-label={c.title} onClick={(e) => e.stopPropagation()} className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] bg-[#141418] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] text-white" data-testid="screen-details">
       <div className="flex gap-4">
         {c.poster ? <img src={img(c.poster, "w342")} alt="" className="h-[150px] w-[100px] shrink-0 rounded-xl object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : <div className="flex h-[150px] w-[100px] shrink-0 items-center justify-center rounded-xl bg-white/10"><Clapperboard /></div>}
