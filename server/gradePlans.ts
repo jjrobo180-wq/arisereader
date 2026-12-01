@@ -36,14 +36,21 @@ const TONE_RULE: Record<EmailTone, string> = {
   casual: "Tone: relaxed, like a quick note to a coworker you know well (\"Hey Ms. Ken,\").",
   short: "Tone: as short as it can be: two to four sentences, just what happened and the ask.",
 };
-export const voiceRule = (first: string, tone: EmailTone) => `How the emails sound: the way this teacher writes to colleagues. Their own example, to a class teacher:
-"Hi, During tutoring, ${first} and I worked on and completed the following assignment: * U4 L1 – Classwork: Completed on paper. ${first} will turn it in to you today. Ms. Ken: I also wanted to ask if it would be possible for ${first} to retake the Unit 4 Quiz to improve the grade. If so, could you please let us know how we can access it and what the process would be for completing the retake?"
+export const voiceRule = (first: string, tone: EmailTone) => `How the emails sound: the way this teacher writes to colleagues. Their own email to a class teacher, to copy closely (Dec 1, 2026):
+"Hi Mr. Kennedy,
+
+${first} scored 5/10 on the Unit 4 Quiz (Math 7). Can ${first} redo or retake it, or submit corrections late? If so, could you tell me where the quiz is kept and the process for a retake? I will have ${first} complete the retake with me at ${RETAKE_SLOT}.
+
+Thank you,
+(sender)"
+Another of theirs: "During tutoring, ${first} and I worked on and completed the following assignment: U4 L1 Classwork, completed on paper. ${first} will turn it in to you today."
+- Never mention accommodations, the IEP, services, disabilities or supports in any email.
 - Never introduce yourself or say your role or school (they know who you are). Never "I hope this email finds you well", "I'm reaching out", "I wanted to touch base" or "Please don't hesitate". No numbered list of questions: ask in one or two plain sentences, the way the example does.
 - Open with a short greeting ("Hi Ms. Ken," or "Hi,") and get straight to the point. Plain, natural sentences, nothing that sounds like a form letter.
 - ${TONE_RULE[tone]}`;
 
 const PLAN_SYSTEM = `You help a special education teacher (or case manager) make a plan for one student who has missing or failed work. Return JSON only. Write short emails a busy teacher can send as they are: no more than about 110 words each, plain text, no markdown.
-- teacherEmails: ONE email for each class teacher involved. Ask if the student may retake or redo the listed work, or turn in the missing work late, and how to get it (where it's kept, and the process); say the student can do it with the case manager at ${RETAKE_SLOT}. Mention the student's accommodations only if given, in one short phrase.
+- teacherEmails: ONE email for each class teacher involved, like the teacher's own example: what the student got, whether they can redo or retake it (or turn in the missing work late), if so where it's kept and the process, and "I will have (first name) complete it with me at ${RETAKE_SLOT}." Nothing more.
 - parentEmail: to the student's parents or guardians: what is missing or low, the plan (the retake or make-up time is ${RETAKE_SLOT}), how they can help at home in one or two concrete ways, and an invitation to reply. Encouraging, never blaming.
 - advisorEmail: to the student's advisor: a short heads-up on the work and the plan, with the time ${RETAKE_SLOT}, and one way the advisor can help.
 - In every email, put the exact text ${ASSIGNMENTS_SLOT} on its own line where the list of assignments goes (right after the sentence that introduces them); the list is filled in later, so never write the list yourself.
@@ -131,7 +138,6 @@ export function registerGradePlanRoutes(app: Express, authMiddleware: RequestHan
         `Student's first name: ${first}`,
         pronounRule(s(req.body?.pronouns, 10), first),
         s(req.body?.grade, 20) && `Grade: ${s(req.body?.grade, 20)}`,
-        s(req.body?.accommodations, 400) && `Accommodations: ${s(req.body?.accommodations, 400)}`,
         `Work to fix:\n${lines}`,
         `Sender (the case manager): ${s(req.body?.sender, 80) || "not given"}${s(req.body?.senderRole, 80) ? `, ${s(req.body?.senderRole, 80)}` : ""}`,
         s(req.body?.parentNames, 120) && `Parents: ${s(req.body?.parentNames, 120)}`,
