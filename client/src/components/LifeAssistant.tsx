@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
 import { ArrowLeft, Bell, Bookmark, Brain, Check, ChevronRight, Copy, Flag, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
+import { useNight } from "@/lib/useNight";
 import { useFitData } from "@/pages/fit/fitStore";
 import { smartPlanForAi } from "@/pages/fit/smartPlan";
 import { takeAiLink, type AiAsk } from "@/lib/duoLinks";
@@ -60,6 +61,8 @@ export type AssistantApp = {
   setPlugin: (id: string, on: boolean) => { ok: boolean; label: string };
   setTheme: (id: string) => void;
   setNight: (on: boolean) => void;
+  /** Automatic: light or dark follows the phone or computer. */
+  setNightAuto?: () => void;
   open: (id: string) => boolean;
 };
 
@@ -475,8 +478,11 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       return keep(`Theme changed to ${t.name}`, () => latest.current.app?.setTheme(was));
     }
     if (a.type === "set_night") {
-      const was = ap.info.night; ap.setNight(a.on);
-      return keep(a.on ? "Night mode on" : "Day mode on", () => latest.current.app?.setNight(was));
+      const was = ap.info.night, wasAuto = !!ap.info.nightAuto;
+      const back = () => { const app = latest.current.app; if (!app) return; if (wasAuto) app.setNightAuto?.(); else app.setNight(was); };
+      if (a.auto) { if (!ap.setNightAuto) return null; ap.setNightAuto(); return keep("Automatic: light or dark follows your device", back); }
+      ap.setNight(a.on);
+      return keep(a.on ? "Night mode on" : "Day mode on", back);
     }
     if (a.type === "open_app") {
       const hit = findPlugin(ap.info.apps.map((x) => ({ ...x, name: x.label })), a.id);
@@ -513,6 +519,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const first = (name || "").split(" ")[0];
   const [phoneAi, setPhoneAi] = useState<LocalStatus>({ available: false, reason: "none" });
   const [dl, setDl] = useState("");
+  // Night mode (Day, Night or Automatic) reaches the chat too (Nov 30, 2026: the app went dark, the chat stayed white).
+  const night = useNight(hub === "work" ? "work" : "life");
   useEffect(() => { if (open) void localAiStatus().then(setPhoneAi); }, [open, settings]);
   const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
 
@@ -521,8 +529,9 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       className={`fixed right-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-90 max-sm:hidden sm:inline-flex ${accent}`} style={{ bottom: `calc(max(1.25rem, env(safe-area-inset-bottom)) + ${(lift ? 4.25 : 0) + raiseRem}rem)` }}>
       <Sparkles className="h-6 w-6" />
     </button>}
-    {/* data-light-island: always solid. Some looks make white panels see-through, and the to-dos behind showed through the chat. */}
-    {open && <div data-light-island className="fixed inset-0 kb-sheet z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+    {/* Always solid: some looks make white panels see-through, and the to-dos behind showed through the chat. In night
+        mode it's a dark island (index.css), light otherwise, whatever the theme. */}
+    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="fixed inset-0 kb-sheet z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat"
         className="flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(720px,90vh)] sm:w-[440px] sm:rounded-3xl sm:border sm:border-slate-200">
         <header className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-[max(0.75rem,var(--sat,env(safe-area-inset-top,0px)))]">

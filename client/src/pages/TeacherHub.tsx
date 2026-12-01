@@ -14,6 +14,7 @@ import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCusto
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
+import { SunMoon } from "lucide-react";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
 import { HubTasksContext, type HubTasksBridge } from "@/lib/hubTasksBridge";
 import { attachDoc } from "@shared/googleConnect";
@@ -197,7 +198,7 @@ import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import AllAccessPopup from "@/components/AllAccessPopup";
 import HubCoach from "@/components/HubCoach";
-import { SHARED_LOOK_EVENT, followAccountNight, pushAccountNight, readNight, stampLook, withNight, withSharedLook, writeNight } from "@/lib/sharedLook";
+import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
 import { boardGoals } from "@shared/hubGoalBoard";
 import { HubLinkProvider, ItemConnections } from "@/components/teacher-hub/HubLinks";
 import { API_BASE } from "@/lib/queryClient";
@@ -585,9 +586,15 @@ function TeacherHubPage() {
   // Night mode is shared with LifeHub until "Same settings in both hubs" is turned off (lib/sharedLook.ts).
   const [night, setNight] = useState(() => readNight("work"));
   useEffect(() => followAccountNight(token, API_BASE), [token]);
-  function toggleNight() { const on = !night; writeNight("work", on); pushAccountNight(token, on, API_BASE); setNight(on); setWorkspace((p) => ({ ...p, layout: withNight((p.layout || {}) as HubLayout, on) })); }
+  // Day, Night, or Automatic (follows the phone's or computer's own light/dark; lib/sharedLook.ts).
+  const [autoNight, setAutoNight] = useState(nightAuto);
+  function setNightMode(mode: "day" | "night" | "auto") {
+    if (mode === "auto") { writeNightAuto(true); const on = systemDark(); pushAccountNight(token, on, API_BASE, true); setNight(on); setAutoNight(true); return; }
+    const on = mode === "night"; writeNight("work", on); pushAccountNight(token, on, API_BASE); setNight(on); setAutoNight(false); setWorkspace((p) => ({ ...p, layout: withNight((p.layout || {}) as HubLayout, on) }));
+  }
+  function toggleNight() { setNightMode(night ? "day" : "night"); }
   const [, setLookTick] = useState(0);
-  useEffect(() => { const f = () => { setNight(readNight("work")); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
+  useEffect(() => { const f = () => { setNight(readNight("work")); setAutoNight(nightAuto()); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
   // "Add with AI": the panel that reads pasted text, photos and files into the Hub.
   /** "Add with AI": how it opens, a document handed to it (from Drive or a student's profile), and what everything it adds gets linked to. */
   const [adding, setAdding] = useState<{ start?: "photo" | "file"; preload?: { file?: File; text?: string; title?: string }; links?: HubLink[] } | null>(null);
@@ -1847,10 +1854,10 @@ function TeacherHubPage() {
             onClose={() => { setCustomize(false); setCustomizeTab(undefined); }}
             tabs={[
               { id: "look", label: "Look", icon: <Palette />, content: <>
-                <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark.">
-                  <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2">
-                    {([[false, "Day", <Sun key="d" className="h-4 w-4" />], [true, "Night", <Moon key="n" className="h-4 w-4" />]] as const).map(([value, label, icon]) => <button key={label} type="button" role="radio" aria-checked={night === value} onClick={() => { if (night !== value) toggleNight(); }}
-                      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${night === value ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{icon}{label}</button>)}
+                <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark. Automatic follows your phone or computer's own light or dark setting.">
+                  <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2" data-testid="night-mode-choice">
+                    {([["day", "Day", <Sun key="d" className="h-4 w-4" />], ["night", "Night", <Moon key="n" className="h-4 w-4" />], ["auto", "Automatic", <SunMoon key="a" className="h-4 w-4" />]] as const).map(([value, label, icon]) => { const picked = autoNight ? value === "auto" : value === (night ? "night" : "day"); return <button key={label} type="button" role="radio" aria-checked={picked} onClick={() => { if (!picked) setNightMode(value); }} data-testid={`night-mode-${value}`}
+                      className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${picked ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700"}`}>{icon}{label}</button>; })}
                   </div>
                 </CustomizeGroup>
                 <CustomizeGroup title="Accent colour" help="The one colour the Hub is tinted with: buttons, links, today's bar and anything chosen.">
@@ -2169,10 +2176,11 @@ function TeacherHubPage() {
         name={user?.displayName || ""} data={workToLife(workspace) as any} syncNow={sync.syncNow}
         setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
         app={{
-          info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, plan: "WorkHub" },
+          info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, nightAuto: autoNight, plan: "WorkHub" },
           setPlugin: () => ({ ok: false, label: "Add WorkHub plugins from the Plugin Gallery" }),
           setTheme: (tid) => setLayout(setHubTheme(layout, tid as HubThemeId)),
-          setNight: (on) => { if (on !== night) toggleNight(); },
+          setNight: (on) => setNightMode(on ? "night" : "day"),
+          setNightAuto: () => setNightMode("auto"),
           open: (tid) => { if (!TAB_META.some((t) => t.id === tid)) return false; goTab(tid as HubTab); return true; },
         }}
         extra={{

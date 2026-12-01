@@ -45,6 +45,8 @@ export type AppInfo = {
   themes: { id: string; name: string; tagline: string }[];
   theme: string;
   night: boolean;
+  /** Light or dark follows the device (Automatic). */
+  nightAuto?: boolean;
   plan: string;
 };
 
@@ -474,7 +476,7 @@ export type Action =
   | { type: "data_set"; key: string; changes: Record<string, unknown> }
   // The app itself (made by the screen, not here: see AppAction).
   | { type: "add_plugin"; id: string } | { type: "remove_plugin"; id: string }
-  | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean } | { type: "open_app"; id: string }
+  | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean; auto?: boolean } | { type: "open_app"; id: string }
   // A premium app's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
   | AppAct
   // A new Doc, Sheet or Slides file (shared/officeActions.ts), saved by the screen, and opening one.
@@ -524,7 +526,7 @@ export function cleanActions(raw: unknown): Action[] {
       case "data_remove": { const ref = refOf(x.ref); if (ref) out.push({ type: "data_remove", ref }); break; }
       case "data_set": { const key = str(x.key, 40); if (/^((fit|work)\.)?[a-zA-Z]+$/.test(key) && x.changes && typeof x.changes === "object" && !Array.isArray(x.changes)) out.push({ type: "data_set", key, changes: x.changes }); break; }
       case "add_plugin": case "remove_plugin": case "set_theme": case "open_app": { const id = str(x.id, 80); if (/^[\w:.-]+$/.test(id)) out.push({ type: x.type, id } as Action); break; }
-      case "set_night": out.push({ type: "set_night", on: x.on !== false }); break;
+      case "set_night": out.push({ type: "set_night", on: x.on !== false, ...(x.auto === true ? { auto: true } : {}) }); break;
       case "app": { const a = cleanAppAct(x); if (a) out.push(a); break; }
       case "make_file": { const f = cleanMakeFile(x); if (f) out.push(f); break; }
       case "open_file": { const f = cleanOpenFile(x); if (f) out.push(f); break; }
@@ -855,7 +857,7 @@ Any plugin's data (use the same field names you see when you look at it; keys fr
 Expenses: {"type":"data_add","key":"expenses","item":{"categoryId":"<a budget id from money>","amount":12.5,"date":"YYYY-MM-DD","note":"..."}}
 Goal progress, events, habits, groceries and notes can also be changed with data_update by their ref.
 The app: {"type":"add_plugin","id":"<gallery id>"}  {"type":"remove_plugin","id":"..."}  {"type":"set_theme","id":"<theme id>"}
-{"type":"set_night","on":true}  {"type":"open_app","id":"<menu app id>"}
+{"type":"set_night","on":true}  {"type":"set_night","auto":true} (Automatic: follows their phone's or computer's light/dark)  {"type":"open_app","id":"<menu app id>"}
 ${APP_ACTIONS_HELP}
 
 ${MAKE_FILE_HELP}
@@ -1030,6 +1032,8 @@ export function quickCommand(q: string, app: AppInfo | undefined): AppAction[] |
   if (!app) return null;
   const t = q.toLowerCase().replace(/[.!?]+$/, "").trim();
   if (t.length > 80) return null;
+  // Automatic: light or dark follows the phone or computer ("automatic mode", "match my phone").
+  if (/\b(auto|automatic)\s+(mode|dark mode|night mode|theme|light and dark|day and night)\b|\b(night|dark)\s*mode\s+(on\s+)?(auto|automatic(ally)?)\b|\bmatch\s+(my\s+)?(phone|system|device|computer)('?s)?(\s+(theme|setting|light|dark))?\b/.test(t)) return [{ type: "set_night", on: true, auto: true }];
   const night = /\b(night|dark)\s*mode\b|\bgo dark\b/.test(t), day = /\b(day|light)\s*mode\b/.test(t);
   if ((night || day) && !(night && day) && /^(please\s+)?(switch|turn|change|go|put|set|use|make|enable|activate|night|dark|day|light)?\b/.test(t)) {
     const off = /\b(off|disable|stop)\b/.test(t);
@@ -1112,7 +1116,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "add_plugin": return /\b(add|install|get|download|turn on|want)\b/i.test(q) || yes;
     case "remove_plugin": return /\b(remove|uninstall|delete|turn off|get rid)\b/i.test(q) || yes;
     case "set_theme": return /\b(theme|look|color|colour|style|design)\b/i.test(q) || yes;
-    case "set_night": return /\b(night|dark|light|day)\b/i.test(q);
+    case "set_night": return /\b(night|dark|light|day|auto|automatic|match my)\b/i.test(q);
     case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q) || yes;
     case "data_add": case "data_set": return wantsChange(q) || !isQuestion(q) || yes;
     case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));

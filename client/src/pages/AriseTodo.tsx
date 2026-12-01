@@ -55,6 +55,7 @@ import GiftCards from "@/components/family-hub/GiftCards";
 import Ious from "@/components/family-hub/Ious";
 import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import { ListMusic as ListMusicNav3, Podcast as PodcastNav3 } from "lucide-react";
+import { SunMoon } from "lucide-react";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
 import Mileage from "@/components/family-hub/Mileage";
@@ -150,7 +151,7 @@ import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/H
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import HubCoach from "@/components/HubCoach";
-import { SHARED_LOOK_EVENT, followAccountNight, pushAccountNight, readNight, stampLook, withNight, withSharedLook, writeNight } from "@/lib/sharedLook";
+import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
 import { API_BASE } from "@/lib/queryClient";
 import SnoozeBar from "@/components/SnoozeBar";
 import { startingRole } from "@shared/gettingStarted";
@@ -634,9 +635,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Night mode is shared with WorkHub until "Same settings in both hubs" is turned off (lib/sharedLook.ts).
   const [night, setNight] = useState(() => readNight("life", NIGHT_KEY));
   useEffect(() => followAccountNight(token, API_BASE), [token]);
-  const toggleNight = () => { const on = !night; writeNight("life", on, NIGHT_KEY); pushAccountNight(token, on, API_BASE); setNight(on); setFamily((f) => ({ ...f, layout: withNight(f.layout as LifeLayout, on) })); };
+  // Day, Night, or Automatic (follows the phone's or computer's own light/dark; lib/sharedLook.ts).
+  const [autoNight, setAutoNight] = useState(nightAuto);
+  const setNightMode = (mode: "day" | "night" | "auto") => {
+    if (mode === "auto") { writeNightAuto(true); const on = systemDark(); pushAccountNight(token, on, API_BASE, true); setNight(on); setAutoNight(true); return; }
+    const on = mode === "night"; writeNight("life", on, NIGHT_KEY); pushAccountNight(token, on, API_BASE); setNight(on); setAutoNight(false); setFamily((f) => ({ ...f, layout: withNight(f.layout as LifeLayout, on) }));
+  };
+  const toggleNight = () => setNightMode(night ? "day" : "night");
   const [, setLookTick] = useState(0);
-  useEffect(() => { const f = () => { setNight(readNight("life", NIGHT_KEY)); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
+  useEffect(() => { const f = () => { setNight(readNight("life", NIGHT_KEY)); setAutoNight(nightAuto()); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
   const [legacy, setLegacy] = useState<Data | null>(() => {
     const old = read();
     return old.tasks.length || old.lists.some(list => !DEFAULT_LISTS.some(def => def.id === list.id && def.name === list.name)) ? old : null;
@@ -1690,7 +1697,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         apps: phoneItems.map((it) => ({ id: it.id, label: it.label })),
         gallery: gallery.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, category: p.category, installed: lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) })),
         themes: HUB_THEMES.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })),
-        theme: layout.theme || "classic", night,
+        theme: layout.theme || "classic", night, nightAuto: autoNight,
         plan: todoPlan?.unlimited ? "Arise To Do Unlimited" : `Free (${FREE_APPS} plugins)`,
       },
       setPlugin: (id, on) => {
@@ -1702,7 +1709,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         return { ok: true, label: on ? `Added ${p.name} from the Plugin Gallery` : `Removed ${p.name} (its data is kept)` };
       },
       setTheme: (id) => setLayout(setTheme(layout, id as HubThemeId)),
-      setNight: (on) => { if (on !== night) toggleNight(); },
+      setNight: (on) => setNightMode(on ? "night" : "day"),
+      setNightAuto: () => setNightMode("auto"),
       open: (id) => { const it = phoneItems.find((x) => x.id === id); if (!it) return false; it.onClick(); return true; },
     };
   };
@@ -1773,10 +1781,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       onClose={() => { setCustomizing(false); setCustomizeTab(undefined); }}
       tabs={[
         { id: "look", label: "Look", icon: <Palette />, content: <>
-          <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark.">
-            <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2">
-              {([[false, "Day", <Sun key="d" size={16} />], [true, "Night", <Moon key="n" size={16} />]] as const).map(([value, label, icon]) => <button key={label} type="button" role="radio" aria-checked={night === value} onClick={() => { if (night !== value) toggleNight(); }}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ring-1 ${night === value ? "bg-[#292446] text-white ring-[#292446]" : "bg-white text-slate-600 ring-slate-200"}`}>{icon}{label}</button>)}
+          <CustomizeGroup title="Day or night" help="Night mode is easier on the eyes after dark. Automatic follows your phone or computer's own light or dark setting.">
+            <div role="radiogroup" aria-label="Day or night" className="flex flex-wrap gap-2" data-testid="night-mode-choice">
+              {([["day", "Day", <Sun key="d" size={16} />], ["night", "Night", <Moon key="n" size={16} />], ["auto", "Automatic", <SunMoon key="a" size={16} />]] as const).map(([value, label, icon]) => { const picked = autoNight ? value === "auto" : value === (night ? "night" : "day"); return <button key={label} type="button" role="radio" aria-checked={picked} onClick={() => { if (!picked) setNightMode(value); }} data-testid={`night-mode-${value}`}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ring-1 ${picked ? "bg-[#292446] text-white ring-[#292446]" : "bg-white text-slate-600 ring-slate-200"}`}>{icon}{label}</button>; })}
             </div>
           </CustomizeGroup>
           <ThemePicker layout={layout} setLayout={setLayout} />

@@ -22,11 +22,31 @@ const time = (s: unknown) => (typeof s === "string" ? Date.parse(s) || 0 : 0);
 export const sameBothHubs = () => get(SAME_KEY) !== "0";
 export function setSameBothHubs(on: boolean) { set(SAME_KEY, on ? "1" : "0"); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); }
 
+// ── Automatic: follow the phone's or computer's own light/dark setting (Nov 30, 2026) ───────────────
+// A third choice beside Day and Night. While it's on, night mode is whatever the device is set to, and it changes by
+// itself when the device does (at sunset, if the phone does that). Picking Day or Night turns it off.
+const AUTO_KEY = "arise-night-auto";
+/** Whether light/dark follows the device. */
+export const nightAuto = () => get(AUTO_KEY) === "1";
+/** Whether the device itself is set to dark. */
+export const systemDark = () => { try { return window.matchMedia("(prefers-color-scheme: dark)").matches; } catch { return false; } };
+/** Turns Automatic on or off (on: night mode follows the device from now on). */
+export function writeNightAuto(on: boolean) { set(AUTO_KEY, on ? "1" : "0"); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); }
+// When the device switches between light and dark, everything following it switches too.
+try {
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  const changed = () => { if (nightAuto()) window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
+  if (mq.addEventListener) mq.addEventListener("change", changed); else (mq as any).addListener?.(changed);
+} catch { /* no window (tests) */ }
+
 export function readNight(hub: Hub, oldKey: string = OLD_NIGHT[hub]): boolean {
+  if (nightAuto()) return systemDark();
   if (sameBothHubs()) { const v = get(NIGHT_KEY); if (v !== null) return v === "1"; }
   return get(oldKey) === "1";
 }
+/** Day or Night, picked by the person (turns Automatic off). */
 export function writeNight(hub: Hub, on: boolean, oldKey: string = OLD_NIGHT[hub]) {
+  set(AUTO_KEY, "0");
   set(oldKey, on ? "1" : "0");
   if (sameBothHubs()) { set(NIGHT_KEY, on ? "1" : "0"); set(OLD_NIGHT.life, on ? "1" : "0"); set(OLD_NIGHT.work, on ? "1" : "0"); }
   const l = readLocal(); set(LOOK_KEY, JSON.stringify({ ...l, night: on, at: new Date().toISOString() }));
@@ -78,11 +98,11 @@ export function rememberLook(layout: object) {
 // Each hub's layout only reaches the devices that open that same hub, so light/dark also lives on the
 // account (server/accountLook.ts): every device and both hubs follow the newest choice.
 
-/** Saves night mode on the account (light or dark), stamped now so it wins everywhere. */
-export function pushAccountNight(token: string | null | undefined, on: boolean, apiBase = "") {
+/** Saves night mode on the account (light, dark, or Automatic), stamped now so it wins everywhere. */
+export function pushAccountNight(token: string | null | undefined, on: boolean, apiBase = "", auto = false) {
   if (!token) return;
   const at = new Date().toISOString();
-  void fetch(`${apiBase}/api/account/look`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ night: on, at }) }).catch(() => {});
+  void fetch(`${apiBase}/api/account/look`, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ night: on, auto, at }) }).catch(() => {});
 }
 /**
  * Asks the account for the newest light/dark choice; when it is newer than this device's, this device follows
@@ -99,6 +119,7 @@ export async function pullAccountNight(token: string | null | undefined, apiBase
     if (time(look.at) <= time(local.at)) return null;
     const v = look.night ? "1" : "0";
     set(NIGHT_KEY, v); set(OLD_NIGHT.life, v); set(OLD_NIGHT.work, v);
+    set(AUTO_KEY, look.auto === true ? "1" : "0");
     set(LOOK_KEY, JSON.stringify({ ...local, night: look.night, at: look.at }));
     window.dispatchEvent(new Event(SHARED_LOOK_EVENT));
     return look.night;
@@ -113,3 +134,4 @@ export function followAccountNight(token: string | null | undefined, apiBase = "
   document.addEventListener("visibilitychange", pull);
   return () => { window.removeEventListener("focus", pull); document.removeEventListener("visibilitychange", pull); };
 }
+

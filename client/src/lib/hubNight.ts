@@ -5,6 +5,8 @@ import "@/pages/todoNight.css";
 
 export function hubNightOn(): boolean {
   try {
+    // Automatic (lib/sharedLook.ts): the device's own light or dark.
+    if (localStorage.getItem("arise-night-auto") === "1") return window.matchMedia("(prefers-color-scheme: dark)").matches;
     return localStorage.getItem("arise-todo-night") === "1" || localStorage.getItem("arise-hub-night") === "1";
   } catch { return false; }
 }

@@ -36,5 +36,5 @@ test("the AI is told to do what it offers, and the chat panel is solid", () => {
   const server = readFileSync(new URL("../server/lifeAssistant.ts", import.meta.url), "utf8");
   assert.ok(server.indexOf("agreedReminder(lastText") < server.indexOf("I can't do that from here yet"), "tried before giving up");
   const chat = readFileSync(new URL("../client/src/components/LifeAssistant.tsx", import.meta.url), "utf8");
-  assert.ok(/\{open && <div data-light-island className="fixed inset-0 kb-sheet/.test(chat));
+  assert.ok(/\{open && <div \{\.\.\.\(night \? \{ "data-dark-island": "" \} : \{ "data-light-island": "" \}\)\} data-chat-night=\{night \? "1" : "0"\} className="fixed inset-0 kb-sheet/.test(chat));
 });

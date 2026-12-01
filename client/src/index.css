@@ -354,6 +354,37 @@ html body [data-light-island] [class*="text-[#1"], html body [data-light-island]
 html body [data-light-island] [class*="text-[#5"], html body [data-light-island] [class*="text-[#6"], html body [data-light-island] [class*="text-[#7"], html body [data-light-island] .text-slate-500, html body [data-light-island] .text-slate-600 { color: #5d5a6b !important; }
 html body [data-light-island] h1, html body [data-light-island] h2, html body [data-light-island] h3 { color: #111018 !important; }
 html body [data-light-island] .text-white { color: #ffffff !important; }
+/* Dark island: Arise Intelligence's chat in night mode (Nov 30, 2026). Its own dark colors, set as strongly as the
+   light island's, so no theme makes it see-through or leaves dark words on dark. */
+html body [data-dark-island] { color-scheme: dark; }
+html body [data-dark-island] section, html body [data-dark-island] .bg-white, html body [data-dark-island] .bg-white\/95, html body [data-dark-island] .bg-white\/90 { background-color: #16141f !important; }
+html body [data-dark-island] section { color: #e7e4f3; border-color: #2a2738 !important; }
+html body [data-dark-island] .bg-slate-50, html body [data-dark-island] .hover\:bg-slate-50:hover { background-color: #1d1a29 !important; }
+html body [data-dark-island] .bg-slate-100, html body [data-dark-island] .hover\:bg-slate-100:hover { background-color: #25222f !important; }
+html body [data-dark-island] .bg-slate-200, html body [data-dark-island] .hover\:bg-slate-200:hover { background-color: #2f2b3d !important; }
+html body [data-dark-island] .bg-slate-300 { background-color: #3c3750 !important; }
+html body [data-dark-island] .bg-slate-800, html body [data-dark-island] .bg-slate-900 { background-color: #3a3456 !important; }
+html body [data-dark-island] .text-slate-950, html body [data-dark-island] .text-slate-900, html body [data-dark-island] .text-slate-800, html body [data-dark-island] [class*="text-[#1"] { color: #f2f0fa !important; }
+html body [data-dark-island] .text-slate-700, html body [data-dark-island] .text-slate-600 { color: #cdc9e0 !important; }
+html body [data-dark-island] .text-slate-500, html body [data-dark-island] .text-slate-400 { color: #a29eba !important; }
+html body [data-dark-island] .text-white { color: #ffffff !important; }
+html body [data-dark-island] .border-slate-100, html body [data-dark-island] .border-slate-200, html body [data-dark-island] .divide-slate-100 > * + *, html body [data-dark-island] .border-b, html body [data-dark-island] .border-t { border-color: #2c2939 !important; }
+html body [data-dark-island] .border-slate-300, html body [data-dark-island] .border-slate-400, html body [data-dark-island] .focus\:border-slate-400:focus { border-color: #4a4561 !important; }
+html body [data-dark-island] .bg-emerald-50, html body [data-dark-island] .hover\:bg-emerald-100:hover { background-color: #10291f !important; }
+html body [data-dark-island] .border-emerald-200 { border-color: #1f5a43 !important; }
+html body [data-dark-island] .text-emerald-900, html body [data-dark-island] .text-emerald-800 { color: #a7f0cf !important; }
+html body [data-dark-island] .bg-amber-50 { background-color: #2a2110 !important; }
+html body [data-dark-island] .border-amber-200 { border-color: #5a4718 !important; }
+html body [data-dark-island] .text-amber-900 { color: #fbe3a0 !important; }
+html body [data-dark-island] .bg-violet-50, html body [data-dark-island] .hover\:bg-violet-100:hover { background-color: #241d3d !important; }
+html body [data-dark-island] .text-violet-900, html body [data-dark-island] .text-violet-800 { color: #dcd3ff !important; }
+html body [data-dark-island] .hover\:bg-rose-50:hover { background-color: #351620 !important; }
+html body [data-dark-island] .border-rose-200 { border-color: #6a2636 !important; }
+html body [data-dark-island] .text-rose-600, html body [data-dark-island] .hover\:text-rose-600:hover { color: #fb8aa0 !important; }
+html body [data-dark-island] input, html body [data-dark-island] textarea, html body [data-dark-island] select { background-color: #1d1a29 !important; color: #f2f0fa !important; border-color: #3a3650 !important; }
+html body [data-dark-island] input::placeholder, html body [data-dark-island] textarea::placeholder { color: #8a86a3 !important; }
+html body [data-dark-island] a { color: #b9aaff; }
+
 /* The rest of a light island (Arise Intelligence's chat, setup screens): its answer bubbles, gray text, borders and
    text boxes stay light too, so no theme or night mode leaves dark boxes or dark words inside a light panel. */
 html body [data-light-island] .bg-slate-100, html body [data-light-island] .hover\:bg-slate-100:hover { background-color: #f1f5f9 !important; }
