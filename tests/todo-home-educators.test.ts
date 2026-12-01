@@ -39,7 +39,10 @@ test("the home page explains selling plugins to visitors, with the store's real 
   assert.match(home, /<section class="mk" id="creators"/);
   assert.match(home, /Make a plugin\. Sell it\. <span class="gradient-text">Get paid\.<\/span>/);
   // The numbers on the page are the store's own.
-  assert.ok(home.includes(`You keep ${CREATOR_SHARE * 100}% of every sale and every tip`));
+  assert.ok(home.includes(`You'll keep ${CREATOR_SHARE * 100}% of every sale and every tip`));
+  // Selling isn't open yet (shared/creatorStore.ts CREATOR_STORE_OPEN): the page says so.
+  assert.match(home, /<span class="mk-soon">Coming soon<\/span>/);
+  assert.ok(!home.includes('href="/app#/signin?create">Start making plugins'), "no button to start selling before it opens");
   assert.ok(home.includes(`Arise keeps ${100 - CREATOR_SHARE * 100}% of each sale and tip`));
   assert.ok(home.includes(`Math.floor(c*${CREATOR_SHARE})`), "the earnings picker uses the store's share");
   for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);

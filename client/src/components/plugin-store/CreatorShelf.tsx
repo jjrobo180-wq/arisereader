@@ -384,3 +384,29 @@ function Queue({ api, say, back }: Common) {
         </article>; })}
   </div>;
 }
+
+/** Made by people, before it opens (shared/creatorStore.ts CREATOR_STORE_OPEN): what's coming, in plain words. Admins
+ *  can open the real thing to check it. */
+export function CreatorComingSoon({ isAdmin, onPreview }: { isAdmin: boolean; onPreview: () => void }) {
+  const points: [ReactNode, string, string][] = [
+    [<Hammer key="h" className="h-5 w-5" />, "Make a plugin, no code", "A checklist, list, daily tracker or card deck, with a live preview as you go."],
+    [<Coins key="c" className="h-5 w-5" />, "Price it", "Free, or $0.99 to $9.99. You keep 70% of every sale and tip."],
+    [<ShieldCheck key="s" className="h-5 w-5" />, "Checked by Arise", "Every plugin is reviewed before it's listed, so the gallery stays safe."],
+    [<Store key="t" className="h-5 w-5" />, "Sold to everyone on Arise", "People find it in the Plugin Gallery, rate it, follow you and tip you."],
+  ];
+  return <section className="space-y-5" data-testid="creator-coming-soon" aria-labelledby="creator-soon-title">
+    <div className="overflow-hidden rounded-3xl border border-[var(--s-line)] p-6 sm:p-8" style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--s-accent)] px-3 py-1 text-[12px] font-bold uppercase tracking-wider text-[var(--s-on-accent)]">Coming soon</span>
+      <h2 id="creator-soon-title" className="mt-3 text-[26px] font-bold leading-tight tracking-tight text-[var(--s-text)] sm:text-[30px]">Make a plugin. Sell it. Get paid.</h2>
+      <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-[var(--s-sub)]">Soon anyone with an Arise account will be able to make their own plugin and sell it here to everyone who uses Arise. We're putting the finishing touches on it.</p>
+    </div>
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{points.map(([icon, t, d]) => <li key={t} className={`flex gap-3 p-4 ${card}`}>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]">{icon}</span>
+      <span className="min-w-0"><span className="block text-[15px] font-bold text-[var(--s-text)]">{t}</span><span className="block text-[13.5px] leading-snug text-[var(--s-sub)]">{d}</span></span>
+    </li>)}</ul>
+    {isAdmin && <div className={`flex flex-wrap items-center gap-3 p-4 ${card}`}>
+      <span className="min-w-0 flex-1 text-[13.5px] text-[var(--s-sub)]">Only admins see this button. Everyone else sees Coming soon.</span>
+      <button type="button" onClick={onPreview} className={`${btn} bg-[var(--s-raised)] text-[var(--s-text)]`} data-testid="creator-preview">Preview it as admin</button>
+    </div>}
+  </section>;
+}

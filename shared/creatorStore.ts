@@ -13,6 +13,10 @@
 //   - Every plugin is checked by Arise before it's listed, and anyone can report or block one.
 import type { KitCards, KitChecklist, KitDef, KitField, KitList, KitLog } from "./pluginKit";
 
+/** Selling plugins isn't open yet (Nov 30, 2026: "put coming soon"). While false, the Plugin Gallery and the website
+ *  show "Coming soon" in place of Made by people; admins can still preview it. Flip to true to open it. */
+export const CREATOR_STORE_OPEN = false;
+
 export const CREATOR_SHARE = 0.7;
 export const PAYOUT_MIN_CENTS = 1000;
 export const PRICE_TIERS = [0, 99, 199, 299, 499, 999] as const;
