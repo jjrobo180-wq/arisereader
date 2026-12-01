@@ -936,7 +936,7 @@ function emailConfigured(): boolean {
 // Sends through Resend. A request that times out, is rate limited or hits a Resend outage is tried
 // again (up to three tries); the idempotency key keeps a retry from sending the same email twice.
 // Every email goes out as a complete page with the site's footer (server/emailFormat.ts).
-async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string } = {}): Promise<{ sent: boolean; error?: string }> {
+async function sendEmail(to: string | string[], subject: string, html: string, options: { replyTo?: string; fromName?: string; brand?: string } = {}): Promise<{ sent: boolean; error?: string }> {
   const hasProxy = PROXY_URL && PROXY_TOKEN;
   if (!emailConfigured()) {
     return { sent: false, error: "No email API key configured" };
@@ -953,8 +953,10 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   // A teacher's name can go in front of the site's own address, but mail can't truly come "from" their address: their email provider would mark it as fake.
   const fromAddress = /<([^>]+)>/.exec(EMAIL_FROM)?.[1] || EMAIL_FROM;
   const fromName = String(options.fromName || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 60);
-  const from = fromName ? `"${fromName} via Arise Reader" <${fromAddress}>` : EMAIL_FROM;
-  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
+  // `brand`: the app the email is about (Arise To Do's own emails come from "Arise To Do", not "Arise Reader").
+  const brand = String(options.brand || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 40);
+  const from = fromName ? `"${fromName} via ${brand || "Arise Reader"}" <${fromAddress}>` : brand ? `"${brand}" <${fromAddress}>` : EMAIL_FROM;
+  const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
   let lastError = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -1738,7 +1740,7 @@ export async function registerRoutes(
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
     sendCode: async ({ email, displayName }, code) => {
-      const result = await sendEmail(email, `${code} is your Arise To Do code`, todoEmailCodeEmail(displayName, code));
+      const result = await sendEmail(email, `${code} is your Arise To Do code`, todoEmailCodeEmail(displayName, code), { brand: "Arise To Do" });
       if (!result.sent) console.error("[arise-todo] could not email a code:", result.error);
       return result.sent;
     },

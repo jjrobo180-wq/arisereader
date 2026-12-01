@@ -1,5 +1,5 @@
 // Arise To Do Unlimited: one $10-a-month plan for every Arise app (shared/plans.ts "all_access", sold in
-// server/plans.ts). To Do Unlimited, Arise Notes Plus, Cooked+ (with its guest pass) and ad-free
+// server/plans.ts). To Do Unlimited: every plugin (premium fitness and health ones too), AI, storage, Notes Plus and ad-free
 // Podster. Sold on the website only; the iPhone apps show what's on the account, never a price.
 import { useEffect, useRef, useState } from "react";
 import { Check, Crown, Loader2 } from "lucide-react";

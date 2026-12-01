@@ -1,4 +1,4 @@
-// Arise To Do: Free, and the $5 Unlimited upgrade.
+// Arise To Do: Free, and the To Do Unlimited upgrade.
 //
 // Free (for everyone, including people on a $10 Arise Reader plan): every built-in section, plus up
 // to 3 apps from the App Store (across WorkHub and LifeHub together), and no AI. Unlimited, $5 a
@@ -19,11 +19,14 @@ import { parentOf } from "./appBundles";
 import { WORK_ADD_ON_TABS, isTabOn, type HubTab } from "./teacherHub";
 import { kitHub } from "./kitIndex";
 import { notesAppPlugin, officeAppPlugin, sheetsAppPlugin, type Plugin } from "./pluginStore";
+import { FIT_PLUGIN_BY_ID } from "./fitGroups";
 
 export const FREE_APPS = 3;
 /** Add-on sections every account comes with, which never use one of Free's 3 plugins: Reminders (the routine made in
  *  setup; "AI Reminders" in the Plugin Gallery) is part of the app (the owner, Nov 30, 2026). */
 export const INCLUDED_SECTIONS: ReadonlySet<string> = new Set(["lifeplan"]);
+/** Free accounts can try the AI: this many uses in all (not each month), then it's part of To Do Unlimited (Nov 30, 2026). */
+export const FREE_AI_TRIES = 5;
 /** Unlimited's AI is for everyday use; this ceiling only stops runaway use (see FAIR_USE). */
 export const UNLIMITED_AI_PER_MONTH = 300;
 export { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS, UNLIMITED_YEARLY_OFFER } from "./todoPrices";
@@ -57,6 +60,10 @@ export function lifeApps(workspace: unknown): string[] {
     ...(family.driveInstalled ? ["drive"] : []),
     ...(family.dropInstalled ? ["drop"] : []),
     ...uniq(family.kitInstalled).filter((id) => !!kitHub(id)).map((id) => `kit:${id}`),
+    // Each Health & Fitness tracker (Food Diary, Workouts, Sleep Score…) is a plugin like any other (the owner, Nov 30,
+    // 2026: only Calendar and Tasks come with the app). Someone who had the old all-in-one Health & Fitness app was given
+    // its trackers when it was split up (fitSplit); those were free then, and nothing is taken away, so they don't count.
+    ...(family.fitSplit ? [] : uniq(family.fitInstalled).filter((id) => FIT_PLUGIN_BY_ID.has(id)).map((id) => `fit:${id}`)),
   ];
 }
 
@@ -81,7 +88,7 @@ export function workApps(workspace: unknown): string[] {
 export function countsAsApp(hub: "work" | "life", p: Plugin): boolean {
   const t = p.target;
   if (t.kind === "notesApp" || t.kind === "sheetsApp" || t.kind === "officeApp" || t.kind === "driveApp" || t.kind === "dropApp" || t.kind === "kit") return true;
-  if (t.kind === "widget" || t.kind === "assistant" || t.kind === "layer") return true;
+  if (t.kind === "widget" || t.kind === "assistant" || t.kind === "layer" || t.kind === "fitPart") return true;
   if (hub === "work" && t.kind === "tab") return WORK_ADD_ON_TABS.includes(t.tab);
   // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version.
   return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isSuperApp(t.section) && !INCLUDED_SECTIONS.has(t.section);

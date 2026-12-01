@@ -151,8 +151,10 @@ export default function DuoSplit() {
     const side: Side | null = picks.left === id ? "left" : picks.right === id ? "right" : null;
     if (!side) return { display: "none" };
     const at = fold();
-    if (dir === "book") return side === "left" ? { left: 0, top: 0, bottom: 0, width: at } : { left: `calc(${at} + 1px)`, top: 0, bottom: 0, right: 0 };
-    return side === "left" ? { left: 0, right: 0, top: 0, height: at } : { left: 0, right: 0, top: `calc(${at} + 1px)`, bottom: 0 };
+    // A frame is sized by its own width and height, never by left/right or top/bottom alone (those don't stretch a
+    // frame: it fell back to 300 by 150, which is what made the split screen show two small boxes).
+    if (dir === "book") return side === "left" ? { left: 0, top: 0, height: "100%", width: at } : { left: `calc(${at} + 1px)`, top: 0, height: "100%", width: `calc(100% - ${at} - 1px)` };
+    return side === "left" ? { left: 0, top: 0, width: "100%", height: at } : { left: 0, top: `calc(${at} + 1px)`, width: "100%", height: `calc(100% - ${at} - 1px)` };
   };
   const onHandleDown = (e: ReactPointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture(e.pointerId); handleDrag.current = { moved: false }; };
   const onHandleMove = (e: ReactPointerEvent<HTMLButtonElement>) => {

@@ -42,7 +42,7 @@ test("links in emails stay on the site's own domain", () => {
   const routes = read("server/routes.ts");
   assert.ok(routes.includes("const APP_URL = process.env.APP_URL || DEFAULT_SITE_URL;"));
   assert.equal(/pplx\.app["'`/]/.test(routes.replace(/\/\/.*$/gm, "")), false, "no link falls back to the old pplx.app address");
-  assert.ok(routes.includes("html: emailDocument(subject, html, APP_URL)"), "every email is sent through emailDocument");
+  assert.ok(/html: emailDocument\(subject, html, APP_URL(, brand)?\)/.test(routes), "every email is sent through emailDocument");
   // the site's own emails link where they are told to
   assert.ok(teacherWelcomeEmail("Ms. Rivera", "ms.rivera", DEFAULT_SITE_URL).includes(`href="${DEFAULT_SITE_URL}"`));
   assert.ok(alertEmailHtml([{ event: "student_message", alert: { title: "Hi", summary: "", lines: [] } }], DEFAULT_SITE_URL).includes(`href="${DEFAULT_SITE_URL}/#/admin"`));

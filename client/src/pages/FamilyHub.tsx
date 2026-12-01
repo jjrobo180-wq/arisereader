@@ -64,11 +64,16 @@ function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: 
   // The iPhone app's strip behind the clock takes this page's color (it kept the last hub's dark color before).
   const page = useRef<HTMLElement>(null);
   useNativeBackdrop(page, []);
-  return <main ref={page} className="min-h-screen bg-[#f6f7fc] px-4 pb-16 pt-[max(1rem,var(--sat,env(safe-area-inset-top,0px)))]" data-light-island="" data-testid="family-start">
-    <header className="mx-auto flex max-w-3xl items-center justify-between gap-3 py-3">
-      <span className="flex items-center gap-2"><HubMark tone="family" className="h-8 w-8" /><span className="text-[15px] font-extrabold text-slate-700">FamilyHub</span></span>
-      {showSwitch && <HubSwitch current="family" />}
+  // The header is WorkHub's and LifeHub's, exactly (same height, padding, mark and switch), so switching hubs doesn't
+  // move it. The app already keeps the page below the clock, so nothing more is added on top.
+  return <main ref={page} className="min-h-screen bg-[#f6f7fc] pb-16" data-light-island="" data-testid="family-start">
+    <header className="sticky top-0 z-40 bg-[#f6f7fc] py-1" data-duo-chrome="">
+      <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
+        <span className="flex min-w-0 items-center gap-2"><span className="flex h-7 w-7 shrink-0 overflow-hidden rounded-lg sm:h-8 sm:w-8"><HubMark tone="family" className="h-full w-full" /></span><span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">FamilyHub</span></span>
+        {showSwitch && <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><HubSwitch current="family" /></div>}
+      </div>
     </header>
+    <div className="px-4">
     <section className="mx-auto mt-6 max-w-3xl text-center">
       <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">One hub for the whole family</h1>
       <p className="mx-auto mt-3 max-w-xl text-slate-600">The family calendar, chores, groceries, meals, bills and lists, shared by everyone you invite. Your LifeHub stays yours.</p>
@@ -89,6 +94,7 @@ function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: 
         <input id="family-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} autoCapitalize="characters" autoComplete="off" placeholder="ABC234" className={`${field} mt-1 font-mono tracking-[.3em]`} data-testid="family-code" />
         <button disabled={busy || code.replace(/[\s-]/g, "").length !== 6} className="mt-4 min-h-12 w-full rounded-xl bg-slate-900 px-4 font-bold text-white hover:bg-slate-800 disabled:opacity-60" data-testid="family-join">Join</button>
       </form>
+    </div>
     </div>
   </main>;
 }

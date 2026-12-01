@@ -13,7 +13,7 @@ import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import AllAccessOffer from "@/components/AllAccessOffer";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
 import { ALL_ACCESS } from "@shared/allAccess";
-import { AI_LIMIT, APPS_FULL, FREE_APPS, growsPastFree } from "@shared/todoPlan";
+import { AI_LIMIT, APPS_FULL, FREE_AI_TRIES, FREE_APPS, growsPastFree } from "@shared/todoPlan";
 
 export type TodoPlan = {
   unlimited: boolean; via: string | null; endsAt: string | null; apps: { work: number; life: number; limit: number | null };
@@ -143,7 +143,7 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     : "Arise To Do Unlimited";
   const lead = plan?.unlimited ? "Everything below is on your account, in LifeHub, FamilyHub and WorkHub."
     : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with To Do Unlimited.`
-    : reason === "ai" ? "Arise Intelligence, Add with AI and meal estimates are part of To Do Unlimited, along with every plugin."
+    : reason === "ai" ? `You've used your ${FREE_AI_TRIES} free tries. Arise Intelligence, Add with AI and meal estimates are part of To Do Unlimited, along with every plugin.`
     : "One plan for everything in Arise To Do.";
   // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website it's listed here.
   const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
@@ -166,9 +166,8 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
               <p className="text-[12px] font-bold uppercase tracking-wide text-slate-500">What's included</p>
               <ul className="mt-2 space-y-2.5" data-testid="todo-upgrade-perks">{perks.map((p) => <li key={p.app} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden /><span className="min-w-0"><span className="block text-[14.5px] font-bold leading-snug">{p.app}</span><span className="block text-[12.5px] leading-snug text-slate-600">{p.detail}</span></span></li>)}</ul>
               <div className="mt-4 rounded-2xl bg-slate-50 px-3.5 py-3 text-[12.5px] leading-snug text-slate-600">
-                <b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders and {FREE_APPS} plugins of your choice, shared by your hubs. Nothing is ever deleted if you go back to Free.
+                <b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders, {FREE_APPS} plugins of your choice shared by your hubs, and {FREE_AI_TRIES} tries of the AI. Nothing is ever deleted if you go back to Free.
               </div>
-              <p className="mt-2 text-[11.5px] leading-snug text-slate-500">One plan for Arise To Do, Arise Notes, Cooked Fitness by Arise: Premium All in one Health & Fitness App and Podster.</p>
             </>}
           {note && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700" role="status">{note}</p>}
           <div className="mt-4">
@@ -222,6 +221,6 @@ export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: numb
       <div className="flex flex-1 gap-1" aria-hidden>{Array.from({ length: limit }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < used ? (full ? "bg-amber-500" : "bg-violet-500") : "bg-slate-100"}`} />)}</div>
       <span className={`shrink-0 text-xs font-semibold ${full ? "text-amber-700" : "text-slate-600"}`}>{Math.min(used, 99)} of {limit} plugins</span>
     </div>
-    <p className="mt-1.5 text-xs text-slate-500">{used > limit ? "You can keep every plugin you have. To add another, remove one or get To Do Unlimited." : "Plugins from the Plugin Gallery, shared by WorkHub and LifeHub. Built-in sections are always free."} · No AI on Free</p>
+    <p className="mt-1.5 text-xs text-slate-500">{used > limit ? "You can keep every plugin you have. To add another, remove one or get To Do Unlimited." : "Plugins from the Plugin Gallery, shared by WorkHub and LifeHub. Built-in sections are always free."} · {plan.ai.left > 0 ? `${plan.ai.left} of ${FREE_AI_TRIES} free AI tries left` : "Free AI tries used"}</p>
   </div>;
 }

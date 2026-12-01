@@ -5,17 +5,14 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 const FULL = "Cooked Fitness by Arise: Premium All in one Health & Fitness App";
 const read = (p: string) => readFileSync(p, "utf8");
 
-test("subscription pages show the full Cooked Fitness by Arise name", () => {
-  for (const f of ["client/src/components/hub-pieces/TodoPlan.tsx", "client/src/pages/fit/FitPlus.tsx", "server/plans.ts"]) {
-    assert.ok(read(f).includes(FULL), `${f} shows the full name`);
-  }
-  // Perk lists: the app name, then the description in smaller type.
-  // The To Do Unlimited page lists shared/allAccess.ts's perks (one list for the website, the apps and the upgrade box).
+test("Cooked's own subscription page shows the full Cooked Fitness by Arise name; To Do Unlimited doesn't list Cooked", () => {
+  assert.ok(read("client/src/pages/fit/FitPlus.tsx").includes(FULL), "FitPlus shows the full name");
+  // To Do Unlimited (Nov 30, 2026): Cooked isn't an app in the App Store, so the plan lists premium plugins
+  // (fitness, health) instead of naming it.
+  for (const f of ["shared/allAccess.ts", "client/src/components/hub-pieces/TodoPlan.tsx"]) assert.ok(!read(f).includes('"Cooked Fitness by Arise", detail'), f);
+  assert.match(read("shared/allAccess.ts"), /app: "Premium plugins", detail: "Fitness, health and food/);
   assert.match(read("client/src/pages/AllAccess.tsx"), /ALL_ACCESS\.perks\.map/);
-  for (const f of ["shared/allAccess.ts", "client/src/components/arise-notes/SettingsScreen.tsx"]) {
-    const s = read(f);
-    assert.ok(s.includes('"Cooked Fitness by Arise"') && s.includes('"Premium All in one Health & Fitness App'), `${f} splits name and description`);
-  }
+  assert.ok(!read("client/src/components/arise-notes/SettingsScreen.tsx").includes('"Cooked Fitness by Arise", "Premium'), "Notes' list of To Do Unlimited doesn't name Cooked");
   assert.ok(read("shared/cookedName.ts").includes(FULL));
 });
 

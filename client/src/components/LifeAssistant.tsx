@@ -97,9 +97,10 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   hub?: "life" | "family" | "work"; extra?: AssistantExtra;
 }) {
   const [open, setOpen] = useState(false);
-  // The iPhone app asks "Send what you type to AI?" as the chat opens the first time, not after the first message,
-  // so nobody sits watching "Thinking…" while the question waits (App Review 5.1.2(i): asked before anything is sent).
-  useEffect(() => { if (open && isNativeApp() && !aiAllowed()) void askAiConsent(); }, [open]);
+  // On the iPhone, "Send what you type to AI?" comes first, on its own, before the chat opens (App Review 5.1.2(i)).
+  // The chat opens only after Allow: no keyboard coming up under the question, no "Thinking…" waiting on it, and it's
+  // never asked twice in a row. "Not now" leaves the chat closed; the next tap asks again.
+  const gate = async (): Promise<boolean> => !isNativeApp() || aiAllowed() || await askAiConsent();
   const [settings, setSettings] = useState(false);
   // Saved chats, kept on this device: the newest is picked up again if it's from the last 6 hours.
   const CHATS = `${KEY}s-${hub}`;
@@ -141,7 +142,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const deleteChat = (id: string) => setChats((all) => { const next = all.filter((c) => c.id !== id); try { localStorage.setItem(CHATS, JSON.stringify(next)); } catch { /* */ } if (id === chatId) { setTurns([]); setChatId(uid()); } return next; });
   // Opened from elsewhere: the menu bar's Arise Intelligence button, the iPhone widget (?ai=1), a "Ask Arise Intelligence about this".
   useEffect(() => {
-    const show = (d: Partial<AiAsk> | null | undefined) => {
+    const show = (d: Partial<AiAsk> | null | undefined) => { void gate().then((ok) => { if (ok) showNow(d); }); };
+    const showNow = (d: Partial<AiAsk> | null | undefined) => {
       setOpen(true); setSettings(false); setShowChats(false);
       // Siri: "ask Arise Intelligence …" sends it now (and reads the answer aloud); talk mode starts listening.
       if (d?.send && d.text?.trim()) { window.setTimeout(() => void sendRef.current(d.text!, { voice: !!d.voice }), 250); return; }
@@ -155,7 +157,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     window.addEventListener(OPEN_AI, go);
     // A widget tap that came in before Arise Intelligence was on screen.
     const waiting = takeAiLink(); if (waiting) show(waiting);
-    try { const q = new URLSearchParams(location.search); if (q.get("ai") === "1" || /[#&?]ai=1\b/.test(location.hash)) { setOpen(true); if (q.get("new") === "1") newChat(); } } catch { /* no address */ }
+    try { const q = new URLSearchParams(location.search); if (q.get("ai") === "1" || /[#&?]ai=1\b/.test(location.hash)) { void gate().then((ok) => { if (!ok) return; setOpen(true); if (q.get("new") === "1") newChat(); }); } } catch { /* no address */ }
     return () => window.removeEventListener(OPEN_AI, go);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Adds picked, pasted or dropped files: photos become JPEGs, the rest are sent as they are (15 MB each, 6 at most). */
@@ -530,7 +532,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
 
   return <>
-    {!open && <button type="button" onClick={() => setOpen(true)} aria-label="Open Arise Intelligence" data-testid="hub-chat-open" data-duo-chrome=""
+    {!open && <button type="button" onClick={() => void gate().then((ok) => { if (ok) setOpen(true); })} aria-label="Open Arise Intelligence" data-testid="hub-chat-open" data-duo-chrome=""
       className={`fixed right-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-90 max-sm:hidden sm:inline-flex ${accent}`} style={{ bottom: `calc(max(1.25rem, env(safe-area-inset-bottom)) + ${(lift ? 4.25 : 0) + raiseRem}rem)` }}>
       <Sparkles className="h-6 w-6" />
     </button>}

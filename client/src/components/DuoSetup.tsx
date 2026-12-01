@@ -1,8 +1,8 @@
 // Arise To Do's first-run setup (Nov 2026): full-screen pages that actually set the app up, before the
 // tour. Pick a look, pick goals, tell it your day (a routine of repeating reminders is made from it), then
 // pick your first apps. It always draws in day mode (on the page body, outside the hub's night mode and
-// theme), and nothing slides sideways. It respects Free's 3 plugins: Reminders (the routine) is included
-// and never uses one; Health & Fitness trackers don't either; the rest of the starters each use one.
+// theme), and nothing slides sideways. It respects Free's 3 plugins: every starter plugin uses one (only Calendar and
+// Tasks come with the app; Reminders, the routine made here, is part of Tasks).
 //
 // What each page does (Nov 30, 2026):
 //  - Look: tapping a card switches the hub's theme right away (each card is a preview of the Tasks screen in it).
@@ -13,7 +13,7 @@
 //  - Plugins: the picked ones are added to LifeHub's menu.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Apple, ArrowLeft, Check, CloudSun, Dumbbell, FileText, Globe, Loader2, Moon, Sparkles, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
+import { Apple, ArrowLeft, Check, Clapperboard, CloudSun, Droplets, Dumbbell, FileText, Globe, Loader2, Moon, Plane, Sparkles, Table, Target, Timer, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
 import HubLookPreview, { type PreviewColors } from "@/components/looks/HubLookPreview";
 import { HUB_THEMES } from "@shared/appThemes";
 import { setTheme, type AnyLayout } from "@shared/hubLayout";
@@ -57,6 +57,9 @@ const STARTER_APPS: { id: string; icon: LucideIcon }[] = [
   { id: "life-fit-meal-prep", icon: UtensilsCrossed }, { id: "life-office-doc", icon: FileText },
   { id: "life-fit-workouts", icon: Dumbbell }, { id: "life-fit-sleep", icon: Moon },
   { id: "life-wiki", icon: Globe }, { id: "life-atmosphere", icon: CloudSun },
+  { id: "life-goals", icon: Target }, { id: "life-fit-water", icon: Droplets },
+  { id: "life-focushub", icon: Timer }, { id: "life-office-sheet", icon: Table },
+  { id: "life-screen", icon: Clapperboard }, { id: "life-trips", icon: Plane },
 ];
 /** Which starters fit which goals: those come first, marked "Fits your goals". */
 const FITS: Partial<Record<PlanFocus, string[]>> = {
@@ -64,11 +67,11 @@ const FITS: Partial<Record<PlanFocus, string[]>> = {
   move: ["life-fit-workouts"], stretch: ["life-fit-workouts"], sleep: ["life-fit-sleep", "life-atmosphere"],
   money: ["life-moneyhub"], home: ["life-moneyhub"], journal: ["life-office-doc"], gratitude: ["life-office-doc"],
   organized: ["life-office-doc"], career: ["life-office-doc"], goals: ["life-office-doc"], create: ["life-office-doc"],
-  read: ["life-wiki"], learn: ["life-wiki"],
+  read: ["life-wiki"], learn: ["life-wiki"], water: ["life-fit-water"], mornings: ["life-focushub"],
 };
 /** How many favorites the step shows: the list above, topped up with the Plugin Gallery's featured ones
  *  (so the step is never empty if a plugin above is renamed or retired). */
-const STARTER_COUNT = 8;
+const STARTER_COUNT = 14;
 /** The planner takes up to 12 goals (shared/lifePlan.ts cleanPlanRequest). */
 const MAX_GOALS = 12;
 /** Adds one plugin to LifeHub, whatever kind it is (the same as the Plugin Gallery's Add). */
@@ -284,7 +287,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
 
         {step === "apps" && <>
           {head("Choose your first plugins", <>Here are favorites to start with. There are <b className="font-semibold text-[#111018]">{PLUGIN_COUNT_LABEL} plugins</b> in the Plugin Gallery whenever you want more.</>)}
-          {!unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-center text-[12.5px] text-[#3f35c9]" data-testid="setup-free-note">{roomLeft > 0 ? `Free includes 3 plugins. ${roomLeft} left to pick.` : "Your 3 free plugins are picked."} The ones marked Included don't count. Unlimited unlocks every plugin.</p>}
+          {!unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-center text-[12.5px] text-[#3f35c9]" data-testid="setup-free-note">{roomLeft > 0 ? `Free includes 3 plugins. ${roomLeft} left to pick.` : "Your 3 free plugins are picked."} Unlimited unlocks every plugin.</p>}
           <div className="mt-3 grid grid-cols-2 gap-2" data-testid="setup-apps">
             {starters.map(({ id, icon: Icon, p, fits }) => { const on = picked.includes(id); const counts = uses(p); const full = !on && counts && roomLeft <= 0; return <button key={id} type="button" aria-pressed={on} disabled={full} onClick={() => setPicked(toggle(picked, id))} data-testid={`setup-app-${id}`}
               className={`flex min-w-0 items-start gap-2.5 rounded-2xl border p-2.5 text-left transition active:scale-[.98] disabled:opacity-40 ${on ? "border-[#5b4fe0] bg-[#f4f2ff]" : "border-black/10 bg-white"}`}>
@@ -292,10 +295,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
               <span className="min-w-0 flex-1">
                 <span className="flex items-start justify-between gap-1 text-[14px] font-bold leading-tight">{p.name}{on && <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-[#5d5a6b]">{p.tagline}</span>
-                {(fits || (!unlimited && !counts)) && <span className="mt-1 flex flex-wrap gap-1">
-                  {fits && <span className="rounded-full bg-[#5b4fe0]/10 px-1.5 py-px text-[10.5px] font-bold text-[#3f35c9]">Fits your goals</span>}
-                  {!unlimited && !counts && <span className="rounded-full bg-emerald-50 px-1.5 py-px text-[10.5px] font-bold text-emerald-700">Included</span>}
-                </span>}
+                {fits && <span className="mt-1 flex"><span className="rounded-full bg-[#5b4fe0]/10 px-1.5 py-px text-[10.5px] font-bold text-[#3f35c9]">Fits your goals</span></span>}
               </span>
             </button>; })}
           </div>

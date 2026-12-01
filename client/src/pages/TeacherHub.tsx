@@ -671,7 +671,7 @@ function TeacherHubPage() {
     return prev;
   }), [setWorkspaceRaw]);
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */
-  const startAdding = (x: { start?: any }) => { if (todoPlan && !todoPlan.unlimited) openUpgrade("ai"); else setAdding(x); };
+  const startAdding = (x: { start?: any }) => { if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
   // The teacher's accent, handed to the stylesheet as a pair of custom properties.
   const accent = cleanAccent(workspace.profile.accent) || DEFAULT_ACCENT;
   // Left for pages outside the hub (the Reader page reads it as ACCENT_KEY) so they can match.

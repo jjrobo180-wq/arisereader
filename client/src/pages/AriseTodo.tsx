@@ -1472,6 +1472,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
   const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
   const togglePlugin = (p: Plugin, on: boolean) => {
+        // Every plugin uses one of Free's 3, Health & Fitness trackers included (FamilyHub's don't count against anyone).
+        if (on && !familySpace && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
+        if (on && !familySpace && p.id === "life-cooked" && !todoPlan?.unlimited && !family.fitSplit) { openUpgrade("apps"); return; }
         if (p.target.kind === "fitPart") {
           const id = p.id;
           setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, on) }));

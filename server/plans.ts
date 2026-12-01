@@ -35,7 +35,7 @@ import {
 } from "../shared/plans";
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
-import { AI_LIMIT, FAIR_USE, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
+import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
 
 /** The Reader's own data, locked for a new account without a Reader plan (see readerGate). */
 export const READER_LOCKED = ["/api/books", "/api/student", "/api/custom-quizzes", "/api/reading-assessment", "/api/quiz-review", "/api/quiz-requests", "/api/instant-quiz", "/api/iarise-course", "/api/fyp", "/api/reading-profile", "/api/avatar-world", "/api/news/books", "/api/reads/books", "/api/leaderboard", "/api/parent", "/api/teacher"];
@@ -1083,7 +1083,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return ALL_ACCESS.trialDays;
   };
   const ALL_ACCESS_NAME = "Arise To Do Unlimited";
-  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and Cooked Fitness by Arise: Premium All in one Health & Fitness App with a guest pass. On the website, Podster is ad-free too.";
+  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and every premium plugin, fitness and health included. On the website, Podster is ad-free too.";
   /** Opens Stripe's payment page for To Do Unlimited. `returnPath` (in the body) says which app to come back to. */
   const allAccessCheckout = async (req: any): Promise<string> => {
     const buyer: AnyUser = req.user;
@@ -1588,15 +1588,28 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   };
   const AI_KEY = (id: number) => `todo_ai_usage_u${id}`;
   /** This month's AI uses for this person: the allowance, how many are used, and how many are left. */
+  /** Free accounts' tries of the AI, counted for good (FREE_AI_TRIES in all, never reset). */
+  const AI_TRY_KEY = (id: number) => `todo_ai_tries_u${id}`;
   const aiUsage = async (user: AnyUser) => {
     const plan = await todoUnlimited(user);
-    const limit = plan.unlimited ? UNLIMITED_AI_PER_MONTH : 0;
+    if (!plan.unlimited) {
+      const tried = Math.max(0, Number(parse<{ count?: number }>(await read(AI_TRY_KEY(user.id)), {}).count) || 0);
+      return { limit: FREE_AI_TRIES, used: tried, left: Math.max(0, FREE_AI_TRIES - tried), unlimited: false, admin: false, trial: true };
+    }
+    const limit = UNLIMITED_AI_PER_MONTH;
     const saved = parse<{ month?: string; count?: number }>(await read(AI_KEY(user.id)), {});
     const used = saved.month === aiMonth(now()) ? Math.max(0, Number(saved.count) || 0) : 0;
-    return { limit, used, left: Math.max(0, limit - used), unlimited: plan.unlimited, admin: plan.via === "admin" };
+    return { limit, used, left: Math.max(0, limit - used), unlimited: plan.unlimited, admin: plan.via === "admin", trial: false };
   };
-  /** Counts one AI use (after it worked). */
-  const countAiUse = async (user: AnyUser) => {
+  /** Counts one AI use (after it worked): a free try, or one of this month's on Unlimited. */
+  const countAiUse = async (user: AnyUser, trial = false) => {
+    if (trial) {
+      await serial(async () => {
+        const tried = Math.max(0, Number(parse<{ count?: number }>(await read(AI_TRY_KEY(user.id)), {}).count) || 0);
+        await write(AI_TRY_KEY(user.id), JSON.stringify({ count: tried + 1 }));
+      });
+      return;
+    }
     await serial(async () => {
       const month = aiMonth(now());
       const saved = parse<{ month?: string; count?: number }>(await read(AI_KEY(user.id)), {});
@@ -1619,10 +1632,10 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
           code: AI_LIMIT, limit: usage.limit, used: usage.used, unlimited: usage.unlimited,
           message: usage.unlimited
             ? `You've reached this month's fair-use limit of ${usage.limit} AI uses. It resets on the 1st.`
-            : "AI is part of Arise To Do Unlimited, along with every plugin in the Plugin Gallery.",
+            : `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Arise To Do Unlimited, along with every plugin in the Plugin Gallery.`,
         });
       }
-      res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user).catch(() => {}); });
+      res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user, usage.trial).catch(() => {}); });
       next();
     } catch (e) { next(); }
   };

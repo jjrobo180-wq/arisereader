@@ -102,12 +102,18 @@ function saveSessionCookie(user: AuthUser | null, token: string | null) {
     clearSessionBackup();
   }
 }
+/** A side of the split screen (pages/DuoSplit.tsx): the app again, in a frame, signed in as the app around it. */
+const inSplitPane = () => { try { return window.self !== window.top && window.name.startsWith("duo-pane-"); } catch { return false; } };
 function loadSessionCookie(): { user: AuthUser | null; token: string | null } {
   // Inside the sample Duo viewer: the made-up sample profile, never the visitor's own sign-in.
   if (isSampleMode()) return { user: SAMPLE_USER as AuthUser, token: SAMPLE_TOKEN };
   try {
     // The cookie first; if the phone dropped it, the copy kept in storage (and the cookie is put back).
-    let raw = getCookie(COOKIE_NAME);
+    // A split-screen side uses the sign-in the app around it keeps (the stored copy, which it keeps up to date). In the
+    // iPhone app a frame can see an old cookie the app itself no longer uses (an account signed out of long ago), and
+    // checking that one signed the person out of everything (Nov 30, 2026).
+    const pane = inSplitPane();
+    let raw = pane ? readSessionBackup() || getCookie(COOKIE_NAME) : getCookie(COOKIE_NAME);
     let fromBackup = false;
     if (!raw) { raw = readSessionBackup(); fromBackup = !!raw; }
     if (!raw) return { user: null, token: null };
@@ -281,7 +287,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Only the server saying "this sign-in is no good" signs the person out. A slow connection or a server
         // hiccup keeps the sign-in they have, so opening the app in a school with poor Wi-Fi doesn't log them out.
         if (res.status === 401 || res.status === 403) {
-          setUser(null); setToken(null); persistSession(null, null);
+          // A split-screen side never signs the whole app out: only the app around it decides that.
+          setUser(null); setToken(null); if (!inSplitPane()) persistSession(null, null);
           return { ok: true as const, userData: null };
         }
         if (!res.ok) return { ok: false as const, userData: null };

@@ -219,16 +219,29 @@ const frame = (inner: string) => `
 const P = 'style="color: #ccc; font-size: 16px; line-height: 1.6;"';
 
 /** To someone signing up for Arise To Do: the code that proves the email is theirs. */
+// Arise To Do's own look (its emails used to wear Arise Reader's name and orange): white, its violet, its name.
+const TODO_INK = 'style="color: #3d3a4b; font-size: 16px; line-height: 1.6;"';
+const todoFrame = (inner: string) => `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #ffffff; color: #111018; padding: 36px 32px; border-radius: 16px; border: 1px solid #e7e5f2;">
+      <div style="text-align: center; margin-bottom: 26px;">
+        <div style="display: inline-block; width: 48px; height: 48px; line-height: 48px; border-radius: 14px; background: #5b4fe0; color: #ffffff; font-size: 24px; font-weight: 800;">A</div>
+        <h1 style="color: #111018; font-size: 24px; margin: 12px 0 0 0;">Arise To Do</h1>
+        <p style="color: #77748a; margin: 4px 0 0 0; font-size: 14px;">Life, work and family in one app</p>
+      </div>${inner}
+    </div>
+  `;
+
+/** To someone signing up for Arise To Do: the code that proves the email is theirs. */
 export function todoEmailCodeEmail(displayName: string, code: string): string {
-  return frame(`
-      <h2 style="color: #FF5900; font-size: 22px;">Confirm your email</h2>
-      <p ${P}>Hi ${esc(displayName)},</p>
-      <p ${P}>Type this code on the sign-up page to finish setting up your Arise To Do account:</p>
-      <div style="background: #2a2a2a; border-radius: 8px; padding: 20px; margin: 20px 0; text-align: center;">
-        <p style="color: #FF5900; font-size: 34px; letter-spacing: 8px; margin: 0; font-weight: bold;">${esc(code)}</p>
+  return todoFrame(`
+      <h2 style="color: #111018; font-size: 20px; margin: 0 0 8px 0;">Confirm your email</h2>
+      <p ${TODO_INK}>Hi ${esc(displayName)},</p>
+      <p ${TODO_INK}>Type this code in the app to finish setting up your Arise To Do account:</p>
+      <div style="background: #f4f2ff; border-radius: 12px; padding: 20px; margin: 20px 0; text-align: center;">
+        <p style="color: #3f35c9; font-size: 34px; letter-spacing: 8px; margin: 0; font-weight: bold;">${esc(code)}</p>
       </div>
-      <p ${P}>The code works for ${CODE_MINUTES} minutes. Confirming your email is how we can reach you about your account and let you reset your password.</p>
-      <p style="color: #666; font-size: 14px; margin-top: 30px;">If you didn't sign up, you can ignore this email.</p>
+      <p ${TODO_INK}>The code works for ${CODE_MINUTES} minutes. Confirming your email is how we can reach you about your account and let you reset your password.</p>
+      <p style="color: #77748a; font-size: 14px; margin-top: 28px;">If you didn't sign up, you can ignore this email.</p>
   `);
 }
 

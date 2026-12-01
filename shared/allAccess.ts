@@ -16,7 +16,7 @@ export const ALL_ACCESS = {
     { app: "Arise Intelligence", detail: "The AI that knows your day: adds tasks, plans your week, makes documents and answers anything" },
     { app: "50 GB of storage", detail: "For your files, photos and documents (Free has 1 GB)" },
     { app: "Notes", detail: "Notes Plus: 1,500 recording minutes a month" },
-    { app: "Cooked Fitness by Arise", detail: "Premium All in one Health & Fitness App, with a guest pass for a friend" },
+    { app: "Premium plugins", detail: "Fitness, health and food: workouts, sleep, meal plans, recipes and every premium tracker" },
     { app: "Arise Podcasts", detail: "Ad-free listening" },
   ],
 } as const;
@@ -36,7 +36,7 @@ export function usRegion(lang?: string | null): boolean {
 export type AllAccessApp = "todo" | "fit" | "notes" | "podster";
 export const ALL_ACCESS_APPS: Record<AllAccessApp, { name: string; from: string; to: string; site: string; perk: string }> = {
   todo: { name: "Arise To Do", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: "All 500+ plugins" },
-  fit: { name: "Cooked Fitness by Arise", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Cooked Fitness by Arise" },
+  fit: { name: "Cooked Fitness by Arise", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Premium plugins" },
   notes: { name: "Arise Notes", from: "#5169ed", to: "#11b9af", site: "https://arisetodo.com/notes/", perk: "Notes" },
   podster: { name: "Podster", from: "#8b64e9", to: "#5169ed", site: "https://arisetodo.com/podster/", perk: "Arise Podcasts" },
 };
