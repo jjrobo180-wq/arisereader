@@ -29,5 +29,7 @@ test("To Do Home shows the card and tile when Health & Fitness is on", () => {
   assert.match(home, /FitHomeCard onOpen=\{openFitness\}/);
   assert.match(home, /id: "live-fitness"/);
   const duo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
-  assert.match(duo, /openFitness=\{!familySpace && isOn\("cooked", family\)/);
+  // It opens a tracker (Food Diary first), never the old all-in-one app (Nov 30, 2026).
+  assert.match(duo, /openFitness=\{!familySpace && fitTrackersOn\(family\) \? \(\) => openFit\(null\) : undefined\}/);
+  assert.doesNotMatch(duo, /shown === "cooked"/);
 });

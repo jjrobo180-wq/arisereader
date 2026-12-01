@@ -3,6 +3,7 @@
 import { hubNightClass } from "@/lib/hubNight";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { backToHub, hubLabel } from "@/lib/hubs";
 import { askAppAi, saveLabel, useAppData } from "@/lib/cloudDocs";
 import { ArrowLeft, Check, ClipboardCopy, Sparkles, Trash2 } from "lucide-react";
 
@@ -75,7 +76,7 @@ export default function PremiumStudio() {
     catch { setMessage("Couldn't copy. Select the result text instead."); }
   };
   return <main className={`${hubNightClass()} min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8`}><div className="mx-auto max-w-6xl space-y-6">
-    <header><a href={user?.role === "parent" ? "#/lifehub" : "#/workhub"} className="text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={16} className="inline"/> Back to my hub</a>
+    <header><a href={backToHub(user)} className="text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={16} className="inline"/> Back to {hubLabel(backToHub(user))}</a>
       <h1 className="mt-3 text-3xl font-extrabold">A.R.I.S.E. AI Apps</h1><p className="mt-1 text-sm text-slate-600">Plan, write and create. Your generated work is saved to your account.</p></header>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr]">
       <nav aria-label="AI tools" className="rounded-2xl border border-slate-200 bg-white p-3">

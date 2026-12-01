@@ -1190,7 +1190,7 @@ export function dayLabel(key: string, today: string): string {
   const d = fromKey(key);
   return `${WEEKDAYS[d.getDay()].slice(0, 3)}, ${MONTH_SHORT[d.getMonth()]} ${d.getDate()}${key.slice(0, 4) !== today.slice(0, 4) ? `, ${key.slice(0, 4)}` : ""}`;
 }
-const FOOD_OPEN = ["kit-fit:life-fit-food", "health", "cooked", "meals"];
+const FOOD_OPEN = ["kit-fit:life-fit-food", "health", "meals"];
 
 /**
  * Cards for the things an answer is about, from their real data. `lineOf` (optional) gives the picture's own line for

@@ -170,3 +170,26 @@ export function splitCombinedFit<F extends { fitInstalled?: string[]; fitSplit?:
 }
 /** Whether the combined Health & Fitness app shows in the menu: not once it's been split into its trackers. */
 export const combinedFitInMenu = (f: { fitSplit?: boolean; fitInstalled?: string[] }) => !f.fitSplit && !(f.fitInstalled?.length);
+
+/**
+ * The old all-in-one "Arise Health & Fitness" app is gone (the owner, Nov 30, 2026: "it should be deleted on all
+ * devices and nothing should be wired to it"). Everything that used to open it opens the tracker that does the job:
+ * a meal or the Home card opens Food Diary, a workout opens Workouts, water opens Water.
+ */
+export function trackerForPart(part?: string | null): string {
+  const hit = part ? FIT_PLUGINS.find((x) => (x.parts as string[]).includes(part)) : undefined;
+  return (hit ?? FIT_PLUGIN_BY_ID.get("life-fit-food")!).id;
+}
+/** Health & Fitness is on when any tracker is added. */
+export const fitTrackersOn = (f: { fitInstalled?: string[] }) => !!f.fitInstalled?.some((x) => FIT_PLUGIN_BY_ID.has(x));
+/** What the Home card opens: Food Diary (it shows calories) if added, otherwise the first tracker they have. */
+export const homeFitTracker = (installed: readonly string[] | undefined) =>
+  installed?.includes("life-fit-food") ? "life-fit-food" : installed?.find((x) => FIT_PLUGIN_BY_ID.has(x)) ?? "life-fit-food";
+/** The part a reminder's action is about ("go=cooked&do=sleep-start" → sleep, "do=breathe" → breathing). */
+export function partForAction(action?: string | null): string | null {
+  const a = String(action || "").toLowerCase();
+  if (!a) return null;
+  const rules: [RegExp, string][] = [[/^(train|workout)/, "train"], [/^sleep|^bed|^wake/, "sleep"], [/^yoga/, "yoga"], [/^(breathe|meditat|mind)/, "mind"],
+    [/^(stretch|mobility)/, "mobility"], [/^fast/, "fast"], [/^water|^drink/, "water"], [/^(med|pill|dose)/, "meds"], [/^(run|walk)/, "run"], [/^step/, "steps"]];
+  return rules.find(([r]) => r.test(a))?.[1] ?? "food";
+}

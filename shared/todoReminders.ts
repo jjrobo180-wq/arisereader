@@ -8,6 +8,7 @@
 //  - Workout and weigh-in reminders on the chosen days, a mood check-in, and an evening recap.
 //  - News headlines, as many a day as chosen. These carry `news`; the server fills in the headline.
 // Nothing is sent during quiet hours.
+import { fitTrackersOn } from "./fitGroups";
 import { billLink, checkinLink, eventLink, healthLink, logLink, pillLink, taskLink } from "./notifyLinks";
 import { addDays, billDue, choreDueOn, choreDoneOn, cleanFamily, eventsOn, isOn, type Meal } from "./familyHub";
 import { localParts, MORNING_UNTIL_HOUR, type HubReminder } from "./hubReminders";
@@ -93,7 +94,7 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
 
   // Daily check-ins (shared/dailyCheckins.ts): log each meal, train, weigh in, habits and routines with a time.
   // They come back (when "Keep after me" is on) until done; "done" comes from the phone, which sees Cooked too.
-  const basePlan = dailyReminderPlan({ settings: family.daily, cooked: isOn("cooked", family), family, habits: isOn("habits", family), routines: isOn("routines", family) }, date);
+  const basePlan = dailyReminderPlan({ settings: family.daily, cooked: fitTrackersOn(family), family, habits: isOn("habits", family), routines: isOn("routines", family) }, date);
   // The daily check-in (shared/rise.ts): once it's been used, each reminder also says why it matters (it still opens
   // the exact place it's about), and the morning nudge and the evening streak saver, which open the check-in, join in.
   const rise = family.rise;
@@ -103,7 +104,7 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
     ...basePlan.map((r) => { const why = motivation(rise, date, r.id); return { ...r, body: why ? `${r.body.replace(/\.$/, "")}. ${why}` : r.body }; }),
     ...riseReminders(rise, date, totalToday ? { done: Math.max(doneToday, rise.days.find((d) => d.date === date)?.done ?? 0), total: totalToday } : null, goUrl("tasks", "view=today&rise=start")),
   ].sort((a, b) => a.time.localeCompare(b.time)) : basePlan;
-  const dailyCovers = isOn("cooked", family) && family.daily?.on !== false;
+  const dailyCovers = fitTrackersOn(family) && family.daily?.on !== false;
   out.push(...dueDailyReminders(dailyPlan, { date, minutes, sent, keyPrefix: "todo:daily:", url: goUrl("tasks", "view=today"), link: (id) => checkinLink(TODO_REMINDER_URL, id), followUps: prefs.level === "persistent" ? FOLLOW_UPS : 0, every: FOLLOW_UP_EVERY, window: SEND_WINDOW_MINUTES }));
 
   const events = isOn("calendar", family) ? eventsFor(ws, family, date) : [];

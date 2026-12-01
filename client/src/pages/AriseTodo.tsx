@@ -13,7 +13,7 @@ import { useSavedChoice } from "@/lib/useSavedChoice";
 import { useBackToStart } from "@/lib/useBackToStart";
 import { useStayOnRefresh } from "@/lib/useStayOnRefresh";
 
-import { goToReader, goToSignIn } from "@/lib/hubs";
+import { goToReader, goToSignIn, rememberHub } from "@/lib/hubs";
 import {
   ArrowLeft, CalendarDays, Check, CheckCircle2, CheckSquare,
   Circle, Clock3, FileUp, FolderPlus, Heart, Home, ListTodo,
@@ -172,7 +172,6 @@ import { SuperHeadExtra } from "@/components/super-apps/superHeadExtra";
 // Today's check-ins keep their done list current for reminders (components/daily/useDailyCheckins.ts).
 const DailyDoneSync = lazy(() => import("@/components/daily/WithDaily").then((m) => ({ default: m.SafeDailyDoneSync })));
 // Cooked, Cooked PT, Arise Notes and Podster as plugins inside To Do (each loaded when it's first opened).
-const CookedInDuo = lazy(() => import("@/components/super-apps/CookedInDuo"));
 const FitTrackerInDuo = lazy(() => import("@/components/super-apps/CookedInDuo").then((m) => ({ default: m.FitTrackerInDuo })));
 const CookedPtInDuo = lazy(() => import("@/components/super-apps/CookedPtInDuo"));
 const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
@@ -181,7 +180,7 @@ const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
-import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, setFitInstalled, splitCombinedFit } from "@shared/fitGroups";
+import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
@@ -388,6 +387,8 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
  *  (server/familySpace.ts). `onFamilyPeople` opens the family's people and code (pages/FamilyHub.tsx). */
 export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family"; onFamilyPeople?: () => void } = {}) {
   const familySpace = space === "family";
+  // Pages opened from here on their own address (AI tools, Office, premium apps) come back here, not to WorkHub.
+  useEffect(() => { if (!inDuoPane()) rememberHub(familySpace ? "family" : "life"); }, [familySpace]);
   // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
   const aiAdd = useRef<() => void>(() => {});
   useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
@@ -466,7 +467,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   useEffect(() => {
     try { if (sessionStorage.getItem("lifehub_tab") === "reader") { sessionStorage.removeItem("lifehub_tab"); setSectionState("reader"); } } catch { /* fine */ }
   }, [location]);
+  /** Opens a Health & Fitness tracker (set up below, once the open app's state exists). */
+  const openFitRef = useRef<(part?: string | null) => void>(() => {});
   const setSection = (next: FamilySection) => {
+    // The old all-in-one Arise Health & Fitness app is gone: anything still pointing at it opens a tracker instead.
+    if (next === "cooked") { openFitRef.current(null); return; }
     setSectionState(next);
     try { if (!inDuoPane()) localStorage.setItem(familySpace ? FAMILY_SECTION_KEY : SECTION_KEY, next); } catch {}
     window.scrollTo({ top: 0 });
@@ -507,6 +512,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       const params = new URLSearchParams(hash.slice(q + 1));
       let go = params.get("go");
       if (!go) return;
+      // A link or reminder made for the old Arise Health & Fitness app (a meal, a trainer's message): the tracker for it.
+      if (go === "cooked") { dismissOverlays(); openFitRef.current(params.get("page") || (params.get("coach") ? "coach" : partForAction(params.get("do")))); params.delete("do"); go = "fit"; }
       // A Home Screen widget (lib/duoFocus.ts listenForWidgetGo): Add opens a new task, a task opens that task, and
       // the calendar falls back to upcoming tasks when the Calendar is switched off.
       const widgetTask = params.get("task");
@@ -944,10 +951,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Already on a para team: Para Team is added to LifeHub's apps once.
   // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
   // splitCombinedFit). Only after the account has loaded, so it acts on their real data.
-  const cookedOn = isOn("cooked", family);
+  // (The app itself is retired, so this reads whether they'd had it rather than isOn.)
+  const cookedOn = family.sections.cooked === true;
   useEffect(() => {
     if (familySpace || !sync.loaded || sync.recovery || !splitCombinedFit(family, cookedOn)) return;
-    setFamily((f) => splitCombinedFit(f, isOn("cooked", f)) ?? f);
+    setFamily((f) => splitCombinedFit(f, f.sections.cooked === true) ?? f);
   }, [familySpace, sync.loaded, sync.recovery, cookedOn, family.fitSplit]); // eslint-disable-line react-hooks/exhaustive-deps
   useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
     const p = officeAppPlugin("life", "life-para-team");
@@ -1206,6 +1214,16 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Leaves whatever full-page app is open. Every nav entry calls this before opening its own, so
    *  one more app can never leave a stale one showing — which is what made tapping Home while Drop
    *  was open look like a frozen screen. */
+  /** A Health & Fitness tracker: the one for this part (a meal opens Food Diary), or the Home card's. It's added to
+   *  their apps if it wasn't, since they're using it. */
+  const openFit = (part?: string | null) => {
+    const id = part ? trackerForPart(part) : homeFitTracker(family.fitInstalled);
+    setFamily((f) => (fitInstalledOn(f.fitInstalled, id) ? f : { ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, true) }));
+    setStore(false);
+    setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false);
+    setKitOpen(`fit:${id}`);
+  };
+  openFitRef.current = openFit;
   const closeApps = () => { setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false); setKitOpenState(null); };
   /** A tapped notification must land on its screen, not behind whatever was open: full-page apps, the task editor (it's
    *  kept for 12 hours and reopens by itself when the app starts), the Plugin Gallery, search, Customize and the menus. */
@@ -1261,7 +1279,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...pinnableSheets.map((p) => ({ id: `sheets-app-${p.id}`, label: p.name, icon: <Table />, active: sheetsAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setSheetsAppOpen(p.id); } })),
     ...installedOffice.map((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; return { id: `office-app-${p.id}`, label: p.name, icon: <OfficeAppIcon icon={p.icon} />, active: !!pro && kitOpen === `pro:${pro}`, color: p.color, onClick: () => { closeApps(); if (pro) setKitOpen(`pro:${pro}`); else if (p.target.kind === "officeApp") window.location.hash = p.target.href; } }; }),
     { id: "arise-office", label: "WorkHub Essentials", icon: <Table />, active: false, color: "#4f46e5", onClick: () => { window.location.hash = "#/office"; } },
-    { id: "arise-ai-apps", label: "AI Apps", icon: <Sparkles />, active: false, color: "#7c3aed", onClick: () => { window.location.hash = "#/ai-apps"; } },
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),
@@ -1362,11 +1379,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 // LifeHub: your own (Cooked and Accountability are yours). FamilyHub: the family's, shared by everyone in it,
                 // and each tick is saved under the name of whoever ticked it.
                 // Each hub shows check-ins only from the plugins installed in that hub (Nov 25, 2026).
-                on: { cooked: isOn("cooked", family), accountability: isOn("accountability", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family) },
+                on: { cooked: fitTrackersOn(family), accountability: isOn("accountability", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family) },
                 shared: familySpace, by: familySpace ? (user?.displayName || "") : "", writeDone: !familySpace,
                 // Where a check-in is tracked in full: Cooked on the right screen, or Accountability on that task.
                 open: (c) => {
-                  if (c.open.section === "cooked") { setSuperStart({ app: "cooked", page: c.open.app || null, s: null, e: null, coach: null, at: Date.now() }); setSection("cooked" as FamilySection); return; }
+                  if (c.open.section === "cooked") { openFit(c.open.app || null); return; }
                   if (c.open.acctTask) { const h = window.location.hash.split("?")[0] || "#/lifehub"; window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${h}?task=${encodeURIComponent(c.open.acctTask)}`); }
                   goSection(c.open.section);
                 },
@@ -1384,12 +1401,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onToggleTask={(id) => { const task = data.tasks.find((row) => row.id === id); if (task) toggleDone(task); }}
     onMoveTask={(id, due) => setData((previous) => ({ ...previous, tasks: previous.tasks.map((row) => (row.id === id ? { ...row, due } : row)) }))}
     go={(next) => setSection(next as FamilySection)} onEditTheme={() => { setCustomizeTab("look"); setCustomizing(true); }} />;
-  const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} openFitness={!familySpace && isOn("cooked", family) ? () => setSection("cooked" as FamilySection) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
+  const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
     : shown === "calendar" ? <FamilyCalendar {...appProps} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
     // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
-    : shown === "cooked" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cooked" name="Arise Health & Fitness"><Suspense fallback={superWaiting}><CookedInDuo key={startFor("cooked")?.at ?? 0} say={setMessage} night={night} start={startFor("cooked")?.page} coach={startFor("cooked")?.coach} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Cooked PT"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "arisenotes" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="arisenotes" name="Arise Notes"><Suspense fallback={superWaiting}><NotesInDuo key={startFor("arisenotes")?.at ?? 0} family={family} setFamily={setFamily} night={night} start={startFor("arisenotes")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "podster" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="podster" name="Arise Podcasts"><Suspense fallback={superWaiting}><PodsterInDuo family={family} setFamily={setFamily} say={setMessage} night={night} start={startFor("podster")} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
@@ -1448,7 +1464,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
   /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
-  const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? isOn("cooked", family) || fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
+  const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
   const togglePlugin = (p: Plugin, on: boolean) => {
         if (p.target.kind === "fitPart") {
           const id = p.id;
@@ -1973,8 +1989,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness
               stops its reminder, and the iPhone's Health & Fitness widget stays current (components/daily/useDailyCheckins.ts). */}
           {/* Also works out the red dots on plugins (shared/pluginDots.ts), in LifeHub and FamilyHub. */}
-          {(isOn("cooked", family) || ["habits", "routines", "pills", "chores"].some((x) => isOn(x as FamilySection, family))) && <Suspense fallback={null}><DailyDoneSync family={family} setFamily={setFamily}
-            on={{ cooked: isOn("cooked", family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family), accountability: false }} /></Suspense>}
+          {(fitTrackersOn(family) || ["habits", "routines", "pills", "chores"].some((x) => isOn(x as FamilySection, family))) && <Suspense fallback={null}><DailyDoneSync family={family} setFamily={setFamily}
+            on={{ cooked: fitTrackersOn(family), habits: isOn("habits", family), routines: isOn("routines", family), pills: isOn("pills", family), chores: isOn("chores", family), accountability: false }} /></Suspense>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown === "tasks" && <>
             <Suspense fallback={<div className="grid min-h-[40vh] grid-cols-1 place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}>
               <LifeTasksScreen data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />

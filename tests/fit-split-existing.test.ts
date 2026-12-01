@@ -25,6 +25,8 @@ test("the combined app is out of the menu once the trackers are there, in every 
   assert.equal(combinedFitInMenu({ fitSplit: true, fitInstalled: [] }), false, "removing every tracker doesn't bring the combined app back");
   const page = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(page, /const installedSections = sections\.filter\(\(id\) => ADD_ON_SECTIONS\.includes\(id\) && \(id !== "cooked" \|\| familySpace \|\| combinedFitInMenu\(family\)\)\);/);
-  assert.match(page, /setFamily\(\(f\) => splitCombinedFit\(f, isOn\("cooked", f\)\) \?\? f\);/);
+  // The old app is retired (Nov 30, 2026), so whether they'd had it is read from what was saved.
+  assert.match(page, /setFamily\(\(f\) => splitCombinedFit\(f, f\.sections\.cooked === true\) \?\? f\);/);
+  assert.match(page, /const cookedOn = family\.sections\.cooked === true;/);
   assert.match(page, /if \(familySpace \|\| !sync\.loaded \|\| sync\.recovery \|\| !splitCombinedFit\(family, cookedOn\)\) return;/);
 });

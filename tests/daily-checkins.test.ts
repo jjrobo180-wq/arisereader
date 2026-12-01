@@ -1,6 +1,7 @@
 // Daily check-ins in LifeHub's task list (shared/dailyCheckins.ts): built from Cooked, habits, routines, pills and
 // accountability; doing one from the list writes to the plugin; reminders come at each one's time until it's done.
 // Run: npx tsx --test tests/daily-checkins.test.ts
+import { fitTrackersOn } from "../shared/fitGroups";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -146,8 +147,9 @@ test("settings hide rows, change times, add a snack; and they survive saving Lif
 });
 
 test("reminders: each meal at its time, the workout, and nothing for what's already done", () => {
-  const family: any = cleanFamily({ ...emptyFamily(), sections: { cooked: true }, notify: { ...defaultNotify() } });
-  assert.ok(isOn("cooked", family));
+  // Health & Fitness is its trackers now (the old all-in-one app is gone, Nov 30, 2026).
+  const family: any = cleanFamily({ ...emptyFamily(), fitInstalled: ["life-fit-food", "life-fit-workouts"], notify: { ...defaultNotify() } });
+  assert.ok(fitTrackersOn(family) && !isOn("cooked", family));
   const keys = (hm: string, f = family) => dueTodoReminders({ family: f, tasks: [] }, at(hm), ZONE, {}).map((r) => r.key).filter((k) => k.startsWith("todo:daily"));
   assert.deepEqual(keys("08:01"), [`todo:daily:cooked:breakfast:${DAY}`]);
   assert.deepEqual(keys("17:31"), [`todo:daily:cooked:workout:${DAY}`]);
@@ -163,7 +165,7 @@ test("reminders: each meal at its time, the workout, and nothing for what's alre
 });
 
 test("reminders keep after you when 'Keep after me' is on, and old food reminders don't double up", () => {
-  const family: any = cleanFamily({ ...emptyFamily(), sections: { cooked: true, health: true }, notify: { ...defaultNotify(), level: "persistent", meals: { ...defaultNotify().meals, on: true } } });
+  const family: any = cleanFamily({ ...emptyFamily(), sections: { health: true }, fitInstalled: ["life-fit-food"], notify: { ...defaultNotify(), level: "persistent", meals: { ...defaultNotify().meals, on: true } } });
   const all = dueTodoReminders({ family, tasks: [] }, at("08:01"), ZONE, {}).map((r) => r.key);
   assert.ok(all.includes(`todo:daily:cooked:breakfast:${DAY}`));
   assert.ok(!all.some((k) => k.startsWith("todo:meal:")), "the old LifeHub food diary reminder steps aside");
@@ -178,7 +180,7 @@ test("the list draws check-ins as rows of Today, and a to-do's details are a nat
   const app = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   // LifeHub: yours. FamilyHub: the family's (no Cooked or Accountability, which are personal), ticks saved by name.
   // Each hub shows check-ins only from the plugins installed in that hub (Nov 25, 2026).
-  assert.match(app, /on: \{ cooked: isOn\("cooked", family\), accountability: isOn\("accountability", family\)/);
+  assert.match(app, /on: \{ cooked: fitTrackersOn\(family\), accountability: isOn\("accountability", family\)/);
   assert.match(app, /shared: familySpace, by: familySpace \? \(user\?\.displayName \|\| ""\) : "", writeDone: !familySpace,/);
   // WorkHub: your own, with Cooked once it's been used, kept with WorkHub.
   const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");

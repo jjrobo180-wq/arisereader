@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, Sparkles } from "lucide-react";
 import AiFiles from "@/components/office/AiFiles";
 import { useAuth } from "@/context/AuthContext";
+import { backToHub } from "@/lib/hubs";
 import OfficeApp from "@/components/office/OfficeApp";
 import { OFFICE_KINDS } from "@/components/office/officeKinds";
 import type { DocKind } from "@/lib/cloudDocs";
@@ -19,7 +20,7 @@ export default function AriseOffice() {
   const [kind, setKindState] = useState<Pane>(readKind);
   useEffect(() => { const on = () => setKindState(readKind()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
   const setKind = (k: Pane) => { setKindState(k); const base = window.location.hash.split("?")[0] || "#/office"; window.history.replaceState(null, "", `${base}?kind=${k}`); };
-  const hub = user?.role === "parent" ? "#/lifehub" : "#/workhub";
+  const hub = backToHub(user);
   const mainRef = useRef<HTMLElement>(null);
   // The iPhone app paints the clock strip with the page body's color (todo-app.css). The hub's body can be dark,
   // which left a black band over this light page: match the body to this page while it is open.

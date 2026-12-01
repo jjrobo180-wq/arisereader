@@ -1,3 +1,4 @@
+import { lastHub } from "@/lib/hubs";
 import { Component, ReactNode } from "react";
 import { isNativeApp } from "@/lib/nativeApp";
 import { shouldAutoReload } from "@/lib/crashReload";
@@ -76,7 +77,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
   handleHome = () => {
     this.setState({ hasError: false, detail: undefined });
     const role = savedRole();
-    if (role === "teacher" || role === "admin") window.location.hash = "#/workhub";
+    // Back to the hub they were in (a teacher in LifeHub goes back to LifeHub, not WorkHub).
+    const from = lastHub();
+    if (from && role !== "guest") window.location.hash = from === "work" ? "#/workhub" : from === "family" ? "#/familyhub" : "#/lifehub";
+    else if (role === "teacher" || role === "admin") window.location.hash = "#/workhub";
     else if (role === "parent" || role === "todo") window.location.hash = "#/lifehub";
     else if (role === "guest") window.location.hash = "#/signin";
     else window.location.hash = "#/library";

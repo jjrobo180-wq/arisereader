@@ -5,6 +5,7 @@ import { hubNightClass } from "@/lib/hubNight";
 import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
 import { ArrowLeft, Eye, Pencil, Search, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { backToHub, hubLabel } from "@/lib/hubs";
 import { READ_ONLY_EVENT, SharedOwnerContext, type SharedOwner } from "@/lib/cloudDocs";
 import { linksApi } from "@/lib/profileLinks";
 import { appShareId } from "@shared/profileLinks";
@@ -60,7 +61,7 @@ export default function ProApps() {
   // Back goes where the app was opened from: the hub (WorkHub or LifeHub) that launched it, or
   // the apps list when it was picked there. The list is never an unexpected stop on the way back.
   const fromHub = params().get("hub");
-  const hub = fromHub === "work" ? "#/workhub" : fromHub === "life" ? "#/lifehub" : user?.role === "teacher" ? "#/workhub" : "#/lifehub";
+  const hub = fromHub === "work" ? "#/workhub" : fromHub === "life" ? "#/lifehub" : backToHub(user);
   const fromList = params().get("from") === "apps";
   // A LifeHub app opened from a link (a timer notification, a widget, an old bookmark): shown inside LifeHub with
   // its menu, like every other plugin, not on a page of its own. Someone else's shared copy still opens here.
@@ -74,8 +75,8 @@ export default function ProApps() {
     <div className="mx-auto max-w-5xl space-y-4">
       <header className="flex flex-wrap items-center gap-3">
         {meta && fromList ? <button type="button" onClick={() => go("")} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />All apps</button>
-          : <a href={hub} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />Back to {hub === "#/workhub" ? "WorkHub" : "LifeHub"}</a>}
-        {meta && fromList && <a href={hub} className="text-sm font-semibold text-slate-500 hover:underline">{hub === "#/workhub" ? "WorkHub" : "LifeHub"}</a>}
+          : <a href={hub} className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={15} />Back to {hubLabel(hub)}</a>}
+        {meta && fromList && <a href={hub} className="text-sm font-semibold text-slate-500 hover:underline">{hubLabel(hub)}</a>}
       </header>
       {meta && App ? <>
         <div className="flex items-center gap-3">

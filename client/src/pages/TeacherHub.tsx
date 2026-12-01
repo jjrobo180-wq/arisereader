@@ -109,7 +109,7 @@ import { cleanWidgets } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { useAuth } from "@/context/AuthContext";
 import { Redirect, useLocation } from "wouter";
-import { appHref, goToReader, goToSignIn, isHubAccount } from "@/lib/hubs";
+import { appHref, goToReader, goToSignIn, isHubAccount, rememberHub } from "@/lib/hubs";
 import { usePlan } from "@/lib/plan";
 import { PLANS, usd } from "@shared/plans";
 import { addDays, dueState, friendlyDate, relativeDays, type DueState } from "@shared/hubDates";
@@ -464,6 +464,8 @@ const NEW_TASK = "__new__";
 export default function TeacherHub() {
   const { user } = useAuth();
   // Signing in as someone else starts with a clean page, so one teacher's Hub is never shown to the next.
+  // Pages opened from here on their own address come back to WorkHub (lib/hubs.ts backToHub).
+  useEffect(() => { if (!inDuoPane()) rememberHub("work"); }, []);
   return <TeacherHubPage key={user?.id ?? "signed-out"} />;
 }
 

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { hubNightClass } from "@/lib/hubNight";
-import { goToReader, isHubAccount, isReaderHost } from "@/lib/hubs";
+import { backToHub, goToReader, hubLabel, isHubAccount, isReaderHost } from "@/lib/hubs";
 import { LAST_TEAM_KEY, PENDING_JOIN_KEY, paraApi, useMyTeams, useParaTeam } from "@/lib/paraTeam";
 import { bulletinsOn, canCheckOff, dayKey, isInviteCode, ofKind, type ParaTeamView } from "@shared/paraTeam";
 import { Field, Labeled } from "@/components/teacher-hub/ui";
@@ -73,7 +73,7 @@ export default function ParaTeam() {
   if (!user || !isHubAccount(user)) return <Shell><NotStaff /></Shell>;
   // Back goes where they came from: the teacher Reader on arisereader.com, else WorkHub.
   const back = isReaderHost() && (user.isAdmin || user.role === "teacher" || user.role === "parent")
-    ? { label: "Reader", go: goToReader } : { label: "WorkHub", go: () => navigate("/workhub") };
+    ? { label: "Reader", go: goToReader } : { label: hubLabel(backToHub(user)), go: () => navigate(backToHub(user).slice(1)) };
   if (error && !teams) return <Shell><Centered><p className="text-sm text-slate-700">{error}</p><button type="button" className={`${SECOND} mt-3`} onClick={() => reload()}>Try again</button></Centered></Shell>;
   if (!teams) return <Shell><Centered><p className="text-sm text-slate-500">Opening Para Team…</p></Centered></Shell>;
   if (!teams.length || creating) {
