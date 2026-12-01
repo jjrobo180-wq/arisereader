@@ -208,3 +208,47 @@ export function checkPercentAnswers(ws: GenWorksheet): { ws: GenWorksheet; fixed
   }) }));
   return { ws: fixed ? { ...ws, sections } : ws, fixed };
 }
+
+// ── A teacher's page that was to be kept ─────────────────────────────────────
+// Dec 1, 2026: a teacher uploaded their worksheet to have it changed, and got a whole new story, with questions and
+// the article left out. When the page is to be kept, these checks say what's missing, and the AI puts it back.
+
+const normWords = (t: string) => t.toLowerCase().replace(/\$[^$]*\$/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+/** The questions on the original: its numbers ("1.", "2)", "Question 3"), counted once each. */
+export function originalQuestionCount(text: string): number {
+  const nums = new Set<number>();
+  for (const m of String(text).matchAll(/(?:^|\n)\s*(?:Question\s+)?(\d{1,2})[.)]\s+\S/gi)) nums.add(Number(m[1]));
+  // Numbered 1, 2, 3…: the count is how far the run goes.
+  let n = 0;
+  while (nums.has(n + 1)) n++;
+  return n;
+}
+/** The names in the original (people and places that come up at least twice): a retelling keeps them. */
+function namesIn(text: string): string[] {
+  const counts = new Map<string, number>();
+  const skip = new Set(["The", "A", "An", "In", "On", "At", "And", "But", "Then", "When", "What", "Who", "Why", "How", "Read", "Write", "Use", "Answer", "Question", "Directions", "Name", "Date", "Class", "I", "It", "They", "He", "She", "We", "You", "This", "That", "Highlight", "Circle", "Copy"]);
+  for (const m of String(text).matchAll(/\b([A-Z][a-z]{2,})\b/g)) if (!skip.has(m[1])) counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+  return [...counts.entries()].filter(([, n]) => n >= 2).map(([w]) => w).slice(0, 20);
+}
+
+/** What's missing from a kept page: questions, the passage, the people and places in it. Empty when it's all there. */
+export function keptProblems(original: string, ws: GenWorksheet, easierReading = false): string[] {
+  const out: string[] = [];
+  const items = ws.sections.reduce((n, s) => n + s.items.length, 0);
+  const want = originalQuestionCount(original);
+  if (want >= 2 && items < want) out.push(`The teacher's page has ${want} numbered questions and yours has ${items}. Put back every question from their page, in the same order. Do not drop or merge any.`);
+  const made = normWords(ws.sections.map((s) => [s.passage || "", s.directions || "", ...s.items.map((it) => it.prompt)].join(" ")).join(" "));
+  const names = namesIn(original);
+  if (names.length >= 2) {
+    const kept = names.filter((n) => made.includes(n.toLowerCase()));
+    if (kept.length / names.length < 0.7) out.push(`You changed the reading. Keep the teacher's own passage and article: the same people and places (${names.slice(0, 8).join(", ")}), the same events, in the same order. Never write a new story.`);
+  }
+  if (!easierReading) {
+    const sentences = String(original).split(/(?<=[.!?]["”']?)\s+/).map(normWords).filter((x) => x.split(" ").length >= 9);
+    if (sentences.length >= 5) {
+      const found = sentences.filter((x) => made.includes(x.split(" ").slice(0, 7).join(" "))).length;
+      if (found / sentences.length < 0.5) out.push("You rewrote the teacher's reading. Copy their passage and article word for word; only change what they asked.");
+    }
+  }
+  return out;
+}

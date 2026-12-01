@@ -159,3 +159,36 @@ test("the best model is tried first, and one this account can't use is passed ov
   assert.deepEqual(tried, ["gpt-6.2-astra", "gpt-6-astra"]);
   assert.equal(bestModels({}, "gpt-9")[0], "gpt-9");
 });
+
+test("the Worksheet maker is one box: type what you want, add your worksheet, and it's kept when you ask for changes", async () => {
+  const page = readFileSync("client/src/components/teacher-hub/HubWorksheet.tsx", "utf8");
+  assert.match(page, /What do you want\?/);
+  assert.match(page, /data-testid="ws-ask"/);
+  assert.match(page, /mode: "worksheet", request: ask,/);
+  assert.doesNotMatch(page.slice(page.indexOf("export function WorksheetMaker"), page.indexOf("function StudentPackets")), /How many questions|Copy an example/, "no more pickers");
+  const lp = await import("../server/lessonPlanner");
+  assert.equal(lp.keepsOriginal("make it easier for my level 1 readers"), true);
+  assert.equal(lp.keepsOriginal("here's my worksheet"), true);
+  assert.equal(lp.keepsOriginal("make a new quiz like this one"), false);
+  const a = lp.cleanAsk({ mode: "worksheet", request: "Keep it, bigger spaces", topic: "x" });
+  const kept = lp.lessonPrompt(a, "1. What is 2+2?\n2. What is 3+3?");
+  assert.match(kept.system, /Keep rules/);
+  assert.match(kept.user, /Do exactly this, nothing more and nothing less/);
+  assert.match(kept.user, /KEEP it, changed only the way they asked/);
+  const fresh = lp.lessonPrompt(lp.cleanAsk({ mode: "worksheet", request: "12 problems on adding fractions, grade 5", topic: "x" }), "");
+  assert.doesNotMatch(fresh.system, /Keep rules/);
+});
+
+test("a kept page that lost its questions or story is sent back to be fixed", async () => {
+  const { keptProblems, originalQuestionCount } = await import("../shared/worksheetQuality");
+  const orig = `1. How do you feel about writing?\n2. What do you do well?\n3. What do you want help with?\n"That class was great," Mina said as they walked down the hall toward the art room together.\n"No way," Carlos said, shrugging his shoulders at the idea of working alone all day.\nMina laughed and said you could draw all morning and then go outside in the afternoon.\nCarlos frowned and said he liked structure and a schedule with many people around him.\nThey paused at the door and Mina asked what would happen if Carlos did both of them.\n4. Mina's point of view\n5. Carlos's point of view`;
+  assert.equal(originalQuestionCount(orig), 5);
+  const newStory: any = { title: "x", instructions: "", sections: [{ heading: "Read", passage: "Sam went to the zoo.", items: [{ prompt: "What did Sam see?", answer: "lions" }] }] };
+  const problems = keptProblems(orig, newStory);
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /has 5 numbered questions and yours has 1/);
+  const keptWs: any = { title: "x", instructions: "", sections: [{ heading: "Read", passage: orig.split("\n").slice(3, 8).join("\n"), items: ["How do you feel about writing?", "What do you do well?", "What do you want help with?", "Mina's point of view", "Carlos's point of view"].map((p) => ({ prompt: p, answer: "x" })) }] };
+  assert.deepEqual(keptProblems(orig, keptWs), []);
+  const lp = readFileSync("server/lessonPlanner.ts", "utf8");
+  assert.match(lp, /checkedWorksheet\(out\.worksheet, prompt, a, askBest, example\)/);
+});

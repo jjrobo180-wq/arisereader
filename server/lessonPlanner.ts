@@ -12,7 +12,7 @@
 // Student names are never sent: the page sends only how many students and the teacher's notes.
 // Nothing is stored here; the page saves what the teacher keeps into their Hub.
 import { BestAiError, askBestJson } from "./bestModel";
-import { polishWorksheet, worksheetProblems, type PolishKind } from "../shared/worksheetQuality";
+import { keptProblems, polishWorksheet, worksheetProblems, type PolishKind } from "../shared/worksheetQuality";
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
@@ -200,6 +200,8 @@ export function cleanAsk(body: any) {
     supports: cleanSupportsAsked(body?.supports),
     standards: list(body?.standards, 20, 400),
     lesson: Object.fromEntries(PLAN_FIELDS.map((k) => [k, s(lesson[k], 3000)]).filter(([, v]) => v)) as Record<string, string>,
+    /** What the teacher typed, in their own words (the Worksheet maker's one box, Dec 1, 2026). */
+    request: s(body?.request, 2000),
     /** A modified test (mode "modtest"): what to make, and the modifications, from the known list only. */
     makeKind: ["test", "worksheet", "studyGuide"].includes(body?.makeKind) ? (body.makeKind as "test" | "worksheet" | "studyGuide") : "test",
     styles: cleanStyles(body?.styles),
@@ -259,7 +261,22 @@ const WORKSHEET_RULES = `Worksheet rules:
 - The instructions are true for the whole page (never "no right or wrong answers" when some questions have one).
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
-const WORKSHEET_SHAPE = `{"title": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
+const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
+
+/** Changing the teacher's own page (asked in their words, with their page attached): keep it, change only what's asked. */
+const KEEP_RULES = `Keep rules: the teacher gave you THEIR page. They want it changed, not replaced.
+- Keep every reading passage and article: the same title, author, story, people, places, events and order. Copy it word for word unless they asked for easier reading; then retell the SAME text sentence by sentence in easier words, never a new story.
+- Keep EVERY question and task, in the same order, with the same answer choices, and every part of the page (warm-up, sentence frames, highlight tasks). Never drop one, never add one, never merge two, unless they asked.
+- Change only what they asked for (easier words, bigger spaces, fewer choices, a word bank, a different format…). Keep the page's own directions unless they asked to change them.
+- Keep its title (no level, no "modified"). Questions that need an answer get one on the key; open questions get a model answer.`;
+
+/** The teacher's words ask to change their own page (or are just "here's my worksheet"), not for new questions like it. */
+export function keepsOriginal(request: string): boolean {
+  const r = request.toLowerCase();
+  const change = /\b(same|keep|modif|simplif|easier|adapt|accommodat|level|reword|rewrite|fix|clean|format|retype|convert|larger|bigger|font|spac|fewer|word bank|chunk|scaffold|translate|spanish|read aloud|iep|sped)\w*/.test(r);
+  const fresh = /\b(new|another|more|similar|like (this|it|these|that|mine)|different|generate|extra|additional)\b/.test(r);
+  return change || !fresh;
+}
 
 /** When the teacher gives an example to copy (text, pages, photos, a PDF or a link). */
 const EXAMPLE_RULES = `The teacher gave you EXAMPLE problems (below). Write practice that are exact models of them:
@@ -318,6 +335,12 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
     case "standards":
       return { maxTokens: 1600, system: `${BASE}\n${standardsRule(a.state)}`, user: `${ctx}\n\nList up to 10 ${a.state || "Common Core / national"} standards that best match this${a.grade ? ` for grade ${a.grade}` : ""}${a.subject ? ` in ${a.subject}` : ""}, best match first. Return {"standards": [{"code": string, "text": string}]}.` };
     case "worksheet": {
+      // The teacher typed what they want (the Worksheet maker's one box): that's the job, word for word.
+      if (a.request) {
+        const keep = !!example && keepsOriginal(a.request);
+        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}`,
+          user: `The teacher asked for this, in their own words. Do exactly this, nothing more and nothing less:\n"""${a.request}"""\n\nWork out the grade, subject, kind of page, level and number of questions from what they wrote${keep ? " and from their page" : " (when they don't say, a normal classroom worksheet of about 12 questions)"}. Put the subject in "subject".${example ? `\n\n${keep ? "The teacher's page (KEEP it, changed only the way they asked):" : EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
+      }
       const kind = a.kind || "practice worksheet";
       return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}`, user: `${ctx}\n\nMake a printable ${kind} for this lesson with about ${Math.min(a.count, 30)} questions${a.level ? (a.level.length > 60 ? `. Level: ${a.level}.` : `, ${a.level} level`) : ""}${a.grade ? `, for grade ${a.grade}` : ""}. Group the questions into 1-4 sections (for example: warm-up, practice, word problems, show your work, challenge). Make it look and work like a real worksheet a teacher would buy: varied question types, real numbers, pictures where they help.${example ? `\n\n${EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
     }
@@ -370,14 +393,17 @@ export function readAnswer(mode: AiMode, rawText: string): any {
  * can't (a number line question with no number line, a choice question with no choices), the AI is asked to fix once,
  * with the list. Then it's cleaned again. If the fix doesn't come back usable, the cleaned first one is kept.
  */
-export async function checkedWorksheet(ws: GenWorksheet, prompt: { system: string; user: string; maxTokens: number }, a: Pick<CleanAsk, "makeKind" | "mode">, askAi: LessonAsk): Promise<GenWorksheet> {
+export async function checkedWorksheet(ws: GenWorksheet, prompt: { system: string; user: string; maxTokens: number }, a: Pick<CleanAsk, "makeKind" | "mode"> & { request?: string }, askAi: LessonAsk, original = ""): Promise<GenWorksheet> {
   const kind: PolishKind = a.mode === "modtest" ? a.makeKind : "worksheet";
+  // A teacher's own page that was to be kept: it must still be there (shared/worksheetQuality.ts keptProblems).
+  const keep = !!original && a.mode === "worksheet" && !!a.request && keepsOriginal(a.request);
+  const all = (w: GenWorksheet) => [...worksheetProblems(w), ...(keep ? keptProblems(original, w, /easier|simplif|reword|level|read/i.test(a.request || "")) : [])];
   let best = polishWorksheet(ws, kind);
-  const problems = worksheetProblems(best);
+  const problems = all(best);
   if (!problems.length) return best;
   try {
     const fixed = cleanWorksheet(JSON.parse(await askAi(prompt.system, `${prompt.user}\n\nYou already wrote this worksheet:\n${JSON.stringify(best)}\n\nFix ONLY these problems and send the whole worksheet back in the same shape:\n${problems.map((p) => `- ${p}`).join("\n")}`, prompt.maxTokens, [])));
-    if (fixed) { const again = polishWorksheet(fixed, kind); if (worksheetProblems(again).length < problems.length) best = again; }
+    if (fixed) { const again = polishWorksheet(fixed, kind); if (all(again).length < problems.length) best = again; }
   } catch (e: any) { console.error("[lesson-planner] worksheet fix:", e?.message || e); }
   return best;
 }
@@ -468,7 +494,7 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       // Every worksheet maker, Modify for students too, uses the best model.
       const text = await (sheet || a.mode === "modify" ? askBest : ask)(prompt.system, prompt.user, prompt.maxTokens, attachments);
       const out = readAnswer(a.mode, text);
-      if (sheet && out.worksheet) out.worksheet = await checkedWorksheet(out.worksheet, prompt, a, askBest);
+      if (sheet && out.worksheet) out.worksheet = await checkedWorksheet(out.worksheet, prompt, a, askBest, example);
       res.json(out);
     } catch (error: any) {
       if (error instanceof LessonAiError) return res.status(502).json({ message: error.message });

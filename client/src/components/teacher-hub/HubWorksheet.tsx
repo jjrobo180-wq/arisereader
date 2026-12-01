@@ -179,7 +179,10 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
   onSave: (lessonId: string, ws: GenWorksheet) => void;
   onClose: () => void;
 }) {
-  const [f, setF] = useState({ topic: "", grade: "", subject: "Math", kind: "practice worksheet", count: 12, level: "on grade level", notes: "", ...start });
+  // One box: the teacher types exactly what they want (Dec 1, 2026: "allow me to type in exactly what I want … simplify
+  // it"). A start (a progress-monitoring probe for a goal, say) is written into it.
+  const [ask, setAsk] = useState(() => start ? [start.kind && start.topic ? `A ${start.kind} on ${start.topic}` : start.topic, start.grade && `for grade ${start.grade}`, start.count && `with ${start.count} questions`, start.level && start.level !== "on grade level" ? start.level : "", start.notes].filter(Boolean).join(", ") : "");
+  const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [ws, setWs] = useState<GenWorksheet | null>(null);
@@ -207,12 +210,12 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
     setExFiles(files); setExPhotos(photos);
   }
   async function make() {
-    if (!f.topic.trim() && !hasExample) { setError("Type what the worksheet is about, or add an example to copy."); return; }
+    if (!ask.trim() && !hasExample) { setError("Type what you want, or add a worksheet."); return; }
     setBusy(true); setError("");
     try {
       const ready = await pdfsForAi(exFiles, Math.max(0, 6 - exPhotos.length)).catch(() => ({ files: exFiles, images: [] as string[] }));
-      const data = await askLessonAi(token, { mode: "worksheet", topic: f.topic, grade: f.grade, subject: f.subject, state, kind: f.kind, count: f.count, level: f.level, notes: f.notes, ...(hasExample ? { exampleText: exText, links: exLinks, files: ready.files, images: [...exPhotos.map((p) => p.data), ...ready.images] } : {}) });
-      setWs({ ...data.worksheet, grade: f.grade || undefined, subject: f.subject || undefined });
+      const data = await askLessonAi(token, { mode: "worksheet", request: ask, topic: ask.slice(0, 200), state, count: 12, ...(hasExample ? { exampleText: exText, links: exLinks, files: ready.files, images: [...exPhotos.map((p) => p.data), ...ready.images] } : {}) });
+      setWs(data.worksheet);
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   }
   if (ws) return <WorksheetStudio ws={ws} className={className} onChange={setWs} onClose={onClose} extraFooter={lessons.length > 0 && (
@@ -224,40 +227,31 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
   const field = "mt-1 block min-h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-sm font-normal text-slate-900";
   return (
     <HubModal title="Worksheet maker" onClose={onClose} size="lg">
-      <div className="space-y-3 text-slate-900">
-        <p className="text-sm text-slate-600">Printable worksheets with real maths, graphs, number lines, fraction pictures, reading passages and an answer sheet. The student worksheet and the answer sheet are separate files. Change anything before you print.</p>
-        <label className="block text-xs font-semibold text-slate-500">Topic or skill <span className="font-normal">{hasExample ? "(optional when you add an example)" : ""}</span><input value={f.topic} onChange={(e) => setF({ ...f, topic: e.target.value })} placeholder="e.g. adding fractions with unlike denominators; plotting points in all four quadrants; main idea of a nonfiction passage" className={field + " px-3"} autoFocus /></label>
-        <fieldset className="space-y-2 rounded-2xl border border-violet-200 bg-violet-50/50 p-3" data-testid="ws-example">
-          <legend className="px-1 text-sm font-bold text-violet-900">Copy an example <span className="font-normal text-violet-700">(optional)</span></legend>
-          <p className="text-sm text-slate-700">Give the AI a problem or a page you like. It writes new practice that are exact models of it (same kind of problem, same steps, new numbers and wording), so students get a different one than the one you show.</p>
-          <label className="block text-xs font-semibold text-slate-600">Paste or type an example problem
-            <textarea value={exText} onChange={(e) => setExText(e.target.value)} rows={3} maxLength={12000} placeholder="e.g. A shirt costs $24 and is 25% off. What is the sale price?" className={field + " py-2"} data-testid="ws-example-text" />
+      <div className="space-y-3 text-slate-900" data-testid="ws-maker">
+        <label className="block">
+          <span className="block text-sm font-bold text-slate-900">What do you want?</span>
+          <textarea value={ask} onChange={(e) => setAsk(e.target.value)} rows={4} maxLength={2000} autoFocus data-testid="ws-ask"
+            placeholder={"Type it the way you'd tell a person. For example:\n• Keep my worksheet exactly, just make the reading easier for my level 1 students\n• 12 practice problems on adding fractions with unlike denominators, grade 5\n• A quiz like the one I uploaded, with new numbers"}
+            className="mt-1.5 block w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-[15px] leading-relaxed text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100" />
+        </label>
+        <div data-testid="ws-example">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-800 hover:bg-slate-50">
+            <Upload className="h-4 w-4 text-violet-700" /> Add your worksheet <span className="font-normal text-slate-500">(optional)</span>
+            <input type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={(e) => { void addExample(e.target.files); e.target.value = ""; }} data-testid="ws-example-upload" />
           </label>
-          <label className="block text-xs font-semibold text-slate-600">Link to the example: a web page or a Google Doc, Slides or Sheet (up to 3; set Google files to “Anyone with the link can view”)
-            <input value={exLinks} onChange={(e) => setExLinks(e.target.value)} inputMode="url" autoComplete="off" maxLength={600} placeholder="https://…" className={field} data-testid="ws-example-links" />
-          </label>
-          <div>
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-bold text-white">
-              <Upload className="h-4 w-4" /> Upload from this computer: photo, screenshot, PDF, Word, Excel…
-              <input type="file" multiple hidden accept={UPLOAD_ACCEPT} onChange={(e) => { void addExample(e.target.files); e.target.value = ""; }} data-testid="ws-example-upload" />
-            </label>
-            <p className="mt-1 text-xs text-slate-600">Pictures or screenshots of a page, book or board, or a PDF, Word, Excel, PowerPoint or text file. Up to {UPLOAD_LIMITS.files} files and 6 photos.</p>
-            {(exFiles.length > 0 || exPhotos.length > 0) && <ul className="mt-2 flex flex-wrap gap-2">
-              {exFiles.map((x, i) => <li key={`f${i}`} className="flex items-center gap-1 rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-800 ring-1 ring-slate-300"><FileText className="h-3.5 w-3.5" />{x.name}<button type="button" aria-label={`Remove ${x.name}`} onClick={() => setExFiles(exFiles.filter((_, k) => k !== i))} className="ml-1 text-slate-500 hover:text-rose-600">×</button></li>)}
-              {exPhotos.map((x, i) => <li key={`p${i}`} className="flex items-center gap-1 rounded-full bg-white py-1 pl-1 pr-3 text-xs font-semibold text-slate-800 ring-1 ring-slate-300"><img src={x.data} alt="" className="h-6 w-6 rounded object-cover" />{x.name}<button type="button" aria-label={`Remove ${x.name}`} onClick={() => setExPhotos(exPhotos.filter((_, k) => k !== i))} className="ml-1 text-slate-500 hover:text-rose-600">×</button></li>)}
-            </ul>}
-          </div>
-        </fieldset>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <label className="text-xs font-semibold text-slate-500">Grade<select value={f.grade} onChange={(e) => setF({ ...f, grade: e.target.value })} className={field}><option value="">Any</option>{GRADES.map((g) => <option key={g} value={g}>Grade {g}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-500">Subject<select value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} className={field}>{LESSON_SUBJECTS.map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-500">How many questions<input type="number" min={1} max={30} value={f.count} onChange={(e) => setF({ ...f, count: Number(e.target.value) || 12 })} className={field} /></label>
-          <label className="text-xs font-semibold text-slate-500">Kind<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} className={field}>{["practice worksheet", "quiz", "unit test", "exit ticket", "homework", "warm-up", "graphing practice", "word problems", "reading comprehension with a passage", "vocabulary practice", "test review"].map((k) => <option key={k}>{k}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-500 sm:col-span-2">Level<select value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })} className={field}>{["on grade level", "below grade level (scaffolded, with examples and a word bank)", "above grade level (challenge)", "modified for students with IEPs (simplified language, fewer choices, bigger spaces)"].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>
+          {(exFiles.length > 0 || exPhotos.length > 0) && <ul className="mt-2 flex flex-wrap gap-2">
+            {exFiles.map((x, i) => <li key={`f${i}`} className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800"><FileText className="h-3.5 w-3.5" />{x.name}<button type="button" aria-label={`Remove ${x.name}`} onClick={() => setExFiles(exFiles.filter((_, k) => k !== i))} className="ml-1 text-slate-500 hover:text-rose-600">×</button></li>)}
+            {exPhotos.map((x, i) => <li key={`p${i}`} className="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-1 pr-3 text-xs font-semibold text-slate-800"><img src={x.data} alt="" className="h-6 w-6 rounded object-cover" />{x.name}<button type="button" aria-label={`Remove ${x.name}`} onClick={() => setExPhotos(exPhotos.filter((_, k) => k !== i))} className="ml-1 text-slate-500 hover:text-rose-600">×</button></li>)}
+          </ul>}
+          <button type="button" onClick={() => setShowMore(!showMore)} aria-expanded={showMore} className="ml-1 mt-2 text-xs font-semibold text-violet-700 hover:underline">{showMore ? "Hide" : "Or paste it, or add a link"}</button>
+          {showMore && <div className="mt-2 space-y-2">
+            <textarea value={exText} onChange={(e) => setExText(e.target.value)} rows={4} maxLength={12000} placeholder="Paste the worksheet here" className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" data-testid="ws-example-text" />
+            <input value={exLinks} onChange={(e) => setExLinks(e.target.value)} inputMode="url" autoComplete="off" maxLength={600} placeholder="https://… (a Google Doc set to “Anyone with the link can view”)" className="block min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" data-testid="ws-example-links" />
+          </div>}
         </div>
-        <label className="block text-xs font-semibold text-slate-500">Anything else? <span className="font-normal">(optional)</span><input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Include a coordinate plane; use money; Halloween theme; numbers under 100…" className={field + " px-3"} /></label>
-        {error && <p className="text-sm text-rose-700">{error}</p>}
-        <button type="button" disabled={busy} onClick={() => void make()} className={aiBtn + " min-h-11"}>{busy ? <Spinner label="Writing the worksheet and answer key…" /> : <><Sparkles className="h-4 w-4" /> Make worksheet</>}</button>
+        {hasExample && <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">Your worksheet is kept as it is (same story, articles and every question) and only changed the way you asked, unless you ask for a new one.</p>}
+        {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
+        <button type="button" disabled={busy || (!ask.trim() && !hasExample)} onClick={() => void make()} className={aiBtn + " min-h-12 w-full justify-center text-base"} data-testid="ws-make">{busy ? <Spinner label="Writing it and the answer key… about a minute" /> : <><Sparkles className="h-4 w-4" /> Make it</>}</button>
       </div>
     </HubModal>
   );
