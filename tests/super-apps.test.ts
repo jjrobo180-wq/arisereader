@@ -168,7 +168,8 @@ test("one login: the To Do sign-in is the Podster account with the same email", 
 
 test("each app runs inside To Do's frame: To Do's heading and row of pages, its own screens below", () => {
   const todo = read("client/src/pages/AriseTodo.tsx");
-  for (const [section, comp] of [["cooked", "CookedInDuo"], ["cookedpt", "CookedPtInDuo"], ["arisenotes", "NotesInDuo"], ["podster", "PodsterInDuo"]]) {
+  // The old all-in-one Health & Fitness app is gone (Nov 30, 2026); its trackers open through FitTrackerInDuo.
+  for (const [section, comp] of [["cookedpt", "CookedPtInDuo"], ["arisenotes", "NotesInDuo"], ["podster", "PodsterInDuo"]]) {
     assert.match(todo, new RegExp(`const ${comp} = lazy\\(\\(\\) => import\\("@/components/super-apps/${comp}"\\)\\);`), `${comp} loads when opened`);
     assert.match(todo, new RegExp(`shown === "${section}" \\? <SuperHeadExtra\\.Provider value=\\{moveButton\\}><SuperBoundary key="${section}" name="[^"]+"><Suspense fallback=\\{superWaiting\\}><${comp} `), `${section} renders in To Do, and a crash in it stays in it`);
   }
