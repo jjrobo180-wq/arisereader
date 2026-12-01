@@ -53,7 +53,7 @@ const blob = (v: unknown, max: number) => { let t = ""; try { t = JSON.stringify
 export const WORK_KEYS = ["meetings", "lessons", "emails", "schedules", "parentLogs", "assignments", "goals", "behavior", "attendance", "services", "serviceLogs", "students", "gradeScores"] as const;
 /** Lists about students: only seen or changed when they share Students with the AI. */
 const STUDENT_KEYS = new Set(["parentLogs", "assignments", "goals", "behavior", "attendance", "services", "serviceLogs", "students", "gradeScores",
-  "caseload", "parents", "incidents", "oneOnOnes", "makeups", "gradePlans", "iepNotes", "iepDrafts", "pushInNotes", "goalQuizzes", "minuteBlocks",
+  "caseload", "parents", "incidents", "oneOnOnes", "makeups", "retakes", "retakePulls", "retakeContacts", "retakeWhere", "gradePlans", "iepNotes", "iepDrafts", "pushInNotes", "goalQuizzes", "minuteBlocks",
   "helpLogs", "ariseRecords", "spedContacts", "pmFiles", "questions", "results", "recorded", "goalIds", "goalsStd", "arise", "profiles"]);
 /** WorkHub's settings and bookkeeping, and the lists the main AI handles itself (to-dos, notes). */
 const WORK_SKIP = new Set(["tasks", "notes", "layout", "sheetsInstalled", "notesInstalled", "kit", "bundleSet", "superPages", "sections", "layers", "members", "quickAdd", "pinned", "recent", "notify", "visibleTabs", "groupOrder", "pins", "lock", "version", "profile", "kitInstalled",

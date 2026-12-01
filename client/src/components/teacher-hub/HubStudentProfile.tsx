@@ -23,6 +23,7 @@ import { FEELING_FACE } from "@shared/hubOneOnOne";
 import { MAKEUP_STATUS_LABEL } from "@shared/hubMakeups";
 import { NoteCard, NoteModal } from "./HubNotes";
 import { StudentTeamSummary } from "./HubStudentTeam";
+import HubRetakes from "./HubRetakes";
 
 type SetWorkspace = Dispatch<SetStateAction<Workspace>>;
 const FIRST = 5;
@@ -96,6 +97,9 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
   const blocks = useMemo(() => schoolBlocks(workspace), [workspace.minuteBlocks]);
   const [noting, setNoting] = useState(false);
   const [quizzing, setQuizzing] = useState(false);
+  /** What the Missing work & retakes tracker just did (it has no toast here). */
+  const [said, setSaidState] = useState("");
+  const setSaid = (t: string) => { setSaidState(t); window.setTimeout(() => setSaidState((x) => (x === t ? "" : x)), 5000); };
   const links = useHubLinks();
   if (!profile) return <Card title="Student profile"><Empty>That student is no longer on your caseload.</Empty><div className="mt-3"><GhostButton onClick={onBack}><ArrowLeft className="h-4 w-4" /> Back to caseload</GhostButton></div></Card>;
   const { student: s } = profile;
@@ -161,6 +165,12 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
               <ul className="space-y-1">{ranked.map((w) => <li key={w.strategy} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span>{w.label}</span><span className="tabular-nums">{w.worked} of {w.tries} worked</span></li>)}</ul>
             </div> : <p className="text-sm text-slate-500">Nothing logged yet. In Coach, tap what you tried with {s.name.split(" ")[0]} and whether it worked.</p>}
           </Part>); })()}
+
+        {/* Missing work & retakes: the whole tracker for this student, right here (shared/hubRetakes.ts). */}
+        <Part title="Missing work & retakes" count={Array.isArray((workspace as any).retakes) ? (workspace as any).retakes.filter((x: any) => x?.stage !== "final" && String(x?.student || "").trim().toLowerCase() === s.name.trim().toLowerCase()).length : 0} tab="retakes" tabLabel="Missing work & retakes" onOpenTab={onOpenTab}>
+          <div className="p-3 sm:p-4" data-testid="profile-retakes"><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={today} makeId={makeId} say={(t) => setSaid(t)} onlyStudent={s.name} />
+            {said && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900" role="status">{said}</p>}</div>
+        </Part>
 
         <Part title="Makeup tests" count={profile.makeups.length} tab="makeups" tabLabel="Makeup tests" onOpenTab={onOpenTab}>
           <Rows rows={profile.makeups} empty="No makeup tests." render={(m) => (

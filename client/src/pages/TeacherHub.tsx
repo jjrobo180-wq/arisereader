@@ -171,6 +171,7 @@ import HubImport, { localDay } from "@/components/teacher-hub/HubImport";
 import HubParentUpdate from "@/components/teacher-hub/HubParentUpdate";
 import HubSchedulePhoto from "@/components/teacher-hub/HubSchedulePhoto";
 import HubScheduleBoard from "@/components/teacher-hub/HubScheduleBoard";
+import HubRetakes from "@/components/teacher-hub/HubRetakes";
 import { scheduleClashes, type ScheduleClash } from "@shared/hubSchedulePhoto";
 import ScheduleClashes from "@/components/teacher-hub/ScheduleClashes";
 import HubIncidents from "@/components/teacher-hub/HubIncidents";
@@ -317,6 +318,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "oneonone", label: "1-on-1 meetings", icon: <MessagesSquare className="h-4 w-4" /> },
   { id: "profiles", label: "Student profiles", icon: <Users className="h-4 w-4" /> },
   { id: "makeups", label: "Makeup tests", icon: <FileCheck className="h-4 w-4" /> },
+  { id: "retakes", label: "Missing work & retakes", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradeplans", label: "Grade Plans", icon: <ClipboardList className="h-4 w-4" /> },
   { id: "solver", label: "Problem Solver", icon: <Calculator className="h-4 w-4" /> },
   { id: "coach", label: "Coach", icon: <Lightbulb className="h-4 w-4" /> },
@@ -2142,6 +2144,7 @@ function TeacherHubPage() {
           {tab === "coach" && <HubTeachCoach workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} token={token} />}
           {tab === "solver" && <HubProblemSolver workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(t) => toasts.show(t, [])} />}
           {tab === "gradeplans" && <HubGradePlans workspace={workspace} setWorkspace={setWorkspace} token={token} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
+          {tab === "retakes" && <HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
           {tab === "makeups" && <HubMakeups workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])}
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "profiles" && <HubProfiles workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} seats={seats} onOpenTab={goTab} onEdit={() => goTab("caseload")} />}

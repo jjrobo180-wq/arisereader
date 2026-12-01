@@ -17,6 +17,7 @@ function countFor(tab: HubTab, w: Workspace): number | null {
     case "gradebook": return w.assignments.length;
     case "parents": return w.parentLogs.length;
     case "schedules": return new Set(w.schedules.map((s) => s.student.trim().toLowerCase()).filter(Boolean)).size; // students, not blocks
+    case "retakes": return Array.isArray((w as any).retakes) ? (w as any).retakes.filter((x: any) => x?.stage !== "final").length : 0;
     case "email": return w.emails.length;
     case "prep": return (w.prepChecks ?? []).filter((c) => !c.paused).length;
     default: return null;

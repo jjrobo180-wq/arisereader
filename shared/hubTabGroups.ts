@@ -4,7 +4,7 @@
 import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
-  | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "gradeplans" | "solver" | "coach" | "goals"
+  | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
   | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "checkin";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
@@ -36,6 +36,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "profiles", label: "Student profiles", tabs: ["profiles"] },
   // Makeup tests (shared/hubMakeups.ts): replaced the Plugin Kit list of the same name.
   { id: "makeups", label: "Makeup tests", tabs: ["makeups"] },
+  // Missing work & retakes (shared/hubRetakes.ts): each missing or low assignment from the first email to done.
+  { id: "retakes", label: "Missing work & retakes", tabs: ["retakes"] },
   // Grade Plans (shared/gradePlans.ts): plans for missing and failed work, with emails and a retake time.
   { id: "gradeplans", label: "Grade Plans", tabs: ["gradeplans"] },
   // Problem Solver (shared/problemSolver.ts): snap a problem, get checked steps and the answer.
