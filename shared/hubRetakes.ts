@@ -186,7 +186,6 @@ const first = (n: string) => n.trim().split(/\s+/)[0] || n;
 const niceDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 export const clock12 = (t: string) => { const m = CLOCK.exec(t || ""); if (!m) return ""; const h = Number(t.slice(0, 2)); return `${h % 12 || 12}:${t.slice(3)} ${h < 12 ? "AM" : "PM"}`; };
-const itemLine = (i: RetakeItem) => `• ${i.assignment}${i.type ? ` (${i.type})` : ""}: ${i.problem === "missing" ? "missing" : `turned in, ${i.grade ? `grade ${i.grade}` : "low grade"}`}${i.given ? `, given ${givenWords(i.given)}` : ""}`;
 /** "Paper" is "on paper", "Online" is "online", "Google Classroom" is "on Google Classroom". */
 export function givenWords(g: string): string {
   const t = g.trim(), l = t.toLowerCase();
@@ -196,71 +195,135 @@ export function givenWords(g: string): string {
   return /^(in|on|by|through|via)\b/i.test(t) ? t : `on ${t}`;
 }
 
-/** The first email: to the class teacher (parents and advisory cc'd), about one student's work in their class. */
-export function askEmail(student: string, items: RetakeItem[], who: EmailWho, sender: string): Email {
-  const f = first(student), t = items[0]?.teacher || "", course = items[0]?.course || "your class", block = items[0]?.block || "";
+// ─── How the emails sound ───────────────────────────────────────────────────
+// Written the way a teacher writes to a colleague (Dec 1, 2026, the owner's own example): no introducing yourself (they
+// know you), no "I'm reaching out", no numbered questionnaire. Four tones to pick from; "warm" is the owner's own.
+export type EmailTone = "warm" | "professional" | "casual" | "short";
+export const EMAIL_TONES: { id: EmailTone; label: string }[] = [
+  { id: "warm", label: "Warm" }, { id: "professional", label: "Professional" }, { id: "casual", label: "Casual" }, { id: "short", label: "Short" },
+];
+export const cleanTone = (v: unknown): EmailTone => (EMAIL_TONES.some((t) => t.id === v) ? v as EmailTone : "warm");
+
+/** How to greet a teacher: as written when it has a title ("Ms. Ken"), else their first name ("Isaac, Kennedy" is
+ *  "Kennedy"); the full name when it's professional. */
+export function teacherHello(t: string, tone: EmailTone): string {
+  const n = personName(t);
+  if (!n) return "";
+  if (/^(mr|mrs|ms|miss|dr|mx|coach|sr|sra)\.?\s/i.test(n)) return n;
+  return tone === "professional" ? n : first(n);
+}
+const mk = (missing: boolean[]) => (missing.every(Boolean) ? "make up" : missing.some(Boolean) ? "make up or retake" : "retake");
+/** One line about a piece of work, in the owner's style: "U4 L1 – Classwork: missing". */
+const workLine = (i: RetakeItem, tone: EmailTone) =>
+  `• ${i.assignment}${i.type ? ` – ${i.type}` : ""}: ${i.problem === "missing" ? "missing" : i.grade ? `grade ${i.grade}` : "low grade"}${tone === "professional" && i.given ? ` (given ${givenWords(i.given)})` : ""}`;
+/** "the Unit 4 Quiz" / "these". */
+const what = (items: RetakeItem[]) => (items.length === 1 ? `the ${items[0].assignment}` : "these");
+
+/** The ask: to the class teacher (parents and advisory cc'd), about one student's work in their class. */
+export function askEmail(student: string, items: RetakeItem[], who: EmailWho, sender: string, tone: EmailTone = "warm"): Email {
+  const f = first(student), t = items[0]?.teacher || "", course = items[0]?.course || "", block = items[0]?.block || "";
   const adv = who.advisory(student), parents = who.parents(student);
-  const one = items.length === 1;
+  const one = items.length === 1, it = one ? "it" : "them", verb = mk(items.map((i) => i.problem === "missing"));
+  const improve = one && items[0].problem !== "missing" ? " to improve the grade" : "";
+  const hello = teacherHello(t, tone);
+  const list = one ? [] : ["", ...items.map((i) => workLine(i, tone)), ""];
+  const sign = (bye: string) => ["", bye, sender || ""];
+  let body: string[];
+  if (tone === "professional") body = [
+    `Hello${hello ? ` ${hello}` : ""},`, "",
+    one ? `I'm following up regarding ${f}'s ${items[0].assignment}${course ? ` in ${course}` : ""}${block ? ` (${block})` : ""}, ${items[0].problem === "missing" ? "which is currently missing" : `where ${f} currently has ${items[0].grade ? `a ${items[0].grade}` : "a low grade"}`}.`
+      : `I'm following up regarding ${f}'s work${course ? ` in ${course}` : ""}${block ? ` (${block})` : ""}:`,
+    ...(one ? [""] : list),
+    `Would ${f} be able to ${verb} ${one ? "it" : "these assignments"}? If so, please let me know when ${one ? "it needs" : "they need"} to be completed by, how we can access ${it}, and how you would like ${it} administered, including any accommodations.`,
+    ...sign("Thank you for your time,")];
+  else if (tone === "casual") body = [
+    `Hey${hello ? ` ${hello}` : ""}!`, "",
+    one ? `Quick question: any chance ${f} could ${verb} the ${items[0].assignment}${improve}? If so, just let me know how to get it and when it's due, and I'll work on it with ${f}.`
+      : `Quick question about a few of ${f}'s assignments${course ? ` in ${course}` : ""}:`,
+    ...list,
+    ...(one ? [] : [`Could ${f} ${verb} these? If so, just let me know how to get them and when they're due, and I'll work on them with ${f}.`]),
+    ...sign("Thanks!")];
+  else if (tone === "short") body = [
+    `Hi${hello ? ` ${hello}` : ""},`, "",
+    one ? `Could ${f} ${verb} the ${items[0].assignment}${improve}? If so, how can we access it, and when is it due?` : `Could ${f} ${verb} these?`,
+    ...list, ...(one ? [] : ["If so, how can we access them, and when are they due?"]),
+    ...sign("Thanks,")];
+  else body = [
+    `Hi${hello ? ` ${hello}` : ""},`, "",
+    one ? `I wanted to ask if it would be possible for ${f} to ${verb} the ${items[0].assignment}${improve}. If so, could you please let us know how we can access it and what the process would be for completing ${improve ? "the retake" : "it"}?`
+      : `I wanted to ask about a few of ${f}'s assignments${course ? ` in ${course}` : ""}:`,
+    ...list,
+    ...(one ? [] : [`Would it be possible for ${f} to ${verb} these? If so, could you please let us know how we can access them and what the process would be for completing them?`]),
+    "", `Any notes on when ${one ? "it needs" : "they need"} to be done by or how you'd like ${it} given would be helpful too.`,
+    ...sign("Thank you,")];
   return {
     to: [who.teacherEmail(t)].filter(Boolean),
     cc: [...parents.emails, adv.email].filter(Boolean),
-    subject: one ? `${f}: ${items[0].assignment} (${course})` : `${f}: missing and low work in ${course}`,
-    body: [
-      `Hi ${t ? personName(t) : "there"},`,
-      "",
-      `I'm reaching out about ${f}'s work in ${course}${block ? ` (${block})` : ""}. ${one ? "This one needs attention:" : "These need attention:"}`,
-      "",
-      ...items.map(itemLine),
-      "",
-      `Could you let me know:`,
-      `1. Can ${one ? "it" : "they"} still be made up or retaken?`,
-      `2. If so, what is the deadline?`,
-      `3. How can I get ${one ? "it" : "them"} to give to ${f} (a paper copy, a link, or access to the online test), and how should ${one ? "it" : "they"} be given?`,
-      `4. Any notes I should know (parts to focus on, accommodations, how it will be graded)?`,
-      "",
-      `I'm happy to pull ${f} to complete ${one ? "it" : "them"} with me. ${parents.emails.length || adv.email ? `I've copied ${[parents.emails.length ? `${f}'s family` : "", adv.email ? (adv.name ? `${adv.name} (advisory)` : "advisory") : ""].filter(Boolean).join(" and ")} so we're all on the same page.` : ""}`.trim(),
-      "",
-      "Thank you!",
-      sender || "",
-    ].join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    subject: one ? `${f}: ${items[0].assignment}${course ? ` (${course})` : ""}` : `${f}: ${course ? `${course} ` : ""}assignments`,
+    body: body.join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
 }
 
-/** The last email: to the parents (advisory cc'd), saying when the student was pulled and what was done. */
-export function updateEmail(student: string, pull: Pull, items: RetakeItem[], who: EmailWho, sender: string, ccTeachers = false): Email {
+/** What happened to one piece of work in a pull, as a parent or teacher would want to read it. */
+function outcomeWords(i: RetakeItem, o: PullOutcome, f: string, tone: EmailTone, toTeacher = false): string {
+  const paper = /paper/i.test(i.given), where = i.given ? ` ${givenWords(i.given)}` : "";
+  const t = toTeacher ? teacherHello(i.teacher, tone) : "";
+  if (o === "submitted") return paper ? `Completed on paper. ${f} will turn it in${t ? ` to ${t}` : ""} today.` : tone === "professional" ? `Completed and submitted${where}.` : `Completed${where}.`;
+  if (o === "more") return tone === "professional" ? "In progress; we will continue during the next session." : "Started; we'll finish it next time.";
+  if (o === "skipped") return tone === "professional" ? "Not started yet; we will work on it next session." : "We didn't get to this one yet; it's next.";
+  if (o === "absent") return `${f} was absent, so we'll do this another day.`;
+  return "Worked on it.";
+}
+
+/** The update after a pull: to the parents (advisory cc'd, and the class teachers when asked), saying what was done.
+ *  With `ask`, it also asks each cc'd teacher about the student's other open work, the way the owner does:
+ *  "Ms. Ken: I also wanted to ask if it would be possible for Ari to retake the Unit 4 Quiz…". */
+export function updateEmail(student: string, pull: Pull, items: RetakeItem[], who: EmailWho, sender: string, ccTeachers = false, tone: EmailTone = "warm", ask = false): Email {
   const f = first(student), parents = who.parents(student), adv = who.advisory(student);
   const mine = pull.items.filter((p) => items.some((i) => i.id === p.itemId && nameKey(i.student) === nameKey(student)));
   const itemOf = (id: string) => items.find((i) => i.id === id)!;
-  const lines = mine.map((p) => {
-    const i = itemOf(p.itemId);
-    const what = p.outcome === "submitted" ? "finished and turned in" : p.outcome === "more" ? "worked on it; we'll finish another day" : p.outcome === "absent" ? `${f} was absent, so we'll find another time` : p.outcome === "skipped" ? "we didn't get to it; we'll find another time" : "worked on it";
-    return `• ${i.assignment} for ${i.course || "class"}${i.teacher ? ` (${personName(i.teacher)})` : ""}: ${what}.${p.note ? ` ${p.note}` : ""}`;
-  });
+  const lines = mine.map((p) => { const i = itemOf(p.itemId); return `• ${i.assignment}${i.type ? ` – ${i.type}` : ""}: ${outcomeWords(i, p.outcome, f, tone, ccTeachers || ask)}${p.note ? ` ${p.note}` : ""}`; });
   const again = mine.some((p) => p.outcome !== "submitted");
   const allDone = mine.length > 0 && mine.every((p) => p.outcome === "submitted");
   const absent = mine.length > 0 && mine.every((p) => p.outcome === "absent");
-  const teacherEmails = ccTeachers ? [...new Set(mine.map((p) => who.teacherEmail(itemOf(p.itemId).teacher)).filter(Boolean))] : [];
+  // The student's other open work, by teacher, to ask about in the same email.
+  const open = ask ? items.filter((i) => nameKey(i.student) === nameKey(student) && !mine.some((p) => p.itemId === i.id) && (i.stage === "ask" || i.stage === "waiting")) : [];
+  const byTeacher = new Map<string, RetakeItem[]>();
+  for (const i of open) byTeacher.set(i.teacher, [...(byTeacher.get(i.teacher) ?? []), i]);
+  const asks = [...byTeacher].map(([t, its]) => {
+    const verb = mk(its.map((i) => i.problem === "missing")), one = its.length === 1;
+    const name = teacherHello(t, tone) || "Also";
+    return tone === "short" ? `${name}: could ${f} ${verb} ${what(its)}${one ? "" : ` (${its.map((i) => i.assignment).join(", ")})`}? If so, how can we access ${one ? "it" : "them"}?`
+      : `${name}: I also wanted to ask if it would be possible for ${f} to ${verb} ${one ? `the ${its[0].assignment}` : `the ${its.map((i) => i.assignment).join(" and the ")}`}${one && its[0].problem !== "missing" ? " to improve the grade" : ""}. If so, could you please let us know how we can access ${one ? "it" : "them"} and what the process would be for completing ${one ? (its[0].problem !== "missing" ? "the retake" : "it") : "them"}?`;
+  });
+  const teacherEmails = [...new Set([...(ccTeachers ? mine.map((p) => who.teacherEmail(itemOf(p.itemId).teacher)) : []), ...open.map((i) => who.teacherEmail(i.teacher))].filter(Boolean))];
+  const when = pull.date ? weekdayName(pull.date) : "";
+  const hi = tone === "professional" ? `Hello${parents.names ? ` ${parents.names}` : ""},` : tone === "casual" ? `Hi${parents.names ? ` ${parents.names}` : ""}!` : `Hi${parents.names ? ` ${parents.names}` : ""},`;
+  let opening: string, closing: string, bye: string;
+  if (absent) {
+    opening = `${f} was absent on ${when || "the day we planned"}, so we weren't able to meet${tone === "short" ? "." : ". I'll find another time and keep you posted."}`;
+    closing = ""; bye = tone === "casual" ? "Thanks!" : "Thank you,";
+  } else if (tone === "professional") {
+    opening = `I worked with ${f} on ${niceDay(pull.date)}${pull.start ? ` from ${clock12(pull.start)}${pull.end ? ` to ${clock12(pull.end)}` : ""}` : ""}${pull.during ? `, during ${pull.during}` : ""}. Here is a summary of what we worked on:`;
+    closing = allDone ? "Everything we planned is now complete." : again ? `I will continue working with ${f} on the remaining work and will keep you updated.` : "";
+    bye = "Please let me know if you have any questions.\n\nBest regards,";
+  } else if (tone === "casual") {
+    opening = `Just a quick update: ${f} and I met${when ? ` on ${when}` : ""} and worked on ${mine.length === 1 ? "this" : "these"}:`;
+    closing = allDone ? `Great work, ${f}!` : again ? "We'll pick up the rest next time." : "";
+    bye = "Thanks!";
+  } else if (tone === "short") {
+    opening = `Update from ${when ? `${when}'s` : "our"} session with ${f}:`;
+    closing = again ? "We'll finish the rest next time." : ""; bye = "Thanks,";
+  } else {
+    opening = `During tutoring${when ? ` on ${when}` : ""}, ${f} and I worked on${allDone ? " and completed" : ""} the following ${mine.length === 1 ? "assignment" : "assignments"}:`;
+    closing = allDone ? "" : again ? "We'll keep working on what's left, and I'll keep you posted." : ""; bye = "Thank you,";
+  }
   return {
     to: parents.emails,
     cc: [adv.email, ...teacherEmails].filter(Boolean),
-    subject: allDone ? `${f}'s makeup work is turned in` : `Update on ${f}'s makeup work`,
-    body: [
-      `Hi ${parents.names || "there"},`,
-      "",
-      absent ? `I planned to work with ${f} on ${niceDay(pull.date)}${pull.start ? ` at ${clock12(pull.start)}` : ""}, but ${f} was absent.`
-        : `I wanted to let you know I worked with ${f} on ${niceDay(pull.date)}${pull.start ? ` from ${clock12(pull.start)}${pull.end ? ` to ${clock12(pull.end)}` : ""}` : ""}${pull.during ? `, during ${pull.during}` : ""}.`,
-      "",
-      "What we did:",
-      ...lines,
-      ...(pull.notes ? ["", pull.notes] : []),
-      "",
-      allDone ? `Everything we planned is now turned in. Nice work, ${f}!` : again ? `I'll pull ${f} again to finish what's left, and I'll keep you posted.` : "",
-      "",
-      "Please reach out with any questions.",
-      "",
-      "Thank you,",
-      sender || "",
-    ].join("\n").replace(/\n{3,}/g, "\n\n").trim(),
+    subject: allDone ? `${f}'s makeup work${asks.length ? " and a retake question" : ""}` : `Update on ${f}'s makeup work`,
+    body: [hi, "", opening, ...(absent ? [] : ["", ...lines]), ...(pull.notes ? ["", pull.notes] : []), ...(closing ? ["", closing] : []), ...asks.flatMap((a) => ["", a]), "", bye, sender || ""]
+      .join("\n").replace(/\n{3,}/g, "\n\n").trim(),
   };
 }
 export const emailText = (e: Email) => [`To: ${e.to.join(", ")}`, e.cc.length ? `Cc: ${e.cc.join(", ")}` : "", `Subject: ${e.subject}`, "", e.body].filter((x, i) => x || i > 2).join("\n");

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { advisoryOf, applyOutcomes, askEmail, cleanContacts, cleanPulls, cleanRetakes, cleanRow, emailWho, fillFromSchedule, mailtoOf, personName, suggestPulls, updateEmail, type Pull, type RetakeItem } from "../shared/hubRetakes";
 
@@ -24,17 +25,26 @@ test("rows read cleanly: missing is worked out from the grade, and the block and
   assert.equal(personName("Isaac, Kennedy"), "Kennedy Isaac");
 });
 
-test("the ask email goes to the teacher, cc's parents and advisory, and asks the four questions", () => {
+test("the ask email goes to the teacher, cc's parents and advisory, and sounds like a teacher wrote it", () => {
   const who = emailWho(cleanContacts({ teachers: { "Isaac, Kennedy": "kisaac@school.org" }, students: { "Amani Quintana": { parents: "mom@x.com, dad@x.com", advisory: "sross@school.org" } } }), [], [], schedules);
   const e = askEmail("Amani Quintana", [item(), item({ id: "i2", assignment: "Fractions HW", type: "Homework", grade: "M", problem: "missing", given: "Google Classroom" })], who, "Mr. Robinson");
   assert.deepEqual(e.to, ["kisaac@school.org"]);
   assert.deepEqual(e.cc, ["mom@x.com", "dad@x.com", "sross@school.org"]);
-  assert.match(e.subject, /^Amani: missing and low work in Math 7$/);
-  assert.match(e.body, /^Hi Kennedy Isaac,/);
-  for (const ask of [/still be made up or retaken/, /deadline/, /How can I get them to give to Amani/, /Any notes/]) assert.match(e.body, ask);
-  assert.match(e.body, /• Unit 3 Test \(Summative\): turned in, grade 42%, given on paper/);
-  assert.match(e.body, /• Fractions HW \(Homework\): missing, given on Google Classroom/);
+  assert.match(e.subject, /^Amani: Math 7 assignments$/);
+  assert.match(e.body, /^Hi Kennedy,/, "a colleague's first name, not the whole name");
+  assert.match(e.body, /• Unit 3 Test – Summative: grade 42%/);
+  assert.match(e.body, /• Fractions HW – Homework: missing/);
+  assert.match(e.body, /Would it be possible for Amani to make up or retake these\? If so, could you please let us know how we can access them/);
+  // The owner's rule (Dec 1, 2026): no introducing yourself, no "reaching out", no numbered questionnaire.
+  assert.doesNotMatch(e.body, /reaching out|I'm the|My name is|^1\./m);
   assert.match(e.body, /Mr\. Robinson$/);
+  // The owner's own example, word for word where it can be.
+  const one = askEmail("Ari Lopez", [item({ student: "Ari Lopez", teacher: "Ms. Ken", assignment: "Unit 4 Quiz", course: "Math 8" })], who, "J");
+  assert.match(one.body, /^Hi Ms\. Ken,\n\nI wanted to ask if it would be possible for Ari to retake the Unit 4 Quiz to improve the grade\. If so, could you please let us know how we can access it and what the process would be for completing the retake\?/);
+  // Other tones.
+  assert.match(askEmail("Amani Quintana", [item()], who, "J", "professional").body, /^Hello Kennedy Isaac,\n\nI'm following up regarding Amani's Unit 3 Test in Math 7 \(Per 1\), where Amani currently has a 42%/);
+  assert.match(askEmail("Amani Quintana", [item()], who, "J", "casual").body, /^Hey Kennedy!\n\nQuick question: any chance Amani could retake the Unit 3 Test/);
+  assert.match(askEmail("Amani Quintana", [item()], who, "J", "short").body, /^Hi Kennedy,\n\nCould Amani retake the Unit 3 Test to improve the grade\? If so, how can we access it, and when is it due\?/);
   assert.match(mailtoOf(e), /^mailto:kisaac%40school\.org\?cc=mom%40x\.com,dad%40x\.com,sross%40school\.org&subject=/);
 });
 
@@ -57,9 +67,17 @@ test("after a pull: submitted is done, anything else needs another pull; the par
   const who = emailWho(cleanContacts({ students: { "Amani Quintana": { parents: "mom@x.com", advisory: "sross@school.org" } } }), [], [], schedules);
   const e = updateEmail("Amani Quintana", pull, items, who, "Mr. Robinson");
   assert.deepEqual([e.to, e.cc], [["mom@x.com"], ["sross@school.org"]]);
-  assert.match(e.body, /on Tuesday, December 1 from 9:00 AM to 9:30 AM, during Advisory/);
-  assert.match(e.body, /• Unit 3 Test for Math 7 \(Kennedy Isaac\): finished and turned in\. Got 85%/);
-  assert.match(e.body, /I'll pull Amani again/);
+  assert.match(e.body, /During tutoring on Tuesday, Amani and I worked on the following assignments:/);
+  assert.match(e.body, /• Unit 3 Test – Summative: Completed on paper\. Amani will turn it in today\. Got 85%/);
+  assert.match(e.body, /• Fractions HW – Summative: Started; we'll finish it next time\./);
+  assert.match(e.body, /We'll keep working on what's left/);
+  assert.match(updateEmail("Amani Quintana", pull, items, who, "J", false, "professional").body, /on Tuesday, December 1 from 9:00 AM to 9:30 AM, during Advisory/);
+  // Asking the teacher about other open work in the same email: "Ms. Ken: I also wanted to ask…", teacher cc'd.
+  const open = [...items, item({ id: "i3", assignment: "Unit 4 Quiz", teacher: "Ms. Ken" })];
+  const w2 = emailWho(cleanContacts({ teachers: { "Ms. Ken": "ken@x.com" }, students: { "Amani Quintana": { parents: "mom@x.com" } } }), [], [], schedules);
+  const asked = updateEmail("Amani Quintana", pull, open, w2, "J", false, "warm", true);
+  assert.match(asked.body, /Ms\. Ken: I also wanted to ask if it would be possible for Amani to retake the Unit 4 Quiz to improve the grade\./);
+  assert.ok(asked.cc.includes("ken@x.com"));
   assert.equal(cleanRetakes([{ id: "x", student: "Amani", assignment: "A", stage: "bogus" }])[0].stage, "ask");
 });
 
@@ -80,4 +98,12 @@ test("the AI reader turns pasted missing work into rows (one student), and wirin
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "retakes" && <HubRetakes /);
   assert.match(readFileSync("client/src/components/teacher-hub/HubStudentProfile.tsx", "utf8"), /<HubRetakes [^\n]*onlyStudent=\{s\.name\}/);
   assert.match(readFileSync("shared/pluginStore.ts", "utf8"), /id: "work-retakes"[^\n]*target: tab\("retakes"\)/);
+});
+
+test("the email writer has tones to pick from and can ask teachers about other work in the update", () => {
+  const ui = readFileSync("client/src/components/teacher-hub/HubRetakes.tsx", "utf8");
+  assert.match(ui, /EMAIL_TONES\.map\(\(t\) => <button key=\{t\.id\} type="button" role="radio"/);
+  assert.match(ui, /make=\{\(tone\) => askEmail\(mail\.student, group, who, sender, tone\)\}/);
+  assert.match(ui, /make=\{\(tone, also\) => updateEmail\(student, pull, items, who, sender, false, tone, also\)\}/);
+  assert.match(ui, /alsoLabel: `Also ask /);
 });

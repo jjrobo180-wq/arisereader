@@ -8,10 +8,10 @@ import {
   Pencil, Plus, RotateCcw, Sparkles, Trash2, Users, X,
 } from "lucide-react";
 import {
-  GIVEN_WAYS, MAX_PER_PULL, OUTCOME_LABEL, STAGE_LABEL, STEPS, STEP_OF, WORK_TYPES,
+  EMAIL_TONES, GIVEN_WAYS, MAX_PER_PULL, OUTCOME_LABEL, STAGE_LABEL, STEPS, STEP_OF, WORK_TYPES, cleanTone,
   applyOutcomes, askEmail, cleanContacts, cleanPulls, cleanRetakes, cleanRow, clock12, emailText, emailWho, fillFromSchedule, mailtoOf, nameKey,
   personName, pullStudents, pullTitle, rowStudent, slotWords, suggestPulls, updateEmail,
-  type Email, type Problem, type Pull, type PullOutcome, type RetakeContacts, type RetakeItem, type Stage,
+  type Email, type EmailTone, type Problem, type Pull, type PullOutcome, type RetakeContacts, type RetakeItem, type Stage,
 } from "@shared/hubRetakes";
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, type UploadedFile } from "@shared/uploads";
 import type { HubEvent, Task, Workspace } from "@shared/teacherHub";
@@ -151,7 +151,7 @@ export default function HubRetakes({ workspace, setWorkspace, today, makeId, say
 
       {mail?.kind === "ask" && (() => {
         const group = items.filter((i) => i.student === mail.student && nameKey(i.teacher) === nameKey(mail.teacher) && (i.stage === "ask" || i.stage === "waiting"));
-        return <EmailWriter title={`Email ${mail.teacher ? personName(mail.teacher) : "the teacher"}`} email={askEmail(mail.student, group, who, sender)} sender={sender}
+        return <EmailWriter title={`Email ${mail.teacher ? personName(mail.teacher) : "the teacher"}`} make={(tone) => askEmail(mail.student, group, who, sender, tone)} sender={sender}
           fields={[
             { role: "to", label: "Teacher", value: who.teacherEmail(mail.teacher), hint: mail.teacher ? personName(mail.teacher) : "", save: (v) => saveContacts((c) => ({ ...c, teachers: { ...c.teachers, [nameKey(mail.teacher)]: v } })) },
             { role: "cc", label: "Parents", value: who.parents(mail.student).emails.join(", "), hint: who.parents(mail.student).names, save: (v) => saveContacts((c) => ({ ...c, students: { ...c.students, [nameKey(mail.student)]: { ...c.students[nameKey(mail.student)], parents: v } } })) },
@@ -165,7 +165,8 @@ export default function HubRetakes({ workspace, setWorkspace, today, makeId, say
       {mail?.kind === "update" && (() => {
         const p = pulls.find((x) => x.id === mail.pullId);
         if (!p) return null;
-        const its = all.filter((i) => p.items.some((x) => x.itemId === i.id));
+        // This pull's work, and the student's other open work (to ask the teachers about in the same email).
+        const its = all.filter((i) => p.items.some((x) => x.itemId === i.id) || nameKey(i.student) === nameKey(mail.student));
         return <UpdateWriter student={mail.student} pull={p} items={its} who={who} sender={sender}
           saveParents={(v) => saveContacts((c) => ({ ...c, students: { ...c.students, [nameKey(mail.student)]: { ...c.students[nameKey(mail.student)], parents: v } } }))}
           saveAdvisory={(v) => saveContacts((c) => ({ ...c, students: { ...c.students, [nameKey(mail.student)]: { ...c.students[nameKey(mail.student)], advisory: v } } }))}
@@ -404,12 +405,26 @@ function CopyBtn({ text, label: l }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   return <button type="button" onClick={async () => { if (await copyText(text)) { setDone(true); setTimeout(() => setDone(false), 1500); } }} aria-label={`Copy ${l}`} title={`Copy ${l}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-500 ring-1 ring-slate-200 hover:bg-slate-50">{done ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}</button>;
 }
-function EmailWriter({ title, email, fields, sender, onSender, about, sentLabel, onSent, onClose }: {
-  title: string; email: Email; fields: Who[]; sender: string; onSender: (v: string) => void; about?: RetakeItem[]; sentLabel: string; onSent: () => void; onClose: () => void;
+/** The tone last picked for these emails, kept on this device. */
+const TONE_KEY = "hub-retake-email-tone";
+const readTone = (): EmailTone => { try { return cleanTone(localStorage.getItem(TONE_KEY)); } catch { return "warm"; } };
+function EmailWriter({ title, make, fields, sender, onSender, about, sentLabel, onSent, onClose, alsoLabel }: {
+  title: string; make: (tone: EmailTone, also: boolean) => Email; fields: Who[]; sender: string; onSender: (v: string) => void; about?: RetakeItem[]; sentLabel: string; onSent: () => void; onClose: () => void;
+  /** An extra the email can carry (the update can also ask teachers about other open work). */ alsoLabel?: string;
 }) {
+  const [tone, setToneState] = useState<EmailTone>(readTone);
+  const [also, setAlso] = useState(false);
   const [vals, setVals] = useState(() => fields.map((f) => f.value));
-  const [subject, setSubject] = useState(email.subject);
-  const [body, setBody] = useState(email.body);
+  const [subject, setSubject] = useState(() => make(tone, also).subject);
+  const [body, setBody] = useState(() => make(tone, also).body);
+  // A new tone (or the extra) writes the email again, in the new words.
+  const redo = (t: EmailTone, a: boolean) => { const e = make(t, a); setSubject(e.subject); setBody(e.body); };
+  const pickTone = (t: EmailTone) => { setToneState(t); try { localStorage.setItem(TONE_KEY, t); } catch { /* this time only */ } redo(t, also); };
+  const toggleAlso = () => {
+    const a = !also; setAlso(a); redo(tone, a);
+    // Asking the teachers means they're on the email: their addresses go in Cc.
+    if (a) setVals(vals.map((v, j) => (fields[j].suggest && !v.trim() ? fields[j].suggest! : v)));
+  };
   const [me, setMe] = useState(sender);
   const [copied, setCopied] = useState(false);
   const split = (s: string) => s.split(/[\s,;]+/).filter((x) => /@/.test(x));
@@ -424,6 +439,11 @@ function EmailWriter({ title, email, fields, sender, onSender, about, sentLabel,
       <button type="button" onClick={() => { keep(); onSent(); }} className={`${dark} ml-auto`} data-testid="email-sent"><Check className="h-4 w-4" />{sentLabel}</button>
     </div>}>
     <div className="space-y-3" data-testid="email-writer">
+      <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="How it sounds" data-testid="email-tones">
+        <span className="mr-1 text-xs font-bold uppercase tracking-wider text-slate-500">Sounds</span>
+        {EMAIL_TONES.map((t) => <button key={t.id} type="button" role="radio" aria-checked={tone === t.id} onClick={() => pickTone(t.id)} className={`h-9 rounded-full px-3.5 text-sm font-semibold transition ${tone === t.id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`} data-testid={`email-tone-${t.id}`}>{t.label}</button>)}
+      </div>
+      {alsoLabel && <label className="flex items-start gap-2.5 rounded-2xl bg-violet-50/70 p-3 text-sm text-slate-800 ring-1 ring-violet-100"><input type="checkbox" checked={also} onChange={toggleAlso} className="mt-0.5 h-4 w-4 accent-violet-600" data-testid="email-also-ask" /><span>{alsoLabel}</span></label>}
       {about && about.length > 0 && <div className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-700 ring-1 ring-slate-200"><p className="text-xs font-bold uppercase tracking-wider text-slate-500">About</p><ul className="mt-1 space-y-0.5">{about.map((i) => <li key={i.id}>{i.assignment} <span className="text-slate-400">· {i.course}{i.block ? ` · ${i.block}` : ""}</span></li>)}</ul></div>}
       <div className="space-y-2">{fields.map((f, n) => <div key={f.label} className="flex items-center gap-2">
         <span className="w-28 shrink-0 text-xs font-bold uppercase tracking-wider text-slate-500 sm:w-32">{f.role === "to" ? "To" : "Cc"} · {f.label}</span>
@@ -445,8 +465,11 @@ function UpdateWriter({ student, pull, items, who, sender, saveParents, saveAdvi
 }) {
   const mine = items.filter((i) => nameKey(i.student) === nameKey(student));
   const teacherEmails = [...new Set(mine.map((i) => who.teacherEmail(i.teacher)).filter(Boolean))].join(", ");
-  return <EmailWriter title={`Email ${first(student)}'s family`} email={updateEmail(student, pull, items, who, sender)} sender={sender} onSender={onSender} sentLabel="I sent it" onSent={onSent} onClose={onClose}
-    about={mine}
+  // Other work still waiting on a teacher's answer: the same email can ask about it.
+  const open = mine.filter((i) => !pull.items.some((p) => p.itemId === i.id) && (i.stage === "ask" || i.stage === "waiting"));
+  return <EmailWriter title={`Email ${first(student)}'s family`} make={(tone, also) => updateEmail(student, pull, items, who, sender, false, tone, also)} sender={sender} onSender={onSender} sentLabel="I sent it" onSent={onSent} onClose={onClose}
+    about={mine.filter((i) => pull.items.some((p) => p.itemId === i.id))}
+    {...(open.length ? { alsoLabel: `Also ask ${[...new Set(open.map((i) => personName(i.teacher) || "the teacher"))].join(" and ")} about ${open.map((i) => i.assignment).join(", ")}` } : {})}
     fields={[
       { role: "to", label: "Parents", value: who.parents(student).emails.join(", "), hint: who.parents(student).names, save: saveParents },
       { role: "cc", label: "Advisory", value: who.advisory(student).email, hint: who.advisory(student).name, save: saveAdvisory },
