@@ -19,7 +19,10 @@ test("the AI is told the owner's own way of writing, with the student's first na
 
 test("Grade Plans sends the tone, and the route uses it", () => {
   const page = readFileSync(new URL("../client/src/components/teacher-hub/HubGradePlans.tsx", import.meta.url), "utf8");
-  assert.match(page, /advisorName: settings\.advisorName, tone,/);
+  assert.match(page, /advisorName: settings\.advisorName, tone: how,/);
+  // Plans made before: their emails can be rewritten in the tone picked, keeping the addresses.
+  assert.match(page, /data-testid="plan-rewrite-go"/);
+  assert.match(page, /async function rewriteEmails\(plan: GradePlan, how: EmailTone\)/);
   assert.match(page, /data-testid="grades-tone"/);
   const server = readFileSync(new URL("../server/gradePlans.ts", import.meta.url), "utf8");
   assert.match(server, /voiceRule\(first, cleanTone\(req\.body\?\.tone\)\)/);

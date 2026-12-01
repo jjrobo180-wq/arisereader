@@ -105,14 +105,30 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
     } catch (e: any) { setError(e.message); } finally { setReading(false); }
   }
 
-  async function makePlan(student: string, concerns: Concern[]) {
+  async function askPlan(student: string, concerns: Concern[], how: EmailTone) {
     const s = workspace.students.find((x) => x.name === student);
     const parents = parentEmailsFor(student, workspace.guides || []);
     const data = await askGradeAi(token, {
       mode: "plan", firstName: student.split(/[\s,]+/)[0], pronouns: s?.pronouns || "", grade: s?.grade || "", accommodations: s?.accommodations || "",
       concerns: concerns.map(({ assignment, subject, teacher, score, kind, due }) => ({ assignment, subject, teacher, score, kind, due })),
-      sender: workspace.profile.senderName || "", senderRole: workspace.profile.role || "", parentNames: parents.names, advisorName: settings.advisorName, tone,
+      sender: workspace.profile.senderName || "", senderRole: workspace.profile.role || "", parentNames: parents.names, advisorName: settings.advisorName, tone: how,
     });
+    return { data, parents };
+  }
+  /** A plan made before (or in another tone): its emails written again in the tone picked; addresses kept. */
+  async function rewriteEmails(plan: GradePlan, how: EmailTone) {
+    const { data } = await askPlan(plan.student, plan.concerns, how);
+    const fresh: PlanEmail[] = (data.teacherEmails || []).map((e: any) => ({ to: contactEmail(e.name || "", workspace.spedContacts || []), name: e.name || "", subject: e.subject || "", body: e.body || "" }));
+    if (!fresh.length && !data.parentEmail?.body) throw new Error("The AI didn't send the emails. Try again.");
+    savePlans((all) => all.map((x) => (x.id !== plan.id ? x : {
+      ...x,
+      teacherEmails: fresh.map((e, i) => ({ ...e, to: x.teacherEmails.find((o) => o.name && o.name === e.name)?.to || x.teacherEmails[i]?.to || e.to })),
+      parentEmail: { ...x.parentEmail, subject: data.parentEmail?.subject || x.parentEmail.subject, body: data.parentEmail?.body || x.parentEmail.body },
+      advisorEmail: { ...x.advisorEmail, subject: data.advisorEmail?.subject || x.advisorEmail.subject, body: data.advisorEmail?.body || x.advisorEmail.body },
+    })));
+  }
+  async function makePlan(student: string, concerns: Concern[]) {
+    const { data, parents } = await askPlan(student, concerns, tone);
     const teacherEmails: PlanEmail[] = (data.teacherEmails || []).map((e: any) => ({ to: contactEmail(e.name || "", workspace.spedContacts || []), name: e.name || "", subject: e.subject || "", body: e.body || "" }));
     const plan: GradePlan = {
       id: makeId(), student, concerns, summary: data.summary || "", steps: data.steps || [], teacherEmails,
@@ -221,16 +237,23 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
         <h3 className="text-lg font-bold text-slate-950">Plans</h3>
         <div className="flex gap-1">{(["open", "all"] as const).map((f) => <button key={f} type="button" onClick={() => setFilter(f)} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${filter === f ? "bg-slate-950 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{f === "open" ? "Open" : "All"}</button>)}</div>
       </div>
-      {shown.length ? shown.map((p) => <PlanCard key={p.id} plan={p} settings={settings} workspace={workspace} setWorkspace={setWorkspace} today={today} makeId={makeId} say={say} savePlans={savePlans} />)
+      {shown.length ? shown.map((p) => <PlanCard key={p.id} plan={p} settings={settings} workspace={workspace} setWorkspace={setWorkspace} today={today} makeId={makeId} say={say} savePlans={savePlans} tone={tone} setTone={setTone} rewrite={rewriteEmails} />)
         : <Empty>{plans.length ? "No open plans. " : "No plans yet. "}Upload grades above to make the first one.</Empty>}
     </div>
   );
 }
 
-function PlanCard({ plan, settings, workspace, setWorkspace, today, makeId, say, savePlans }: {
+function PlanCard({ plan, settings, workspace, setWorkspace, today, makeId, say, savePlans, tone, setTone, rewrite }: {
   plan: GradePlan; settings: GradePlanSettings; workspace: Workspace; setWorkspace: Dispatch<SetStateAction<Workspace>>; today: string; makeId: () => string; say: (t: string) => void;
   savePlans: (fn: (all: GradePlan[]) => GradePlan[]) => void;
+  tone: EmailTone; setTone: (t: EmailTone) => void; rewrite: (plan: GradePlan, tone: EmailTone) => Promise<void>;
 }) {
+  const [rewriting, setRewriting] = useState(false);
+  const [rewriteError, setRewriteError] = useState("");
+  async function rewriteNow() {
+    setRewriting(true); setRewriteError("");
+    try { await rewrite(plan, tone); say("Emails rewritten. Check them before you send."); } catch (e: any) { setRewriteError(e.message || "That didn't work. Try again."); } finally { setRewriting(false); }
+  }
   const [tab, setTab] = useState<string>("t0");
   const [custom, setCustom] = useState({ date: "", start: "" });
   const [where, setWhere] = useState(settings.where);
@@ -317,6 +340,12 @@ function PlanCard({ plan, settings, workspace, setWorkspace, today, makeId, say,
         {/* Emails */}
         <section>
           <h4 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900"><Mail className="h-4 w-4" /> Emails to send</h4>
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-violet-50 p-2.5" role="radiogroup" aria-label="How the emails sound" data-testid="plan-rewrite">
+            <span className="px-1 text-xs font-semibold text-violet-900">Sound</span>
+            {EMAIL_TONES.map((t) => <button key={t.id} type="button" role="radio" aria-checked={tone === t.id} onClick={() => setTone(t.id)} className={`h-9 rounded-full px-3 text-sm font-semibold transition ${tone === t.id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{t.label}</button>)}
+            <button type="button" className={dark} disabled={rewriting} onClick={() => void rewriteNow()} data-testid="plan-rewrite-go"><Sparkles className="h-4 w-4" />{rewriting ? "Rewriting…" : "Rewrite emails"}</button>
+            {rewriteError && <span className="w-full px-1 text-sm text-rose-700">{rewriteError}</span>}
+          </div>
           <div className="mb-2 flex flex-wrap gap-1">{emails.map((e) => <button key={e.key} type="button" onClick={() => setTab(e.key)} className={`min-h-9 rounded-full px-3 text-sm font-semibold ${open.key === e.key ? "bg-violet-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>{e.label}</button>)}</div>
           {open && <div className="space-y-2 rounded-2xl border border-slate-200 p-3">
             <input value={open.email.to} onChange={(e) => open.set({ ...open.email, to: e.target.value })} placeholder="To (email address)" className={field} aria-label="To" />
