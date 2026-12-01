@@ -13,6 +13,7 @@ const AI_PATHS = [
   /\/api\/arise-todo\/food\/estimate$/,
   /\/api\/life-plan\/build$/,
   /\/api\/accountability\/ai\/(worksheet|quiz)$/,
+  /\/api\/quizzes\/ai$/,
   /\/api\/sleep-finder\/ask$/,
   /\/api\/comprehension\/review\/[^/]+\/suggest$/,
   /\/api\/apps\/ai$/,
