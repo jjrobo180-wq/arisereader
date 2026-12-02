@@ -18,8 +18,9 @@ export function bestModels(env: Record<string, string | undefined> = process.env
 export const thinks = (model: string) => /^(gpt-[5-9]|o\d)/.test(model);
 
 /** The request fields that differ between a thinking model and an older one. */
-export function modelParams(model: string, maxTokens: number, temperature: number): Record<string, unknown> {
-  return thinks(model) ? { model, max_completion_tokens: maxTokens + 12_000, reasoning_effort: "medium" } : { model, temperature, max_tokens: maxTokens };
+export function modelParams(model: string, maxTokens: number, temperature: number, effort: "low" | "medium" = "medium"): Record<string, unknown> {
+  // "low": a quick job (an online quiz) where waiting minutes is worse than a little less thinking (Dec 1, 2026).
+  return thinks(model) ? { model, max_completion_tokens: maxTokens + (effort === "low" ? 4_000 : 12_000), reasoning_effort: effort } : { model, temperature, max_tokens: maxTokens };
 }
 /** How long to wait: thinking models take longer. */
 export const modelTimeout = (model: string, plain: number) => (thinks(model) ? Math.max(plain, 240_000) : plain);
@@ -33,7 +34,7 @@ export class BestAiError extends Error { constructor(message: string, public sta
  * Asks the best model that answers, for JSON. `content` is the user message (text, or text with pictures/PDFs).
  * Tests and makers can pass `fetchImpl`.
  */
-export async function askBestJson(o: { system: string; content: string | unknown[]; maxTokens: number; temperature?: number; timeoutMs?: number; label: string; own?: string; fetchImpl?: typeof fetch }): Promise<string> {
+export async function askBestJson(o: { system: string; content: string | unknown[]; maxTokens: number; temperature?: number; timeoutMs?: number; label: string; own?: string; fetchImpl?: typeof fetch; effort?: "low" | "medium" }): Promise<string> {
   const doFetch = o.fetchImpl ?? fetch;
   let last: BestAiError | null = null;
   for (const model of bestModels(process.env, o.own)) {
@@ -42,8 +43,8 @@ export async function askBestJson(o: { system: string; content: string | unknown
       res = await doFetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...modelParams(model, o.maxTokens, o.temperature ?? 0.4), response_format: { type: "json_object" }, messages: [{ role: "system", content: o.system }, { role: "user", content: o.content }] }),
-        signal: AbortSignal.timeout(modelTimeout(model, o.timeoutMs ?? 120_000)),
+        body: JSON.stringify({ ...modelParams(model, o.maxTokens, o.temperature ?? 0.4, o.effort), response_format: { type: "json_object" }, messages: [{ role: "system", content: o.system }, { role: "user", content: o.content }] }),
+        signal: AbortSignal.timeout(o.effort === "low" ? (o.timeoutMs ?? 120_000) : modelTimeout(model, o.timeoutMs ?? 120_000)),
       });
     } catch (e: any) {
       console.error(`[${o.label}] ${model} unreachable:`, e?.name || e?.message);

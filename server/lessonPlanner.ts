@@ -27,7 +27,7 @@ import { pdfToText } from "./pdfText";
 import { cleanReworded } from "../shared/levelWorksheets";
 
 /** `attachments` are PDFs and photos (data URLs) the AI reads itself, e.g. an example problem page. */
-export type LessonAsk = (system: string, user: string, maxTokens: number, attachments?: string[]) => Promise<string>;
+export type LessonAsk = (system: string, user: string, maxTokens: number, attachments?: string[], opts?: { quick?: boolean }) => Promise<string>;
 
 export type LessonPlannerDeps = {
   /** Arise WorkHub's plan check (server/teacherHub.ts's createHubGate). */
@@ -165,11 +165,11 @@ export const askOpenAI: LessonAsk = async (system, user, maxTokens, attachments 
 
 /** Worksheets, scaffolds, Modify for students and modified tests: OpenAI's most capable model (server/bestModel.ts). */
 export { BEST_WORKSHEET_MODELS, bestModels } from "./bestModel";
-export const askBestOpenAI: LessonAsk = async (system, user, maxTokens, attachments = []) => {
+export const askBestOpenAI: LessonAsk = async (system, user, maxTokens, attachments = [], opts = {}) => {
   const content = attachments.length
     ? [{ type: "text", text: user }, ...attachments.map((url, i) => url.startsWith("data:application/pdf") ? { type: "file", file: { filename: `example-${i + 1}.pdf`, file_data: url } } : { type: "image_url", image_url: { url, detail: "high" } })]
     : user;
-  try { return await askBestJson({ system, content, maxTokens, temperature: 0.4, timeoutMs: 90_000, label: "lesson-planner" }); }
+  try { return await askBestJson({ system, content, maxTokens, temperature: 0.4, timeoutMs: opts.quick ? 100_000 : 90_000, label: "lesson-planner", ...(opts.quick ? { effort: "low" as const } : {}) }); }
   catch (e: any) { throw new LessonAiError(e instanceof BestAiError ? e.message : "The AI could not be reached. Try again in a moment."); }
 };
 
@@ -439,9 +439,11 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
     if (!req.user || req.user.role === "student") { res.status(403).json({ message: "Sign in with a teacher or parent account to make a quiz." }); return null; }
     return req.user;
   };
-  app.post("/api/quizzes/ai", authMiddleware, (req: any, res) => { req.body = { ...(req.body || {}), mode: "worksheet" }; return handle(quizGate)(req, res); });
+  // A quiz is made quickly (the owner, Dec 1, 2026: "making the quiz is taking forever"): the best model thinking less,
+  // and no second full pass; its answers are still checked here (shared/worksheetQuality.ts polishWorksheet).
+  app.post("/api/quizzes/ai", authMiddleware, (req: any, res) => { req.body = { ...(req.body || {}), mode: "worksheet" }; return handle(quizGate, true)(req, res); });
   app.post("/api/teacher-hub/lessons/ai", authMiddleware, (req: any, res) => handle(deps.gate)(req, res));
-  function handle(gate: (req: any, res: any) => Promise<unknown | null>) { return async (req: any, res: any) => {
+  function handle(gate: (req: any, res: any) => Promise<unknown | null>, quick = false) { return async (req: any, res: any) => {
     const hub = await gate(req, res);
     if (!hub) return;
     if (!configured()) return res.status(503).json({ message: "The AI helper isn't set up on this site yet." });
@@ -520,9 +522,9 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
       const prompt = lessonPrompt(a, example);
       const sheet = a.mode === "worksheet" || a.mode === "scaffold" || a.mode === "modtest";
       // Every worksheet maker, Modify for students too, uses the best model.
-      const text = await (sheet || a.mode === "modify" ? askBest : ask)(prompt.system, prompt.user, prompt.maxTokens, attachments);
+      const text = await (sheet || a.mode === "modify" ? askBest : ask)(prompt.system, prompt.user, quick ? Math.min(prompt.maxTokens, 6000) : prompt.maxTokens, attachments, quick ? { quick: true } : undefined);
       const out = readAnswer(a.mode, text);
-      if (sheet && out.worksheet) out.worksheet = await checkedWorksheet(out.worksheet, prompt, a, askBest, example);
+      if (sheet && out.worksheet) out.worksheet = quick ? polishWorksheet(out.worksheet, "worksheet") : await checkedWorksheet(out.worksheet, prompt, a, askBest, example);
       res.json(out);
     } catch (error: any) {
       if (error instanceof LessonAiError) return res.status(502).json({ message: error.message });

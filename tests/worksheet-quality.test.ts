@@ -137,7 +137,8 @@ test("a passage is one box, with the article's title and byline", async () => {
 test("every worksheet maker uses the best model", () => {
   const best = readFileSync("server/bestModel.ts", "utf8");
   assert.match(best, /BEST_WORKSHEET_MODELS = \["gpt-6\.2-astra", "gpt-6-astra", "gpt-6\.2-sol", "gpt-4\.1"\]/);
-  assert.match(best, /max_completion_tokens: maxTokens \+ 12_000/);
+  assert.match(best, /max_completion_tokens: maxTokens \+ \(effort === "low" \? 4_000 : 12_000\), reasoning_effort: effort/);
+  assert.match(best, /effort: "low" \| "medium" = "medium"/, "medium unless a maker asks for quick (online quizzes)");
   assert.match(readFileSync("server/spedExemplar.ts", "utf8"), /bestModels\(process\.env, process\.env\.SPED_EXEMPLAR_MODEL\)/, "Exemplar Maker and ELA comic worksheets");
   assert.match(readFileSync("server/ariseMathPrep.ts", "utf8"), /askBestJson\(\{ system: ask\.system/, "Math Prep");
   assert.match(readFileSync("server/accountability.ts", "utf8"), /askBestJson\(\{ system, content: user/, "Accountability worksheets and quizzes");

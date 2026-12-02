@@ -202,3 +202,23 @@ test("the server: right or wrong straight away (the answer only after the last t
   const again = await call("POST /api/q/:code", { params: { code }, body: { name: " ava ", answers: { q1: "right" } } });
   assert.equal(again.code, 409, "one try per kid");
 });
+
+test("making a quiz is quick: the best model thinking less, one pass, and progress on screen", async () => {
+  const { modelParams } = await import("../server/bestModel");
+  assert.equal((modelParams("gpt-6.2-astra", 6000, 0.4, "low") as any).reasoning_effort, "low");
+  assert.equal((modelParams("gpt-6.2-astra", 6000, 0.4) as any).reasoning_effort, "medium", "every other worksheet maker is unchanged");
+  const { registerLessonPlannerRoutes } = await import("../server/lessonPlanner");
+  const routes: Record<string, any> = {};
+  const app: any = { post: (p: string, ...h: any[]) => { routes[p] = h.at(-1); }, get() {} };
+  const calls: any[] = [];
+  const answer = JSON.stringify({ title: "Q", instructions: "", sections: [{ heading: "A", items: [{ kind: "choice", prompt: "2+2?", choices: ["4", "5"], answer: "4" }] }] });
+  registerLessonPlannerRoutes(app, (_r: any, _s: any, n: any) => n(), { gate: async () => ({}), askBest: async (_s: string, _u: string, max: number, _a?: string[], o?: any) => { calls.push({ max, o }); return answer; }, aiConfigured: () => true } as any);
+  let body: any;
+  const res: any = { status() { return res; }, json(b: any) { body = b; return res; }, set() { return res; } };
+  await routes["/api/quizzes/ai"]({ user: { id: 1, role: "teacher" }, body: { request: "addition", topic: "addition", count: 10 } }, res);
+  assert.equal(calls.length, 1, "one pass, no second fix-up call");
+  assert.equal(calls[0].o?.quick, true);
+  assert.ok(calls[0].max <= 6000);
+  assert.ok(body.worksheet);
+  assert.match(readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8"), /data-testid="quiz-making"/);
+});

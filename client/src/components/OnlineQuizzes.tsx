@@ -120,6 +120,10 @@ function NewQuiz({ token, variant, onCancel, onMade }: { token: string | null; v
   const [photos, setPhotos] = useState<{ name: string; data: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // While it's being made: how long so far and what it's doing, so it never looks stuck.
+  const [secs, setSecs] = useState(0);
+  useEffect(() => { if (!busy) { setSecs(0); return; } const t0 = Date.now(); const h = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(h); }, [busy]);
+  const stage = secs < 6 ? (files.length || photos.length ? "Reading your worksheet" : "Starting") : secs < 25 ? "Writing the questions" : secs < 45 ? "Writing the answers" : secs < 70 ? "Checking every answer" : "Almost done";
   const has = !!(ask.trim() || files.length || photos.length);
   async function add(list: FileList | null) {
     if (!list?.length) return;
@@ -174,7 +178,11 @@ function NewQuiz({ token, variant, onCancel, onMade }: { token: string | null; v
         </div>
         <p className="-mt-2 text-xs text-slate-500">Step by step: a short part of the reading, then its question, right or wrong straight away. You can change every setting after it's made.</p>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
-        <button type="button" disabled={!has || busy} onClick={() => void make()} className={`${violet} min-h-12 w-full text-base`} data-testid="quiz-make-go">{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Making the quiz… about a minute</> : <><Sparkles className="h-4 w-4" /> Make the quiz</>}</button>
+        <button type="button" disabled={!has || busy} onClick={() => void make()} className={`${violet} min-h-12 w-full text-base`} data-testid="quiz-make-go">{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> {stage}… {secs}s</> : <><Sparkles className="h-4 w-4" /> Make the quiz</>}</button>
+        {busy && <div className="space-y-1.5" role="status" data-testid="quiz-making">
+          <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-600 transition-all duration-1000" style={{ width: `${Math.min(95, Math.round(100 * (1 - Math.exp(-secs / 30))))}%` }} /></div>
+          <p className="text-xs text-slate-500">Usually under a minute. Already have a worksheet? Open it and tap Make an online quiz: that's instant.</p>
+        </div>}
       </section>
     </div>
   );
