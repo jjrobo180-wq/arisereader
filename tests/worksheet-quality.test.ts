@@ -192,3 +192,25 @@ test("a kept page that lost its questions or story is sent back to be fixed", as
   const lp = readFileSync("server/lessonPlanner.ts", "utf8");
   assert.match(lp, /checkedWorksheet\(out\.worksheet, prompt, a, askBest, example\)/);
 });
+
+test("a study guide explains (not a worksheet), and each line of an example has its own row", async () => {
+  const lp = await import("../server/lessonPlanner");
+  assert.match(lp.STUDY_GUIDE_RULES, /It is NOT a worksheet: it explains/);
+  assert.match(lp.STUDY_GUIDE_RULES, /What it means:[\s\S]*How to do it:[\s\S]*Example:[\s\S]*Watch out:[\s\S]*Key words:/);
+  assert.match(lp.STUDY_GUIDE_RULES, /at most ONE "Try it" question/);
+  const mod = lp.lessonPrompt(lp.cleanAsk({ mode: "modtest", makeKind: "studyGuide", topic: "Unit 4" }), "1. 7.5 is 25% of what?");
+  assert.match(mod.user + mod.system, /It is NOT a worksheet/);
+  const typed = lp.lessonPrompt(lp.cleanAsk({ mode: "worksheet", request: "create a study guide on percents for 6th grade", topic: "x" }), "");
+  assert.match(typed.system, /They asked for a study guide\. It is NOT a worksheet/);
+  const plain = lp.lessonPrompt(lp.cleanAsk({ mode: "worksheet", request: "12 problems on percents", topic: "x" }), "");
+  assert.doesNotMatch(plain.system, /They asked for a study guide/);
+  // How it prints: labels as headings, steps as steps, each maths line in its own row with room.
+  const { passageHtml } = await import("../client/src/lib/lessonExport");
+  const html = passageHtml("What it means: A percent is a part out of 100.\nHow to do it:\n1. Change the percent to a fraction.\n2. Divide.\nExample: 7.5 ounces is 25% of a full bottle.\nChange 25% to a fraction: $25\\% = \\frac{1}{4}$\nDivide: $7.5 \\div \\frac{1}{4} = 30$\nWatch out: divide, don't multiply.");
+  assert.match(html, /<div class="plabel">What it means<\/div><div class="pline">A percent is a part out of 100\.<\/div>/);
+  assert.match(html, /<div class="pstep"><span class="pnum">1<\/span>/);
+  assert.equal((html.match(/class="pline pmath"/g) || []).length, 2, "each maths line its own row");
+  assert.match(html, /<div class="plabel warn">Watch out<\/div>/);
+  const css = readFileSync("client/src/lib/lessonExport.ts", "utf8");
+  assert.match(css, /\.passage \.pline\.pmath \{ margin: 9px 0; line-height: 2; \}/);
+});

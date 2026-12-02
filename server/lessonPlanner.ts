@@ -263,6 +263,24 @@ const WORKSHEET_RULES = `Worksheet rules:
 - Age-appropriate wording, accurate maths, no trick questions.`;
 const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
 
+/**
+ * A study guide EXPLAINS (the owner, Dec 1, 2026: "a study guide should just explain things easily for kids", not a
+ * worksheet). Each skill: what it means in kid words, how to do it in a few steps, one example walked through a step
+ * at a time, the mistake to watch for, and the key words. One "Try it" at most. The lines' labels are shown as
+ * headings when it prints (client/src/lib/lessonExport.ts passageHtml).
+ */
+export const STUDY_GUIDE_RULES = `It is NOT a worksheet: it explains, so a kid can read it alone and understand everything on the test.
+Write for a kid: short sentences, everyday words, real-life pictures (pizza slices, money, a water bottle). Define every math word the first time.
+One section for each skill on the test, in the test's order. The section's "heading" is the skill in kid words ("Finding the whole when you know a percent"). Its "directions" is empty.
+The section's "passage" has these parts, each label at the start of its own line, every line short:
+What it means: one or two sentences, in kid words, with a real-life picture.
+How to do it:
+1. one action per step (2 to 4 steps)
+Example: a short real-life problem. Then the example solved ONE small step per line: say in words what you do, then the maths in $ signs ("Change 25% to a fraction: $25\\% = \\frac{1}{4}$"). The last line says the answer in a sentence.
+Watch out: the one mistake kids make most, and how to avoid it.
+Key words: word = meaning; word = meaning
+Then at most ONE "Try it" question in the section's "items" (with its answer), or none. No mixed review, no word bank, no score line, no long practice.`;
+
 /** Changing the teacher's own page (asked in their words, with their page attached): keep it, change only what's asked. */
 const KEEP_RULES = `Keep rules: the teacher gave you THEIR page. They want it changed, not replaced.
 - Keep every reading passage and article: the same title, author, story, people, places, events and order. Copy it word for word unless they asked for easier reading; then retell the SAME text sentence by sentence in easier words, never a new story.
@@ -338,7 +356,8 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
       // The teacher typed what they want (the Worksheet maker's one box): that's the job, word for word.
       if (a.request) {
         const keep = !!example && keepsOriginal(a.request);
-        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}`,
+        const guide = /\b(study guide|review guide|review sheet|cheat sheet|explain|explanation|notes? (for|on)|how to)\b/i.test(a.request);
+        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}${guide ? `\nThey asked for a study guide. ${STUDY_GUIDE_RULES}` : ""}`,
           user: `The teacher asked for this, in their own words. Do exactly this, nothing more and nothing less:\n"""${a.request}"""\n\nWork out the grade, subject, kind of page, level and number of questions from what they wrote${keep ? " and from their page" : " (when they don't say, a normal classroom worksheet of about 12 questions)"}. Put the subject in "subject".${example ? `\n\n${keep ? "The teacher's page (KEEP it, changed only the way they asked):" : EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
       }
       const kind = a.kind || "practice worksheet";
@@ -356,7 +375,7 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
       const styles = a.styles.map((x) => `- ${STYLE_RULES[x]}`).join("\n");
       const acc = a.accommodations.length ? `\n\nThe students who get this have these accommodations (apply the ones that belong on paper):\n${a.accommodations.map((x) => `- ${x}`).join("\n")}` : "";
       const job = a.makeKind === "studyGuide"
-        ? `Make a STUDY GUIDE for this test that a student can read on their own and understand. One section for each skill on the test, in the test's order. The section's "directions" is ONE plain sentence saying what the skill is. The section's "passage" has, on separate lines: "What to know:" with the method in 1 to 3 short steps, then "Example:" with ONE worked example solved one step per line, every number and fraction in $ signs (for example "$\\frac{3}{4} \\div \\frac{1}{2} = \\frac{3}{4} \\times 2 = \\frac{3}{2}$"). Then 2 to 3 practice questions like the test's (new numbers and wording, never the test's own questions), each with room to show work. End with a short mixed review section. No score line.`
+        ? `Make a STUDY GUIDE for this test. ${STUDY_GUIDE_RULES}`
         : a.makeKind === "worksheet"
         ? `Make a PRACTICE WORKSHEET for this test with about ${Math.min(a.count, 20)} questions: new questions that are exact models of the test's (same skills, same kinds of question, new numbers, names and wording), never the test's own questions.`
         : `Make the MODIFIED VERSION of this test: the same questions in the same order (same skills, same correct answers wherever the question allows), changed ONLY by the modifications below. Keep any reading passage the questions need.`;

@@ -174,7 +174,25 @@ export function passageHtml(passage: string, mode: "katex" | "word" = "katex"): 
     head = `<div class="ptitle">${first.map((l, i) => (i === 0 ? `<b>${mathHtml(l, mode)}</b>` : `<span>${mathHtml(l, mode)}</span>`)).join("<br>")}</div>`;
     paras.shift();
   }
-  return `<div class="passage">${head}${paras.map((p) => `<p>${mathHtml(p, mode)}</p>`).join("")}</div>`;
+  // Each line is its own row, so a fraction never runs into the line under it (Dec 1, 2026: they overlapped). A study
+  // guide's labels ("What it means:", "How to do it:", "Example:", "Watch out:", "Key words:") show as headings,
+  // numbered steps as steps, and a line of maths gets room around it.
+  const line = (raw: string) => {
+    const l = raw.trim();
+    if (!l) return "";
+    const lab = /^(What it means|What it is|How to do it|Steps|Example|Watch out|Remember|Key words|Tip|What to know)\s*:\s*(.*)$/i.exec(l);
+    if (lab) {
+      const name = lab[1].replace(/^\w/, (c) => c.toUpperCase());
+      const warn = /watch out/i.test(name) ? " warn" : "";
+      return `<div class="plabel${warn}">${h(name)}</div>${lab[2] ? line(lab[2]) : ""}`;
+    }
+    const step = /^(\d{1,2})[.)]\s+(.*)$/.exec(l);
+    if (step) return `<div class="pstep"><span class="pnum">${step[1]}</span><span>${mathHtml(step[2], mode)}</span></div>`;
+    const dot = /^[-•*]\s+(.*)$/.exec(l);
+    if (dot) return `<div class="pstep"><span class="pnum dot">•</span><span>${mathHtml(dot[1], mode)}</span></div>`;
+    return `<div class="pline${/\$[^$]+\$/.test(l) ? " pmath" : ""}">${mathHtml(l, mode)}</div>`;
+  };
+  return `<div class="passage">${head}${paras.map((p) => `<div class="ppara">${p.split("\n").map(line).join("")}</div>`).join("")}</div>`;
 }
 
 /** LaTeX as plain HTML Word understands: ³⁄₄-style fractions, superscripts, √, ×, ÷. */
@@ -224,7 +242,15 @@ const WS_CSS = `
   .ans { margin-top: 6px; color: #b91c1c; font-weight: 700; } .ans .katex { color: #b91c1c; }
   .blank-ans { color: #b91c1c; font-weight: 700; }
   .foot { margin-top: 14px; font-size: 8.5pt; color: #9ca3af; display: flex; justify-content: space-between; break-before: avoid; page-break-before: avoid; }
-  .passage { text-indent: 0; } .passage p { margin: 0 0 8px; } .passage p:last-child { margin-bottom: 0; }
+  .passage { text-indent: 0; line-height: 1.55; } .passage p { margin: 0 0 8px; } .passage p:last-child { margin-bottom: 0; }
+  .passage .ppara { margin: 0 0 10px; } .passage .ppara:last-child { margin-bottom: 0; }
+  .passage .pline { margin: 3px 0; } .passage .pline.pmath { margin: 9px 0; line-height: 2; }
+  .passage .katex { line-height: normal; } .passage .katex .mfrac { margin: 0 1px; }
+  .passage .plabel { font-weight: 800; color: #3730a3; margin: 14px 0 4px; font-size: 1.02em; }
+  .passage .ppara > .plabel:first-child { margin-top: 0; } .passage .plabel.warn { color: #b45309; }
+  .passage .pstep { display: flex; gap: 9px; align-items: flex-start; margin: 6px 0; line-height: 1.6; }
+  .passage .pnum { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; background: #eef2ff; color: #3730a3; font-weight: 800; font-size: 9pt; text-indent: 0; }
+  .passage .pnum.dot { background: none; color: #6b7280; }
   .passage .ptitle { margin-bottom: 8px; line-height: 1.4; } .passage .ptitle b { font-size: 12.5pt; } .passage .ptitle span { color: #4b5563; font-style: italic; }
 `;
 
