@@ -31,7 +31,7 @@ test("each quick tip shows once per account (any device), even if it's closed by
   assert.match(walk, /void accountTips\(\)\.then\(\(acct\) => \{/);
   assert.match(walk, /\.\.\.acct\.tips\]/);
   // Counted as seen the moment it shows, on this device and the account.
-  assert.match(walk, /writeGuide\(userId, \{ seen: \[\.\.\.new Set\(\[\.\.\.g\.seen, next\.key\]\)\], off: g\.off \}\);\n\s*markTipShowing\(\);\n\s*saveTips\(\{ tips: \[next\.key\] \}\);\n\s*setTip\(next\);/);
+  assert.match(walk, /writeGuide\(userId, \{ seen: \[\.\.\.new Set\(\[\.\.\.g\.seen, next\.key\]\)\], off: g\.off \}\);\n\s*markTipShowing\(\);\n\s*markTippedToday\(userId\);\n\s*saveTips\(\{ tips: \[next\.key\] \}\);\n\s*setTip\(next\);/);
   // Never two at once (another hub or split screen).
   assert.match(walk, /document\.querySelector\('\[data-testid="guide-tip"\]'\)/);
   // Turn off tips counts everywhere; ⋯ → How to use starts them over everywhere.
@@ -65,4 +65,12 @@ test("a quick tip shows once: the same plugin in another hub, two copies of the 
   assert.match(w, /tipShowingElsewhere\(\)/, "one at a time across both sides of split screen");
   const server = readFileSync("server/ariseTodo.ts", "utf8");
   assert.match(server, /seenSaving\.set\(userId, chain\)/, "saves for one account go one at a time, so none is lost");
+});
+
+test("quick tips stop by themselves: one a day at most, three ever per account (Dec 2, 2026)", () => {
+  const w = readFileSync("client/src/components/AppWalkthrough.tsx", "utf8");
+  assert.match(w, /export const TIP_LIMIT = 3;/);
+  assert.match(w, /if \(g\.seen\.length >= TIP_LIMIT \|\| tippedToday\(userId\)\) return null;/);
+  assert.match(w, /markTipShowing\(\);\n\s*markTippedToday\(userId\);/);
+  assert.match(w, /localStorage\.removeItem\(DAY_KEY\(userId\)\)/, "How to use starts them over");
 });

@@ -16,3 +16,13 @@ test("the food tab: AI photo first, barcode, copy yesterday, save a meal, weekly
   assert.match(s, /items=\{\[\{ id: "ai", label: "AI photo" \}/, "AI photo is the first way to add food");
   assert.match(s, /export function weekStats/);
 });
+
+test("Food Diary is simple (Dec 2, 2026): the day's totals, Snap / Scan / More, then the meals; everything else is under More", () => {
+  const s = readFileSync("client/src/pages/fit/FitFood.tsx", "utf8");
+  const tab = s.slice(s.indexOf("export function FoodTab"));
+  assert.ok(tab.indexOf('data-testid="fit-food-summary"') < tab.indexOf('data-testid="fit-food-actions"'));
+  assert.ok(tab.indexOf('data-testid="fit-food-actions"') < tab.indexOf("{MEALS.map((m) =>"));
+  for (const id of ["fit-open-plan", "fit-food-grade", "fit-food-prep", "fit-food-grocery", "fit-food-recipes", "fit-food-eat-out", "fit-food-fasting", "fit-open-report", "fit-food-water"])
+    assert.ok(tab.indexOf(`data-testid="${id}"`) > tab.indexOf('testId="fit-food-more-sheet"'), `${id} is under More`);
+  assert.ok(!tab.includes("<GradeCard") && !tab.includes("<FastingCard"), "no big cards on the main page");
+});

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { motion } from "framer-motion";
 import { Folder, Plus, X } from "lucide-react";
 import { arrangeDrawer, foldMenu, moveKey, orderFromKeys, type MenuEntry, type MenuFolder } from "@shared/hubLayout";
+import { tileColor } from "@shared/appTileColor";
 
 export type DrawerItem = {
   id: string; label: string; icon: ReactNode; onClick: () => void;
@@ -150,7 +151,7 @@ export function AppDrawerGrid({ items, folders, onFolders, order = [], hidden = 
             <button type="button" tabIndex={tab} {...pressProps(key)} data-testid={`${prefix}-app-${entry.item.id}`}
               onClick={() => { if (swallow()) return; if (editing) { if (openFolder) return; tapInEdit(entry.item.id); return; } entry.item.onClick(); onClose(); }}
               className={`relative flex w-full flex-col items-center gap-1.5 rounded-2xl p-1 text-center transition ${editing ? "" : "active:scale-90"} ${wiggle(key)} ${held === entry.item.id ? "ring-4 ring-violet-400" : ""} ${lifted ? "scale-110 opacity-90 drop-shadow-xl" : ""}`}>
-              <span className="relative inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm [&_svg]:h-7 [&_svg]:w-7 [&_svg]:text-white" style={{ background: entry.item.active ? activeBg : entry.item.background || base }}>{entry.item.icon}{entry.item.corner}</span>
+              <span className="relative inline-flex h-14 w-14 items-center justify-center rounded-[1.1rem] text-white shadow-sm [&_svg]:h-7 [&_svg]:w-7 [&_svg]:text-white" style={{ background: tileColor(entry.item), boxShadow: entry.item.active ? `0 0 0 3px ${activeBg}` : "inset 0 1px 0 rgba(255,255,255,.22)" }} data-tile-color="">{entry.item.icon}{entry.item.corner}</span>
               {badge(entry.item.badge)}
               <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{entry.item.label}</span>
             </button>

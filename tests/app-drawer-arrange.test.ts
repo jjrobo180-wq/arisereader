@@ -33,3 +33,14 @@ test("WorkHub's drawer arranges like LifeHub's: a longer hold, drag, ✕ to remo
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<AppDrawerGrid items=\{drawerItems\}/);
   assert.match(readFileSync("client/src/components/family-hub/PhoneMenu.tsx", "utf8"), /<AppDrawerGrid items=/);
 });
+
+test("every app in the drawer is a coloured tile with a white symbol, built-in pages too (Dec 2, 2026)", async () => {
+  const { tileColor } = await import("../shared/appTileColor.ts");
+  for (const id of ["notifications", "settings", "lifescore", "goals", "links", "moneyhub", "chores", "wiki", "wartime", "spinners", "made-up-page"]) assert.match(tileColor({ id }), /^linear-gradient\(160deg, #[0-9a-f]{6}, #[0-9a-f]{6} 58%, #[0-9a-f]{6}\)$/, id);
+  assert.match(tileColor({ id: "x", background: "#0f766e" }), /#0f766e 58%/, "an app's own colour wins");
+  assert.equal(tileColor({ id: "store", background: "var(--hub-accent, #5b3be0)" }), "var(--hub-accent, #5b3be0)");
+  assert.notEqual(tileColor({ id: "notifications" }), tileColor({ id: "settings" }));
+  const grid = readFileSync("client/src/components/family-hub/AppDrawerGrid.tsx", "utf8");
+  assert.match(grid, /style=\{\{ background: tileColor\(entry\.item\)/);
+  assert.match(grid, /\[&_svg\]:text-white/);
+});

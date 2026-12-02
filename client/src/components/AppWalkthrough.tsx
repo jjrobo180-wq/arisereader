@@ -76,7 +76,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
   const [setupOnly, setSetupOnly] = useState(false);
   useEffect(() => {
     // Asked for again: the tour from the top, and the tips start over too.
-    const show = () => { setI(0); setNote(""); setBefore(0); setSetupOnly(false); writeGuide(userId, { seen: [], off: false }); saveTips({ tipsReset: true }); forgetAccountTips(); setOpen(true); };
+    const show = () => { setI(0); setNote(""); setBefore(0); setSetupOnly(false); writeGuide(userId, { seen: [], off: false }); try { localStorage.removeItem(DAY_KEY(userId)); } catch { /* fine */ } saveTips({ tipsReset: true }); forgetAccountTips(); setOpen(true); };
     const setup = () => { setSetupOnly(true); setOpen(true); };
     window.addEventListener(WALKTHROUGH_EVENT, show);
     window.addEventListener(IPHONE_SETUP_EVENT, setup);
@@ -283,6 +283,12 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
 /** One tip at a time across every open copy of the app on this device (both sides of split screen): the time the last
  *  one showed. Another waits until it's been a while. */
 const SHOWING_KEY = "arise-guide-showing";
+/** Quick tips ever shown on an account before they stop by themselves. */
+export const TIP_LIMIT = 3;
+const DAY_KEY = (id: number | string) => `arise-guide-day-v1:${id}`;
+const todayKey = () => new Date().toDateString();
+const tippedToday = (id: number | string) => { try { return localStorage.getItem(DAY_KEY(id)) === todayKey(); } catch { return false; } };
+const markTippedToday = (id: number | string) => { try { localStorage.setItem(DAY_KEY(id), todayKey()); } catch { /* fine */ } };
 const tipShowingElsewhere = () => { try { return Date.now() - Number(localStorage.getItem(SHOWING_KEY) || 0) < 8000; } catch { return false; } };
 const markTipShowing = () => { try { localStorage.setItem(SHOWING_KEY, String(Date.now())); } catch { /* fine */ } };
 
@@ -304,6 +310,10 @@ function GuideTips({ userId, space, place }: { userId: number | string; space: G
     const nextTip = () => {
       const g = readGuide(userId);
       if (g.off) return null;
+      // Few, and not every day (Dec 2, 2026, the owner: tips kept coming back after closing them). One a day at most,
+      // and only the first TIP_LIMIT ever on this account (seen on any device counts); after that they stop by
+      // themselves. ⋯ → How to use starts them again.
+      if (g.seen.length >= TIP_LIMIT || tippedToday(userId)) return null;
       return tipFor(space, "hub", plugins, g.seen, start) ?? (place ? tipFor(space, place, plugins, g.seen, start) : null);
     };
     if (!nextTip()) return;
@@ -329,6 +339,7 @@ function GuideTips({ userId, space, place }: { userId: number | string; space: G
       const g = readGuide(userId);
       writeGuide(userId, { seen: [...new Set([...g.seen, next.key])], off: g.off });
       markTipShowing();
+      markTippedToday(userId);
       saveTips({ tips: [next.key] });
       setTip(next);
     };
