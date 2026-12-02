@@ -151,7 +151,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const meDot = state.me.presence === "offline" ? "offline" : state.me.presence === "auto" ? "available" : state.me.presence === "away" ? "away" : state.me.presence;
 
   return (
-    <div className="relative flex h-[calc(100dvh-9.5rem)] min-h-[560px] overflow-hidden rounded-[1.5rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_8px_28px_#17152b08]" data-testid="team-chat">
+    <div className="relative flex h-[calc(100dvh-15rem-env(safe-area-inset-bottom))] min-h-[440px] overflow-hidden rounded-[1.75rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_10px_34px_#17152b0d] lg:h-[calc(100dvh-9.5rem)] lg:min-h-[560px]" data-testid="team-chat">
       {/* The rail: Activity, Chat, Teams, Saved. */}
       <nav aria-label="Chat" className="hidden w-[76px] shrink-0 flex-col items-center gap-1.5 bg-[#f0eefb] py-3 lg:flex">
         <button type="button" onClick={() => setDialog({ kind: "status" })} className="mb-2 rounded-full" aria-label={`Your status: ${PRESENCE_LABEL[state.me.presence]}`} title="Set your status"><Avatar id={state.me.id} name={state.me.name} size={40} dot={meDot} /></button>
@@ -165,17 +165,17 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
       <aside className={`${open ? "hidden lg:flex" : "flex"} w-full min-w-0 shrink-0 flex-col border-r border-[#e7e8f0] bg-[#fafafd] lg:w-[300px]`}>
         <div className="flex items-center gap-2 px-4 pb-2 pt-4">
           <button type="button" onClick={() => setDialog({ kind: "status" })} className="rounded-full lg:hidden" aria-label="Set your status"><Avatar id={state.me.id} name={state.me.name} size={34} dot={meDot} /></button>
-          <h2 className="flex-1 text-[22px] font-black">{rail.find((r) => r.id === view)?.label}</h2>
-          {(view === "chat") && <button type="button" onClick={() => setDialog({ kind: "newchat" })} className={iconBtn} aria-label="New chat" title="New chat" data-testid="tc-new-chat"><Pencil className="h-5 w-5" /></button>}
+          <h2 className="flex-1 text-[26px] font-black tracking-tight">{rail.find((r) => r.id === view)?.label}</h2>
+          {(view === "chat") && <button type="button" onClick={() => setDialog({ kind: "newchat" })} className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#6e5ae0] text-white shadow-[0_6px_16px_#6e5ae055] transition hover:bg-[#5b4fe0]" aria-label="New chat" title="New chat" data-testid="tc-new-chat"><Pencil className="h-[18px] w-[18px]" /></button>}
           {view === "teams" && <TeamsMenu onNew={() => setDialog({ kind: "newteam" })} onJoin={() => setDialog({ kind: "join" })} />}
         </div>
         {/* Phone: the rail as a row. */}
-        <div className="grid grid-cols-4 gap-1 px-3 pb-2 lg:hidden">
-          {rail.map((r) => <button key={r.id} type="button" onClick={() => setView(r.id)} aria-pressed={view === r.id} className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold ${view === r.id ? "bg-[#6e5ae0] text-white" : "text-slate-600"}`}>
-            <span className="[&>svg]:h-5 [&>svg]:w-5">{r.icon}</span>{r.label}{r.n > 0 && <span className="absolute right-1 top-0.5"><Badge n={r.n} /></span>}
+        <div className="mx-3 mb-3 grid grid-cols-4 gap-1 rounded-2xl bg-[#eef0f6] p-1 lg:hidden" data-testid="tc-phone-rail">
+          {rail.map((r) => <button key={r.id} type="button" onClick={() => setView(r.id)} aria-pressed={view === r.id} className={`relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-bold transition ${view === r.id ? "bg-white text-[#5b4fe0] shadow-[0_1px_4px_#17152b1f]" : "text-slate-600"}`}>
+            <span className="[&>svg]:h-4 [&>svg]:w-4">{r.icon}</span>{r.label}{r.n > 0 && <span className="absolute -right-0.5 -top-1"><Badge n={r.n} /></span>}
           </button>)}
         </div>
-        <label className="mx-3 mb-2 flex h-10 items-center gap-2 rounded-xl bg-[#eef0f6] px-3 text-slate-600 focus-within:ring-2 focus-within:ring-violet-200">
+        <label className="mx-3 mb-2 flex h-11 items-center gap-2 rounded-full border border-[#e7e8f0] bg-white px-4 text-slate-500 focus-within:border-violet-300 focus-within:ring-2 focus-within:ring-violet-100">
           <Search className="h-4 w-4 shrink-0" /><span className="sr-only">Search messages</span>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages and files" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500" data-testid="tc-search" />
           {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search"><X className="h-4 w-4" /></button>}
@@ -221,7 +221,7 @@ function TeamsMenu({ onNew, onJoin }: { onNew: () => void; onJoin: () => void })
 
 function Row({ active, onClick, icon, title, line, at, sum, muted, testId }: { active: boolean; onClick: () => void; icon: ReactNode; title: string; line?: string; at?: string; sum?: Summary; muted?: boolean; testId?: string }) {
   const unread = sum?.unread ?? 0;
-  return <button type="button" onClick={onClick} data-testid={testId} className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${active ? "bg-[#eeeafe]" : "hover:bg-white"}`}>
+  return <button type="button" onClick={onClick} data-testid={testId} className={`flex w-full min-w-0 items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition ${active ? "bg-[#eeeafe]" : "hover:bg-white active:bg-white"}`}>
     {icon}
     <span className="min-w-0 flex-1">
       <span className="flex items-baseline gap-2"><span className={`min-w-0 flex-1 truncate text-[15px] ${unread ? "font-black" : "font-semibold"} ${active ? "text-[#4c3fb8]" : "text-slate-900"}`}>{title}</span>{at && <span className="shrink-0 text-xs text-slate-500">{when(at)}</span>}</span>
@@ -235,7 +235,7 @@ function ChatList({ state, open, pick, newChat }: { state: State; open: string |
   if (!rows.length) return <Empty icon={<MessageSquare className="h-6 w-6" />} title="No chats yet" text="Message one person or start a group chat." action={<button type="button" onClick={newChat} className={primary}><Pencil className="h-4 w-4" />New chat</button>} />;
   return <div className="space-y-0.5">{rows.map((c) => {
     const sum = state.summaries[c.id], others = c.members.filter((m) => m.id !== state.me.id);
-    const icon = others.length === 1 ? <Avatar id={others[0].id} name={others[0].name} size={40} dot={state.presence[others[0].id]} /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-200 text-slate-700"><Users className="h-5 w-5" /></span>;
+    const icon = others.length === 1 ? <Avatar id={others[0].id} name={others[0].name} size={48} dot={state.presence[others[0].id]} /> : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#8b7cf6] to-[#5b4fe0] text-white"><Users className="h-5 w-5" /></span>;
     return <Row key={c.id} active={open === c.id} onClick={() => pick(c.id)} icon={icon} title={c.title} line={sum?.last ? `${sum.last.name === state.me.name ? "You" : sum.last.name.split(" ")[0]}: ${sum.last.text}` : "Say hi"} at={sum?.last?.at} sum={sum} muted={state.muted.includes(c.id)} testId="tc-chat-row" />;
   })}</div>;
 }
@@ -384,7 +384,7 @@ function Conversation({ api, token, autoCall, callStarted, state, where, focusMs
 
   return <div className="flex min-h-0 flex-1">
     <section className={`${panel ? "hidden xl:flex" : "flex"} min-w-0 flex-1 flex-col`} aria-label={where.title}>
-      <header className="border-b border-[#e7e8f0] px-3 pt-2.5 sm:px-5">
+      <header className="border-b border-[#e7e8f0] bg-white/90 px-3 pt-3 backdrop-blur sm:px-5">
         <div className="flex items-center gap-2">
           <button type="button" onClick={back} className={`${iconBtn} lg:hidden`} aria-label="Back to the list"><ArrowLeft className="h-5 w-5" /></button>
           {where.team ? <TeamMark team={where.team} size={36} /> : other ? <Avatar id={other.id} name={other.name} size={36} dot={info?.presence[other.id]} /> : <span className="grid h-9 w-9 place-items-center rounded-full bg-slate-200 text-slate-700"><Users className="h-5 w-5" /></span>}
@@ -405,9 +405,9 @@ function Conversation({ api, token, autoCall, callStarted, state, where, focusMs
             onRename={async () => { const n = window.prompt("Name this group chat", where.chat?.name || ""); if (n !== null) { try { await api(`/chats/${conv}`, "PATCH", { name: n }); reload(); } catch (e: any) { say(e?.message); } } }}
             onLeave={async () => { if (!window.confirm("Leave this chat? You can be added back.")) return; try { await api(`/chats/${conv}/members/me`, "DELETE"); back(); reload(); } catch (e: any) { say(e?.message); } }} />
         </div>
-        <div role="tablist" className="mt-1.5 flex gap-5 overflow-x-auto [scrollbar-width:none]">
+        <div role="tablist" className="my-2 flex gap-1 overflow-x-auto rounded-full bg-[#eef0f6] p-1 [scrollbar-width:none] sm:inline-flex">
           {(["chat", "files", "notes", "tasks"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} data-testid={`tc-tab-${t}`}
-            className={`whitespace-nowrap border-b-[3px] py-2 text-sm ${tab === t ? "border-[#6e5ae0] font-extrabold text-[#4c3fb8]" : "border-transparent font-semibold text-slate-600 hover:text-slate-900"}`}>{t === "chat" ? (isChannel ? "Posts" : "Chat") : t === "tasks" ? "To-dos" : t[0].toUpperCase() + t.slice(1)}</button>)}
+            className={`flex-1 whitespace-nowrap rounded-full px-4 py-1.5 text-[13.5px] transition sm:flex-none ${tab === t ? "bg-white font-extrabold text-[#4c3fb8] shadow-[0_1px_4px_#17152b1f]" : "font-semibold text-slate-600 hover:text-slate-900"}`}>{t === "chat" ? (isChannel ? "Posts" : "Chat") : t === "tasks" ? "To-dos" : t[0].toUpperCase() + t.slice(1)}</button>)}
         </div>
       </header>
       {live && !calling && !inThisCall && <div className="flex items-center gap-3 border-b border-emerald-100 bg-emerald-50 px-4 py-2.5 sm:px-5" data-testid="tc-live-call">
@@ -426,8 +426,8 @@ function Conversation({ api, token, autoCall, callStarted, state, where, focusMs
             const prev = roots[i - 1], newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
             const together = !newDay && prev && prev.by === m.by && !m.subject && !prev.deleted && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000 && !(replies.get(prev.id)?.length);
             return <div key={m.id}>
-              {newDay && <div className="my-3 flex items-center gap-3 text-xs font-bold uppercase tracking-wide text-slate-500"><span className="h-px flex-1 bg-slate-200" />{dayLabel(m.at)}<span className="h-px flex-1 bg-slate-200" /></div>}
-              <MessageView m={m} me={me.id} members={where.members} together={!!together} lit={lit === m.id} replies={replies.get(m.id) ?? []} saved={state.saved.includes(`${conv}/${m.id}`)} api={api} conv={conv}
+              {newDay && <div className="my-4 flex justify-center"><span className="rounded-full bg-[#eef0f6] px-3 py-1 text-[12px] font-bold text-slate-600">{dayLabel(m.at)}</span></div>}
+              <MessageView bubble={!isChannel} group={where.members.length > 2} m={m} me={me.id} members={where.members} together={!!together} lit={lit === m.id} replies={replies.get(m.id) ?? []} saved={state.saved.includes(`${conv}/${m.id}`)} api={api} conv={conv}
                 onReact={(r) => void act(`${m.id}/react`, { reaction: r })} onThread={() => setPanel({ kind: "thread", id: m.id })} onQuote={() => setQuote(m)} onEdit={() => setEditing(m)}
                 onDelete={() => { if (window.confirm("Delete this message?")) void act(m.id, {}, "DELETE"); }} onPin={() => void act(`${m.id}/pin`)} onSave={() => void saveToggle(m)} onTask={() => void makeTask(m)}
                 onVote={(o) => void act(`${m.id}/vote`, { option: o })} onClosePoll={() => void act(`${m.id}/vote`, { close: true })}
@@ -496,8 +496,9 @@ function ConvMenu({ onCatchUp, onPeople, muted, isChannel, isDm, onMute, onPinne
   </div>;
 }
 
-function MessageView({ m, me, members, together, lit, replies, saved, api, conv, inThread = false, onReact, onThread, onQuote, onEdit, onDelete, onPin, onSave, onTask, onVote, onClosePoll, liveCall = null, onJoinCall }: {
+export function MessageView({ m, me, members, together, lit, replies, saved, api, conv, inThread = false, bubble = false, group = false, onReact, onThread, onQuote, onEdit, onDelete, onPin, onSave, onTask, onVote, onClosePoll, liveCall = null, onJoinCall }: {
   m: Msg; me: number; members: Member[]; together: boolean; lit: boolean; replies: Msg[]; saved: boolean; api: Api; conv: string; inThread?: boolean;
+  /** A chat (not a channel's posts): messages as bubbles, mine on the right. `group`: show who wrote each run. */ bubble?: boolean; group?: boolean;
   onReact: (r: Reaction) => void; onThread: () => void; onQuote: () => void; onEdit: () => void; onDelete: () => void; onPin: () => void; onSave: () => void; onTask: () => void; onVote: (o: number) => void; onClosePoll: () => void;
   /** The call happening in this chat now (a "call started" line for it gets a Join button), and how to join. */
   liveCall?: string | null; onJoinCall?: (video: boolean) => void;
@@ -520,8 +521,65 @@ function MessageView({ m, me, members, together, lit, replies, saved, api, conv,
   }
   if (m.deleted) return <div data-msg={m.id} className={`flex gap-3 ${together ? "pl-12" : "pt-2"} py-1`}>{!together && <Avatar id={m.by} name={m.name} size={36} />}<p className="text-sm italic text-slate-500">This message was deleted.</p></div>;
   const item = "flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-semibold hover:bg-slate-50";
+  // A meeting: Join while a call is on in this chat, or for one set for later today or after. One started some time ago
+  // with no call going is history: a quiet card with when it was, no Join (old ones piled up with a Join each).
+  const meetAt = m.meeting?.at ? Date.parse(m.meeting.at) : NaN;
+  const meetOpen = !!m.meeting && (!!liveCall || (Number.isFinite(meetAt) && meetAt > Date.now() - 2 * 3600_000));
+  const meetingCard = m.meeting ? <div className={`mt-1.5 flex max-w-md items-center gap-3 rounded-2xl border p-3 ${meetOpen ? "border-violet-200 bg-violet-50" : "border-slate-200 bg-white"}`} data-testid="tc-meeting">
+    <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${meetOpen ? "bg-[#6e5ae0] text-white" : "bg-slate-100 text-slate-500"}`}><Video className="h-5 w-5" /></span>
+    <span className="min-w-0 flex-1"><span className="block truncate font-bold text-slate-900">{m.meeting.title}</span><span className="block text-xs text-slate-600">{Number.isFinite(meetAt) ? new Date(meetAt).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : liveCall ? "Going on now" : `Started ${time(m.at)}`}</span></span>
+    {meetOpen && onJoinCall && <button type="button" onClick={() => onJoinCall(true)} className={primary} data-testid="tc-meeting-join">Join</button>}
+  </div> : null;
   // On a touch screen, tapping a message (not a link or button in it) shows its actions.
   const tap = (e: { target: EventTarget }) => { if (!(e.target as HTMLElement).closest("a,button,input,textarea,img")) setTapped((t) => !t); };
+  const actions = <>
+    <div className={`absolute -top-3 ${mine && bubble ? "left-2" : "right-2"} z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-md transition ${tapped || menu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}>
+      <button type="button" onClick={() => setMenu(menu === "react" ? null : "react")} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="React"><Smile className="h-4 w-4" /></button>
+      {!inThread && <button type="button" onClick={onThread} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Reply in thread"><Reply className="h-4 w-4" /></button>}
+      <button type="button" onClick={() => setMenu(menu === "more" ? null : "more")} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="More actions" data-testid="tc-msg-more"><MoreHorizontal className="h-4 w-4" /></button>
+    </div>
+    {menu === "react" && <div className={`absolute -top-12 ${mine && bubble ? "left-2" : "right-2"} z-20 flex gap-0.5 rounded-2xl border border-slate-200 bg-white p-1 shadow-xl`} onMouseLeave={() => setMenu(null)}>
+      {REACTIONS.map((r) => <button key={r} type="button" onClick={() => { onReact(r); setMenu(null); }} className="grid h-10 w-10 place-items-center rounded-xl hover:bg-slate-100" style={{ color: REACT_ICON[r].color }} aria-label={REACTION_LABEL[r]} title={REACTION_LABEL[r]}>{REACT_ICON[r].icon}</button>)}
+    </div>}
+    {menu === "more" && <div className={`absolute ${mine && bubble ? "left-2" : "right-2"} top-7 z-20 w-52 rounded-2xl border border-slate-200 bg-white p-1 shadow-xl`} onMouseLeave={() => setMenu(null)} onClick={() => setMenu(null)}>
+      {!inThread && <button type="button" className={item} onClick={onQuote}><Quote className="h-4 w-4" />Quote in reply</button>}
+      {mine && <button type="button" className={item} onClick={onEdit}><Pencil className="h-4 w-4" />Edit</button>}
+      <button type="button" className={item} onClick={onPin}>{m.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />}{m.pinned ? "Unpin" : "Pin for everyone"}</button>
+      <button type="button" className={item} onClick={onSave}>{saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}{saved ? "Unsave" : "Save"}</button>
+      <button type="button" className={item} onClick={onTask}><ListTodo className="h-4 w-4" />Make a to-do</button>
+      {m.text && <button type="button" className={item} onClick={() => void navigator.clipboard?.writeText(m.text)}><Copy className="h-4 w-4" />Copy text</button>}
+      {mine && <button type="button" className={`${item} text-rose-600`} onClick={onDelete}><Trash2 className="h-4 w-4" />Delete</button>}
+    </div>}
+  </>;
+  const reactionRow = Object.keys(m.reactions).length > 0 && <div className={`mt-1 flex flex-wrap gap-1.5 ${mine && bubble ? "justify-end" : ""}`}>{REACTIONS.filter((r) => m.reactions[r]?.length).map((r) => {
+    const who = m.reactions[r]!, minei = who.includes(me);
+    return <button key={r} type="button" onClick={() => onReact(r)} aria-pressed={minei} title={who.map((id) => members.find((x) => x.id === id)?.name.split(" ")[0] ?? "Someone").join(", ")}
+      className={`inline-flex h-7 items-center gap-1 rounded-full border px-2 text-xs font-bold ${minei ? "border-violet-300 bg-violet-50 text-violet-800" : "border-slate-200 bg-white text-slate-700"}`}>
+      <span style={{ color: REACT_ICON[r].color }} className="[&>svg]:h-3.5 [&>svg]:w-3.5">{REACT_ICON[r].icon}</span>{who.length}<span className="sr-only"> {REACTION_LABEL[r]}</span></button>;
+  })}</div>;
+  // A chat: bubbles. Mine on the right in the app's violet; theirs on the left in grey, with their picture on the first of a run.
+  if (bubble && !inThread) {
+    const hasBody = !!(m.text || m.subject || m.quote);
+    return <div data-msg={m.id} onClick={tap} className={`group relative flex items-end gap-2 px-1 ${together ? "pt-0.5" : "pt-3"} ${mine ? "justify-end" : ""} ${lit ? "rounded-2xl bg-amber-50 ring-2 ring-amber-200" : ""}`} data-testid="tc-msg" data-bubble={mine ? "mine" : "theirs"}>
+      {!mine && (together ? <span className="w-8 shrink-0" /> : <Avatar id={m.by} name={m.name} size={32} />)}
+      <div className={`flex min-w-0 max-w-[82%] flex-col sm:max-w-[70%] ${mine ? "items-end" : "items-start"}`}>
+        {!together && !mine && group && <span className="mb-0.5 ml-3 text-[12px] font-bold text-slate-500">{m.name.split(" ")[0]}</span>}
+        {m.important && <span className={`mb-1 inline-flex items-center gap-1 rounded-full px-2 text-[11px] font-black uppercase ${m.important === "urgent" ? "bg-rose-600 text-white" : "bg-rose-100 text-rose-700"}`}><AlertTriangle className="h-3 w-3" />{m.important}</span>}
+        {hasBody && <div className={`max-w-full px-3.5 py-2 text-[15px] leading-[1.45] ${mine ? "rounded-[20px] rounded-br-[6px] bg-[#6e5ae0] text-white [&_a]:!text-white [&_.tc-mention]:!bg-white/20 [&_.tc-mention]:!text-white" : "rounded-[20px] rounded-bl-[6px] bg-[#eef0f6] text-slate-900"}`} data-testid="tc-bubble">
+          {m.subject && <p className="font-black">{m.subject}</p>}
+          {m.quote && <div className={`mb-1 rounded-xl border-l-4 px-2.5 py-1 text-[13px] ${mine ? "border-white/60 bg-white/15" : "border-violet-300 bg-white"}`}><b>{m.quote.name}</b><span className="line-clamp-2 block">{m.quote.text}</span></div>}
+          {m.text && <div className={TEXT} dangerouslySetInnerHTML={{ __html: html }} />}
+        </div>}
+        {m.files.length > 0 && <div className={`mt-1 flex flex-wrap gap-2 ${mine ? "justify-end" : ""}`}>{m.files.map((f) => <FileChip key={f.id} f={f} api={api} conv={conv} />)}</div>}
+        {m.poll && <PollCard poll={m.poll} me={me} mine={mine} onVote={onVote} onClose={onClosePoll} />}
+        {m.meeting && meetingCard}
+        {reactionRow}
+        {replies.length > 0 && <button type="button" onClick={onThread} className="mt-1 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12.5px] font-bold text-violet-700 hover:bg-violet-50" data-testid="tc-replies"><Reply className="h-3.5 w-3.5" />{replies.length} {replies.length === 1 ? "reply" : "replies"}</button>}
+        <span className={`mt-0.5 px-2 text-[11px] text-slate-400 ${together ? "hidden group-hover:block" : ""}`}>{time(m.at)}{m.editedAt ? " · Edited" : ""}{m.pinned ? " · Pinned" : ""}</span>
+      </div>
+      {actions}
+    </div>;
+  }
   return <div data-msg={m.id} onClick={tap} className={`group relative flex gap-3 rounded-xl px-2 transition ${together ? "py-0.5" : "pt-2.5 pb-1"} ${lit ? "bg-amber-50 ring-2 ring-amber-200" : m.important === "urgent" ? "bg-rose-50/60" : "hover:bg-slate-50"}`} data-testid="tc-msg">
     {together ? <span className="w-9 shrink-0 pt-1 text-right text-[10px] text-slate-400 opacity-0 group-hover:opacity-100">{time(m.at)}</span> : <Avatar id={m.by} name={m.name} size={36} />}
     <div className="min-w-0 flex-1">
@@ -535,11 +593,7 @@ function MessageView({ m, me, members, together, lit, replies, saved, api, conv,
       {together && m.editedAt && <span className="text-xs text-slate-500">Edited</span>}
       {m.files.length > 0 && <div className="mt-1.5 flex flex-wrap gap-2">{m.files.map((f) => <FileChip key={f.id} f={f} api={api} conv={conv} />)}</div>}
       {m.poll && <PollCard poll={m.poll} me={me} mine={mine} onVote={onVote} onClose={onClosePoll} />}
-      {m.meeting && <div className="mt-1.5 flex max-w-md items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3" data-testid="tc-meeting">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#6e5ae0] text-white"><Video className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{m.meeting.title}</span><span className="block text-xs text-slate-600">{m.meeting.at ? `${new Date(m.meeting.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Started now"} · video call in your browser</span></span>
-        {onJoinCall && <button type="button" onClick={() => onJoinCall(true)} className={primary} data-testid="tc-meeting-join">Join</button>}
-      </div>}
+      {m.meeting && meetingCard}
       {Object.keys(m.reactions).length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">{REACTIONS.filter((r) => m.reactions[r]?.length).map((r) => {
         const who = m.reactions[r]!, minei = who.includes(me);
         return <button key={r} type="button" onClick={() => onReact(r)} aria-pressed={minei} title={who.map((id) => members.find((x) => x.id === id)?.name.split(" ")[0] ?? "Someone").join(", ")}
@@ -688,15 +742,15 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
       {sugg.map((s) => <button key={s.id} type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pickMention(s.name); }} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-2 text-left text-sm font-semibold hover:bg-slate-50">
         {s.id > 0 ? <Avatar id={s.id} name={s.name} size={26} /> : <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-violet-100 text-violet-700"><AtSign className="h-3.5 w-3.5" /></span>}{s.id > 0 ? s.name : `@${s.name} (everyone)`}</button>)}
     </div>}
-    <div className={`rounded-2xl border-[1.5px] bg-white ${important === "urgent" ? "border-rose-400" : important ? "border-rose-200" : "border-slate-200 focus-within:border-violet-400"}`}>
+    <div className={`rounded-[22px] border-[1.5px] bg-white shadow-[0_2px_10px_#17152b0a] ${important === "urgent" ? "border-rose-400" : important ? "border-rose-200" : "border-slate-200 focus-within:border-violet-400"}`}>
       {(editing || quote) && <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-1.5 text-xs text-slate-600">{editing ? <><Pencil className="h-3.5 w-3.5" />Editing your message</> : <><Quote className="h-3.5 w-3.5" />Replying to <b>{quote!.name}</b>: <span className="min-w-0 flex-1 truncate">{preview(quote!)}</span></>}
         <button type="button" onClick={() => { if (editing) { doneEditing(); setText(""); setSubject(null); } else clearQuote(); }} className="ml-auto" aria-label="Cancel"><X className="h-4 w-4" /></button></div>}
       {important && <p className="flex items-center gap-1.5 px-3 pt-2 text-xs font-black uppercase text-rose-700"><AlertTriangle className="h-3.5 w-3.5" />{important === "urgent" ? "Urgent: everyone is notified, even if they muted this" : "Important"}</p>}
       {isChannel && subject !== null && <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Add a subject" maxLength={CHAT_LIMITS.subject} aria-label="Subject" className="block w-full border-b border-slate-100 px-3 pt-2 pb-1.5 text-base font-bold outline-none" />}
       <label className="sr-only" htmlFor={`tc-box-${conv}-${replyTo ?? "main"}`}>{placeholder}</label>
-      <textarea id={`tc-box-${conv}-${replyTo ?? "main"}`} ref={box} value={text} onChange={(e) => onType(e.target.value)} rows={compact ? 1 : 2} placeholder={placeholder} data-testid="tc-compose"
+      <textarea id={`tc-box-${conv}-${replyTo ?? "main"}`} ref={box} value={text} onChange={(e) => onType(e.target.value)} rows={1} placeholder={placeholder} data-testid="tc-compose"
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { if (sugg.length) { e.preventDefault(); pickMention(sugg[0].name); return; } e.preventDefault(); void send(); } if (e.key === "Escape" && editing) { doneEditing(); setText(""); } }}
-        className="block max-h-48 min-h-[44px] w-full resize-y bg-transparent px-3 py-2.5 text-[15px] leading-6 outline-none" />
+        className="block max-h-48 min-h-[44px] w-full resize-none bg-transparent px-4 py-2.5 text-[15px] leading-6 outline-none [field-sizing:content]" />
       {files.length > 0 && <div className="flex flex-wrap gap-1.5 px-3 pb-2">{files.map((f) => <span key={f.id} className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold"><Paperclip className="h-3.5 w-3.5" />{f.name}<button type="button" onClick={() => setFiles((x) => x.filter((y) => y.id !== f.id))} aria-label={`Remove ${f.name}`}><X className="h-3.5 w-3.5" /></button></span>)}</div>}
       {uploading > 0 && <p className="flex items-center gap-1.5 px-3 pb-2 text-xs text-slate-600"><Loader2 className="h-3.5 w-3.5 animate-spin" />Uploading…</p>}
       {undo !== null && <p className="flex items-center gap-2 px-3 pb-2 text-xs text-violet-800"><Wand2 className="h-3.5 w-3.5" />Arise rewrote it.<button type="button" className="font-bold underline" onClick={() => { setText(undo); setUndo(null); }}>Undo</button></p>}
@@ -712,7 +766,7 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
         {!compact && <button type="button" className={tool} onClick={() => setPop(pop === "more" ? null : "more")} aria-label="More: poll, meeting, important, send later, subject" data-testid="tc-compose-more"><Plus className="h-4 w-4" /></button>}
         <span className="flex-1" />
         {!editing && !compact && <button type="button" className={tool} onClick={() => setPop(pop === "later" ? null : "later")} aria-label="Send later" title="Send later" data-testid="tc-later"><Clock className="h-4 w-4" /></button>}
-        <button type="button" onClick={() => void send()} disabled={busy || uploading > 0 || (!text.trim() && !files.length)} className="grid h-10 w-10 place-items-center rounded-xl bg-[#6e5ae0] text-white disabled:opacity-40" aria-label={editing ? "Save" : "Send"} data-testid="tc-send">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : editing ? <Check className="h-5 w-5" /> : <Send className="h-5 w-5" />}</button>
+        <button type="button" onClick={() => void send()} disabled={busy || uploading > 0 || (!text.trim() && !files.length)} className="grid h-10 w-10 place-items-center rounded-full bg-[#6e5ae0] text-white shadow-[0_4px_12px_#6e5ae055] transition disabled:opacity-40 disabled:shadow-none" aria-label={editing ? "Save" : "Send"} data-testid="tc-send">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : editing ? <Check className="h-5 w-5" /> : <Send className="h-5 w-5" />}</button>
       </div>
     </div>
     {scheduled.length > 0 && !compact && <div className="mt-1.5 flex flex-wrap gap-1.5">{scheduled.map((s) => <span key={s.id} className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800"><CalendarClock className="h-3.5 w-3.5" />{new Date(s.sendAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}: {s.text || "message"}

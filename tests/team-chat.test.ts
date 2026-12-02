@@ -367,3 +367,13 @@ test("the call relay can be set up with one pasted line, from our own site; noth
   assert.doesNotMatch(read("deploy/turn/turnserver.conf"), /static-auth-secret=[a-f0-9]{16,}/, "no real secret in the files");
   assert.doesNotMatch(setup, /ifconfig|ipify|icanhazip|google/i, "no outside site is asked anything");
 });
+
+test("Chat looks like a messenger (Dec 2, 2026): bubbles in chats, a tidy phone rail, no old Join buttons, room above the tab bar", () => {
+  const src = readFileSync("client/src/components/TeamChat.tsx", "utf8");
+  assert.match(src, /<MessageView bubble=\{!isChannel\}/, "chats are bubbles; a channel's posts stay posts");
+  assert.match(src, /data-bubble=\{mine \? "mine" : "theirs"\}/);
+  assert.match(src, /const meetOpen = !!m\.meeting && \(!!liveCall \|\| /, "Join only while a call is on, or for one still to come");
+  assert.match(src, /\{meetOpen && onJoinCall && <button/);
+  assert.match(src, /data-testid="tc-phone-rail"/);
+  assert.match(src, /h-\[calc\(100dvh-15rem-env\(safe-area-inset-bottom\)\)\]/, "the message box sits above the phone's tab bar");
+});

@@ -2,7 +2,7 @@
 // the app itself, not the page (arise-widgets' setBackdrop). They must match whatever the hub looks like
 // right now, in day, night and every theme, or the app shows a pale band on a dark hub. This reads the
 // hub's real background color off the page and sends it, along with light or dark status bar text.
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { isNativeApp, nativeCall } from "@/lib/nativeApp";
 
 export const BACKDROP_REFRESH = "arise-backdrop:refresh";
@@ -46,8 +46,14 @@ function solidBackground(el: Element | null): string | null {
 /** Keeps the strips matched to the hub root `ref`: on mount, whenever `deps` change (night, theme),
  *  when the root's classes or style change, and when something asks (BACKDROP_REFRESH). The page's own
  *  html/body take the same color too, so a bounce past the top or bottom never flashes white. */
+// Which hub last painted the strips. Switching hubs, the one leaving used to put the page's own color back (light)
+// and the one arriving painted its color only after it had drawn, so a white bar showed at the top in between
+// (Dec 2, 2026). Now the arriving hub paints before it draws, and the leaving one puts the old color back only if no
+// hub took over.
+let painter = 0;
 export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unknown[]): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const me = ++painter;
     const html = document.documentElement, body = document.body;
     const before = [html.style.backgroundColor, body.style.backgroundColor];
     // No rubber-band past the page edge, so no strip of another colour shows when you scroll.
@@ -73,6 +79,7 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       sendBackdrop(hex);
     }
     let shown = "";
+    apply();
     const raf = requestAnimationFrame(apply);
     // Catches the hub appearing after loading, and theme styles or fonts settling — only for the first
     // few seconds. Checking every second forever made the phone re-work the page's styles each second
@@ -87,7 +94,8 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       cancelAnimationFrame(raf); window.clearInterval(tick); watch.disconnect();
       window.removeEventListener(BACKDROP_REFRESH, refresh);
       html.style.overscrollBehaviorY = bounce;
-      html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1];
+      // Put the old color back a moment later, and only if no other hub has painted since (switching hubs).
+      window.setTimeout(() => { if (painter === me) { html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1]; } }, 400);
     };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }

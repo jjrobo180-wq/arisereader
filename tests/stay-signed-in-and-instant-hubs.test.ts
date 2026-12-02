@@ -52,3 +52,10 @@ test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Screen, Fidget Spinn
   assert.ok(!life.some((p) => p.id === "life-sheets"));
   assert.ok(pluginsFor("life", { teacher: true, includeRetired: true }).some((p) => p.id === "life-sheets"), "still removable by anyone who has it");
 });
+
+test("switching hubs: no white bar at the top (the strip behind the clock keeps the hub's color)", () => {
+  const b = readFileSync("client/src/lib/nativeBackdrop.ts", "utf8");
+  assert.match(b, /useLayoutEffect\(\(\) => \{\n\s*const me = \+\+painter;/, "painted before the arriving hub draws");
+  assert.match(b, /let shown = "";\n\s*apply\(\);/);
+  assert.match(b, /if \(painter === me\) \{ html\.style\.backgroundColor = before\[0\]/, "the leaving hub doesn't put the light color back when another hub took over");
+});
