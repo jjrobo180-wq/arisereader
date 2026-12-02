@@ -238,7 +238,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   return (
     <div className="space-y-3" data-testid="hub-todo">
     {!looked && <div className="flex justify-end">{lookMenu()}</div>}
-    {looked && aiTab && arise ? <div className="space-y-3"><button type="button" onClick={() => { setAiTab(false); openAsk(null); }} className="min-h-10 rounded-full bg-white px-4 text-sm font-bold text-slate-700 ring-1 ring-slate-200">← Back to to-dos</button><AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} /></div>
+    {looked && aiTab && arise ? <AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} onBack={() => { setAiTab(false); openAsk(null); }} />
     : looked ? <>
       {daily && riseCard && (view === "all" || view === "today") && !search.trim() && <RiseCard d={daily} />}
       <TaskLookView look={look as Exclude<TaskLook, "classic">} tasks={workspace.tasks} shown={shown} lists={lists} today={today} view={view} setView={setView} views={views}

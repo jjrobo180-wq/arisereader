@@ -1,6 +1,6 @@
 // The guide that keeps going after the first-run tour (components/AppWalkthrough.tsx): the first time someone opens
 // WorkHub or FamilyHub, the Plugin Gallery, or any plugin, a short card says what it is and what to try first.
-// Each tip shows once per account on this device, and "Turn off tips" stops them (⋯ → How to use starts them again).
+// Each tip shows once per account (on any device), and "Turn off tips" stops them (⋯ → How to use starts them again).
 // The words for a plugin come from the Plugin Gallery itself, so every plugin (500+) has one and it never goes stale.
 import type { Plugin } from "./pluginStore";
 
