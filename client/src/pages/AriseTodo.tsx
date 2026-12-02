@@ -55,7 +55,7 @@ import GiftCards from "@/components/family-hub/GiftCards";
 import Ious from "@/components/family-hub/Ious";
 import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import { ListMusic as ListMusicNav3, Podcast as PodcastNav3 } from "lucide-react";
-import { SunMoon } from "lucide-react";
+import { SunMoon, MessagesSquare as TeamChatNav } from "lucide-react";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
 import Mileage from "@/components/family-hub/Mileage";
@@ -68,6 +68,8 @@ import WorldClock from "@/components/family-hub/WorldClock";
 import { BadgeCheck as BadgeCheckNav4, Sunrise as SunriseNav, Smartphone as SmartphoneFeedNav, Globe2 as WikiNav, Clapperboard as ClapperNav, Swords as SwordsNav, Disc3 as SpinnerNav, CircleCheckBig as CheckinNav, ClipboardCheck as QuizNav } from "lucide-react";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
+import TeamChat from "@/components/TeamChat";
+import { openTeamChat } from "@/lib/teamChatLink";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import { Coins as CoinsNav2, CreditCard as CreditCardNav2, Dumbbell as DumbbellNav2, Gauge as GaugeNav2, Globe as GlobeNav2, GraduationCap as GraduationCapNav2, Hammer as HammerNav2, HandCoins as HandCoinsNav2, Handshake as HandshakeNav2, Heart as HeartNav2, HeartPulse as HeartPulseNav2, Landmark as LandmarkNav2, ListChecks as ListChecksNav2, Moon as MoonNav2, ShieldCheck as ShieldCheckNav2, Sparkles as SparklesNav2, Star as StarNav2, Stethoscope as StethoscopeNav2, Timer as TimerNav2, Utensils as UtensilsNav2 } from "lucide-react";
@@ -343,7 +345,7 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   return next;
 };
 const SECTION_ICONS: Record<FamilySection, typeof Home> = {
-  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizNav, stepquizzes: QuizNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizNav, stepquizzes: QuizNav, teamchat: TeamChatNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,
@@ -529,7 +531,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       if ((FAMILY_SECTIONS as readonly string[]).includes(go)) {
         dismissOverlays();
         // An Accountability invite or nudge: the app is turned on for them if it wasn't yet.
-        if (go === "accountability" || go === "linked") setFamily((f) => (f.sections[go] ? f : { ...f, sections: { ...f.sections, [go]: true } }));
+        if (go === "accountability" || go === "linked" || go === "teamchat") setFamily((f) => (f.sections[go] ? f : { ...f, sections: { ...f.sections, [go]: true } }));
+        // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
+        if (go === "teamchat") { const c = params.get("c"); if (c) openTeamChat(c, params.get("m") || undefined); }
         // Cooked, Cooked PT, Notes and Podster too (a coach's message, a new episode): turned on if they weren't,
         // and opened on the page, episode or trainer's invite the link is about.
         if (isSuperApp(go)) {
@@ -559,7 +563,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         openAsk(askId && isAskId(askId) ? askId : "");
       }
       // Accountability reads its own "task" (the to-do a notification is about) once its data is in, so it stays.
-      params.delete("go"); params.delete("view"); params.delete("ask"); if (go !== "accountability") params.delete("task"); for (const k of ["page", "s", "e", "coach", "focus", "log", "who", "date"]) params.delete(k);
+      params.delete("go"); params.delete("view"); params.delete("ask"); params.delete("c"); params.delete("m"); if (go !== "accountability") params.delete("task"); for (const k of ["page", "s", "e", "coach", "focus", "log", "who", "date"]) params.delete(k);
       const rest = params.toString();
       try { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, q)}${rest ? `?${rest}` : ""}`); } catch { /* fine */ }
     };
@@ -1429,6 +1433,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "spinners" ? <Spinners />
     : shown === "quizzes" ? <OnlineQuizzes token={token} />
     : shown === "stepquizzes" ? <OnlineQuizzes token={token} variant="steps" />
+    : shown === "teamchat" ? <TeamChat token={token} hub={familySpace ? "family" : "life"} />
     : shown === "wartime" ? <Wartime say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
     // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).

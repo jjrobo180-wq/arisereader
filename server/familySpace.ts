@@ -37,6 +37,14 @@ async function info(ownerId: number, me: number): Promise<FamilyInfo | null> {
   };
 }
 
+/** The family this person is in, with its name and who is in it (Arise Chat's family team), or null. */
+export async function familyPeople(userId: number): Promise<{ ownerId: number; name: string; members: { id: number; name: string }[] } | null> {
+  const owner = await familyOf(userId);
+  if (owner === null) return null;
+  const fam = await info(owner, userId);
+  return fam ? { ownerId: owner, name: fam.name, members: fam.members.map((m) => ({ id: m.id, name: m.name })) } : null;
+}
+
 export function registerFamilySpaceRoutes(app: Express, authMiddleware: RequestHandler) {
   const me = (req: any, res: any): number | null => {
     const id = Number(req.user?.id);

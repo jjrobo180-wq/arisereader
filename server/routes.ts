@@ -154,6 +154,8 @@ import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerKhaElaRoutes } from "./khaEla";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
+import { registerTeamChatRoutes } from "./teamChat";
+import { familyPeople } from "./familySpace";
 import { registerClassBehaviorRoutes, createSupabaseBehaviorStore } from "./classBehavior";
 import { registerClassRecordsRoutes, createSupabaseRecordFiles, recordShareKey } from "./classRecords";
 import { cleanShare } from "../shared/classRecords";
@@ -2402,6 +2404,36 @@ export async function registerRoutes(
   registerKhaElaRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
   // Online quizzes kids take on their laptops (shared/onlineQuiz.ts).
   registerOnlineQuizRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
+  // Arise Chat (shared/teamChat.ts): Teams-style chat in every hub. Files go in a private bucket, opened by short-lived links.
+  {
+    const CHAT_BUCKET = "team-chat";
+    let chatBucket: Promise<unknown> | null = null;
+    const bucket = async () => {
+      const s = getAdminSupabase().storage;
+      await (chatBucket ??= Promise.resolve(s.createBucket(CHAT_BUCKET, { public: false, fileSizeLimit: "30MB" })).catch(() => null));
+      return s.from(CHAT_BUCKET);
+    };
+    registerTeamChatRoutes(app, authMiddleware, {
+      kv: supabaseKV(getAdminSupabase),
+      // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here.
+      findUser: async (who) => {
+        const w = who.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+        if (!w) return null;
+        const col = w.includes("@") ? "email" : "username";
+        const { data } = await getAdminSupabase().from("users").select("id, username, display_name, role").ilike(col, w).is("archived_at", null).neq("role", "student").limit(1);
+        const u: any = data?.[0];
+        return u ? { id: Number(u.id), name: String(u.display_name || u.username || "Someone").slice(0, 60) } : null;
+      },
+      familyOf: (userId) => familyPeople(userId),
+      notify: (userId, message) => notifyUser(userId, message),
+      files: {
+        put: async (path, data, type) => { const { error } = await (await bucket()).upload(path, data, { contentType: type, upsert: true }); if (error) throw error; },
+        url: async (path, name) => { const { data } = await (await bucket()).createSignedUrl(path, 3600, { download: name }); return data?.signedUrl ?? null; },
+      },
+      ai: (system, user) => askOpenAiJson(system, user),
+      aiMeter: plans.aiMeter,
+    });
+  }
   // Class behavior (WorkHub's Behavior tab): points, hall passes, and what parents see. See server/classBehavior.ts.
   registerClassBehaviorRoutes(app, authMiddleware, {
     directory: {

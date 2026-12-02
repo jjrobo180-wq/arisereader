@@ -1,6 +1,6 @@
 // Family & settings: who's in the family, and which parts of the hub are switched on.
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck } from "lucide-react";
+import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { Share2, Apple, BookMarked, CalendarDays, Check, Droplets, History, Hourglass, NotebookPen, Pill, Newspaper, Quote, ShoppingCart, SmilePlus, Target, Pencil, Plane, Plus, Smile, Sparkles, StickyNote, Trash2, TrendingUp, UserPlus, Vote, Wallet, Wind, Shuffle, HeartHandshake, BookOpen, Link2, Users } from "lucide-react";
 import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member } from "@shared/familyHub";
 import { Avatar, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, type SectionProps } from "./ui";
@@ -21,6 +21,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   spinners: { label: "Fidget Spinners", detail: "Ten full-screen fidget spinners you can feel", icon: <SpinnerDisc size={17} /> },
   quizzes: { label: "Online quizzes", detail: "Quizzes kids take on a laptop, graded straight away", icon: <ClipboardCheck size={17} /> },
   stepquizzes: { label: "Step-by-step quizzes", detail: "A reading part, then its question; right or wrong straight away", icon: <ClipboardCheck size={17} /> },
+  teamchat: { label: "Chat", detail: "Teams-style chat: teams, channels, group chats, files and meetings", icon: <MessagesSquare size={17} /> },
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
   mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },

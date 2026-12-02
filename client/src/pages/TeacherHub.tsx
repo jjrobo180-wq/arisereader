@@ -250,6 +250,9 @@ import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
+import TeamChat from "@/components/TeamChat";
+import { openTeamChat } from "@/lib/teamChatLink";
+import { MessagesSquare as TeamChatIcon } from "lucide-react";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
@@ -309,6 +312,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
   { id: "quizzes", label: "Online quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "stepquizzes", label: "Step-by-step quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
+  { id: "teamchat", label: "Chat", icon: <TeamChatIcon className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
@@ -752,6 +756,8 @@ function TeacherHubPage() {
   // "@arise" asks (lib/ariseAsks.ts), the same as in To Do: typing "@arise ..." in a to-do sends it to Arise's AI.
   /** The tabs that are off (read by the "?go=" handler below, which is set up once). */
   const workOffNow = useRef<readonly string[]>([]);
+  /** Whether Chat is added (for a chat notification's link). */
+  const teamChatOn = useRef(false);
   // The ones asked from here open here (the notification's link is "#/workhub?go=asks&ask=...").
   const ariseAsks = useAriseAsks(user ? token : null);
   useEffect(() => onAskFinished((a) => toasts.show(a.status === "done" ? `Arise finished: ${a.title || a.ask}. It's in Tasks › Arise asks.` : `Arise couldn't make "${a.ask.slice(0, 60)}". Open Tasks › Arise asks to try again.`, [{ label: a.status === "done" ? "See it" : "Try again", run: () => { setTab("tasks"); openAsk(a.id); } }])), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -765,6 +771,13 @@ function TeacherHubPage() {
         setTab("tasks");
         const askId = params.get("ask");
         openAsk(askId && isAskId(askId) ? askId : "");
+      } else if (go === "teamchat") {
+        // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
+        closeApps();
+        const c = params.get("c");
+        if (c) openTeamChat(c, params.get("m") || undefined);
+        // Not added yet: the Plugin Gallery opens on Chat, to add it (then the chat opens).
+        if (!teamChatOn.current) { setStoreOpenApp("work-teamchat"); setStore(true); } else setTab("teamchat");
       } else if (go === "wartime") {
         // Wartime's daily reminder (shared/notifyLinks.ts): straight to today's story.
         closeApps();
@@ -789,7 +802,7 @@ function TeacherHubPage() {
         if (focus) scrollToFocus(focus);
         if (!task && !focus) window.scrollTo({ top: 0 });
       } else return;
-      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus");
+      params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m");
       const rest = params.toString();
       try { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, q)}${rest ? `?${rest}` : ""}`); } catch { /* fine */ }
     };
@@ -1344,6 +1357,7 @@ function TeacherHubPage() {
   const osApps = () => setApps(true);
   const osOff = (["tasks", "calendar", "notes"] as const).filter((t) => !isTabOn(t, visible, seeAll));
   workOffNow.current = osOff;
+  teamChatOn.current = isTabOn("teamchat", visible, seeAll);
   const osFirst = (user.displayName || "").split(" ")[0];
   const osToday = TODAY();
   const osEvents = osCore ? calendarEvents(workspace, osToday, addDays(osToday, 34)) : [];
@@ -2119,7 +2133,7 @@ function TeacherHubPage() {
           {/* No big title on Tasks (its look has its own top), the class-records plugins, Grade Plans and Online quizzes
               (each has its own title, so it showed twice). */}
           {tab !== "overview" && tab !== "caseload" && tab !== "minutes" && tab !== "calendar" && tab !== "notes" && tab !== "journal" && !isReaderTab(tab) && tab !== "admin"
-            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && tab !== "stepquizzes" && (
+            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && tab !== "stepquizzes" && tab !== "teamchat" && (
             <HubPageHead tab={tab} title={TAB_META.find((m) => m.id === tab)?.label ?? groupLabel(group.id, visible)} workspace={workspace} />
           )}
 
@@ -2147,6 +2161,7 @@ function TeacherHubPage() {
           {tab === "spinners" && <Spinners />}
           {tab === "quizzes" && <OnlineQuizzes token={token} />}
           {tab === "stepquizzes" && <OnlineQuizzes token={token} variant="steps" />}
+          {tab === "teamchat" && <TeamChat token={token} hub="work" />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
