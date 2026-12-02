@@ -14,6 +14,7 @@ const AI_PATHS = [
   /\/api\/life-plan\/build$/,
   /\/api\/accountability\/ai\/(worksheet|quiz)$/,
   /\/api\/quizzes\/ai$/,
+  /\/api\/team-chat\/ai$/,
   /\/api\/sleep-finder\/ask$/,
   /\/api\/comprehension\/review\/[^/]+\/suggest$/,
   /\/api\/apps\/ai$/,

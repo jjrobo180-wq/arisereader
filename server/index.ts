@@ -310,6 +310,8 @@ app.use(/^\/api\/buddy\/laptop\/[^/]+\/hear$/, express.json({ limit: "6mb" }));
 // SPED Exemplar Maker and Kha ELA: photos and files (PDF, Word, Excel...) arrive in the request. Without this the 100 KB default of the
 // parser below turns any photo or file away. Signed in people only, and only POST carries a body.
 app.use(/^\/api\/(sped-exemplar|kha-ela|teacher-hub\/lessons\/ai|quizzes\/ai)$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "50mb" }));
+// Arise Chat files (up to 25 MB, sent as base64): room for them, for signed-in people only.
+app.use(/^\/api\/team-chat\/c\/[^/]+\/files$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "40mb" }));
 
 app.use(/^\/api\/math\/prep$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "26mb" }));
 

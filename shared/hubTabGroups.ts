@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "checkin";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -67,6 +67,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "quizzes", label: "Online quizzes", tabs: ["quizzes"] },
   // The step-by-step kind (a reading part, then its question), to try beside Online quizzes and keep one.
   { id: "stepquizzes", label: "Step-by-step quizzes", tabs: ["stepquizzes"] },
+  // Arise Chat (shared/teamChat.ts): Teams-style chat; the same plugin in LifeHub and FamilyHub.
+  { id: "teamchat", label: "Chat", tabs: ["teamchat"] },
   // Daily Check-in: the 60-second check-in card, added from the Plugin Gallery (off until then).
   { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
