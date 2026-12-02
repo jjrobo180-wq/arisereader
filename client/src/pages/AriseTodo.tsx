@@ -104,6 +104,7 @@ import OfficeApp from "@/components/office/OfficeApp";
 import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
 import HubTables from "@/components/templates/HubTables";
+import { TemplateIcon } from "@/components/templates/templateCatalog";
 import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import DropApp from "@/components/family-hub/DropApp";
 import { cleanSpreadsheets, type Spreadsheet } from "@shared/sheetsApp";
@@ -992,8 +993,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Health & Fitness trackers added as their own apps (shared/fitGroups.ts), in the gallery's order. Not in FamilyHub. */
   const myTrackers = familySpace ? [] : (family.fitInstalled ?? []).map((id) => FIT_PLUGIN_BY_ID.get(id)).filter((t): t is NonNullable<ReturnType<typeof FIT_PLUGIN_BY_ID.get>> => !!t);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
-  /** Tables made from Templates (components/templates): in the menu once there's one. */
-  const hasTables = (family.tables?.length ?? 0) > 0;
+  /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
+   *  icon and color, like the other plugins (Dec 1, 2026). */
+  const myTables = cleanTables(family.tables);
   const pinnableApps = [...pinnableNotes, ...pinnableSheets, ...(drivePlugin ? [drivePlugin] : []), ...(dropPlugin ? [dropPlugin] : [])];
   // FamilyHub's layout is the family's: it never sets your light/dark (one setting for every hub, Dec 1, 2026).
   const layout = withSharedLook(cleanLifeLayout(family.layout, pinnableApps.map((p) => p.id)), familySpace ? undefined : "life");
@@ -1002,7 +1004,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.
   const lifeMovable = collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => (TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader") as string[];
   const lifeNatural = [...lifeMovable, ...pinnableNotes.map((p) => `x:notes:${p.id}`), ...installedOffice.map((p) => `x:office:${p.id}`), ...pinnableSheets.map((p) => `x:sheets:${p.id}`),
-    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`), ...(hasTables ? ["x:tables"] : [])];
+    ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`), ...myTables.map((t) => `x:table:${t.id}`)];
   const lifeOrder = orderMenu(lifeNatural, family.menuOrder);
   // Home and Tasks first, then the list you arrange, then Notifications and Family & settings.
   const lifeFixed = collapseGroups(builtInSections, sections).filter((id) => !(TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader");
@@ -1302,7 +1304,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),
     ...myTrackers.map((t) => ({ id: `kit-fit:${t.id}`, label: t.name, icon: <OfficeAppIcon icon={t.icon} />, active: kitOpen === `fit:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`fit:${t.id}`); } })),
-    ...(hasTables ? [{ id: "kit-tables", label: "Tables", icon: <Table />, active: !!kitOpen?.startsWith("tables"), color: "#6d28d9", onClick: () => { closeApps(); setKitOpen("tables"); } }] : []),
+    ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, active: kitOpen === `tables:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
     { id: "app-store", label: "Plugin Gallery", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
   ];
@@ -1613,12 +1615,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 <OfficeAppIcon icon={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{t.name}</span>
               </button>{removeX(t.name, () => setRemoving({ label: t.name, run: () => { setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, t.id, false) })); if (kitOpen === `fit:${t.id}`) setKitOpen(null); } }), `lifehub-remove-fit-${t.id}`)}
             </> }));
-  if (hasTables) lifeExtras.set("x:tables", { label: "Tables", body: <>
-              <button type="button" onClick={() => { closeApps(); setKitOpen("tables"); }} aria-current={kitOpen?.startsWith("tables") ? "page" : undefined} data-testid="lifehub-tables"
-                className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen?.startsWith("tables") ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <Table className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">Tables</span>
-              </button>
-            </> });
+  myTables.forEach((t) => lifeExtras.set(`x:table:${t.id}`, { label: t.name, body: <>
+              <button type="button" onClick={() => { closeApps(); setKitOpen(`tables:${t.id}`); }} aria-current={kitOpen === `tables:${t.id}` ? "page" : undefined} data-testid={`lifehub-table-${t.id}`}
+                className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `tables:${t.id}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
+                <TemplateIcon name={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{t.name}</span>
+              </button>{removeX(t.name, () => setRemoving({ label: t.name, run: () => { setFamily((f) => ({ ...f, tables: cleanTables(f.tables).filter((x) => x.id !== t.id) })); if (kitOpen === `tables:${t.id}`) setKitOpen(null); } }), `lifehub-remove-table-${t.id}`)}
+            </> }));
   /** Up and down arrows on hover, for any item in the computer's side menu. */
   const lifeArrows = (key: string, label: string) => (
     <span className={`hidden shrink-0 flex-col justify-center opacity-0 transition group-hover/navitem:opacity-100 focus-within:opacity-100 ${dsk === "left" || dsk === "right" ? "lg:flex" : ""}`}>
@@ -2010,7 +2012,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           </div>}
           {(kitOpen === "tables" || kitOpen?.startsWith("tables:")) && <div className="mt-2" data-testid="lifehub-tables-app">
             <SuperBoundary key="tables" name="Tables"><HubTables hub={familySpace ? "family" : "life"} tables={family.tables} setTables={(update) => setFamily((f) => ({ ...f, tables: update(cleanTables(f.tables)) }))}
-              openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(id) => setKitOpen(id ? `tables:${id}` : "tables")} /></SuperBoundary>
+              openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(id) => setKitOpen(id ? `tables:${id}` : null)} asApp /></SuperBoundary>
           </div>}
           {kitOpen?.startsWith("pro:") && <div className="mt-2" data-testid="lifehub-pro-app">
             <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><ProAppInHub id={kitOpen.slice(4)} /></Suspense></SuperBoundary>

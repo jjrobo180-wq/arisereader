@@ -1,6 +1,7 @@
 // Templates (Dec 1, 2026): Notion-style tables with formulas, offered as data, so new ones need no app update.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { boardGroups, cleanTable, cleanTemplateDef, cleanTemplateDefs, computeTable, rowDate, showValue, sortedRows, tableFromTemplate, toSheetFormula, type HubTemplateDef } from "../shared/hubTemplates";
 import { STARTER_TEMPLATES } from "../shared/hubTemplatesStarter";
 
@@ -156,4 +157,18 @@ test("the hubs: tables are saved with LifeHub and FamilyHub, open inside every h
   assert.match(store, /data-testid="plugin-tier-btn-templates"/);
   assert.match(store, /<TemplateCards hub=\{tplHub\}/);
   assert.match(read("server/routes.ts"), /registerHubTemplateRoutes\(app, authMiddleware/);
+});
+
+test("each table made from a template is its own app in every hub's menu, not inside a Tables plugin (Dec 1, 2026)", () => {
+  const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  for (const [name, src] of [["LifeHub and FamilyHub", life], ["WorkHub", work]] as const) {
+    assert.doesNotMatch(src, /label: "Tables"/, `${name}: no single Tables app`);
+    assert.match(src, /myTables\.map\(\(t\) => \(\{ id: `kit-tables:\$\{t\.id\}`, label: t\.name, icon: <TemplateIcon name=\{t\.icon\} \/>/, `${name}: its own icon, name and color in the apps`);
+    assert.match(src, /setOpenId=\{\(\w+\) => setKitOpen\(\w+ \? `tables:\$\{\w+\}` : null\)\} asApp/, `${name}: it opens by itself and closes to home`);
+  }
+  assert.match(life, /lifeExtras\.set\(`x:table:\$\{t\.id\}`/, "LifeHub menu: one item per table, with remove");
+  assert.match(work, /extras\.push\(\{ key: `table:\$\{t\.id\}`, label: t\.name, remove:/, "WorkHub menu: one item per table, with remove");
+  const tables = readFileSync("client/src/components/templates/HubTables.tsx", "utf8");
+  assert.match(tables, /onBack=\{asApp \? undefined :/, "no way back to a list of tables when it's its own app");
 });

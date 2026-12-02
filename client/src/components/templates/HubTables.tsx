@@ -61,14 +61,16 @@ function TemplatePreview({ t, onClose, onUse }: { t: HubTemplateDef; onClose: ()
   </div>;
 }
 
-export default function HubTables({ hub, tables: raw, setTables, openId, setOpenId }: { hub: TablesHub; tables: unknown; setTables: (update: (prev: TableDoc[]) => TableDoc[]) => void; openId: string | null; setOpenId: (id: string | null) => void }) {
+/** asApp: each table is its own app in the hub's menu (Dec 1, 2026), so it opens on its own with no way back to a
+ *  list of tables; setOpenId(null) is the hub going home. */
+export default function HubTables({ hub, tables: raw, setTables, openId, setOpenId, asApp }: { hub: TablesHub; tables: unknown; setTables: (update: (prev: TableDoc[]) => TableDoc[]) => void; openId: string | null; setOpenId: (id: string | null) => void; asApp?: boolean }) {
   const tables = useMemo(() => cleanTables(raw), [raw]);
   const [picking, setPicking] = useState(false);
   const [q, setQ] = useState("");
   const open = tables.find((t) => t.id === openId) ?? null;
   const add = (t: TableDoc) => { setTables((prev) => [t, ...prev]); setOpenId(t.id); setPicking(false); };
 
-  if (open) return <TableView key={open.id} table={open} onBack={() => setOpenId(null)}
+  if (open) return <TableView key={open.id} table={open} onBack={asApp ? undefined : () => setOpenId(null)}
     onChange={(next) => setTables((prev) => prev.map((x) => (x.id === next.id ? next : x)))}
     onDelete={() => { setTables((prev) => prev.filter((x) => x.id !== open.id)); setOpenId(null); }} />;
 

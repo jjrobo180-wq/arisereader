@@ -91,6 +91,7 @@ import DriveApp from "@/components/family-hub/DriveApp";
 import DropApp from "@/components/family-hub/DropApp";
 import { cleanSpreadsheets, type Spreadsheet } from "@shared/sheetsApp";
 import HubTables from "@/components/templates/HubTables";
+import { TemplateIcon } from "@/components/templates/templateCatalog";
 import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
@@ -851,8 +852,9 @@ function TeacherHubPage() {
   const setNotesAppRecords = (pid: string, update: (all: ReturnType<typeof cleanNotesApp>) => ReturnType<typeof cleanNotesApp>) =>
     setWorkspace((prev) => ({ ...prev, notesApps: { ...(prev as any).notesApps, [pid]: update(cleanNotesApp(((prev as any).notesApps ?? {})[pid])) } }));
   const openNotesApp = (k: string | null) => { setNotesAppOpen(k); if (k) window.scrollTo({ top: 0 }); };
-  /** Tables made from Templates (components/templates): in the menu once there's one. */
-  const hasTables = (((workspace as any).tables as unknown[] | undefined)?.length ?? 0) > 0;
+  /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
+   *  icon and color, like the other plugins (Dec 1, 2026). */
+  const myTables = cleanTables((workspace as any).tables);
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   // Already on a para team: Para Team is added to WorkHub's apps once.
@@ -1161,7 +1163,7 @@ function TeacherHubPage() {
   // plugins (kits, Notes, Sheets and Office apps, Drive, Dropbox) move up and down past each other freely.
   // Home stays first. Keys: a group's id, or "x:" + the plugin's key.
   const extraKeys = [...myOfficeApps.map((a) => `office:${a.id}`), ...myKits.map((d) => `kit:${d.id}`), ...myNotesApps.map((p) => `notes:${p.id}`),
-    ...mySheetsApps.map((a) => `sheets:${a.id}`), ...(drivePlugin ? ["drive"] : []), ...(dropPlugin ? ["drop"] : []), ...(hasTables ? ["tables"] : [])];
+    ...mySheetsApps.map((a) => `sheets:${a.id}`), ...(drivePlugin ? ["drive"] : []), ...(dropPlugin ? ["drop"] : []), ...myTables.map((t) => `table:${t.id}`)];
   const oldAppsOrder: string[] = Array.isArray((workspace as any).myAppsOrder) ? (workspace as any).myAppsOrder : [];
   const extraRank = (k: string) => { const i = oldAppsOrder.indexOf(k); return i < 0 ? 1000 + extraKeys.indexOf(k) : i; };
   const naturalMenu = [...coreMenu, ...installedMenu].map((m) => m.id as string).filter((g) => g !== "home" && g !== "arise" && g !== "admin")
@@ -1523,7 +1525,7 @@ function TeacherHubPage() {
                         corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
                       ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
                       ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
-                      ...(hasTables ? [{ id: "kit-tables", label: "Tables", icon: <Table />, background: "#6d28d9", onClick: () => { closeApps(); setKitOpen("tables"); } }] : []),
+                      ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
                       ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
                       ...myOfficeApps.map((a) => ({ id: `office-app-${a.id}`, label: a.name, icon: <OfficeAppIcon icon={a.icon} />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = a.target.href; } })),
                       ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, background: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
@@ -1674,13 +1676,18 @@ function TeacherHubPage() {
                 extras.push({ key: `office:${a.id}`, label: a.name, remove: () => { removeWorkApp(a); if (inHub && kitOpen === inHub) setKitOpen(null); }, node: inHub
                   ? <button key={a.id} type="button" onClick={() => { closeApps(); setKitOpen(inHub); afterPick(); }} aria-current={kitOpen === inHub ? "page" : undefined} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</button>
                   : <a key={a.id} href={a.target.kind === "officeApp" ? a.target.href : "#/workhub"} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</a> }); });
-              if (hasTables) extras.push({ key: "tables", label: "Tables", node: (<div key="tables" className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
-                <button type="button" onClick={() => { closeApps(); setKitOpen("tables"); afterPick(); }} aria-current={kitOpen?.startsWith("tables") ? "page" : undefined} data-testid="hub-tables" data-hub-nav
-                  className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${kitOpen?.startsWith("tables") ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: "#6d28d9" }}><Table className="h-3.5 w-3.5" /></span>
-                  <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>Tables</span>
+              myTables.forEach((t) => { const on = kitOpen === `tables:${t.id}`; extras.push({ key: `table:${t.id}`, label: t.name, remove: () => {
+                const before = (workspace as any).tables;
+                setWorkspace((prev) => ({ ...prev, tables: cleanTables((prev as any).tables).filter((x) => x.id !== t.id) } as Workspace));
+                if (on) setKitOpen(null);
+                toasts.show(`${t.name} removed.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, tables: before } as Workspace)) }]);
+              }, node: (<div key={`table-${t.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
+                <button type="button" onClick={() => { closeApps(); setKitOpen(`tables:${t.id}`); afterPick(); }} aria-current={on ? "page" : undefined} data-testid={`hub-table-${t.id}`} data-hub-nav title={t.name}
+                  className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${on ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: t.color }}><TemplateIcon name={t.icon} className="h-3.5 w-3.5" /></span>
+                  <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{t.name}</span>
                 </button>
-              </div>) });
+              </div>) }); });
               myKits.forEach((d) => { const Icon = kitIcon(d.icon); extras.push({ key: `kit:${d.id}`, label: d.name, remove: () => {
                 const before: string[] | undefined = (workspace as any).kitInstalled;
                 setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
@@ -1823,7 +1830,7 @@ function TeacherHubPage() {
           {(kitOpen === "tables" || kitOpen?.startsWith("tables:")) && (
             <div data-kit-view data-testid="hub-tables-view">
               <HubTables hub="work" tables={(workspace as any).tables} setTables={(update) => setWorkspace((p) => ({ ...p, tables: update(cleanTables((p as any).tables)) } as Workspace))}
-                openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(tid) => setKitOpen(tid ? `tables:${tid}` : "tables")} />
+                openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(tid) => setKitOpen(tid ? `tables:${tid}` : null)} asApp />
             </div>
           )}
           {kitOpen && kitDef(kitOpen) && (
