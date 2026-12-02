@@ -1,0 +1,281 @@
+// One table made from a template (shared/hubTemplates.ts): Notion-style views of the same rows (Table, Board,
+// Calendar, Cards), totals at the top, and every column, cell and formula editable. Saved with the hub by its
+// owner (HubTables.tsx), which passes each change back through onChange.
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Columns3, LayoutGrid, MoreHorizontal, Plus, Table as TableIcon, Trash2, X } from "lucide-react";
+import {
+  COL_TYPES, OPTION_COLORS, boardGroups, computeTable, newTid, rowDate, showCell, showValue, sortedRows,
+  type CellValue, type ColType, type Computed, type FormulaFormat, type TCol, type TRow, type TSummary, type TView, type TableDoc, type ViewKind,
+} from "@shared/hubTemplates";
+import { TemplateIcon } from "./templateCatalog";
+
+const VIEW_ICON: Record<ViewKind, ReactNode> = { table: <TableIcon className="h-4 w-4" />, board: <Columns3 className="h-4 w-4" />, calendar: <CalendarDays className="h-4 w-4" />, gallery: <LayoutGrid className="h-4 w-4" /> };
+const VIEW_NAME: Record<ViewKind, string> = { table: "Table", board: "Board", calendar: "Calendar", gallery: "Cards" };
+const FORMATS: { f: FormulaFormat; label: string }[] = [{ f: "number", label: "Number" }, { f: "money", label: "Money" }, { f: "percent", label: "Percent" }, { f: "bar", label: "Progress bar" }, { f: "date", label: "Date" }, { f: "text", label: "Text" }];
+const field = "block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
+const btn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition";
+const pad = (n: number) => String(n).padStart(2, "0");
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+function Bar({ v, color }: { v: number; color: string }) {
+  const p = Math.max(0, Math.min(1, v));
+  return <span className="flex min-w-[90px] items-center gap-2"><span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><span className="block h-full rounded-full" style={{ width: `${p * 100}%`, background: color }} /></span><span className="w-9 text-right text-[12px] tabular-nums text-slate-600">{Math.round(p * 100)}%</span></span>;
+}
+const Chip = ({ text, color }: { text: string; color: string }) => <span className="inline-flex max-w-full items-center truncate rounded-md px-2 py-0.5 text-[13px] font-semibold" style={{ background: `${color}22`, color }}>{text}</span>;
+
+/** A cell as it shows (not editing). */
+function CellShow({ col, row, r, k, accent }: { col: TCol; row: TRow; r: number; k: Computed; accent: string }) {
+  if (col.type === "formula") {
+    const v = k.cell(r, col.id);
+    if (col.format === "bar" && typeof v === "number") return <Bar v={v} color={accent} />;
+    const s = showValue(v, col.format, col.decimals);
+    return <span className={`tabular-nums ${typeof v === "number" && v < 0 ? "text-rose-600" : s.startsWith("#") ? "text-rose-500" : "text-slate-700"}`}>{s}</span>;
+  }
+  const v = row.cells[col.id] ?? null;
+  if (col.type === "select" && v) { const o = col.options?.find((x) => x.name === v); return <Chip text={String(v)} color={o?.color ?? "#64748b"} />; }
+  if (col.type === "progress" && typeof v === "number") return <Bar v={v / 100} color={accent} />;
+  if (col.type === "checkbox") return <span>{v ? "✓" : ""}</span>;
+  return <span className="text-slate-800">{showCell(col, v)}</span>;
+}
+
+/** The control that edits one cell. */
+function CellEdit({ col, value, set, autoFocus, compact }: { col: TCol; value: CellValue; set: (v: CellValue) => void; autoFocus?: boolean; compact?: boolean }) {
+  const cls = compact ? "h-10 w-full min-w-[7rem] rounded-lg border-0 bg-transparent px-2 text-[15px] text-slate-900 outline-none focus:bg-violet-50 focus:ring-2 focus:ring-violet-200" : field;
+  switch (col.type) {
+    case "checkbox": return <input type="checkbox" checked={!!value} onChange={(e) => set(e.target.checked)} className="h-5 w-5 accent-violet-600" aria-label={col.name} />;
+    case "select": return <select value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name}>
+      <option value="">—</option>{(col.options ?? []).map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
+    </select>;
+    case "date": return <input type="date" value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name} autoFocus={autoFocus} />;
+    case "number": case "money": case "progress": return <input type="number" inputMode="decimal" step="any" value={typeof value === "number" ? value : ""} min={col.type === "progress" ? 0 : undefined} max={col.type === "progress" ? 100 : undefined}
+      onChange={(e) => set(e.target.value === "" ? null : col.type === "progress" ? Math.max(0, Math.min(100, Number(e.target.value))) : Number(e.target.value))} className={`${cls} tabular-nums`} aria-label={col.name} autoFocus={autoFocus} placeholder={col.type === "money" ? "$0.00" : ""} />;
+    default: return <input type="text" value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name} autoFocus={autoFocus} />;
+  }
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onClick={onClose} data-light-island>
+    <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
+      <div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-[19px] font-bold text-slate-900">{title}</h3>
+        <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-600"><X className="h-5 w-5" /></button></div>
+      {children}
+    </div>
+  </div>;
+}
+
+export default function TableView({ table, onChange, onBack, onDelete }: { table: TableDoc; onChange: (t: TableDoc) => void; onBack?: () => void; onDelete?: () => void }) {
+  const t = table;
+  const k = useMemo(() => computeTable(t), [t]);
+  const view = t.views.find((v) => v.id === t.viewId) ?? t.views[0];
+  const [rowOpen, setRowOpen] = useState<string | null>(null);
+  const [colOpen, setColOpen] = useState<string | null>(null);
+  const [menu, setMenuState] = useState(false);
+  const [sure, setSure] = useState(false);
+  const setMenu = (v: boolean) => { setMenuState(v); setSure(false); };
+  const [addingView, setAddingView] = useState(false);
+  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const save = (next: Partial<TableDoc>) => onChange({ ...t, ...next, updatedAt: Date.now() });
+  const setView = (v: TView) => save({ views: t.views.map((x) => (x.id === v.id ? v : x)) });
+  const setCell = (rowId: string, colId: string, v: CellValue) => save({ rows: t.rows.map((r) => (r.id === rowId ? { ...r, cells: { ...r.cells, [colId]: v } } : r)) });
+  const addRow = (cells: Record<string, CellValue> = {}) => { const row = { id: newTid("r"), cells }; save({ rows: [...t.rows, row] }); return row.id; };
+  const delRow = (id: string) => { save({ rows: t.rows.filter((r) => r.id !== id) }); setRowOpen(null); };
+  const titleCol = t.columns.find((c) => c.type === "text") ?? t.columns[0];
+  const order = useMemo(() => sortedRows(t, view.sort, k), [t, view.sort, k]);
+
+  // ── Table ──
+  const tableView = <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <table className="w-max min-w-full border-separate border-spacing-0 text-left text-[15px]" data-testid="tpl-table">
+      <thead><tr>
+        {t.columns.map((c) => <th key={c.id} scope="col" className="sticky top-0 border-b border-slate-200 bg-slate-50 px-2 py-2 first:rounded-tl-xl">
+          <button type="button" onClick={() => setColOpen(c.id)} className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1 py-0.5 text-[12.5px] font-bold uppercase tracking-wide text-slate-500 hover:bg-slate-200" data-testid="tpl-col-head">
+            {c.type === "formula" && <span className="font-mono text-[11px] text-violet-600">ƒ</span>}{c.name}
+            {view.sort?.col === c.id && (view.sort.desc ? <ArrowDown className="h-3 w-3" /> : <ArrowUp className="h-3 w-3" />)}
+          </button>
+        </th>)}
+        <th className="sticky top-0 border-b border-slate-200 bg-slate-50 px-2 py-2 last:rounded-tr-xl"><button type="button" onClick={() => { const c: TCol = { id: newTid("c"), name: `Column ${t.columns.length + 1}`, type: "text" }; save({ columns: [...t.columns, c] }); setColOpen(c.id); }} aria-label="Add a column" className="grid h-7 w-7 place-items-center rounded-md text-slate-500 hover:bg-slate-200" data-testid="tpl-add-col"><Plus className="h-4 w-4" /></button></th>
+      </tr></thead>
+      <tbody>{order.map((r) => { const row = t.rows[r]; return <tr key={row.id} className="group">
+        {t.columns.map((c) => <td key={c.id} className="border-b border-slate-100 px-1 py-0.5 align-middle">
+          {c.type === "formula" ? <div className="flex h-10 items-center px-2"><CellShow col={c} row={row} r={r} k={k} accent={t.color} /></div>
+            : c.type === "checkbox" ? <div className="flex h-10 items-center px-2"><CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} /></div>
+            : <CellEdit compact col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} />}
+        </td>)}
+        <td className="border-b border-slate-100 px-1"><button type="button" onClick={() => setRowOpen(row.id)} aria-label="Open this row" className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><MoreHorizontal className="h-4 w-4" /></button></td>
+      </tr>; })}</tbody>
+    </table>
+    <button type="button" onClick={() => addRow()} className={`${btn} mt-2 text-slate-600 hover:bg-slate-100`} data-testid="tpl-add-row"><Plus className="h-4 w-4" />New row</button>
+  </div>;
+
+  // ── Board ──
+  const groupCol = t.columns.find((c) => c.id === view.groupBy);
+  const boardChoices = t.columns.filter((c) => c.type === "select" || c.type === "checkbox" || c.type === "formula" || c.type === "text");
+  const card = (r: number, extra?: ReactNode) => { const row = t.rows[r]; return <button key={row.id} type="button" onClick={() => setRowOpen(row.id)} className="block w-full rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:shadow-md" data-testid="tpl-card">
+    <span className="block truncate text-[15px] font-semibold text-slate-900">{showCell(titleCol, row.cells[titleCol.id] ?? null) || "Untitled"}</span>
+    <span className="mt-1.5 flex flex-col gap-1">{t.columns.filter((c) => c.id !== titleCol.id && c.id !== view.groupBy).slice(0, extra ? 6 : 3).map((c) => {
+      const has = c.type === "formula" ? showValue(k.cell(r, c.id), c.format) !== "" : row.cells[c.id] !== undefined && row.cells[c.id] !== null && row.cells[c.id] !== "";
+      return has ? <span key={c.id} className="flex items-center gap-2 text-[13px]"><span className="w-20 shrink-0 truncate text-slate-400">{c.name}</span><span className="min-w-0 flex-1 truncate"><CellShow col={c} row={row} r={r} k={k} accent={t.color} /></span></span> : null;
+    })}</span>
+  </button>; };
+  const boardView = !groupCol ? <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-600">
+    <p className="font-semibold">Group the board by a column</p>
+    <select className={`${field} mx-auto mt-3 max-w-xs`} value="" onChange={(e) => setView({ ...view, groupBy: e.target.value })} aria-label="Group by"><option value="">Choose a column…</option>{boardChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+  </div> : <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" data-testid="tpl-board">
+    {boardGroups(t, groupCol.id, k).map((g) => <section key={g.key || "none"} className="w-[17rem] shrink-0 rounded-2xl bg-slate-100/80 p-2.5">
+      <header className="mb-2 flex items-center justify-between gap-2 px-1"><Chip text={g.label} color={g.color} /><span className="text-[13px] font-semibold text-slate-500">{g.rows.length}</span></header>
+      <div className="space-y-2">{g.rows.map((r) => card(r))}</div>
+      {groupCol.type !== "formula" && <button type="button" onClick={() => setRowOpen(addRow(g.key ? { [groupCol.id]: groupCol.type === "checkbox" ? g.key === "Yes" : g.key } : {}))} className={`${btn} mt-2 w-full text-slate-600 hover:bg-white`}><Plus className="h-4 w-4" />New</button>}
+    </section>)}
+  </div>;
+
+  // ── Calendar ──
+  const dateCol = t.columns.find((c) => c.id === view.dateCol);
+  const days = useMemo(() => {
+    const first = new Date(month), start = new Date(first); start.setDate(1 - first.getDay());
+    return Array.from({ length: 42 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+  }, [month]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, number[]>();
+    if (dateCol) t.rows.forEach((_, r) => { const d = rowDate(t, r, dateCol.id, k); if (d) m.set(d, [...(m.get(d) ?? []), r]); });
+    return m;
+  }, [t, dateCol, k]);
+  const today = ymd(new Date());
+  const calView = !dateCol ? <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-600">
+    <p className="font-semibold">Show rows on the calendar by a date</p>
+    <select className={`${field} mx-auto mt-3 max-w-xs`} value="" onChange={(e) => setView({ ...view, dateCol: e.target.value })} aria-label="Date column"><option value="">Choose a date column…</option>{t.columns.filter((c) => c.type === "date" || (c.type === "formula" && c.format === "date")).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+  </div> : <div data-testid="tpl-calendar">
+    <div className="mb-2 flex items-center justify-between">
+      <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))} aria-label="Last month" className="grid h-10 w-10 place-items-center rounded-full hover:bg-slate-100"><ChevronLeft className="h-5 w-5" /></button>
+      <p className="text-[16px] font-bold text-slate-900">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+      <button type="button" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))} aria-label="Next month" className="grid h-10 w-10 place-items-center rounded-full hover:bg-slate-100"><ChevronRight className="h-5 w-5" /></button>
+    </div>
+    <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 text-[12px]">
+      {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-slate-50 py-1 text-center font-semibold text-slate-500">{d}</div>)}
+      {days.map((d) => { const key = ymd(d), list = byDay.get(key) ?? [], inMonth = d.getMonth() === month.getMonth(); return <div key={key} className={`min-h-[78px] bg-white p-1 ${inMonth ? "" : "opacity-45"}`}>
+        <button type="button" onClick={() => dateCol.type === "date" && setRowOpen(addRow({ [dateCol.id]: key }))} className={`mb-0.5 grid h-6 w-6 place-items-center rounded-full text-[12px] font-semibold ${key === today ? "text-white" : "text-slate-600 hover:bg-slate-100"}`} style={key === today ? { background: t.color } : undefined} aria-label={`Add on ${d.toDateString()}`}>{d.getDate()}</button>
+        <div className="space-y-0.5">{list.slice(0, 3).map((r) => <button key={t.rows[r].id} type="button" onClick={() => setRowOpen(t.rows[r].id)} className="block w-full truncate rounded px-1 py-0.5 text-left text-[11.5px] font-semibold" style={{ background: `${t.color}1f`, color: t.color }}>{showCell(titleCol, t.rows[r].cells[titleCol.id] ?? null) || "Untitled"}</button>)}
+          {list.length > 3 && <span className="block px-1 text-[11px] text-slate-500">+{list.length - 3} more</span>}</div>
+      </div>; })}
+    </div>
+  </div>;
+
+  // ── Cards ──
+  const galleryView = <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3" data-testid="tpl-gallery">
+    {order.map((r) => card(r, true))}
+    <button type="button" onClick={() => setRowOpen(addRow())} className="grid min-h-[96px] place-items-center rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:bg-slate-50"><span className="inline-flex items-center gap-1.5 font-semibold"><Plus className="h-4 w-4" />New</span></button>
+  </div>;
+
+  // ── A row, a column ──
+  const row = t.rows.find((r) => r.id === rowOpen);
+  const rowIdx = row ? t.rows.indexOf(row) : -1;
+  const col = t.columns.find((c) => c.id === colOpen);
+  const setCol = (c: TCol) => save({ columns: t.columns.map((x) => (x.id === c.id ? c : x)) });
+  const delCol = (id: string) => {
+    if (t.columns.length <= 1) return;
+    save({ columns: t.columns.filter((c) => c.id !== id), rows: t.rows.map((r) => { const { [id]: _, ...rest } = r.cells; return { ...r, cells: rest }; }), views: t.views.map((v) => ({ ...v, ...(v.groupBy === id ? { groupBy: undefined } : {}), ...(v.dateCol === id ? { dateCol: undefined } : {}), ...(v.sort?.col === id ? { sort: undefined } : {}) })) });
+    setColOpen(null);
+  };
+  const setType = (c: TCol, type: ColType) => {
+    const next: TCol = { id: c.id, name: c.name, type };
+    if (type === "select") next.options = c.options?.length ? c.options : [...new Set(t.rows.map((r) => r.cells[c.id]).filter((v): v is string => typeof v === "string" && !!v))].slice(0, 12).map((name, i) => ({ name, color: OPTION_COLORS[i % OPTION_COLORS.length] }));
+    if (type === "formula") { next.formula = c.formula ?? ""; next.format = c.format ?? "number"; }
+    setCol(next);
+  };
+
+  const sums = t.summaries;
+  const [sumOpen, setSumOpen] = useState<TSummary | null>(null);
+
+  return <div className="space-y-4" data-testid="template-table">
+    <header className="flex items-start gap-3">
+      {onBack && <button type="button" onClick={onBack} aria-label="All your tables" className="-ml-1 mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100"><ChevronLeft className="h-6 w-6" /></button>}
+      <span className="mt-0.5 grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white" style={{ background: t.color }}><TemplateIcon name={t.icon} className="h-6 w-6" /></span>
+      <input value={t.name} onChange={(e) => save({ name: e.target.value.slice(0, 80) })} aria-label="Table name" className="min-w-0 flex-1 truncate bg-transparent py-1.5 text-[26px] font-extrabold leading-tight tracking-tight text-slate-900 outline-none focus:rounded-lg focus:bg-slate-50" data-testid="tpl-name" />
+      <button type="button" onClick={() => setMenu(true)} aria-label="Table options" className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100"><MoreHorizontal className="h-5 w-5" /></button>
+    </header>
+
+    {sums.length > 0 && <div className="flex gap-2 overflow-x-auto pb-1" data-testid="tpl-summaries">
+      {sums.map((s) => { const v = k.summary(s); return <button key={s.id} type="button" onClick={() => setSumOpen(s)} className="min-w-[8.5rem] shrink-0 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-left shadow-sm">
+        <span className="block text-[12px] font-semibold uppercase tracking-wide text-slate-500">{s.label}</span>
+        <span className={`block text-[22px] font-extrabold tabular-nums ${typeof v === "number" && v < 0 ? "text-rose-600" : "text-slate-900"}`}>{showValue(v, s.format === "bar" ? "percent" : s.format)}</span>
+      </button>; })}
+      <button type="button" onClick={() => setSumOpen({ id: newTid("s"), label: "", formula: "=SUM()" })} aria-label="Add a total" className="grid w-12 shrink-0 place-items-center rounded-2xl border border-dashed border-slate-300 text-slate-500"><Plus className="h-4 w-4" /></button>
+    </div>}
+
+    <nav className="flex items-center gap-1 overflow-x-auto border-b border-slate-200" aria-label="Views">
+      {t.views.map((v) => <button key={v.id} type="button" onClick={() => save({ viewId: v.id })} aria-current={v.id === view.id ? "page" : undefined}
+        className={`-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-[14px] font-semibold ${v.id === view.id ? "text-slate-900" : "border-transparent text-slate-500"}`} style={v.id === view.id ? { borderColor: t.color } : undefined} data-testid={`tpl-view-${v.kind}`}>{VIEW_ICON[v.kind]}{v.name}</button>)}
+      <button type="button" onClick={() => setAddingView(true)} aria-label="Add a view" className="ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" data-testid="tpl-add-view"><Plus className="h-4 w-4" /></button>
+    </nav>
+
+    {view.kind === "table" ? tableView : view.kind === "board" ? boardView : view.kind === "calendar" ? calView : galleryView}
+
+    {row && <Sheet title={showCell(titleCol, row.cells[titleCol.id] ?? null) || "Row"} onClose={() => setRowOpen(null)}>
+      <div className="space-y-3" data-testid="tpl-row-sheet">{t.columns.map((c) => <label key={c.id} className="block">
+        <span className="mb-1 block text-[13px] font-semibold text-slate-600">{c.name}</span>
+        {c.type === "formula" ? <div className="rounded-xl bg-slate-50 px-3 py-2.5"><CellShow col={c} row={row} r={rowIdx} k={k} accent={t.color} /></div>
+          : c.type === "checkbox" ? <span className="flex h-10 items-center"><CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} /></span>
+          : <CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} />}
+      </label>)}</div>
+      <button type="button" onClick={() => delRow(row.id)} className={`${btn} mt-5 w-full bg-rose-50 text-rose-700 hover:bg-rose-100`} data-testid="tpl-delete-row"><Trash2 className="h-4 w-4" />Delete row</button>
+    </Sheet>}
+
+    {col && <Sheet title="Column" onClose={() => setColOpen(null)}>
+      <div className="space-y-4" data-testid="tpl-col-sheet">
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Name</span><input className={field} value={col.name} onChange={(e) => setCol({ ...col, name: e.target.value.slice(0, 60) || col.name })} /></label>
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Kind</span>
+          <select className={field} value={col.type} onChange={(e) => setType(col, e.target.value as ColType)}>{COL_TYPES.map((x) => <option key={x.type} value={x.type}>{x.label}</option>)}</select></label>
+        {col.type === "select" && <div><span className="mb-1 block text-[13px] font-semibold text-slate-600">Choices</span>
+          <div className="space-y-2">{(col.options ?? []).map((o, i) => <div key={i} className="flex items-center gap-2">
+            <input type="color" value={o.color} onChange={(e) => setCol({ ...col, options: col.options!.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)) })} className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-200" aria-label="Color" />
+            <input className={field} value={o.name} onChange={(e) => { const name = e.target.value.slice(0, 40); save({ columns: t.columns.map((x) => x.id === col.id ? { ...col, options: col.options!.map((y, j) => (j === i ? { ...y, name } : y)) } : x), rows: t.rows.map((r) => (r.cells[col.id] === o.name ? { ...r, cells: { ...r.cells, [col.id]: name || null } } : r)) }); }} />
+            <button type="button" onClick={() => setCol({ ...col, options: col.options!.filter((_, j) => j !== i) })} aria-label={`Remove ${o.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+          </div>)}</div>
+          <button type="button" onClick={() => setCol({ ...col, options: [...(col.options ?? []), { name: `Choice ${(col.options?.length ?? 0) + 1}`, color: OPTION_COLORS[(col.options?.length ?? 0) % OPTION_COLORS.length] }] })} className={`${btn} mt-2 text-violet-700 hover:bg-violet-50`}><Plus className="h-4 w-4" />Add a choice</button>
+        </div>}
+        {col.type === "formula" && <div className="space-y-3">
+          <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Formula</span>
+            <textarea className={`${field} font-mono text-[14px]`} rows={3} value={col.formula ?? ""} onChange={(e) => setCol({ ...col, formula: e.target.value.slice(0, 500) })} placeholder="=[Price]*[Qty]" data-testid="tpl-formula" /></label>
+          <p className="text-[13px] leading-snug text-slate-500">Name other columns in [brackets]. Works like Excel: =IF([Score]&gt;=90,"A","B"), =ROUND([Total]*0.08,2), =[Due]-TODAY().</p>
+          <p className="flex flex-wrap gap-1.5">{t.columns.filter((c) => c.id !== col.id).map((c) => <button key={c.id} type="button" onClick={() => setCol({ ...col, formula: `${col.formula || "="}[${c.name}]` })} className="rounded-md bg-slate-100 px-2 py-1 text-[12.5px] font-semibold text-slate-700">[{c.name}]</button>)}</p>
+          <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Show the answer as</span>
+            <select className={field} value={col.format ?? "number"} onChange={(e) => setCol({ ...col, format: e.target.value as FormulaFormat })}>{FORMATS.map((x) => <option key={x.f} value={x.f}>{x.label}</option>)}</select></label>
+          {t.rows[0] && <p className="rounded-xl bg-slate-50 px-3 py-2 text-[14px] text-slate-700">First row: <b><CellShow col={col} row={t.rows[0]} r={0} k={k} accent={t.color} /></b></p>}
+        </div>}
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setView({ ...view, sort: { col: col.id } }); setColOpen(null); }} className={`${btn} bg-slate-100 text-slate-800`}><ArrowUp className="h-4 w-4" />Sort up</button>
+          <button type="button" onClick={() => { setView({ ...view, sort: { col: col.id, desc: true } }); setColOpen(null); }} className={`${btn} bg-slate-100 text-slate-800`}><ArrowDown className="h-4 w-4" />Sort down</button>
+        </div>
+        {t.columns.length > 1 && <button type="button" onClick={() => delCol(col.id)} className={`${btn} w-full bg-rose-50 text-rose-700 hover:bg-rose-100`} data-testid="tpl-delete-col"><Trash2 className="h-4 w-4" />Delete column</button>}
+      </div>
+    </Sheet>}
+
+    {sumOpen && <Sheet title="Total" onClose={() => setSumOpen(null)}>
+      <div className="space-y-3">
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Label</span><input className={field} value={sumOpen.label} onChange={(e) => setSumOpen({ ...sumOpen, label: e.target.value.slice(0, 40) })} placeholder="Total spent" /></label>
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Formula</span><input className={`${field} font-mono`} value={sumOpen.formula} onChange={(e) => setSumOpen({ ...sumOpen, formula: e.target.value.slice(0, 500) })} placeholder="=SUM([Spent])" /></label>
+        <p className="text-[13px] text-slate-500">[Column] means the whole column here: =SUM([Spent]), =AVERAGE([Score]), =COUNTIF([Status],"Done").</p>
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Show it as</span>
+          <select className={field} value={sumOpen.format ?? "number"} onChange={(e) => setSumOpen({ ...sumOpen, format: e.target.value as FormulaFormat })}>{FORMATS.filter((x) => x.f !== "bar").map((x) => <option key={x.f} value={x.f}>{x.label}</option>)}</select></label>
+        <p className="rounded-xl bg-slate-50 px-3 py-2 text-[15px]">= <b>{showValue(k.summary(sumOpen), sumOpen.format)}</b></p>
+        <div className="flex gap-2">
+          {sums.some((s) => s.id === sumOpen.id) && <button type="button" onClick={() => { save({ summaries: sums.filter((s) => s.id !== sumOpen.id) }); setSumOpen(null); }} className={`${btn} bg-rose-50 text-rose-700`}><Trash2 className="h-4 w-4" />Remove</button>}
+          <button type="button" disabled={!sumOpen.label.trim()} onClick={() => { save({ summaries: sums.some((s) => s.id === sumOpen.id) ? sums.map((s) => (s.id === sumOpen.id ? sumOpen : s)) : [...sums, sumOpen].slice(0, 8) }); setSumOpen(null); }} className={`${btn} flex-1 text-white disabled:opacity-50`} style={{ background: t.color }}>Save</button>
+        </div>
+      </div>
+    </Sheet>}
+
+    {addingView && <Sheet title="Add a view" onClose={() => setAddingView(false)}>
+      <div className="grid grid-cols-2 gap-2">{(["table", "board", "calendar", "gallery"] as ViewKind[]).map((kind) => <button key={kind} type="button"
+        onClick={() => { const v: TView = { id: newTid("v"), name: VIEW_NAME[kind], kind, ...(kind === "board" ? { groupBy: t.columns.find((c) => c.type === "select")?.id } : {}), ...(kind === "calendar" ? { dateCol: t.columns.find((c) => c.type === "date")?.id } : {}) }; save({ views: [...t.views, v].slice(0, 8), viewId: v.id }); setAddingView(false); }}
+        className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 p-4 font-semibold text-slate-800 hover:bg-slate-50">{VIEW_ICON[kind]}{VIEW_NAME[kind]}</button>)}</div>
+      {t.views.length > 1 && <button type="button" onClick={() => { const rest = t.views.filter((v) => v.id !== view.id); save({ views: rest, viewId: rest[0].id }); setAddingView(false); }} className={`${btn} mt-4 w-full bg-rose-50 text-rose-700`}><Trash2 className="h-4 w-4" />Remove the “{view.name}” view</button>}
+    </Sheet>}
+
+    {menu && <Sheet title={t.name} onClose={() => setMenu(false)}>
+      <div className="space-y-2">
+        {!sums.length && <button type="button" onClick={() => { setMenu(false); setSumOpen({ id: newTid("s"), label: "", formula: "=SUM()" }); }} className={`${btn} w-full justify-start bg-slate-100 text-slate-800`}><Plus className="h-4 w-4" />Add a total</button>}
+        <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Color</span><input type="color" value={t.color} onChange={(e) => save({ color: e.target.value })} className="h-11 w-full cursor-pointer rounded-xl border border-slate-200" /></label>
+        {onDelete && <button type="button" onClick={() => { if (sure) { setMenu(false); onDelete(); } else setSure(true); }} className={`${btn} w-full ${sure ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-700"}`} data-testid="tpl-delete-table"><Trash2 className="h-4 w-4" />{sure ? "Tap again to delete it and everything in it" : "Delete this table"}</button>}
+      </div>
+    </Sheet>}
+  </div>;
+}

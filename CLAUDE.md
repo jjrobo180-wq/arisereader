@@ -22,6 +22,10 @@
 - **To Duo alone in the To Duo app.** Its build is `vite.todo.config.ts`. Pages of other products are left out by
   `script/todoBundle.mjs`, and `.github/scripts/prune_todo_bundle.sh` fails the build if anything hidden is left.
 - **Nothing disguised, nothing for review only.** Every feature works the same for App Review as for everyone else.
+- **Templates are data, not code** (Dec 1, 2026). A new Template (a Notion-style table: columns, rows, views,
+  formulas; `shared/hubTemplates.ts`) is added on the server, as the admin with `PUT /api/templates/:id` or in the
+  `hub_templates` setting (`server/hubTemplates.ts`), and reaches every hub and phone with no app build. Only a new
+  kind of column, view or formula needs a build. Prefer a template over a new hand-built plugin when one fits.
 
 ## Checking a change
 

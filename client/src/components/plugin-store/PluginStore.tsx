@@ -27,6 +27,9 @@ import { Coins as CoinsTile2, Dumbbell as DumbbellTile2, Gauge as GaugeTile2, Gl
 import { BarChart3 as BarChart3Fit, CalendarHeart as CalendarHeartFit, Footprints as FootprintsFit, MapPin as MapPinFit, PersonStanding as PersonStandingFit, Route as RouteFit, ScanFace as ScanFaceFit, UserCheck as UserCheckFit, Zap as ZapFit } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
+import { TemplateCards } from "@/components/templates/HubTables";
+import { useTemplateCatalog } from "@/components/templates/templateCatalog";
+import type { HubTemplateDef } from "@shared/hubTemplates";
 import { appHref } from "@/lib/hubs";
 import HubMark from "@/components/HubMark";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -147,6 +150,8 @@ export type PluginStoreProps = {
   night?: boolean;
   /** The hub's accent colour (a hex), for buttons and selected chips. */
   accent?: string;
+  /** Templates (shared/hubTemplates.ts): the hub makes its own copy of the one picked and opens it. */
+  onUseTemplate?: (t: HubTemplateDef) => void;
 };
 
 function Tile({ p, size = "md" }: { p: Plugin; size?: "md" | "lg" | "xl" }) {
@@ -172,7 +177,7 @@ const TIER_BLURB: Record<PluginTier, string> = {
   mini: "Small tools that each do one job, like a grade calculator, gift dates or a chore chart.",
 };
 
-export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, familySpace = false }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
+export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, familySpace = false, onUseTemplate }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
   /** "Made by people": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Made by people before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
@@ -188,6 +193,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [category, setCategory] = useState<string | null>(null);
   /** Premium apps, Mini plugins, or both. */
   const [tier, setTier] = useState<"all" | PluginTier>("all");
+  /** Templates (Notion-style tables with formulas), the gallery's third kind (Dec 1, 2026). */
+  const [tplOn, setTplOn] = useState(false);
+  const tplCatalog = useTemplateCatalog();
+  const tplHub = familySpace ? "family" as const : hub;
   const [query, setQuery] = useState("");
   const queryRef = useRef(query);
   queryRef.current = query;
@@ -517,7 +526,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** The shelves for a tier that have something on them, in order. */
   const shelvesOf = (t: PluginTier) => (t === "premium" ? PREMIUM_SHELVES : MINI_SHELVES[hub]).filter((s) => live.some((p) => p.tier === t && p.shelf === s));
   const chipShelves = tier === "all" ? [] : shelvesOf(tier);
-  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); };
+  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); setTplOn(false); };
   /** One shelf: its name, the first few (or all) of its apps, and See all. */
   const shelf = (t: PluginTier, s: string, limit = PER_CATEGORY) => {
     const inShelf = live.filter((p) => p.tier === t && p.shelf === s);
@@ -575,26 +584,32 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--s-raised)] p-1 pb-1" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
-          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={tier === t}
-            className={`h-9 rounded-lg text-[14px] font-semibold transition-colors ${ring} ${tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+        <div className={`grid ${onUseTemplate ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-xl bg-[var(--s-raised)] p-1 pb-1`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && tier === t}
+            className={`h-9 min-w-0 truncate rounded-lg px-1 text-[13px] font-semibold transition-colors sm:text-[14px] ${ring} ${!tplOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "All" : t === "premium" ? `Premium · ${premiumCount}` : `Mini · ${miniCount}`}
           </button>)}
+          {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
+            className={`h-9 min-w-0 truncate rounded-lg px-1 text-[13px] font-semibold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
+            Templates · {tplCatalog.length}
+          </button>}
         </div>
         {/* The chips scroll sideways; they start on the same edge as the title. */}
-        <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show" data-testid="plugin-chips">
+        {tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
+        : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Browse" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
           <button type="button" onClick={() => { setView("installed"); setCategory(null); }} aria-pressed={view === "installed"} className={chip(view === "installed")} data-testid="plugin-store-added">Added · {installedCount}</button>
           {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Made by people{!CREATOR_STORE_OPEN && <span className="ml-1.5 rounded-full bg-[var(--s-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Soon</span>}</button>}
           {chipShelves.map((c) => <button key={c} type="button" onClick={() => { setView("discover"); setCategory(c === category ? null : c); }} aria-pressed={category === c} className={chip(category === c)} data-testid="plugin-shelf-chip">{c}</button>)}
-        </div>
+        </div>}
       </div>
     </header>
 
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8">
         <div className="space-y-9">
+          {tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {browsing && tier === "all" && spotlight && <section aria-labelledby="ps-spotlight">
             <h2 id="ps-spotlight" className="sr-only">Plugin of the day</h2>
             {spotlightCard(spotlight)}
@@ -641,6 +656,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
               {tierHead("premium", true)}
               {posterRail(premiumList)}
             </section>
+            {onUseTemplate && <section className="space-y-3" aria-label="Templates" data-testid="plugin-tier-templates">
+              <div className="flex items-end justify-between gap-3"><div className="min-w-0">
+                <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Templates<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{tplCatalog.length}</span></h2>
+                <p className="mt-0.5 text-sm text-[var(--s-sub)]">Tables with formulas, like Notion: budgets, trackers and planners that do the math.</p></div>
+                <button type="button" onClick={() => { setTplOn(true); setCategory(null); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button></div>
+              <TemplateCards hub={tplHub} tone="store" limit={6} onUse={onUseTemplate} />
+            </section>}
             <section className="space-y-6" aria-label={TIER_NAME.mini}>
               {tierHead("mini", true)}
               {shelvesOf("mini").map((s) => shelf("mini", s))}
@@ -673,6 +695,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
                   {view !== "installed" && tier !== "all" && query.trim() && <button type="button" onClick={() => pickTier("all")} className={`mt-4 inline-flex h-10 items-center rounded-full px-4 text-sm font-bold ${soft} ${ring}`} data-testid="plugin-search-all">Search everything</button>}
                 </div>}
           </section>}
+          </>}
         </div>
       </div>
     </main>

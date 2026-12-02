@@ -2,6 +2,7 @@
 // One sanitizer (cleanFamily) is shared by the page and the server, so whatever is stored
 // always has the same safe shape, and old workspaces without family data simply get an empty hub.
 
+import { cleanTables, type TableDoc } from "./hubTemplates";
 import { cleanKitchen, emptyKitchen, type Kitchen } from "./kitchen";
 import { isLinkTheme, type LinkPageTheme } from "./linkPageLook";
 import { cleanMoney, cleanParts, emptyMoney, type MoneyPlan } from "./moneyPlan";
@@ -344,6 +345,8 @@ export type Family = {
   /** Kit plugins added from WorkHub's shelf (App Store). LifeHub's own kit plugins are menu
    *  sections instead; these are the crossed-over ones, opened like the Notes/Sheets apps. */
   kitInstalled?: string[];
+  /** Tables made from Templates (shared/hubTemplates.ts), Dec 1, 2026. */
+  tables?: TableDoc[];
   /** Health & Fitness trackers added as their own apps (Water, Sleep, Food Diary…: shared/fitGroups.ts FIT_PLUGINS). */
   fitInstalled?: string[];
   /** The old all-in-one Health & Fitness app was split into its trackers for this account (shared/fitGroups.ts
@@ -798,6 +801,8 @@ export function cleanFamily(input: unknown): Family {
     }),
     kit: cleanKit(raw.kit),
     kitInstalled: Array.isArray(raw.kitInstalled) ? raw.kitInstalled.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) : [],
+    // Only once there have been some (an empty list stays, so deleting the last one is saved too).
+    ...(Array.isArray(raw.tables) ? { tables: cleanTables(raw.tables) } : {}),
     fitInstalled: Array.isArray(raw.fitInstalled) ? [...new Set(raw.fitInstalled.filter((x: unknown): x is string => typeof x === "string" && /^life-fit-[a-z-]{2,20}$/.test(x)))].slice(0, 40) as string[] : [],
     ...(raw.fitSplit === true ? { fitSplit: true } : {}),
     ...(Array.isArray(raw.menuOrder) ? { menuOrder: raw.menuOrder.filter((x: unknown): x is string => typeof x === "string").slice(0, 400) } : {}),

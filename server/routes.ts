@@ -40,6 +40,7 @@ import { advisorAccount, advisoriesForSchool, advisoryLabel, advisoryName } from
 import { schoolYearOf } from "../shared/classTeachers";
 import { registerPrizeRoutes } from "./prizes";
 import { registerRewardStoreRoutes, tremendousSender } from "./rewardStore";
+import { registerHubTemplateRoutes } from "./hubTemplates";
 import { transferIndependentStudents } from "./independentTransfer";
 import { registerSchoolPickerRoutes, SchoolPickError } from "./schoolPicker";
 import { checkSchoolEmail } from "../shared/schoolEmail";
@@ -2278,6 +2279,13 @@ export async function registerRoutes(
     paidFamily: async (student) => { const a = await plans.readerAccess(student as any); return a.access && (a.via === "family-plan" || a.via === "admin"); },
     notify: async (userId, text) => { await storage.createMessage(userId, "system", text); },
     tremendous: tremendousSender(process.env.TREMENDOUS_API_KEY, process.env.TREMENDOUS_FUNDING_SOURCE || "balance"),
+  });
+
+  // Templates for the Plugin Gallery (shared/hubTemplates.ts): served from here so new ones need no app update.
+  registerHubTemplateRoutes(app, authMiddleware, {
+    getSetting: (key) => storage.getSetting(key),
+    upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
   });
 
   const isDemoStudent = (user: any) => {
