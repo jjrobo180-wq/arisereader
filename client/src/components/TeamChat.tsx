@@ -31,6 +31,8 @@ const ghost = `${btn} border border-slate-200 bg-white text-slate-700 hover:bg-s
 const iconBtn = "inline-grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40";
 const field = "block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 const TEXT = "[overflow-wrap:anywhere] [&_a]:font-semibold [&_a]:text-violet-700 [&_a]:underline [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[13px] [&_.tc-mention]:rounded [&_.tc-mention]:bg-violet-50 [&_.tc-mention]:px-0.5 [&_.tc-mention]:font-bold [&_.tc-mention]:text-violet-700";
+/** With a mouse: shown when the row is pointed at or focused. On a touch screen: always there. */
+const HOVER_ONLY = "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus:opacity-100";
 const REACT_ICON: Record<Reaction, { icon: ReactNode; color: string }> = {
   like: { icon: <ThumbsUp className="h-4 w-4" />, color: "#2563eb" }, heart: { icon: <Heart className="h-4 w-4" />, color: "#e11d48" },
   laugh: { icon: <Laugh className="h-4 w-4" />, color: "#d97706" }, wow: { icon: <Sparkles className="h-4 w-4" />, color: "#9333ea" },
@@ -246,8 +248,8 @@ function TeamList({ state, hub, open, pick, closed, toggle, manage, addChannel, 
         <button type="button" onClick={() => toggle(t.id)} aria-expanded={!shut} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-2 text-left">
           <TeamMark team={t} /><span className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{t.name}</span>{shut ? <ChevronRight className="h-4 w-4 text-slate-500" /> : <ChevronDown className="h-4 w-4 text-slate-500" />}
         </button>
-        <button type="button" onClick={() => addChannel(t.id)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label={`Add a channel to ${t.name}`} title="Add a channel"><Plus className="h-4 w-4" /></button>
-        <button type="button" onClick={() => manage(t.id)} className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label={`Manage ${t.name}`} title="Manage team"><MoreHorizontal className="h-4 w-4" /></button>
+        <button type="button" onClick={() => addChannel(t.id)} className={`grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 ${HOVER_ONLY}`} aria-label={`Add a channel to ${t.name}`} title="Add a channel"><Plus className="h-4 w-4" /></button>
+        <button type="button" onClick={() => manage(t.id)} className={`grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 ${HOVER_ONLY}`} aria-label={`Manage ${t.name}`} title="Manage team"><MoreHorizontal className="h-4 w-4" /></button>
       </div>
       {!shut && <div className="ml-6 space-y-0.5">{t.channels.map((c) => {
         const conv = channelConv(t.id, c.id), sum = state.summaries[conv], on = open === conv;
@@ -378,11 +380,13 @@ function Conversation({ api, state, where, focusMsg, back, reload, say, editTeam
             <h1 className="flex items-center gap-1 truncate text-[17px] font-black">{where.team && <Hash className="h-4 w-4 shrink-0 text-slate-500" />}{where.title}</h1>
             <p className="truncate text-[13px] text-slate-600">{other && info ? `${DOT_LABEL[info.presence[other.id]] ?? "Offline"}${info.status[other.id] ? ` · ${info.status[other.id]}` : ""}` : where.sub}</p>
           </div>
-          <button type="button" onClick={() => void meetNow()} className={`${ghost} hidden sm:inline-flex`} data-testid="tc-meet"><Video className="h-4 w-4" />Meet now</button>
-          <button type="button" onClick={() => void meetNow()} className={`${iconBtn} sm:hidden`} aria-label="Meet now"><Video className="h-5 w-5" /></button>
-          <button type="button" onClick={() => setPanel({ kind: "catchup" })} className={iconBtn} aria-label="Catch me up (Arise AI)" title="Catch me up" data-testid="tc-catchup"><Sparkles className="h-5 w-5" /></button>
-          <button type="button" onClick={() => setPanel({ kind: "people" })} className={iconBtn} aria-label="People" title="People"><Users className="h-5 w-5" /></button>
-          <ConvMenu muted={muted} isChannel={isChannel} isDm={!!where.chat?.id.startsWith("dm-")}
+          <span className="hidden sm:block"><button type="button" onClick={() => void meetNow()} className={ghost} data-testid="tc-meet"><Video className="h-4 w-4" />Meet now</button></span>
+          <span className="sm:hidden"><button type="button" onClick={() => void meetNow()} className={iconBtn} aria-label="Meet now"><Video className="h-5 w-5" /></button></span>
+          <span className="hidden items-center sm:flex">
+            <button type="button" onClick={() => setPanel({ kind: "catchup" })} className={iconBtn} aria-label="Catch me up (Arise AI)" title="Catch me up" data-testid="tc-catchup"><Sparkles className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setPanel({ kind: "people" })} className={iconBtn} aria-label="People" title="People"><Users className="h-5 w-5" /></button>
+          </span>
+          <ConvMenu onCatchUp={() => setPanel({ kind: "catchup" })} onPeople={() => setPanel({ kind: "people" })} muted={muted} isChannel={isChannel} isDm={!!where.chat?.id.startsWith("dm-")}
             onMute={async () => { await api("/me", "POST", { mute: conv }); reload(); say(muted ? "Notifications on." : "Muted. You'll still hear about @mentions and urgent messages."); }}
             onPinned={() => setPanel({ kind: "pinned" })} onTeam={editTeam} onChannel={editChannel}
             onRename={async () => { const n = window.prompt("Name this group chat", where.chat?.name || ""); if (n !== null) { try { await api(`/chats/${conv}`, "PATCH", { name: n }); reload(); } catch (e: any) { say(e?.message); } } }}
@@ -450,12 +454,14 @@ function Conversation({ api, state, where, focusMsg, back, reload, say, editTeam
   </div>;
 }
 
-function ConvMenu({ muted, isChannel, isDm, onMute, onPinned, onTeam, onChannel, onRename, onLeave }: { muted: boolean; isChannel: boolean; isDm: boolean; onMute: () => void; onPinned: () => void; onTeam: () => void; onChannel: () => void; onRename: () => void; onLeave: () => void }) {
+function ConvMenu({ onCatchUp, onPeople, muted, isChannel, isDm, onMute, onPinned, onTeam, onChannel, onRename, onLeave }: { onCatchUp: () => void; onPeople: () => void; muted: boolean; isChannel: boolean; isDm: boolean; onMute: () => void; onPinned: () => void; onTeam: () => void; onChannel: () => void; onRename: () => void; onLeave: () => void }) {
   const [open, setOpen] = useState(false);
   const item = "flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm font-semibold hover:bg-slate-50";
   return <div className="relative">
     <button type="button" onClick={() => setOpen((o) => !o)} className={iconBtn} aria-label="More" aria-expanded={open} data-testid="tc-conv-menu"><MoreHorizontal className="h-5 w-5" /></button>
     {open && <div className="absolute right-0 top-11 z-40 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" onClick={() => setOpen(false)}>
+      <button type="button" className={item} onClick={onCatchUp}><Sparkles className="h-4 w-4" />Catch me up</button>
+      <button type="button" className={item} onClick={onPeople}><Users className="h-4 w-4" />People</button>
       <button type="button" className={item} onClick={onMute}>{muted ? <Bell className="h-4 w-4" /> : <BellOff className="h-4 w-4" />}{muted ? "Turn notifications on" : "Mute"}</button>
       <button type="button" className={item} onClick={onPinned}><Pin className="h-4 w-4" />Pinned messages</button>
       {isChannel ? <>
@@ -474,12 +480,15 @@ function MessageView({ m, me, members, together, lit, replies, saved, api, conv,
   onReact: (r: Reaction) => void; onThread: () => void; onQuote: () => void; onEdit: () => void; onDelete: () => void; onPin: () => void; onSave: () => void; onTask: () => void; onVote: (o: number) => void; onClosePoll: () => void;
 }) {
   const [menu, setMenu] = useState<null | "react" | "more">(null);
+  const [tapped, setTapped] = useState(false);
   const mine = m.by === me;
   const html = useMemo(() => msgHtml(m.text, members), [m.text, members]);
   const repliers = [...new Map(replies.map((r) => [r.by, r])).values()].slice(0, 4);
   if (m.deleted) return <div data-msg={m.id} className={`flex gap-3 ${together ? "pl-12" : "pt-2"} py-1`}>{!together && <Avatar id={m.by} name={m.name} size={36} />}<p className="text-sm italic text-slate-500">This message was deleted.</p></div>;
   const item = "flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm font-semibold hover:bg-slate-50";
-  return <div data-msg={m.id} className={`group relative flex gap-3 rounded-xl px-2 transition ${together ? "py-0.5" : "pt-2.5 pb-1"} ${lit ? "bg-amber-50 ring-2 ring-amber-200" : m.important === "urgent" ? "bg-rose-50/60" : "hover:bg-slate-50"}`} data-testid="tc-msg">
+  // On a touch screen, tapping a message (not a link or button in it) shows its actions.
+  const tap = (e: { target: EventTarget }) => { if (!(e.target as HTMLElement).closest("a,button,input,textarea,img")) setTapped((t) => !t); };
+  return <div data-msg={m.id} onClick={tap} className={`group relative flex gap-3 rounded-xl px-2 transition ${together ? "py-0.5" : "pt-2.5 pb-1"} ${lit ? "bg-amber-50 ring-2 ring-amber-200" : m.important === "urgent" ? "bg-rose-50/60" : "hover:bg-slate-50"}`} data-testid="tc-msg">
     {together ? <span className="w-9 shrink-0 pt-1 text-right text-[10px] text-slate-400 opacity-0 group-hover:opacity-100">{time(m.at)}</span> : <Avatar id={m.by} name={m.name} size={36} />}
     <div className="min-w-0 flex-1">
       {!together && <div className="flex flex-wrap items-baseline gap-x-2"><span className="text-[15px] font-bold text-slate-900">{m.name}</span><span className="text-xs text-slate-500">{time(m.at)}</span>
@@ -508,7 +517,7 @@ function MessageView({ m, me, members, together, lit, replies, saved, api, conv,
       {!inThread && !replies.length && !together && m.subject && <button type="button" onClick={onThread} className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-violet-700"><Reply className="h-4 w-4" />Reply</button>}
     </div>
     {/* Actions: on hover with a mouse, always there on a touch screen. */}
-    <div className="absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 opacity-0 shadow-md transition group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-90">
+    <div className={`absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 shadow-md transition ${tapped || menu ? "opacity-100" : "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100"}`}>
       <button type="button" onClick={() => setMenu(menu === "react" ? null : "react")} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="React"><Smile className="h-4 w-4" /></button>
       {!inThread && <button type="button" onClick={onThread} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="Reply in thread"><Reply className="h-4 w-4" /></button>}
       <button type="button" onClick={() => setMenu(menu === "more" ? null : "more")} className="grid h-8 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100" aria-label="More actions" data-testid="tc-msg-more"><MoreHorizontal className="h-4 w-4" /></button>
