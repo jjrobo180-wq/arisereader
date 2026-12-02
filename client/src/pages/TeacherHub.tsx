@@ -256,6 +256,7 @@ import TeamChat from "@/components/TeamChat";
 import { CallRinger } from "@/components/TeamCall";
 import { openTeamChat } from "@/lib/teamChatLink";
 import { MessagesSquare as TeamChatIcon } from "lucide-react";
+import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
 import GetTodoApp from "@/components/GetTodoApp";
@@ -313,9 +314,9 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "screen", label: "Arise Screen", icon: <Clapperboard className="h-4 w-4" /> },
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
-  { id: "quizzes", label: "Online quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
+  { id: "quizzes", label: "Arise Quizzes", icon: <QuizzesMark className="h-4 w-4" /> },
   { id: "stepquizzes", label: "Step-by-step quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
-  { id: "teamchat", label: "Chat", icon: <TeamChatIcon className="h-4 w-4" /> },
+  { id: "teamchat", label: "Arise Messenger", icon: <MessengerMark className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
@@ -347,6 +348,9 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   arise: <BookHeart className="h-4 w-4" />,
   records: <BookHeart className="h-4 w-4" />,
   admin: <ShieldCheck className="h-4 w-4" />,
+  // Arise's own premium apps show their mark; the rest use their tab's icon (they were blank in the menu).
+  quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
+  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
 const tabIcon = (tab: HubTab) => TAB_META.find((t) => t.id === tab)?.icon;
 

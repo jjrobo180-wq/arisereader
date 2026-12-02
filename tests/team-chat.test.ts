@@ -189,11 +189,11 @@ test("FamilyHub: the family is a team by itself, only for who is in the family",
 
 test("Chat is a plugin in every hub, opens from its notifications, and its AI asks first like every AI use", () => {
   const store = read("shared/pluginStore.ts");
-  assert.match(store, /id: "work-teamchat", hub: "work", name: "Chat"[^\n]*target: tab\("teamchat"\)/);
-  assert.match(store, /id: "life-teamchat", hub: "life", name: "Chat"[^\n]*target: section\("teamchat"\)/);
+  assert.match(store, /id: "work-teamchat", hub: "work", name: "Arise Messenger"[^\n]*target: tab\("teamchat"\)/);
+  assert.match(store, /id: "life-teamchat", hub: "life", name: "Arise Messenger"[^\n]*target: section\("teamchat"\)/);
   assert.match(read("shared/familyHub.ts"), /"stepquizzes", "teamchat"/);
   assert.match(read("shared/teacherHub.ts"), /"stepquizzes", "teamchat"/);
-  assert.match(read("shared/hubTabGroups.ts"), /\{ id: "teamchat", label: "Chat", tabs: \["teamchat"\] \}/);
+  assert.match(read("shared/hubTabGroups.ts"), /\{ id: "teamchat", label: "Arise Messenger", tabs: \["teamchat"\] \}/);
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /shown === "teamchat" \? <TeamChat token=\{token\} hub=\{familySpace \? "family" : "life"\} \/>/);
   assert.match(life, /if \(go === "teamchat"\) \{ const c = params\.get\("c"\); if \(c\) openTeamChat\(c, params\.get\("m"\) \|\| undefined, params\.get\("call"\) === "1"\); \}/);

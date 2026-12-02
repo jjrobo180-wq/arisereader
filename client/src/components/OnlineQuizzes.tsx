@@ -47,7 +47,7 @@ async function shrinkPhoto(file: File): Promise<string> {
  *  and the step-by-step one (a short reading part, then its question, right or wrong straight away, read aloud). */
 export type QuizVariant = "classic" | "steps";
 export const VARIANT_INFO: Record<QuizVariant, { title: string; blurb: string; settings: QuizSettings }> = {
-  classic: { title: "Online quizzes", blurb: "Make a quiz, give kids the link, the QR code or the code, and they take it on their laptops. It's graded straight away and the scores come back here. No student accounts needed.", settings: DEFAULT_SETTINGS },
+  classic: { title: "Arise Quizzes", blurb: "Make a quiz, give kids the link, the QR code or the code, and they take it on their laptops. It's graded straight away and the scores come back here. No student accounts needed.", settings: DEFAULT_SETTINGS },
   steps: { title: "Step-by-step quizzes", blurb: "A short part of the reading, then its question, one at a time, like a scaffolded worksheet. Kids see right away if they got it and look back to try again, and can have any part read to them. Scores come back here.", settings: STEP_SETTINGS },
 };
 /** The ask for a step-by-step quiz: the reading cut into short parts, each with its own question right after it. */

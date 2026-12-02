@@ -333,14 +333,14 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-spinners", hub: "work", name: "Fidget Spinners", tagline: "Ten full-screen spinners you can feel", category: "Wellness", icon: "Disc3", color: "#3a3a3c", target: tab("spinners"),
     description: "The same Fidget Spinners as in LifeHub. Ten fidget spinners, each full screen: Tri, Bar, Quad, Hex, Ring, Blade, Disc, Star, Gear and Orbit. Flick one and it keeps spinning on its own bearing, and you feel a click every time an arm passes. Plain gray and white on a dark or light ground, no color and no effects, just the spin and its speed in RPM.",
     features: ["Ten spinners, each full screen", "Feel every arm pass (haptics)", "Real spin: each one has its own weight and bearing", "Speed in RPM", "Dark or light, gray and white, nothing flashy"] },
-  { id: "work-quizzes", hub: "work", name: "Online quizzes", tagline: "Quizzes kids take on their laptops", category: "Students & IEPs", icon: "ClipboardCheck", color: "#6d28d9", target: tab("quizzes"),
+  { id: "work-quizzes", hub: "work", name: "Arise Quizzes", tagline: "Quizzes kids take on their laptops", category: "Students & IEPs", icon: "ClipboardCheck", color: "#6d28d9", target: tab("quizzes"),
     description: "Make a quiz in about a minute: type what it's on (or add a worksheet you already have) and OpenAI's best model writes it, with every answer checked. Kids go to arisetodo.com/q and type the code (or open your link) on their laptops, put in their name and take it one question at a time with big buttons. It's graded the moment they hand it in, and their scores and answers show up here. No student accounts. Mix up the order for each kid, show or hide their score, and close it when time's up.",
     features: ["Type what you want, or add a worksheet", "Kids join with a link or a 6-letter code", "Graded the moment they hand it in", "Every kid's score and answers", "Mix up the order, close it when time's up", "Your own banner picture, colors and typeface, like Google Forms"] },
   // The step-by-step kind of Online quizzes, to try side by side and keep the one you like (Dec 1, 2026).
   { id: "work-stepquizzes", hub: "work", name: "Step-by-step quizzes", tagline: "A reading part, then its question", category: "Students & IEPs", icon: "Footprints", color: "#0f766e", target: tab("stepquizzes"),
     description: "Like a scaffolded worksheet, online: kids read one short part, answer the question under it, and see right away if they got it. If not, they look back and try again. Any part can be read out loud. Make one by typing what it's on or adding a worksheet, or tap Make an online quiz on any worksheet, lesson worksheet or modified test. Timer, tries, question count, results, pass mark, closing time and every other setting, plus a link, a QR code and a code. Scores come back to you.",
     features: ["A short reading part, then its question", "Right or wrong straight away, then try again", "Read it to me", "Timer, tries, results and more settings", "Link, QR code or a 6-letter code", "Your own banner picture, colors and typeface, like Google Forms"] },
-  { id: "work-teamchat", hub: "work", name: "Chat", tagline: "Teams-style chat for your school", category: "Connections", icon: "MessagesSquare", color: "#6e5ae0", target: tab("teamchat"),
+  { id: "work-teamchat", hub: "work", name: "Arise Messenger", tagline: "Teams-style chat for your school", category: "Connections", icon: "MessagesSquare", color: "#6e5ae0", target: tab("teamchat"),
     description: "Chat like Microsoft Teams, right in your hub. Make teams with channels (General, Lesson plans…), or chat with one person or a group. Reply in threads, @mention people, react, edit, pin and save messages, mark them important or urgent, and send later. Share files and photos, and run polls. Call anyone by video or voice right inside the app (up to 8 people, screen sharing on a computer), and schedule a meeting everyone joins with one tap. Every chat has Files, Notes and To-dos tabs, and any message can become a to-do. Arise AI catches you up on what you missed and helps you write. Activity shows @mentions and replies, and notifications come to your phone.",
     features: ["Teams with channels, and group chats", "Threads, @mentions, reactions, pins", "Files, photos and polls", "Video and voice calls, right in the app", "Files, Notes and To-dos in every chat", "Arise AI: catch me up, help me write"] },
   { id: "work-wartime", hub: "work", name: "Wartime", tagline: "Relive World War II on the same day it happened", category: "Creators & media", icon: "Swords", color: "#c8463b", target: tab("wartime"),
@@ -531,14 +531,14 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "life-spinners", hub: "life", name: "Fidget Spinners", tagline: "Ten full-screen spinners you can feel", category: "Discover", icon: "Disc3", color: "#3a3a3c", target: section("spinners"),
     description: "Ten fidget spinners, each full screen: Tri, Bar, Quad, Hex, Ring, Blade, Disc, Star, Gear and Orbit. Flick one and it keeps spinning on its own bearing, and you feel a click every time an arm passes. Plain gray and white on a dark or light ground, no color and no effects, just the spin and its speed in RPM.",
     features: ["Ten spinners, each full screen", "Feel every arm pass (haptics)", "Real spin: each one has its own weight and bearing", "Speed in RPM", "Dark or light, gray and white, nothing flashy"] },
-  { id: "life-quizzes", hub: "life", name: "Online quizzes", tagline: "Quizzes your kids take on a laptop", category: "Discover", icon: "ClipboardCheck", color: "#6d28d9", target: section("quizzes"),
+  { id: "life-quizzes", hub: "life", name: "Arise Quizzes", tagline: "Quizzes your kids take on a laptop", category: "Discover", icon: "ClipboardCheck", color: "#6d28d9", target: section("quizzes"),
     description: "Make a quiz in about a minute: type what it's on (or add a worksheet you already have) and OpenAI's best model writes it, with every answer checked. Kids go to arisetodo.com/q and type the code (or open your link) on their laptops, put in their name and take it one question at a time with big buttons. It's graded the moment they hand it in, and their scores and answers show up here. No student accounts. Mix up the order for each kid, show or hide their score, and close it when time's up.",
     features: ["Type what you want, or add a worksheet", "Kids join with a link or a 6-letter code", "Graded the moment they hand it in", "Every kid's score and answers", "Mix up the order, close it when time's up", "Your own banner picture, colors and typeface, like Google Forms"] },
   // The step-by-step kind of Online quizzes, to try side by side and keep the one you like (Dec 1, 2026).
   { id: "life-stepquizzes", hub: "life", name: "Step-by-step quizzes", tagline: "A reading part, then its question", category: "Discover", icon: "Footprints", color: "#0f766e", target: section("stepquizzes"),
     description: "Like a scaffolded worksheet, online: kids read one short part, answer the question under it, and see right away if they got it. If not, they look back and try again. Any part can be read out loud. Make one by typing what it's on or adding a worksheet, or tap Make an online quiz on any worksheet, lesson worksheet or modified test. Timer, tries, question count, results, pass mark, closing time and every other setting, plus a link, a QR code and a code. Scores come back to you.",
     features: ["A short reading part, then its question", "Right or wrong straight away, then try again", "Read it to me", "Timer, tries, results and more settings", "Link, QR code or a 6-letter code", "Your own banner picture, colors and typeface, like Google Forms"] },
-  { id: "life-teamchat", hub: "life", name: "Chat", tagline: "Teams-style chat with family and friends", category: "Family", icon: "MessagesSquare", color: "#6e5ae0", target: section("teamchat"),
+  { id: "life-teamchat", hub: "life", name: "Arise Messenger", tagline: "Teams-style chat with family and friends", category: "Family", icon: "MessagesSquare", color: "#6e5ae0", target: section("teamchat"),
     description: "Chat like Microsoft Teams, right in your hub. Make teams with channels (General, Lesson plans…), or chat with one person or a group. Reply in threads, @mention people, react, edit, pin and save messages, mark them important or urgent, and send later. Share files and photos, and run polls. Call anyone by video or voice right inside the app (up to 8 people, screen sharing on a computer), and schedule a meeting everyone joins with one tap. Every chat has Files, Notes and To-dos tabs, and any message can become a to-do. Arise AI catches you up on what you missed and helps you write. Activity shows @mentions and replies, and notifications come to your phone. In FamilyHub, your whole family is a team by itself.",
     features: ["Teams with channels, and group chats", "Threads, @mentions, reactions, pins", "Files, photos and polls", "Video and voice calls, right in the app", "Files, Notes and To-dos in every chat", "Arise AI: catch me up, help me write"] },
   { id: "life-wartime", hub: "life", name: "Wartime", tagline: "Relive World War II on the same day it happened", category: "Discover", icon: "Swords", color: "#c8463b", featured: true, target: section("wartime"),
@@ -802,8 +802,12 @@ export type PluginTier = "premium" | "mini";
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
 const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|atmosphere|sleep-studio|para-team|buddy)$/;
 
+/** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). */
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat)$/;
+
 export function pluginTier(p: Plugin): PluginTier {
   const k = p.target.kind;
+  if (PREMIUM_ARISE.test(p.id)) return "premium";
   if (k === "sheetsApp" || k === "driveApp" || k === "dropApp" || k === "notesApp" || k === "app") return "premium";
   if (k === "officeApp" && PREMIUM_OFFICE.test(p.id)) return "premium";
   if (p.category === "Super apps") return "premium";
@@ -838,7 +842,7 @@ export function pluginShelf(p: Plugin): string {
   if (pluginTier(p) === "premium") {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
-    if (p.category === "Super apps" || /-(arise-notes|para-team)$/.test(p.id)) return "Super apps";
+    if (p.category === "Super apps" || /-(arise-notes|para-team)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";

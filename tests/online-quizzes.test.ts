@@ -89,7 +89,7 @@ test("in every hub, made by the worksheet AI, and the kids' page has no sign-in"
   assert.match(store, /id: "life-quizzes", hub: "life"[^\n]*target: section\("quizzes"\)/);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /shown === "quizzes" \? <OnlineQuizzes token=\{token\} \/>/);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "quizzes" && <OnlineQuizzes token=\{token\} \/>/);
-  assert.match(readFileSync("client/src/components/family-hub/Members.tsx", "utf8"), /quizzes: \{ label: "Online quizzes"/);
+  assert.match(readFileSync("client/src/components/family-hub/Members.tsx", "utf8"), /quizzes: \{ label: "Arise Quizzes"/);
   const app = readFileSync("client/src/App.tsx", "utf8");
   assert.match(app, /<Route path="\/q\/:code">\{\(p: any\) => <TakeQuizPage code=\{p\.code\} \/>\}<\/Route>/);
   assert.match(readFileSync("server/lessonPlanner.ts", "utf8"), /app\.post\("\/api\/quizzes\/ai"/);
@@ -280,4 +280,20 @@ test("the Online quizzes banner keeps white words on its dark picture in every h
   assert.doesNotMatch(hero, /rgba\(0,0,0,0\) 100%/);
   const css = readFileSync(new URL("../client/src/index.css", import.meta.url), "utf8");
   assert.match(css, /html body \[data-on-photo\] h2[^{]*\{ color: #ffffff !important; \}/);
+});
+
+test("Arise Quizzes and Arise Messenger: their names, their marks in every hub's menu, and Premium in the gallery (Dec 1, 2026)", async () => {
+  const { PLUGINS, pluginTier, pluginShelf } = await import("../shared/pluginStore");
+  for (const id of ["work-quizzes", "life-quizzes", "work-teamchat", "life-teamchat"]) {
+    const p = PLUGINS.find((x) => x.id === id)!;
+    assert.equal(p.name, /quizzes/.test(id) ? "Arise Quizzes" : "Arise Messenger", id);
+    assert.equal(pluginTier(p), "premium", id);
+    assert.equal(pluginShelf(p), "Super apps", id);
+  }
+  assert.equal(pluginTier(PLUGINS.find((x) => x.id === "work-stepquizzes")!), "mini");
+  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(work, /quizzes: <QuizzesMark className="h-5 w-5" \/>, teamchat: <MessengerMark className="h-5 w-5" \/>/);
+  assert.match(life, /quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark,/);
+  assert.match(readFileSync("client/src/components/family-hub/Members.tsx", "utf8"), /teamchat: \{ label: "Arise Messenger"/);
+  assert.match(readFileSync("shared/hubTabGroups.ts", "utf8"), /\{ id: "quizzes", label: "Arise Quizzes", tabs/);
 });

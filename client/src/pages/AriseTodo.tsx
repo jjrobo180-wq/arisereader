@@ -1,4 +1,4 @@
-import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -56,6 +56,7 @@ import Ious from "@/components/family-hub/Ious";
 import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import { ListMusic as ListMusicNav3, Podcast as PodcastNav3 } from "lucide-react";
 import { SunMoon, MessagesSquare as TeamChatNav } from "lucide-react";
+import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
 import Mileage from "@/components/family-hub/Mileage";
@@ -347,8 +348,8 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   upgraded.set(value as object, next);
   return next;
 };
-const SECTION_ICONS: Record<FamilySection, typeof Home> = {
-  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizNav, stepquizzes: QuizNav, teamchat: TeamChatNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+const SECTION_ICONS: Record<FamilySection, ComponentType<{ className?: string }>> = {
+  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,
