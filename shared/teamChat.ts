@@ -1,6 +1,6 @@
 // Arise Chat: Microsoft Teams-style chat inside every hub (server/teamChat.ts, client/src/components/TeamChat.tsx).
 // Teams have channels (General first), plus 1:1 and group chats. Messages can be replied to in a thread, quoted,
-// reacted to, edited, deleted, pinned, saved, marked important or urgent, carry files, a poll or a meeting, and be
+// reacted to, edited, deleted, pinned, saved, marked important or urgent, carry files or a poll, and be
 // sent later. Each chat and channel also has Files, Notes and To-dos tabs. FamilyHub's family is a team by itself.
 // Everything here is plain logic shared by the server and the app (and tested in tests/team-chat.test.ts).
 
@@ -19,6 +19,7 @@ export type Reaction = (typeof REACTIONS)[number];
 export const REACTION_LABEL: Record<Reaction, string> = { like: "Like", heart: "Love", laugh: "Laugh", wow: "Surprised", sad: "Sad", check: "Done" };
 export type ChatFile = { id: string; name: string; size: number; type: string };
 export type Poll = { question: string; options: string[]; votes: number[][]; multi: boolean; closed?: boolean };
+/** Only on messages from before video meetings were taken out (they used an outside site): shown, never linked. */
 export type Meeting = { title: string; url: string; at?: string };
 export type Importance = "important" | "urgent";
 export type Msg = {
@@ -193,9 +194,6 @@ export function unreadIn(msgs: readonly Pick<Msg, "n" | "by" | "deleted">[], rea
   for (const m of msgs) if (m.n > readSeq && m.by !== me && !m.deleted) c++;
   return c;
 }
-/** A meeting room anyone in the chat can join from a browser (no account): an unguessable name. */
-export const meetingUrl = (random: (n: number) => Uint8Array) =>
-  `https://meet.jit.si/Arise-${Array.from(random(12), (b) => CODE_LETTERS[b % CODE_LETTERS.length]).join("")}`;
 
 /** Messages that match a search: every word, in the words, the headline or a file's name. */
 export function matches(m: Pick<Msg, "text" | "subject" | "files" | "deleted" | "name">, q: string): boolean {

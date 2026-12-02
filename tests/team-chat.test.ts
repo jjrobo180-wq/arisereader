@@ -146,7 +146,7 @@ test("teams: make one, join with its code, post with an @mention, reply in a thr
   assert.equal((await h.call(2, "GET", "/api/team-chat/saved")).body.saved.length, 1);
 });
 
-test("chats: one 1:1 chat per pair, Seen by, polls, meetings, to-dos, notes, files, send later and AI catch-up", async () => {
+test("chats: one 1:1 chat per pair, Seen by, polls, to-dos, notes, files, send later and AI catch-up", async () => {
   const h = harness();
   assert.equal((await h.call(1, "POST", "/api/team-chat/chats", { hub: "work", who: ["kidreader"] })).status, 404, "kids' accounts can't be found");
   const a = (await h.call(1, "POST", "/api/team-chat/chats", { hub: "work", who: ["marcuslee"] })).body.chat;
@@ -159,8 +159,8 @@ test("chats: one 1:1 chat per pair, Seen by, polls, meetings, to-dos, notes, fil
   assert.equal((await h.call(1, "GET", `/api/team-chat/c/${conv}/messages`)).body.seenBy["2"], sent.n);
   const poll = (await h.call(1, "POST", `/api/team-chat/c/${conv}/messages`, { poll: { question: "Where?", options: ["Cafe", "Park"] } })).body.msg;
   assert.deepEqual((await h.call(2, "POST", `/api/team-chat/c/${conv}/messages/${poll.id}/vote`, { option: 1 })).body.msg.poll.votes, [[], [2]]);
-  const meet = (await h.call(1, "POST", `/api/team-chat/c/${conv}/messages`, { meeting: { title: "Planning" } })).body.msg;
-  assert.match(meet.meeting.url, /^https:\/\/meet\.jit\.si\/Arise-[A-Z2-9]{12}$/);
+  // No video meetings: they used an outside site. A "meeting" alone is not a message.
+  assert.equal((await h.call(1, "POST", `/api/team-chat/c/${conv}/messages`, { meeting: { title: "Planning" } })).status, 400);
   const tasks = (await h.call(1, "POST", `/api/team-chat/c/${conv}/tasks`, { title: "Book the room", assignee: 2, due: "2026-12-03" })).body.tasks;
   assert.equal(tasks[0].assignee, 2);
   assert.ok(h.pushes.some((p) => p.to === 2 && /gave you a to-do/.test(p.title)));
@@ -206,5 +206,13 @@ test("Chat is a plugin in every hub, opens from its notifications, and its AI as
   assert.match(read("server/routes.ts"), /registerTeamChatRoutes\(app, authMiddleware, \{/);
   // The layout is "Classic Teams": the rail, the list, and Posts/Chat, Files, Notes and To-dos tabs.
   const ui = read("client/src/components/TeamChat.tsx");
-  for (const id of ['id: "activity", label: "Activity"', 'id: "chat", label: "Chat"', "tc-rail-${r.id}", "tc-tab-${t}", "tc-meet", "tc-catchup", "tc-ai-write", "tc-later", "tc-attach"]) assert.ok(ui.includes(id), id);
+  for (const id of ['id: "activity", label: "Activity"', 'id: "chat", label: "Chat"', "tc-rail-${r.id}", "tc-tab-${t}", "tc-catchup", "tc-ai-write", "tc-later", "tc-attach"]) assert.ok(ui.includes(id), id);
+});
+
+test("Chat never sends anyone to an outside website (no Jitsi or other meeting site)", () => {
+  for (const f of ["client/src/components/TeamChat.tsx", "server/teamChat.ts", "shared/teamChat.ts"]) {
+    assert.doesNotMatch(read(f), /jit\.si|meet\.google|zoom\.us|whereby|daily\.co/i, f);
+  }
+  assert.doesNotMatch(read("client/src/components/TeamChat.tsx"), /Meet now|Schedule a meeting|MeetingMaker/);
+  assert.doesNotMatch(read("shared/pluginStore.ts"), /video meeting/i);
 });

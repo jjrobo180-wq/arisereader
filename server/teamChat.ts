@@ -1,5 +1,5 @@
 // Arise Chat (shared/teamChat.ts): Teams-style chat in every hub. Teams with channels, 1:1 and group chats, threads,
-// reactions, @mentions, files, polls, meetings, pinned and saved messages, Files/Notes/To-dos tabs, send later,
+// reactions, @mentions, files, polls, pinned and saved messages, Files/Notes/To-dos tabs, send later,
 // presence and status, an Activity feed, search, and Arise's AI (catch me up, help me write). FamilyHub's family is
 // a team by itself, kept in step with who is in the family. Kept in the site's key-value store; each chat's messages
 // are changed one at a time, so two people sending at once never lose a message.
@@ -9,7 +9,7 @@ import type { KV } from "./podcastDirectory";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
   CHAT_LIMITS, REACTIONS, channelConv, chatTitle, cleanColor, cleanMe, cleanName, cleanPoll, cleanText, convParts, directChatId, findMentions,
-  isConvId, isHub, isItemId, isTeamCode, matches, meetingUrl, mentionsMe, metaAfter, newTeamCode, presenceOf, preview, summaryFor, toggleReaction, vote,
+  isConvId, isHub, isItemId, isTeamCode, matches, mentionsMe, metaAfter, newTeamCode, presenceOf, preview, summaryFor, toggleReaction, vote,
   type Activity, type Channel, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type ConvMeta, type Importance, type Member, type MeState, type Msg, type Presence, type Reaction, type Team,
 } from "../shared/teamChat";
 
@@ -133,8 +133,8 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const files: ChatFile[] = (Array.isArray(body?.files) ? body.files : []).slice(0, CHAT_LIMITS.files)
       .filter((f: any) => f && isItemId(f.id)).map((f: any) => ({ id: f.id, name: cleanName(f.name, 120) || "file", size: Math.max(0, Number(f.size) || 0), type: String(f.type || "").slice(0, 80) }));
     const poll = cleanPoll(body?.poll);
-    const meeting = body?.meeting ? { title: cleanName(body.meeting.title, 100) || "Meeting", url: meetingUrl(random), at: typeof body.meeting.at === "string" && !Number.isNaN(Date.parse(body.meeting.at)) ? new Date(body.meeting.at).toISOString() : undefined } : undefined;
-    if (!text && !files.length && !poll && !meeting) throw oops(400, "Type a message first.");
+    // No video meetings: they sent people to an outside site (Jitsi), which the owner never agreed to.
+    if (!text && !files.length && !poll) throw oops(400, "Type a message first.");
     const important: Importance | undefined = body?.important === "urgent" || body?.important === "important" ? body.important : undefined;
     const subject = where.team ? cleanName(body?.subject, CHAT_LIMITS.subject) || undefined : undefined;
     const at = now();
@@ -146,7 +146,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       const msg: Msg = {
         id: newId(), n: cur.seq + 1, by: me.id, name: me.name, at, text, files, reactions: {}, mentions: findMentions(text, where.members), up: at,
         ...(subject && !root ? { subject } : {}), ...(important ? { important } : {}), ...(root ? { replyTo: root.id } : {}),
-        ...(q ? { quote: { id: q.id, name: q.name, text: preview(q).slice(0, 160) } } : {}), ...(poll ? { poll } : {}), ...(meeting ? { meeting } : {}),
+        ...(q ? { quote: { id: q.id, name: q.name, text: preview(q).slice(0, 160) } } : {}), ...(poll ? { poll } : {}),
       };
       let msgs = [...cur.msgs, msg];
       // The oldest go first once there are too many, but never a pinned one.
