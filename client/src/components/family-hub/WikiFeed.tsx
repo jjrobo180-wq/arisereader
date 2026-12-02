@@ -12,7 +12,7 @@ import { loadArticle } from "./wikiArticle";
 import {
   budgetFor, cleanProfile, dwellSignal, interleave, laneUrl, learn, learnSearch, learnSubtopic, markSeen, mergeProfiles, newProfile, pageUrl, pickLane, pickSearch, pickSeed, pickTopic,
   frontPage, relatedUrl, searchPageUrl, short, subLabel, SUBTOPICS, suggestions, suggestUrl, titlesUrl, toCards, toggleSave, TOPICS, trendTitles, trendUrl, unlike, weave,
-  paginate, type Block, type FrontPage, type FrontStory, type Lane, type Signal, type WikiCard, type WikiProfile,
+  paginate, shelfInfo, type Block, type FrontPage, type FrontStory, type Lane, type Signal, type WikiCard, type WikiProfile,
 } from "@shared/wikiFeed";
 
 type Props = { say: (m: string) => void; token?: string | null; student?: boolean; userId?: number };
@@ -492,6 +492,26 @@ function Thumb({ s, className }: { s: Pick<FrontStory, "image" | "title">; class
     : <span aria-hidden className={`flex items-center justify-center bg-gradient-to-br text-[22px] font-black text-white/90 ${GRADIENTS[hash(s.title) % GRADIENTS.length]} ${className}`}>{s.title.charAt(0)}</span>;
 }
 
+/** Pictures and descriptions for the Saved and Liked shelves: a liked article only keeps its title, and a saved
+ *  one may have been saved before it had a picture. Asked of Wikipedia 20 at a time, kept while the page is open. */
+const shelfCache: Record<string, { image?: string; description?: string }> = {};
+function useShelfInfo(titles: string[]) {
+  const [info, setInfo] = useState<Record<string, { image?: string; description?: string }>>(() => ({ ...shelfCache }));
+  const want = titles.slice(-120).filter((t) => !(t in shelfCache));
+  const key = want.join("|");
+  useEffect(() => {
+    if (!want.length) return;
+    let gone = false;
+    const batches: string[][] = [];
+    for (let i = 0; i < want.length; i += 20) batches.push(want.slice(i, i + 20));
+    void Promise.all(batches.map((b) => fetch(titlesUrl(b)).then((r) => (r.ok ? r.json() : null)).then((j) => { const got = shelfInfo(j); for (const t of b) shelfCache[t] = got[t] ?? {}; }).catch(() => {})))
+      .then(() => { if (!gone) setInfo({ ...shelfCache }); });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return info;
+}
+
 export default function WikiFeed({ say, token, student = false, userId }: Props) {
   const { profile, setProfile, ref, auth } = useProfile(token, userId, student);
   const onSearched = useCallback((q: string, top: string | null) => setProfile((p) => learnSearch(p ?? newProfile(), q, top)), [setProfile]);
@@ -610,7 +630,9 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
   if (open && !cards.length) pages.push(<div key="loading" className="flex h-full items-center justify-center gap-2 text-white/70"><Loader2 className="animate-spin" size={20} />{mode.kind === "search" ? `Finding "${mode.q}"…` : "Finding articles for you…"}</div>);
 
   const onboarding = !profile || (profile.n === 0 && !Object.keys(profile.topics).length && !profile.seeds.length);
-  const list = tab === "saved" ? [...(profile?.saved ?? [])].reverse() : [...(profile?.liked ?? [])].reverse().map((t) => ({ title: t, description: "", image: undefined as string | undefined }));
+  const shelf = useShelfInfo(tab === "saved" ? (profile?.saved ?? []).map((x) => x.title) : (profile?.liked ?? []));
+  const list = (tab === "saved" ? [...(profile?.saved ?? [])].reverse() : [...(profile?.liked ?? [])].reverse().map((t) => ({ title: t, description: "", image: undefined as string | undefined })))
+    .map((x) => ({ ...x, image: x.image || shelf[x.title]?.image, description: x.description || shelf[x.title]?.description || "" }));
   const recent = [...(profile?.searches ?? [])].sort((a, b) => b.at - a.at).slice(0, 8);
   const modeLabel = mode.kind === "you" ? "For you" : mode.kind === "search" ? mode.q : mode.kind === "focus" ? subLabel(mode.title) : TOPICS.find((t) => t.id === mode.id)?.label ?? "Topic";
   const chip = (on: boolean) => `min-h-10 rounded-full px-3.5 text-[14px] font-bold transition ${on ? "bg-white text-[#111]" : "bg-white/10 text-white hover:bg-white/15"}`;
@@ -625,7 +647,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
     <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/30 text-white backdrop-blur" data-testid="wiki-feed-search"><Search size={18} /></button>
   </div>;
 
-  return <div className="mx-auto w-full max-w-5xl py-6" data-testid="wiki-feed">
+  return <div className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip py-6" data-testid="wiki-feed">
     <style>{TEXT_CSS}</style>
     <style>{"@keyframes wvpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-70%) scale(.9)}}"}</style>
     {/* The front page (redesigned Nov 29, 2026): a masthead with search and the way in, then today's paper:
@@ -671,16 +693,17 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
       </div>
 
       {/* Today's paper. */}
-      {front === undefined ? <div className="grid gap-5 border-t border-slate-200 p-5 sm:p-8 lg:grid-cols-[1.6fr_1fr]" aria-busy="true">
+      {front === undefined ? <div className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t border-slate-200 p-5 sm:p-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" aria-busy="true">
         <div className="h-[340px] animate-pulse rounded-2xl bg-slate-100" /><div className="h-[340px] animate-pulse rounded-2xl bg-slate-100" />
       </div> : front && <div className="border-t border-slate-200 p-5 sm:p-8" data-testid="wiki-front">
-        <div className="grid gap-7 lg:grid-cols-[1.6fr_1fr]">
+        {/* minmax(0, …): a long one-line description in Most read can't stretch the column past the screen. */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-7 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {front.featured && <button type="button" onClick={() => openFeed({ kind: "focus", title: front.featured!.title })} className="group text-left" data-testid="wiki-featured">
             <p className="mb-3 text-[11px] font-black uppercase tracking-[.16em] text-[#6e5ae0]">Today's featured article</p>
             {front.featured.image && (bigPicture(front.featured)
               ? <img src={front.featured.image} alt="" className="aspect-[16/9] w-full rounded-2xl object-cover transition group-hover:opacity-95" />
               : <div className="flex justify-center rounded-2xl bg-slate-100 py-6"><img src={front.featured.image} alt="" className="max-h-[260px] rounded-xl object-contain shadow-lg" /></div>)}
-            <h3 className="mt-4 text-[30px] font-black leading-[1.05] tracking-[-0.01em] group-hover:underline sm:text-[36px]">{front.featured.title}</h3>
+            <h3 className="mt-4 break-words text-[30px] font-black leading-[1.05] tracking-[-0.01em] group-hover:underline sm:text-[36px]">{front.featured.title}</h3>
             {front.featured.description && <p className="mt-1 text-[14px] font-semibold text-slate-500">{front.featured.description.charAt(0).toUpperCase() + front.featured.description.slice(1)}</p>}
             <p className="mt-3 line-clamp-4 text-[16px] leading-relaxed text-slate-700">{front.featured.extract}</p>
             <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#6e5ae0] px-5 text-[#6e5ae0] text-[14px] font-extrabold">Read it<ChevronUp size={15} className="rotate-90" /></span>
@@ -714,14 +737,14 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
       <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
         {TOPICS.map((t) => <button key={t.id} type="button" onClick={() => openTopic(t.id)}
           className={`relative min-h-[84px] overflow-hidden rounded-2xl bg-gradient-to-br p-3.5 text-left text-white transition hover:brightness-110 ${GRADIENTS[hash(t.id) % GRADIENTS.length]}`}>
-          <span className="block text-[17px] font-black leading-tight">{t.label}</span>
+          <span className="block text-[17px] font-black leading-tight" style={{ color: "#fff" }}>{t.label}</span>
           <span className="mt-1 block truncate text-[12px] font-semibold text-white/70">{(SUBTOPICS[t.id as keyof typeof SUBTOPICS] ?? []).slice(0, 3).map(subLabel).join(" · ")}</span>
         </button>)}
       </div>
     </div>
 
     <div className="mt-7">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(["saved", "liked"] as const).map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)} className={`min-h-10 rounded-full px-4 text-sm font-bold ${tab === t ? "bg-[#6e5ae0] text-white" : "bg-slate-100 text-slate-600"}`}>{t === "saved" ? `Saved (${profile?.saved.length ?? 0})` : `Liked (${profile?.liked.length ?? 0})`}</button>)}
         {!student && profile && <label className="ml-auto flex items-center gap-2 text-xs font-semibold text-slate-500"><input type="checkbox" checked={!profile.matureOff} onChange={(e) => setProfile((p) => ({ ...(p ?? newProfile()), matureOff: e.target.checked ? undefined : true, updatedAt: Date.now() }))} />Filter mature topics</label>}
       </div>
@@ -730,7 +753,8 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
           {list.slice(0, 120).map((s) => <button key={s.title} type="button" onClick={() => openFeed({ kind: "focus", title: s.title })} className="group relative aspect-[3/4] overflow-hidden rounded-2xl text-left">
             {s.image ? <img src={s.image} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" loading="lazy" /> : <div className={`absolute inset-0 bg-gradient-to-br ${GRADIENTS[hash(s.title) % GRADIENTS.length]}`} />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-3"><p className="line-clamp-2 text-[15px] font-extrabold leading-tight text-white">{s.title}</p>{s.description && <p className="mt-0.5 line-clamp-1 text-xs text-white/70">{s.description}</p>}</div>
+            {!s.image && <span aria-hidden className="absolute left-3 top-2 text-[64px] font-black leading-none text-white/25">{s.title.charAt(0)}</span>}
+            <div className="absolute inset-x-0 bottom-0 p-3" data-on-photo><p className="line-clamp-3 text-[15px] font-extrabold leading-tight text-white" style={{ color: "#fff" }}>{s.title}</p>{s.description && <p className="mt-0.5 line-clamp-2 text-xs text-white/80" style={{ color: "rgba(255,255,255,.82)" }}>{s.description}</p>}</div>
           </button>)}
         </div>}
     </div>

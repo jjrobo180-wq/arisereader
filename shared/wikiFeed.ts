@@ -331,6 +331,24 @@ export const MIN_BYTES: Record<Lane, number> = { seed: 2500, topic: 6000, search
 /** Today's most-read articles (for the trend lane): the titles, from Wikipedia's featured feed. */
 export const trendUrl = (day: Date) => `https://en.wikipedia.org/api/rest_v1/feed/featured/${day.getUTCFullYear()}/${String(day.getUTCMonth() + 1).padStart(2, "0")}/${String(day.getUTCDate()).padStart(2, "0")}`;
 export const titlesUrl = (titles: string[]) => api(`titles=${titles.slice(0, 20).map(encodeURIComponent).join("|")}`);
+/** Pictures and one-line descriptions for the Saved and Liked shelves, by the title asked for (Wikipedia may answer
+ *  under a tidier or redirected title, so those are mapped back). Only https pictures that aren't charts or logos. */
+export function shelfInfo(json: any): Record<string, { image?: string; description?: string }> {
+  const q = json?.query;
+  const pages: any[] = Array.isArray(q?.pages) ? q.pages : [];
+  const back = new Map<string, string[]>();
+  const link = (list: any) => { if (Array.isArray(list)) for (const r of list) if (typeof r?.from === "string" && typeof r?.to === "string") back.set(r.to, [...(back.get(r.to) ?? []), r.from, ...(back.get(r.from) ?? [])]); };
+  link(q?.normalized); link(q?.redirects);
+  const out: Record<string, { image?: string; description?: string }> = {};
+  for (const pg of pages) {
+    const title = titleOf(pg?.title);
+    if (!title || pg?.missing) continue;
+    const t = pg?.thumbnail;
+    const info = { ...(typeof t?.source === "string" && t.source.startsWith("https://") && !boringImage(t.source) ? { image: t.source } : {}), ...(str(pg?.description, 200) ? { description: str(pg?.description, 200) } : {}) };
+    for (const name of [title, ...(back.get(title) ?? [])]) out[name] = info;
+  }
+  return out;
+}
 /** The full article's HTML (the desktop version: the mobile one hides pictures behind placeholders). */
 export const articleUrl = (title: string) => `${WIKI_HOST}/w/api.php?action=parse&format=json&formatversion=2&origin=*&redirects=1&prop=text|displaytitle&disableeditsection=1&disablelimitreport=1&disabletoc=1&page=${encodeURIComponent(title)}`;
 export const pageUrl = (title: string) => `${WIKI_HOST}/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;

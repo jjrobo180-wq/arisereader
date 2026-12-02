@@ -168,3 +168,23 @@ test("subject tiles open their feed on tap, and the front page uses the app's fo
   for (const gone of ["Georgia", "#fbf8f2", "bg-[#1c1917]", "text-[#1c1917]", "#e7e0d2"]) assert.ok(!ui.includes(gone), gone);
   assert.ok(ui.includes("bg-[#6e5ae0]"));
 });
+
+test("the front page fits the phone, and Saved and Liked show pictures with readable words (Dec 1, 2026)", async () => {
+  const { shelfInfo } = await import("../shared/wikiFeed");
+  const got = shelfInfo({ query: {
+    normalized: [{ from: "collaboration with Nazi Germany", to: "Collaboration with Nazi Germany" }],
+    redirects: [{ from: "Collaboration with Nazi Germany", to: "Collaboration with Nazi Germany and Fascist Italy" }],
+    pages: [
+      { title: "Collaboration with Nazi Germany and Fascist Italy", description: "Cooperation with the Axis", thumbnail: { source: "https://upload.wikimedia.org/x.jpg" } },
+      { title: "Logo test", thumbnail: { source: "https://upload.wikimedia.org/Company_logo.svg.png" } },
+      { title: "Missing", missing: true },
+    ] } });
+  assert.equal(got["collaboration with Nazi Germany"]?.image, "https://upload.wikimedia.org/x.jpg", "found under the title it was saved as");
+  assert.equal(got["Collaboration with Nazi Germany"]?.description, "Cooperation with the Axis");
+  assert.equal(got["Logo test"]?.image, undefined, "no logos");
+  assert.equal(got.Missing, undefined);
+  const src = readFileSync("client/src/components/family-hub/WikiFeed.tsx", "utf8");
+  assert.match(src, /grid grid-cols-\[minmax\(0,1fr\)\] gap-7 lg:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(0,1fr\)\]/, "a long line in Most read can't push the page past the screen");
+  assert.match(src, /useShelfInfo\(/);
+  assert.match(src, /data-on-photo><p className="line-clamp-3 text-\[15px\] font-extrabold leading-tight text-white"/, "white words on the tile whatever the hub's look");
+});
