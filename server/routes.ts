@@ -1,3 +1,5 @@
+import { existsSync as turnFileExists, readFileSync } from "node:fs";
+import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
 import { registerVersionRoute } from "./version";
 import { registerGoalQuizRoutes } from "./goalQuiz";
@@ -2421,6 +2423,18 @@ export async function registerRoutes(
       await (chatBucket ??= Promise.resolve(s.createBucket(CHAT_BUCKET, { public: false, fileSizeLimit: "30MB" })).catch(() => null));
       return s.from(CHAT_BUCKET);
     };
+    // Our own call relay's setup files (deploy/turn), so it can be set up with one pasted line:
+    //   curl -fsSL https://arisetodo.com/turn/setup.sh | sudo TURN_DOMAIN=… TURN_EMAIL=… bash
+    // Nothing secret is in them (the secret is made on the relay itself).
+    app.get("/turn/:file", (req: any, res: any) => {
+      const file = String(req.params.file);
+      if (!["setup.sh", "turnserver.conf", "README.md"].includes(file)) return res.status(404).end();
+      const where = turnFilePath(file);
+      if (!where) return res.status(404).end();
+      res.set("Content-Type", "text/plain; charset=utf-8");
+      res.set("Cache-Control", "no-store");
+      res.send(readFileSync(where, "utf8"));
+    });
     registerTeamChatRoutes(app, authMiddleware, {
       kv: supabaseKV(getAdminSupabase),
       // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here.
@@ -15808,3 +15822,10 @@ function generateNextSteps(skillSummary: any[]): any[] {
 }
 
 // Cache clear for FYP verification
+
+
+/** A call relay setup file (deploy/turn), from where the server was started (the repository's top folder on Render). */
+function turnFilePath(file: string): string | null {
+  const f = turnResolve(process.cwd(), "deploy", "turn", file);
+  return turnFileExists(f) ? f : null;
+}

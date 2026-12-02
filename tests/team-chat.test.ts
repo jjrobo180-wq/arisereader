@@ -356,3 +356,14 @@ test("Chat never sends anyone to an outside website (no Jitsi or other meeting s
   assert.doesNotMatch(read("shared/pluginStore.ts"), /video meeting/i);
   assert.match(read("shared/pluginStore.ts"), /"Video and voice calls, right in the app"/);
 });
+
+test("the call relay can be set up with one pasted line, from our own site; nothing secret is served", () => {
+  const routes = read("server/routes.ts");
+  assert.match(routes, /app\.get\("\/turn\/:file"/);
+  assert.match(routes, /\["setup\.sh", "turnserver\.conf", "README\.md"\]\.includes\(file\)/);
+  const setup = read("deploy/turn/setup.sh");
+  assert.match(setup, /curl -fsSL https:\/\/arisetodo\.com\/turn\/turnserver\.conf/);
+  assert.match(setup, /SECRET="\$\{TURN_SECRET:-\$\(openssl rand -hex 32\)\}"/, "the secret is made on the relay itself");
+  assert.doesNotMatch(read("deploy/turn/turnserver.conf"), /static-auth-secret=[a-f0-9]{16,}/, "no real secret in the files");
+  assert.doesNotMatch(setup, /ifconfig|ipify|icanhazip|google/i, "no outside site is asked anything");
+});
