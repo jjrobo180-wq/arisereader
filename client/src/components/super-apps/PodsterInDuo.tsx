@@ -194,7 +194,7 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
         say(onPlayer ? "Tap a cover to listen. Swipe up for the next one." : "Your home page now follows your interests.");
       }} />
     </div>}
-    <div style={{ display: !setup && !onPlayer ? "block" : "none" }} className="overflow-hidden rounded-[1.5rem] ring-1 ring-[#e7e8f0]" data-testid="podster-home">
+    <div style={{ display: !setup && !onPlayer ? "block" : "none" }} className={`overflow-hidden rounded-[1.5rem] ring-1 ${night ? "ring-white/[.07]" : "ring-[#e7e8f0]"}`} data-testid="podster-home">
       <Home embed={{ view, onView }} visible={!setup && !onPlayer} nowPod={nowPod} onPodToggle={() => podCtl.current?.toggle()} onPodOpen={() => openFeed()}
         es={shown} update={update} api={api} say={say} onOpenFeed={openFeed} onEditInterests={() => setEditing(true)} pro={pro} paid={paid}
         onJoin={join} onSignIn={join} email={acct.email || user?.email || ""} onSignOut={() => {}} device={device}

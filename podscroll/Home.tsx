@@ -174,8 +174,16 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
     setErr(""); setPools(null);
     const get = () => api(`/api/earshot/feed?genres=${genres.join(",")}${ex}`).then((b) => b.pools || {});
     const empty = (p: Record<string, unknown[]>) => !Object.values(p).some((x) => Array.isArray(x) && x.length);
-    // Every genre empty (the podcast directory was slow to answer): asked once more before showing anything.
-    get().then((p) => (empty(p) ? new Promise((r) => setTimeout(r, 1500)).then(get) : p)).then((p) => setPools(p)).catch((e) => setErr(e.message));
+    // Every genre empty, or the directory busy (it warms up after a restart): asked again a few times, a little longer
+    // each time, while the cards' placeholders show, before saying anything didn't load (Dec 2, 2026).
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const attempt = async (n: number): Promise<Record<string, PoolShow[]>> => {
+      try { const p = await get(); if (!empty(p) || n >= 4) return p; }
+      catch (e) { if (n >= 4) throw e; }
+      await wait([1500, 3000, 5000, 8000][n] ?? 8000);
+      return attempt(n + 1);
+    };
+    attempt(0).then((p) => setPools(p)).catch((e) => setErr(e.message));
   }, [api, genres, ex]);
   useEffect(() => { load(); }, [load]);
   const [seed] = useState(() => Math.floor(Math.random() * 4294967296));
@@ -703,7 +711,7 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
         : more === "error" ? <p className="py-20 text-center text-[#606060]">Couldn't load {GENRE[chip]?.name}. Try again in a moment.</p>
         : chip === "all" && shown.length ? <><Grid list={shown} onOpen={openEp} /><div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
         : shown.length ? <Endless key={chip} resetKey={chip} seed={shown} more={moreFor(chip, Array.isArray(more) ? (extraPools[chip] || []) : (pools?.[chip] || []))} grid={(list) => <Grid list={list} onOpen={openEp} />} />
-        : noShows ? <div className="py-20 text-center" data-testid="pod-empty"><p className="text-[#606060]">Podcasts didn't load. Check your connection and try again.</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
+        : noShows ? <div className="py-20 text-center" data-testid="pod-empty"><p className="text-[#606060]">Podcasts are taking longer than usual to load.</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : <p className="py-20 text-center text-[#606060]">Nothing here yet. Try another topic.</p>}
     </div>;
   }

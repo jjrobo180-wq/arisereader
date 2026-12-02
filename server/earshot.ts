@@ -240,8 +240,12 @@ export function registerEarshotRoutes(app: Express, authMiddleware: RequestHandl
     const pools: Record<string, PoolShow[]> = {};
     let failed: any = null;
     await Promise.all(ids.map(async (g) => { try { pools[g] = await dir.pool(g, explicit); } catch (e) { failed = e; pools[g] = []; } }));
-    if (failed && Object.values(pools).every((p) => !p.length)) return appleDown(res, failed);
-    res.set("Cache-Control", "private, max-age=600");
+    const none = Object.values(pools).every((p) => !p.length);
+    if (failed && none) return appleDown(res, failed);
+    // Nothing yet (the podcast directory was slow and the genres are still warming up): "busy", so the app asks again
+    // in a moment, and never kept by the phone (an empty answer used to be kept 10 minutes, and Try again got it back).
+    if (none) { res.set("Cache-Control", "no-store"); return res.status(503).json({ busy: true, message: "Still loading podcasts. Try again in a moment." }); }
+    res.set("Cache-Control", Object.values(pools).some((p) => !p.length) ? "no-store" : "private, max-age=600");
     res.json({ pools });
   });
 

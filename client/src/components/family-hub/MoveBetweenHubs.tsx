@@ -91,9 +91,9 @@ export function MoveAppButton({ space, token, userId, section, data, setData, sa
     if (ok) onMoved();
   };
   return (
-    <button type="button" onClick={() => void go()} disabled={busy} data-testid="move-app-button"
+    <button type="button" onClick={() => void go()} disabled={busy} data-testid="move-app-button" aria-label={`Move to ${there}`} title={`Move to ${there}`}
       className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 text-[13px] font-bold text-violet-700 shadow-sm hover:bg-violet-50 disabled:opacity-60 dark:border-violet-400/30 dark:bg-white/5 dark:text-violet-200">
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRightLeft size={14} />} Move to {there}
+      {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRightLeft size={14} />}<span className="move-label"> Move to {there}</span>
     </button>
   );
 }

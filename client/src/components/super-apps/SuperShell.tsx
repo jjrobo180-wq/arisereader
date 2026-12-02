@@ -54,7 +54,7 @@ export function PageStrip({ app, pages, current, onPick, badges, dots, onEdit }:
         </button>;
       })}
     </div>
-    {onEdit && <button type="button" onClick={onEdit} className="sx-edit" data-testid={`super-edit-${app.id}`}><SlidersHorizontal size={15} />Edit</button>}
+    {onEdit && <button type="button" onClick={onEdit} className="sx-edit" aria-label="Edit tabs" data-testid={`super-edit-${app.id}`}><SlidersHorizontal size={15} /><span className="sx-edit-label">Edit</span></button>}
   </div>;
 }
 

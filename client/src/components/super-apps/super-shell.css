@@ -34,6 +34,16 @@
   background: transparent; font-size: 14px; font-weight: 600; color: var(--an-violet, #6e5ae0); }
 .sx-edit:hover { background: var(--an-card, #fff); }
 
+/* On a phone the heading row stays one tidy line (Dec 2, 2026): Move to FamilyHub and Edit become icons, and the tabs
+   are a little tighter so more of them fit before the row scrolls. */
+@media (max-width: 640px) {
+  .sx-head-extra .move-label, .sx-edit-label { display: none; }
+  .sx-head-extra button { padding: 0 !important; width: 36px; justify-content: center; border-radius: 11px !important; }
+  .sx-edit { padding: 0 10px; }
+  .sx-tab { padding: 0 10px; font-size: 13.5px; gap: 5px; }
+  .sx-tabs-row { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent); }
+}
+
 /* Night mode and dark looks without their own colours */
 .hub-night .sx-head-name, .dark .sx-head-name { color: var(--an-ink, #f4f3fa); }
 .hub-night .sx-tabs, .dark .sx-tabs, .hub-night .sx-icon-btn, .dark .sx-icon-btn { background: color-mix(in srgb, var(--an-ink, #ffffff) 7%, transparent); }
