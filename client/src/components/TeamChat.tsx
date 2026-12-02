@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, AtSign, BarChart3, Bell, BellOff, Bold, Bookmark, BookmarkCheck, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight,
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
-  Pin, PinOff, Plus, Quote, RefreshCw, Reply, Search, Send, Smile, Sparkles, Strikethrough, ThumbsUp, Trash2, UserPlus, Users, Video, Wand2, X,
+  Pin, PinOff, Plus, Quote, RefreshCw, Reply, Search, Send, Smile, Sparkles, Strikethrough, ThumbsUp, Trash2, UserPlus, Users, Wand2, X,
 } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { TEAM_CHAT_OPEN, takeTeamChatOpen } from "@/lib/teamChatLink";
@@ -270,7 +270,7 @@ function Welcome({ hub, newChat, newTeam, join }: { hub: ChatHub; newChat: () =>
   return <div className="grid flex-1 place-items-center p-8"><div className="max-w-md text-center">
     <span className="mx-auto grid h-16 w-16 place-items-center rounded-[1.25rem] bg-gradient-to-br from-[#7c6cf0] to-[#5b4fe0] text-white shadow-lg"><MessageSquare className="h-8 w-8" /></span>
     <h2 className="mt-4 text-2xl font-black">Arise Chat</h2>
-    <p className="mt-2 text-[15px] leading-7 text-slate-600">{hub === "work" ? "Chat with your team, share files, run polls, start a meeting and turn any message into a to-do." : hub === "family" ? "Your family's chat, with channels for plans, files, polls and shared to-dos." : "Chat with anyone on Arise: one person or a group, with files, polls and meetings."}</p>
+    <p className="mt-2 text-[15px] leading-7 text-slate-600">{hub === "work" ? "Chat with your team, share files, run polls and turn any message into a to-do." : hub === "family" ? "Your family's chat, with channels for plans, files, polls and shared to-dos." : "Chat with anyone on Arise: one person or a group, with files and polls."}</p>
     <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={newChat} className={primary}><Pencil className="h-4 w-4" />New chat</button><button type="button" onClick={newTeam} className={ghost}><Plus className="h-4 w-4" />Create a team</button><button type="button" onClick={join} className={ghost}><KeyRound className="h-4 w-4" />Join a team</button></div>
   </div></div>;
 }
@@ -358,7 +358,6 @@ function Conversation({ api, state, where, focusMsg, back, reload, say, editTeam
   };
   const saveToggle = async (m: Msg) => { try { await api("/me", "POST", { save: `${conv}/${m.id}` }); reload(); say(state.saved.includes(`${conv}/${m.id}`) ? "Removed from Saved." : "Saved. Find it under Saved."); } catch (e: any) { say(e?.message); } };
   const makeTask = async (m: Msg) => { try { await api(`/c/${enc}/tasks`, "POST", { title: preview(m).slice(0, 200), fromMsg: m.id }); say("Added to this chat's To-dos."); } catch (e: any) { say(e?.message); } };
-  const meetNow = async () => { try { const r = await api<{ msg: Msg }>(`/c/${enc}/messages`, "POST", { meeting: { title: `${where.title} meeting` }, text: "" }); setMsgs((h) => mergeMsgs(h, [r.msg])); if (r.msg.meeting) window.open(r.msg.meeting.url, "_blank", "noopener"); } catch (e: any) { say(e?.message); } };
 
   const { roots, replies } = useMemo(() => threads(msgs), [msgs]);
   const seenNames = useMemo(() => {
@@ -380,8 +379,6 @@ function Conversation({ api, state, where, focusMsg, back, reload, say, editTeam
             <h1 className="flex items-center gap-1 truncate text-[17px] font-black">{where.team && <Hash className="h-4 w-4 shrink-0 text-slate-500" />}{where.title}</h1>
             <p className="truncate text-[13px] text-slate-600">{other && info ? `${DOT_LABEL[info.presence[other.id]] ?? "Offline"}${info.status[other.id] ? ` · ${info.status[other.id]}` : ""}` : where.sub}</p>
           </div>
-          <span className="hidden sm:block"><button type="button" onClick={() => void meetNow()} className={ghost} data-testid="tc-meet"><Video className="h-4 w-4" />Meet now</button></span>
-          <span className="sm:hidden"><button type="button" onClick={() => void meetNow()} className={iconBtn} aria-label="Meet now"><Video className="h-5 w-5" /></button></span>
           <span className="hidden items-center sm:flex">
             <button type="button" onClick={() => setPanel({ kind: "catchup" })} className={iconBtn} aria-label="Catch me up (Arise AI)" title="Catch me up" data-testid="tc-catchup"><Sparkles className="h-5 w-5" /></button>
             <button type="button" onClick={() => setPanel({ kind: "people" })} className={iconBtn} aria-label="People" title="People"><Users className="h-5 w-5" /></button>
@@ -403,7 +400,7 @@ function Conversation({ api, state, where, focusMsg, back, reload, say, editTeam
         </button> : null}
         <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto px-3 py-2 sm:px-5" data-testid="tc-messages">
           {info?.older && <div className="py-2 text-center"><button type="button" className={ghost} onClick={async () => { const r = await api<Loaded>(`/c/${enc}/messages?before=${msgs[0]?.n ?? 0}`); stick.current = false; setMsgs((h) => mergeMsgs(h, r.msgs)); setInfo((i) => (i ? { ...i, older: r.older } : i)); }}>Show older messages</button></div>}
-          {!msgs.length && info && <Empty icon={<MessageSquare className="h-6 w-6" />} title={isChannel ? "Start a conversation" : "Say hi"} text={isChannel ? "Post something for the whole team. Use @ to mention someone, and add a subject for a big announcement." : "Messages, files, polls and meetings all go here."} />}
+          {!msgs.length && info && <Empty icon={<MessageSquare className="h-6 w-6" />} title={isChannel ? "Start a conversation" : "Say hi"} text={isChannel ? "Post something for the whole team. Use @ to mention someone, and add a subject for a big announcement." : "Messages, files and polls all go here."} />}
           {roots.map((m, i) => {
             const prev = roots[i - 1], newDay = !prev || new Date(prev.at).toDateString() !== new Date(m.at).toDateString();
             const together = !newDay && prev && prev.by === m.by && !m.subject && !prev.deleted && Date.parse(m.at) - Date.parse(prev.at) < 5 * 60_000 && !(replies.get(prev.id)?.length);
@@ -501,10 +498,9 @@ function MessageView({ m, me, members, together, lit, replies, saved, api, conv,
       {together && m.editedAt && <span className="text-xs text-slate-500">Edited</span>}
       {m.files.length > 0 && <div className="mt-1.5 flex flex-wrap gap-2">{m.files.map((f) => <FileChip key={f.id} f={f} api={api} conv={conv} />)}</div>}
       {m.poll && <PollCard poll={m.poll} me={me} mine={mine} onVote={onVote} onClose={onClosePoll} />}
-      {m.meeting && <div className="mt-1.5 flex max-w-md items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3" data-testid="tc-meeting">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#6e5ae0] text-white"><Video className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{m.meeting.title}</span><span className="block text-xs text-slate-600">{m.meeting.at ? `${new Date(m.meeting.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "Started now"} · video call in your browser</span></span>
-        <a href={m.meeting.url} target="_blank" rel="noopener noreferrer" className={primary}>Join</a>
+      {m.meeting && <div className="mt-1.5 flex max-w-md items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3" data-testid="tc-meeting">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-200 text-slate-600"><CalendarClock className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{m.meeting.title}</span><span className="block text-xs text-slate-600">{m.meeting.at ? new Date(m.meeting.at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Meeting"}</span></span>
       </div>}
       {Object.keys(m.reactions).length > 0 && <div className="mt-1.5 flex flex-wrap gap-1.5">{REACTIONS.filter((r) => m.reactions[r]?.length).map((r) => {
         const who = m.reactions[r]!, minei = who.includes(me);
@@ -583,7 +579,7 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
   const [files, setFiles] = useState<ChatFile[]>([]);
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [pop, setPop] = useState<null | "poll" | "later" | "ai" | "more" | "meeting">(null);
+  const [pop, setPop] = useState<null | "poll" | "later" | "ai" | "more">(null);
   const [scheduled, setScheduled] = useState<{ id: string; sendAt: string; text: string }[]>([]);
   const [undo, setUndo] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement | null>(null);
@@ -631,7 +627,7 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
       catch (e: any) { say(e?.message); } finally { setBusy(false); }
       return;
     }
-    if (!text.trim() && !files.length && !extra.poll && !extra.meeting) return;
+    if (!text.trim() && !files.length && !extra.poll) return;
     setBusy(true);
     try {
       const r = await api<{ msg?: Msg; scheduled?: { id: string; sendAt: string; text: string } }>(`/c/${enc}/messages`, "POST", {
@@ -675,7 +671,7 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
         <input ref={fileIn} type="file" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
         <button type="button" className={tool} onClick={() => setText((t) => `${t}${t && !t.endsWith(" ") ? " " : ""}@`)} aria-label="Mention someone"><AtSign className="h-4 w-4" /></button>
         <button type="button" className={tool} onClick={() => setPop(pop === "ai" ? null : "ai")} aria-label="Help me write (Arise AI)" title="Help me write" data-testid="tc-ai-write"><Wand2 className="h-4 w-4" /></button>
-        {!compact && <button type="button" className={tool} onClick={() => setPop(pop === "more" ? null : "more")} aria-label="More: poll, meeting, important, send later, subject" data-testid="tc-compose-more"><Plus className="h-4 w-4" /></button>}
+        {!compact && <button type="button" className={tool} onClick={() => setPop(pop === "more" ? null : "more")} aria-label="More: poll, important, urgent, subject" data-testid="tc-compose-more"><Plus className="h-4 w-4" /></button>}
         <span className="flex-1" />
         {!editing && !compact && <button type="button" className={tool} onClick={() => setPop(pop === "later" ? null : "later")} aria-label="Send later" title="Send later" data-testid="tc-later"><Clock className="h-4 w-4" /></button>}
         <button type="button" onClick={() => void send()} disabled={busy || uploading > 0 || (!text.trim() && !files.length)} className="grid h-10 w-10 place-items-center rounded-xl bg-[#6e5ae0] text-white disabled:opacity-40" aria-label={editing ? "Save" : "Send"} data-testid="tc-send">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : editing ? <Check className="h-5 w-5" /> : <Send className="h-5 w-5" />}</button>
@@ -689,14 +685,12 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
     </div>}
     {pop === "more" && <div className="absolute bottom-full left-5 z-30 mb-1 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" onClick={(e) => e.stopPropagation()}>
       <button type="button" className={menuItem} onClick={() => setPop("poll")}><BarChart3 className="h-4 w-4" />Poll</button>
-      <button type="button" className={menuItem} onClick={() => setPop("meeting")}><Video className="h-4 w-4" />Schedule a meeting</button>
       {isChannel && <button type="button" className={menuItem} onClick={() => { setSubject(subject === null ? "" : null); setPop(null); }}><FileText className="h-4 w-4" />{subject === null ? "Add a subject (announcement)" : "Remove the subject"}</button>}
       <button type="button" className={menuItem} onClick={() => { setImportant(important === "important" ? "" : "important"); setPop(null); }}><AlertTriangle className="h-4 w-4 text-rose-500" />{important === "important" ? "Not important" : "Mark important"}</button>
       <button type="button" className={menuItem} onClick={() => { setImportant(important === "urgent" ? "" : "urgent"); setPop(null); }}><AlertTriangle className="h-4 w-4 text-rose-700" />{important === "urgent" ? "Not urgent" : "Mark urgent"}</button>
     </div>}
     {pop === "later" && <SendLater close={() => setPop(null)} send={(iso) => void send({ sendAt: iso })} />}
     {pop === "poll" && <PollMaker close={() => setPop(null)} make={(poll) => void send({ poll })} />}
-    {pop === "meeting" && <MeetingMaker close={() => setPop(null)} make={(meeting) => void send({ meeting })} />}
   </div>;
 }
 
@@ -724,18 +718,6 @@ function PollMaker({ close, make }: { close: () => void; make: (p: { question: s
     <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={close} className={ghost}>Cancel</button><button type="button" disabled={!ok} onClick={() => make({ question, options: options.filter((o) => o.trim()), multi })} className={primary}><BarChart3 className="h-4 w-4" />Post poll</button></div>
   </Modal>;
 }
-function MeetingMaker({ close, make }: { close: () => void; make: (m: { title: string; at: string }) => void }) {
-  const soon = new Date(); soon.setHours(soon.getHours() + 1, 0, 0, 0);
-  const [title, setTitle] = useState("");
-  const [at, setAt] = useState(localInput(soon));
-  return <Modal title="Schedule a meeting" onClose={close}>
-    <label className="block text-sm font-bold text-slate-700">Title<input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="IEP planning" className={`${field} mt-1`} maxLength={100} /></label>
-    <label className="mt-3 block text-sm font-bold text-slate-700">When<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className={`${field} mt-1`} /></label>
-    <p className="mt-2 text-xs text-slate-600">Everyone here gets a card with a Join button for a video call in the browser. No account needed.</p>
-    <div className="mt-4 flex justify-end gap-2"><button type="button" onClick={close} className={ghost}>Cancel</button><button type="button" disabled={!title.trim()} onClick={() => make({ title, at: new Date(at).toISOString() })} className={primary}><Video className="h-4 w-4" />Post meeting</button></div>
-  </Modal>;
-}
-
 function FilesTab({ api, conv }: { api: Api; conv: string }) {
   const [files, setFiles] = useState<(ChatFile & { by: string; at: string })[] | null>(null);
   useEffect(() => { api<{ files: (ChatFile & { by: string; at: string })[] }>(`/c/${encodeURIComponent(conv)}/files`).then((r) => setFiles(r.files)).catch(() => setFiles([])); }, [api, conv]);
