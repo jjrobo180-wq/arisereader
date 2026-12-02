@@ -11,6 +11,8 @@ import { API_BASE } from "@/lib/queryClient";
 import { sayAI, stopAiVoice } from "@/lib/aiVoice";
 import { DEFAULT_SETTINGS, questionsFor, type OnlineQuiz, type QuizQ, type QuizSettings, type QuizTheme } from "@shared/onlineQuiz";
 import { MathText, useKatexCss } from "@/components/OnlineQuizzes";
+import { mix } from "@shared/coachBrand";
+import { FONT_INFO, THEME_COLORS, ZOOM, headerUrl, isDark, quizColors } from "@shared/quizDesign";
 
 type KidQ = Omit<QuizQ, "answer">;
 type KidQuiz = Omit<OnlineQuiz, "questions"> & { questions: KidQ[] };
@@ -18,16 +20,7 @@ type CheckState = { mark: 0 | 1 | null; done: boolean; answer?: string; tries: n
 type Done = { score?: number; total?: number; marks?: Record<string, 0 | 1 | null>; right?: Record<string, string>; pass?: boolean; passPct?: number; message?: string };
 
 /** Each theme: the band, the buttons, a soft fill for picked answers, and the page behind. */
-export const THEME_COLORS: Record<QuizTheme, { dark: string; accent: string; soft: string; ground: string; label: string }> = {
-  violet: { dark: "#3b1d7a", accent: "#6d28d9", soft: "#f3effe", ground: "#f6f7fc", label: "Violet" },
-  teal: { dark: "#0f4c5c", accent: "#e36414", soft: "#e6f0f2", ground: "#eaf1f2", label: "Teal and orange" },
-  blue: { dark: "#1e3a8a", accent: "#2563eb", soft: "#eaf1ff", ground: "#f1f5fb", label: "Blue" },
-  green: { dark: "#14532d", accent: "#15803d", soft: "#e9f7ee", ground: "#f2f7f3", label: "Green" },
-  rose: { dark: "#881337", accent: "#e11d48", soft: "#ffeef1", ground: "#fbf3f5", label: "Rose" },
-  amber: { dark: "#78350f", accent: "#c2410c", soft: "#fff4e5", ground: "#fbf7ee", label: "Amber" },
-  slate: { dark: "#0f172a", accent: "#334155", soft: "#eef1f5", ground: "#f4f5f7", label: "Slate" },
-};
-const ZOOM = { normal: 1, large: 1.15, xl: 1.32 } as const;
+export { THEME_COLORS, quizColors };
 const big = "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl px-6 text-lg font-bold transition disabled:cursor-not-allowed disabled:opacity-40";
 const plain = (t: string) => String(t || "").replace(/\$([^$]+)\$/g, "$1").replace(/\\[a-z]+\{?/gi, " ").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
 
@@ -67,7 +60,9 @@ export default function TakeQuiz({ code: given }: { code?: string }) {
   }, [code]);
 
   const st: QuizSettings = { ...DEFAULT_SETTINGS, ...(quiz?.settings || {}) };
-  const C = THEME_COLORS[st.theme] || THEME_COLORS.violet;
+  const C = quizColors(st);
+  const banner = headerUrl(st.header, C.accent, st.headerImage);
+  const onDark = isDark(C.ground);
   const steps = st.layout === "steps", all = st.layout === "all";
   // Each kid gets their own questions and order when the teacher asks for it (the same back after a refresh).
   const questions = useMemo(() => (quiz ? questionsFor(quiz, name) : []), [quiz, name]);
@@ -118,17 +113,29 @@ export default function TakeQuiz({ code: given }: { code?: string }) {
   const sayBtn = (key: string, text: string) => st.readAloud ? <button type="button" onClick={() => say(key, text)} className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border-2 border-slate-200 bg-white px-4 text-[15px] font-semibold text-slate-700 hover:border-slate-300" data-testid="take-read-aloud" aria-pressed={speaking === key}>
     {speaking === key ? <><Square className="h-4 w-4" /> Stop</> : <><Volume2 className="h-4 w-4" /> Read it to me</>}</button> : null;
 
-  const shell = (body: React.ReactNode, band = false) => <div className="min-h-screen text-slate-900" style={{ background: C.ground }}>
+  // The top: the teacher's banner (a drawn one or their own picture) above a title card, like Google Forms; or, with
+  // no banner, a colored band with the title.
+  const lead = steps ? "Read each part, then answer the question under it." : all ? "Answer every question, then hand it in at the bottom." : "One question at a time.";
+  const dots = st.showProgress && started && !all && questions.length > 0;
+  const shell = (body: React.ReactNode, band = false) => <div className={`min-h-screen ${onDark ? "text-white" : "text-slate-900"}`} style={{ background: C.ground, fontFamily: FONT_INFO[st.font]?.stack }}>
     <div style={{ zoom: ZOOM[st.textSize] } as React.CSSProperties}>
-      {band && quiz && <div className="px-4 pb-16 pt-6 text-white" style={{ background: C.dark }}><div className="mx-auto max-w-2xl">
+      {band && quiz && banner && <div className="mx-auto max-w-2xl px-4 pt-6" data-testid="take-banner">
+        <img src={banner} alt="" className="aspect-[4/1] w-full rounded-[22px] object-cover shadow-[0_10px_30px_rgba(10,40,50,.12)]" />
+        <div className="mt-3 rounded-[22px] border-t-[10px] bg-white px-6 py-5 text-slate-900 shadow-[0_10px_30px_rgba(10,40,50,.10)]" style={{ borderTopColor: C.accent }}>
+          <h1 className="text-[clamp(22px,4vw,32px)] font-extrabold leading-tight">{quiz.title}</h1>
+          <p className="mt-1 text-[15px] text-slate-600">{name && started ? `${name} · ` : ""}{lead}</p>
+          {dots && <div className="mt-4 flex gap-1.5" aria-hidden>{questions.map((x, i) => <i key={x.id} className="h-2 flex-1 rounded-full" style={{ background: i < at || done ? C.accent : i === at ? mix(C.accent, "#ffffff", 0.45) : "#e2e8f0" }} />)}</div>}
+        </div>
+      </div>}
+      {band && quiz && !banner && <div className="px-4 pb-16 pt-6 text-white" style={{ background: C.dark }}><div className="mx-auto max-w-2xl">
         <h1 className="text-[clamp(22px,4vw,32px)] font-extrabold leading-tight">{quiz.title}</h1>
-        <p className="mt-1 text-[15px] text-white/80">{name && started ? `${name} · ` : ""}{steps ? "Read each part, then answer the question under it." : all ? "Answer every question, then hand it in at the bottom." : "One question at a time."}</p>
-        {st.showProgress && started && !all && questions.length > 0 && <div className="mt-4 flex gap-1.5" aria-hidden>{questions.map((x, i) => <i key={x.id} className="h-2 flex-1 rounded-full" style={{ background: i < at || done ? "#fff" : i === at ? C.accent : "rgba(255,255,255,.25)" }} />)}</div>}
+        <p className="mt-1 text-[15px] text-white/80">{name && started ? `${name} · ` : ""}{lead}</p>
+        {dots && <div className="mt-4 flex gap-1.5" aria-hidden>{questions.map((x, i) => <i key={x.id} className="h-2 flex-1 rounded-full" style={{ background: i < at || done ? "#fff" : i === at ? C.accent : "rgba(255,255,255,.25)" }} />)}</div>}
       </div></div>}
-      <div className={`mx-auto w-full max-w-2xl px-4 ${band ? "-mt-10 pb-10" : "py-8"}`}>{body}</div>
+      <div className={`mx-auto w-full max-w-2xl px-4 ${band && !banner ? "-mt-10 pb-10" : band ? "pb-10 pt-4" : "py-8"}`}>{body}</div>
     </div>
   </div>;
-  const card = "rounded-[22px] bg-white p-6 shadow-[0_10px_30px_rgba(10,40,50,.12)] ring-1 ring-black/[.04] sm:p-8";
+  const card = "rounded-[22px] bg-white p-6 text-slate-900 shadow-[0_10px_30px_rgba(10,40,50,.12)] ring-1 ring-black/[.04] sm:p-8";
   const accentBtn = { background: C.accent, color: "#fff" };
 
   if (!code) return shell(<form className="mx-auto mt-16 max-w-sm rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-slate-200" onSubmit={(e) => { e.preventDefault(); setCode(typed.trim().toUpperCase()); }} data-testid="take-code">
@@ -177,7 +184,7 @@ export default function TakeQuiz({ code: given }: { code?: string }) {
   </form>, true);
 
   const mm = left !== null ? `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}` : "";
-  const timer = left !== null && st.showTimer && <div className={`mb-3 flex items-center justify-end gap-2 text-sm font-bold ${left < 60_000 ? "text-rose-700" : "text-slate-600"}`} role="timer" aria-live={left < 60_000 ? "polite" : "off"} data-testid="take-timer"><Clock className="h-4 w-4" /> {mm} left</div>;
+  const timer = left !== null && st.showTimer && <div className={`mb-3 flex items-center justify-end gap-2 text-sm font-bold ${left < 60_000 ? "text-rose-500" : onDark ? "text-white/80" : "text-slate-600"}`} role="timer" aria-live={left < 60_000 ? "polite" : "off"} data-testid="take-timer"><Clock className="h-4 w-4" /> {mm} left</div>;
 
   /** One question's answer area (choices, true or false, a number, or writing). */
   const answerArea = (x: KidQ, locked: boolean, c?: CheckState) => {

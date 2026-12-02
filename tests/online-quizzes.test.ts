@@ -230,10 +230,43 @@ test("every setting is a dropdown, when making a quiz and after: layout, colors,
   assert.deepEqual([all.theme, all.textSize, all.showProgress, all.showTimer, all.review, all.voice], ["rose", "xl", false, false, false, "daniel"]);
   assert.equal(cleanSettings({ theme: "neon", voice: "robot" }).theme, "violet");
   const screen = readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8");
-  for (const id of ["set-layout", "set-theme", "set-minutes", "set-feedback", "set-tries", "set-count", "set-attempts", "set-results", "make-count", "make-difficulty", "make-grade", "make-choices", "make-reading", "make-language", "make-types"]) assert.ok(screen.includes(`"${id}"`), id);
+  for (const id of ["design-layout", "design-color", "set-minutes", "set-feedback", "set-tries", "set-count", "set-attempts", "set-results", "make-count", "make-difficulty", "make-grade", "make-choices", "make-reading", "make-language", "make-types"]) assert.ok(screen.includes(`"${id}"`), id);
   assert.match(screen, /<QuizSettingsPanel value=\{settings\} shuffle=\{shuffle\}/, "every setting is there before the quiz is made");
   const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
   assert.match(kid, /sayAI\(/, "read aloud in the app's AI voice");
   assert.doesNotMatch(kid, /speechSynthesis/, "never the phone's robot voice");
   for (const k of ["if (all) return shell", "ZOOM[st.textSize]", "st.showProgress", "st.showTimer", "lastQ && !st.review"]) assert.ok(kid.includes(k), k);
+});
+
+test("design it like Google Forms: a banner (drawn or your own picture), a color, the page behind, a typeface, a layout, with the kid's screen beside it", async () => {
+  const { cleanSettings, DEFAULT_SETTINGS, STEP_SETTINGS } = await import("../shared/onlineQuiz");
+  const { headerUrl, headerSvg, isHeaderImage, quizColors, QUIZ_HEADERS, HEADER_LABEL } = await import("../shared/quizDesign");
+  const d = cleanSettings({ header: "waves", accent: "#AA0000", background: "#ffffff", font: "chalk" });
+  assert.deepEqual([d.header, d.accent, d.background, d.font], ["waves", "#aa0000", "#ffffff", "chalk"]);
+  const bad = cleanSettings({ header: "custom", headerImage: "javascript:alert(1)", accent: "red; x", background: "url(x)", font: "comic" } as any);
+  assert.deepEqual([bad.header, bad.headerImage, bad.accent, bad.background, bad.font], ["none", "", "", "", "clean"], "only a real picture, real colors and our own typefaces");
+  const pic = "data:image/jpeg;base64," + "A".repeat(1000);
+  assert.ok(isHeaderImage(pic));
+  assert.ok(!isHeaderImage("data:image/svg+xml;base64,AAAA"), "no SVG uploads (they can carry script)");
+  assert.equal(cleanSettings({ header: "custom", headerImage: pic }).headerImage, pic);
+  assert.equal(DEFAULT_SETTINGS.header, "none");
+  assert.notEqual(STEP_SETTINGS.header, "none", "step-by-step starts with a picture");
+  for (const h of QUIZ_HEADERS) if (h !== "none" && h !== "custom") {
+    assert.ok(HEADER_LABEL[h], h);
+    assert.match(headerSvg(h, "#0f766e"), /^<svg[^>]*viewBox="0 0 1600 400"/, h);
+    assert.ok(!/<script|on\w+=/i.test(headerSvg(h, "#0f766e")), h);
+    assert.match(headerUrl(h, "#0f766e")!, /^data:image\/svg\+xml/);
+  }
+  assert.equal(headerUrl("none", "#000"), "");
+  assert.equal(headerUrl("custom", "#000", pic), pic);
+  const c = quizColors({ theme: "violet", accent: "#0369a1", background: "#0f172a" });
+  assert.equal(c.accent, "#0369a1");
+  assert.equal(c.ground, "#0f172a", "the teacher's page color");
+  const screen = readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8");
+  for (const id of ["quiz-design", "design-headers", "design-upload", "design-color", "design-background", "design-font", "design-layout", "quiz-preview", "quiz-tab-${id}", "quizzes-hero"]) assert.ok(screen.includes(id), id);
+  assert.match(screen, /\["design", "Design"\]/, "a Design tab on every quiz");
+  assert.match(screen, /<QuizDesignPanel value=\{settings\}/, "and when making one");
+  assert.match(screen, /toDataURL\("image\/jpeg"/, "your own picture is shrunk to a small JPEG");
+  const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
+  for (const k of ["take-banner", "FONT_INFO[st.font]", "quizColors(st)"]) assert.ok(kid.includes(k), k);
 });

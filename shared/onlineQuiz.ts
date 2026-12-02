@@ -6,6 +6,7 @@
 // No student accounts. The screens: client/src/components/OnlineQuizzes.tsx (teacher) and client/src/pages/TakeQuiz.tsx
 // (students). The server: server/onlineQuizzes.ts.
 import type { GenWorksheet } from "./lessonPlanner";
+import { QUIZ_FONTS, QUIZ_HEADERS, isHeaderImage, isHex, type QuizFont, type QuizHeader } from "./quizDesign";
 
 export type QuizKind = "choice" | "truefalse" | "number" | "short";
 export type QuizQ = {
@@ -60,6 +61,13 @@ export type QuizSettings = {
   review: boolean;
   /** The AI voice that reads aloud (client/src/lib/aiVoice.ts). */
   voice: QuizVoice;
+  /** Like Google Forms (shared/quizDesign.ts): the banner at the top (a drawn one or the teacher's own picture), the
+   *  main color ("" = the theme's), the page behind ("" = the theme's), and the typeface. */
+  header: QuizHeader;
+  headerImage: string;
+  accent: string;
+  background: string;
+  font: QuizFont;
   /** A time limit, in minutes; 0 = not timed. When time is up it's handed in as it is. */
   minutes: number;
   /** "instant": right or wrong after each answer; "end": nothing until it's handed in. */
@@ -89,10 +97,10 @@ export const QUIZ_THEMES = ["violet", "teal", "blue", "green", "rose", "amber", 
 export type QuizTheme = (typeof QUIZ_THEMES)[number];
 export const QUIZ_VOICES = ["hannah", "autumn", "diana", "austin", "daniel", "troy"] as const;
 export type QuizVoice = (typeof QUIZ_VOICES)[number];
-export const DEFAULT_SETTINGS: QuizSettings = { layout: "classic", theme: "violet", textSize: "normal", showProgress: true, showTimer: true, review: true, voice: "hannah", minutes: 0, feedback: "end", tries: 1, results: "score", count: 0, shuffleChoices: false, attempts: "many", readAloud: true, allowBack: true, passPct: 0, closesAt: "", doneMessage: "" };
+export const DEFAULT_SETTINGS: QuizSettings = { header: "none", headerImage: "", accent: "", background: "", font: "clean", layout: "classic", theme: "violet", textSize: "normal", showProgress: true, showTimer: true, review: true, voice: "hannah", minutes: 0, feedback: "end", tries: 1, results: "score", count: 0, shuffleChoices: false, attempts: "many", readAloud: true, allowBack: true, passPct: 0, closesAt: "", doneMessage: "" };
 /** The step-by-step kind (the "Step-by-step quizzes" plugin): a reading part, then its question, right or wrong
  *  straight away with another try, read aloud. */
-export const STEP_SETTINGS: QuizSettings = { ...DEFAULT_SETTINGS, layout: "steps", theme: "teal", feedback: "instant", tries: 2, results: "answers" };
+export const STEP_SETTINGS: QuizSettings = { ...DEFAULT_SETTINGS, layout: "steps", theme: "teal", header: "notebook", font: "readable", feedback: "instant", tries: 2, results: "answers" };
 const pick = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? v as T : d);
 const int = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 export function cleanSettings(raw: any, base: QuizSettings = DEFAULT_SETTINGS): QuizSettings {
@@ -106,6 +114,11 @@ export function cleanSettings(raw: any, base: QuizSettings = DEFAULT_SETTINGS): 
     layout, theme: pick(r.theme, QUIZ_THEMES, base.theme), textSize: pick(r.textSize, ["normal", "large", "xl"] as const, base.textSize),
     showProgress: bool("showProgress", base.showProgress), showTimer: bool("showTimer", base.showTimer), review: bool("review", base.review),
     voice: pick(r.voice, QUIZ_VOICES, base.voice),
+    header: r.header === "custom" ? (isHeaderImage(r.headerImage) ? "custom" : base.header === "custom" ? "none" : base.header) : pick(r.header, QUIZ_HEADERS, base.header),
+    headerImage: r.header === "custom" && isHeaderImage(r.headerImage) ? r.headerImage : "",
+    accent: isHex(r.accent) ? r.accent.toLowerCase() : r.accent === "" ? "" : base.accent,
+    background: isHex(r.background) ? r.background.toLowerCase() : r.background === "" ? "" : base.background,
+    font: pick(r.font, QUIZ_FONTS, base.font),
     minutes: int(r.minutes, 0, 300, base.minutes),
     feedback, tries: int(r.tries, 0, 5, base.tries),
     results: pick(r.results, ["score", "answers", "none"] as const, base.results),
