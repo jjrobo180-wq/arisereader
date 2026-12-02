@@ -148,6 +148,7 @@ import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQ
 import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
+import { registerRecoveryRoutes } from "./recoveryReferrals";
 import { registerAriseSocialRoutes, type ConnectInvite, type SocialUser } from "./ariseSocial";
 import { registerAriseMathRoutes } from "./ariseMath";
 import { registerMathPhotoRoutes } from "./ariseMathPhoto";
@@ -2166,6 +2167,8 @@ export async function registerRoutes(
       contact: async (id) => { const u: any = await storage.getUser(id); const email = String(u?.email || "").trim(); return email ? { email, name: String(u?.displayName || u?.username || "") } : null; },
       notify: (id, message) => notifyUser(id, message),
     }, text: textConfig ? createTextService(textConfig) : undefined });
+  // Academic Recovery Advisory referrals: other teachers send in students from a private form link, no account needed.
+  registerRecoveryRoutes(app, authMiddleware, { gate: hubGate, read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   // Reminders from the Apple Reminders app (an iPhone Shortcut sends them), one way into the Hub.
   registerAppleReminderRoutes(app, authMiddleware, { gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(), textBody: expressText({ type: ["text/*", "application/octet-stream"], limit: "200kb" }), appUrl: APP_URL });
   // Google (Classroom, Docs, Calendar, Gmail) in Arise To Do. Off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.

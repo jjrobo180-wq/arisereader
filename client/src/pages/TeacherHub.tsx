@@ -176,6 +176,7 @@ import HubParentUpdate from "@/components/teacher-hub/HubParentUpdate";
 import HubSchedulePhoto from "@/components/teacher-hub/HubSchedulePhoto";
 import HubScheduleBoard from "@/components/teacher-hub/HubScheduleBoard";
 import HubRetakes from "@/components/teacher-hub/HubRetakes";
+import HubRecovery from "@/components/teacher-hub/HubRecovery";
 import { scheduleClashes, type ScheduleClash } from "@shared/hubSchedulePhoto";
 import ScheduleClashes from "@/components/teacher-hub/ScheduleClashes";
 import HubIncidents from "@/components/teacher-hub/HubIncidents";
@@ -2207,7 +2208,7 @@ function TeacherHubPage() {
           {tab === "coach" && <HubTeachCoach workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} token={token} />}
           {tab === "solver" && <HubProblemSolver workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(t) => toasts.show(t, [])} />}
           {tab === "gradeplans" && <HubGradePlans workspace={workspace} setWorkspace={setWorkspace} token={token} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
-          {tab === "retakes" && <HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
+          {tab === "retakes" && <><HubRecovery say={(t) => toasts.show(t, [])} /><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} /></>}
           {tab === "makeups" && <HubMakeups workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])}
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "profiles" && <HubProfiles workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} seats={seats} onOpenTab={goTab} onEdit={() => goTab("caseload")} />}

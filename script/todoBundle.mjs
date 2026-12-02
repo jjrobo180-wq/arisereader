@@ -23,7 +23,7 @@ export const TODO_LEFT_OUT_DIRS = [
 export const TODO_LEFT_OUT_FILES = [
   // Arise Reader's student side, its games and worlds. (WorkHub's Reader tools for teachers stay: they open
   // LiveQuiz, TeacherScenes and the student pages from inside WorkHub.)
-  ...["AvatarWorld", "Games", "MeetingPoll", "LessonPlansPublic", "TvLink", "AriseCity", "ClubTheater", "HomeInterior",
+  ...["AvatarWorld", "Games", "MeetingPoll", "RecoveryReferral", "LessonPlansPublic", "TvLink", "AriseCity", "ClubTheater", "HomeInterior",
     "BoardGameWorld", "MidnightMystery", "UltimateChess", "PaintballArena", "SkyboundSprint", "AuroraRally", "StandaloneGame",
     "QuizPermission", "TodoAdmin", "AriseReader", "StudentSceneLive", "Library", "Quiz",
     "ReadBook", "Tutorial", "LeaderboardPage", "StudentProgress", "Competition", "TimedCompetition", "Polls", "EnglishExplorer",
