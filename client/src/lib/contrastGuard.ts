@@ -93,9 +93,11 @@ function targets(root: Element): HTMLElement[] {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   for (let t = walk.nextNode(); t; t = walk.nextNode()) {
     const p = t.parentElement;
-    if (p && t.nodeValue && t.nodeValue.trim() && !p.closest("svg,script,style,[data-cg-skip]")) out.add(p);
+    // [data-on-photo]: words on a picture or a dark tile drawn by a sibling layer, which this can't see behind them
+    // (it read the white words on Arise Wiki's Saved tiles as white on the page and turned them black).
+    if (p && t.nodeValue && t.nodeValue.trim() && !p.closest("svg,script,style,[data-cg-skip],[data-on-photo]")) out.add(p);
   }
-  root.querySelectorAll<HTMLElement>("button,a,[role=button]").forEach((b) => { if (!b.textContent?.trim() && b.querySelector("svg") && !b.closest("[data-cg-skip]")) out.add(b); });
+  root.querySelectorAll<HTMLElement>("button,a,[role=button]").forEach((b) => { if (!b.textContent?.trim() && b.querySelector("svg") && !b.closest("[data-cg-skip],[data-on-photo]")) out.add(b); });
   root.querySelectorAll<HTMLElement>("input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea").forEach((i) => out.add(i));
   return [...out];
 }

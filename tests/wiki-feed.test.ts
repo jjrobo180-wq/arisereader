@@ -188,3 +188,10 @@ test("the front page fits the phone, and Saved and Liked show pictures with read
   assert.match(src, /useShelfInfo\(/);
   assert.match(src, /data-on-photo><p className="line-clamp-3 text-\[15px\] font-extrabold leading-tight text-white"/, "white words on the tile whatever the hub's look");
 });
+
+test("the contrast guard leaves words on a picture or a dark tile alone (it turned the Saved tiles' white words black)", () => {
+  const g = readFileSync("client/src/lib/contrastGuard.ts", "utf8");
+  assert.match(g, /closest\("svg,script,style,\[data-cg-skip\],\[data-on-photo\]"\)/);
+  const src = readFileSync("client/src/components/family-hub/WikiFeed.tsx", "utf8");
+  assert.match(src, /<span aria-hidden data-on-photo className="absolute left-3 top-2/, "the big letter too");
+});

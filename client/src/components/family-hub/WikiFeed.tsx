@@ -753,7 +753,7 @@ export default function WikiFeed({ say, token, student = false, userId }: Props)
           {list.slice(0, 120).map((s) => <button key={s.title} type="button" onClick={() => openFeed({ kind: "focus", title: s.title })} className="group relative aspect-[3/4] overflow-hidden rounded-2xl text-left">
             {s.image ? <img src={s.image} alt="" className="absolute inset-0 h-full w-full object-cover transition group-hover:scale-105" loading="lazy" /> : <div className={`absolute inset-0 bg-gradient-to-br ${GRADIENTS[hash(s.title) % GRADIENTS.length]}`} />}
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-            {!s.image && <span aria-hidden className="absolute left-3 top-2 text-[64px] font-black leading-none text-white/25">{s.title.charAt(0)}</span>}
+            {!s.image && <span aria-hidden data-on-photo className="absolute left-3 top-2 text-[64px] font-black leading-none text-white/25" style={{ color: "rgba(255,255,255,.28)" }}>{s.title.charAt(0)}</span>}
             <div className="absolute inset-x-0 bottom-0 p-3" data-on-photo><p className="line-clamp-3 text-[15px] font-extrabold leading-tight text-white" style={{ color: "#fff" }}>{s.title}</p>{s.description && <p className="mt-0.5 line-clamp-2 text-xs text-white/80" style={{ color: "rgba(255,255,255,.82)" }}>{s.description}</p>}</div>
           </button>)}
         </div>}
