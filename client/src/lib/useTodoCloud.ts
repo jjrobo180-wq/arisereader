@@ -62,8 +62,21 @@ export function useTodoCloud<W extends object>({
   const api = family ? familyApi : lifeApi;
   const backupKey = family ? familyBackupKey : lifeBackupKey;
   const MEM = family ? "family" as const : "todo" as const;
-  const [workspace, rawSetWorkspace] = useState<W>(blank);
-  const [loaded, setLoaded] = useState(false);
+  // The copy this hub opens with, worked out before the first draw: the one kept in memory (coming back from another
+  // hub) or on this device. Set in the effect below, it came one draw late, and switching hubs flashed a blank
+  // waiting screen for a moment (Dec 2, 2026).
+  const [first] = useState<{ workspace: W } | null>(() => {
+    if (!token || !userId) return null;
+    const mem = recallHub<W>(MEM, userId);
+    if (mem && isValid(mem.workspace) && isValid(mem.saved)) return { workspace: mem.workspace };
+    try {
+      const kept = JSON.parse(localStorage.getItem(backupKey(userId)) || "null");
+      if (!kept || typeof kept.updatedAt !== "string" || !isValid(kept.workspace)) return null;
+      return kept.dirty !== true || isValid(kept.base) ? { workspace: kept.workspace } : null;
+    } catch { return null; }
+  });
+  const [workspace, rawSetWorkspace] = useState<W>(() => first?.workspace ?? blank());
+  const [loaded, setLoaded] = useState(!!first);
   const [error, setError] = useState("");
   const [view, setView] = useState<SaveView>({ kind: "saved" });
   const [recovery, setRecovery] = useState<W | null>(null);

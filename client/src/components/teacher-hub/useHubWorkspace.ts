@@ -103,8 +103,14 @@ export function prefetchWorkHub(userId: number | undefined, token: string | null
 }
 
 export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; token: string | null; userId?: number }): HubSync {
-  const [workspace, setWorkspace] = useState<Workspace>(emptyWorkspace);
-  const [loaded, setLoaded] = useState(false);
+  // The copy WorkHub opens with, before the first draw (memory, or the phone's copy): set in the effect below it came
+  // one draw late, and switching hubs flashed a blank waiting screen (Dec 2, 2026).
+  const [first] = useState<Workspace | null>(() => {
+    if (!enabled || !token) return null;
+    try { return recallHub<Workspace>("work", userId)?.workspace ?? readDeviceCopy(userId)?.workspace ?? null; } catch { return null; }
+  });
+  const [workspace, setWorkspace] = useState<Workspace>(() => first ?? emptyWorkspace());
+  const [loaded, setLoaded] = useState(!!first);
   const [loadError, setLoadError] = useState("");
   const [needsPlan, setNeedsPlan] = useState(false);
   const [seats, setSeats] = useState<number | null>(null);

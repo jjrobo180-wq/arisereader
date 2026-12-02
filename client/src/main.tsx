@@ -5,6 +5,7 @@ import "./lib/sampleBoot";
 import { isFitApp, isNativeApp, isNotesApp, isReaderApp, isTalkApp, isTrainerApp, isUndercoverApp, nativeAppInfo, nativeFlavor } from "./lib/nativeApp";
 import { allowPopups } from "./lib/popupSupport";
 import { createRoot } from "react-dom/client";
+import { restoreNativeSession } from "./lib/nativeSession";
 import { shouldAutoReload } from "@/lib/crashReload";
 import App from "./App";
 import "./index.css";
@@ -283,7 +284,9 @@ window.addEventListener("vite:preloadError", (event) => {
   // letting the screen crash into "Something went wrong" (ErrorBoundary's shouldAutoReload keeps it to once a minute).
   if (shouldAutoReload(location.hash || location.pathname, Date.now())) { event.preventDefault(); window.location.reload(); }
 });
-createRoot(document.getElementById("root")!).render(<App />);
+// In the iPhone app, a sign-in the web view lost (force-closed, or an update) comes back from the keychain before the
+// app draws (lib/nativeSession.ts); everywhere else this doesn't wait at all.
+void restoreNativeSession().finally(() => createRoot(document.getElementById("root")!).render(<App />));
 // Only where the 5-Minute Reads' covers can show: the apps that open straight into their own screens
 // (Cooked, Cooked PT, Notes, Talk, Undercover) never show them, and loading the story list (411 KB), asking
 // Wikipedia for photos and watching every change on the page cost them for nothing.

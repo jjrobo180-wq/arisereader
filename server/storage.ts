@@ -131,6 +131,20 @@ async function fetchSingle(query: any, retries = 5): Promise<any> {
   return null;
 }
 
+/** fetchSingle, but when every try fails it throws (fetchSingle's null would read as "no such row"). */
+async function fetchSingleOrThrow(query: any, retries = 3): Promise<any> {
+  let last: unknown = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const { data, error } = await query;
+      if (!error || error.code === 'PGRST116') return data ?? null;
+      last = error;
+    } catch (err) { last = err; }
+    if (attempt < retries) await new Promise(r => setTimeout(r, 700));
+  }
+  throw new Error(`database unavailable: ${(last as any)?.message || last}`);
+}
+
 // Helper to fetch lists with retry
 async function fetchList(query: any, retries = 5): Promise<any[]> {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -365,6 +379,7 @@ export interface IStorage {
   getAllUsers(): Promise<any[]>;
   createSession(userId: number): Promise<any>;
   getSession(token: string): Promise<{ user: any } | null>;
+  getSessionOrThrow(token: string): Promise<{ user: any } | null>;
   deleteSession(token: string): Promise<void>;
   getAllBooks(): Promise<any[]>;
   getBook(id: number): Promise<any>;
@@ -504,12 +519,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSession(token: string) {
+    try { return await this.getSessionOrThrow(token); } catch { return null; }
+  }
+
+  /** Like getSession, but a database that can't be reached throws instead of looking like "not signed in". The sign-in
+   *  check uses it, so a database hiccup (a deploy, a slow moment) answers "try again" and nobody is signed out of the
+   *  iPhone app for it (Dec 2, 2026). */
+  async getSessionOrThrow(token: string): Promise<{ user: any } | null> {
     return cached('session_' + token, 120000, async () => {
-      const session = await fetchSingle(
+      const session = await fetchSingleOrThrow(
         supabase.from("sessions").select("*").eq("token", token).maybeSingle()
       );
       if (!session) return null;
-      const user = await fetchSingle(
+      const user = await fetchSingleOrThrow(
         supabase.from("users").select("*").eq("id", session.user_id).maybeSingle()
       );
       // An archived profile is signed out everywhere.

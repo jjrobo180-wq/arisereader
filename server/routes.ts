@@ -1219,7 +1219,14 @@ export async function authMiddleware(req: any, res: any, next: any) {
   if (!token) {
     return res.status(401).json({ message: "Not authenticated" });
   }
-  const session = await storage.getSession(token);
+  // Only a sign-in the database says is gone answers 401 (which signs the app out). If the database can't be reached
+  // (a deploy, a slow moment), it's 503: the app keeps the sign-in and tries again.
+  let session: { user: any } | null;
+  try { session = await storage.getSessionOrThrow(token); }
+  catch (e: any) {
+    console.error("[auth] session check:", e?.message);
+    return res.status(503).json({ message: "Couldn't check your sign-in just now. Try again in a moment." });
+  }
   if (!session) {
     return res.status(401).json({ message: "Invalid or expired session" });
   }
@@ -1788,6 +1795,16 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
+    raw,
+    // Creators' files (any format) in a private bucket; buyers get a short-lived download link.
+    files: (() => {
+      let ready: Promise<unknown> | null = null;
+      const bucket = () => { ready ??= getAdminSupabase().storage.createBucket("creator-files", { public: false, fileSizeLimit: "105MB" }).catch(() => {}); return ready; };
+      return {
+        put: async (p: string, body: Buffer, type: string) => { await bucket(); const { error } = await getAdminSupabase().storage.from("creator-files").upload(p, body, { contentType: type, upsert: false }); if (error) throw error; },
+        url: async (p: string, name: string) => { const { data, error } = await getAdminSupabase().storage.from("creator-files").createSignedUrl(p, 600, { download: name }); if (error || !data?.signedUrl) throw error || new Error("no link"); return data.signedUrl; },
+      };
+    })(),
   });
   // Arise Talk (server/talk.ts): backups, Premium and the AI helpers for the talking app.
   registerTalkRoutes(app, authMiddleware, {

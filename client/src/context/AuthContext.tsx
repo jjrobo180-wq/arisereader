@@ -8,6 +8,7 @@ import { forgetThisDevice } from "@/lib/pushDevice";
 import { setAccount } from "@/lib/accountStorage";
 import { isHubAccount } from "@/lib/hubs";
 import { clearSessionBackup, keepStorage, readSessionBackup, saveSessionBackup } from "@/lib/sessionBackup";
+import { keepNativeSession } from "@/lib/nativeSession";
 import { SAMPLE_TOKEN, SAMPLE_USER, isSampleMode, resetSample } from "@/lib/sampleMode";
 import { setEyeGazeUser } from "@/lib/gazeDefaults";
 import { wasInAppBack } from "@/lib/inAppBack";
@@ -99,10 +100,11 @@ function saveSessionCookie(user: AuthUser | null, token: string | null) {
   if (user && token) {
     const data = encodeSession({ user, token });
     setCookie(COOKIE_NAME, data, SESSION_DAYS);
-    if (SAMPLE_USERNAMES.has(user.username)) clearSessionBackup(); else saveSessionBackup(data);
+    if (SAMPLE_USERNAMES.has(user.username)) { clearSessionBackup(); keepNativeSession(null); } else { saveSessionBackup(data); keepNativeSession(data); }
   } else {
     deleteCookie(COOKIE_NAME);
     clearSessionBackup();
+    keepNativeSession(null);
   }
 }
 /** A side of the split screen (pages/DuoSplit.tsx): the app again, in a frame, signed in as the app around it. */

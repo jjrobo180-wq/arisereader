@@ -40,8 +40,51 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "startFocus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stopFocus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "focusState", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "setBadge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise)
     ]
+
+    // MARK: The sign-in, kept in the iPhone's keychain
+    // The web view's own storage (cookies, localStorage) is written to disk only now and then, so force-closing the
+    // app or installing an update could lose it and sign the person out. The keychain keeps it for sure
+    // (client/src/lib/nativeSession.ts). Signing out clears it.
+
+    private var sessionQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.arisereader.arisetodo.session", kSecAttrAccount as String: "session"]
+    }
+
+    @objc func saveSession(_ call: CAPPluginCall) {
+        guard let value = call.getString("value"), !value.isEmpty, value.count <= 20000, let data = value.data(using: .utf8) else { call.reject("Nothing to save."); return }
+        let query = sessionQuery
+        let update: [String: Any] = [kSecValueData as String: data, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
+        var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        if status == errSecSuccess { call.resolve() } else { call.reject("The sign-in couldn't be kept (\(status)).") }
+    }
+
+    @objc func readSession(_ call: CAPPluginCall) {
+        var read = sessionQuery
+        read[kSecReturnData as String] = true
+        read[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        if SecItemCopyMatching(read as CFDictionary, &out) == errSecSuccess, let data = out as? Data, let value = String(data: data, encoding: .utf8) {
+            call.resolve(["value": value])
+        } else {
+            call.resolve([:])
+        }
+    }
+
+    @objc func clearSession(_ call: CAPPluginCall) {
+        SecItemDelete(sessionQuery as CFDictionary)
+        call.resolve()
+    }
 
     /// The red number on the app icon. iOS shows it only if notifications are allowed with badges.
     @objc func setBadge(_ call: CAPPluginCall) {

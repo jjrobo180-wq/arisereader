@@ -802,8 +802,9 @@ export type PluginTier = "premium" | "mini";
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
 const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|atmosphere|sleep-studio|para-team|buddy)$/;
 
-/** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). */
-const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat)$/;
+/** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
+ *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026). */
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime)$/;
 
 export function pluginTier(p: Plugin): PluginTier {
   const k = p.target.kind;
@@ -863,7 +864,9 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Arise Feed is a theme now (shared/appThemes.ts "feed"), not a plugin; anyone who had added it can still remove it.
 // "life-cooked" (the all-in-one Health & Fitness app) isn't offered any more: each tracker is its own plugin and the
 // Health & Fitness pack in Bundles & packs adds them all (Nov 29, 2026). Anyone who had it keeps every tracker.
-const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked"]);
+// "life-sheets" (the simple Sheets) isn't offered any more: A.R.I.S.E. Sheets does all it did and more, and two Sheets
+// side by side was confusing (Dec 2, 2026). Anyone with sheets saved in it keeps it in the menu (AriseTodo.tsx).
+const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets"]);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
 

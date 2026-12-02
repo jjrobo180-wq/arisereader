@@ -1,0 +1,54 @@
+// Dec 2, 2026: the iPhone app kept signing the owner out after an update or a force close, switching hubs flashed a
+// blank screen, six apps moved to Premium, and there's one Sheets.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (f: string) => readFileSync(f, "utf8");
+
+test("the sign-in is kept in the iPhone's keychain and put back before the app draws", () => {
+  const swift = read("native/arise-widgets/ios/Sources/AriseWidgetsPlugin/AriseWidgetsPlugin.swift");
+  for (const m of ["saveSession", "readSession", "clearSession"]) assert.match(swift, new RegExp(`CAPPluginMethod\\(name: "${m}"`), m);
+  assert.match(swift, /kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly/);
+  const auth = read("client/src/context/AuthContext.tsx");
+  assert.match(auth, /saveSessionBackup\(data\); keepNativeSession\(data\);/, "saved with the sign-in");
+  assert.match(auth, /clearSessionBackup\(\);\n\s*keepNativeSession\(null\);/, "cleared on sign-out");
+  const main = read("client/src/main.tsx");
+  assert.match(main, /void restoreNativeSession\(\)\.finally\(\(\) => createRoot/, "put back before the first draw");
+  const ns = read("client/src/lib/nativeSession.ts");
+  assert.match(ns, /if \(!native\(\) \|\| readSessionBackup\(\)\) return;/, "no wait when the web view still has it, or off the iPhone");
+});
+
+test("a database hiccup answers 'try again' (503), never 'signed out' (401)", () => {
+  const routes = read("server/routes.ts");
+  assert.match(routes, /try \{ session = await storage\.getSessionOrThrow\(token\); \}\s*catch \(e: any\) \{[\s\S]*?status\(503\)/);
+  const storage = read("server/storage.ts");
+  assert.match(storage, /async getSession\(token: string\) \{\n\s*try \{ return await this\.getSessionOrThrow\(token\); \} catch \{ return null; \}/);
+  assert.match(storage, /throw new Error\(`database unavailable/);
+  const auth = read("client/src/context/AuthContext.tsx");
+  assert.match(auth, /if \(res\.status === 401 \|\| res\.status === 403\)/, "only 401 and 403 sign the app out");
+});
+
+test("switching hubs opens on the saved copy at the first draw, and the wait (if any) covers the whole screen", () => {
+  const life = read("client/src/lib/useTodoCloud.ts");
+  assert.match(life, /const \[loaded, setLoaded\] = useState\(!!first\);/);
+  const work = read("client/src/components/teacher-hub/useHubWorkspace.ts");
+  assert.match(work, /const \[loaded, setLoaded\] = useState\(!!first\);/);
+  assert.match(read("client/src/lib/hubBackdrop.tsx"), /className="fixed inset-0 z-\[45\]/);
+});
+
+test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Screen, Fidget Spinners, Wartime; one Sheets", async () => {
+  const { pluginsFor, pluginTier } = await import("../shared/pluginStore");
+  for (const hub of ["life", "work"] as const) {
+    const list = pluginsFor(hub, { teacher: true });
+    for (const name of ["Arise Intelligence", "Arise Screen", "Fidget Spinners", "Wartime"]) {
+      const p = list.find((x) => x.name === name);
+      assert.ok(p, `${hub}: ${name}`);
+      assert.equal(pluginTier(p!), "premium", `${hub}: ${name}`);
+    }
+  }
+  const life = pluginsFor("life", { teacher: true });
+  for (const id of ["life-wiki", "life-moneyhub"]) assert.equal(pluginTier(life.find((x) => x.id === id)!), "premium", id);
+  assert.equal(life.filter((p) => /sheets/i.test(p.name) && p.target.kind !== "kit").length, 1, "one Sheets in the gallery");
+  assert.ok(!life.some((p) => p.id === "life-sheets"));
+  assert.ok(pluginsFor("life", { teacher: true, includeRetired: true }).some((p) => p.id === "life-sheets"), "still removable by anyone who has it");
+});

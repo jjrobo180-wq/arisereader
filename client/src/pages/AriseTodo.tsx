@@ -957,7 +957,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const pinnableNotes = (family.notesInstalled ?? []).map((id) => notesAppPlugin("life", id)).filter((p): p is Plugin => !!p);
   // Installed Sheets apps and Drive (App Store add-ons) may also be pinned to Home and need a
   // menu entry, the same as a Notes-app install — see myNotesApps/phoneItems below.
-  const pinnableSheets = (family.sheetsInstalled ?? []).map((id) => sheetsAppPlugin("life", id)).filter((p): p is Plugin => !!p);
+  // The simple Sheets is retired (A.R.I.S.E. Sheets is the one Sheets): it stays only for someone with sheets saved in it.
+  const pinnableSheets = (family.sheetsInstalled ?? []).map((id) => sheetsAppPlugin("life", id)).filter((p): p is Plugin => !!p && (!p.retired || (family.sheets?.[p.id]?.length ?? 0) > 0));
   // What you share with your family lives in FamilyHub, not here (shared/familyTransfer.ts).
   useFamilyTransfer({ space: familySpace ? "family" : "life", on: sync.loaded && !sync.recovery, token, me: Number(user?.id), data: data as unknown as HubWorkspace, setData: setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void });
   // "Move to FamilyHub" / "Move to LifeHub" at the top of each app (components/family-hub/MoveBetweenHubs.tsx).
