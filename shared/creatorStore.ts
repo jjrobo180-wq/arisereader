@@ -14,7 +14,7 @@
 import type { KitCards, KitChecklist, KitDef, KitField, KitList, KitLog } from "./pluginKit";
 
 /** Selling plugins isn't open yet (Nov 30, 2026: "put coming soon"). While false, the Plugin Gallery and the website
- *  show "Coming soon" in place of Made by people; admins can still preview it. Flip to true to open it. */
+ *  show "Coming soon" in place of Marketplace; admins can still preview it. Flip to true to open it. */
 export const CREATOR_STORE_OPEN = false;
 
 export const CREATOR_SHARE = 0.7;

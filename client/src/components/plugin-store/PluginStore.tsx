@@ -179,8 +179,8 @@ const TIER_BLURB: Record<PluginTier, string> = {
 
 export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, familySpace = false, onUseTemplate }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
-  /** "Made by people": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
-  /** Admins can open Made by people before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
+  /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
+  /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
   const [creatorPreview, setCreatorPreview] = useState(false);
   const creators = !!token && !!user && user.role !== "student";
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
@@ -600,7 +600,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Browse" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
           <button type="button" onClick={() => { setView("installed"); setCategory(null); }} aria-pressed={view === "installed"} className={chip(view === "installed")} data-testid="plugin-store-added">Added · {installedCount}</button>
-          {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Made by people{!CREATOR_STORE_OPEN && <span className="ml-1.5 rounded-full bg-[var(--s-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Soon</span>}</button>}
+          {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Marketplace{!CREATOR_STORE_OPEN && <span className="ml-1.5 rounded-full bg-[var(--s-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Soon</span>}</button>}
           {chipShelves.map((c) => <button key={c} type="button" onClick={() => { setView("discover"); setCategory(c === category ? null : c); }} aria-pressed={category === c} className={chip(category === c)} data-testid="plugin-shelf-chip">{c}</button>)}
         </div>}
       </div>
@@ -616,13 +616,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </section>}
 
           {view === "creators" && creators && !CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />}
-          {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && <SuperBoundary name="Made by people"><CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} /></SuperBoundary>}
+          {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && <SuperBoundary name="Marketplace"><CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} /></SuperBoundary>}
 
-          {/* Made by people: plugins others make (and the way to make and sell your own). */}
+          {/* Marketplace: plugins others make (and the way to make and sell your own). */}
           {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row">
             <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`flex w-full items-center gap-4 rounded-2xl border border-[var(--s-line)] p-4 text-left ${ring}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[0.95rem] bg-[var(--s-accent)] text-[var(--s-on-accent)]"><UsersTile className="h-7 w-7" /></span>
-              <span className="min-w-0 flex-1"><span id="ps-creators" className="block text-[17px] font-bold text-[var(--s-text)]">Made by people</span><span className="block text-[14px] text-[var(--s-sub)]">{CREATOR_STORE_OPEN ? "Plugins other people made, checked by Arise. Make your own and sell it." : "Make your own plugin and sell it to everyone on Arise."}</span></span>
+              <span className="min-w-0 flex-1"><span id="ps-creators" className="block text-[17px] font-bold text-[var(--s-text)]">Marketplace</span><span className="block text-[14px] text-[var(--s-sub)]">{CREATOR_STORE_OPEN ? "Plugins other people made, checked by Arise. Make your own and sell it." : "Make your own plugin and sell it to everyone on Arise."}</span></span>
               {CREATOR_STORE_OPEN ? <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--s-surface)] px-3 py-1.5 text-[13px] font-bold text-[var(--s-accent-text)] sm:inline-flex"><HammerTile className="h-4 w-4" />Make one</span>
                 : <span className="shrink-0 rounded-full bg-[var(--s-accent)] px-3 py-1.5 text-[12px] font-bold uppercase tracking-wide text-[var(--s-on-accent)]" data-testid="plugin-creators-soon">Coming soon</span>}
             </button>

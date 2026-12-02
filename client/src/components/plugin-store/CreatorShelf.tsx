@@ -1,4 +1,4 @@
-// "Made by people" in the Plugin Gallery: plugins other people make and sell (server/creatorStore.ts,
+// "Marketplace" in the Plugin Gallery: plugins other people make and sell (server/creatorStore.ts,
 // the rules and money in shared/creatorStore.ts). Shown in every hub's gallery (LifeHub, FamilyHub, WorkHub)
 // for everyone but students. Screens: the shelves, a plugin's page, a creator's page (follow, tip, bundle),
 // the maker (CreatorStudio), Arise Credits, using a plugin you have, and Arise's review queue (admins).
@@ -128,7 +128,7 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
   }, [api]);
   return <div className="space-y-7">
     <section className={`overflow-hidden p-5 sm:p-6 ${card}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
-      <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Made by people</p>
+      <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Marketplace</p>
       <h2 className="mt-1 text-[26px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">Plugins from people like you</h2>
       <p className="mt-1.5 max-w-lg text-[15px] text-[var(--s-sub)]">Checklists, trackers, lists and card decks other people made. Every one is checked by Arise before it's listed. Make your own and sell it: you keep 70%.</p>
       <div className="mt-4 flex flex-wrap gap-2">
@@ -385,7 +385,7 @@ function Queue({ api, say, back }: Common) {
   </div>;
 }
 
-/** Made by people, before it opens (shared/creatorStore.ts CREATOR_STORE_OPEN): what's coming, in plain words. Admins
+/** Marketplace, before it opens (shared/creatorStore.ts CREATOR_STORE_OPEN): what's coming, in plain words. Admins
  *  can open the real thing to check it. */
 export function CreatorComingSoon({ isAdmin, onPreview }: { isAdmin: boolean; onPreview: () => void }) {
   const points: [ReactNode, string, string][] = [

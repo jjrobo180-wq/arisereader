@@ -1,4 +1,4 @@
-// The plugin maker in "Made by people" (CreatorShelf.tsx): your creator name, what you've earned and your
+// The plugin maker in "Marketplace" (CreatorShelf.tsx): your creator name, what you've earned and your
 // payouts (Stripe), your plugins and where each one is (draft, being checked, listed, sent back), and the
 // editor: pick a kind (checklist, list, daily tracker, card deck), fill it in, see it live, set a price,
 // send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
