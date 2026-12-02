@@ -59,3 +59,18 @@ test("switching hubs: no white bar at the top (the strip behind the clock keeps 
   assert.match(b, /let shown = "";\n\s*apply\(\);/);
   assert.match(b, /if \(painter === me\) \{ html\.style\.backgroundColor = before\[0\]/, "the leaving hub doesn't put the light color back when another hub took over");
 });
+
+test("the A.R.I.S.E. plugins are named Arise now, and a saved shortcut picks up the new name; the assistant is Ari", async () => {
+  const { pluginsFor } = await import("../shared/pluginStore");
+  for (const hub of ["life", "work"] as const) {
+    const list = pluginsFor(hub, { teacher: true, includeRetired: true });
+    assert.ok(!list.some((p) => /A\.R\.I\.S\.E\./.test(`${p.name} ${p.tagline} ${p.description}`)), hub);
+    for (const n of ["Arise Sheets", "Arise Docs", "Arise Slides", "Arise Standby"]) assert.ok(list.some((p) => p.name === n), `${hub}: ${n}`);
+  }
+  const { cleanShortcut } = await import("../shared/hubShortcut");
+  assert.deepEqual(cleanShortcut({ kind: "open", id: "office-app-work-office-sheet", label: "A.R.I.S.E. Sheets" }), { kind: "open", id: "office-app-work-office-sheet", label: "Arise Sheets" });
+  const { ASSISTANT_SYSTEM, LOCAL_SYSTEM } = await import("../shared/lifeAssistant");
+  assert.match(ASSISTANT_SYSTEM, /^You are Ari, the personal assistant in Arise Intelligence/);
+  assert.match(LOCAL_SYSTEM, /^You are Ari \(Arise Intelligence\)/);
+  assert.match(readFileSync("client/src/components/LifeAssistant.tsx", "utf8"), /I'm Ari 👋/);
+});

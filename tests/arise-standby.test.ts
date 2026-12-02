@@ -8,11 +8,11 @@ const app = readFileSync("client/src/pages/AmbientStandby.tsx", "utf8");
 const css = readFileSync("client/src/pages/AmbientStandby.css", "utf8");
 const photo = readFileSync("client/src/pages/atmosphere/NightPhoto.tsx", "utf8");
 
-test("the app is named A.R.I.S.E. Standby everywhere people can see it", () => {
+test("the app is named Arise Standby everywhere people can see it", () => {
   for (const hub of ["work", "life"] as const) {
     const entry = pluginsFor(hub, { teacher: hub === "work" }).find((p) => p.id === `${hub}-atmosphere`);
     assert.ok(entry, "the store entry keeps its id so installed copies keep working");
-    assert.equal(entry!.name, "A.R.I.S.E. Standby");
+    assert.equal(entry!.name, "Arise Standby");
     assert.ok(!/atmosphere/i.test(entry!.name + entry!.tagline + entry!.description + entry!.features.join(" ")));
     assert.ok(/night/i.test(entry!.description));
   }
@@ -180,7 +180,7 @@ test("the long-scene player, link box and picker are wired in", () => {
   assert.match(css, /\.ambient-night-yt\.ambient-video-on/);
 });
 
-test("A.R.I.S.E. Standby opens in the To Duo iPhone app: its page is in the app and allowed", async () => {
+test("Arise Standby opens in the To Duo iPhone app: its page is in the app and allowed", async () => {
   const { todoNativeAllows } = await import("../shared/todoNativeRoutes");
   assert.equal(todoNativeAllows("/ambient"), true);
   const { TODO_LEFT_OUT_FILES } = await import("../script/todoBundle.mjs" as any);

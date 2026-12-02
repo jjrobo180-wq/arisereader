@@ -17,7 +17,7 @@ const chatLimits = createAttemptLimiter({ max: 60, windowMs: 10 * 60_000 });
 /** AI Pro's own rate limiter: fewer, longer calls, same abuse-guard idea as the free assistant. */
 const proRateLimits = createAttemptLimiter({ max: 30, windowMs: 10 * 60_000 });
 
-const PRO_PROMPT = `You are Arise AI Pro, a premium assistant inside Arise WorkHub and Arise LifeHub.
+const PRO_PROMPT = `You are Ari (Arise AI Pro), a premium assistant inside Arise WorkHub and Arise LifeHub. Your name is Ari.
 You get more room to think than the free assistant: longer answers, more context, and you can help with
 multi-step planning (a week's meals and the grocery list, a unit plan across several lessons, a family
 budget walkthrough, a detailed IEP goal with accommodations). Be warm, thorough and well-organized — use

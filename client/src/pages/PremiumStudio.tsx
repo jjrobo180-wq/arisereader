@@ -77,7 +77,7 @@ export default function PremiumStudio() {
   };
   return <main className={`${hubNightClass()} min-h-screen bg-slate-50 px-4 py-8 text-slate-900 sm:px-8`}><div className="mx-auto max-w-6xl space-y-6">
     <header><a href={backToHub(user)} className="text-sm font-semibold text-indigo-700 hover:underline"><ArrowLeft size={16} className="inline"/> Back to {hubLabel(backToHub(user))}</a>
-      <h1 className="mt-3 text-3xl font-extrabold">A.R.I.S.E. AI Apps</h1><p className="mt-1 text-sm text-slate-600">Plan, write and create. Your generated work is saved to your account.</p></header>
+      <h1 className="mt-3 text-3xl font-extrabold">Arise AI Apps</h1><p className="mt-1 text-sm text-slate-600">Plan, write and create. Your generated work is saved to your account.</p></header>
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[240px_1fr]">
       <nav aria-label="AI tools" className="rounded-2xl border border-slate-200 bg-white p-3">
         {["Work", "Teaching", "Life"].map((group) => <div key={group} className="mb-3"><h2 className="px-2 pb-2 text-xs font-bold uppercase tracking-wide text-slate-500">{group}</h2>

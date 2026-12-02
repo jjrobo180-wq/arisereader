@@ -155,7 +155,7 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
       assert.ok(shelves.includes(p.shelf!), `${hub}: ${p.name} is on "${p.shelf}", which isn't a ${p.tier} shelf`);
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));
-    for (const name of ["A.R.I.S.E. Docs", "A.R.I.S.E. Sheets", "A.R.I.S.E. Slides", "Drive", "Drop", "A.R.I.S.E. Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
+    for (const name of ["Arise Docs", "Arise Sheets", "Arise Slides", "Drive", "Drop", "Arise Standby"]) assert.ok(premium.has(name), `${hub}: ${name} is Premium`);
     if (hub === "life") for (const name of ["Cooked PT", "Arise Podcasts", "Arise Notes"]) assert.ok(premium.has(name), `${name} is Premium`);
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
@@ -196,7 +196,7 @@ test("search finds things by what people call them, best match first", () => {
   assert.equal(top("final grade"), "Final Grade Calculator");
   assert.equal(top("gift dates"), "Gifts & Dates");
   assert.equal(top("gifts & dates"), "Gifts & Dates");
-  assert.equal(top("docs"), "A.R.I.S.E. Docs");
+  assert.equal(top("docs"), "Arise Docs");
   assert.equal(top("podcast"), "Arise Podcasts");
   assert.equal(top("spreadsheet")?.endsWith("Sheets"), true);
   assert.ok(["Food Diary", "Food & Nutrition"].includes(top("calorie")!), top("calorie"));

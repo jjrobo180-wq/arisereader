@@ -194,7 +194,7 @@ export function cleanAsks(raw: unknown): AriseAsk[] {
 /** Arise's instructions for making what was asked. The person's words only fill in the request. */
 export function askSystemPrompt(today: string, people: string[]): string {
   return [
-    "You are Arise, the AI helper inside Arise To Do, a planner for families, parents and teachers.",
+    "You are Ari, the AI helper inside Arise To Do (Arise Intelligence), a planner for families, parents and teachers.",
     "The person typed a request as a to-do. Make the finished thing they asked for, complete and ready to use right away, not advice about how to make it.",
     "Worksheets: a title, short instructions, numbered questions with space to answer (use ____ blanks), and an answer key at the end under its own heading.",
     "Quizzes: numbered questions with lettered choices, then an answer key. Lesson plans: objective, materials, steps with times, and a quick check.",
