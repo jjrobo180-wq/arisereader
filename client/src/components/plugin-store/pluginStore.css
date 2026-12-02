@@ -16,6 +16,7 @@
 .hub-look [data-plugin-store] .rounded-xl { border-radius: .75rem !important; }
 .hub-look [data-plugin-store] .rounded-2xl { border-radius: 1rem !important; }
 .hub-look [data-plugin-store] .rounded-3xl { border-radius: 1.5rem !important; }
+.hub-look [data-plugin-store] .rounded-\[0\.6rem\] { border-radius: .6rem !important; }
 .hub-look [data-plugin-store] .rounded-\[0\.95rem\] { border-radius: .95rem !important; }
 .hub-look [data-plugin-store] .rounded-\[1rem\] { border-radius: 1rem !important; }
 .hub-look [data-plugin-store] .rounded-\[1\.1rem\] { border-radius: 1.1rem !important; }

@@ -278,3 +278,11 @@ test("each Health & Fitness tracker is its own app: added, opened and removed on
   assert.match(todo, /<FitTrackerInDuo id=\{kitOpen\.slice\(4\)\}/);
   assert.match(todo, /if \(p\.target\.kind === "fitPart"\) \{ closeApps\(\); setKitOpen\(`fit:\$\{p\.id\}`\)/);
 });
+
+test("the gallery's look (Dec 2, 2026): a tile for each group, shelves that page sideways, and tabs that are never cut off", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(s, /data-testid="plugin-categories"/, "Browse by category");
+  assert.match(s, /\{shelvesOf\("mini"\)\.map\(categoryTile\)\}/, "one tile per group");
+  assert.match(s, /data-testid="plugin-shelf-pages"/, "columns of three rows that scroll sideways");
+  assert.match(s, /\{t === "all" \? "Discover" : t === "premium" \? "Premium" : "Mini"\}/, "short tab names: nothing truncated");
+});

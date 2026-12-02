@@ -510,9 +510,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** A featured app as a card in the side-scrolling rail: same height, same edges, button on the same line. */
   const railCard = (p: Plugin) => (
     <div role="button" tabIndex={0} key={p.id} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-      className={`group flex h-full w-[9.5rem] shrink-0 cursor-pointer snap-start flex-col rounded-[1.25rem] bg-[var(--s-surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,.05),0_8px_20px_-14px_rgba(0,0,0,.25)] ring-1 ring-[var(--s-line)] transition-transform active:scale-[.98] sm:w-[10.5rem] ${ring}`}
+      className={`group relative flex h-full w-[10.5rem] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-[1.35rem] bg-[var(--s-surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,.05),0_10px_24px_-16px_rgba(0,0,0,.35)] ring-1 ring-[var(--s-line)] transition-transform active:scale-[.98] sm:w-[11.5rem] ${ring}`}
       data-testid={`plugin-rail-${p.id}`}>
-      <Tile p={p} />
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-[3.4rem]" style={{ background: `linear-gradient(135deg, ${mix(p.color, "#ffffff", 0.55)}, ${mix(p.color, "#ffffff", 0.78)})` }} aria-hidden />
+      <span className="relative"><Tile p={p} /></span>
       <span className="mt-3 block truncate text-[15px] font-semibold leading-tight text-[var(--s-text)]">{p.name}</span>
       <span className="mt-1 line-clamp-2 min-h-[2.5em] text-[12.5px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
       <span className="mt-3" onClick={(e) => e.stopPropagation()}>{action(p)}</span>
@@ -533,9 +534,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     return <section key={`${t}-${s}`} aria-labelledby={`ps-${t}-${s}`} className="border-t border-[var(--s-line)] pt-5" data-testid="plugin-shelf" data-tier={t}>
       <div className="mb-1 flex items-baseline justify-between gap-3">
         <h2 id={`ps-${t}-${s}`} className={`min-w-0 truncate ${heading}`}>{s}<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{inShelf.length}</span></h2>
-        {inShelf.length > limit && <button type="button" onClick={() => { setTier(t); setView("discover"); setCategory(s); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button>}
+        {inShelf.length > (limit === PER_CATEGORY ? 12 : limit) && <button type="button" onClick={() => { setTier(t); setView("discover"); setCategory(s); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button>}
       </div>
-      {rows(inShelf.slice(0, limit))}
+      {limit === PER_CATEGORY ? pagedRows(inShelf.slice(0, 12)) : rows(inShelf.slice(0, limit))}
     </section>;
   };
   /** A tier's heading: its name, how many, one line on what's in it, and See all. */
@@ -546,6 +547,37 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>
     {more && <button type="button" onClick={() => pickTier(t)} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button>}
   </div>;
+  /** Every shelf as a big tile in its own colour, with how many apps and three of their icons: the quickest way to
+   *  see how the gallery is grouped and jump straight to one group (Dec 2, 2026). */
+  const SHELF_LOOK: Record<string, { color: string; icon: LucideIcon }> = {
+    "Family": { color: "#d97706", icon: Users }, "Everyday tools": { color: "#2563eb", icon: CheckSquare }, "Connections": { color: "#0891b2", icon: Link2 },
+    "Health & wellness": { color: "#16a34a", icon: HeartPulse }, "Kitchen": { color: "#ea580c", icon: ChefHatTile }, "Money & home": { color: "#059669", icon: Wallet },
+    "School & study": { color: "#7c3aed", icon: GraduationCap }, "Work & planning": { color: "#0f766e", icon: Briefcase }, "Checklists": { color: "#475569", icon: ClipboardCheck },
+    "Fun & inspiration": { color: "#db2777", icon: Sparkles }, "Teaching": { color: "#4f46e5", icon: BookOpenCheck }, "For teachers": { color: "#4f46e5", icon: BookOpenCheck },
+  };
+  const categoryTile = (s: string) => {
+    const inShelf = live.filter((p) => p.tier === "mini" && p.shelf === s);
+    const look = SHELF_LOOK[s] ?? { color: pal.accent, icon: Puzzle };
+    const Icon = look.icon;
+    return <button key={s} type="button" onClick={() => { setTier("mini"); setView("discover"); setCategory(s); }}
+      className={`group relative flex min-h-[7.25rem] w-full flex-col justify-between overflow-hidden rounded-[1.35rem] p-3.5 text-left text-white shadow-[0_10px_24px_-16px_rgba(0,0,0,.55)] transition-transform active:scale-[.98] ${ring}`}
+      style={{ background: `linear-gradient(150deg, ${mix(look.color, "#ffffff", 0.14)}, ${look.color} 55%, ${mix(look.color, "#000000", 0.28)})` }} data-testid="plugin-category-tile">
+      <Icon className="pointer-events-none absolute -right-3 -top-3 h-20 w-20 text-white/15" strokeWidth={1.6} aria-hidden />
+      <span className="relative block text-[16px] font-extrabold leading-tight">{s}</span>
+      <span className="relative flex items-end justify-between gap-2">
+        <span className="text-[12.5px] font-semibold text-white/80">{inShelf.length} plugins</span>
+        <span className="flex -space-x-2">{inShelf.slice(0, 3).map((p) => { const I = ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle; return <span key={p.id} className="grid h-7 w-7 place-items-center rounded-[0.6rem] text-white ring-2 ring-white/40" style={{ background: p.color }}><I className="h-4 w-4" /></span>; })}</span>
+      </span>
+    </button>;
+  };
+  /** A shelf, App Store style: columns of three rows that scroll sideways, so every group takes the same short height. */
+  const pagedRows = (list: Plugin[]) => {
+    const cols: Plugin[][] = [];
+    for (let i = 0; i < list.length; i += 3) cols.push(list.slice(i, i + 3));
+    return <div className="-mx-5 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-5 pb-1 [scroll-padding-inline:1.25rem] [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-x-8 lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden" data-testid="plugin-shelf-pages">
+      {cols.map((c, i) => <ul key={i} className="w-[86%] shrink-0 snap-start sm:w-[46%] lg:w-auto">{c.map(row)}</ul>)}
+    </div>;
+  };
   const chip = (on: boolean) => `inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
   const heading = "text-[22px] font-bold leading-tight tracking-[-.01em] text-[var(--s-text)]";
 
@@ -584,20 +616,20 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className={`grid ${onUseTemplate ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-xl bg-[var(--s-raised)] p-1 pb-1`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+        <div className={`grid ${onUseTemplate ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-2xl bg-[var(--s-raised)] p-1`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && tier === t}
-            className={`h-9 min-w-0 truncate rounded-lg px-1 text-[13px] font-semibold transition-colors sm:text-[14px] ${ring} ${!tplOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
-            {t === "all" ? "All" : t === "premium" ? `Premium · ${premiumCount}` : `Mini · ${miniCount}`}
+            className={`h-10 min-w-0 truncate rounded-xl px-1 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${!tplOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+            {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
           </button>)}
           {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
-            className={`h-9 min-w-0 truncate rounded-lg px-1 text-[13px] font-semibold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
-            Templates · {tplCatalog.length}
+            className={`h-10 min-w-0 truncate rounded-xl px-1 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
+            Templates
           </button>}
         </div>
         {/* The chips scroll sideways; they start on the same edge as the title. */}
         {tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show" data-testid="plugin-chips">
-          <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Browse" : "Everything"}</button>
+          <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
           <button type="button" onClick={() => { setView("installed"); setCategory(null); }} aria-pressed={view === "installed"} className={chip(view === "installed")} data-testid="plugin-store-added">Added · {installedCount}</button>
           {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Marketplace{!CREATOR_STORE_OPEN && <span className="ml-1.5 rounded-full bg-[var(--s-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Soon</span>}</button>}
@@ -617,6 +649,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
           {view === "creators" && creators && !CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />}
           {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && <SuperBoundary name="Marketplace"><CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} /></SuperBoundary>}
+
+          {/* How the gallery is grouped, at a glance: a tile for each group. */}
+          {view === "discover" && browsing && tier === "all" && <section aria-labelledby="ps-cats" data-testid="plugin-categories">
+            <h2 id="ps-cats" className={`mb-3 ${heading}`}>Browse by category</h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{shelvesOf("mini").map(categoryTile)}</div>
+          </section>}
 
           {/* Marketplace: plugins others make (and the way to make and sell your own). */}
           {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row">
@@ -661,7 +699,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
                 <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Templates<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{tplCatalog.length}</span></h2>
                 <p className="mt-0.5 text-sm text-[var(--s-sub)]">Tables with formulas, like Notion: budgets, trackers and planners that do the math.</p></div>
                 <button type="button" onClick={() => { setTplOn(true); setCategory(null); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button></div>
-              <TemplateCards hub={tplHub} tone="store" limit={6} onUse={onUseTemplate} />
+              <TemplateCards hub={tplHub} tone="store" limit={4} onUse={onUseTemplate} />
             </section>}
             <section className="space-y-6" aria-label={TIER_NAME.mini}>
               {tierHead("mini", true)}
