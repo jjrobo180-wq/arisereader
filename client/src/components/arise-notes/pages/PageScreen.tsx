@@ -105,7 +105,15 @@ export default function PageScreen({ ctx, id, onBack, expanded, onExpand }: { ct
   };
   const setMeta = (patch: Partial<Page>) => { void persist(patch); };
   // Recording a meeting in this note (useNoteRecording.ts): when it stops, its summary is added here.
-  const recording = useNoteRecording(ctx, (html) => { edit({ html: `${contentRef.current?.html ?? ""}${html}` }); setResetKey((k) => k + 1); say("The meeting's summary is in your note."); }, say);
+  const recording = useNoteRecording(ctx, (html, _title, quiet) => {
+    if (quiet) {
+      // The note was left mid-recording: save the summary and transcript into it straight away (the screen is gone).
+      const c = contentRef.current;
+      if (c) { contentRef.current = { ...c, html: `${c.html}${html}` }; void persist().then(() => sync.flush()); }
+      return;
+    }
+    edit({ html: `${contentRef.current?.html ?? ""}${html}` }); setResetKey((k) => k + 1); say("The recording's summary and transcript are in your note.");
+  }, say);
   // "Record a meeting" on the Notes tab opens a new note and starts right away.
   useEffect(() => {
     if (!content || page?.kind !== "text") return;
