@@ -9,7 +9,7 @@ import { NotesRecorder, canRecord } from "./recorder";
 import { createPhoneSender, createSender, type OutPiece, type Sender } from "./sender";
 import { allowOnDeviceSpeech, hintsFor, summarizeOnDevice, type PrivacyLevel } from "@/lib/onDevice";
 import { PrivacyPicker, defaultPrivacy, rememberPrivacy, strictSummaryWorks, useOnDevice } from "./privacyMode";
-import { newLocalId, saveLocalNote, type LocalNote } from "./localNotes";
+import { newLocalId, removeLocalNote, saveLocalNote, type LocalNote } from "./localNotes";
 import { sessionAudio } from "./player";
 import { ConsentCard, SpeakersToggle, TemplatePicker } from "./pickers";
 import { Btn, Notice, Section, useToast, minutesText } from "./ui";
@@ -56,6 +56,15 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
   const local = useRef<LocalNote | null>(null);
   const heard = useRef<Segment[]>([]);
   const strict = () => !!local.current;
+  /** The marked moments, kept where a background save can read the latest. */
+  const hl = useRef<number[]>([]);
+  hl.current = highlights;
+  /** Strict mode: the transcript so far is saved on this iPhone as it comes in (not only when you press Stop), so a
+   *  crash, a force-quit or a phone that closes the app mid-recording keeps everything that was written down. */
+  const keepLocal = () => {
+    if (!local.current) return;
+    void saveLocalNote({ ...local.current, durationSecs: rec.current?.elapsed ?? 0, highlights: hl.current, segments: heard.current }).catch(() => {});
+  };
 
   // Leaving while recording asks first; closing the tab warns.
   useEffect(() => {
@@ -70,7 +79,13 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
     return () => window.removeEventListener("beforeunload", warn);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
-  useEffect(() => () => { void rec.current?.stop(); ctx.setGuard(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Leaving by any route while recording (not just the guarded ones): stop, and finish in the background so the note is kept.
+  useEffect(() => () => {
+    const r = rec.current;
+    ctx.setGuard(null);
+    if (r && (r.state === "recording" || r.state === "paused")) void stopNow(true);
+    else void r?.stop();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { lineBox.current?.scrollTo({ top: lineBox.current.scrollHeight, behavior: "smooth" }); }, [lines.length]);
 
   // Space pauses, H marks a highlight (when not typing).
@@ -103,6 +118,7 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
     const onReply = (_p: OutPiece, r: PieceReply) => {
       if (r.ok && r.segments?.length) {
         heard.current = [...heard.current, ...r.segments].sort((a, b) => a.idx - b.idx); setLines(heard.current);
+        keepLocal();
         const upTo = Math.max(...heard.current.map((x) => x.end));
         setLive((l) => l.filter((x) => x.start >= upTo - 1));
       }
@@ -113,6 +129,7 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
     if (privacy === "strict") {
       // Strict: nothing goes to the server. The note is made and kept on this iPhone.
       local.current = { id: newLocalId(), title: title.trim() || defaultTitle, template, source: "record", createdAt: now.toISOString(), durationSecs: 0, segments: [], highlights: [], summary: null, summaryProblem: "" };
+      void saveLocalNote(local.current).catch(() => {});
       created = { note: null as unknown as FullNote, limits: { pieceSecs: 300, maxSecs: 2 * 3600 } };
       limits.current = created.limits;
       sender.current = createPhoneSender({ hints: hintsFor(template), onReply, onFatal: (m) => say(m), onProgress: (done, total) => setSent({ done, total }) });
@@ -157,6 +174,7 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
       setBusy(false);
       setProblem({ text: e.message });
       if (note.current) void notesApi.remove(note.current.id).catch(() => {});
+      if (local.current) void removeLocalNote(local.current.id).catch(() => {});
       note.current = null;
       local.current = null;
       return;
@@ -188,13 +206,13 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
     const n = note.current, s = sender.current;
     if (local.current && s) {
       await s.drained();
-      await saveLocalNote({ ...local.current, durationSecs: rec.current?.elapsed ?? 0, highlights, segments: heard.current }).catch(() => {});
+      await saveLocalNote({ ...local.current, durationSecs: rec.current?.elapsed ?? 0, highlights: hl.current, segments: heard.current }).catch(() => {});
       ctx.refreshNotes();
       return;
     }
     if (!n || !s) return;
     await s.drained();
-    await notesApi.finish(n.id, { durationSecs: rec.current?.elapsed ?? 0, highlights }).catch(() => {});
+    await notesApi.finish(n.id, { durationSecs: rec.current?.elapsed ?? 0, highlights: hl.current }).catch(() => {});
     ctx.refreshNotes();
   };
 
@@ -206,6 +224,7 @@ export default function RecordScreen({ ctx }: { ctx: AppCtx }) {
     await rec.current?.stop();
     const duration = rec.current?.elapsed ?? secs;
     await s.drained();
+    keepLocal(); // whatever was written down is safe even if a part still has to be retried
     if (s.failed().length) { setLost(s.failed()); setStep(""); return; }
     if (local.current) {
       // Strict: saved on this iPhone, then summarized by the iPhone's own AI when it can.
