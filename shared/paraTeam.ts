@@ -108,6 +108,34 @@ const day = (v: unknown) => (isDay(v) ? v : "");
 const time = (v: unknown) => (isTime(v) ? v : "");
 
 /** A web address people can open: http(s) only, "docs.google.com/…" gets https:// added. */
+/** A short, readable name for a web address: "docs.google.com/spreadsheets/d/…" instead of the whole thing. */
+export function shortUrlLabel(url: string, max = 42): string {
+  try {
+    const u = new URL(url);
+    let out = u.hostname.replace(/^www\./, "");
+    let cut = false;
+    for (const seg of u.pathname.split("/").filter(Boolean)) {
+      if (out.length + 1 + seg.length > max - 1) { cut = true; break; }
+      out += `/${seg}`;
+    }
+    return cut || u.search || u.hash ? `${out}${cut ? "/" : ""}…` : out;
+  } catch { return url.length > max ? `${url.slice(0, max - 1)}…` : url; }
+}
+
+/** The links added to a bulletin that its message doesn't already show (a pasted address would otherwise appear twice). */
+export function bulletinOtherLinks(b: Pick<BulletinData, "body" | "links">): { url: string; title: string }[] {
+  const norm = (x: string) => x.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+  const body = norm(b.body || "");
+  return (b.links ?? []).filter((l) => !body.includes(norm(l.url)));
+}
+
+/** Bulletins that match what someone typed into the board's search box (headline, message, link names, file names). */
+export function bulletinMatches<T extends ParaItem<"bulletin">>(list: readonly T[], query: string): T[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...list];
+  return list.filter((b) => [b.data.title, b.data.body, ...(b.data.links ?? []).map((l) => `${l.title} ${l.url}`), ...(b.data.files ?? []).map((f) => f.name)].join(" ").toLowerCase().includes(q));
+}
+
 export function cleanUrl(v: unknown): string {
   let u = line(v, 2000);
   if (!u) return "";

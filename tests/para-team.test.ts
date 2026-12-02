@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  bulletinUp, bulletinsOn, canAdd, canCheckOff, canEdit, cleanItemData, cleanUrl, eventsOn, goalSummary, isInviteCode, logsCsv, makeInviteCode, scheduleOn, sortTasks, weekEnd,
+  bulletinMatches, bulletinOtherLinks, bulletinUp, bulletinsOn, canAdd, canCheckOff, canEdit, cleanItemData, cleanUrl, eventsOn, goalSummary, isInviteCode, logsCsv, makeInviteCode, scheduleOn, shortUrlLabel, sortTasks, weekEnd,
   type ParaItem,
 } from "../shared/paraTeam";
 import { DEFAULT_PERMS, PERM_KEYS, applyFamilyPatch, cleanSettings, diffFamily, paraApp, paraApps } from "../shared/paraApps";
@@ -442,4 +442,26 @@ test("Para Team has the App Store, team apps in its menu, and the owner's Permis
   assert.match(read("client/src/components/para-team/kit.tsx"), /canEdit\(team\.role, team\.me, item, team\.settings\?\.perms\)/);
   assert.match(read("migrations/para_teams.sql"), /add column if not exists settings jsonb/);
   assert.match(read("server/index.ts"), /apps\\\/data\$\/, express\.json/);
+});
+
+test("a long web address is shown short, and a link already in the message isn't listed twice", () => {
+  const sheet = "https://docs.google.com/spreadsheets/d/15mEpeWjuDDiv9WVXN45FbXAWF8maL77w_PpJqFk04IY/edit?usp=sharing";
+  assert.equal(shortUrlLabel(sheet), "docs.google.com/spreadsheets/d/…");
+  assert.equal(shortUrlLabel("https://www.school.org/lunch"), "school.org/lunch");
+  assert.equal(shortUrlLabel("https://school.org/"), "school.org");
+  const links = [{ url: sheet, title: "Tracker" }, { url: "https://school.org/menu", title: "Menu" }];
+  assert.deepEqual(bulletinOtherLinks({ body: `Use this: ${sheet}`, links }).map((l) => l.title), ["Menu"]);
+  assert.deepEqual(bulletinOtherLinks({ body: "", links }).length, 2);
+});
+
+test("the board search finds a bulletin by headline, message, link or file name", () => {
+  const mk = (id: string, data: Partial<ParaItem<"bulletin">["data"]>) => ({ id, kind: "bulletin", createdBy: 1, createdAt: "2026-12-01", updatedAt: "2026-12-01",
+    data: { title: "", body: "", from: "2026-12-01", until: "", color: "yellow", important: false, links: [], files: [], ...data } }) as unknown as ParaItem<"bulletin">;
+  const list = [mk("a", { title: "Fire drill at 10" }), mk("b", { body: "Bring a jacket" }), mk("c", { links: [{ url: "https://x.org/a", title: "PAWS tracker" }] }),
+    mk("d", { files: [{ id: "f", name: "Schedule.pdf", contentType: "application/pdf", size: 1 }] })];
+  assert.equal(bulletinMatches(list, "").length, 4);
+  assert.deepEqual(bulletinMatches(list, "FIRE").map((b) => b.id), ["a"]);
+  assert.deepEqual(bulletinMatches(list, "jacket").map((b) => b.id), ["b"]);
+  assert.deepEqual(bulletinMatches(list, "paws").map((b) => b.id), ["c"]);
+  assert.deepEqual(bulletinMatches(list, "schedule").map((b) => b.id), ["d"]);
 });
