@@ -15,6 +15,7 @@ import { PANE_AUTH, PANE_AUTH_ASK, useAuth } from "@/context/AuthContext";
 import { DUO_OFF_MESSAGE, splitDirection } from "@/lib/useAriseDuo";
 import { PANE_OPTIONS, paneOptionsFor, useSplitPicks, type SplitSide } from "@/lib/duoSplit";
 import DuoControls, { DUO_CLOSE_SPLIT_MESSAGE } from "@/components/DuoControls";
+import { DUO_SWITCH_MESSAGE, type DuoSwitchMessage } from "@/components/HubSwitch";
 import { useNight } from "@/lib/useNight";
 import { sendBackdrop } from "@/lib/nativeBackdrop";
 
@@ -88,6 +89,25 @@ export default function DuoSplit() {
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, [backTo, navigate]);
+  // The Work / Life / Family switch in a side's header changes what that side shows (components/HubSwitch.tsx).
+  // If the other side already shows that hub, the two sides swap.
+  useEffect(() => {
+    const onSwitch = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const m = e.data as Partial<DuoSwitchMessage> | null;
+      if (!m || m.type !== DUO_SWITCH_MESSAGE) return;
+      const id = m.hub === "workhub" ? "workhub" : m.hub === "familyhub" ? "familyhub" : m.hub === "lifehub" ? "home" : null;
+      if (!id || !paneOptionsFor(canWork).some((o) => o.id === id)) return;
+      setPicks((p) => {
+        const side: Side | null = frameEls.current[p.left]?.contentWindow === e.source ? "left" : frameEls.current[p.right]?.contentWindow === e.source ? "right" : null;
+        if (!side) return p;
+        const other: Side = side === "left" ? "right" : "left";
+        return p[other] === id ? { ...p, [side]: id, [other]: p[side] } : { ...p, [side]: id };
+      });
+    };
+    window.addEventListener("message", onSwitch);
+    return () => window.removeEventListener("message", onSwitch);
+  }, [canWork, setPicks]);
   // Each side is signed in as this app: a side asks when it opens, and both are told again if the sign-in changes
   // (AuthContext). Only to our own two frames.
   const auth = useRef({ user, token });

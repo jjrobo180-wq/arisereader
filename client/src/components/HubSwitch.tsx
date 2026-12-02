@@ -3,14 +3,24 @@
 // Night colours are set inline: the hubs' night stylesheets remap slate classes, which made
 // the active pill's dark text turn light (invisible on its light background).
 import type { CSSProperties, MouseEvent } from "react";
+import { inDuoPane } from "@/lib/useAriseDuo";
 
 /** Switches hubs in place: the switch is not a step in the browser's history, so Back never flips Work and Life. */
 export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub", e?: MouseEvent) {
   if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return; // a new tab or window: leave it be
   e?.preventDefault();
   if (window.location.hash === hash) return;
+  // On one side of the split screen, the split screen changes what that side shows (so it's kept, and the
+  // other side stays as it is).
+  if (inDuoPane()) {
+    const msg: DuoSwitchMessage = { type: DUO_SWITCH_MESSAGE, hub: hash.slice(2) as DuoSwitchMessage["hub"] };
+    try { window.parent.postMessage(msg, window.location.origin); return; } catch { /* go on in this side */ }
+  }
   window.location.replace(hash);
 }
+/** A side of the split screen asking to show another hub (pages/DuoSplit.tsx). */
+export const DUO_SWITCH_MESSAGE = "arise-duo-switch-hub";
+export type DuoSwitchMessage = { type: typeof DUO_SWITCH_MESSAGE; hub: "workhub" | "lifehub" | "familyhub" };
 import HubMark from "@/components/HubMark";
 
 export default function HubSwitch({ current, night }: { current: "hub" | "todo" | "family"; night?: boolean }) {

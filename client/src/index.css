@@ -309,11 +309,11 @@ html[data-duo-pane] [data-testid="quick-add-event"],
 html[data-duo-pane] [data-testid="hub-chat-open"] { display: none !important; }
 
 /* Each side of the split screen is phone-width or less (a regular iPhone held sideways gives each
-   side about 420 points), so its header keeps only the logo, search, alerts and ⋯ More. Switching
-   hubs is done from the handle on the fold, and Support is still in the hub itself. */
+   side about 420 points), so its header keeps the logo, the Work / Life / Family switch (icons only), search,
+   alerts and ⋯ More. The switch changes that side only (components/HubSwitch.tsx). Support is still in the hub. */
 html[data-duo-pane] [data-testid="hub-name"],
-html[data-duo-pane] [data-testid="support-button"],
-html[data-duo-pane] [data-testid="hub-todo-switch"] { display: none !important; }
+html[data-duo-pane] [data-testid="support-button"] { display: none !important; }
+html[data-duo-pane] [data-testid="hub-todo-switch"] span { display: none !important; }
 
 /* iPhone zooms the page in when you tap a text box with small type, and on a quick double tap. */
 html, body, button, a, input, select, textarea, [role="button"] { touch-action: manipulation; }

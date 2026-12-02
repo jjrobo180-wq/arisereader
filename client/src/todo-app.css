@@ -7,6 +7,9 @@
    text boxes (16px, index.css) never trigger iPhone's tap-to-zoom. */
 html.todo-edge.todo-compact { font-size: 93.75%; }
 html.todo-edge { --sat: max(env(safe-area-inset-top, 0px), var(--sat-device, 44px)); --sab: env(safe-area-inset-bottom, 0px); }
+/* A side of the split screen (pages/DuoSplit.tsx) sits below the clock and above the Home bar already: the split
+   screen leaves that room once, so a side leaves none of its own (it left the clock's room again on each side). */
+html.todo-edge[data-duo-pane] { --sat: 0px; --sab: 0px; }
 /* The hub's own header grows up behind the clock: its color reaches the top of the screen, its buttons stay below it. */
 html.todo-edge header.sticky.top-0:not([role="dialog"] *):not(.fixed *):not(.an-root *):not([data-own-sat]) { box-sizing: content-box; padding-top: var(--sat); }
 /* A strip in the page's color sits behind the clock, so nothing scrolls under the time when the header slides away. */
