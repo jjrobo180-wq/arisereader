@@ -30,5 +30,5 @@
 ## Checking a change
 
 - Shared logic has tests in `tests/` (`npx tsx --test tests/<file>.test.ts`). Add or update one with each change.
-- A few older tests already fail on `master` (for example "one app for one job in the Plugin Gallery"); compare
+- A few older tests already fail on `master` (for example "one app for one job in the Plugin Store"); compare
   against `master` before treating a failure as your own.

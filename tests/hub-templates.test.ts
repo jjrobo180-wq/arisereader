@@ -1,4 +1,4 @@
-// Plugin packs in the Plugin Gallery (shared/pluginStore.ts, HUB_TEMPLATES): ready-made sets of existing
+// Plugin packs in the Plugin Store (shared/pluginStore.ts, HUB_TEMPLATES): ready-made sets of existing
 // plugins (Teacher essentials, Family, Couples, Health & wellness...) that add (or remove) all at once,
 // exactly as if every plugin in it had been added on its own.
 // Run: npx tsx --test tests/hub-templates.test.ts

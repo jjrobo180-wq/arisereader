@@ -12,7 +12,7 @@ export const ALL_ACCESS = {
   storageGb: 50,
   /** What it includes, most important first, then what it adds in the other Arise apps (shown smaller). */
   perks: [
-    { app: "All 500+ plugins", detail: "Every plugin in the Plugin Gallery, in LifeHub, FamilyHub and WorkHub" },
+    { app: "All 500+ plugins", detail: "Every plugin in the Plugin Store, in LifeHub, FamilyHub and WorkHub" },
     { app: "Arise Intelligence", detail: "The AI that knows your day: adds tasks, plans your week, makes documents and answers anything" },
     { app: "50 GB of storage", detail: "For your files, photos and documents (Free has 1 GB)" },
     { app: "Notes", detail: "Notes Plus: 1,500 recording minutes a month" },

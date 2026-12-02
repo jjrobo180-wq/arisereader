@@ -15,7 +15,7 @@ import { AI_TOOL_TO_PRO, liveProApps } from "./pro/apps";
 
 export type HubItem =
   | { kind: "section"; section: FamilySection }
-  /** An app from the Plugin Gallery kept in `sheetsInstalled` (a premium app like Potty Training, an AI tool). */
+  /** An app from the Plugin Store kept in `sheetsInstalled` (a premium app like Potty Training, an AI tool). */
   | { kind: "app"; app: string }
   /** The to-do lists. */
   | { kind: "tasks" };
@@ -47,7 +47,7 @@ export function partsFor(section: FamilySection): AppPart[] {
 }
 
 /** A premium app's LifeHub plugin id: "life-pro-potty", or the AI tool's id it took over ("life-ai-journal-reflect"),
- *  the same ids the Plugin Gallery installs (shared/pluginStore.ts, PREMIUM_APPS). */
+ *  the same ids the Plugin Store installs (shared/pluginStore.ts, PREMIUM_APPS). */
 export function proPluginId(proId: string): string {
   const task = Object.entries(AI_TOOL_TO_PRO).find(([, pro]) => pro === proId)?.[0];
   return task ? `life-ai-${task}` : `life-pro-${proId}`;

@@ -29,8 +29,8 @@ PARTS = set((os.environ.get("PARTS") or "status").split())
 IAP_NAME = "Arise To Do Unlimited"
 IAP_DESCRIPTION = "Every plugin, unlimited AI, Notes and Fitness extras."  # 55 characters at most
 IAP_REVIEW_NOTE = ("Arise To Do Unlimited is the app's one monthly subscription. Inside Arise To Do it unlocks every plugin in the "
-                   "Plugin Gallery, unlimited AI, 1,500 Arise Notes recording minutes a month and the premium Arise Health & Fitness features. To buy it, sign in "
-                   "with the free review account, then add a fourth plugin in the Plugin Gallery, or open ... > Customize > Plan & more, "
+                   "Plugin Store, unlimited AI, 1,500 Arise Notes recording minutes a month and the premium Arise Health & Fitness features. To buy it, sign in "
+                   "with the free review account, then add a fourth plugin in the Plugin Store, or open ... > Customize > Plan & more, "
                    "and tap Subscribe.")
 
 # What the app does with Apple Health, as configure-ios.py's NSHealthUpdateUsageDescription says (it does write).
@@ -58,11 +58,11 @@ DESC_LINES = [
 NOTES = """Arise To Do contains no live-update code: everything it does is in this binary, and changes ship only as App Store updates.
 
 Demo accounts
-- Free account (no subscription): the sign-in above. It shows the free app and the purchase: add a fourth plugin in the Plugin Gallery (... menu), or ... > Customize > Plan & more, then Subscribe (sandbox).
+- Free account (no subscription): the sign-in above. It shows the free app and the purchase: add a fourth plugin in the Plugin Store (... menu), or ... > Customize > Plan & more, then Subscribe (sandbox).
 {subscribed}
 What is in the app
 - LifeHub (your own tasks, calendar, notes), FamilyHub (shared with family members you invite by code) and WorkHub (work tasks), switched at the top.
-- Plugins from the Plugin Gallery: Arise Notes (record, transcribe, and an "Ask AI" chat), Arise Health & Fitness (food and fitness diary; reads from Apple Health and, if allowed, saves weigh-ins, active calories, distance and mindful minutes to it), Cooked PT (coaching), Arise Podcasts (podcasts, public-domain audiobooks and music, radio), Life Score and more. There is no web browser in the app.
+- Plugins from the Plugin Store: Arise Notes (record, transcribe, and an "Ask AI" chat), Arise Health & Fitness (food and fitness diary; reads from Apple Health and, if allowed, saves weigh-ins, active calories, distance and mindful minutes to it), Cooked PT (coaching), Arise Podcasts (podcasts, public-domain audiobooks and music, radio), Life Score and more. There is no web browser in the app.
 - Permissions: the app never shows its own screen before an iOS permission prompt. Calendar and Reminders are asked for only when you tap to connect them (... > iPhone connections); notifications, Apple Health, location, camera and microphone only when you tap a feature that needs them.
 - WorkHub's extra teacher tools (classes and students) are for teachers whose school has an Arise license, sold to schools outside the app (3.1.3(c)); nothing in the app sells them. Both accounts above show everything else.
 - Arise To Do Unlimited: auto-renewing monthly subscription through Apple in-app purchase. It unlocks every plugin and unlimited AI. On the US storefront only, the app also shows a link to buy on our website, as 3.1.1(a) allows.

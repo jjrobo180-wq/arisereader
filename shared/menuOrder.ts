@@ -1,4 +1,4 @@
-// One order for a hub's whole side menu: built-in apps, Plugin Gallery apps and the other plugins (Notes,
+// One order for a hub's whole side menu: built-in apps, Plugin Store apps and the other plugins (Notes,
 // Sheets and Office apps, Drive...) all in one list, so any item moves up or down past any other.
 // Before (Nov 26, 2026) each kind had its own list and an item stopped at the edge of its list.
 // Keys are the menu's own ids. An item in a folder moves within its folder; one outside steps past a whole folder.

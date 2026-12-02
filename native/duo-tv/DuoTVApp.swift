@@ -1548,7 +1548,7 @@ struct DuoTVApps: View {
                     }
                     if let s = model.summary {
                         let apps = available(s)
-                        if apps.isEmpty { DuoEmpty(text: "Add apps like Grocery, Meal Planner, Countdowns, Birthdays and Weather from the Plugin Gallery on your phone, and they show up here.") }
+                        if apps.isEmpty { DuoEmpty(text: "Add apps like Grocery, Meal Planner, Countdowns, Birthdays and Weather from the Plugin Store on your phone, and they show up here.") }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 30), count: 4), spacing: 30) {
                             ForEach(apps) { a in
                                 Button { open = a } label: {

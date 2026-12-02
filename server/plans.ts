@@ -1632,7 +1632,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
           code: AI_LIMIT, limit: usage.limit, used: usage.used, unlimited: usage.unlimited,
           message: usage.unlimited
             ? `You've reached this month's fair-use limit of ${usage.limit} AI uses. It resets on the 1st.`
-            : `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Arise To Do Unlimited, along with every plugin in the Plugin Gallery.`,
+            : `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Arise To Do Unlimited, along with every plugin in the Plugin Store.`,
         });
       }
       res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user, usage.trial).catch(() => {}); });

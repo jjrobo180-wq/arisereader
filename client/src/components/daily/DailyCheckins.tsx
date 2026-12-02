@@ -304,7 +304,7 @@ export function DailySettingsSheet({ d, onClose }: { d: DailyApi; onClose: () =>
             </span>} />;
         })}</SheetGroup>
       ))}
-      {!bySource.size && <SheetGroup note={d.shared ? "Chores, habits, routines and pills added to FamilyHub show up here for everyone too." : "Add Arise Health & Fitness, Habits, Routines, Pills, Chores or Accountability from the Plugin Gallery, and their daily things show up here."}><SheetRow label="Nothing from plugins yet" /></SheetGroup>}
+      {!bySource.size && <SheetGroup note={d.shared ? "Chores, habits, routines and pills added to FamilyHub show up here for everyone too." : "Add Arise Health & Fitness, Habits, Routines, Pills, Chores or Accountability from the Plugin Store, and their daily things show up here."}><SheetRow label="Nothing from plugins yet" /></SheetGroup>}
     </>}
     {editing && <CustomEditor d={d} start={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
   </NativeSheet>;

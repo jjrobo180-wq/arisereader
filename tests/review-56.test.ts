@@ -68,9 +68,9 @@ test("App Review: one paid plan, no ad stripping or trainer online-coaching paym
   assert.match(rules, /\*\*To Duo alone in the To Duo app\.\*\*/);
 });
 
-test("no Browser plugin: not in the Plugin Gallery, the hubs, split screen or the team apps, and its screen is gone", async () => {
+test("no Browser plugin: not in the Plugin Store, the hubs, split screen or the team apps, and its screen is gone", async () => {
   const { PLUGINS } = await import("../shared/pluginStore");
-  assert.ok(!PLUGINS.some((p: any) => p.id === "life-browser" || p.name === "Browser"), "not in the Plugin Gallery");
+  assert.ok(!PLUGINS.some((p: any) => p.id === "life-browser" || p.name === "Browser"), "not in the Plugin Store");
   const { FAMILY_SECTIONS, cleanFamily, emptyFamily } = await import("../shared/familyHub");
   assert.ok(!(FAMILY_SECTIONS as readonly string[]).includes("browser"));
   // Someone who had added it: it simply drops off their menu.

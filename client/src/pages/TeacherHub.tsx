@@ -541,7 +541,7 @@ function TeacherHubPage() {
   const [notesKey, setNotesKey] = useState(0);
   // The Arise App Store. It opens straight away when the person switched here from LifeHub's store.
   const [store, setStore] = useState(() => { try { const on = sessionStorage.getItem(OPEN_STORE_KEY) === "1"; sessionStorage.removeItem(OPEN_STORE_KEY); return on; } catch { return false; } });
-  /** An app to open the App Store on (search's "In the Plugin Gallery" results). */
+  /** An app to open the App Store on (search's "In the Plugin Store" results). */
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
   // The "⋯" menu on one app in the side menu (or press and hold it on a phone): which one is open.
   const [itemMenu, setItemMenu] = useState<string | null>(null);
@@ -785,7 +785,7 @@ function TeacherHubPage() {
         const c = params.get("c");
         // "&call=1": a call's notification, or Answer on the ringer: the call opens too.
         if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1");
-        // Not added yet: the Plugin Gallery opens on Chat, to add it (then the chat opens).
+        // Not added yet: the Plugin Store opens on Chat, to add it (then the chat opens).
         if (!teamChatOn.current) { setStoreOpenApp("work-teamchat"); setStore(true); } else setTab("teamchat");
       } else if (go === "wartime") {
         // Wartime's daily reminder (shared/notifyLinks.ts): straight to today's story.
@@ -1159,7 +1159,7 @@ function TeacherHubPage() {
   const isStoreGroup = (entry: (typeof menu)[number]) => entry.tabs.some((t) => WORK_ADD_ON_TABS.includes(t));
   const coreMenu = menu.filter((entry) => !isStoreGroup(entry));
   const installedMenu = menu.filter(isStoreGroup);
-  // The side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Gallery apps and the other
+  // The side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Store apps and the other
   // plugins (kits, Notes, Sheets and Office apps, Drive, Dropbox) move up and down past each other freely.
   // Home stays first. Keys: a group's id, or "x:" + the plugin's key.
   const extraKeys = [...myOfficeApps.map((a) => `office:${a.id}`), ...myKits.map((d) => `kit:${d.id}`), ...myNotesApps.map((p) => `notes:${p.id}`),
@@ -1169,7 +1169,7 @@ function TeacherHubPage() {
   const naturalMenu = [...coreMenu, ...installedMenu].map((m) => m.id as string).filter((g) => g !== "home" && g !== "arise" && g !== "admin")
     .concat([...extraKeys].sort((a, b) => extraRank(a) - extraRank(b)).map((k) => `x:${k}`));
   const menuOrder = orderMenu(naturalMenu, (workspace as any).menuOrder);
-  // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Gallery app keeps it outside).
+  // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Store app keeps it outside).
   const menuFolders = layout.folders.map((f) => ({ ...f, items: f.items.filter((id) => coreMenu.some((m) => m.id === id)) }))
     .filter((f, i) => f.items.length > 0 || layout.folders[i].items.length === 0);
   const folderOf = (key: string) => menuFolders.find((f) => f.items.includes(key))?.id;
@@ -1183,9 +1183,9 @@ function TeacherHubPage() {
   const canMove = (key: string, dir: -1 | 1) => moveInMenu(menuOrder, key, dir, folderOf) !== null;
   const moveMenuBy = (key: string, dir: -1 | 1) => { const next = moveInMenu(menuOrder, key, dir, folderOf); if (next) saveMenu(next); };
   const moveMenuTo = (key: string, before: string | null) => saveMenu(dropInMenu(menuOrder, key, before));
-  /** Adds or removes a Plugin Gallery app: used by the gallery and by the menu's "Remove app". */
+  /** Adds or removes a Plugin Store app: used by the gallery and by the menu's "Remove app". */
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri while WorkHub doesn't have it yet:
-  // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
+  // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
   aiAdd.current = () => { if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
@@ -1219,15 +1219,15 @@ function TeacherHubPage() {
   /** "Remove app" on a My plugins item that isn't a menu group (Notes, Sheets and Office apps, Drive, Dropbox), with Undo. */
   const removeWorkApp = (p: Plugin) => {
     toggleWorkPlugin(p, false);
-    toasts.show(`${p.name} removed. Add it back any time from the Plugin Gallery.`, [{ label: "Undo", run: () => toggleWorkPlugin(p, true) }]);
+    toasts.show(`${p.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => toggleWorkPlugin(p, true) }]);
   };
-  /** Hide (a built-in app) or remove (an app from the Plugin Gallery) one app of the menu, with Undo. */
+  /** Hide (a built-in app) or remove (an app from the Plugin Store) one app of the menu, with Undo. */
   const dropGroup = (item: (typeof menu)[number], removing: boolean) => {
     const before = { visibleTabs: workspace.visibleTabs, adminPicksTabs: (workspace as any).adminPicksTabs };
     setWorkspace((prev) => pickTabs(prev, Object.fromEntries(item.tabs.map((t) => [t, false]))));
     if (group.id === item.id) setTab("overview");
     const name = groupLabel(item.id, visible);
-    toasts.show(removing ? `${name} removed. Add it back any time from the Plugin Gallery.` : `${name} hidden. Show it again in Customize.`,
+    toasts.show(removing ? `${name} removed. Add it back any time from the Plugin Store.` : `${name} hidden. Show it again in Customize.`,
       [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, ...before } as Workspace)) }]);
   };
   const hiddenLearning: string[] = Array.isArray((workspace as any).hiddenLearning) ? (workspace as any).hiddenLearning : [];
@@ -1326,11 +1326,11 @@ function TeacherHubPage() {
     out.push({ id: "customize", kind: "Section", title: "Customize", sub: "Menu, folders and Home", keywords: "settings layout", icon: <Settings2 className="h-4 w-4" />, open: () => setCustomize(true) });
     out.push({ id: "notify", kind: "Section", title: "Notification settings", sub: "Morning summary, heads-ups and vacation mode", keywords: "notifications reminders alerts push phone bell vacation holiday break away out of office pause", open: () => setNotifyOpen(true) });
     out.push({ id: "passcode", kind: "Section", title: "Passcode & locks", sub: "Lock screens and notes", keywords: "lock passcode password privacy hide secure settings", icon: <Lock className="h-4 w-4" />, open: () => setLockSettings(true) });
-    out.push({ id: "store", kind: "Section", title: "Plugin Gallery", keywords: "add plugins apps store", icon: <ShoppingBag className="h-4 w-4" />, open: () => setStore(true) });
+    out.push({ id: "store", kind: "Section", title: "Plugin Store", keywords: "add plugins apps store", icon: <ShoppingBag className="h-4 w-4" />, open: () => setStore(true) });
     // Installed apps are Apps too (not a separate "Plugins" group), with their icons and colours.
     for (const d of myKits) { const Icon = kitIcon(d.icon); out.push({ id: `kit-${d.id}`, kind: "App", title: d.name, sub: d.tagline, icon: <Icon />, color: d.color, open: () => openKit(d.id) }); }
     for (const p of myNotesApps) out.push({ id: `notes-app-${p.id}`, kind: "App", title: p.name, icon: <StickyNote />, color: p.color, open: () => openNotesApp(p.id) });
-    // Apps not added yet: under "In the Plugin Gallery", opening straight on that app's page.
+    // Apps not added yet: under "In the Plugin Store", opening straight on that app's page.
     for (const p of pluginsFor("work", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })) {
       if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)) continue;
       const Icon = STORE_ICONS[p.icon] ?? kitIcon(p.icon);
@@ -1515,12 +1515,12 @@ function TeacherHubPage() {
                     <button type="button" onClick={() => setApps(false)} aria-label="Close" tabIndex={apps ? 0 : -1} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
                   </div>
                   {(() => {
-                    // Every app in the drawer, in one list, so they can all be arranged: the learning apps, the Plugin Gallery,
+                    // Every app in the drawer, in one list, so they can all be arranged: the learning apps, the Plugin Store,
                     // the hub's sections, then every app added from the App Store (components/family-hub/AppDrawerGrid.tsx).
                     const drawerItems: DrawerItem[] = [
                       ...((user.role === "teacher" || !!user.isAdmin) ? LEARNING_APPS.map((a) => { const Icon = a.icon; const has = learningAccess[a.id]; return { id: `learning-${a.id}`, label: a.label, icon: <Icon />, background: `linear-gradient(135deg, ${a.color}, ${a.color}cc)`,
                         corner: !has ? <span className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-[9px] font-bold shadow" style={{ color: a.color }}>Add</span> : undefined, onClick: () => openLearning(a.id, has) }; }) : []),
-                      { id: "store", label: "Plugin Gallery", icon: <ShoppingBag />, background: "var(--hub-accent, #5b3be0)", fixed: true, onClick: () => setStore(true) },
+                      { id: "store", label: "Plugin Store", icon: <ShoppingBag />, background: "var(--hub-accent, #5b3be0)", fixed: true, onClick: () => setStore(true) },
                       ...menu.map((m) => ({ id: m.id, label: groupLabel(m.id, visible), icon: GROUP_ICON[m.id], active: group.id === m.id, fixed: m.id === "home",
                         corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
                       ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
@@ -1637,7 +1637,7 @@ function TeacherHubPage() {
               const adminBlock = null;
               // Para Team (pages/ParaTeam.tsx): the teacher's shared space with their paras and 1:1s.
               // Everyone gets it: teachers make a team, paras (often free To-Do accounts) join one.
-              // Para Team is in the Plugin Gallery now (it shows under My apps once added).
+              // Para Team is in the Plugin Store now (it shows under My apps once added).
               const _paraBlock = <div key="para-team" className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                 <button type="button" onClick={() => { afterPick(); navigate("/para-team"); }} data-testid="hub-para-team" data-hub-nav title="Para Team: your paras and 1:1s, all in one place"
                   className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-700 transition hover:text-slate-950 md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2.5 md:px-3 md:py-1.5 md:text-left md:text-sm md:hover:bg-slate-100`}>
@@ -1692,7 +1692,7 @@ function TeacherHubPage() {
                 const before: string[] | undefined = (workspace as any).kitInstalled;
                 setWorkspace((prev) => ({ ...prev, kitInstalled: ((prev as any).kitInstalled as string[] | undefined ?? []).filter((k) => k !== d.id) } as typeof prev));
                 if (kitOpen === d.id) setKitOpen(null);
-                toasts.show(`${d.name} removed. Add it back any time from the Plugin Gallery.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
+                toasts.show(`${d.name} removed. Add it back any time from the Plugin Store.`, [{ label: "Undo", run: () => setWorkspace((prev) => ({ ...prev, kitInstalled: before ?? [] } as typeof prev)) }]);
               }, node: (<div key={`kit-${d.id}`} className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                   <button type="button" onClick={() => { closeApps(); openKit(d.id); afterPick(); }} aria-current={kitOpen === d.id ? "page" : undefined} data-testid={`hub-kit-${d.id}`} data-hub-nav
                     className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${kitOpen === d.id ? "" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
@@ -1803,7 +1803,7 @@ function TeacherHubPage() {
               <button type="button" onClick={() => { setStore(true); afterPick(); }} data-testid="hub-menu-app-store" data-hub-store
                 className="flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 md:min-h-11 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium">
                 <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ backgroundColor: "var(--hub-accent, #5b3be0)" }}><ShoppingBag className="h-3.5 w-3.5" /></span>
-                <span className={`${MENU_LABEL}`}>Plugin Gallery</span>
+                <span className={`${MENU_LABEL}`}>Plugin Store</span>
               </button>
             </div>
           </div>
@@ -1837,7 +1837,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-kit-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => setKitOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               {kitOpen === "link-page"
                 ? <LinkPageEditor page={workLinks} update={setWorkLinks} makeId={id} say={(m) => toasts.show(m, [])} where="work" />
@@ -1848,7 +1848,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-notes-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={() => setNotesAppOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <NotesKitApp key={notesAppOpen} name={notesAppPlugin("work", notesAppOpen)!.name} blurb={notesAppPlugin("work", notesAppOpen)!.description}
                 notes={notesAppRecords[notesAppOpen] ?? []} setNotes={(update) => setNotesAppRecords(notesAppOpen, update)} makeId={id} say={(m) => toasts.show(m, [])} />
@@ -1858,7 +1858,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-sheets-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <OfficeApp config={SHEETS} legacy={legacySheets(hubSheets, (sid) => setHubSheets((all) => all.filter((x) => x.id !== sid)))} say={(m) => toasts.show(m, [])} />
             </div>
@@ -1867,7 +1867,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-drive-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <DriveApp files={hubDrive} setFiles={setHubDrive} say={(m) => toasts.show(m, [])} token={token}
                 onReadWithAI={(f, blob) => setAdding({ preload: { file: new File([blob], f.name, { type: f.contentType || blob.type }), text: READ_DOC_ASK }, links: [{ kind: "file", id: f.id }] })} />
@@ -1877,7 +1877,7 @@ function TeacherHubPage() {
             <div data-kit-view className="space-y-3" data-testid="hub-drop-app-view">
               <div className="flex items-center justify-between gap-2">
                 <button type="button" onClick={closeApps} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><RailHide className="h-4 w-4" /> Back</button>
-                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Gallery</button>
+                <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag className="h-4 w-4" /> Plugin Store</button>
               </div>
               <DropApp say={(m) => toasts.show(m, [])} token={token} />
             </div>
@@ -1975,7 +1975,7 @@ function TeacherHubPage() {
               { id: "more", label: "Plan & data", icon: <Sparkles />, content: <>
                 <PlanCard hub="work" hubApps={appsIn("work", workspace)} />
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button type="button" onClick={() => { setStore(true); setCustomize(false); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 text-left text-sm text-slate-600 hover:bg-slate-50" data-testid="customize-plugin-store"><ShoppingBag className="h-5 w-5 shrink-0 text-slate-500" /><span><span className="block font-semibold text-slate-900">Browse the Plugin Gallery</span>Add plugins, tabs and connections.</span></button>
+                  <button type="button" onClick={() => { setStore(true); setCustomize(false); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-dashed border-slate-300 p-3 text-left text-sm text-slate-600 hover:bg-slate-50" data-testid="customize-plugin-store"><ShoppingBag className="h-5 w-5 shrink-0 text-slate-500" /><span><span className="block font-semibold text-slate-900">Browse the Plugin Store</span>Add plugins, tabs and connections.</span></button>
                   <button type="button" onClick={() => { setCustomize(false); window.dispatchEvent(new Event("arise:walkthrough")); }} className="flex min-h-11 items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left text-sm font-semibold text-violet-900 hover:bg-violet-100" data-testid="hub-take-tour"><Sparkles className="h-4 w-4 shrink-0" /> Take the tour again</button>
                 </div>
                 <HubDataPanel workspace={workspace} bytes={bytes} token={token} onAdopt={sync.adopt} />
@@ -2170,7 +2170,7 @@ function TeacherHubPage() {
           )}
 
           {false && tab === "start" && <GettingStarted hub="work" startRole={startingRole(user, "work")} canOpen={guideCanOpen} onOpen={guideOpen}
-            onRemove={() => { setWorkspace((p) => ({ ...p, visibleTabs: { ...p.visibleTabs, start: false } })); setTab("overview"); toasts.show("Getting started removed. Add it back any time from the Plugin Gallery.", [{ label: "Open Plugin Gallery", run: () => setStore(true) }]); }} />}
+            onRemove={() => { setWorkspace((p) => ({ ...p, visibleTabs: { ...p.visibleTabs, start: false } })); setTab("overview"); toasts.show("Getting started removed. Add it back any time from the Plugin Store.", [{ label: "Open Plugin Store", run: () => setStore(true) }]); }} />}
           {tab === "calendar" && <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} />}
           {tab === "goals" && <><HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />{(isTabOn("caseload", visible, seeAll) || workspace.goals.length > 0) && <GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} />}</>}
           {(tab === "iep" || tab === "caseload" || tab === "minutes") && <IepPage key={tab} start={tab === "caseload" ? "profile" : tab === "minutes" ? "minutes" : "overview"} startStudent={tab === "caseload" ? profileStudent : null} workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} token={token}
@@ -2231,7 +2231,7 @@ function TeacherHubPage() {
         setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
         app={{
           info: { apps: TAB_META.filter((t) => t.id !== "start" && isTabOn(t.id, visible, seeAll)).map((t) => ({ id: t.id, label: t.label })), gallery: [], themes: WORK_THEMES_ALL.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })), theme: layout.theme || "classic", night, nightAuto: autoNight, plan: "WorkHub" },
-          setPlugin: () => ({ ok: false, label: "Add WorkHub plugins from the Plugin Gallery" }),
+          setPlugin: () => ({ ok: false, label: "Add WorkHub plugins from the Plugin Store" }),
           setTheme: (tid) => setLayout(setHubTheme(layout, tid as HubThemeId)),
           setNight: (on) => setNightMode(on ? "night" : "day"),
           setNightAuto: () => setNightMode("auto"),

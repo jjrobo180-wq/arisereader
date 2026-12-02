@@ -1,4 +1,4 @@
-// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do (November 2026): each is a Plugin Gallery
+// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do (November 2026): each is a Plugin Store
 // plugin that opens in To Do's frame and look, with its menu as To Do's row of pages, signed in with the To
 // Duo account (one login), with its alerts opening it inside To Do. The four App Store apps stay as they are.
 import test from "node:test";
@@ -51,7 +51,7 @@ test("a family keeps its picks, cleaned, and a new family starts with none", () 
   assert.deepEqual(cleanFamily(old).superPages, {});
 });
 
-test("Plugin Gallery: each app is a featured Super apps plugin for everyone, and adding or removing it only switches it", () => {
+test("Plugin Store: each app is a featured Super apps plugin for everyone, and adding or removing it only switches it", () => {
   assert.ok(PLUGIN_CATEGORIES.life.includes("Super apps"));
   for (const teacher of [false, true]) {
     const life = pluginsFor("life", { teacher });

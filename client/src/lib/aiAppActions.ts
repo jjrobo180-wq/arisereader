@@ -58,7 +58,7 @@ export async function runAiAppAct(token: string | null, act: AppAct, appName = "
   };
 }
 
-/** The premium apps ("pro-potty"…) among the plugins they've added in this hub, from the Plugin Gallery. */
+/** The premium apps ("pro-potty"…) among the plugins they've added in this hub, from the Plugin Store. */
 export function premiumAppsOn(info: { gallery: { id: string; installed: boolean }[] } | undefined, hub: "life" | "family" | "work"): string[] {
   if (!info?.gallery?.length) return [];
   const on = new Set(info.gallery.filter((g) => g.installed).map((g) => g.id));

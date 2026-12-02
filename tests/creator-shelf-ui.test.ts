@@ -1,4 +1,4 @@
-// "Marketplace" in the Plugin Gallery: every hub's gallery (LifeHub, FamilyHub and WorkHub all use PluginStore),
+// "Marketplace" in the Plugin Store: every hub's gallery (LifeHub, FamilyHub and WorkHub all use PluginStore),
 // never for students, credits with Apple in the iPhone app and a card on the website, nothing that runs code.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(p, "utf8");
 
-test("every hub's Plugin Gallery has Marketplace, except for students", () => {
+test("every hub's Plugin Store has Marketplace, except for students", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const creators = !!token && !!user && user\.role !== "student";/);
   // In its own error boundary (Nov 29, 2026): if it ever breaks, only Marketplace says so, not the whole hub.

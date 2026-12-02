@@ -1,5 +1,5 @@
 // Brand marks for Arise's own premium apps that live in the hub menus (the owner, Dec 1, 2026): a colored tile with a
-// white symbol, like the Plugin Gallery's apps, so Arise Quizzes and Arise Messenger read as apps, not plain links.
+// white symbol, like the Plugin Store's apps, so Arise Quizzes and Arise Messenger read as apps, not plain links.
 // Sized by className (the tile); the symbol inside is a little smaller.
 import { ClipboardCheck, MessagesSquare, type LucideIcon } from "lucide-react";
 

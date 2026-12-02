@@ -1,5 +1,5 @@
 name: Dark mode check (every page, in a browser)
-# Every LifeHub/FamilyHub section, every WorkHub tab, Arise Intelligence and the Plugin Gallery, in night mode and a
+# Every LifeHub/FamilyHub section, every WorkHub tab, Arise Intelligence and the Plugin Store, in night mode and a
 # dark theme: text under 3:1 against what's behind it, and crashes. Results go to the dark-check branch.
 on:
   workflow_dispatch:

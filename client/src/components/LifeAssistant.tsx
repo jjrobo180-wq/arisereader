@@ -59,7 +59,7 @@ type Workspace = { tasks: ATask[]; lists: AList[]; family: Family };
 /** The app around the chat: what's in the menu and the gallery, and how to change them. */
 export type AssistantApp = {
   info: AppInfo;
-  /** Adds or removes a Plugin Gallery plugin; says what happened, or why it couldn't (ok false). */
+  /** Adds or removes a Plugin Store plugin; says what happened, or why it couldn't (ok false). */
   setPlugin: (id: string, on: boolean) => { ok: boolean; label: string };
   setTheme: (id: string) => void;
   setNight: (on: boolean) => void;
@@ -473,7 +473,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     if (a.type === "add_plugin" || a.type === "remove_plugin") {
       // By its id, the same plugin in this hub, or its name (the AI sometimes says "Meditations" or the other hub's id).
       const p = findPlugin(ap.info.gallery, a.id);
-      if (!p) return { label: `I couldn't find "${a.id}" in the Plugin Gallery, so nothing was added. Open Plugins to pick it.`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };
+      if (!p) return { label: `I couldn't find "${a.id}" in the Plugin Store, so nothing was added. Open Plugins to pick it.`, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };
       const on = a.type === "add_plugin";
       const said = ap.setPlugin(p.id, on);
       if (!said.ok) return { label: said.label, fixed: true, done: { label: "", world: worldNow(), prefs: latest.current.prefs, undo: (w, pr) => ({ world: w, prefs: pr }) } };

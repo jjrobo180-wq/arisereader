@@ -8,7 +8,7 @@ import { TemplateIcon, forHub, useTemplateCatalog } from "./templateCatalog";
 
 export type TablesHub = "life" | "family" | "work";
 
-/** The templates, as cards, each opening a preview with "Use this template". Used here and in the Plugin Gallery. */
+/** The templates, as cards, each opening a preview with "Use this template". Used here and in the Plugin Store. */
 export function TemplateCards({ hub, onUse, query = "", tone = "hub", limit }: { hub: TablesHub; onUse: (t: HubTemplateDef) => void; query?: string; tone?: "hub" | "store"; /** Only the first few, without shelves. */ limit?: number }) {
   const list = forHub(useTemplateCatalog(), hub);
   const [open, setOpen] = useState<HubTemplateDef | null>(null);

@@ -97,8 +97,8 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
     { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Arise Intelligence",
       body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”, “make a packing list”. It knows your day. Try it free {"5"} times; after that it comes with To Do Unlimited.</> },
     { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
-      body: <>{"500+"} plugins in the <b>Plugin Gallery</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
-      action: { label: "Open the Plugin Gallery", run: () => { close(); onGallery(); } } },
+      body: <>{"500+"} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
+      action: { label: "Open the Plugin Store", run: () => { close(); onGallery(); } } },
     { id: "customize", icon: <MoreHorizontal />, tint: "#db2777", title: "Make it yours",
       body: <>Hold anything on Home to move it. <b>⋯ → Customize</b> changes your look and the menu.</>,
       action: { label: "Open Customize", run: () => { close(); onCustomize("layout"); } } },
@@ -289,7 +289,7 @@ const markTipShowing = () => { try { localStorage.setItem(SHOWING_KEY, String(Da
 /** Things a tip must never cover: setup, the tour, a purchase or permission sheet, the AI chat. */
 const BUSY = '[data-testid="duo-setup"], [data-testid="app-walkthrough"], [data-testid="native-notify-ask"], [data-testid="todo-upgrade"], [data-testid="all-access-popup"], [data-testid="ai-consent"], [data-chat-night], [data-testid="look-sheet"]';
 
-/** Tips as you go: the first time someone opens WorkHub or FamilyHub, the Plugin Gallery or any plugin. One at a time,
+/** Tips as you go: the first time someone opens WorkHub or FamilyHub, the Plugin Store or any plugin. One at a time,
  *  at the bottom (above the tab bar), never in the way: nothing behind it is covered or blocked. */
 function GuideTips({ userId, space, place }: { userId: number | string; space: GuideSpace; place: string }) {
   const plugins = useMemo(() => pluginsFor(space === "work" ? "work" : "life", { teacher: true, arise: true, includeRetired: true }), [space]);

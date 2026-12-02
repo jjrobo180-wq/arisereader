@@ -1,7 +1,7 @@
 """Sets up the Arise Credits packs as consumable in-app purchases in App Store Connect (shared/creatorStore.ts
 CREDIT_PACKS): <bundle>.credits.500 at $4.99, <bundle>.credits.1000 at $9.99 and <bundle>.credits.2500 at
 $24.99 in the US (Apple's matching price everywhere else), with English names, descriptions and availability in
-every country. Credits buy plugins people make and sell in the Plugin Gallery. Safe to run again: it only adds
+every country. Credits buy plugins people make and sell in the Plugin Store. Safe to run again: it only adds
 what's missing.
 
 Left for the App Store Connect website (the API can't): the review screenshot for the first submission, and
@@ -20,8 +20,8 @@ from apple_signing import token  # noqa: E402
 AUTH = token()
 APPS = [b for b in os.environ.get("APPS", "com.arisereader.arisetodo").split() if b]
 PACKS = [("500", "4.99"), ("1000", "9.99"), ("2500", "24.99")]
-REVIEW_NOTE = ("Arise Credits buy plugins that other people made and sell in the Plugin Gallery (a checklist, a "
-               "tracker, a list of ideas). Sign in with the review account, open the Plugin Gallery, tap Credits, buy "
+REVIEW_NOTE = ("Arise Credits buy plugins that other people made and sell in the Plugin Store (a checklist, a "
+               "tracker, a list of ideas). Sign in with the review account, open the Plugin Store, tap Credits, buy "
                "a pack, then open any plugin From creators and tap Get.")
 
 
@@ -70,7 +70,7 @@ def pack(bundle, app_id, have, credits, price):
 
     if not every(f"v2/inAppPurchases/{iid}/inAppPurchaseLocalizations"):
         api("inAppPurchaseLocalizations", {"data": {"type": "inAppPurchaseLocalizations", "attributes": {
-            "locale": "en-US", "name": name, "description": "Buy plugins people make in the Plugin Gallery."}, "relationships": {"inAppPurchaseV2": rel("inAppPurchases", iid)}}})
+            "locale": "en-US", "name": name, "description": "Buy plugins people make in the Plugin Store."}, "relationships": {"inAppPurchaseV2": rel("inAppPurchases", iid)}}})
         print(f"ok   {bundle}: {product_id} name and description")
 
     try:

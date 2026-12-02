@@ -69,12 +69,12 @@ const FITS: Partial<Record<PlanFocus, string[]>> = {
   organized: ["life-office-doc"], career: ["life-office-doc"], goals: ["life-office-doc"], create: ["life-office-doc"],
   read: ["life-wiki"], learn: ["life-wiki"], water: ["life-fit-water"], mornings: ["life-focushub"],
 };
-/** How many favorites the step shows: the list above, topped up with the Plugin Gallery's featured ones
+/** How many favorites the step shows: the list above, topped up with the Plugin Store's featured ones
  *  (so the step is never empty if a plugin above is renamed or retired). */
 const STARTER_COUNT = 14;
 /** The planner takes up to 12 goals (shared/lifePlan.ts cleanPlanRequest). */
 const MAX_GOALS = 12;
-/** Adds one plugin to LifeHub, whatever kind it is (the same as the Plugin Gallery's Add). */
+/** Adds one plugin to LifeHub, whatever kind it is (the same as the Plugin Store's Add). */
 function addLifePlugin(f: Family, p: Plugin): Family {
   const t = p.target;
   if (t.kind === "fitPart") return { ...f, fitInstalled: setFitInstalled(f.fitInstalled, p.id, true) };
@@ -286,7 +286,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
         </>}
 
         {step === "apps" && <>
-          {head("Choose your first plugins", <>Here are favorites to start with. There are <b className="font-semibold text-[#111018]">{PLUGIN_COUNT_LABEL} plugins</b> in the Plugin Gallery whenever you want more.</>)}
+          {head("Choose your first plugins", <>Here are favorites to start with. There are <b className="font-semibold text-[#111018]">{PLUGIN_COUNT_LABEL} plugins</b> in the Plugin Store whenever you want more.</>)}
           {!unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-center text-[12.5px] text-[#3f35c9]" data-testid="setup-free-note">{roomLeft > 0 ? `Free includes 3 plugins. ${roomLeft} left to pick.` : "Your 3 free plugins are picked."} Unlimited unlocks every plugin.</p>}
           <div className="mt-3 grid grid-cols-2 gap-2" data-testid="setup-apps">
             {starters.map(({ id, icon: Icon, p, fits }) => { const on = picked.includes(id); const counts = uses(p); const full = !on && counts && roomLeft <= 0; return <button key={id} type="button" aria-pressed={on} disabled={full} onClick={() => setPicked(toggle(picked, id))} data-testid={`setup-app-${id}`}

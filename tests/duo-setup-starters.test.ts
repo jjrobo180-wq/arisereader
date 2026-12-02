@@ -1,5 +1,5 @@
 // The setup's "Choose your first plugins" step lists plugins by id. Every id must still be in the
-// Plugin Gallery, or the step shows up empty (it did, after plugins were renamed).
+// Plugin Store, or the step shows up empty (it did, after plugins were renamed).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,5 +11,5 @@ test("every first-plugin pick in the setup is a real LifeHub plugin", () => {
   const ids = [...block.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
   assert.ok(ids.length >= 4, "the setup suggests a handful of plugins");
   const life = new Set(pluginsFor("life", { teacher: false, arise: false }).map((p) => p.id));
-  for (const id of ids) assert.ok(life.has(id), `${id} is in the Plugin Gallery`);
+  for (const id of ids) assert.ok(life.has(id), `${id} is in the Plugin Store`);
 });

@@ -1,4 +1,4 @@
-/* The Plugin Gallery keeps one design in every look. It opens on the page body, and the body carries the look's
+/* The Plugin Store keeps one design in every look. It opens on the page body, and the body carries the look's
    classes so pop-ups take the look's colors (HubLook.tsx); those rules repainted parts of the gallery: the
    look's card color on the search box and on the Plugin of the day's button, the look's corners on every card
    and row, and its display font on the headings. Here the gallery's own shapes, colors and type win. */

@@ -1,4 +1,4 @@
-// "Marketplace" in the Plugin Gallery: plugins other people make and sell (server/creatorStore.ts,
+// "Marketplace" in the Plugin Store: plugins other people make and sell (server/creatorStore.ts,
 // the rules and money in shared/creatorStore.ts). Shown in every hub's gallery (LifeHub, FamilyHub, WorkHub)
 // for everyone but students. Screens: the shelves, a plugin's page, a creator's page (follow, tip, bundle),
 // the maker (CreatorStudio), Arise Credits, using a plugin you have, and Arise's review queue (admins).
@@ -392,7 +392,7 @@ export function CreatorComingSoon({ isAdmin, onPreview }: { isAdmin: boolean; on
     [<Hammer key="h" className="h-5 w-5" />, "Make a plugin, no code", "A checklist, list, daily tracker or card deck, with a live preview as you go."],
     [<Coins key="c" className="h-5 w-5" />, "Price it", "Free, or $0.99 to $9.99. You keep 70% of every sale and tip."],
     [<ShieldCheck key="s" className="h-5 w-5" />, "Checked by Arise", "Every plugin is reviewed before it's listed, so the gallery stays safe."],
-    [<Store key="t" className="h-5 w-5" />, "Sold to everyone on Arise", "People find it in the Plugin Gallery, rate it, follow you and tip you."],
+    [<Store key="t" className="h-5 w-5" />, "Sold to everyone on Arise", "People find it in the Plugin Store, rate it, follow you and tip you."],
   ];
   return <section className="space-y-5" data-testid="creator-coming-soon" aria-labelledby="creator-soon-title">
     <div className="overflow-hidden rounded-3xl border border-[var(--s-line)] p-6 sm:p-8" style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>

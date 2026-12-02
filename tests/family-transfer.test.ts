@@ -30,7 +30,7 @@ test("Kitchen's share is Kitchen (it took over the old meal plan's id), not the 
   assert.deepEqual(itemForShare("app:potty"), { kind: "app", app: "life-pro-potty" });
   assert.deepEqual(itemForShare("life:tasks"), { kind: "tasks" });
   assert.equal(itemForShare("life:health:m1"), null, "Food & fitness is part of the retired Health app");
-  // A premium app that took over an AI tool keeps that tool's plugin id, the one the Plugin Gallery installs.
+  // A premium app that took over an AI tool keeps that tool's plugin id, the one the Plugin Store installs.
   assert.equal(proPluginId("journal"), "life-ai-journal-reflect");
   // Every app that can be shared has a place in a hub.
   for (const a of SHARED_APPS) assert.ok(itemForShare(a.id) || ["health", "cycle", "pills", "mood", "meditate", "habits", "gratitude", "checkups", "sleep", "workouts", "medical"].includes(a.section), a.id);

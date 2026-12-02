@@ -1712,14 +1712,14 @@ export async function registerRoutes(
       const [before, otherSaved] = await Promise.all([savedHub(hub, Number(user.id)), savedHub(other, Number(user.id))]);
       const otherApps = appsIn(other, otherSaved);
       if (growsPastFree(appsIn(hub, before) + otherApps, mine + otherApps)) {
-        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Gallery. Remove one, or get Arise To Do Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
+        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Store. Remove one, or get Arise To Do Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
       }
       next();
     } catch (error: any) {
       // Never bypass subscription enforcement because Stripe or the database is slow:
       // the existing saved hub stays untouched and the person can retry safely.
       console.error("[todo-plan] Could not verify app allowance:", error?.message);
-      return res.status(503).json({ message: "Could not verify your Plugin Gallery allowance. Please try again." });
+      return res.status(503).json({ message: "Could not verify your Plugin Store allowance. Please try again." });
     }
   });
   /** Free or Unlimited, apps added in each hub, and this month's AI, for the hubs' plan card and upgrade box. */
@@ -1790,7 +1790,7 @@ export async function registerRoutes(
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
     sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, options) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
   });
-  // Plugins people make and sell in the Plugin Gallery (server/creatorStore.ts): credits, the review queue, payouts.
+  // Plugins people make and sell in the Plugin Store (server/creatorStore.ts): credits, the review queue, payouts.
   registerCreatorRoutes(app, authMiddleware, {
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
@@ -2300,7 +2300,7 @@ export async function registerRoutes(
     tremendous: tremendousSender(process.env.TREMENDOUS_API_KEY, process.env.TREMENDOUS_FUNDING_SOURCE || "balance"),
   });
 
-  // Templates for the Plugin Gallery (shared/hubTemplates.ts): served from here so new ones need no app update.
+  // Templates for the Plugin Store (shared/hubTemplates.ts): served from here so new ones need no app update.
   registerHubTemplateRoutes(app, authMiddleware, {
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),

@@ -33,7 +33,7 @@ test("the app does it, says so plainly when it can't, and the AI knows which hub
   const ui = readFileSync("client/src/components/LifeAssistant.tsx", "utf8");
   assert.match(ui, /const agreed = agreedAppAction\(content, lastReply, latest\.current\.app\?\.info, actions\);/);
   assert.match(ui, /const p = findPlugin\(ap\.info\.gallery, a\.id\);/);
-  assert.match(ui, /I couldn't find "\$\{a\.id\}" in the Plugin Gallery/);
+  assert.match(ui, /I couldn't find "\$\{a\.id\}" in the Plugin Store/);
   assert.match(ui, /They're in \$\{hub === "work" \? "WorkHub"/);
   assert.match(ASSISTANT_SYSTEM, /look at "gallery" and use its exact name/);
 });

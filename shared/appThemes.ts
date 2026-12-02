@@ -67,7 +67,7 @@ export const HUB_THEMES: HubTheme[] = [
     radius: "sharp", shadow: "hard", font: "mono", homeLayout: "terminal",
   },
   // Arise Feed as a theme (Nov 29, 2026; it was a plugin): Home is the full-screen swipe feed of your day and the
-  // world, and everything else (menu, plugins, Plugin Gallery, Arise Intelligence, tracking, settings) works as usual.
+  // world, and everything else (menu, plugins, Plugin Store, Arise Intelligence, tracking, settings) works as usual.
   {
     id: "feed", name: "Arise Feed", tagline: "Home is a swipe feed of your whole day. Everything else stays.",
     swatch: ["#16161d", "#f8fafc", "#a78bfa"],

@@ -61,7 +61,7 @@ export const ICONS: Record<string, LucideIcon> = {
 };
 
 /** The store's name, as people see it everywhere. */
-export const STORE_NAME = "Plugin Gallery";
+export const STORE_NAME = "Plugin Store";
 
 /**
  * Scrolls to a connection's setup box once the hub has drawn it (the tab or section opens first),
@@ -127,7 +127,7 @@ type AppAccess = Partial<Record<"history" | "math" | "social", boolean>>;
 
 export type PluginStoreProps = {
   hub: PluginHub;
-  /** Open straight on one app's page (search's "In the Plugin Gallery" results). */
+  /** Open straight on one app's page (search's "In the Plugin Store" results). */
   initialOpen?: string;
   /** Teachers (and admins) have both hubs and see the teacher-only apps. */
   teacher: boolean;

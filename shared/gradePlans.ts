@@ -1,4 +1,4 @@
-// Arise WorkHub: Grade Plans (a Plugin Gallery plugin). The teacher uploads grades (a gradebook export,
+// Arise WorkHub: Grade Plans (a Plugin Store plugin). The teacher uploads grades (a gradebook export,
 // a photo, a PDF, pasted text); the AI finds missing work and failed tests or worksheets; the teacher
 // picks which to act on, and the AI writes a plan for each student: the steps, an email to each class
 // teacher asking for a retake and where to find it, an email to the parents and one to the advisor.

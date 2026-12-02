@@ -181,7 +181,7 @@ function TodoAdd() {
 function TodoGallery() {
   const tile = (n: string, c: string, e: string) => <div style={{ ...card, padding: "6px 7px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, minWidth: 0 }}><span style={{ width: 22, height: 22, flexShrink: 0, borderRadius: 7, background: c, display: "grid", placeItems: "center", fontSize: 11 }}>{e}</span><Txt s={8.5} w={700} style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{n}</Txt></div>;
   return <Phone>
-    <div style={abs({ top: 26, left: 12 })}><Txt s={17} w={800}>Plugin Gallery</Txt></div>
+    <div style={abs({ top: 26, left: 12 })}><Txt s={17} w={800}>Plugin Store</Txt></div>
     <div style={abs({ top: 56, left: 10, right: 10, ...card, padding: 10, background: "linear-gradient(150deg,#fff,#f3f0ff)" })}>
       <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
         <span style={{ width: 40, height: 40, borderRadius: 11, background: "linear-gradient(160deg,#4ade80,#15803d)", display: "grid", placeItems: "center", fontSize: 20 }}>💵</span>

@@ -1,4 +1,4 @@
-// Templates in the Plugin Gallery (shared/hubTemplates.ts), served from here so a new one reaches every hub
+// Templates in the Plugin Store (shared/hubTemplates.ts), served from here so a new one reaches every hub
 // and every phone the next time the gallery opens, with no app update: they're data, drawn by screens the app
 // already has.
 //

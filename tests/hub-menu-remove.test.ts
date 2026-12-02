@@ -1,4 +1,4 @@
-// WorkHub's menu: every Plugin Gallery app under My plugins can be removed (Office apps like Résumé Builder
+// WorkHub's menu: every Plugin Store app under My plugins can be removed (Office apps like Résumé Builder
 // and Math Lessons had no Remove), and an Arise chip on a to-do sits on its own line under the title.
 // Run with: npx tsx --test tests/hub-menu-remove.test.ts
 import test from "node:test";
@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 const hub = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
 const tasks = readFileSync(new URL("../client/src/components/teacher-hub/HubTasks.tsx", import.meta.url), "utf8");
 
-test("every My plugins item has Remove, done the way the Plugin Gallery does it", () => {
+test("every My plugins item has Remove, done the way the Plugin Store does it", () => {
   for (const k of ["office:${a.id}", "notes:${p.id}", "sheets:${a.id}"]) assert.ok(hub.includes(`key: \`${k}\`, label: `) && hub.includes(`remove: () => removeWorkApp(`), k);
   assert.match(hub, /key: "drive", label: drivePlugin\.name, remove: \(\) => removeWorkApp\(drivePlugin\)/);
   assert.match(hub, /key: "drop", label: dropPlugin\.name, remove: \(\) => removeWorkApp\(dropPlugin\)/);

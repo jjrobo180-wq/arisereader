@@ -27,7 +27,7 @@ export type SuperApp = {
   tagline: string;
   description: string;
   features: string[];
-  /** A lucide icon name the Plugin Gallery knows (components/plugin-store/PluginStore.tsx ICONS). */
+  /** A lucide icon name the Plugin Store knows (components/plugin-store/PluginStore.tsx ICONS). */
   icon: string;
   color: string;
   /** Its own App Store listing, for "Also on iPhone". */

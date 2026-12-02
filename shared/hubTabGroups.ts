@@ -69,7 +69,7 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "stepquizzes", label: "Step-by-step quizzes", tabs: ["stepquizzes"] },
   // Arise Chat (shared/teamChat.ts): Teams-style chat; the same plugin in LifeHub and FamilyHub.
   { id: "teamchat", label: "Arise Messenger", tabs: ["teamchat"] },
-  // Daily Check-in: the 60-second check-in card, added from the Plugin Gallery (off until then).
+  // Daily Check-in: the 60-second check-in card, added from the Plugin Store (off until then).
   { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.

@@ -1,4 +1,4 @@
-// The Plugin Gallery in a real browser (iPhone Safari's engine and Chrome on a computer): the built app
+// The Plugin Store in a real browser (iPhone Safari's engine and Chrome on a computer): the built app
 // (dist/public) signed in to Arise To Duo with the server mocked. It opens the gallery, checks the Premium
 // and Mini switch, a shelf, searches ("final grade", "gift dates", "docs", "health lite"), clears the
 // search, and opens a plugin's page. Run by plugin-store-check.yml; results go to the plugin-store-check branch.
@@ -77,12 +77,12 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
     await page.waitForTimeout(6000);
     if (!(await page.getByTestId("plugin-store").isVisible().catch(() => false))) {
       await closePopups(page);
-      // Open it the way a person does: the Plugins button in the bottom bar (or the menu's Plugin Gallery).
-      const btn = page.getByRole("button", { name: /^(plugins|plugin gallery)$/i }).first();
+      // Open it the way a person does: the Plugins button in the bottom bar (or the menu's Plugin Store).
+      const btn = page.getByRole("button", { name: /^(plugins|plugin store)$/i }).first();
       if (await btn.isVisible().catch(() => false)) await btn.click(); else await page.getByText(/^Plugins$/).first().click().catch(() => {});
       await page.waitForTimeout(1500);
       if (!(await page.getByTestId("plugin-store").isVisible().catch(() => false))) {
-        const gallery = page.getByText(/^(Plugin Gallery|Get more plugins|Browse plugins|Add plugins)/i).first();
+        const gallery = page.getByText(/^(Plugin Store|Get more plugins|Browse plugins|Add plugins)/i).first();
         if (await gallery.isVisible().catch(() => false)) { await gallery.click(); await page.waitForTimeout(1500); }
       }
       await shot("0-opening");

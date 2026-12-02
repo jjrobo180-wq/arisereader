@@ -1,4 +1,4 @@
-// Templates: Notion-style tables with formulas, offered in the Plugin Gallery next to Premium apps and Mini
+// Templates: Notion-style tables with formulas, offered in the Plugin Store next to Premium apps and Mini
 // plugins (the owner named them, Dec 1, 2026), in LifeHub, FamilyHub and WorkHub.
 //
 // A template is DATA, not code: its columns, starting rows, views and totals. The app already knows how to

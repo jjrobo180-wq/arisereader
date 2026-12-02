@@ -1000,7 +1000,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const pinnableApps = [...pinnableNotes, ...pinnableSheets, ...(drivePlugin ? [drivePlugin] : []), ...(dropPlugin ? [dropPlugin] : [])];
   // FamilyHub's layout is the family's: it never sets your light/dark (one setting for every hub, Dec 1, 2026).
   const layout = withSharedLook(cleanLifeLayout(family.layout, pinnableApps.map((p) => p.id)), familySpace ? undefined : "life");
-  // The computer's side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Gallery apps and the other
+  // The computer's side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Store apps and the other
   // plugins (Notes, Sheets and Office apps, Drive, Dropbox, kits) move up and down past each other freely.
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.
   const lifeMovable = collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => (TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader") as string[];
@@ -1010,7 +1010,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Home and Tasks first, then the list you arrange, then Notifications and Family & settings.
   const lifeFixed = collapseGroups(builtInSections, sections).filter((id) => !(TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader");
   const lifeMenuKeys = [...lifeFixed.filter((id) => id === "home" || id === "tasks"), ...lifeOrder, ...lifeFixed.filter((id) => id !== "home" && id !== "tasks")];
-  // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Gallery app keeps it outside).
+  // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Store app keeps it outside).
   const lifeFolders = layout.folders.map((f) => ({ ...f, items: f.items.filter((id) => builtInSections.includes(id as FamilySection)) }))
     .filter((f, i) => f.items.length > 0 || layout.folders[i].items.length === 0);
   const lifeFolderOf = (key: string) => lifeFolders.find((f) => f.items.includes(key))?.id;
@@ -1171,7 +1171,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     const dw = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
     // Apps: everything in the menu (sections and installed apps), with their icons, like a phone's search.
     for (const it of phoneItems) out.push({ id: `s-${it.id}`, kind: "Section", title: it.label, icon: it.icon, color: it.color, open: it.onClick });
-    // Apps not added yet: under "In the Plugin Gallery", opening straight on that app's page.
+    // Apps not added yet: under "In the Plugin Store", opening straight on that app's page.
     for (const p of pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })) {
       if (!isAddable(p) || lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled)) continue;
       const Icon = STORE_ICONS[p.icon] ?? kitIcon(p.icon);
@@ -1181,7 +1181,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     if (!family.briefOff) out.push({ id: "brief", kind: "Section", title: "Daily Brief", sub: "Today at a glance", keywords: "morning summary today brief", icon: <Sun />, open: () => setBriefOpen(true) });
     out.push({ id: "customize", kind: "Section", title: "Customize", sub: "Menu, folders and Home", keywords: "settings layout", icon: <Settings2 />, open: () => setCustomizing(true) });
     out.push({ id: "passcode", kind: "Section", title: "Passcode & locks", sub: "Lock plugins and notes", keywords: "lock passcode password privacy hide secure settings", icon: <Lock />, open: () => setLockSettings(true) });
-    out.push({ id: "store", kind: "Section", title: "Plugin Gallery", keywords: "add plugins apps store", icon: <ShoppingBag />, open: () => setStore(true) });
+    out.push({ id: "store", kind: "Section", title: "Plugin Store", keywords: "add plugins apps store", icon: <ShoppingBag />, open: () => setStore(true) });
     for (const t of data.tasks) out.push({ id: t.id, kind: "Tasks", title: t.title, sub: [t.done ? "Done" : "", t.due && `Due ${dw(t.due)}`].filter(Boolean).join(" · "), keywords: t.notes, open: () => goSection("tasks") });
     for (const e of f.events) out.push({ id: e.id, kind: "Calendar", title: e.title, sub: [dw(e.date), e.location].filter(Boolean).join(" · "), keywords: e.notes, open: () => goSection("calendar") });
     for (const n of f.notes) out.push({ id: n.id, kind: "Notes", title: n.locked ? n.title || "Locked note" : n.title || n.body.slice(0, 60) || "Note", keywords: n.locked ? "" : n.body.slice(0, 400), open: () => goSection("notes") });
@@ -1248,7 +1248,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   openFitRef.current = openFit;
   const closeApps = () => { setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false); setKitOpenState(null); };
   /** A tapped notification must land on its screen, not behind whatever was open: full-page apps, the task editor (it's
-   *  kept for 12 hours and reopens by itself when the app starts), the Plugin Gallery, search, Customize and the menus. */
+   *  kept for 12 hours and reopens by itself when the app starts), the Plugin Store, search, Customize and the menus. */
   const dismissOverlays = () => {
     closeApps();
     reopened.current = true; setOpenTaskId(null); setEditing(null);
@@ -1307,7 +1307,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...myTrackers.map((t) => ({ id: `kit-fit:${t.id}`, label: t.name, icon: <OfficeAppIcon icon={t.icon} />, active: kitOpen === `fit:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`fit:${t.id}`); } })),
     ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, active: kitOpen === `tables:${t.id}`, color: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
-    { id: "app-store", label: "Plugin Gallery", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
+    { id: "app-store", label: "Plugin Store", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
   ];
   // Passcode lock (components/lock/PrivacyLock.tsx): which app is open, and the apps that can be locked.
   const openAppId = notesAppOpen ? `notes-app-${notesAppOpen}` : sheetsAppOpen ? `sheets-app-${sheetsAppOpen}` : driveOpen ? "drive-app" : dropOpen ? "drop-app" : kitOpen ? `kit-${kitOpen}` : leadOf(shown, sections);
@@ -1484,9 +1484,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       })}
     </div>
   </div>;
-  /** Adds or removes a Plugin Gallery app: used by the gallery and by the menu's remove buttons. */
+  /** Adds or removes a Plugin Store app: used by the gallery and by the menu's remove buttons. */
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri in a hub that doesn't have it yet:
-  // it's added (the same as from the Plugin Gallery, free plan's limit included), then it opens.
+  // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
   aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
   /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
@@ -1550,8 +1550,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           goToHomePart("widgets");
         }
       };
-  /** Removes an app from the menu right where it is (no trip to the Plugin Gallery). Its saved data stays; adding it
-   *  back from the Plugin Gallery brings everything back. */
+  /** Removes an app from the menu right where it is (no trip to the Plugin Store). Its saved data stays; adding it
+   *  back from the Plugin Store brings everything back. */
   const removeFromMenu = (id: FamilySection) => {
     const label = SECTION_INFO[id].label;
     // Asked in the page, not with window.confirm: a browser told to stop a page's dialogs (and some phone
@@ -1561,7 +1561,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       if (shown === id) goSection("home");
     } });
   };
-  /** Removes a Plugin Gallery app that isn't a menu section (a Notes or Sheets app, Drive, Drop, a kit), the same way the gallery does. */
+  /** Removes a Plugin Store app that isn't a menu section (a Notes or Sheets app, Drive, Drop, a kit), the same way the gallery does. */
   const removeApp = (p: Plugin) => setRemoving({ label: p.name, run: () => togglePlugin(p, false) });
   const removeX = (label: string, onClick: () => void, testId: string) => dsk === "compact" ? null : (
     <button type="button" onClick={onClick} aria-label={`Remove ${label} from the menu`} title="Remove from the menu" data-testid={testId}
@@ -1716,7 +1716,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       items: [...eventsOn(family, date).map((e) => ({ id: e.id, time: e.time, title: e.title })), ...data.tasks.filter((t) => !t.done && t.due === date).map((t) => ({ id: t.id, time: t.time, title: t.title }))] };
   });
   const osTasks = data.tasks.map((task) => { const list = data.lists.find((row) => row.id === task.listId); return { id: task.id, title: task.title, done: task.done, due: task.due, late: !task.done && !!task.due && task.due < currentDay, dueLabel: task.due ? prettyDate(task.due) : "", listName: list?.name ?? "", color: list?.color ?? "", assignee: task.assignee ?? "", notes: task.notes ?? "" }; });
-  /** Arise Intelligence's view of the app (components/LifeAssistant.tsx): the menu, the whole Plugin Gallery, the theme, and
+  /** Arise Intelligence's view of the app (components/LifeAssistant.tsx): the menu, the whole Plugin Store, the theme, and
    *  how to change them, the same way the gallery and Customize do. */
   const assistantApp = (): AssistantApp => {
     const gallery = pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin }).filter(isAddable);
@@ -1734,7 +1734,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
         if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Arise To Do Unlimited adds every plugin.` }; }
         togglePlugin(p, on);
-        return { ok: true, label: on ? `Added ${p.name} from the Plugin Gallery` : `Removed ${p.name} (its data is kept)` };
+        return { ok: true, label: on ? `Added ${p.name} from the Plugin Store` : `Removed ${p.name} (its data is kept)` };
       },
       setTheme: (id) => setLayout(setTheme(layout, id as HubThemeId)),
       setNight: (on) => setNightMode(on ? "night" : "day"),
@@ -1762,10 +1762,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {removing && <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="life-remove-title" data-testid="life-remove-confirm" onClick={() => setRemoving(null)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 id="life-remove-title" className="text-base font-bold text-slate-900">Remove {removing.label} from your menu?</h2>
-        <p className="mt-1.5 text-sm text-slate-600">Everything saved in it stays. Add it back any time from the Plugin Gallery.</p>
+        <p className="mt-1.5 text-sm text-slate-600">Everything saved in it stays. Add it back any time from the Plugin Store.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" autoFocus onClick={() => setRemoving(null)} className="min-h-11 rounded-xl px-4 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-          <button type="button" data-testid="life-remove-yes" onClick={() => { const r = removing; setRemoving(null); r.run(); setMessage(`${r.label} removed. Add it back any time from the Plugin Gallery.`); }} className="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Remove</button>
+          <button type="button" data-testid="life-remove-yes" onClick={() => { const r = removing; setRemoving(null); r.run(); setMessage(`${r.label} removed. Add it back any time from the Plugin Store.`); }} className="min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700">Remove</button>
         </div>
       </div>
     </div>}
@@ -1846,7 +1846,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           </CustomizeGroup>
           <CustomizeGroup title="More settings">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button type="button" onClick={() => { setCustomizing(false); setStore(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#292446] px-4 text-sm font-bold text-white"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => { setCustomizing(false); setStore(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#292446] px-4 text-sm font-bold text-white"><ShoppingBag size={16} /> Plugin Store</button>
               <button type="button" onClick={() => { setCustomizing(false); setSection("family"); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-700 ring-1 ring-slate-200"><Settings2 size={16} /> Sections, family and settings</button>
               <button type="button" onClick={() => { setCustomizing(false); setLockSettings(true); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-slate-700 ring-1 ring-slate-200"><Lock size={16} /> Passcode & locks</button>
               <button type="button" onClick={() => { setCustomizing(false); window.dispatchEvent(new Event("arise:walkthrough")); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-violet-50 px-4 text-sm font-bold text-violet-800 ring-1 ring-violet-200 hover:bg-violet-100" data-testid="life-take-tour">Take the tour again</button>
@@ -1941,7 +1941,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {renderSectionItems(lifeMenuKeys)}
 
         </nav>
-        <div className={`hidden px-3 pt-2 duo-book:block ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}><button type="button" onClick={() => setStore(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-bold text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-[#5f4dc8]" data-testid="lifehub-plugin-store"><ShoppingBag size={18} />Plugin Gallery</button></div>
+        <div className={`hidden px-3 pt-2 duo-book:block ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}><button type="button" onClick={() => setStore(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-bold text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-[#5f4dc8]" data-testid="lifehub-plugin-store"><ShoppingBag size={18} />Plugin Store</button></div>
         <div className={`mt-auto hidden px-5 pb-7 pt-6 ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}>
           <div className="rounded-2xl bg-[#f4f1ff] p-4">
             <div className="mb-2 inline-flex rounded-xl bg-white p-2 text-[#715fe3]"><Heart size={18} /></div>
@@ -1982,7 +1982,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {notesAppOpen && notesAppPlugin("life", notesAppOpen) && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setNotesAppOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ArrowLeft size={16} /> Back</button>
-              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Store</button>
             </div>
             <NotesKitApp key={notesAppOpen} name={notesAppPlugin("life", notesAppOpen)!.name} blurb={notesAppPlugin("life", notesAppOpen)!.description}
               notes={family.notesApps[notesAppOpen] ?? []} setNotes={(update) => setNotesAppRecords(notesAppOpen, update)} makeId={makeId} say={setMessage} />
@@ -1990,21 +1990,21 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {sheetsAppOpen && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setSheetsAppOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ArrowLeft size={16} /> Back</button>
-              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Store</button>
             </div>
             <OfficeApp config={SHEETS} legacy={legacySheets(sheets, (sid) => setSheets((all) => all.filter((x) => x.id !== sid)))} say={setMessage} />
           </div>}
           {driveOpen && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setDriveOpen(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ArrowLeft size={16} /> Back</button>
-              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Store</button>
             </div>
             <DriveApp files={driveFiles} setFiles={setDriveFiles} say={setMessage} token={token} />
           </div>}
           {dropOpen && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setDropOpen(false)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ArrowLeft size={16} /> Back</button>
-              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Store</button>
             </div>
             <DropApp say={setMessage} token={token} />
           </div>}
@@ -2021,7 +2021,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {kitOpen && kitDef(kitOpen) && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setKitOpen(null)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ArrowLeft size={16} /> Back</button>
-              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Gallery</button>
+              <button type="button" onClick={() => setStore(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 hover:bg-slate-100"><ShoppingBag size={16} /> Plugin Store</button>
             </div>
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}

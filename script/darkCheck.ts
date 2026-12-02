@@ -1,6 +1,6 @@
 // Dark mode, every page: the built app in a real browser (iPhone Safari's engine), signed in to Arise To Duo with the
 // server mocked, in night mode and in a dark theme. It opens every LifeHub/FamilyHub section, every WorkHub tab,
-// Arise Intelligence, the Plugin Gallery and Customize, and measures every bit of text against what's behind it.
+// Arise Intelligence, the Plugin Store and Customize, and measures every bit of text against what's behind it.
 // Text under 3:1 (hard to read) is listed with the page, the words and both colors; crashes are listed too.
 // Run by dark-check.yml; results and screenshots of every page with a problem go to the dark-check branch.
 import { readFile, stat, mkdir, writeFile, appendFile } from "node:fs/promises";
@@ -149,7 +149,7 @@ for (const mode of MODES) {
       if (await page.getByText("Something went wrong").first().isVisible().catch(() => false)) { crashes++; note(`CRASH ${mode.id} life-${s}: the page showed "Something went wrong"`); await page.screenshot({ path: `${OUT}/${mode.id}-CRASH-life-${s}.png` }).catch(() => {}); await page.goto("https://arisetodo.com/app#/to-do?go=home"); await page.waitForTimeout(5000); continue; }
       await report(page, mode.id, `life-${s}`);
     }
-    // Arise Intelligence, the Plugin Gallery and Customize.
+    // Arise Intelligence, the Plugin Store and Customize.
     await page.evaluate(() => window.dispatchEvent(new CustomEvent("arise-ai-open", { detail: { text: "" } })));
     await page.waitForTimeout(1500);
     await report(page, mode.id, "ai-chat");

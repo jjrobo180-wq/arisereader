@@ -21,7 +21,7 @@ const read = (f: string) => readFileSync(f, "utf8");
 const life = pluginsFor("life", { teacher: true, arise: true });
 const work = pluginsFor("work", { teacher: true, arise: true });
 
-test("tips: a hub the tour didn't start in, the Plugin Gallery, and every plugin, once each", () => {
+test("tips: a hub the tour didn't start in, the Plugin Store, and every plugin, once each", () => {
   assert.equal(tipFor("life", "hub", life, [], "life"), null, "the tour itself covers the hub it ran in");
   assert.equal(tipFor("work", "hub", work, [], "life")?.title, "This is WorkHub");
   assert.match(tipFor("family", "hub", life, [], "life")!.body, /Your LifeHub stays private/);

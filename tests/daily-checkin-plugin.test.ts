@@ -1,5 +1,5 @@
 // The Daily Check-in card is a plugin people add (Nov 30, 2026): off for every account until it's added from the
-// Plugin Gallery, in every hub; once added it has its own page and shows at the top of Today in Tasks.
+// Plugin Store, in every hub; once added it has its own page and shows at the top of Today in Tasks.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

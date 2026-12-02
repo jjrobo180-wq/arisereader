@@ -1,4 +1,4 @@
-// Arise To Do's "Who it's for" pages: one page per job (the Plugin Gallery's "Bundles by job") and one for
+// Arise To Do's "Who it's for" pages: one page per job (the Plugin Store's "Bundles by job") and one for
 // everyone else, written to client/public/for/<slug>/index.html, plus the /for/ list. The tools on each page come
 // from the job's bundle in shared/pluginStore.ts, so a page never names a tool the app doesn't have.
 // Run with: npx tsx script/industryPages.ts   (tests/industry-pages.test.ts checks the pages match.)
@@ -694,7 +694,7 @@ export const AUDIENCES: Audience[] = [
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The names of the tools in a job's bundle, as the Plugin Gallery shows them. */
+/** The names of the tools in a job's bundle, as the Plugin Store shows them. */
 export function bundleTools(bundleId: string): { name: string; tagline: string }[] {
   const pack = HUB_TEMPLATES.find((t) => t.id === bundleId);
   if (!pack) throw new Error(`No bundle ${bundleId}`);
@@ -854,7 +854,7 @@ export function audiencePage(a: Audience): string {
   ];
   const steps: [string, string][] = a.bundle ? [
     ["Make your free account", "It takes a minute, and WorkHub and LifeHub are free to start."],
-    [`Add the ${pack!.name} bundle`, `Open WorkHub's Plugin Gallery, find Bundles by job, tap ${pack!.name}, then Add all.`],
+    [`Add the ${pack!.name} bundle`, `Open WorkHub's Plugin Store, find Bundles by job, tap ${pack!.name}, then Add all.`],
     ["Make it yours", "Hide what you don't use, add your first to-dos, and connect Google Calendar from the Calendar page."],
   ] : [
     ["Make your free account", "It takes a minute, and LifeHub is free to start."],
@@ -933,10 +933,10 @@ ${tools.length ? `
   <div class="toolkit-grid">
 ${tools.map((t, i) => `   <div class="showcase-card" style="--app-accent:${ACCENTS[i % ACCENTS.length]}"><span class="showcase-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#${iconFor(t.name + " " + t.tagline)}"></use></svg></span><span class="showcase-card-copy"><strong>${esc(t.name)}</strong><small>${esc(t.tagline)}</small></span></div>`).join("\n")}
   </div>
-  <div class="toolkit-foot"><span>Keep the tools you use and hide the rest. 575+ more are in the Plugin Gallery.</span><a href="/app#/signin?create">Get the ${esc(pack!.name)} bundle free <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg></a></div>
+  <div class="toolkit-foot"><span>Keep the tools you use and hide the rest. 575+ more are in the Plugin Store.</span><a href="/app#/signin?create">Get the ${esc(pack!.name)} bundle free <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg></a></div>
  </div>
 </section>` : ""}
-<section class="section" id="features"><div class="container"><div class="features-header center"><div class="section-kicker">Everything in its place</div><h2 class="section-heading">${a.bundle ? "Plus everything in" : "Everything you need,"}<br /><span class="gradient-text">${a.bundle ? "Arise To Do." : "nothing you don't."}</span></h2><p class="section-desc">${a.bundle ? "Your job's tools sit next to the everyday ones: reminders, your calendar, email to to-do, and a hub you shape yourself." : "Not a template, a hub you build. Turn on the sections you need, hide the rest, and add more from the Plugin Gallery."}</p></div>
+<section class="section" id="features"><div class="container"><div class="features-header center"><div class="section-kicker">Everything in its place</div><h2 class="section-heading">${a.bundle ? "Plus everything in" : "Everything you need,"}<br /><span class="gradient-text">${a.bundle ? "Arise To Do." : "nothing you don't."}</span></h2><p class="section-desc">${a.bundle ? "Your job's tools sit next to the everyday ones: reminders, your calendar, email to to-do, and a hub you shape yourself." : "Not a template, a hub you build. Turn on the sections you need, hide the rest, and add more from the Plugin Store."}</p></div>
 <div class="features-grid">
 ${features.map(([c, ic, h, p]) => ` <article class="feature-card"><div class="feature-icon ${c}"><svg><use href="#${ic}"/></svg></div><h3>${esc(h)}</h3><p>${esc(p)}</p></article>`).join("\n")}
 </div></div></section>
@@ -965,7 +965,7 @@ ${SCRIPT}
 function faqs(a: Audience): [string, string][] {
   return [...a.faq,
     ["Does it sync across my devices?", "Yes. Everything is saved to your account, so the same lists are on your phone, tablet and computer."],
-    ["Can I hide the tools I don't need?", "Yes. Turn on the tools you use, hide the rest, and add more from the Plugin Gallery any time."]];
+    ["Can I hide the tools I don't need?", "Yes. Turn on the tools you use, hide the rest, and add more from the Plugin Store any time."]];
 }
 
 export function audienceIndex(): string {
@@ -977,7 +977,7 @@ export function audienceIndex(): string {
   return `${head(title, desc, path, ld)}
 <body>
 ${SPRITE()}
-<div class="educator-ribbon"><b>Bundles by job</b> · Everything your work needs, added in one tap · 575+ plugins in the Plugin Gallery · Free to start</div>
+<div class="educator-ribbon"><b>Bundles by job</b> · Everything your work needs, added in one tap · 575+ plugins in the Plugin Store · Free to start</div>
 ${header([["/", "Home"], ["#jobs", "Choose your job"], ["/for/everyone/", "For everyone"], ["#how", "How it works"], ["#pricing", "Pricing"]])}
 <main id="top">
 <section class="hero for-hero">
@@ -997,7 +997,7 @@ ${header([["/", "Home"], ["#jobs", "Choose your job"], ["/for/everyone/", "For e
 <section class="section" id="jobs" aria-labelledby="jobs-title"><div class="container"><div class="features-header center"><div class="section-kicker">Choose yours</div><h2 class="section-heading" id="jobs-title">Every kind of work. <span class="gradient-text">One app.</span></h2><p class="section-desc">Each page shows the tools that job's bundle adds, and how people in that work use Arise To Do.</p></div>
 ${jobCards("")}
 </div></section>
-<section class="how" id="how"><div class="container"><div class="center"><div class="section-kicker">Simple by design</div><h2 class="section-heading">Up and running, in <span class="gradient-text">three steps.</span></h2></div><div class="steps"><div class="step"><div class="number">01</div><div><h3>Make your free account</h3><p>It takes a minute, and WorkHub and LifeHub are free to start.</p></div></div><div class="step"><div class="number">02</div><div><h3>Pick your job's bundle</h3><p>In WorkHub's Plugin Gallery, open Bundles by job and tap Add all.</p></div></div><div class="step"><div class="number">03</div><div><h3>Make it yours</h3><p>Hide what you don't use, add your to-dos, and connect your calendar.</p></div></div></div></div></section>
+<section class="how" id="how"><div class="container"><div class="center"><div class="section-kicker">Simple by design</div><h2 class="section-heading">Up and running, in <span class="gradient-text">three steps.</span></h2></div><div class="steps"><div class="step"><div class="number">01</div><div><h3>Make your free account</h3><p>It takes a minute, and WorkHub and LifeHub are free to start.</p></div></div><div class="step"><div class="number">02</div><div><h3>Pick your job's bundle</h3><p>In WorkHub's Plugin Store, open Bundles by job and tap Add all.</p></div></div><div class="step"><div class="number">03</div><div><h3>Make it yours</h3><p>Hide what you don't use, add your to-dos, and connect your calendar.</p></div></div></div></div></section>
 ${PRICING(false)}
 <section class="bottom-cta"><div class="container"><div class="cta-card"><div class="section-kicker">Make space for what matters</div><h2>Your work.<br />Your command center.</h2><p>Free to start, and yours to shape. <a href="#pricing" style="color:#fff;text-decoration:underline">See pricing</a>.</p><a href="/app#/signin?create" class="button">Get started free <svg><use href="#i-arrow"/></svg></a><div class="cta-small"><a href="/app#/signin">Already have an account? Sign in</a> · <a href="/">Arise To Do home</a></div></div></div></section>
 </main>

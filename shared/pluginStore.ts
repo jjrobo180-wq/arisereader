@@ -1,4 +1,4 @@
-// The Arise Plugin Gallery: everything a person can add to their Arise WorkHub or Arise LifeHub.
+// The Arise Plugin Store: everything a person can add to their Arise WorkHub or Arise LifeHub.
 //
 // A plugin is one of four kinds:
 //  - "tab":        a WorkHub tab. Adding it switches the tab on (workspace.visibleTabs).
@@ -407,7 +407,7 @@ export const PLUGINS: readonly Plugin[] = [
     description: "Your own WorkHub address: forward any email to it and it becomes something to do.",
     features: ["Your own forwarding address", "Works from any email app", "Shows up in Email and Tasks"] },
   // Para Team (pages/ParaTeam.tsx): a teacher's shared space with their paras and 1:1s. Added from
-  // the Plugin Gallery like anything else, by the teacher or by a para joining a team.
+  // the Plugin Store like anything else, by the teacher or by a para joining a team.
   { id: "work-para-team", hub: "work", name: "Para Team", tagline: "Your paras and 1:1s, all in one place", category: "Planning", icon: "HeartHandshake", color: "#0f766e",
     target: { kind: "officeApp", id: "work-para-team", href: "#/para-team" },
     description: "A shared space for a teacher and their paraprofessionals: schedules, student notes and messages, so everyone knows the plan.",
@@ -736,7 +736,7 @@ const CROSS_PLUGINS: readonly Plugin[] = [...KIT_DEFS.filter((d) => d.id !== "li
  *  the lookups defined above can call it without depending on declaration order. */
 const allPlugins = (): readonly Plugin[] => [...PLUGINS, ...CROSS_PLUGINS];
 
-/** The Plugin Gallery shows one app for one job (October 2026): where several did the same thing, the
+/** The Plugin Store shows one app for one job (October 2026): where several did the same thing, the
  *  one kept is named for what it does (a "Calorie counter", not "Food & fitness" or "Apple Health"),
  *  and the others leave the gallery. Anyone who added one of them still has it; nothing is deleted. */
 export const GALLERY_MERGES: { keep: string; name?: string; tagline?: string; drop: string[] }[] = [
@@ -1168,7 +1168,7 @@ export const OPEN_STORE_KEY = "arise_plugin_store";
 
 // ── Plugin packs ─────────────────────────────────────────────────────────────
 // A ready-made set of App Store plugins for one kind of person or job (Teacher essentials, Family,
-// Couples...), shown as "Packs" at the top of the Plugin Gallery. Adding a pack adds every plugin in it,
+// Couples...), shown as "Packs" at the top of the Plugin Store. Adding a pack adds every plugin in it,
 // each exactly as if added on its own: nothing new is created to hold them, removing any one of them
 // afterward works the same as always, and a plugin can be in more than one pack. (Called hub templates
 // until Nov 23, 2026, when the three LifeHub ones were rebuilt: most of their plugins had since been
@@ -1319,7 +1319,7 @@ export function setLifeTemplate<F extends Pick<Family, "sections" | "layers"> & 
   return templatePlugins(t).reduce((f, p) => setLifePlugin(f, p, on), family);
 }
 
-/** "450+": how many plugins the Plugin Gallery has, rounded down to the nearest 50 so it stays true.
+/** "450+": how many plugins the Plugin Store has, rounded down to the nearest 50 so it stays true.
  *  The one place that says it; the upgrade sheet, the setup screen and the pop-ups all use this. */
 export const PLUGIN_COUNT_LABEL = `${Math.floor(Math.max(
   pluginsFor("life", { teacher: true, arise: true }).length,

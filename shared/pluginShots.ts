@@ -1,4 +1,4 @@
-// App Store-style screenshots for every plugin in the Plugin Gallery (components/plugin-store/PluginShots.tsx draws
+// App Store-style screenshots for every plugin in the Plugin Store (components/plugin-store/PluginShots.tsx draws
 // them): 3 to 5 tall cards, each a short headline over a phone showing that part of the plugin. Made from the
 // plugin's own name, tagline, description and features, so every plugin has them and they always match it.
 import type { Plugin } from "./pluginStore";

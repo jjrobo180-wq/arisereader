@@ -17,7 +17,7 @@ export type DrawerItem = {
   active?: boolean; badge?: number;
   /** The tile's background (a color or a gradient). */ background?: string;
   /** Something on the tile's corner (an "Add" tag). */ corner?: ReactNode;
-  /** Can't be taken off the drawer (Home, the Plugin Gallery). */ fixed?: boolean;
+  /** Can't be taken off the drawer (Home, the Plugin Store). */ fixed?: boolean;
 };
 
 /** How long a press must last before the apps jiggle (a little longer than a tap-and-hesitate). */

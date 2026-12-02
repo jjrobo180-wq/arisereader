@@ -1,5 +1,5 @@
 // The five class-records plugins (Behavior, Hall passes, Attendance, Gradebook, Student wall) are each their
-// own WorkHub screen and Plugin Gallery app, and the family page has its own route.
+// own WorkHub screen and Plugin Store app, and the family page has its own route.
 // Run: npx tsx --test tests/class-records-plugins.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,7 +23,7 @@ test("each plugin is its own App Store screen with its own place in the menu", (
   assert.equal(HUB_GROUPS.find((g) => g.id === "wall")?.label, "Student wall");
 });
 
-test("each plugin has a Plugin Gallery app that opens its screen, with no emoji", () => {
+test("each plugin has a Plugin Store app that opens its screen, with no emoji", () => {
   const ids = { behavior: "work-behavior", passes: "work-passes", attendance: "work-attendance", grades: "work-gradebook", wall: "work-wall" } as const;
   for (const p of RECORD_PLUGINS) {
     const app = PLUGINS.find((x) => x.id === ids[p]);

@@ -1,4 +1,4 @@
-// Focus timer (a Plugin Gallery add-on, in LifeHub and WorkHub): work in focused blocks with short breaks (the
+// Focus timer (a Plugin Store add-on, in LifeHub and WorkHub): work in focused blocks with short breaks (the
 // Pomodoro method), with a soft chime at each switch and a count of focused minutes. In the Arise To Do iPhone
 // app each block and break also shows on the Lock Screen and in the Dynamic Island (lib/duoFocus.ts).
 import { useEffect, useRef, useState } from "react";

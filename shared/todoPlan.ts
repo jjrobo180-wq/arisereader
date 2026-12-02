@@ -23,7 +23,7 @@ import { FIT_PLUGIN_BY_ID } from "./fitGroups";
 
 export const FREE_APPS = 3;
 /** Add-on sections every account comes with, which never use one of Free's 3 plugins: Reminders (the routine made in
- *  setup; "AI Reminders" in the Plugin Gallery) is part of the app (the owner, Nov 30, 2026). */
+ *  setup; "AI Reminders" in the Plugin Store) is part of the app (the owner, Nov 30, 2026). */
 export const INCLUDED_SECTIONS: ReadonlySet<string> = new Set(["lifeplan"]);
 /** Free accounts can try the AI: this many uses in all (not each month), then it's part of To Do Unlimited (Nov 30, 2026). */
 export const FREE_AI_TRIES = 5;

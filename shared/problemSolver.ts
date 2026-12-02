@@ -1,4 +1,4 @@
-// Arise WorkHub: Problem Solver (a Plugin Gallery plugin). A teacher snaps or uploads a worksheet problem in
+// Arise WorkHub: Problem Solver (a Plugin Store plugin). A teacher snaps or uploads a worksheet problem in
 // any subject; the AI reads it (the teacher sees and can fix exactly what was read), solves it twice on its
 // own, and Arise checks the work before showing it:
 //   • every arithmetic step the AI claims ("14 ÷ 4,320 ≈ 0.00324") is recomputed here, with no AI;

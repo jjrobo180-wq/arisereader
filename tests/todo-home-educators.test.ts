@@ -53,7 +53,7 @@ test("the home page explains selling plugins to visitors, with the store's real 
   // An example, labeled as one; no made-up ratings or reviews.
   assert.match(home, /<span class="mk-tag">EXAMPLE<\/span>/);
   assert.ok(!/mk-[^"]*star|★/.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="studio"'))));
-  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="studio"'), "right after the Plugin Gallery section");
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="studio"'), "right after the Plugin Store section");
 });
 
 test("the home page shows real screens of Arise Screen and Marketplace, and every picture is there", async () => {

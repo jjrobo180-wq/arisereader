@@ -48,7 +48,7 @@ export default function MoveBetweenHubs({ space, token, data, setData, say }: {
       {space === "life" && !inFamily ? (
         <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm font-semibold text-slate-600">Start or join a family in FamilyHub first. Then you can move apps there.</p>
       ) : !items.length ? (
-        <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm font-semibold text-slate-600">No apps to move. Add apps from the Plugin Gallery.</p>
+        <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-sm font-semibold text-slate-600">No apps to move. Add apps from the Plugin Store.</p>
       ) : <>
         {items.length > 8 && <label className="relative mb-3 block">
           <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />

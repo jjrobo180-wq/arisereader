@@ -40,7 +40,7 @@ export const TODO_LEFT_OUT_FILES = [
     "PointsSideTab", "AvatarWorldSideTab", "AdvisoryChallenge"].map((p) => `client/src/components/${p}`),
 ];
 
-/** Files inside a left-out folder that To Duo itself uses (the Plugin Gallery's Bookstore uses the reading fonts). */
+/** Files inside a left-out folder that To Duo itself uses (the Plugin Store's Bookstore uses the reading fonts). */
 export const TODO_KEPT = ["client/src/pages/reads/useReads"];
 
 /** Is this file (an absolute path, or one from the repository root) left out of To Duo? */

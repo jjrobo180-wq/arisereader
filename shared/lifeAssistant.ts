@@ -40,7 +40,7 @@ export type Picture = { text: string; refs: Record<string, Ref>; more: Record<st
 export type AppInfo = {
   /** Apps in their menu right now. */
   apps: { id: string; label: string }[];
-  /** The whole Plugin Gallery. */
+  /** The whole Plugin Store. */
   gallery: { id: string; name: string; tagline: string; category: string; installed: boolean }[];
   themes: { id: string; name: string; tagline: string }[];
   theme: string;
@@ -290,11 +290,11 @@ export function picture(w: World, who: Who, prefs: AssistantPrefs | undefined, a
   if (app) {
     lines.push("", `Their plan: ${app.plan}. Theme: ${app.themes.find((t) => t.id === app.theme)?.name ?? app.theme}. ${app.night ? "Night" : "Day"} mode.`);
     lines.push(`Apps in their menu: ${app.apps.map((a) => `${one(a.label, 30)} [${a.id}]`).join(", ")}`);
-    lines.push(`Plugin Gallery: ${app.gallery.length} plugins (${app.gallery.filter((g) => g.installed).length} added). Look at "gallery" to see them all.`);
+    lines.push(`Plugin Store: ${app.gallery.length} plugins (${app.gallery.filter((g) => g.installed).length} added). Look at "gallery" to see them all.`);
     // Grouped by category, short, so the whole gallery fits in one look.
     const cats = new Map<string, string[]>();
     for (const g of app.gallery) { const l = cats.get(g.category) ?? []; l.push(`${g.id}=${one(g.name, 36)}${g.installed ? "*" : ""}`); cats.set(g.category, l); }
-    more.gallery = `Plugin Gallery (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
+    more.gallery = `Plugin Store (id=name, * means added; add or remove by id):\n${[...cats].map(([c, l]) => `${c}: ${l.join("; ")}`).join("\n")}`;
     lines.push(`Themes: ${app.themes.map((t) => `${t.id} (${one(t.name, 24)})`).join(", ")}`);
   }
   return { text: lines.join("\n").slice(0, 30000), refs, more };
@@ -824,7 +824,7 @@ ABOUT ARISE TO DO (answer questions about the app from this):
 - Hubs: LifeHub (personal life), FamilyHub (shared with family members they invite), WorkHub (work and teaching). Switch at the top.
 - Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
-- Plugin Gallery (... menu or the bag icon): 400+ plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
+- Plugin Store (... menu or the bag icon): 400+ plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
   Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Life Score, Pills,
   Cycle, Trips, Recipes and many trackers. Free has 3 plugins; Arise To Do Unlimited (monthly subscription) unlocks every plugin and AI.
 - Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.
@@ -977,7 +977,7 @@ const LOCAL_TOPICS: [RegExp, RegExp][] = [
 export function localPicture(text: string, question: string, max = 4200): string {
   const blocks = text.split("\n\n");
   const head = blocks[0];
-  const rest = blocks.slice(1).filter((b) => !/^(Plugin data|Their plan:|Apps in their menu|Plugin Gallery|Themes:|Money|Accountability|Their why|Vision board|Mindset goals)/.test(b.trim()));
+  const rest = blocks.slice(1).filter((b) => !/^(Plugin data|Their plan:|Apps in their menu|Plugin Store|Themes:|Money|Accountability|Their why|Vision board|Mindset goals)/.test(b.trim()));
   // The specific subject first: "what workout is planned today" is about workouts, not to-dos ("today" matches both),
   // so the to-do list never crowds the workout out (Nov 29, 2026).
   const hits = LOCAL_TOPICS.filter(([q]) => q.test(question));

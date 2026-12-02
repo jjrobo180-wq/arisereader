@@ -19,7 +19,7 @@ test("ten spinners, each full screen, with haptics on every arm and when caught"
   assert.doesNotMatch(ui, /Gradient|animate-|@keyframes|hue-rotate/);
 });
 
-test("in every hub: LifeHub and FamilyHub sections, a WorkHub tab, and the Plugin Gallery", () => {
+test("in every hub: LifeHub and FamilyHub sections, a WorkHub tab, and the Plugin Store", () => {
   assert.ok((FAMILY_SECTIONS as readonly string[]).includes("spinners") && TOGGLEABLE.includes("spinners" as any));
   assert.ok((HUB_TABS as readonly string[]).includes("spinners"));
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /shown === "spinners" \? <Spinners \/>/);

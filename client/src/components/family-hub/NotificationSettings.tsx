@@ -141,7 +141,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
           <Field label="Send at"><input type="time" className={timeInput} value={prefs.weighIn.time} onChange={(e) => e.target.value && set((p) => ({ ...p, weighIn: { ...p.weighIn, time: e.target.value } }))} /></Field>
         </Row>}
       </ul>
-    </Panel> : <Panel eyebrow="Food & fitness" title="Healthy habits"><p className="text-sm text-slate-500">Meal, workout and weigh-in reminders come with your Health & Fitness trackers (Food Diary, Workouts and the rest in the Plugin Gallery): each one shows up as a daily check-in at its time, and you can change the times in the check-in's settings.</p></Panel>}
+    </Panel> : <Panel eyebrow="Food & fitness" title="Healthy habits"><p className="text-sm text-slate-500">Meal, workout and weigh-in reminders come with your Health & Fitness trackers (Food Diary, Workouts and the rest in the Plugin Store): each one shows up as a daily check-in at its time, and you can change the times in the check-in's settings.</p></Panel>}
 
     {(pillsOn || cycleOn) && <Panel eyebrow="Health" title="Pills and cycle">
       <ul className="divide-y divide-slate-100">

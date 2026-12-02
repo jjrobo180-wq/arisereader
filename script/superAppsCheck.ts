@@ -1,6 +1,6 @@
 // Cooked, Cooked PT, Arise Notes and Podster inside Arise To Duo, in a real browser (iPhone Safari's engine,
 // and Chrome on a computer): the built app (dist/public) signed in with a To Duo workspace shaped like a real
-// one. It opens the Plugin Gallery on its Super apps, then each plugin and every page in its row of pages, in
+// one. It opens the Plugin Store on its Super apps, then each plugin and every page in its row of pages, in
 // Day and in Night, and keeps screenshots and any page errors. Podster's podcasts come from the live site (read
 // only; nothing is ever sent to it). Run by super-apps-check.yml; results go to the super-apps-check branch.
 import { readFile, stat, mkdir, writeFile, appendFile } from "node:fs/promises";
@@ -121,7 +121,7 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
       } catch { /* fine */ }
     }, [session, night] as const);
     try {
-      // The Plugin Gallery: Super apps.
+      // The Plugin Store: Super apps.
       if (!night) {
         await page.goto("https://arisetodo.com/app#/to-do", { waitUntil: "domcontentloaded", timeout: 30000 });
         await page.waitForTimeout(6000); await closePopups(page);

@@ -1,4 +1,4 @@
-// Arise WorkHub: Grade Plans (a Plugin Gallery plugin). Upload grades; the AI finds missing and failed
+// Arise WorkHub: Grade Plans (a Plugin Store plugin). Upload grades; the AI finds missing and failed
 // work; pick what to act on; the AI writes each student's plan with emails to the class teacher (retake
 // and where to find it), the parents and the advisor. Pick an open time from the calendar to pull the
 // student: it goes on the calendar and Makeup tests, and the to-dos go on Tasks. The rules are

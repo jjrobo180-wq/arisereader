@@ -1,4 +1,4 @@
-// The App Store-style screenshots on a plugin's page in the Plugin Gallery (every hub uses this page). The cards come
+// The App Store-style screenshots on a plugin's page in the Plugin Store (every hub uses this page). The cards come
 // from shared/pluginShots.ts: a headline over a phone that shows that part of the plugin, in the plugin's colours.
 import { useMemo, type ReactNode } from "react";
 import { mix } from "@shared/coachBrand";

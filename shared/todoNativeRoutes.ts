@@ -1,5 +1,5 @@
 // The Arise To Do iPhone app is To Do: LifeHub, FamilyHub, WorkHub and the apps inside them (Notes,
-// Office, Cooked, Cooked PT, the Plugin Gallery's apps), plus sign-in, account and plan pages. The same
+// Office, Cooked, Cooked PT, the Plugin Store's apps), plus sign-in, account and plan pages. The same
 // web code also runs Arise Reader's student side (quizzes, games, the FYP feed, rewards), the eye-gaze
 // apps and the admin pages; none of those are part of To Do, so inside the To Do app their addresses go
 // to the hub instead (App Review 5.6: nothing in the app that review doesn't see).
@@ -9,7 +9,7 @@ const ALLOWED = [
   "/fit", "/trainer", "/trainers", "/t", "/c", "/goal-quiz", "/all-access", "/try",
   "/signin", "/register", "/register-independent", "/reset-password", "/teacher-signup", "/parent-signup",
   "/updates", "/plans", "/join", "/share", "/meet", "/drop", "/billing", "/pricing", "/subscribe", "/profile",
-  // A.R.I.S.E. Standby: a To Duo plugin in its own Plugin Gallery (shared/pluginStore.ts), so its page is in the app.
+  // A.R.I.S.E. Standby: a To Duo plugin in its own Plugin Store (shared/pluginStore.ts), so its page is in the app.
   "/ambient",
   // Online quizzes: "Try it as a kid" opens the quiz page (shared/onlineQuiz.ts).
   "/q",

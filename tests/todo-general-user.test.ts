@@ -21,7 +21,7 @@ test("general Arise To Do accounts: no Arise learning apps, teacher apps grouped
   const v = emptyWorkspace().visibleTabs;
   for (const t of ["overview", "calendar", "tasks", "notes", "goals"] as const) assert.equal(isTabOn(t, v), true, t);
   for (const t of ["caseload", "iep", "minutes", "start"] as const) assert.equal(isTabOn(t, v), false, t);
-  // Para Team isn't pre-installed: it's in the Plugin Gallery.
+  // Para Team isn't pre-installed: it's in the Plugin Store.
   assert.ok(work.some((p) => p.id === "work-para-team") && life.some((p) => p.id === "life-para-team"));
   const hub = read("client/src/pages/TeacherHub.tsx");
   // The Arise Learning apps only show for teachers (and the site owner), in the menu and the phone's app grid.
@@ -30,7 +30,7 @@ test("general Arise To Do accounts: no Arise learning apps, teacher apps grouped
   assert.match(hub, /isTabOn\("caseload", visible, seeAll\)\s*\? tile\("Students"/);
 });
 
-test("one app for one job in the Plugin Gallery", () => {
+test("one app for one job in the Plugin Store", () => {
   for (const hub of ["life", "work"] as const) {
     const all = pluginsFor(hub, { teacher: true, arise: true });
     const names = new Set(all.map((p) => p.name));
