@@ -269,6 +269,7 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
   // already have a saved workspace count as having seen both.
   const SEEN_SINCE = Date.parse("2026-11-11T22:30:00Z");
   const SEEN_WHAT = ["setup", "walkthrough"] as const;
+  const seenSaving = new Map<number, Promise<void>>();
   const tipList = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 120))].slice(-600) : [];
   const readSeen = async (userId: number): Promise<Record<string, boolean>> => {
     try { const v = JSON.parse((await storage.getSetting(`seen:${userId}`)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
@@ -301,6 +302,14 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
     const tips = tipList(req.body?.tips);
     const tipsOff = req.body?.tipsOff === true, tipsReset = req.body?.tipsReset === true;
     if (!what.length && !tips.length && !tipsOff && !tipsReset) return res.status(400).json({ message: "Nothing to save." });
+    // One save at a time per account: two tips saved a moment apart each read the old list and the second wrote over
+    // the first, so a tip was forgotten and showed again on another device.
+    const prev = seenSaving.get(userId) ?? Promise.resolve();
+    let release!: () => void;
+    const mine = new Promise<void>((r) => { release = r; });
+    const chain = prev.then(() => mine);
+    seenSaving.set(userId, chain);
+    await prev;
     try {
       const seen: any = await readSeen(userId);
       for (const k of what) seen[k] = true;
@@ -311,6 +320,9 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
     } catch (e: any) {
       console.error("[arise-todo] seen save:", e?.message);
       return res.status(503).json({ message: "Couldn't save right now." });
+    } finally {
+      release();
+      if (seenSaving.get(userId) === chain) seenSaving.delete(userId);
     }
   });
 

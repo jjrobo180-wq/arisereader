@@ -27,7 +27,11 @@ export function saveTips(change: { tips?: string[]; tipsOff?: boolean; tipsReset
 }
 
 let tipsOnce: Promise<Seen | null> | null = null;
-/** The account's quick tips, asked for once per app start. */
-export function accountTips(): Promise<Seen | null> { return (tipsOnce ??= fetchSeen()); }
+let tipsAt = 0;
+/** The account's quick tips: asked for once per app start, or again (`fresh`) when it's been over 20 seconds. */
+export function accountTips(fresh = false): Promise<Seen | null> {
+  if (!tipsOnce || (fresh && Date.now() - tipsAt > 20_000)) { tipsAt = Date.now(); tipsOnce = fetchSeen(); }
+  return tipsOnce;
+}
 /** After ⋯ → How to use starts tips over, ask again next time. */
 export function forgetAccountTips(): void { tipsOnce = null; }

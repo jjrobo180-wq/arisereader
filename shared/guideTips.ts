@@ -62,8 +62,12 @@ export function tipFor(space: GuideSpace, place: string, plugins: readonly Plugi
   if (place === "hub") tip = space === start ? null : HUB_TIPS[space];
   else if (place === "store") tip = GALLERY_TIP;
   else { const p = pluginAt(space, place, plugins); tip = p ? pluginTip(p) : null; }
-  return tip && !seen.includes(tip.key) ? tip : null;
+  return tip && !tipSeen(tip.key, seen) ? tip : null;
 }
+/** A plugin is the same plugin in every hub (life-quizzes and work-quizzes): its tip shows once, not once per hub. */
+export const tipFamily = (key: string) => key.replace(/^plugin:(?:life|work|family)-/, "plugin:");
+/** Seen already, under this key or the same plugin's key in another hub. */
+export const tipSeen = (key: string, seen: readonly string[]) => { const k = tipFamily(key); return seen.some((x) => x === key || tipFamily(x) === k); };
 
 /** What's remembered on this device: the tips seen, and whether tips are off. */
 export type GuideState = { seen: string[]; off: boolean };

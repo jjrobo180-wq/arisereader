@@ -280,6 +280,12 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
   </div>;
 }
 
+/** One tip at a time across every open copy of the app on this device (both sides of split screen): the time the last
+ *  one showed. Another waits until it's been a while. */
+const SHOWING_KEY = "arise-guide-showing";
+const tipShowingElsewhere = () => { try { return Date.now() - Number(localStorage.getItem(SHOWING_KEY) || 0) < 8000; } catch { return false; } };
+const markTipShowing = () => { try { localStorage.setItem(SHOWING_KEY, String(Date.now())); } catch { /* fine */ } };
+
 /** Things a tip must never cover: setup, the tour, a purchase or permission sheet, the AI chat. */
 const BUSY = '[data-testid="duo-setup"], [data-testid="app-walkthrough"], [data-testid="native-notify-ask"], [data-testid="todo-upgrade"], [data-testid="all-access-popup"], [data-testid="ai-consent"], [data-chat-night], [data-testid="look-sheet"]';
 
@@ -304,24 +310,32 @@ function GuideTips({ userId, space, place }: { userId: number | string; space: G
     // A moment after arriving, and only once nothing else is up; it waits for those to close. The account's tips
     // (seen on another device) are merged in first, so a tip never shows twice.
     let t = 0, gone = false;
-    const tryShow = () => {
+    const merge = (acct: Awaited<ReturnType<typeof accountTips>>) => {
+      if (!acct) return;
+      const g = readGuide(userId);
+      writeGuide(userId, { seen: [...new Set([...g.seen, ...acct.tips])], off: g.off || acct.tipsOff });
+    };
+    const tryShow = async () => {
       if (gone) return;
-      if (document.querySelector(BUSY) || document.querySelector('[data-testid="guide-tip"]')) { t = window.setTimeout(tryShow, 1500); return; }
+      if (document.querySelector(BUSY) || document.querySelector('[data-testid="guide-tip"]') || tipShowingElsewhere()) { t = window.setTimeout(() => void tryShow(), 1500); return; }
+      if (!nextTip()) return;
+      // Just before showing, the account is asked again (fresh), so a tip seen on the phone, the computer or the other
+      // side of split screen a minute ago doesn't show here too.
+      merge(await accountTips(true));
+      if (gone || tipShowingElsewhere()) return;
       const next = nextTip();
       if (!next) return;
       // Counted as seen the moment it shows, so leaving without tapping "Got it" doesn't bring it back.
       const g = readGuide(userId);
       writeGuide(userId, { seen: [...new Set([...g.seen, next.key])], off: g.off });
+      markTipShowing();
       saveTips({ tips: [next.key] });
       setTip(next);
     };
     void accountTips().then((acct) => {
       if (gone) return;
-      if (acct) {
-        const g = readGuide(userId);
-        writeGuide(userId, { seen: [...new Set([...g.seen, ...acct.tips])], off: g.off || acct.tipsOff });
-      }
-      t = window.setTimeout(tryShow, 900);
+      merge(acct);
+      t = window.setTimeout(() => void tryShow(), 900);
     });
     return () => { gone = true; window.clearTimeout(t); };
   }, [userId, space, place, plugins]);
