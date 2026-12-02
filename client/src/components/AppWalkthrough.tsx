@@ -21,7 +21,7 @@ import { isSampleMode } from "@/lib/sampleMode";
 import { TourArt } from "@/components/TourArt";
 import { nativeRemindersAvailable, nativeRemindersOn, turnOnNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
-import { fetchSeen, markSeen } from "@/lib/seenOnce";
+import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
@@ -76,7 +76,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
   const [setupOnly, setSetupOnly] = useState(false);
   useEffect(() => {
     // Asked for again: the tour from the top, and the tips start over too.
-    const show = () => { setI(0); setNote(""); setBefore(0); setSetupOnly(false); writeGuide(userId, { seen: [], off: false }); setOpen(true); };
+    const show = () => { setI(0); setNote(""); setBefore(0); setSetupOnly(false); writeGuide(userId, { seen: [], off: false }); saveTips({ tipsReset: true }); forgetAccountTips(); setOpen(true); };
     const setup = () => { setSetupOnly(true); setOpen(true); };
     window.addEventListener(WALKTHROUGH_EVENT, show);
     window.addEventListener(IPHONE_SETUP_EVENT, setup);
@@ -289,24 +289,47 @@ function GuideTips({ userId, space, place }: { userId: number | string; space: G
   const plugins = useMemo(() => pluginsFor(space === "work" ? "work" : "life", { teacher: true, arise: true, includeRetired: true }), [space]);
   const [tip, setTip] = useState<GuideTip | null>(null);
   useEffect(() => {
-    if (isSampleMode() || !walkthroughDone(userId)) { setTip(null); return; }
-    const g = readGuide(userId);
-    if (g.off) { setTip(null); return; }
+    setTip(null);
+    if (isSampleMode() || !walkthroughDone(userId)) return;
     let start: GuideSpace = "life";
     try { const v = localStorage.getItem(START_KEY(userId)); if (v === "work" || v === "family" || v === "life") start = v; } catch { /* LifeHub */ }
-    // The hub's own tip first (the first visit to it), then the place's.
-    const next = tipFor(space, "hub", plugins, g.seen, start) ?? (place ? tipFor(space, place, plugins, g.seen, start) : null);
-    if (!next) { setTip(null); return; }
-    // A moment after arriving, and only once nothing else is up; it waits for those to close.
-    let t = 0;
-    const tryShow = () => { if (document.querySelector(BUSY)) { t = window.setTimeout(tryShow, 1500); return; } setTip(next); };
-    t = window.setTimeout(tryShow, 900);
-    return () => window.clearTimeout(t);
+    // The hub's own tip first (the first visit to it), then the place's. Read fresh each time: another hub or the
+    // other side of split screen may have just shown it.
+    const nextTip = () => {
+      const g = readGuide(userId);
+      if (g.off) return null;
+      return tipFor(space, "hub", plugins, g.seen, start) ?? (place ? tipFor(space, place, plugins, g.seen, start) : null);
+    };
+    if (!nextTip()) return;
+    // A moment after arriving, and only once nothing else is up; it waits for those to close. The account's tips
+    // (seen on another device) are merged in first, so a tip never shows twice.
+    let t = 0, gone = false;
+    const tryShow = () => {
+      if (gone) return;
+      if (document.querySelector(BUSY) || document.querySelector('[data-testid="guide-tip"]')) { t = window.setTimeout(tryShow, 1500); return; }
+      const next = nextTip();
+      if (!next) return;
+      // Counted as seen the moment it shows, so leaving without tapping "Got it" doesn't bring it back.
+      const g = readGuide(userId);
+      writeGuide(userId, { seen: [...new Set([...g.seen, next.key])], off: g.off });
+      saveTips({ tips: [next.key] });
+      setTip(next);
+    };
+    void accountTips().then((acct) => {
+      if (gone) return;
+      if (acct) {
+        const g = readGuide(userId);
+        writeGuide(userId, { seen: [...new Set([...g.seen, ...acct.tips])], off: g.off || acct.tipsOff });
+      }
+      t = window.setTimeout(tryShow, 900);
+    });
+    return () => { gone = true; window.clearTimeout(t); };
   }, [userId, space, place, plugins]);
   if (!tip) return null;
   const done = (off = false) => {
     const g = readGuide(userId);
     writeGuide(userId, { seen: [...new Set([...g.seen, tip.key])], off: off || g.off });
+    if (off) saveTips({ tipsOff: true });
     setTip(null);
   };
   const Icon = STORE_ICONS[tip.icon] ?? (tip.icon === "Users" ? Users : tip.icon === "Home" ? LayoutGrid : Sparkles);

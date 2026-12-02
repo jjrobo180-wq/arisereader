@@ -269,6 +269,7 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
   // already have a saved workspace count as having seen both.
   const SEEN_SINCE = Date.parse("2026-11-11T22:30:00Z");
   const SEEN_WHAT = ["setup", "walkthrough"] as const;
+  const tipList = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length <= 120))].slice(-600) : [];
   const readSeen = async (userId: number): Promise<Record<string, boolean>> => {
     try { const v = JSON.parse((await storage.getSetting(`seen:${userId}`)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
   };
@@ -286,7 +287,7 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
           await storage.upsertSetting(`seen:${userId}`, JSON.stringify(seen)).catch(() => {});
         }
       }
-      return res.json({ setup: !!seen.setup, walkthrough: !!seen.walkthrough });
+      return res.json({ setup: !!seen.setup, walkthrough: !!seen.walkthrough, tips: tipList(seen.tips), tipsOff: seen.tipsOff === true });
     } catch (e: any) {
       console.error("[arise-todo] seen read:", e?.message);
       return res.status(503).json({ message: "Couldn't check right now." });
@@ -296,11 +297,16 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
     const userId = Number(req.user?.id);
     if (!Number.isSafeInteger(userId)) return res.status(401).json({ message: "Sign in first." });
     const what = SEEN_WHAT.filter((k) => req.body?.[k] === true);
-    if (!what.length) return res.status(400).json({ message: "Nothing to save." });
+    // Quick tips are remembered on the account too, so each one shows once, not once per device.
+    const tips = tipList(req.body?.tips);
+    const tipsOff = req.body?.tipsOff === true, tipsReset = req.body?.tipsReset === true;
+    if (!what.length && !tips.length && !tipsOff && !tipsReset) return res.status(400).json({ message: "Nothing to save." });
     try {
-      const seen = await readSeen(userId);
+      const seen: any = await readSeen(userId);
       for (const k of what) seen[k] = true;
-      await storage.upsertSetting(`seen:${userId}`, JSON.stringify({ setup: !!seen.setup, walkthrough: !!seen.walkthrough }));
+      let had = tipsReset ? [] : tipList(seen.tips);
+      had = [...new Set([...had, ...tips])].slice(-600);
+      await storage.upsertSetting(`seen:${userId}`, JSON.stringify({ setup: !!seen.setup, walkthrough: !!seen.walkthrough, tips: had, tipsOff: tipsReset ? false : tipsOff || seen.tipsOff === true }));
       return res.json({ success: true });
     } catch (e: any) {
       console.error("[arise-todo] seen save:", e?.message);
