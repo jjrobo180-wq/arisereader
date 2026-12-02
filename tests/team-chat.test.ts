@@ -200,6 +200,8 @@ test("Chat is a plugin in every hub, opens from its notifications, and its AI as
   const work = read("client/src/pages/TeacherHub.tsx");
   assert.match(work, /\{tab === "teamchat" && <TeamChat token=\{token\} hub="work" \/>\}/);
   assert.match(work, /\} else if \(go === "teamchat"\) \{/);
+  // Chat fills the page: no big WorkHub title on top of it.
+  assert.match(work, /tab !== "stepquizzes" && tab !== "teamchat" && \(\s*<HubPageHead/);
   assert.match(read("client/src/lib/aiConsent.ts"), /\/\\\/api\\\/team-chat\\\/ai\$\//);
   assert.match(read("server/routes.ts"), /registerTeamChatRoutes\(app, authMiddleware, \{/);
   // The layout is "Classic Teams": the rail, the list, and Posts/Chat, Files, Notes and To-dos tabs.
