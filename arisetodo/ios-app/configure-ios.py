@@ -26,10 +26,10 @@ KEYS = {
     "NSRemindersFullAccessUsageDescription": f"{NAME} brings your reminders from the Reminders app into your LifeHub tasks, and keeps their check-offs in step.",
     "NSRemindersUsageDescription": f"{NAME} brings your reminders from the Reminders app into your LifeHub tasks, and keeps their check-offs in step.",
     "NSCalendarsWriteOnlyAccessUsageDescription": f"{NAME} adds the events you choose to your iPhone's calendar.",
-    "NSCameraUsageDescription": f"{NAME} uses the camera to scan barcodes and take photos you add to your notes, tasks and posts.",
+    "NSCameraUsageDescription": f"{NAME} uses the camera for video calls in Arise Chat, to scan barcodes, and to take photos you add to your notes, tasks and posts.",
     "NSPhotoLibraryUsageDescription": f"{NAME} lets you pick photos to add to your notes, tasks and posts.",
     "NSPhotoLibraryAddUsageDescription": f"{NAME} saves pictures you choose to your photo library.",
-    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone when you talk to Arise Intelligence, or choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
+    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone for voice and video calls in Arise Chat, when you talk to Arise Intelligence, or when you choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
     "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing.",
     # Siri knows the app by these names too: "Hey Siri, ask Arise Intelligence" (native/arise-intents/AriseShortcuts.swift).
     "INAlternativeAppNames": [{"INAlternativeAppName": "Arise Intelligence"}, {"INAlternativeAppName": "Arise"}],

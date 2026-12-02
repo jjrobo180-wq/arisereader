@@ -1,5 +1,5 @@
 // Arise Chat (shared/teamChat.ts): Teams-style chat in every hub. Teams with channels, 1:1 and group chats, threads,
-// reactions, @mentions, files, polls, pinned and saved messages, Files/Notes/To-dos tabs, send later,
+// reactions, @mentions, files, polls, meetings, pinned and saved messages, Files/Notes/To-dos tabs, send later,
 // presence and status, an Activity feed, search, and Arise's AI (catch me up, help me write). FamilyHub's family is
 // a team by itself, kept in step with who is in the family. Kept in the site's key-value store; each chat's messages
 // are changed one at a time, so two people sending at once never lose a message.
@@ -7,10 +7,11 @@ import type { Express, RequestHandler } from "express";
 import { randomBytes } from "node:crypto";
 import type { KV } from "./podcastDirectory";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
+import { CallHub, iceServersFor, type Call } from "./teamCall";
 import {
   CHAT_LIMITS, REACTIONS, channelConv, chatTitle, cleanColor, cleanMe, cleanName, cleanPoll, cleanText, convParts, directChatId, findMentions,
-  isConvId, isHub, isItemId, isTeamCode, matches, mentionsMe, metaAfter, newTeamCode, presenceOf, preview, summaryFor, toggleReaction, vote,
-  type Activity, type Channel, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type ConvMeta, type Importance, type Member, type MeState, type Msg, type Presence, type Reaction, type Team,
+  CALL_LIMITS, callLine, isCallId, isConvId, isHub, isItemId, isSignalKind, isTeamCode, matches, mentionsMe, metaAfter, newTeamCode, presenceOf, preview, summaryFor, toggleReaction, vote,
+  type Activity, type CallNote, type Channel, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type ConvMeta, type Importance, type Member, type MeState, type Msg, type Presence, type Reaction, type Team,
 } from "../shared/teamChat";
 
 export type Person = { id: number; name: string };
@@ -127,14 +128,17 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
   }
 
   // ── Sending ──
-  async function send(conv: string, me: Person, body: any): Promise<Msg> {
+  /** A message. `extra.call` is a call line, which only the server writes (never from what an app sends). */
+  async function send(conv: string, me: Person, body: any, extra: { call?: CallNote; quiet?: boolean } = {}): Promise<Msg> {
     const where = await place(conv, me);
     const text = cleanText(body?.text);
     const files: ChatFile[] = (Array.isArray(body?.files) ? body.files : []).slice(0, CHAT_LIMITS.files)
       .filter((f: any) => f && isItemId(f.id)).map((f: any) => ({ id: f.id, name: cleanName(f.name, 120) || "file", size: Math.max(0, Number(f.size) || 0), type: String(f.type || "").slice(0, 80) }));
     const poll = cleanPoll(body?.poll);
-    // No video meetings: they sent people to an outside site (Jitsi), which the owner never agreed to.
-    if (!text && !files.length && !poll) throw oops(400, "Type a message first.");
+    // A meeting is a title and a time; it's joined inside Arise (never a link to another site).
+    const meeting = body?.meeting ? { title: cleanName(body.meeting.title, 100) || "Meeting", at: typeof body.meeting.at === "string" && !Number.isNaN(Date.parse(body.meeting.at)) ? new Date(body.meeting.at).toISOString() : undefined } : undefined;
+    const call = extra.call;
+    if (!text && !files.length && !poll && !meeting && !call) throw oops(400, "Type a message first.");
     const important: Importance | undefined = body?.important === "urgent" || body?.important === "important" ? body.important : undefined;
     const subject = where.team ? cleanName(body?.subject, CHAT_LIMITS.subject) || undefined : undefined;
     const at = now();
@@ -146,7 +150,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       const msg: Msg = {
         id: newId(), n: cur.seq + 1, by: me.id, name: me.name, at, text, files, reactions: {}, mentions: findMentions(text, where.members), up: at,
         ...(subject && !root ? { subject } : {}), ...(important ? { important } : {}), ...(root ? { replyTo: root.id } : {}),
-        ...(q ? { quote: { id: q.id, name: q.name, text: preview(q).slice(0, 160) } } : {}), ...(poll ? { poll } : {}),
+        ...(q ? { quote: { id: q.id, name: q.name, text: preview(q).slice(0, 160) } } : {}), ...(poll ? { poll } : {}), ...(meeting ? { meeting } : {}), ...(call ? { call } : {}),
       };
       let msgs = [...cur.msgs, msg];
       // The oldest go first once there are too many, but never a pinned one.
@@ -158,7 +162,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     await updateMe(me.id, (s) => ({ ...s, read: { ...s.read, [conv]: msg.n } }));
     typing.get(conv)?.delete(me.id);
     if (files.length) await update<StoredFile[]>(K.files(conv), (l) => (l ?? []).map((f) => (files.some((x) => x.id === f.id) ? { ...f, msg: msg.id } : f)));
-    void tell(conv, where, me, msg, root).catch((e) => console.error("[team-chat] notify:", e?.message));
+    if (!extra.quiet) void tell(conv, where, me, msg, root).catch((e) => console.error("[team-chat] notify:", e?.message));
     return msg;
   }
 
@@ -430,7 +434,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const presence = Object.fromEntries(where.members.map((m) => [m.id, presenceOf(stOf(m.id).presence, seen.get(m.id), nowMs())]));
     const status = Object.fromEntries(where.members.map((m) => [m.id, stOf(m.id).status]).filter(([, v]) => v));
     const pinned = doc.msgs.filter((m) => m.pinned && !m.deleted).map((m) => ({ id: m.id, name: m.name, text: preview(m) }));
-    res.json({ msgs, seq: doc.seq, status, older: !since && (before ? doc.msgs.some((m) => m.n < (msgs[0]?.n ?? before)) : doc.msgs.length > msgs.length), typing: typingNow, seenBy, presence, pinned, at: now() });
+    res.json({ msgs: msgs.map(noOutsideLink), call: calls.view(calls.calls.get(conv)), seq: doc.seq, status, older: !since && (before ? doc.msgs.some((m) => m.n < (msgs[0]?.n ?? before)) : doc.msgs.length > msgs.length), typing: typingNow, seenBy, presence, pinned, at: now() });
   }));
   app.post("/api/team-chat/c/:conv/messages", auth, route(async (req, res, me) => {
     if (!allow(sends, `send:${me.id}`)) return res.status(429).json({ message: `You're sending very fast. Try again in ${waitWords(sends.retryAfter(`send:${me.id}`))}.` });
@@ -673,4 +677,155 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const list = (v: unknown) => (Array.isArray(v) ? v : []).map((x) => String(x).slice(0, 300)).filter(Boolean).slice(0, 8);
     res.json({ summary: list(j.summary), actions: list(j.actions), count: pick.length, unread: unread.length });
   }));
+
+  // ── Calls: video and voice, in 1:1 chats, group chats and channels (server/teamCall.ts) ──
+  // The browsers connect to each other with WebRTC; these routes only pass along who's calling and how to connect.
+  // Every route checks sign-in and that you're in this chat, like the rest of Chat.
+  const calls = new CallHub(nowMs);
+  const callRoutes = createAttemptLimiter({ max: 3000, windowMs: 10 * 60_000 });
+  const newCallId = () => Array.from(random(12), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
+  /** A call line in the chat ("Call started", "Call ended · 12 min", "Missed call"), from whoever started the call. */
+  const callNote = (c: Call, note: CallNote, quiet: boolean) =>
+    send(c.conv, c.startedBy, {}, { call: note, quiet }).catch((e) => console.error("[team-chat] call line:", e?.message));
+  /** Someone leaves (or stops answering); the last one out ends the call. */
+  const leaveCall = async (c: Call, userId: number) => {
+    if (!c.peers.delete(userId)) return;
+    calls.tell(c, userId, { kind: "leave", from: userId });
+    if (c.peers.size) return;
+    calls.calls.delete(c.conv);
+    for (const id of c.ringing.keys()) calls.push(id, { kind: "ring-stop", conv: c.conv, callId: c.id });
+    c.ringing.clear();
+    const missed = c.dm && c.everyone.size < 2;
+    await callNote(c, { kind: "ended", callId: c.id, video: c.video, mins: (nowMs() - c.startedAt) / 60_000, ...(missed ? { missed: true } : {}) }, true);
+  };
+  // People who stop answering (closed the app, lost signal) leave; a ring nobody answers stops.
+  const sweep = async () => {
+    const t = nowMs();
+    for (const c of [...calls.calls.values()]) {
+      for (const [id, until] of [...c.ringing]) if (until <= t) { c.ringing.delete(id); calls.push(id, { kind: "ring-stop", conv: c.conv, callId: c.id }); calls.tell(c, 0, { kind: "declined", from: id }); }
+      for (const p of [...c.peers.values()]) if (t - p.seen > CALL_LIMITS.staleMs) await leaveCall(c, p.id);
+    }
+  };
+  if (!deps.now) setInterval(() => void sweep().catch(() => {}), 10_000).unref?.();
+  const callRoute = (fn: (req: any, res: any, me: Person) => Promise<unknown>) => route(async (req, res, me) => {
+    if (!allow(callRoutes, `call:${me.id}`)) return res.status(429).json({ message: "Too many call updates. Try again in a minute." });
+    await fn(req, res, me);
+  });
+  const flag = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+  const inCall = (conv: string, me: Person, callId: unknown) => {
+    const c = calls.calls.get(conv);
+    if (!c || (callId !== undefined && c.id !== callId) || !c.peers.has(me.id)) throw oops(404, "That call has ended.");
+    return c;
+  };
+
+  /** How a browser connects: our own STUN/TURN server, with a TURN login that expires (none set up yet: no servers). */
+  app.get("/api/team-chat/rtc/config", auth, route(async (_req, res, me) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ ...iceServersFor(me.id, nowMs()), max: CALL_LIMITS.people, heartbeatMs: CALL_LIMITS.heartbeatMs });
+  }));
+  /** News about calls for this person: a call ringing, people joining and leaving, and connection messages. Waits up
+   *  to 25 seconds for something to happen (?wait= sets less). ?since=-1 starts from now. */
+  app.get("/api/team-chat/rtc/poll", auth, route(async (req, res, me) => {
+    res.set("Cache-Control", "no-store");
+    const since = Number(req.query.since);
+    if (!Number.isFinite(since) || since < 0) {
+      // Starting to listen: anything ringing for this person right now comes first.
+      const ringing = [...calls.calls.values()].filter((c) => (c.ringing.get(me.id) ?? 0) > nowMs());
+      return res.json({ events: ringing.map((c) => ({ n: calls.latest, at: nowMs(), kind: "ring", conv: c.conv, callId: c.id, from: c.startedBy.id, name: c.startedBy.name, video: c.video, hub: c.hub, title: c.title })), n: calls.latest });
+    }
+    const wait = Math.max(0, Math.min(CALL_LIMITS.pollMs, req.query.wait !== undefined ? Number(req.query.wait) || 0 : CALL_LIMITS.pollMs));
+    res.json(await calls.poll(me.id, since, wait));
+  }));
+  app.get("/api/team-chat/c/:conv/call", auth, callRoute(async (req, res, me) => {
+    res.set("Cache-Control", "no-store");
+    await place(req.params.conv, me);
+    res.json({ call: calls.view(calls.calls.get(req.params.conv)), max: CALL_LIMITS.people });
+  }));
+  /** Join the call in this chat, or start one (a 1:1 chat rings the other person). */
+  app.post("/api/team-chat/c/:conv/call/join", auth, callRoute(async (req, res, me) => {
+    const conv = req.params.conv;
+    const where = await place(conv, me);
+    let c = calls.calls.get(conv);
+    const startedNow = !c;
+    if (c && !c.peers.has(me.id) && c.peers.size >= CALL_LIMITS.people) return res.status(409).json({ message: `This call is full: ${CALL_LIMITS.people} people can be in a call at once.` });
+    if (!c) {
+      c = { id: newCallId(), conv, startedAt: nowMs(), startedBy: { id: me.id, name: me.name }, video: req.body?.video === true, peers: new Map(), everyone: new Set(), ringing: new Map(),
+        dm: !!where.chat && where.chat.id.startsWith("dm-") && where.members.length === 2, hub: where.hub, title: where.title };
+      calls.calls.set(conv, c);
+    }
+    const already = c.peers.get(me.id);
+    const peer = { id: me.id, name: me.name, joinedAt: already?.joinedAt ?? nowMs(), seen: nowMs(), mic: flag(req.body?.mic, true), cam: flag(req.body?.cam, c.video), screen: false };
+    c.peers.set(me.id, peer);
+    c.everyone.add(me.id);
+    // Answering stops the ring, here and on their other devices.
+    if (c.ringing.delete(me.id)) calls.push(me.id, { kind: "ring-stop", conv, callId: c.id });
+    if (!already) calls.tell(c, me.id, { kind: "join", from: me.id, name: me.name, data: { mic: peer.mic, cam: peer.cam } });
+    if (startedNow) {
+      await callNote(c, { kind: "started", callId: c.id, video: c.video }, c.dm);
+      if (c.dm) {
+        const other = where.members.find((m) => m.id !== me.id)!;
+        const st = await meOf(other.id);
+        c.ringing.set(other.id, nowMs() + CALL_LIMITS.ringMs);
+        calls.push(other.id, { kind: "ring", conv, callId: c.id, from: me.id, name: me.name, video: c.video, hub: c.hub, title: me.name });
+        // Do not disturb: it still rings in the app, without a notification.
+        if (st.presence !== "dnd") await deps.notify(other.id, { title: `${me.name} is calling`.slice(0, 90), body: c.video ? "Video call in Arise Chat. Tap to answer." : "Call in Arise Chat. Tap to answer.", url: `${hubUrl(where.hub, conv)}&call=1`, tag: `tc-call-${conv}` }).catch(() => {});
+      }
+    }
+    res.json({ call: calls.view(c), you: me.id, peers: [...c.peers.values()].filter((p) => p.id !== me.id).map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen })), ...iceServersFor(me.id, nowMs()) });
+  }));
+  /** Passes a connection message (offer, answer, network route) to one other person in the same call. */
+  app.post("/api/team-chat/c/:conv/call/signal", auth, callRoute(async (req, res, me) => {
+    const conv = req.params.conv;
+    await place(conv, me);
+    const c = inCall(conv, me, req.body?.callId);
+    const to = Number(req.body?.to), kind = req.body?.kind, data = req.body?.data;
+    if (!c.peers.has(to) || to === me.id) return res.status(404).json({ message: "They've left the call." });
+    if (!isSignalKind(kind)) return res.status(400).json({ message: "That isn't a call message." });
+    const size = JSON.stringify(data ?? null).length;
+    if (size > (kind === "ice" ? CALL_LIMITS.candidate : CALL_LIMITS.sdp)) return res.status(413).json({ message: "That call message is too big." });
+    if (kind !== "ice" && !(data && typeof data.sdp === "string" && (data.type === "offer" || data.type === "answer"))) return res.status(400).json({ message: "That isn't a call message." });
+    c.peers.get(me.id)!.seen = nowMs();
+    calls.push(to, { kind, conv, callId: c.id, from: me.id, name: me.name, data });
+    res.json({ ok: true });
+  }));
+  /** Mic, camera and screen sharing on or off; also says "still here". */
+  app.post("/api/team-chat/c/:conv/call/state", auth, callRoute(async (req, res, me) => {
+    const conv = req.params.conv;
+    await place(conv, me);
+    const c = inCall(conv, me, req.body?.callId);
+    const p = c.peers.get(me.id)!;
+    const next = { mic: flag(req.body?.mic, p.mic), cam: flag(req.body?.cam, p.cam), screen: flag(req.body?.screen, p.screen) };
+    const changed = next.mic !== p.mic || next.cam !== p.cam || next.screen !== p.screen;
+    Object.assign(p, next, { seen: nowMs() });
+    if (changed) calls.tell(c, me.id, { kind: "state", from: me.id, data: next });
+    res.json({ call: calls.view(c) });
+  }));
+  app.post("/api/team-chat/c/:conv/call/leave", auth, callRoute(async (req, res, me) => {
+    const conv = req.params.conv;
+    await place(conv, me);
+    const c = calls.calls.get(conv);
+    if (c && (req.body?.callId === undefined || c.id === req.body.callId)) await leaveCall(c, me.id);
+    res.json({ ok: true });
+  }));
+  /** Not answering a 1:1 call: the ring stops and the caller hears they declined. */
+  app.post("/api/team-chat/c/:conv/call/decline", auth, callRoute(async (req, res, me) => {
+    const conv = req.params.conv;
+    await place(conv, me);
+    const c = calls.calls.get(conv);
+    if (c && isCallId(req.body?.callId) && c.id === req.body.callId && c.ringing.delete(me.id)) {
+      calls.push(me.id, { kind: "ring-stop", conv, callId: c.id });
+      calls.tell(c, me.id, { kind: "declined", from: me.id, name: me.name });
+    }
+    res.json({ ok: true });
+  }));
+  // For tests: run the sweep now.
+  (app as any).__teamCallSweep = sweep;
 }
+
+/** Messages leave the server without any outside meeting link (an old one from before Dec 1, 2026 is dropped). */
+function noOutsideLink(m: Msg): Msg {
+  if (!m.meeting?.url) return m;
+  const { url: _old, ...meeting } = m.meeting;
+  return { ...m, meeting };
+}
+

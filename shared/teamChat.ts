@@ -1,6 +1,6 @@
 // Arise Chat: Microsoft Teams-style chat inside every hub (server/teamChat.ts, client/src/components/TeamChat.tsx).
 // Teams have channels (General first), plus 1:1 and group chats. Messages can be replied to in a thread, quoted,
-// reacted to, edited, deleted, pinned, saved, marked important or urgent, carry files or a poll, and be
+// reacted to, edited, deleted, pinned, saved, marked important or urgent, carry files, a poll or a meeting, and be
 // sent later. Each chat and channel also has Files, Notes and To-dos tabs. FamilyHub's family is a team by itself.
 // Everything here is plain logic shared by the server and the app (and tested in tests/team-chat.test.ts).
 
@@ -19,8 +19,11 @@ export type Reaction = (typeof REACTIONS)[number];
 export const REACTION_LABEL: Record<Reaction, string> = { like: "Like", heart: "Love", laugh: "Laugh", wow: "Surprised", sad: "Sad", check: "Done" };
 export type ChatFile = { id: string; name: string; size: number; type: string };
 export type Poll = { question: string; options: string[]; votes: number[][]; multi: boolean; closed?: boolean };
-/** Only on messages from before video meetings were taken out (they used an outside site): shown, never linked. */
-export type Meeting = { title: string; url: string; at?: string };
+/** A meeting: a time and a title. Joining opens the call inside Arise (TeamCall.tsx), never another site. (Messages
+ *  made before Dec 1, 2026 may still carry an old outside link in `url`: it is never shown or opened.) */
+export type Meeting = { title: string; at?: string; url?: string };
+/** A line in the chat about a call: "Call started", "Call ended · 12 min" or "Missed call". */
+export type CallNote = { kind: "started" | "ended"; callId: string; video: boolean; mins?: number; missed?: boolean };
 export type Importance = "important" | "urgent";
 export type Msg = {
   id: string; n: number; by: number; name: string; at: string; text: string;
@@ -30,7 +33,7 @@ export type Msg = {
   quote?: { id: string; name: string; text: string };
   files: ChatFile[]; reactions: Partial<Record<Reaction, number[]>>;
   /** People named with @, or "everyone" for @team / @channel / @everyone. */ mentions: number[] | "everyone";
-  editedAt?: string; deleted?: boolean; pinned?: boolean; poll?: Poll; meeting?: Meeting;
+  editedAt?: string; deleted?: boolean; pinned?: boolean; poll?: Poll; meeting?: Meeting; call?: CallNote;
   /** When the message last changed (sent, edited, reacted to): the app asks for what changed since. */ up: string;
 };
 export type ChatTask = { id: string; title: string; done: boolean; assignee?: number; due?: string; by: number; at: string; fromMsg?: string };
@@ -154,8 +157,9 @@ export function msgHtml(text: string, members: readonly Member[] = []): string {
   return h.replace(/\n/g, "<br>");
 }
 /** One line of a message, for lists and notifications. */
-export function preview(m: Pick<Msg, "text" | "files" | "poll" | "meeting" | "deleted" | "subject">): string {
+export function preview(m: Pick<Msg, "text" | "files" | "poll" | "meeting" | "deleted" | "subject"> & { call?: CallNote }): string {
   if (m.deleted) return "Message deleted";
+  if (m.call) return callLine(m.call);
   if (m.poll) return `Poll: ${m.poll.question}`;
   if (m.meeting) return `Meeting: ${m.meeting.title}`;
   const words = (m.subject ? `${m.subject}: ` : "") + m.text.replace(/[*~`]/g, "").replace(/\s+/g, " ").trim();
@@ -194,6 +198,34 @@ export function unreadIn(msgs: readonly Pick<Msg, "n" | "by" | "deleted">[], rea
   for (const m of msgs) if (m.n > readSeq && m.by !== me && !m.deleted) c++;
   return c;
 }
+// ── Calls (TeamCall.tsx, server/teamCall.ts): the browser's own WebRTC, signaled by our server, relayed only by our
+// own TURN server. No outside meeting or calling service is ever used or linked (tests/team-chat.test.ts checks). ──
+export const CALL_LIMITS = {
+  /** People in one call: every person sends to every other, so about 8 is the most that works well. */ people: 8,
+  /** A heartbeat this often while in a call… */ heartbeatMs: 15_000,
+  /** …and someone not heard from in this long has left. */ staleMs: 45_000,
+  /** A 1:1 call rings for this long. */ ringMs: 45_000,
+  /** The longest a check for news waits for something to happen. */ pollMs: 25_000,
+  /** Sizes of what's passed between people (a connection offer, one network route). */ sdp: 40_000, candidate: 2_000,
+  /** How long a TURN login lasts, in seconds (made fresh for each call). */ turnTtl: 3_600,
+} as const;
+/** How long a call lasted, in words: "less than a minute", "1 min", "12 min", "1 hr 5 min". */
+export function callLength(mins: number): string {
+  const m = Math.max(0, Math.round(mins));
+  if (m < 1) return "less than a minute";
+  if (m < 60) return `${m} min`;
+  return `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+/** The words of a call line: "Call started", "Video call started", "Call ended · 12 min", "Missed call". */
+export function callLine(c: CallNote): string {
+  if (c.kind === "started") return c.video ? "Video call started" : "Call started";
+  if (c.missed) return c.video ? "Missed video call" : "Missed call";
+  return `Call ended · ${callLength(c.mins ?? 0)}`;
+}
+export type SignalKind = "offer" | "answer" | "ice";
+export const isSignalKind = (k: unknown): k is SignalKind => k === "offer" || k === "answer" || k === "ice";
+/** A call's id: 12 letters and digits. */
+export const isCallId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9]{12}$/.test(v);
 
 /** Messages that match a search: every word, in the words, the headline or a file's name. */
 export function matches(m: Pick<Msg, "text" | "subject" | "files" | "deleted" | "name">, q: string): boolean {

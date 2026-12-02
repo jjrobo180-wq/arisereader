@@ -251,6 +251,7 @@ import Wartime from "@/components/Wartime";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
 import TeamChat from "@/components/TeamChat";
+import { CallRinger } from "@/components/TeamCall";
 import { openTeamChat } from "@/lib/teamChatLink";
 import { MessagesSquare as TeamChatIcon } from "lucide-react";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
@@ -775,7 +776,8 @@ function TeacherHubPage() {
         // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
         closeApps();
         const c = params.get("c");
-        if (c) openTeamChat(c, params.get("m") || undefined);
+        // "&call=1": a call's notification, or Answer on the ringer: the call opens too.
+        if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1");
         // Not added yet: the Plugin Gallery opens on Chat, to add it (then the chat opens).
         if (!teamChatOn.current) { setStoreOpenApp("work-teamchat"); setStore(true); } else setTab("teamchat");
       } else if (go === "wartime") {
@@ -2274,6 +2276,8 @@ function TeacherHubPage() {
       {adding && <HubImport token={token} students={workspace.students.map((s) => s.name)} start={adding.start} preload={adding.preload} onAdd={addFound} onClose={() => setAdding(null)} />}
       {view.kind === "blocked" && view.block === "conflict" && <ConflictDialog onUseNewest={sync.useNewest} onKeepMine={sync.keepMine} onDownload={() => downloadHubCopy(workspace)} />}
       <SnoozeBar />
+      {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in WorkHub while the app is open. */}
+      {teamChatOn.current && <CallRinger token={token} hub="work" answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
       <BottomStack toasts={toasts}><SaveNotice view={view} onRetry={sync.retryNow} onDownload={() => downloadHubCopy(workspace)} /></BottomStack>
     </div></WidgetLinksProvider></HubLinkProvider></PrivacyLockProvider></HubTasksContext.Provider>
   );

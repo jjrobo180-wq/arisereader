@@ -69,6 +69,7 @@ import { BadgeCheck as BadgeCheckNav4, Sunrise as SunriseNav, Smartphone as Smar
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
 import TeamChat from "@/components/TeamChat";
+import { CallRinger } from "@/components/TeamCall";
 import { openTeamChat } from "@/lib/teamChatLink";
 import DailyCheckinPage from "@/components/daily/DailyCheckinPage";
 import type { DailyInput } from "@/components/daily/useDailyCheckins";
@@ -533,7 +534,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // An Accountability invite or nudge: the app is turned on for them if it wasn't yet.
         if (go === "accountability" || go === "linked" || go === "teamchat") setFamily((f) => (f.sections[go] ? f : { ...f, sections: { ...f.sections, [go]: true } }));
         // A chat message (server/teamChat.ts): Chat, opened on that chat and message.
-        if (go === "teamchat") { const c = params.get("c"); if (c) openTeamChat(c, params.get("m") || undefined); }
+        // "&call=1": a call's notification, or Answer on the ringer: the call opens too.
+        if (go === "teamchat") { const c = params.get("c"); if (c) openTeamChat(c, params.get("m") || undefined, params.get("call") === "1"); }
         // Cooked, Cooked PT, Notes and Podster too (a coach's message, a new episode): turned on if they weren't,
         // and opened on the page, episode or trainer's invite the link is about.
         if (isSuperApp(go)) {
@@ -2004,6 +2006,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{isSuperApp(shown) ? null : moveButton}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
+          {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in the hub while the app is open. */}
+          {user && isOn("teamchat", family) && <CallRinger token={token} hub={familySpace ? "family" : "life"} answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness
               stops its reminder, and the iPhone's Health & Fitness widget stays current (components/daily/useDailyCheckins.ts). */}
           {/* Also works out the red dots on plugins (shared/pluginDots.ts), in LifeHub and FamilyHub. */}
