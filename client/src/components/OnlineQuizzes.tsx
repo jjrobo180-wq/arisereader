@@ -164,7 +164,7 @@ function NewQuiz({ token, variant, onCancel, onMade }: { token: string | null; v
     const f = [...files], p = [...photos];
     for (const file of [...list]) {
       if (/\.(png|jpe?g|webp)$/i.test(file.name) || file.type.startsWith("image/")) { if (p.length < 6) p.push({ name: file.name, data: await shrinkPhoto(file).catch(() => "") }); }
-      else if (f.length < UPLOAD_LIMITS.files && file.size <= UPLOAD_LIMITS.fileBytes) f.push({ name: file.name, data: await fileBase64(file) });
+      else if (f.length < UPLOAD_LIMITS.files && file.size <= UPLOAD_LIMITS.fileBytes && f.reduce((s, x) => s + x.data.length * 0.75, 0) + file.size <= UPLOAD_LIMITS.totalBytes) f.push({ name: file.name, data: await fileBase64(file) });
       else setError(`“${file.name}” is too big.`);
     }
     setFiles(f); setPhotos(p.filter((x) => x.data));

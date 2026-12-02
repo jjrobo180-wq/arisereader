@@ -11,6 +11,7 @@ import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { LessonAiError, askOpenAI, seePhotoAnyAi, type LessonAsk } from "./lessonPlanner";
 import { PageError, fetchPageText, linksFrom, pagesText } from "./pageText";
 import { UploadError, readUploads } from "./uploadText";
+import { UPLOAD_LIMITS } from "../shared/uploads";
 import { pdfToText } from "./pdfText";
 import { ASSIGNMENTS_SLOT, RETAKE_SLOT, cleanConcern } from "../shared/gradePlans";
 import { pronounRule } from "../shared/pronouns";
@@ -90,7 +91,7 @@ async function gradesText(body: any, see: (u: string) => Promise<string>): Promi
       parts.push(words);
     } else parts.push(await see(u));
   }
-  const photos: string[] = (Array.isArray(body?.images) ? body.images : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, 6);
+  const photos: string[] = (Array.isArray(body?.images) ? body.images : []).filter((u: unknown) => typeof u === "string" && /^data:image\/(png|jpe?g|webp);base64,/.test(u) && u.length <= 4_000_000).slice(0, UPLOAD_LIMITS.photos);
   for (const u of photos) parts.push(await see(u));
   const links = linksFrom(body?.links);
   if (links.length) { const pages = []; for (const l of links) pages.push(await fetchPageText(l)); parts.push(pagesText(pages, 14_000)); }

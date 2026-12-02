@@ -91,11 +91,12 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
     const f = [...files], p = [...photos];
     for (const file of [...list]) {
       if (/\.(png|jpe?g|webp)$/i.test(file.name) || file.type.startsWith("image/")) {
-        if (p.length >= 6) { setError("Up to 6 photos."); continue; }
+        if (p.length >= UPLOAD_LIMITS.photos) { setError(`Up to ${UPLOAD_LIMITS.photos} photos at a time.`); continue; }
         try { p.push({ name: file.name, data: await shrinkPhoto(file) }); } catch { setError(`“${file.name}” couldn’t be read.`); }
       } else {
         if (f.length >= UPLOAD_LIMITS.files) { setError(`Up to ${UPLOAD_LIMITS.files} files at a time.`); continue; }
         if (file.size > UPLOAD_LIMITS.fileBytes) { setError(`“${file.name}” is too big.`); continue; }
+        if (f.reduce((s, x) => s + x.data.length * 0.75, 0) + file.size > UPLOAD_LIMITS.totalBytes) { setError(`All the files together can be up to ${Math.round(UPLOAD_LIMITS.totalBytes / 1_000_000)} MB.`); continue; }
         try { f.push({ name: file.name, data: await fileBase64(file) }); } catch { setError(`“${file.name}” couldn’t be read.`); }
       }
     }
@@ -106,7 +107,7 @@ export default function HubGradePlans({ workspace, setWorkspace, token, today, m
     setReading(true); setError(""); setFound(null);
     try {
       // PDFs are read here in the browser (the same reader as the Exemplar Maker): words as text, a scan as pictures.
-      const ready = await pdfsForAi(files, Math.max(0, 6 - photos.length)).catch(() => ({ files, images: [] as string[] }));
+      const ready = await pdfsForAi(files, Math.max(0, UPLOAD_LIMITS.photos - photos.length)).catch(() => ({ files, images: [] as string[] }));
       const data = await askGradeAi(token, { mode: "read", student: forStudent, text, links, files: ready.files, images: [...photos.map((x) => x.data), ...ready.images] });
       const list: Concern[] = (data.concerns || []).map((c: Concern, i: number) => ({ ...c, id: `${Date.now()}-${i}`, student: forStudent || matchStudent(c.student, roster) || c.student }));
       setFound(list);

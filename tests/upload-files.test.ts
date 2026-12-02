@@ -75,7 +75,7 @@ test("bad files get a message a teacher can act on", () => {
   err([{ name: "empty.txt", data: "" }], /couldn’t be read/);
   err([{ name: "x.pdf", data: "!!!not base64!!!" }], /couldn’t be read/);
   err([{ name: "bad.docx", data: b64("this is not a zip") }], /could not be opened|damaged/i);
-  err(Array.from({ length: UPLOAD_LIMITS.files + 1 }, (_, i) => ({ name: `a${i}.txt`, data: b64("x") })), /up to 3 files/);
+  err(Array.from({ length: UPLOAD_LIMITS.files + 1 }, (_, i) => ({ name: `a${i}.txt`, data: b64("x") })), /up to 10 files/);
   err([{ name: "big.pdf", data: Buffer.concat([PDF, Buffer.alloc(UPLOAD_LIMITS.fileBytes)]).toString("base64") }], /too big/);
   assert.deepEqual(readUploads(undefined, 100), { text: "", attachments: [] });
 });
@@ -137,4 +137,19 @@ test("the server accepts big uploads on both routes, the buttons are wired, and 
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /pdfsForAi\(files/);
   assert.match(read("client/src/pages/KhaElaMaker.tsx"), /pdfsForAi\(files/);
   assert.match(read("server/spedExemplar.ts"), /type: "file"[\s\S]{0,120}data:application\/pdf|application\/pdf[\s\S]{0,200}type: "file"/);
+});
+
+test("up to 10 files and 10 photos at a time (30 MB together), and Grade Plans' server takes that much", () => {
+  assert.equal(UPLOAD_LIMITS.files, 10);
+  assert.equal(UPLOAD_LIMITS.photos, 10);
+  assert.equal(UPLOAD_LIMITS.totalBytes, 30_000_000);
+  const big = "A".repeat(Math.ceil((UPLOAD_LIMITS.fileBytes - 10) / 3) * 4);
+  assert.throws(() => readUploads(Array.from({ length: 6 }, (_, i) => ({ name: `a${i}.txt`, data: big })), 20_000), /add up to more than 30 MB/);
+  const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+  assert.match(src("server/index.ts"), /grade-plans\\\/ai\$\/, [^\n]*express\.json\(\{ limit: "60mb" \}\)/);
+  for (const f of ["client/src/components/teacher-hub/HubGradePlans.tsx", "client/src/components/teacher-hub/HubRetakes.tsx"]) {
+    assert.match(src(f), /p\.length >= UPLOAD_LIMITS\.photos/);
+    assert.match(src(f), /UPLOAD_LIMITS\.totalBytes/);
+  }
+  assert.match(src("server/gradePlans.ts"), /slice\(0, UPLOAD_LIMITS\.photos\)/);
 });

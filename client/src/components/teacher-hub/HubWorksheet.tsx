@@ -210,6 +210,7 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
       } else {
         if (files.length >= UPLOAD_LIMITS.files) { setError(`Up to ${UPLOAD_LIMITS.files} files at a time.`); continue; }
         if (file.size > UPLOAD_LIMITS.fileBytes) { setError(`“${file.name}” is too big. The most for one file is ${Math.round(UPLOAD_LIMITS.fileBytes / 1_000_000)} MB.`); continue; }
+        if (files.reduce((s, x) => s + x.data.length * 0.75, 0) + file.size > UPLOAD_LIMITS.totalBytes) { setError(`All the files together can be up to ${Math.round(UPLOAD_LIMITS.totalBytes / 1_000_000)} MB.`); continue; }
         try { files.push({ name: file.name, data: await fileBase64(file) }); } catch { setError(`“${file.name}” couldn’t be read. Try adding it again.`); }
       }
     }
@@ -353,6 +354,7 @@ export function StudentCopiesMaker({ token, state, className, students, classes,
       } else {
         if (files.length >= UPLOAD_LIMITS.files) { setError(`Up to ${UPLOAD_LIMITS.files} files at a time.`); continue; }
         if (file.size > UPLOAD_LIMITS.fileBytes) { setError(`“${file.name}” is too big. The most for one file is ${Math.round(UPLOAD_LIMITS.fileBytes / 1_000_000)} MB.`); continue; }
+        if (files.reduce((s, x) => s + x.data.length * 0.75, 0) + file.size > UPLOAD_LIMITS.totalBytes) { setError(`All the files together can be up to ${Math.round(UPLOAD_LIMITS.totalBytes / 1_000_000)} MB.`); continue; }
         try { files.push({ name: file.name, data: await fileBase64(file) }); } catch { setError(`“${file.name}” couldn’t be read. Try adding it again.`); }
       }
     }
