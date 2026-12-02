@@ -201,3 +201,22 @@ test("Cooked on Apple TV: the AI coach voice (never the TV's robot voice) and ea
   assert.match(tv, /youtube:\/\/watch\//);
   assert.match(tv, /FitVideoCard\(video: v, compact: true\)/);
 });
+
+test("FamilyHub on Apple TV: the server serves the family's hub, and the TV switches Life, Family and Work", () => {
+  const link = read("server/tvLink.ts");
+  assert.match(link, /app\.get\("\/api\/tv\/family", auth/);
+  assert.match(link, /if \(!row \|\| !row\.workspace\) return res\.json\(\{ available: false \}\)/);
+  assert.match(link, /act\("\/api\/tv\/family\/act", "changeFamily", "Your FamilyHub"\)/);
+  const routes = read("server/routes.ts");
+  assert.match(routes, /readFamilyWorkspace: readFamilyWorkspace,/);
+  assert.match(routes, /changeFamily: async[\s\S]{0,800}saveFamilyWorkspace\(userId, out\.workspace, row\.updatedAt\)/);
+  assert.match(read("server/familySpace.ts"), /update = baseUpdatedAt \? update\.eq\("updated_at", baseUpdatedAt\) : update\.is\("updated_at", null\)/);
+  const tv = read("native/duo-tv/DuoTVApp.swift");
+  assert.match(tv, /enum DuoHub: String \{ case life, family, work \}/);
+  assert.match(tv, /var summary: DuoTVSummary\? \{ hub == \.family \? \(family \?\? life\) : life \}/);
+  assert.match(tv, /if familyAvailable \{ hubButton\(\.family, "Family", "house\.fill"\) \}/);
+  assert.match(tv, /hub == \.family && family != nil \? "\/api\/tv\/family\/act"/);
+  // The family's workspace makes the same summary as LifeHub's.
+  const s = tvSummary({ version: 2, tasks: [{ id: 1, title: "Pack lunches", due: "2026-12-02" }], lists: [], family: {} }, "2026-12-02", "Sam");
+  assert.equal(s.tasks[0].title, "Pack lunches");
+});

@@ -24,7 +24,8 @@ public class AriseCarPlayPlugin: CAPPlugin, CAPBridgedPlugin {
         _ = PodCarPlaySceneDelegate.self
         #endif
         #if canImport(WatchConnectivity)
-        PodLink.shared.start()
+        // Podster's own watch app. Inside Arise To Do the watch link belongs to the To Do watch app (arise-watch).
+        if !PodBrand.inToDo { PodLink.shared.start() }
         #endif
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
@@ -40,7 +41,7 @@ public class AriseCarPlayPlugin: CAPPlugin, CAPBridgedPlugin {
         guard let raw = call.getObject("library"), let lib = PodLibrary(json: raw) else { call.reject("library must have a device id"); return }
         PodStore.shared.setLibrary(lib)
         #if canImport(WatchConnectivity)
-        PodLink.shared.sendLibrary(raw)  // and to the Apple Watch app
+        if !PodBrand.inToDo { PodLink.shared.sendLibrary(raw) }  // and to Podster's Apple Watch app
         #endif
         call.resolve()
     }

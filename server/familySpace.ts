@@ -45,6 +45,31 @@ export async function familyPeople(userId: number): Promise<{ ownerId: number; n
   return fam ? { ownerId: owner, name: fam.name, members: fam.members.map((m) => ({ id: m.id, name: m.name })) } : null;
 }
 
+/** The FamilyHub this person shares (for the Apple TV and other read-only views), or null with no family. */
+export async function readFamilyWorkspace(userId: number): Promise<{ workspace: any; updatedAt: string | null } | null> {
+  const owner = await familyOf(userId);
+  if (owner === null) return null;
+  const { data, error } = await getAdminSupabase().from(SPACES).select("workspace, updated_at").eq("owner_id", owner).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return { workspace: (data as any).workspace ?? null, updatedAt: (data as any).updated_at ? String((data as any).updated_at) : null };
+}
+
+/** Saves the family's copy only over the version that was read (null if someone saved in between). */
+export async function saveFamilyWorkspace(userId: number, workspace: any, baseUpdatedAt: string | null): Promise<boolean> {
+  const owner = await familyOf(userId);
+  if (owner === null) return false;
+  if (!validateWorkspace(workspace)) return false;
+  if (workspace.version === 2) workspace.family = cleanFamily(workspace.family);
+  if (Buffer.byteLength(JSON.stringify(workspace), "utf8") > MAX_BYTES) return false;
+  const now = new Date(Math.max(Date.now(), Date.parse(baseUpdatedAt || "") + 1 || 0)).toISOString();
+  let update = getAdminSupabase().from(SPACES).update({ workspace, updated_at: now }).eq("owner_id", owner);
+  update = baseUpdatedAt ? update.eq("updated_at", baseUpdatedAt) : update.is("updated_at", null);
+  const { data, error } = await update.select("updated_at").maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
 export function registerFamilySpaceRoutes(app: Express, authMiddleware: RequestHandler) {
   const me = (req: any, res: any): number | null => {
     const id = Number(req.user?.id);

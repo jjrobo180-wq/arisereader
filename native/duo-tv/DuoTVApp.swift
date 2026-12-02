@@ -128,7 +128,13 @@ struct DuoTVSummary: Decodable {
 @MainActor
 final class DuoTVModel: ObservableObject {
     @Published var token: String? = DuoTVModel.sample ? "sample" : DuoKeychain.read()
-    @Published var summary: DuoTVSummary?
+    /** The person's own LifeHub (GET /api/arise-todo/tv). */
+    @Published var life: DuoTVSummary?
+    /** The FamilyHub they share with their family (GET /api/tv/family), laid out like LifeHub. */
+    @Published var family: DuoTVSummary?
+    /** What the Life-style screens show: FamilyHub when it's picked, otherwise LifeHub. */
+    var summary: DuoTVSummary? { hub == .family ? (family ?? life) : life }
+    var familyAvailable: Bool { family != nil }
     @Published var error: String?
     @Published var code: String?
     @Published var updated: Date?
@@ -158,13 +164,14 @@ final class DuoTVModel: ObservableObject {
     func load() async {
         guard let token else { return }
         if Self.sample {
-            summary = try? JSONDecoder().decode(DuoTVSummary.self, from: Data(duoSampleJSON(Self.today()).utf8))
+            life = try? JSONDecoder().decode(DuoTVSummary.self, from: Data(duoSampleJSON(Self.today()).utf8))
             work = try? JSONDecoder().decode(DuoWorkSummary.self, from: Data(duoWorkSampleJSON(Self.today()).utf8))
             weather = try? JSONDecoder().decode(DuoWeather.self, from: Data(duoWeatherSampleJSON(Self.today()).utf8))
             if let h = UserDefaults.standard.string(forKey: "duoHubShot"), let v = DuoHub(rawValue: h) { hub = v }
             updated = Date(); return
         }
         async let workPart: Void = loadWork(token)
+        async let familyPart: Void = loadFamily(token)
         var req = URLRequest(url: duoAPI.appending(path: "/api/arise-todo/tv").appending(queryItems: [URLQueryItem(name: "day", value: Self.today())]))
         req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         req.cachePolicy = .reloadIgnoringLocalCacheData
@@ -177,13 +184,14 @@ final class DuoTVModel: ObservableObject {
                 error = msg ?? "Your family hub isn't reachable right now."
                 return
             }
-            summary = try JSONDecoder().decode(DuoTVSummary.self, from: data)
+            life = try JSONDecoder().decode(DuoTVSummary.self, from: data)
             updated = Date(); error = nil
-            if let w = summary?.weather { await loadWeather(token, w) }
+            if let w = life?.weather { await loadWeather(token, w) }
         } catch {
             self.error = "Can't reach Arise To Do. Check the TV's internet connection."
         }
         _ = await workPart
+        _ = await familyPart
     }
 
     /** Sends a change to the server (the hub that's showing), then loads again. Returns what the server said. */
@@ -191,7 +199,7 @@ final class DuoTVModel: ObservableObject {
     func act(_ body: [String: Any]) async -> (created: String?, message: String)? {
         guard let token else { return nil }
         if Self.sample { return (nil, "Saved") }
-        let path = hub == .work ? "/api/tv/work/act" : "/api/arise-todo/tv/act"
+        let path = hub == .work ? "/api/tv/work/act" : hub == .family && family != nil ? "/api/tv/family/act" : "/api/arise-todo/tv/act"
         var req = URLRequest(url: duoAPI.appending(path: path).appending(queryItems: [URLQueryItem(name: "day", value: Self.today())]))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -250,6 +258,20 @@ final class DuoTVModel: ObservableObject {
         return true
     }
 
+    /** The family's shared FamilyHub; nothing (and no Family switch) for someone not in a family. */
+    private func loadFamily(_ token: String) async {
+        struct Available: Decodable { let available: Bool }
+        var req = URLRequest(url: duoAPI.appending(path: "/api/tv/family").appending(queryItems: [URLQueryItem(name: "day", value: Self.today())]))
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        req.cachePolicy = .reloadIgnoringLocalCacheData
+        guard let (data, res) = try? await URLSession.shared.data(for: req), (res as? HTTPURLResponse)?.statusCode == 200 else { return }
+        if (try? JSONDecoder().decode(Available.self, from: data))?.available == true, let f = try? JSONDecoder().decode(DuoTVSummary.self, from: data) {
+            family = f
+        } else {
+            family = nil; if hub == .family { hub = .life }
+        }
+    }
+
     /** The teacher's WorkHub; nothing (and no Work switch) for anyone else. */
     private func loadWork(_ token: String) async {
         var req = URLRequest(url: duoAPI.appending(path: "/api/tv/work").appending(queryItems: [URLQueryItem(name: "day", value: Self.today())]))
@@ -298,7 +320,7 @@ final class DuoTVModel: ObservableObject {
     }
 
     func signOut() {
-        DuoKeychain.save(nil); token = nil; summary = nil; poll = nil
+        DuoKeychain.save(nil); token = nil; life = nil; family = nil; work = nil; poll = nil
     }
 }
 
@@ -411,7 +433,7 @@ struct DuoEmpty: View {
 // MARK: - The tab bar along the bottom (components/family-hub/PhoneTabBar.tsx)
 
 enum DuoTab: String, CaseIterable { case home, tasks, calendar, apps, you }
-enum DuoHub: String { case life, work }
+enum DuoHub: String { case life, family, work }
 
 struct DuoTVRoot: View {
     @EnvironmentObject var model: DuoTVModel
@@ -434,7 +456,7 @@ struct DuoTVRoot: View {
             .id(model.hub)
             VStack(spacing: 18) {
                 if let t = model.toast { DuoToastBar(toast: t).transition(.move(edge: .bottom).combined(with: .opacity)).focusSection() }
-                DuoTabBar(tab: $tab, hub: $model.hub, workAvailable: model.workAvailable, initial: String((model.summary?.name ?? "").prefix(1)).uppercased())
+                DuoTabBar(tab: $tab, hub: $model.hub, workAvailable: model.workAvailable, familyAvailable: model.familyAvailable, initial: String((model.summary?.name ?? "").prefix(1)).uppercased())
                     .focusSection()
             }
             .padding(.bottom, 30)
@@ -449,15 +471,18 @@ struct DuoTabBar: View {
     @Binding var tab: DuoTab
     @Binding var hub: DuoHub
     let workAvailable: Bool
+    var familyAvailable: Bool = false
     let initial: String
     private var accent: Color { hub == .work ? Duo.teal : Duo.barButton }
     var body: some View {
         HStack(spacing: 8) {
-            // Life and Work, like the hub switch on the phone (only for someone with Arise WorkHub).
-            if workAvailable {
+            // Life, Family and Work, like the hub switch on the phone (Family for someone in a family,
+            // Work for someone with Arise WorkHub).
+            if workAvailable || familyAvailable {
                 HStack(spacing: 4) {
                     hubButton(.life, "Life", "heart.fill")
-                    hubButton(.work, "Work", "briefcase.fill")
+                    if familyAvailable { hubButton(.family, "Family", "house.fill") }
+                    if workAvailable { hubButton(.work, "Work", "briefcase.fill") }
                 }
                 .padding(4).background(.white.opacity(0.08), in: Capsule())
                 .padding(.trailing, 10)

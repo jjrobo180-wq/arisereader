@@ -32,6 +32,9 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
   /** Checking off and adding to-dos from the TV (server/ariseTodo.ts updateWorkspace, WorkHub's store). */
   changeLife?: (userId: number, a: TvAction, day: string) => Promise<{ ok: true; created?: string; message: string } | { ok: false; message: string } | null>;
   changeWork?: (userId: number, a: TvAction, day: string) => Promise<{ ok: true; created?: string; message: string } | { ok: false; message: string } | null>;
+  /** The FamilyHub this person shares with their family (server/familySpace.ts), or null with no family. */
+  readFamilyWorkspace?: (userId: number) => Promise<{ workspace: any } | null>;
+  changeFamily?: (userId: number, a: TvAction, day: string) => Promise<{ ok: true; created?: string; message: string } | { ok: false; message: string } | null>;
   now?: () => number;
 }): void {
   const now = deps.now ?? Date.now;
@@ -96,7 +99,21 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
 
   // The TV checks off a to-do (or a chore) or adds one: POST { action: "toggle", id } | { action: "add", title, due }
   // | { action: "chore", id }, with ?day=. The answer says what happened, and the TV loads its summary again.
-  const act = (path: string, pick: "changeLife" | "changeWork", what: string) => app.post(path, auth, async (req: any, res) => {
+  // FamilyHub: the family's shared hub, laid out like LifeHub. No family yet → { available: false }.
+  app.get("/api/tv/family", auth, async (req: any, res) => {
+    noCache(res);
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query?.day)) ? String(req.query.day) : new Date().toISOString().slice(0, 10);
+    if (!deps.readFamilyWorkspace) return res.json({ available: false });
+    try {
+      const row = await deps.readFamilyWorkspace(Number(req.user.id));
+      if (!row || !row.workspace) return res.json({ available: false });
+      res.json({ available: true, ...tvSummary(row.workspace, day, String(req.user.displayName || "")) });
+    } catch {
+      res.status(503).json({ message: "Your FamilyHub isn't reachable right now." });
+    }
+  });
+
+  const act = (path: string, pick: "changeLife" | "changeWork" | "changeFamily", what: string) => app.post(path, auth, async (req: any, res) => {
     noCache(res);
     const change = deps[pick];
     const a = readTvAction(req.body);
@@ -115,6 +132,7 @@ export function registerTvLinkRoutes(app: Express, auth: Auth, deps: {
   });
   act("/api/arise-todo/tv/act", "changeLife", "Your family hub");
   act("/api/tv/work/act", "changeWork", "Your WorkHub");
+  act("/api/tv/family/act", "changeFamily", "Your FamilyHub");
 
   app.get("/api/arise-todo/tv", auth, async (req: any, res) => {
     noCache(res);

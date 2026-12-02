@@ -97,6 +97,9 @@ jobs:
           python3 add-sound.py ios/App/App.xcodeproj/project.pbxproj ios/App/App
           python3 ../../.github/scripts/adopt_uiscene.py ios/App/App/Info.plist
           python3 ../../.github/scripts/ipad_universal.py ios/App/App/Info.plist
+          # CarPlay: Arise Podcasts in the car (native/arise-carplay). The car's scene is always there; the
+          # entitlement is added in the signing step once the profile has it.
+          python3 ../../podscroll/ios-app/configure-carplay.py ios/App/App/Info.plist
       - name: Import Apple signing certificate and provisioning profile
         shell: bash
         env:
@@ -112,6 +115,13 @@ jobs:
           printf '%s' "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -D > "$RUNNER_TEMP/profile.mobileprovision"
           # Sign in with Apple, Apple Health and push notifications on the App ID, and a profile that includes them (same certificate).
           python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/profile.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS
+          # CarPlay audio is a capability Apple grants on request (developer.apple.com/contact/carplay) and that is turned
+          # on for the App ID in the developer website. Once it is, use a profile that has it; until then, build without it.
+          cp "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/carplay.mobileprovision"
+          python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/carplay.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS CARPLAY_AUDIO || true
+          if security cms -D -i "$RUNNER_TEMP/carplay.mobileprovision" 2>/dev/null | grep -q 'com.apple.developer.carplay-audio'; then
+            cp "$RUNNER_TEMP/carplay.mobileprovision" "$RUNNER_TEMP/profile.mobileprovision"
+          fi
           security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
@@ -159,6 +169,13 @@ jobs:
             echo "Push notifications: entitlement enabled ($APS)"
           else
             echo "::warning::The provisioning profile has no Push Notifications capability. Building without server notifications."
+          fi
+          if /usr/libexec/PlistBuddy -c 'Print :Entitlements:com.apple.developer.carplay-audio' "$RUNNER_TEMP/profile.plist" >/dev/null 2>&1; then
+            python3 podscroll/ios-app/configure-carplay.py arisetodo/ios-app/ios/App/App/Info.plist --entitlements "$ENT"
+            USE_ENT=1
+            echo "CarPlay: entitlement enabled (Arise Podcasts in the car)"
+          else
+            echo "::warning title=CarPlay::The profile has no CarPlay audio entitlement. Turn CarPlay on for com.arisereader.arisetodo (developer.apple.com → Identifiers → the App ID → Additional Capabilities); until then Arise To Do won't show in cars."
           fi
           # Widgets: the app's profile needs the App Group and the widget extension needs a profile of its own.
           # Without both, the app is built as before, without widgets.

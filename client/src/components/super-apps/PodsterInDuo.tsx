@@ -15,6 +15,7 @@ import { LIGHT_CSS } from "@/components/family-hub/earshot/EarshotSocial";
 import { Home, type View } from "../../../../podscroll/Home";
 import { setWikiMeter } from "../../../../podscroll/wikiPlayer";
 import { downloads, installDownloads } from "../../../../podscroll/downloads";
+import { installCarPlay } from "../../../../podscroll/carplay";
 import { PagePicker, PageStrip, SuperHead, useSuperPages } from "./SuperShell";
 import { podDevice, syncDuoPodPush } from "./podsterLink";
 import "./podster-duo.css";
@@ -132,6 +133,13 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
     const t = setTimeout(() => syncDuoPodPush(token, es.follows.map((f) => f.id)), 1500);
     return () => clearTimeout(t);
   }, [followKey, token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // CarPlay (native/arise-carplay): the car gets this person's shows, saved and liked episodes and where they
+  // are in each, signed in as the To Do account. Outside the iPhone app, or a build without CarPlay, nothing.
+  const tokenRef = useRef(token); tokenRef.current = token;
+  const car = useRef<{ publish: () => void } | null>(null);
+  useEffect(() => { car.current = installCarPlay({ api: base || "https://arisereader.onrender.com", device: () => device, session: () => "", auth: () => tokenRef.current || "", es: () => esRef.current }); }, [base, device]);
+  useEffect(() => { car.current?.publish(); }, [es, token]);
 
   // ── Pages ──
   const first = start?.page && (HOME_VIEWS[start.page] || isPlayerPage(start.page)) ? start.page : start?.s && start?.e ? "feed" : "home";

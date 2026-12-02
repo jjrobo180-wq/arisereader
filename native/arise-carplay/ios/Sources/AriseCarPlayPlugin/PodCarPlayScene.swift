@@ -101,7 +101,7 @@ public final class PodCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSc
         if sections.isEmpty {
             let start = CPListItem(text: "Live News Radio", detailText: "Nonstop news, ad-free", image: symbol("dot.radiowaves.left.and.right"))
             start.handler = { [weak self] _, done in MainActor.assumeIsolated { self?.engine.playStation(); self?.showNowPlaying() }; done() }
-            let hint = CPListItem(text: "Follow shows on your iPhone", detailText: "Open Podster on your phone; your shows and saved episodes show up here.", image: symbol("iphone"))
+            let hint = CPListItem(text: "Follow shows on your iPhone", detailText: "Open \(PodBrand.phoneApp) on your phone; your shows and saved episodes show up here.", image: symbol("iphone"))
             sections.append(CPListSection(items: [start, hint]))
         }
         t.updateSections(Array(sections.prefix(CPListTemplate.maximumSectionCount)))
@@ -191,7 +191,7 @@ public final class PodCarPlaySceneDelegate: UIResponder, CPTemplateApplicationSc
             let (name, tag, icon) = kind
             return row(name, nil, icon) { [weak self] in self?.pushEpisodes(title: name, live: true) { await PodAPI.shared.stations(tag: tag) } }
         }
-        let t = CPListTemplate(title: "Radio", sections: [CPListSection(items: [live], header: "Podster", sectionIndexTitle: nil), CPListSection(items: stations, header: "Stations", sectionIndexTitle: nil)])
+        let t = CPListTemplate(title: "Radio", sections: [CPListSection(items: [live], header: PodBrand.name, sectionIndexTitle: nil), CPListSection(items: stations, header: "Stations", sectionIndexTitle: nil)])
         t.tabTitle = "Radio"; t.tabImage = UIImage(systemName: "radio.fill")
         return t
     }

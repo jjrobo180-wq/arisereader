@@ -158,7 +158,7 @@ import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerKhaElaRoutes } from "./khaEla";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
 import { registerTeamChatRoutes } from "./teamChat";
-import { familyPeople } from "./familySpace";
+import { familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
 import { registerClassBehaviorRoutes, createSupabaseBehaviorStore } from "./classBehavior";
 import { registerClassRecordsRoutes, createSupabaseRecordFiles, recordShareKey } from "./classRecords";
 import { cleanShare } from "../shared/classRecords";
@@ -1644,6 +1644,7 @@ export async function registerRoutes(
   const tvId = () => `tv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   registerTvLinkRoutes(app, authMiddleware, {
     createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
+    readFamilyWorkspace: readFamilyWorkspace,
     // To-dos and chores checked off or added on the Apple TV, saved like the phone saves (only over the copy read).
     changeLife: async (userId, a, day) => {
       let failed: string | null = null;
@@ -1654,6 +1655,17 @@ export async function registerRoutes(
       });
       if (failed) return { ok: false as const, message: failed };
       return r ? { ok: true as const, ...r } : null;
+    },
+    // FamilyHub: the same changes as LifeHub, saved only over the family's copy that was read.
+    changeFamily: async (userId, a, day) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const row = await readFamilyWorkspace(userId);
+        if (!row || !row.workspace) return { ok: false as const, message: "Start or join a family first." };
+        const out = applyLifeTv(JSON.parse(JSON.stringify(row.workspace)), a, day, new Date().toISOString(), tvId);
+        if ("error" in out) return { ok: false as const, message: out.error };
+        if (await saveFamilyWorkspace(userId, out.workspace, row.updatedAt)) return { ok: true as const, created: out.created, message: out.message };
+      }
+      return null;
     },
     changeWork: async (userId, a, day) => {
       const store = createSupabaseWorkspaceStore();

@@ -7,6 +7,15 @@
 //   PodAPI                                the Podster server's public routes (/api/podscroll, server/earshot.ts)
 import Foundation
 
+// MARK: - Whose app this is
+
+/** Podster, or Arise Podcasts when this runs inside Arise To Do (same player, the To Do app's name). */
+public enum PodBrand {
+    public static var inToDo: Bool { (Bundle.main.bundleIdentifier ?? "").hasPrefix("com.arisereader.arisetodo") }
+    public static var name: String { inToDo ? "Arise Podcasts" : "Podster" }
+    public static var phoneApp: String { inToDo ? "Arise To Do" : "Podster" }
+}
+
 // MARK: - What Podster keeps
 
 public struct PodEp: Codable, Hashable, Identifiable {
@@ -100,6 +109,8 @@ public struct PodLibrary: Codable {
     public var api: String
     public var device: String
     public var session: String?
+    /** Inside Arise To Do: the To Do sign-in, which the server takes as the same Podster account. */
+    public var auth: String?
     public var speed: Double
     public var skipIntro: Bool
     public var genres: [String]
@@ -114,7 +125,7 @@ public struct PodLibrary: Codable {
     public static let defaultAPI = "https://arisereader.onrender.com"
 
     public init(api: String, device: String) {
-        self.api = api; self.device = device; session = nil; speed = 1; skipIntro = true; genres = []
+        self.api = api; self.device = device; session = nil; auth = nil; speed = 1; skipIntro = true; genres = []
         follows = []; later = []; liked = []; modes = []; spots = [:]; at = 0
     }
 
@@ -125,6 +136,7 @@ public struct PodLibrary: Codable {
         api = (PodJSON.str(json["api"]) ?? Self.defaultAPI).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         if api.isEmpty || !api.hasPrefix("https://") { api = Self.defaultAPI }
         session = PodJSON.str(json["session"]).flatMap { $0.isEmpty ? nil : $0 }
+        auth = PodJSON.str(json["auth"]).flatMap { $0.isEmpty ? nil : $0 }
         speed = min(3, max(0.5, PodJSON.num(json["speed"]) ?? 1))
         skipIntro = (json["skipIntro"] as? Bool) ?? true
         genres = (json["genres"] as? [Any])?.compactMap { PodJSON.str($0) } ?? []
@@ -301,7 +313,7 @@ public enum PodError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .server(let m): return m
-        case .offline: return "Can't reach Podster right now. Check your connection."
+        case .offline: return "Can't reach \(PodBrand.name) right now. Check your connection."
         }
     }
 }
@@ -327,6 +339,7 @@ public final class PodAPI {
         r.httpMethod = method
         r.setValue(lib.device, forHTTPHeaderField: "X-Podscroll-Device")
         if let s = lib.session { r.setValue(s, forHTTPHeaderField: "X-Podscroll-Session") }
+        if let a = lib.auth { r.setValue("Bearer \(a)", forHTTPHeaderField: "Authorization") }
         if let body = body, let data = try? JSONSerialization.data(withJSONObject: body) {
             r.httpBody = data
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -450,6 +463,7 @@ public final class PodAPI {
         let mine = PodStore.shared.library
         raw["device"] = mine.device
         raw["session"] = mine.session ?? ""
+        raw["auth"] = mine.auth ?? ""
         raw["api"] = mine.api
         guard let lib = PodLibrary(json: raw) else { return false }
         PodStore.shared.setLibrary(lib)

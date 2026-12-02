@@ -1,5 +1,5 @@
-// Arise To Duo for Mac: the To Duo web app (arisetodo.com/app) in a real Mac window, with Mac menus and
-// keyboard shortcuts (⌘1 LifeHub, ⌘2 WorkHub, ⌘R reload, ⌘[ / ⌘] back and forward, ⌘+ / ⌘- zoom),
+// Arise To Do for Mac: the To Do web app (arisetodo.com/app) in a real Mac window, with Mac menus and
+// keyboard shortcuts (⌘1 LifeHub, ⌘2 FamilyHub, ⌘3 WorkHub, ⌘R reload, ⌘[ / ⌘] back and forward, ⌘+ / ⌘- zoom),
 // sign-in kept between launches, links to other sites opened in the browser, file pickers for
 // uploads, and a page when you're offline. Built and uploaded by .github/workflows/arisetodo-mac.yml.
 import SwiftUI
@@ -7,7 +7,7 @@ import WebKit
 
 let startURL = URL(string: "https://arisetodo.com/app")!
 
-/// Pages that stay in the window: To Duo itself, and the sign-in and checkout pages it sends you to.
+/// Pages that stay in the window: To Do itself, and the sign-in and checkout pages it sends you to.
 func staysInside(_ url: URL) -> Bool {
     guard let host = url.host?.lowercased() else { return url.scheme == "about" }
     let inside = ["arisetodo.com", "www.arisetodo.com", "accounts.google.com", "appleid.apple.com", "checkout.stripe.com", "billing.stripe.com"]
@@ -45,7 +45,7 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
         decisionHandler(.allow)
     }
 
-    // Links that open a new window: To Duo's own open here, everything else in the browser.
+    // Links that open a new window: To Do's own open here, everything else in the browser.
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
             if staysInside(url) { webView.load(URLRequest(url: url)) } else { NSWorkspace.shared.open(url) }
@@ -95,7 +95,7 @@ struct ContentView: View {
                 VStack(spacing: 14) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
                     Text("You're offline").font(.title2).bold()
-                    Text("Arise To Duo needs the internet to load your hubs. Check your connection and try again.")
+                    Text("Arise To Do needs the internet to load your hubs. Check your connection and try again.")
                         .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 360)
                     Button("Try again") { browser.reload() }.keyboardShortcut(.defaultAction)
                 }
@@ -118,7 +118,7 @@ struct AriseToDuoApp: App {
     @StateObject private var browser = Browser()
 
     var body: some Scene {
-        WindowGroup("Arise To Duo") {
+        WindowGroup("Arise To Do") {
             ContentView(browser: browser)
         }
         .defaultSize(width: 1280, height: 820)
@@ -126,7 +126,8 @@ struct AriseToDuoApp: App {
             CommandGroup(replacing: .newItem) {}
             CommandMenu("Go") {
                 Button("LifeHub") { browser.go("/app#/lifehub") }.keyboardShortcut("1")
-                Button("WorkHub") { browser.go("/app#/workhub") }.keyboardShortcut("2")
+                Button("FamilyHub") { browser.go("/app#/familyhub") }.keyboardShortcut("2")
+                Button("WorkHub") { browser.go("/app#/workhub") }.keyboardShortcut("3")
                 Divider()
                 Button("Back") { if browser.web.canGoBack { browser.web.goBack() } }.keyboardShortcut("[")
                 Button("Forward") { if browser.web.canGoForward { browser.web.goForward() } }.keyboardShortcut("]")
@@ -139,7 +140,7 @@ struct AriseToDuoApp: App {
                 Button("Zoom Out") { browser.zoom(-0.1) }.keyboardShortcut("-")
             }
             CommandGroup(replacing: .help) {
-                Button("Arise To Duo Help") { NSWorkspace.shared.open(URL(string: "https://arisetodo.com/support")!) }
+                Button("Arise To Do Help") { NSWorkspace.shared.open(URL(string: "https://arisetodo.com/support")!) }
             }
         }
     }
