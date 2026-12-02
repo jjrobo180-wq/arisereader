@@ -261,6 +261,25 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
   };
   const add = (date = picked) => setEditing(blankEvent(date, family.calendars[0]?.id || "", makeId()));
   const dayItems = itemsOn(picked);
+  /** The day's events, tasks and bills as a list (the side panel and the day pop-up). `after` runs before one is opened. */
+  const dayList = (list: typeof dayItems, after?: () => void) => (list.length ? <ul className="space-y-2">{list.map((it) => <li key={it.key} data-focus={it.kind === "event" ? `event:${it.key}` : undefined}>
+            <button onClick={() => { after?.(); if (it.event) setEditing({ ...it.event }); else if (it.kind === "task") onOpenTasks(); else if (it.kind === "hub") window.location.assign("/#/workhub"); }} className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left hover:border-violet-200">
+              <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: it.color }} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold text-slate-800">{it.title}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-500">
+                  {it.kind === "hub" && <span className="inline-flex items-center gap-1" style={{ color: HUB_COLOR }}><GraduationCap size={11} /> Arise WorkHub{it.hub?.done ? " · done" : ""}</span>}
+                  {it.kind === "task" && <span>Task</span>}{it.kind === "bill" && <span className="inline-flex items-center gap-1"><Receipt size={11} /> Bill</span>}{it.kind === "trip" && <span className="inline-flex items-center gap-1"><Plane size={11} /> Trip</span>}
+                  {it.time && <span>{clock12(it.time)}{it.event?.endTime ? `–${clock12(it.event.endTime)}` : it.hub?.end ? `–${clock12(it.hub.end)}` : ""}</span>}
+                  {(it.event?.location || it.hub?.location) && <span className="inline-flex items-center gap-1"><MapPin size={11} />{it.event?.location || it.hub?.location}</span>}
+                  {it.event && it.event.repeat !== "none" && <span className="inline-flex items-center gap-1"><Repeat2 size={11} />{repeatWords(it.event)}</span>}
+                </span>
+                {it.members.length > 0 && <span className="mt-1.5 flex -space-x-1">{it.members.map((m) => <Avatar key={m} member={memberOf(family, m)} size="sm" />)}</span>}
+              </span>
+            </button>
+          </li>)}</ul> : <p className="text-sm text-slate-500">Nothing planned. Tap + on a day to add something.</p>);
+  /** The day opened in a pop-up by clicking it in the month (so its events show right there, not below the calendar). */
+  const [dayPop, setDayPop] = useState<string | null>(null);
 
   const look = useActiveLook();
   const agenda = look ? Array.from({ length: 14 }, (_, n) => {
@@ -282,34 +301,22 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
           {cells.map((d) => {
             const items = itemsOn(d);
             const inMonth = d.slice(0, 7) === month;
-            return <button key={d} onClick={() => setPicked(d)} onDoubleClick={() => add(d)} aria-label={`${shortDate(d)}, ${items.length} item${items.length === 1 ? "" : "s"}`} aria-pressed={picked === d}
-              className={`flex min-h-[64px] flex-col gap-1 p-1.5 text-left transition sm:min-h-[104px] ${inMonth ? "bg-white" : "bg-slate-50/70 text-slate-400"} ${picked === d ? "ring-2 ring-inset ring-violet-500" : "hover:bg-violet-50/40"}`}>
+            return <div key={d} className={`group relative ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
+              <button type="button" onClick={(e) => { e.stopPropagation(); add(d); }} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event"
+                className="absolute right-1 top-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-violet-600 text-white opacity-100 shadow-sm transition hover:bg-violet-700 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Plus size={15} /></button>
+              <button type="button" onClick={() => { setPicked(d); setDayPop(d); }} onDoubleClick={() => { setDayPop(null); add(d); }} aria-label={`${shortDate(d)}, ${items.length} item${items.length === 1 ? "" : "s"}. Open the day`} aria-pressed={picked === d}
+              className={`flex h-full w-full min-h-[64px] flex-col gap-1 p-1.5 text-left transition sm:min-h-[104px] ${inMonth ? "" : "text-slate-400"} ${picked === d ? "ring-2 ring-inset ring-violet-500" : "hover:bg-violet-50/40"}`}>
               <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${d === today ? "bg-violet-600 text-white" : ""}`}>{Number(d.slice(8))}</span>
               <span className="fc-chips min-w-0 flex-col gap-0.5">{items.slice(0, 3).map((it) => <span key={it.key} title={`${it.time ? clock12(it.time) + " " : ""}${it.title}`} className="cal-chip rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight" style={{ background: it.color + "1f", color: it.color, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{it.title}</span>)}{items.length > 3 && <span className="px-1 text-[11px] font-bold text-slate-500">+{items.length - 3} more</span>}</span>
               <span className="fc-dots flex-wrap items-center gap-0.5">{items.slice(0, 4).map((it) => <span key={it.key} className="h-2 w-2 rounded-full" style={{ background: it.color }} />)}{items.length > 4 && <span className="text-[10px] font-bold leading-none text-slate-500">+{items.length - 4}</span>}</span>
-            </button>;
+            </button></div>;
           })}
         </div></div>
       </Panel>
 
       <div className="space-y-5">
         <Panel eyebrow={picked === today ? "Today" : "Selected day"} title={shortDate(picked, { weekday: "long", month: "long", day: "numeric" })} right={<button onClick={() => add()} className={plain} aria-label="Add event on this day"><Plus size={16} /></button>}>
-          {dayItems.length ? <ul className="space-y-2">{dayItems.map((it) => <li key={it.key} data-focus={it.kind === "event" ? `event:${it.key}` : undefined}>
-            <button onClick={() => it.event ? setEditing({ ...it.event }) : it.kind === "task" ? onOpenTasks() : it.kind === "hub" ? window.location.assign("/#/workhub") : undefined} className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left hover:border-violet-200">
-              <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: it.color }} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold text-slate-800">{it.title}</span>
-                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-500">
-                  {it.kind === "hub" && <span className="inline-flex items-center gap-1" style={{ color: HUB_COLOR }}><GraduationCap size={11} /> Arise WorkHub{it.hub?.done ? " · done" : ""}</span>}
-                  {it.kind === "task" && <span>Task</span>}{it.kind === "bill" && <span className="inline-flex items-center gap-1"><Receipt size={11} /> Bill</span>}{it.kind === "trip" && <span className="inline-flex items-center gap-1"><Plane size={11} /> Trip</span>}
-                  {it.time && <span>{clock12(it.time)}{it.event?.endTime ? `–${clock12(it.event.endTime)}` : it.hub?.end ? `–${clock12(it.hub.end)}` : ""}</span>}
-                  {(it.event?.location || it.hub?.location) && <span className="inline-flex items-center gap-1"><MapPin size={11} />{it.event?.location || it.hub?.location}</span>}
-                  {it.event && it.event.repeat !== "none" && <span className="inline-flex items-center gap-1"><Repeat2 size={11} />{repeatWords(it.event)}</span>}
-                </span>
-                {it.members.length > 0 && <span className="mt-1.5 flex -space-x-1">{it.members.map((m) => <Avatar key={m} member={memberOf(family, m)} size="sm" />)}</span>}
-              </span>
-            </button>
-          </li>)}</ul> : <p className="text-sm text-slate-500">Nothing planned. Double-click a day (or tap +) to add something.</p>}
+          {dayList(dayItems)}
         </Panel>
 
         <Panel eyebrow="Show" title="Calendars">
@@ -378,6 +385,12 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
       </div>
     </div>
 
+    {dayPop && !editing && <Modal eyebrow={dayPop === today ? "Today" : "Day"} title={shortDate(dayPop, { weekday: "long", month: "long", day: "numeric" })} onClose={() => setDayPop(null)}>
+      <div className="space-y-4">
+        <button type="button" onClick={() => add(dayPop)} className={primary + " min-h-11 w-full justify-center px-5"}><Plus size={18} /> Add an event on this day</button>
+        {dayList(itemsOn(dayPop), () => setDayPop(null))}
+      </div>
+    </Modal>}
     {editing && <Modal title={family.events.some((e) => e.id === editing.id) ? "Edit event" : "New event"} onClose={() => setEditing(null)}>
       <form onSubmit={save} className="min-w-0 space-y-5">
         <input autoFocus required maxLength={120} value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} aria-label="What"
