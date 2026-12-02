@@ -69,8 +69,8 @@ test("Arise Notes shows live words while recording, and is simple to start", () 
   assert.doesNotMatch(screen, /appears here a few minutes in/);
 });
 
-test("Grade Plans and Online quizzes have one title, not WorkHub's big one on top of their own", () => {
+test("Grade Plans, Online quizzes and Step-by-step quizzes have one title, not WorkHub's big one on top of their own", () => {
   const hub = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
-  assert.match(hub, /tab !== "gradeplans" && tab !== "quizzes" && \(\s*<HubPageHead/);
+  assert.match(hub, /tab !== "gradeplans" && tab !== "quizzes" && tab !== "stepquizzes" && \(\s*<HubPageHead/);
   assert.match(readFileSync("client/src/components/teacher-hub/HubGradePlans.tsx", "utf8"), />Grade Plans<\/h2>/);
 });

@@ -18,6 +18,8 @@ export type QuizQ = {
   answer: string;
   /** A reading passage shown above this question (the first question of its section). */
   passage?: string;
+  /** A sentence starter the answer box begins with ("Emmett's mother was nervous because"). */
+  starter?: string;
 };
 export type OnlineQuiz = {
   code: string;
@@ -30,11 +32,75 @@ export type OnlineQuiz = {
   shuffle: boolean;
   /** Kids see their score (and which they got right) when they finish. */
   showScore: boolean;
+  /** Everything else the teacher can set (QuizSettings), Dec 1, 2026. */
+  settings: QuizSettings;
   createdAt: string;
   updatedAt: string;
 };
 /** One kid's try. `marks`: 1 right, 0 wrong, null for a written answer the teacher reads. */
 export type QuizResult = { id: string; name: string; answers: Record<string, string>; marks: Record<string, 0 | 1 | null>; score: number; total: number; submittedAt: string };
+
+/**
+ * How the quiz runs (the owner, Dec 1, 2026: "timed or not, link or QR, question amount, instant right or wrong,
+ * results and so many other settings that the major quiz makers ask for").
+ */
+export type QuizSettings = {
+  /** "steps": a short reading part on a card, then its question (like a scaffolded worksheet); "classic": one question
+   *  at a time with the reading above it. */
+  layout: "steps" | "classic";
+  /** A time limit, in minutes; 0 = not timed. When time is up it's handed in as it is. */
+  minutes: number;
+  /** "instant": right or wrong after each answer; "end": nothing until it's handed in. */
+  feedback: "instant" | "end";
+  /** With instant feedback, how many tries each question gets (0 = until they get it). Only the first try counts. */
+  tries: number;
+  /** After handing in: just the score, the score and each question right or wrong with the right answers, or nothing. */
+  results: "score" | "answers" | "none";
+  /** Each kid gets this many of the questions, picked at random (0 = all of them). */
+  count: number;
+  /** Mix up the choices in each question for each kid (questions: OnlineQuiz.shuffle). */
+  shuffleChoices: boolean;
+  /** One try per kid (by name), or as many as they like. */
+  attempts: "once" | "many";
+  /** A "Read it to me" button on every reading and question. */
+  readAloud: boolean;
+  /** Kids can go back to earlier questions (off with instant feedback). */
+  allowBack: boolean;
+  /** The score that passes, as a percent (0 = no pass mark). */
+  passPct: number;
+  /** It closes by itself at this time (ISO), or "" to stay open until the teacher closes it. */
+  closesAt: string;
+  /** A message kids see when they finish. */
+  doneMessage: string;
+};
+export const DEFAULT_SETTINGS: QuizSettings = { layout: "classic", minutes: 0, feedback: "end", tries: 1, results: "score", count: 0, shuffleChoices: false, attempts: "many", readAloud: true, allowBack: true, passPct: 0, closesAt: "", doneMessage: "" };
+/** The step-by-step kind (the "Step-by-step quizzes" plugin): a reading part, then its question, right or wrong
+ *  straight away with another try, read aloud. */
+export const STEP_SETTINGS: QuizSettings = { ...DEFAULT_SETTINGS, layout: "steps", feedback: "instant", tries: 2, results: "answers" };
+const pick = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? v as T : d);
+const int = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+export function cleanSettings(raw: any, base: QuizSettings = DEFAULT_SETTINGS): QuizSettings {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const feedback = pick(r.feedback, ["instant", "end"] as const, base.feedback);
+  const closes = typeof r.closesAt === "string" && !Number.isNaN(Date.parse(r.closesAt)) ? new Date(r.closesAt).toISOString() : "";
+  return {
+    layout: pick(r.layout, ["steps", "classic"] as const, base.layout),
+    minutes: int(r.minutes, 0, 300, base.minutes),
+    feedback, tries: int(r.tries, 0, 5, base.tries),
+    results: pick(r.results, ["score", "answers", "none"] as const, base.results),
+    count: int(r.count, 0, QUIZ_LIMITS.questions, base.count),
+    shuffleChoices: typeof r.shuffleChoices === "boolean" ? r.shuffleChoices : base.shuffleChoices,
+    attempts: pick(r.attempts, ["once", "many"] as const, base.attempts),
+    readAloud: typeof r.readAloud === "boolean" ? r.readAloud : base.readAloud,
+    // Going back to change an answer already marked right or wrong would make the marks meaningless.
+    allowBack: feedback === "instant" ? false : typeof r.allowBack === "boolean" ? r.allowBack : base.allowBack,
+    passPct: int(r.passPct, 0, 100, base.passPct),
+    closesAt: closes,
+    doneMessage: str(r.doneMessage, 300),
+  };
+}
+/** Open for kids right now: the teacher hasn't closed it and its closing time hasn't passed. */
+export const isOpenNow = (q: Pick<OnlineQuiz, "open" | "settings">, now = Date.now()) => q.open && !(q.settings?.closesAt && Date.parse(q.settings.closesAt) <= now);
 
 export const QUIZ_LIMITS = { questions: 40, prompt: 1500, choice: 300, answer: 800, passage: 6000, title: 120, name: 40, results: 400, quizzes: 200 } as const;
 const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -55,7 +121,8 @@ export function cleanQuestion(raw: any, id: string): QuizQ | null {
   const choices = (Array.isArray(raw?.choices) ? raw.choices : []).map((c: unknown) => str(c, QUIZ_LIMITS.choice)).filter(Boolean).slice(0, 6);
   if (kind === "choice" && choices.length < 2) kind = "short";
   const passage = str(raw?.passage, QUIZ_LIMITS.passage);
-  return { id: str(raw?.id, 40) || id, kind, prompt, ...(kind === "choice" ? { choices } : {}), answer: str(raw?.answer, QUIZ_LIMITS.answer), ...(passage ? { passage } : {}) };
+  const starter = kind === "short" ? str(raw?.starter, 200) : "";
+  return { id: str(raw?.id, 40) || id, kind, prompt, ...(kind === "choice" ? { choices } : {}), answer: str(raw?.answer, QUIZ_LIMITS.answer), ...(passage ? { passage } : {}), ...(starter ? { starter } : {}) };
 }
 export function cleanQuiz(raw: any, code: string, now: string): OnlineQuiz | null {
   const questions = (Array.isArray(raw?.questions) ? raw.questions : []).slice(0, QUIZ_LIMITS.questions).map((q: any, i: number) => cleanQuestion(q, `q${i + 1}`)).filter(Boolean) as QuizQ[];
@@ -64,7 +131,9 @@ export function cleanQuiz(raw: any, code: string, now: string): OnlineQuiz | nul
   for (const [i, q] of questions.entries()) { if (ids.has(q.id)) q.id = `q${i + 1}x`; ids.add(q.id); }
   return {
     code, title: str(raw?.title, QUIZ_LIMITS.title) || "Quiz", instructions: str(raw?.instructions, 800), questions,
-    open: raw?.open !== false, shuffle: raw?.shuffle === true, showScore: raw?.showScore !== false,
+    open: raw?.open !== false, shuffle: raw?.shuffle === true,
+    settings: (() => { const st = cleanSettings(raw?.settings); return raw?.settings ? st : { ...st, results: raw?.showScore === false ? "none" : "score" }; })(),
+    showScore: raw?.settings ? cleanSettings(raw.settings).results !== "none" : raw?.showScore !== false,
     createdAt: str(raw?.createdAt, 40) || now, updatedAt: now,
   };
 }
@@ -95,8 +164,9 @@ export function quizFromWorksheet(ws: GenWorksheet): { title: string; instructio
         right = byText ?? (letter ? it.choices![letter.charCodeAt(0) - 65] ?? answer : answer);
       }
       if (kind === "truefalse") right = /^t/i.test(answer) ? "True" : "False";
-      questions.push({ id: `q${questions.length + 1}`, kind, prompt: it.prompt.replace(/_{3,}/g, "_____"), ...(kind === "choice" ? { choices: it.choices } : {}), answer: right, ...(passage ? { passage } : {}) });
-      passage = "";
+      questions.push({ id: `q${questions.length + 1}`, kind, prompt: it.prompt.replace(/_{3,}/g, "_____"), ...(kind === "choice" ? { choices: it.choices } : {}), answer: right, ...(passage ? { passage } : {}), ...(kind === "short" && it.starter ? { starter: it.starter } : {}) });
+      // Step by step: each question keeps its own short part of the reading, so kids can look back at it.
+      if (!ws.steps) passage = "";
       if (questions.length >= QUIZ_LIMITS.questions) break;
     }
   }
@@ -138,10 +208,18 @@ export function markAnswer(q: QuizQ, given: string): 0 | 1 | null {
 }
 
 /** One kid's answers, graded. Written answers the teacher reads don't count toward the score until they do. */
-export function gradeQuiz(q: OnlineQuiz, name: string, answers: Record<string, unknown>, id: string, now: string): QuizResult {
+export function gradeQuiz(q: OnlineQuiz, name: string, answers: Record<string, unknown>, id: string, now: string, firstTries?: Record<string, unknown>): QuizResult {
   const clean: Record<string, string> = {}, marks: Record<string, 0 | 1 | null> = {};
   let score = 0, total = 0;
-  for (const question of q.questions) {
+  for (const question of questionsFor(q, name)) {
+    // With instant feedback only the first try counts: that's the answer graded.
+    const first = firstTries && typeof firstTries[question.id] === "string" ? str(firstTries[question.id], 2000) : "";
+    if (first) {
+      const m1 = markAnswer(question, first);
+      clean[question.id] = first; marks[question.id] = m1;
+      if (m1 !== null) { total++; score += m1; }
+      continue;
+    }
     const a = str(answers?.[question.id], 2000);
     clean[question.id] = a;
     const m = markAnswer(question, a);
@@ -159,6 +237,22 @@ export function shuffled<T>(list: T[], seed: string): T[] {
   for (let i = out.length - 1; i > 0; i--) { h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
+
+/** The questions one kid gets, in their order (the same every time for the same name): the teacher's order or mixed
+ *  up, `count` of them when set, with the choices mixed up when asked. The server grades exactly these. */
+export function questionsFor<Q extends { id: string; choices?: string[] }>(quiz: { code: string; shuffle: boolean; settings?: QuizSettings; questions: Q[] }, name: string): Q[] {
+  const seed = `${quiz.code}:${String(name || "").trim().toLowerCase().replace(/\s+/g, " ")}`;
+  const st = quiz.settings ?? DEFAULT_SETTINGS;
+  let list = quiz.shuffle || (st.count && st.count < quiz.questions.length) ? shuffled(quiz.questions, seed) : [...quiz.questions];
+  if (st.count && st.count < list.length) {
+    // A random set, shown in the teacher's order unless they asked for mixing.
+    const chosen = new Set(list.slice(0, st.count).map((q) => q.id));
+    list = quiz.shuffle ? list.slice(0, st.count) : quiz.questions.filter((q) => chosen.has(q.id));
+  }
+  return st.shuffleChoices ? list.map((q) => (q.choices ? { ...q, choices: shuffled(q.choices, `${seed}:${q.id}`) } : q)) : list;
+}
+/** The same name, however it's typed ("  Ava  J. " = "ava j."). */
+export const sameKid = (a: string, b: string) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** How the class did: average, and each question's share right (for the teacher). */
 export function classSummary(q: OnlineQuiz, results: QuizResult[]) {

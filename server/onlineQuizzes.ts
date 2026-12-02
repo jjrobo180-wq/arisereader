@@ -8,12 +8,13 @@
 //   PUT    /api/quizzes/:code/results/:id     the teacher marks a written answer right or wrong
 //   GET    /api/q/:code                       a kid opens it (no answers in it)
 //   POST   /api/q/:code                       a kid hands it in: graded here, never on the laptop
+//   POST   /api/q/:code/check                 instant feedback: is this one answer right (settings.feedback "instant")
 //   GET    /q/:code                           the short link, to the quiz page
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import type { KV } from "./podcastDirectory";
-import { QUIZ_LIMITS, cleanQuiz, gradeQuiz, isQuizCode, newQuizCode, quizForKids, type OnlineQuiz, type QuizResult } from "../shared/onlineQuiz";
+import { QUIZ_LIMITS, cleanQuiz, cleanSettings, gradeQuiz, isOpenNow, isQuizCode, markAnswer, newQuizCode, questionsFor, quizForKids, sameKid, type OnlineQuiz, type QuizResult } from "../shared/onlineQuiz";
 
 type Saved = { ownerId: number; quiz: OnlineQuiz };
 const quizKey = (code: string) => `oq:quiz:${code}`;
@@ -32,7 +33,14 @@ export function registerOnlineQuizRoutes(app: Express, auth: RequestHandler, dep
     chains.set(key, run.finally(() => { if (chains.get(key) === run) chains.delete(key); }));
     return run;
   };
-  const getQuiz = async (code: string): Promise<Saved | null> => { const r = await kv.get(quizKey(code)); return r?.value?.quiz ? r.value as Saved : null; };
+  // Quizzes made before settings existed get them here (their show-score choice carried over).
+  const getQuiz = async (code: string): Promise<Saved | null> => {
+    const r = await kv.get(quizKey(code));
+    if (!r?.value?.quiz) return null;
+    const saved = r.value as Saved;
+    if (!saved.quiz.settings) saved.quiz.settings = cleanSettings({ results: saved.quiz.showScore === false ? "none" : "score" });
+    return saved;
+  };
   const getList = async (userId: number): Promise<string[]> => { const r = await kv.get(listKey(userId)); return Array.isArray(r?.value) ? r!.value.filter(isQuizCode) : []; };
   const getResults = async (code: string): Promise<QuizResult[]> => { const r = await kv.get(resKey(code)); return Array.isArray(r?.value) ? r!.value : []; };
   const who = (req: any, res: any): number | null => {
@@ -141,7 +149,7 @@ export function registerOnlineQuizRoutes(app: Express, auth: RequestHandler, dep
       const code = String(req.params.code || "").toUpperCase();
       const saved = isQuizCode(code) ? await getQuiz(code) : null;
       if (!saved) return res.status(404).json({ message: "There's no quiz with that code. Check it with your teacher." });
-      if (!saved.quiz.open) return res.json({ closed: true, title: saved.quiz.title });
+      if (!isOpenNow(saved.quiz)) return res.json({ closed: true, title: saved.quiz.title });
       res.set("Cache-Control", "no-store");
       res.json({ quiz: quizForKids(saved.quiz) });
     } catch (e) { fail(res, e, "open"); }
@@ -153,19 +161,49 @@ export function registerOnlineQuizRoutes(app: Express, auth: RequestHandler, dep
       const code = String(req.params.code || "").toUpperCase();
       const saved = isQuizCode(code) ? await getQuiz(code) : null;
       if (!saved) return res.status(404).json({ message: "There's no quiz with that code." });
-      if (!saved.quiz.open) return res.status(409).json({ message: "This quiz is closed. Ask your teacher." });
+      // A timed quiz handed in a little after its closing time (the timer ran out as it closed) still counts.
+      if (!saved.quiz.open || (saved.quiz.settings.closesAt && Date.parse(saved.quiz.settings.closesAt) + 2 * 60_000 <= Date.now())) return res.status(409).json({ message: "This quiz is closed. Ask your teacher." });
       const name = String(req.body?.name || "").trim();
       if (!name) return res.status(400).json({ message: "Type your name first." });
-      const result = gradeQuiz(saved.quiz, name, req.body?.answers || {}, randomUUID(), now());
+      const st = saved.quiz.settings;
+      const result = gradeQuiz(saved.quiz, name, req.body?.answers || {}, randomUUID(), now(), st.feedback === "instant" ? req.body?.firstTries : undefined);
       const kept = await serial(code, async () => {
         const results = await getResults(code);
-        if (results.length >= QUIZ_LIMITS.results) return false;
+        if (results.length >= QUIZ_LIMITS.results) return "full";
+        if (st.attempts === "once" && results.some((r) => sameKid(r.name, result.name))) return "taken";
         await kv.set(resKey(code), [...results, result]);
-        return true;
+        return "ok";
       });
-      if (!kept) return res.status(409).json({ message: "This quiz is full. Tell your teacher." });
-      res.json(saved.quiz.showScore ? { ok: true, score: result.score, total: result.total, marks: result.marks } : { ok: true });
+      if (kept === "full") return res.status(409).json({ message: "This quiz is full. Tell your teacher." });
+      if (kept === "taken") return res.status(409).json({ message: `${result.name} already handed this in. Only one try is allowed. Ask your teacher.` });
+      const pct = result.total ? Math.round((result.score / result.total) * 100) : 0;
+      const pass = st.passPct ? { pass: pct >= st.passPct, passPct: st.passPct } : {};
+      if (st.results === "none") return res.json({ ok: true, message: st.doneMessage });
+      if (st.results === "score") return res.json({ ok: true, score: result.score, total: result.total, ...pass, message: st.doneMessage });
+      // "answers": each question right or wrong, and the right answer to the ones they missed.
+      const right: Record<string, string> = {};
+      for (const q of saved.quiz.questions) if (result.marks[q.id] === 0) right[q.id] = q.answer;
+      res.json({ ok: true, score: result.score, total: result.total, marks: result.marks, right, ...pass, message: st.doneMessage });
     } catch (e) { fail(res, e, "hand in"); }
+  });
+
+  // Instant feedback: one answer, right or wrong. The right answer is only sent once their tries are used up, and only
+  // when the teacher shows answers.
+  app.post("/api/q/:code/check", async (req: any, res) => {
+    try {
+      if (limited(opens, String(req.ip || "?"), res)) return;
+      const code = String(req.params.code || "").toUpperCase();
+      const saved = isQuizCode(code) ? await getQuiz(code) : null;
+      if (!saved || !isOpenNow(saved.quiz)) return res.status(404).json({ message: "This quiz is closed." });
+      const st = saved.quiz.settings;
+      if (st.feedback !== "instant") return res.status(400).json({ message: "This quiz shows answers at the end." });
+      const q = saved.quiz.questions.find((x) => x.id === String(req.body?.id || ""));
+      if (!q) return res.status(404).json({ message: "That question isn't on this quiz." });
+      const mark = markAnswer(q, String(req.body?.answer ?? "").slice(0, 2000));
+      const tryNo = Math.max(1, Math.round(Number(req.body?.try) || 1));
+      const out = mark !== 0 || (st.tries > 0 && tryNo >= st.tries);
+      res.json({ mark, done: out, ...(out && mark === 0 && st.results === "answers" ? { answer: q.answer } : {}) });
+    } catch (e) { fail(res, e, "check"); }
   });
 
   // The short link teachers share.

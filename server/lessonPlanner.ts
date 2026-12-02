@@ -16,7 +16,7 @@ import { keptProblems, polishWorksheet, worksheetProblems, type PolishKind } fro
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  AI_MODES, PLAN_FIELDS, US_STATES, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode, type GenWorksheet,
+  AI_MODES, PLAN_FIELDS, STEP_RULE, US_STATES, asksSteps, cleanFoundStandards, cleanIdeas, cleanPlanFields, cleanSlides, cleanUnit, cleanWorksheet, type AiMode, type GenWorksheet,
 } from "@shared/lessonPlanner";
 import { supportWords } from "@shared/pushIn";
 import { cleanStyles, type ModStyle } from "@shared/modTests";
@@ -261,7 +261,7 @@ const WORKSHEET_RULES = `Worksheet rules:
 - The instructions are true for the whole page (never "no right or wrong answers" when some questions have one).
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
-const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional)}]}]}`;
+const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional), "starter": string (optional)}]}]}`;
 
 /**
  * A study guide EXPLAINS (the owner, Dec 1, 2026: "a study guide should just explain things easily for kids", not a
@@ -332,6 +332,7 @@ const STYLE_RULES: Record<ModStyle, string> = {
   visuals: "Visual supports: add a picture (\"visual\") wherever it helps the student understand: a number line, a table, a fraction picture, a graph, a shape with its labels.",
   largePrint: "Large print: fewer questions on each part of the page and more room to work.",
   readAloud: "Read-aloud friendly: directions short and plain, one direction per sentence, nothing that depends on how the page looks to be understood.",
+  steps: STEP_RULE,
 };
 const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test, practice test or study guide (below), from a general-education class. You make what their students with IEPs need from it.
 - Every question must be about what is on the original test: the same skills, the same content, the same vocabulary. Never add a new topic.
@@ -357,11 +358,11 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
       if (a.request) {
         const keep = !!example && keepsOriginal(a.request);
         const guide = /\b(study guide|review guide|review sheet|cheat sheet|explain|explanation|notes? (for|on)|how to)\b/i.test(a.request);
-        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}${guide ? `\nThey asked for a study guide. ${STUDY_GUIDE_RULES}` : ""}`,
+        return { maxTokens: 9000, system: `${BASE}\n${WORKSHEET_RULES}${keep ? `\n${KEEP_RULES}` : ""}${guide ? `\nThey asked for a study guide. ${STUDY_GUIDE_RULES}` : ""}${asksSteps(a.request) ? `\n${STEP_RULE}` : ""}`,
           user: `The teacher asked for this, in their own words. Do exactly this, nothing more and nothing less:\n"""${a.request}"""\n\nWork out the grade, subject, kind of page, level and number of questions from what they wrote${keep ? " and from their page" : " (when they don't say, a normal classroom worksheet of about 12 questions)"}. Put the subject in "subject".${example ? `\n\n${keep ? "The teacher's page (KEEP it, changed only the way they asked):" : EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
       }
       const kind = a.kind || "practice worksheet";
-      return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}`, user: `${ctx}\n\nMake a printable ${kind} for this lesson with about ${Math.min(a.count, 30)} questions${a.level ? (a.level.length > 60 ? `. Level: ${a.level}.` : `, ${a.level} level`) : ""}${a.grade ? `, for grade ${a.grade}` : ""}. Group the questions into 1-4 sections (for example: warm-up, practice, word problems, show your work, challenge). Make it look and work like a real worksheet a teacher would buy: varied question types, real numbers, pictures where they help.${example ? `\n\n${EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
+      return { maxTokens: 7000, system: `${BASE}\n${WORKSHEET_RULES}${asksSteps(kind) ? `\n${STEP_RULE}` : ""}`, user: `${ctx}\n\nMake a printable ${kind} for this lesson with about ${Math.min(a.count, 30)} questions${a.level ? (a.level.length > 60 ? `. Level: ${a.level}.` : `, ${a.level} level`) : ""}${a.grade ? `, for grade ${a.grade}` : ""}. Group the questions into 1-4 sections (for example: warm-up, practice, word problems, show your work, challenge). Make it look and work like a real worksheet a teacher would buy: varied question types, real numbers, pictures where they help.${example ? `\n\n${EXAMPLE_RULES}\n\n${example}` : ""}\nReturn ${WORKSHEET_SHAPE}.` };
     }
     case "modify": {
       const who = a.level ? `a student who works at this level: ${a.level}` : "a student who needs it a little easier to get into (keep the original's grade level; make the wording clearer and the layout easier)";

@@ -2,12 +2,14 @@
 // (OpenAI's best model, checked like every worksheet), you give kids the link or the code, they take it on their
 // laptops, and their scores come back here. Kids' page: client/src/pages/TakeQuiz.tsx. Server: server/onlineQuizzes.ts.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, ChevronRight, ClipboardCheck, Copy, ExternalLink, FileText, Loader2, Lock, Plus, Sparkles, Trash2, Unlock, Upload, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ClipboardCheck, Copy, ExternalLink, FileText, Footprints, Loader2, Lock, Plus, QrCode, Settings2, Sparkles, Trash2, Unlock, Upload, X } from "lucide-react";
+import { qrSvg } from "@shared/pro/qr";
 import { API_BASE } from "@/lib/queryClient";
 import { pdfsForAi } from "@/lib/pdfPages";
 import { mathHtml } from "@/lib/lessonExport";
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, type UploadedFile } from "@shared/uploads";
-import { classSummary, quizFromWorksheet, type OnlineQuiz, type QuizKind, type QuizQ, type QuizResult } from "@shared/onlineQuiz";
+import { DEFAULT_SETTINGS, STEP_SETTINGS, classSummary, quizFromWorksheet, type OnlineQuiz, type QuizKind, type QuizQ, type QuizResult, type QuizSettings } from "@shared/onlineQuiz";
+import type { GenWorksheet } from "@shared/lessonPlanner";
 
 type Listed = OnlineQuiz & { taken: number };
 const btn = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-50";
@@ -38,10 +40,20 @@ async function shrinkPhoto(file: File): Promise<string> {
     return c.toDataURL("image/jpeg", 0.85);
   } finally { URL.revokeObjectURL(url); }
 }
+/** The two kinds the gallery offers, so a teacher can try both and keep one (the owner, Dec 1, 2026): the classic quiz,
+ *  and the step-by-step one (a short reading part, then its question, right or wrong straight away, read aloud). */
+export type QuizVariant = "classic" | "steps";
+export const VARIANT_INFO: Record<QuizVariant, { title: string; blurb: string; settings: QuizSettings }> = {
+  classic: { title: "Online quizzes", blurb: "Make a quiz, give kids the link, the QR code or the code, and they take it on their laptops. It's graded straight away and the scores come back here. No student accounts needed.", settings: DEFAULT_SETTINGS },
+  steps: { title: "Step-by-step quizzes", blurb: "A short part of the reading, then its question, one at a time, like a scaffolded worksheet. Kids see right away if they got it and look back to try again, and can have any part read to them. Scores come back here.", settings: STEP_SETTINGS },
+};
+/** The ask for a step-by-step quiz: the reading cut into short parts, each with its own question right after it. */
+export const STEP_ASK = "Make it step by step: cut any reading into short parts of 3 to 6 sentences, each part its own section with its passage, and put one or two questions right after the part they are about (never all the questions at the end). Keep only what matters in the reading (drop extra detail). Easy, clear wording.";
 /** Where kids go: arisetodo.com/q/CODE (the server sends it to the quiz page). */
 export const quizLink = (code: string) => `${typeof window !== "undefined" && /^https?:/.test(window.location.origin) ? window.location.origin : "https://arisetodo.com"}/q/${code}`;
 
-export default function OnlineQuizzes({ token }: { token: string | null }) {
+export default function OnlineQuizzes({ token, variant = "classic" }: { token: string | null; variant?: QuizVariant }) {
+  const info = VARIANT_INFO[variant];
   useKatexCss();
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
   const [list, setList] = useState<Listed[] | null>(null);
@@ -59,15 +71,15 @@ export default function OnlineQuizzes({ token }: { token: string | null }) {
   useEffect(() => { void load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = open ? list?.find((q) => q.code === open) : null;
 
-  if (making) return <NewQuiz token={token} onCancel={() => setMaking(false)} onMade={(q) => { setList((l) => [q, ...(l || [])]); setMaking(false); setOpen(q.code); }} />;
+  if (making) return <NewQuiz token={token} variant={variant} onCancel={() => setMaking(false)} onMade={(q) => { setList((l) => [q, ...(l || [])]); setMaking(false); setOpen(q.code); }} />;
   if (current) return <QuizDetail token={token} quiz={current} onBack={() => { setOpen(null); void load(); }} onChange={(q) => setList((l) => (l || []).map((x) => (x.code === q.code ? q : x)))} onDelete={() => { setList((l) => (l || []).filter((x) => x.code !== current.code)); setOpen(null); }} />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5" data-testid="online-quizzes">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-[26px] font-bold tracking-tight text-slate-950">Online quizzes</h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-600">Make a quiz, give kids the link or the code, and they take it on their laptops. It's graded straight away and the scores come back here. No student accounts needed.</p>
+          <h2 className="text-[26px] font-bold tracking-tight text-slate-950">{info.title}</h2>
+          <p className="mt-1 max-w-2xl text-sm text-slate-600">{info.blurb}</p>
         </div>
         <button type="button" className={violet} onClick={() => setMaking(true)} data-testid="quiz-new"><Plus className="h-4 w-4" /> New quiz</button>
       </header>
@@ -86,6 +98,8 @@ export default function OnlineQuizzes({ token }: { token: string | null }) {
               <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-semibold">
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono tracking-wider text-slate-700">{q.code}</span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">{q.questions.length} questions</span>
+                {q.settings?.layout === "steps" && <span className="rounded-full bg-teal-100 px-2 py-0.5 text-teal-800">Step by step</span>}
+                {!!q.settings?.minutes && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">{q.settings.minutes} min</span>}
                 <span className={`rounded-full px-2 py-0.5 ${q.open ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600"}`}>{q.open ? "Open" : "Closed"}</span>
                 <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">{q.taken} taken</span>
               </span>
@@ -97,8 +111,11 @@ export default function OnlineQuizzes({ token }: { token: string | null }) {
   );
 }
 
-function NewQuiz({ token, onCancel, onMade }: { token: string | null; onCancel: () => void; onMade: (q: Listed) => void }) {
+function NewQuiz({ token, variant, onCancel, onMade }: { token: string | null; variant: QuizVariant; onCancel: () => void; onMade: (q: Listed) => void }) {
   const [ask, setAsk] = useState("");
+  const [stepByStep, setStepByStep] = useState(variant === "steps");
+  const [count, setCount] = useState(10);
+  const [minutes, setMinutes] = useState(0);
   const [files, setFiles] = useState<UploadedFile[]>([]);
   const [photos, setPhotos] = useState<{ name: string; data: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -118,14 +135,14 @@ function NewQuiz({ token, onCancel, onMade }: { token: string | null; onCancel: 
     setBusy(true); setError("");
     try {
       const ready = await pdfsForAi(files, Math.max(0, 6 - photos.length)).catch(() => ({ files, images: [] as string[] }));
-      const request = `An online quiz kids take on a laptop${ask.trim() ? `: ${ask.trim()}` : ", from the worksheet I added"}. Every question must be answerable by clicking a choice, picking True or False, typing a number, or typing a short answer (no drawing, graphing, matching or highlighting). Give every question its correct answer.`;
+      const request = `An online quiz kids take on a laptop${ask.trim() ? `: ${ask.trim()}` : ", from the worksheet I added"}. About ${count} questions. Every question must be answerable by clicking a choice, picking True or False, typing a number, or typing a short answer (no drawing, graphing, matching or highlighting). Give every question its correct answer.${stepByStep ? ` ${STEP_ASK}` : ""}`;
       const r = await fetch(`${API_BASE}/api/quizzes/ai`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ request, topic: (ask || "quiz").slice(0, 200), count: 10, ...(files.length || photos.length ? { files: ready.files, images: [...photos.map((p) => p.data), ...ready.images] } : {}) }) });
+        body: JSON.stringify({ request, topic: (ask || "quiz").slice(0, 200), count, ...(files.length || photos.length ? { files: ready.files, images: [...photos.map((p) => p.data), ...ready.images] } : {}) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.worksheet) throw new Error(d.message || "The quiz couldn't be made. Try again.");
       const made = quizFromWorksheet(d.worksheet);
       if (!made.questions.length) throw new Error("The AI didn't send questions a laptop can grade. Try again, or say more about what you want.");
-      const s = await fetch(`${API_BASE}/api/quizzes`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz: { ...made, open: true, shuffle: false, showScore: true } }) });
+      const s = await fetch(`${API_BASE}/api/quizzes`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz: { ...made, open: true, shuffle: false, settings: { ...VARIANT_INFO[variant].settings, layout: stepByStep ? "steps" : "classic", ...(stepByStep && variant === "classic" ? { feedback: "instant", tries: 2, results: "answers" } : {}), minutes } } }) });
       const sd = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sd.message || "The quiz couldn't be saved.");
       onMade(sd.quiz);
@@ -147,6 +164,15 @@ function NewQuiz({ token, onCancel, onMade }: { token: string | null; onCancel: 
           {(files.length > 0 || photos.length > 0) && <ul className="mt-2 flex flex-wrap gap-2">{[...files.map((f, i) => ({ k: `f${i}`, name: f.name, drop: () => setFiles(files.filter((_, j) => j !== i)) })), ...photos.map((p, i) => ({ k: `p${i}`, name: p.name, drop: () => setPhotos(photos.filter((_, j) => j !== i)) }))].map((x) =>
             <li key={x.k} className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800"><FileText className="h-3.5 w-3.5" />{x.name}<button type="button" onClick={x.drop} aria-label={`Remove ${x.name}`} className="ml-1 text-slate-500 hover:text-rose-600"><X className="h-3 w-3" /></button></li>)}</ul>}
         </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="block text-sm font-bold text-slate-900">Questions
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))} className={`${field} mt-1.5`}>{[5, 8, 10, 12, 15, 20, 25, 30].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+          <label className="block text-sm font-bold text-slate-900">Time limit
+            <select value={minutes} onChange={(e) => setMinutes(Number(e.target.value))} className={`${field} mt-1.5`}>{[0, 5, 10, 15, 20, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n ? `${n} minutes` : "Not timed"}</option>)}</select></label>
+          <button type="button" onClick={() => setStepByStep(!stepByStep)} aria-pressed={stepByStep} className={`${panel} mt-auto flex min-h-[42px] items-center gap-2 px-3 text-left text-sm font-bold ${stepByStep ? "border-teal-500 bg-teal-50 text-teal-900" : "text-slate-800"}`} data-testid="quiz-step-by-step">
+            <Footprints className="h-4 w-4" /> Step by step {stepByStep ? "on" : "off"}</button>
+        </div>
+        <p className="-mt-2 text-xs text-slate-500">Step by step: a short part of the reading, then its question, right or wrong straight away. You can change every setting after it's made.</p>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
         <button type="button" disabled={!has || busy} onClick={() => void make()} className={`${violet} min-h-12 w-full text-base`} data-testid="quiz-make-go">{busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Making the quiz… about a minute</> : <><Sparkles className="h-4 w-4" /> Make the quiz</>}</button>
       </section>
@@ -156,7 +182,9 @@ function NewQuiz({ token, onCancel, onMade }: { token: string | null; onCancel: 
 
 function QuizDetail({ token, quiz, onBack, onChange, onDelete }: { token: string | null; quiz: Listed; onBack: () => void; onChange: (q: Listed) => void; onDelete: () => void }) {
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
-  const [tab, setTab] = useState<"give" | "questions" | "results">(quiz.taken ? "results" : "give");
+  const [tab, setTab] = useState<"give" | "settings" | "questions" | "results">(quiz.taken ? "results" : "give");
+  const [bigQr, setBigQr] = useState(false);
+  const st: QuizSettings = { ...DEFAULT_SETTINGS, ...(quiz.settings || {}) };
   const [q, setQ] = useState<Listed>(quiz);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -199,20 +227,25 @@ function QuizDetail({ token, quiz, onBack, onChange, onDelete }: { token: string
       </div>
       <input value={q.title} onChange={(e) => setQ({ ...q, title: e.target.value })} onBlur={() => void save(q)} aria-label="Quiz name" className="w-full bg-transparent text-[26px] font-bold tracking-tight text-slate-950 outline-none" />
       <div className="flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist">
-        {([["give", "Give it to kids"], ["questions", `Questions (${q.questions.length})`], ["results", `Results${results ? ` (${results.length})` : quiz.taken ? ` (${quiz.taken})` : ""}`]] as const).map(([id, label]) =>
+        {([["give", "Give it to kids"], ["settings", "Settings"], ["questions", `Questions (${q.questions.length})`], ["results", `Results${results ? ` (${results.length})` : quiz.taken ? ` (${quiz.taken})` : ""}`]] as const).map(([id, label]) =>
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold ${tab === id ? "bg-white text-slate-950 shadow-sm" : "text-slate-600"}`}>{label}</button>)}
       </div>
 
       {tab === "give" && <section className={`${panel} space-y-5 p-5`} data-testid="quiz-give">
         <div className="grid gap-4 sm:grid-cols-[auto_1fr] sm:items-center">
-          <div className="rounded-2xl bg-slate-950 px-6 py-4 text-center text-white">
-            <p className="text-[11px] font-bold uppercase tracking-[.16em] text-white/60">Code</p>
-            <p className="font-mono text-4xl font-bold tracking-[.2em]">{q.code}</p>
+          <div className="flex items-center gap-3">
+            <div className="rounded-2xl bg-slate-950 px-6 py-4 text-center text-white">
+              <p className="text-[11px] font-bold uppercase tracking-[.16em] text-white/60">Code</p>
+              <p className="font-mono text-4xl font-bold tracking-[.2em]">{q.code}</p>
+            </div>
+            <button type="button" onClick={() => setBigQr(true)} className="grid h-[104px] w-[104px] shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-1.5 ring-1 ring-slate-200" aria-label="Show the QR code big" data-testid="quiz-qr"
+              dangerouslySetInnerHTML={{ __html: qrSvg(link, "M", { px: 4, margin: 1 }).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') }} />
           </div>
           <div className="min-w-0 space-y-2">
             <p className="text-sm text-slate-700">Kids go to <b className="font-mono">{link.replace(/^https?:\/\//, "")}</b> on their laptops (or to <b>{link.replace(/^https?:\/\//, "").replace(/\/q\/.*$/, "/q")}</b> and type the code), put in their name and take it.</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={dark} onClick={() => void copy()} data-testid="quiz-copy"><Copy className="h-4 w-4" /> Copy link</button>
+              <button type="button" className={light} onClick={() => setBigQr(true)} data-testid="quiz-qr-big"><QrCode className="h-4 w-4" /> Show QR code</button>
               <a href={link} target="_blank" rel="noreferrer" className={light}><ExternalLink className="h-4 w-4" /> Try it as a kid</a>
             </div>
           </div>
@@ -222,16 +255,21 @@ function QuizDetail({ token, quiz, onBack, onChange, onDelete }: { token: string
             {q.open ? <Unlock className="h-5 w-5 text-emerald-600" /> : <Lock className="h-5 w-5 text-slate-500" />}
             <span><span className="block text-sm font-bold text-slate-900">{q.open ? "Open" : "Closed"}</span><span className="block text-xs text-slate-500">{q.open ? "Kids can take it. Tap to close." : "Kids can't take it. Tap to open."}</span></span>
           </button>
-          <button type="button" onClick={() => void save({ ...q, shuffle: !q.shuffle })} aria-pressed={q.shuffle} className={`${panel} flex items-center gap-3 p-3 text-left`}>
-            <span className={`grid h-5 w-5 place-items-center rounded ${q.shuffle ? "bg-violet-700 text-white" : "ring-1 ring-slate-300"}`}>{q.shuffle && <Check className="h-3.5 w-3.5" />}</span>
-            <span><span className="block text-sm font-bold text-slate-900">Mix up the order</span><span className="block text-xs text-slate-500">Each kid gets a different order</span></span>
-          </button>
-          <button type="button" onClick={() => void save({ ...q, showScore: !q.showScore })} aria-pressed={q.showScore} className={`${panel} flex items-center gap-3 p-3 text-left`}>
-            <span className={`grid h-5 w-5 place-items-center rounded ${q.showScore ? "bg-violet-700 text-white" : "ring-1 ring-slate-300"}`}>{q.showScore && <Check className="h-3.5 w-3.5" />}</span>
-            <span><span className="block text-sm font-bold text-slate-900">Show their score</span><span className="block text-xs text-slate-500">When they hand it in</span></span>
+          <button type="button" onClick={() => setTab("settings")} className={`${panel} flex items-center gap-3 p-3 text-left sm:col-span-2`} data-testid="quiz-settings-summary">
+            <Settings2 className="h-5 w-5 text-violet-700" />
+            <span className="min-w-0"><span className="block text-sm font-bold text-slate-900">Settings</span><span className="block truncate text-xs text-slate-500">{settingsSummary({ ...DEFAULT_SETTINGS, ...(q.settings || {}) }, q.shuffle)}</span></span>
           </button>
         </div>
       </section>}
+
+      {bigQr && <div className="fixed inset-0 z-[600] flex flex-col items-center justify-center gap-4 bg-white p-6" role="dialog" aria-modal="true" aria-label="QR code" data-testid="quiz-qr-screen">
+        <button type="button" onClick={() => setBigQr(false)} className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] grid h-12 w-12 place-items-center rounded-full bg-slate-100 text-slate-700" aria-label="Close"><X className="h-6 w-6" /></button>
+        <h2 className="text-center text-3xl font-extrabold text-slate-950">{q.title}</h2>
+        <div className="aspect-square w-[min(70vh,80vw)]" dangerouslySetInnerHTML={{ __html: qrSvg(link, "M", { px: 10, margin: 2 }).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') }} />
+        <p className="text-center text-xl text-slate-700">Scan it, or go to <b className="font-mono">{link.replace(/^https?:\/\//, "").replace(/\/q\/.*$/, "/q")}</b> and type <b className="font-mono tracking-[.15em]">{q.code}</b></p>
+      </div>}
+
+      {tab === "settings" && <QuizSettingsPanel value={{ ...DEFAULT_SETTINGS, ...(q.settings || st) }} shuffle={q.shuffle} onChange={(next, shuffle) => void save({ ...q, shuffle, settings: next, showScore: next.results !== "none" })} />}
 
       {tab === "questions" && <section className="space-y-3" data-testid="quiz-questions">
         {q.questions.map((x, i) => <div key={x.id} className={`${panel} space-y-2 p-4`}>
@@ -286,4 +324,99 @@ function QuizDetail({ token, quiz, onBack, onChange, onDelete }: { token: string
         : <button type="button" onClick={() => setConfirmDelete(true)} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-rose-700"><Trash2 className="h-4 w-4" /> Delete this quiz</button>}</div>
     </div>
   );
+}
+
+
+/** One line saying how the quiz runs, for the Give tab. */
+export function settingsSummary(st: QuizSettings, shuffle: boolean): string {
+  return [st.layout === "steps" ? "Step by step" : "One question at a time", st.minutes ? `${st.minutes} min` : "Not timed",
+    st.feedback === "instant" ? `Right or wrong straight away${st.tries === 0 ? ", tries until right" : st.tries > 1 ? `, ${st.tries} tries` : ""}` : "Marked at the end",
+    st.count ? `${st.count} questions each` : "", shuffle ? "Mixed order" : "", st.attempts === "once" ? "One try" : "",
+    st.results === "none" ? "No score shown" : st.results === "answers" ? "Score and answers shown" : "Score shown", st.passPct ? `Pass ${st.passPct}%` : "",
+    st.closesAt ? `Closes ${new Date(st.closesAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Every setting, grouped the way quiz makers do: how it looks, time, feedback, questions, tries and results, when. */
+function QuizSettingsPanel({ value, shuffle, onChange }: { value: QuizSettings; shuffle: boolean; onChange: (s: QuizSettings, shuffle: boolean) => void }) {
+  const set = (c: Partial<QuizSettings>, mix = shuffle) => onChange({ ...value, ...c, ...(c.feedback === "instant" ? { allowBack: false } : {}) }, mix);
+  const Seg = <T extends string | number>({ label, hint, val, opts, on }: { label: string; hint?: string; val: T; opts: [T, string][]; on: (v: T) => void }) => <div className="space-y-1.5">
+    <p className="text-sm font-bold text-slate-900">{label}</p>{hint && <p className="-mt-1 text-xs text-slate-500">{hint}</p>}
+    <div className="flex flex-wrap gap-1.5">{opts.map(([v, l]) => <button key={String(v)} type="button" onClick={() => on(v)} aria-pressed={val === v} className={`min-h-10 rounded-xl px-3 text-sm font-semibold ring-1 ${val === v ? "bg-violet-700 text-white ring-violet-700" : "bg-white text-slate-700 ring-slate-200 hover:ring-slate-300"}`}>{l}</button>)}</div>
+  </div>;
+  const Toggle = ({ label, hint, on, set: flip, disabled }: { label: string; hint: string; on: boolean; set: () => void; disabled?: boolean }) => <button type="button" onClick={flip} disabled={disabled} aria-pressed={on} className="flex w-full items-center gap-3 rounded-xl px-1 py-2 text-left disabled:opacity-50">
+    <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-violet-700" : "bg-slate-300"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-6" : "left-1"}`} /></span>
+    <span><span className="block text-sm font-bold text-slate-900">{label}</span><span className="block text-xs text-slate-500">{hint}</span></span>
+  </button>;
+  const local = value.closesAt ? (() => { const d = new Date(value.closesAt); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; })() : "";
+  return <section className="space-y-3" data-testid="quiz-settings">
+    <div className={`${panel} space-y-4 p-5`}>
+      <h3 className="text-base font-bold text-slate-950">How it looks</h3>
+      <Seg label="Layout" val={value.layout} opts={[["steps", "Step by step: a reading part, then its question"], ["classic", "One question at a time"]]} on={(v) => set({ layout: v })} />
+      <Toggle label="Read it to me" hint="A button that reads each part and question out loud" on={value.readAloud} set={() => set({ readAloud: !value.readAloud })} />
+    </div>
+    <div className={`${panel} space-y-4 p-5`}>
+      <h3 className="text-base font-bold text-slate-950">Time</h3>
+      <Seg label="Time limit" hint="When time runs out, it's handed in as it is" val={value.minutes} opts={[[0, "Not timed"], [5, "5 min"], [10, "10 min"], [15, "15 min"], [20, "20 min"], [30, "30 min"], [45, "45 min"], [60, "1 hour"], [90, "90 min"]]} on={(v) => set({ minutes: v })} />
+      <label className="block text-sm font-bold text-slate-900">Closes by itself
+        <span className="mt-1.5 flex flex-wrap items-center gap-2"><input type="datetime-local" value={local} onChange={(e) => set({ closesAt: e.target.value ? new Date(e.target.value).toISOString() : "" })} className={`${field} max-w-[260px]`} />
+        {value.closesAt && <button type="button" onClick={() => set({ closesAt: "" })} className="text-xs font-semibold text-slate-500 underline">Stay open until I close it</button>}</span></label>
+    </div>
+    <div className={`${panel} space-y-4 p-5`}>
+      <h3 className="text-base font-bold text-slate-950">Right or wrong</h3>
+      <Seg label="When kids find out" val={value.feedback} opts={[["instant", "Straight away, after each question"], ["end", "At the end"]]} on={(v) => set({ feedback: v })} />
+      {value.feedback === "instant" && <Seg label="Tries on each question" hint="Only the first try counts toward the score" val={value.tries} opts={[[1, "1"], [2, "2"], [3, "3"], [0, "Until they get it"]]} on={(v) => set({ tries: v })} />}
+      <Toggle label="Kids can go back" hint={value.feedback === "instant" ? "Off when answers are marked straight away" : "Back button and a list to jump to any question"} on={value.allowBack} disabled={value.feedback === "instant"} set={() => set({ allowBack: !value.allowBack })} />
+    </div>
+    <div className={`${panel} space-y-4 p-5`}>
+      <h3 className="text-base font-bold text-slate-950">Questions</h3>
+      <Seg label="How many each kid gets" hint="A random set from your questions" val={value.count} opts={[[0, "All of them"], [5, "5"], [10, "10"], [15, "15"], [20, "20"], [25, "25"]]} on={(v) => set({ count: v })} />
+      <Toggle label="Mix up the order" hint="Each kid gets the questions in a different order" on={shuffle} set={() => set({}, !shuffle)} />
+      <Toggle label="Mix up the choices" hint="A, B, C and D in a different order for each kid" on={value.shuffleChoices} set={() => set({ shuffleChoices: !value.shuffleChoices })} />
+    </div>
+    <div className={`${panel} space-y-4 p-5`}>
+      <h3 className="text-base font-bold text-slate-950">Tries and results</h3>
+      <Seg label="Tries at the whole quiz" val={value.attempts} opts={[["many", "As many as they like"], ["once", "Once per kid"]]} on={(v) => set({ attempts: v })} />
+      <Seg label="When they hand it in, they see" val={value.results} opts={[["score", "Their score"], ["answers", "Score, what they missed and the right answers"], ["none", "Nothing (just Handed in)"]]} on={(v) => set({ results: v })} />
+      <Seg label="Pass mark" val={value.passPct} opts={[[0, "None"], [60, "60%"], [70, "70%"], [80, "80%"], [90, "90%"]]} on={(v) => set({ passPct: v })} />
+      <label className="block text-sm font-bold text-slate-900">Message when they finish <span className="font-normal text-slate-500">(optional)</span>
+        <input defaultValue={value.doneMessage} maxLength={300} onBlur={(e) => { if (e.target.value !== value.doneMessage) set({ doneMessage: e.target.value }); }} placeholder="Great work! Raise your hand and show me your score." className={`${field} mt-1.5`} /></label>
+    </div>
+  </section>;
+}
+
+/**
+ * "Make an online quiz" on anything the AI made (a worksheet, a lesson's worksheet, a modified test): it becomes a quiz
+ * kids take on their laptops, with its link, QR code and code right here. Settings are in Online quizzes.
+ */
+export function MakeQuizButton({ token, worksheet, className = "" }: { token: string | null; worksheet: GenWorksheet; className?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [made, setMade] = useState<OnlineQuiz | null>(null);
+  const [error, setError] = useState("");
+  const [steps, setSteps] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const go = async () => {
+    setBusy(true); setError("");
+    try {
+      const q = quizFromWorksheet(worksheet);
+      if (!q.questions.length) throw new Error("Nothing on this page can be answered on a laptop (drawing and matching can't).");
+      const settings = steps ? STEP_SETTINGS : DEFAULT_SETTINGS;
+      const r = await fetch(`${API_BASE}/api/quizzes`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ quiz: { ...q, open: true, shuffle: false, settings } }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.message || "The quiz couldn't be made.");
+      setMade(d.quiz); setAsking(false);
+    } catch (e: any) { setError(e.message); } finally { setBusy(false); }
+  };
+  if (made) { const link = quizLink(made.code); return <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 p-3" data-testid="made-quiz">
+    <span className="h-[84px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-white p-1" dangerouslySetInnerHTML={{ __html: qrSvg(link, "M", { px: 4, margin: 1 }).replace(/width="\d+" height="\d+"/, 'width="100%" height="100%"') }} />
+    <span className="min-w-0 flex-1 text-sm text-slate-800"><b className="block text-slate-950">Online quiz ready · code <span className="font-mono tracking-wider">{made.code}</span></b>{link.replace(/^https?:\/\//, "")}<span className="block text-xs text-slate-500">Timer, tries, results and every other setting: open it in Online quizzes.</span></span>
+    <button type="button" className={dark} onClick={() => { void navigator.clipboard?.writeText(link).catch(() => {}); }}><Copy className="h-4 w-4" /> Copy link</button>
+  </div>; }
+  return <span className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+    {asking ? <span className="inline-flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-1.5 ring-1 ring-violet-200">
+      <button type="button" onClick={() => setSteps(true)} aria-pressed={steps} className={`${btn} min-h-9 ${steps ? "bg-white text-teal-800 ring-1 ring-teal-400" : "text-slate-600"}`}><Footprints className="h-4 w-4" /> Step by step</button>
+      <button type="button" onClick={() => setSteps(false)} aria-pressed={!steps} className={`${btn} min-h-9 ${!steps ? "bg-white text-violet-800 ring-1 ring-violet-400" : "text-slate-600"}`}>Classic</button>
+      <button type="button" onClick={() => void go()} disabled={busy} className={`${violet} min-h-9`} data-testid="make-quiz-go">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Make it</button>
+    </span> : <button type="button" onClick={() => setAsking(true)} className={light} data-testid="make-quiz"><ClipboardCheck className="h-4 w-4 text-violet-700" /> Make an online quiz</button>}
+    {error && <span className="text-xs text-rose-700" role="alert">{error}</span>}
+  </span>;
 }

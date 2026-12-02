@@ -20,6 +20,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   checkin: { label: "Daily Check-in", detail: "A 60-second check-in each day: your check-ins, your streak and your why", icon: <CheckinCircle size={17} /> },
   spinners: { label: "Fidget Spinners", detail: "Ten full-screen fidget spinners you can feel", icon: <SpinnerDisc size={17} /> },
   quizzes: { label: "Online quizzes", detail: "Quizzes kids take on a laptop, graded straight away", icon: <ClipboardCheck size={17} /> },
+  stepquizzes: { label: "Step-by-step quizzes", detail: "A reading part, then its question; right or wrong straight away", icon: <ClipboardCheck size={17} /> },
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
   mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },

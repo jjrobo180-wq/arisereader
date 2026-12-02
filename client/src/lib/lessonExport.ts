@@ -251,6 +251,15 @@ const WS_CSS = `
   .passage .pstep { display: flex; gap: 9px; align-items: flex-start; margin: 6px 0; line-height: 1.6; }
   .passage .pnum { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; background: #eef2ff; color: #3730a3; font-weight: 800; font-size: 9pt; text-indent: 0; }
   .passage .pnum.dot { background: none; color: #6b7280; }
+  .line.starter { display: flex; align-items: flex-end; padding-bottom: 3px; } .line.starter span { color: #111827; font-size: .95em; }
+  /* Step by step (GenWorksheet.steps): each part of the reading in its own box, its questions right under it. */
+  .chunk { border: 2px solid #1f2a44; border-radius: 12px; margin: 0 0 14px; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+  .chunk .ph { background: #1f2a44; color: #fff; padding: 5px 14px; font-weight: 700; font-size: 11.5pt; }
+  .chunk .read { padding: 10px 14px; line-height: 1.6; border-bottom: 2px dashed #cbd5e1; }
+  .chunk .read .passage { border: 0; padding: 0; margin: 0; }
+  .chunk .ask { padding: 10px 14px 12px; background: #f7f9fc; }
+  .chunk .ask .items { gap: 10px; }
+  .chunk .bank { margin: 0 0 8px; }
   .passage .ptitle { margin-bottom: 8px; line-height: 1.4; } .passage .ptitle b { font-size: 12.5pt; } .passage .ptitle span { color: #4b5563; font-style: italic; }
 `;
 
@@ -269,10 +278,12 @@ function itemHtml(it: GenWorksheet["sections"][number]["items"][number], n: numb
   if (kind === "truefalse") { const t = /^t/i.test(it.answer.trim()); body += `<div class="tf"><span class="${answers && t ? "on" : ""}">True</span> &nbsp;&nbsp; / &nbsp;&nbsp; <span class="${answers && !t ? "on" : ""}">False</span></div>`; }
   if (kind === "match" && it.matches?.length) body += `<div class="match">${it.matches.map((m) => `<div>____ ${M(m)}</div>`).join("")}</div>`;
   if (!answers) {
-    if (kind === "short" || (it.lines && kind !== "choice")) body += `<div class="lines">${'<div class="line"></div>'.repeat(Math.max(1, it.lines || 2))}</div>`;
+    // A sentence starter sits on the first writing line ("Emmett's mother was nervous because ________").
+    if (it.starter && kind !== "choice" && kind !== "truefalse") body += `<div class="lines"><div class="line starter"><span>${M(it.starter)}</span></div>${'<div class="line"></div>'.repeat(Math.max(0, (it.lines || 2) - 1))}</div>`;
+    else if (kind === "short" || (it.lines && kind !== "choice")) body += `<div class="lines">${'<div class="line"></div>'.repeat(Math.max(1, it.lines || 2))}</div>`;
     if (kind === "work" || it.space) body += `<div class="work ${it.space || "medium"}"></div>`;
   }
-  if (answers && kind !== "choice" && kind !== "truefalse" && kind !== "blank" && it.answer) body += `<div class="ans">Answer: ${M(it.answer)}</div>`;
+  if (answers && kind !== "choice" && kind !== "truefalse" && kind !== "blank" && it.answer) body += `<div class="ans">Answer: ${it.starter && !norm(it.answer).startsWith(norm(it.starter)) ? `${M(it.starter)} ` : ""}${M(it.answer)}</div>`;
   if (answers && kind === "choice" && it.answer && !(it.choices || []).some(isRight)) body += `<div class="ans">Answer: ${M(it.answer)}</div>`;
   return `<li class="item"><span class="num">${n}.</span><div class="body">${body}</div></li>`;
 }
@@ -289,6 +300,10 @@ function worksheetPage(raw: GenWorksheet, answers: boolean, opts: PageOpts): str
     const sections = ws.sections.map((s) => {
       const items = s.items.map((it) => itemHtml(it, ++n, answers, !!opts.word)).join("");
       const cols = s.columns && s.columns > 1 ? ` cols-${Math.min(4, s.columns)}` : "";
+      if (ws.steps && (s.passage || s.items.length <= 3)) {
+        const M = (t: string) => mathHtml(t, opts.word ? "word" : "katex");
+        return `<section class="chunk"><div class="ph">${h(s.heading)}</div>${s.passage ? `<div class="read">${passageHtml(s.passage, opts.word ? "word" : "katex")}</div>` : ""}<div class="ask">${s.directions ? `<p class="dir">${M(s.directions)}</p>` : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items">${items}</ol></div></section>`;
+      }
       return `<section><h2>${h(s.heading)}</h2>${s.directions ? `<p class="dir">${mathHtml(s.directions, opts.word ? "word" : "katex")}</p>` : ""}${s.passage ? passageHtml(s.passage, opts.word ? "word" : "katex") : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items${cols}">${items}</ol></section>`;
     }).join("");
     return `<div class="top"><b>Name</b><span class="who-name">${opts.student ? h(opts.student) : ""}</span><b>Date</b><span style="flex:.45"></span>${opts.className ? `<b>${h(opts.className)}</b>` : "<b>Class</b><span style=\"flex:.35\"></span>"}${ws.score !== false ? `<span class="score" style="border-bottom:2px solid #111827;flex:none">Score: ______ / ${n || ws.sections.reduce((a, s) => a + s.items.length, 0)}</span>` : ""}</div>

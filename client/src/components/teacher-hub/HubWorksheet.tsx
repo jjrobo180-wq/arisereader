@@ -6,10 +6,12 @@
 import { useMemo, useState } from "react";
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, type UploadedFile } from "@shared/uploads";
 import { ArrowDown, ArrowUp, Copy, Download, FileText, Pencil, Plus, Printer, Scissors, Sparkles, Trash2, Upload } from "lucide-react";
-import { cleanWorksheet, GRADES, LESSON_SUBJECTS, type GenWorksheet, type WorksheetItem } from "@shared/lessonPlanner";
+import { asksSteps, cleanWorksheet, GRADES, LESSON_SUBJECTS, type GenWorksheet, type WorksheetItem } from "@shared/lessonPlanner";
 import { answerKeyText, cutSheetsHtml, downloadWorksheetDoc, printHtml, rewordHtml, worksheetHtml } from "@/lib/lessonExport";
 import { groupByLevel, levelInstruction, levelLabel, parseLevel, type LeveledStudent, type Reworded } from "@shared/levelWorksheets";
 import { HubModal } from "./HubModal";
+import { useAuth } from "@/context/AuthContext";
+import { MakeQuizButton } from "@/components/OnlineQuizzes";
 import { pdfsForAi } from "@/lib/pdfPages";
 import { Segmented, Spinner, aiBtn, askLessonAi, smallBtn } from "./HubLessonParts";
 
@@ -25,6 +27,7 @@ export function WorksheetStudio({ ws, startView = "student", className, onChange
   extraFooter?: React.ReactNode;
 }) {
   const [view, setView] = useState<View>(startView);
+  const { token } = useAuth();
   const [draft, setDraft] = useState<GenWorksheet>(ws);
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
@@ -45,6 +48,8 @@ export function WorksheetStudio({ ws, startView = "student", className, onChange
           <button type="button" className={smallBtn + " min-h-10 px-3"} onClick={() => downloadWorksheetDoc(ws, false, className)} title="The student worksheet as its own Word file, no answers" data-testid="ws-word-student"><FileText className="h-4 w-4" /> Worksheet file</button>
           <button type="button" className={smallBtn + " min-h-10 px-3"} onClick={() => downloadWorksheetDoc(ws, true, className)} title="The answer sheet as its own separate Word file" data-testid="ws-word-key"><FileText className="h-4 w-4" /> Answer sheet file</button>
           <button type="button" className={smallBtn + " min-h-10 px-3"} onClick={() => { void navigator.clipboard?.writeText(answerKeyText(ws)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}><Copy className="h-4 w-4" /> {copied ? "Copied" : "Copy answers"}</button>
+          {/* Any worksheet, lesson worksheet or modified test becomes an online quiz (shared/onlineQuiz.ts). */}
+          <MakeQuizButton token={token} worksheet={ws} />
           {extraFooter}
         </>}
         {note && <span className="text-sm text-rose-700">{note}</span>}
@@ -182,6 +187,7 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
   // One box: the teacher types exactly what they want (Dec 1, 2026: "allow me to type in exactly what I want … simplify
   // it"). A start (a progress-monitoring probe for a goal, say) is written into it.
   const [ask, setAsk] = useState(() => start ? [start.kind && start.topic ? `A ${start.kind} on ${start.topic}` : start.topic, start.grade && `for grade ${start.grade}`, start.count && `with ${start.count} questions`, start.level && start.level !== "on grade level" ? start.level : "", start.notes].filter(Boolean).join(", ") : "");
+  const [steps, setSteps] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -214,8 +220,9 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
     setBusy(true); setError("");
     try {
       const ready = await pdfsForAi(exFiles, Math.max(0, 6 - exPhotos.length)).catch(() => ({ files: exFiles, images: [] as string[] }));
-      const data = await askLessonAi(token, { mode: "worksheet", request: ask, topic: ask.slice(0, 200), state, count: 12, ...(hasExample ? { exampleText: exText, links: exLinks, files: ready.files, images: [...exPhotos.map((p) => p.data), ...ready.images] } : {}) });
-      setWs(data.worksheet);
+      const request = steps && !asksSteps(ask) ? `${ask.trim()}${ask.trim() ? "\n\n" : ""}Make it step by step: a short part of the reading, then its question, and so on.` : ask;
+      const data = await askLessonAi(token, { mode: "worksheet", request, topic: ask.slice(0, 200), state, count: 12, ...(hasExample ? { exampleText: exText, links: exLinks, files: ready.files, images: [...exPhotos.map((p) => p.data), ...ready.images] } : {}) });
+      setWs(steps || asksSteps(ask) ? { ...data.worksheet, steps: true } : data.worksheet);
     } catch (e: any) { setError(e.message); } finally { setBusy(false); }
   }
   if (ws) return <WorksheetStudio ws={ws} className={className} onChange={setWs} onClose={onClose} extraFooter={lessons.length > 0 && (
@@ -250,6 +257,10 @@ export function WorksheetMaker({ token, state, className, lessons, onSave, onClo
           </div>}
         </div>
         {hasExample && <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">Your worksheet is kept as it is (same story, articles and every question) and only changed the way you asked, unless you ask for a new one.</p>}
+        <button type="button" onClick={() => setSteps(!steps)} aria-pressed={steps} className={`flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left ${steps ? "border-teal-500 bg-teal-50" : "border-slate-200 bg-white"}`} data-testid="ws-steps">
+          <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${steps ? "bg-teal-600" : "bg-slate-300"}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${steps ? "left-6" : "left-1"}`} /></span>
+          <span><span className="block text-sm font-bold text-slate-900">Step by step</span><span className="block text-xs text-slate-600">A short part of the reading, then its question, and so on (not the whole article, then all the questions). Prints each part in its own box, and it can become a step-by-step online quiz.</span></span>
+        </button>
         {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
         <button type="button" disabled={busy || (!ask.trim() && !hasExample)} onClick={() => void make()} className={aiBtn + " min-h-12 w-full justify-center text-base"} data-testid="ws-make">{busy ? <Spinner label="Writing it and the answer key… about a minute" /> : <><Sparkles className="h-4 w-4" /> Make it</>}</button>
       </div>

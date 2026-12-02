@@ -164,7 +164,8 @@ test("the Worksheet maker is one box: type what you want, add your worksheet, an
   const page = readFileSync("client/src/components/teacher-hub/HubWorksheet.tsx", "utf8");
   assert.match(page, /What do you want\?/);
   assert.match(page, /data-testid="ws-ask"/);
-  assert.match(page, /mode: "worksheet", request: ask,/);
+  assert.match(page, /mode: "worksheet", request,/);
+  assert.match(page, /request = steps && !asksSteps\(ask\)/, "step by step adds to their words, never replaces them");
   assert.doesNotMatch(page.slice(page.indexOf("export function WorksheetMaker"), page.indexOf("function StudentPackets")), /How many questions|Copy an example/, "no more pickers");
   const lp = await import("../server/lessonPlanner");
   assert.equal(lp.keepsOriginal("make it easier for my level 1 readers"), true);

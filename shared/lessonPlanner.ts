@@ -67,6 +67,8 @@ export type WorksheetItem = {
   keyVisual?: WsVisual;
   /** For matching: the right-hand column, in the order shown. */
   matches?: string[];
+  /** A sentence starter printed on the first writing line ("Emmett's mother was nervous because"). */
+  starter?: string;
 };
 export type WorksheetSection = { heading: string; directions?: string; items: WorksheetItem[];
   /** A reading passage the questions are about. */
@@ -84,7 +86,18 @@ export type GenWorksheet = { title: string; instructions: string; sections: Work
   score?: boolean;
   grade?: string;
   subject?: string;
+  /** Step by step (Dec 1, 2026): each section is a short reading part in its own box with its questions right under it,
+   *  like a scaffolded worksheet, instead of all the reading and then all the questions. */
+  steps?: boolean;
 };
+/**
+ * The step-by-step format (the owner, Dec 1, 2026: "get rid of the excess fat of the article, do a paragraph then ask a
+ * question and so on, instead of the whole article and then all the questions at the end"). The AI is told this;
+ * the page prints each part in its own box (client/src/lib/lessonExport.ts) and it can become a step-by-step quiz.
+ */
+export const STEP_RULE = `Step by step: cut the reading down to what matters (drop extra detail, keep every key fact, name and date) and into short parts of 3 to 6 sentences. Each part is its own section: "heading" is a short title for that part, "passage" is the part, and its 1 or 2 questions come right after it, about that part only. Never all the reading first and all the questions at the end. A written answer gets a sentence starter in "starter" (for example "Emmett's mother was nervous because"). Easy, clear wording; end with one or two questions about the whole reading.`;
+/** Asked for step by step, in the teacher's own words or a picked option. */
+export const asksSteps = (t: string) => /\bstep[- ]by[- ]step\b|\bparagraph then (ask )?a question\b|\bchunk(ed)? (the )?(reading|article|passage)\b/i.test(t);
 export type GenSlide = { title: string; bullets: string[]; notes?: string };
 
 /** One file in a lesson's slots: uploaded (kept in the Hub's Drive storage), a link, or made with AI. */
@@ -263,7 +276,8 @@ export function cleanWorksheet(raw: any): GenWorksheet | undefined {
       const keyVisual = cleanVisual(it.keyVisual);
       const matches = strings(it.matches, 12, 200);
       const space = ["small", "medium", "large"].includes(it.space) ? it.space : undefined;
-      items.push({ prompt, answer: typedEnd(str(it.answer, 1500)), ...(kind ? { kind } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(lines ? { lines } : {}), ...(space ? { space } : {}), ...(visual ? { visual } : {}), ...(keyVisual ? { keyVisual } : {}), ...(matches.length ? { matches } : {}) });
+      const starter = line(it.starter, 200).replace(/[_\s.…]+$/, "");
+      items.push({ prompt, answer: typedEnd(str(it.answer, 1500)), ...(starter ? { starter } : {}), ...(kind ? { kind } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(lines ? { lines } : {}), ...(space ? { space } : {}), ...(visual ? { visual } : {}), ...(keyVisual ? { keyVisual } : {}), ...(matches.length ? { matches } : {}) });
       if (items.length >= LIMITS.worksheetItems) break;
     }
     if (!items.length) continue;
@@ -276,7 +290,7 @@ export function cleanWorksheet(raw: any): GenWorksheet | undefined {
   }
   if (!sections.length) return undefined;
   return { title: line(raw.title, 160) || "Worksheet", instructions: typedEnd(str(raw.instructions, 800)), sections,
-    ...(raw.large ? { large: true } : {}), ...(raw.score === false ? { score: false } : {}), ...(line(raw.grade, 20) ? { grade: line(raw.grade, 20) } : {}), ...(line(raw.subject, 60) ? { subject: line(raw.subject, 60) } : {}) };
+    ...(raw.large ? { large: true } : {}), ...(raw.steps === true ? { steps: true } : {}), ...(raw.score === false ? { score: false } : {}), ...(line(raw.grade, 20) ? { grade: line(raw.grade, 20) } : {}), ...(line(raw.subject, 60) ? { subject: line(raw.subject, 60) } : {}) };
 }
 
 export function cleanSlides(raw: unknown): GenSlide[] | undefined {

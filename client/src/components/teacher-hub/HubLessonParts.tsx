@@ -8,9 +8,10 @@ import {
 } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { answerKeyText, downloadPptx, downloadWorksheetDoc, printHtml, worksheetHtml } from "@/lib/lessonExport";
+import { MakeQuizButton } from "@/components/OnlineQuizzes";
 import { driveBytesUsed, type DriveFile } from "@shared/driveApp";
 import {
-  GRADES, LESSON_SUBJECTS, MATERIAL_LABEL, US_STATES, standardCode, standardLine,
+  GRADES, LESSON_SUBJECTS, MATERIAL_LABEL, US_STATES, asksSteps, standardCode, standardLine,
   type ClassColor, type FoundStandard, type GenSlide, type GenWorksheet, type LessonMaterial, type MaterialKind,
 } from "@shared/lessonPlanner";
 import { HubModal } from "./HubModal";
@@ -254,6 +255,7 @@ export function MaterialSlots({ token, files, onChange, makeId, drive, lessonTit
         say("Slides made. Present them here or download the PowerPoint.");
       } else {
         const data = await askLessonAi(token, { ...aiContext(), mode: "worksheet", kind: opts.kind, count: opts.count, level: opts.level });
+        if (data?.worksheet && asksSteps(opts.kind)) data.worksheet.steps = true;
         const ws: GenWorksheet = data.worksheet;
         const now = new Date().toISOString();
         // A worksheet always comes with its answer key, filed in the answer key slot.
@@ -331,7 +333,7 @@ export function MaterialSlots({ token, files, onChange, makeId, drive, lessonTit
                 ) : (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <select aria-label="Kind" value={opts.kind} onChange={(e) => setOpts({ ...opts, kind: e.target.value })} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">
-                      {["practice worksheet", "quiz", "unit test", "exit ticket", "homework", "warm-up", "graphing practice", "word problems", "reading comprehension with a passage", "vocabulary practice", "test review"].map((k) => <option key={k}>{k}</option>)}
+                      {["practice worksheet", "quiz", "unit test", "exit ticket", "homework", "warm-up", "graphing practice", "word problems", "reading comprehension with a passage", "step-by-step reading (a short part, then its question)", "vocabulary practice", "test review"].map((k) => <option key={k}>{k}</option>)}
                     </select>
                     <select aria-label="Level" value={opts.level} onChange={(e) => setOpts({ ...opts, level: e.target.value })} className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm">
                       {["on grade level", "below grade level (scaffolded, with word bank and examples)", "above grade level (challenge)", "modified for students with IEPs (simplified language, fewer choices, visuals described)"].map((k) => <option key={k} value={k}>{k.split(" (")[0]}</option>)}
@@ -363,6 +365,7 @@ export function MaterialSlots({ token, files, onChange, makeId, drive, lessonTit
                         <button type="button" className={smallBtn} onClick={() => setPreview({ id: m.id, answers: m.kind === "answerKey" })}><Pencil className="h-3.5 w-3.5" /> View & edit</button>
                         <button type="button" className={smallBtn} onClick={() => { if (!printHtml(worksheetHtml(m.worksheet!, { answers: m.kind === "answerKey", className }))) setError("Allow pop-ups for this site to print."); }}><Printer className="h-3.5 w-3.5" /> Print</button>
                         <button type="button" className={smallBtn} onClick={() => downloadWorksheetDoc(m.worksheet!, m.kind === "answerKey", className)}><Download className="h-3.5 w-3.5" /> Word</button>
+                        {m.kind !== "answerKey" && <MakeQuizButton token={token} worksheet={m.worksheet!} />}
                       </>}
                       {m.url && <button type="button" className={smallBtn} onClick={() => window.open(m.url, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5" /> Open</button>}
                       <button type="button" aria-label={`Remove ${m.name}`} className={smallBtn + " text-slate-400 hover:text-rose-600"} onClick={() => void remove(m)}><Trash2 className="h-3.5 w-3.5" /></button>

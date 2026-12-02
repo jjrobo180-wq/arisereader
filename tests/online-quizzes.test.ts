@@ -97,3 +97,108 @@ test("in every hub, made by the worksheet AI, and the kids' page has no sign-in"
   assert.match(readFileSync("server/routes.ts", "utf8"), /registerOnlineQuizRoutes\(app, authMiddleware/);
   assert.match(readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8"), /\/api\/quizzes\/ai/);
 });
+
+// ── Settings, step by step, every generator (Dec 1, 2026) ────────────────────────────────────────────────────────
+test("every quiz setting is kept, cleaned and given to old quizzes too", async () => {
+  const { cleanQuiz, cleanSettings, DEFAULT_SETTINGS, STEP_SETTINGS, isOpenNow } = await import("../shared/onlineQuiz");
+  const q = cleanQuiz({ title: "T", questions: [{ kind: "choice", prompt: "a?", choices: ["x", "y"], answer: "x" }], settings: { layout: "steps", minutes: 999, feedback: "instant", tries: 9, results: "answers", count: 3, shuffleChoices: true, attempts: "once", readAloud: false, allowBack: true, passPct: 70, closesAt: "2026-12-02T15:00:00Z", doneMessage: "Show me!" } }, "ABCDEF", "now")!;
+  assert.equal(q.settings.minutes, 300);
+  assert.equal(q.settings.tries, 5);
+  assert.equal(q.settings.allowBack, false, "no going back once answers are marked straight away");
+  assert.equal(q.settings.attempts, "once");
+  assert.equal(q.settings.passPct, 70);
+  assert.equal(q.settings.doneMessage, "Show me!");
+  // A quiz saved before settings: its show-score choice carries over.
+  const old = cleanQuiz({ title: "T", showScore: false, questions: [{ kind: "short", prompt: "a?", answer: "b" }] }, "ABCDEF", "now")!;
+  assert.equal(old.settings.results, "none");
+  assert.deepEqual(cleanSettings({}), DEFAULT_SETTINGS);
+  assert.equal(STEP_SETTINGS.layout, "steps");
+  assert.equal(STEP_SETTINGS.feedback, "instant");
+  // Closes by itself.
+  assert.equal(isOpenNow(q, Date.parse("2026-12-02T14:59:00Z")), true);
+  assert.equal(isOpenNow(q, Date.parse("2026-12-02T15:00:01Z")), false);
+});
+
+test("each kid gets their own set of questions, the same every time, and is graded on exactly those", async () => {
+  const { cleanQuiz, questionsFor, gradeQuiz } = await import("../shared/onlineQuiz");
+  const questions = Array.from({ length: 10 }, (_, i) => ({ kind: "choice", prompt: `Q${i}?`, choices: ["a", "b", "c"], answer: "a" }));
+  const q = cleanQuiz({ title: "T", questions, settings: { count: 4, shuffleChoices: true } }, "QQQQQQ", "now")!;
+  const ava = questionsFor(q, "Ava J"), again = questionsFor(q, "  ava   j ");
+  assert.equal(ava.length, 4);
+  assert.deepEqual(ava.map((x) => x.id), again.map((x) => x.id), "the same set back after a refresh, however the name is typed");
+  assert.deepEqual(ava.map((x) => x.id), q.questions.filter((x) => ava.some((y) => y.id === x.id)).map((x) => x.id), "in the teacher's order when not mixed");
+  const r = gradeQuiz(q, "Ava J", Object.fromEntries(ava.map((x) => [x.id, "a"])), "r1", "now");
+  assert.equal(r.total, 4);
+  assert.equal(r.score, 4);
+  // Instant feedback: only the first try counts.
+  const q2 = cleanQuiz({ title: "T", questions: questions.slice(0, 2), settings: { feedback: "instant", tries: 2 } }, "WWWWWW", "now")!;
+  const r2 = gradeQuiz(q2, "Bo", { q1: "a", q2: "a" }, "r2", "now", { q1: "b", q2: "a" });
+  assert.equal(r2.score, 1);
+  assert.equal(r2.answers.q1, "b");
+});
+
+test("step by step: the AI is told, the page prints in boxes with sentence starters, and the quiz keeps each part's reading", async () => {
+  const { asksSteps, cleanWorksheet, STEP_RULE } = await import("../shared/lessonPlanner");
+  assert.equal(asksSteps("do a paragraph then ask a question and so on"), true);
+  assert.equal(asksSteps("step-by-step reading (a short part, then its question)"), true);
+  assert.equal(asksSteps("12 fraction problems"), false);
+  const lp = await import("../server/lessonPlanner");
+  assert.ok(lp.lessonPrompt(lp.cleanAsk({ mode: "worksheet", request: "Emmett Till article, make it step by step", topic: "x" }), "").system.includes(STEP_RULE));
+  assert.ok(!lp.lessonPrompt(lp.cleanAsk({ mode: "worksheet", request: "fractions", topic: "x" }), "").system.includes(STEP_RULE));
+  assert.ok(lp.lessonPrompt(lp.cleanAsk({ mode: "modtest", styles: ["steps"], topic: "x" }), "the test").user.includes(STEP_RULE));
+  const ws = cleanWorksheet({ title: "E", steps: true, sections: [{ heading: "Part 1", passage: "Para one.", items: [{ kind: "short", prompt: "Why?", answer: "Because", starter: "He was nervous because ___" }, { kind: "choice", prompt: "Which?", choices: ["a", "b"], answer: "a" }] }] })!;
+  assert.equal(ws.steps, true);
+  assert.equal(ws.sections[0].items[0].starter, "He was nervous because");
+  const { quizFromWorksheet } = await import("../shared/onlineQuiz");
+  const quiz = quizFromWorksheet(ws);
+  assert.equal(quiz.questions[0].starter, "He was nervous because");
+  assert.equal(quiz.questions[1].passage, "Para one.", "the second question of a part still shows its reading");
+  const print = readFileSync("client/src/lib/lessonExport.ts", "utf8");
+  assert.match(print, /if \(ws\.steps && \(s\.passage/);
+  assert.match(print, /class="line starter"/);
+  const { MOD_STYLES } = await import("../shared/modTests");
+  assert.ok(MOD_STYLES.some((x) => x.id === "steps"));
+});
+
+test("every generator can make an online quiz, with settings, a QR code, and two plugins to compare", async () => {
+  const studio = readFileSync("client/src/components/teacher-hub/HubWorksheet.tsx", "utf8");
+  assert.match(studio, /<MakeQuizButton token=\{token\} worksheet=\{ws\} \/>/, "the worksheet viewer every generator uses");
+  assert.match(readFileSync("client/src/components/teacher-hub/HubModTests.tsx", "utf8"), /<MakeQuizButton token=\{token\} worksheet=\{m\.worksheet\} \/>/);
+  assert.match(readFileSync("client/src/components/teacher-hub/HubLessonParts.tsx", "utf8"), /<MakeQuizButton token=\{token\} worksheet=\{m\.worksheet!\} \/>/);
+  const screen = readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8");
+  for (const k of ['data-testid="quiz-settings"', 'data-testid="quiz-qr"', 'data-testid="quiz-qr-screen"', "Time limit", "Tries on each question", "How many each kid gets", "Mix up the choices", "Pass mark", "Closes by itself", "Message when they finish"]) assert.ok(screen.includes(k), k);
+  const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
+  for (const k of ['data-testid="take-timer"', 'data-testid="take-check"', 'data-testid="take-read-aloud"', "questionsFor(quiz, name)", "firstTries"]) assert.ok(kid.includes(k), k);
+  const { pluginsFor } = await import("../shared/pluginStore");
+  for (const hub of ["work", "life"] as const) {
+    const all = pluginsFor(hub, { teacher: true, arise: true } as any);
+    assert.ok(all.some((p) => p.id === `${hub}-quizzes`) && all.some((p) => p.id === `${hub}-stepquizzes`), hub);
+  }
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "stepquizzes" && <OnlineQuizzes token=\{token\} variant="steps" \/>/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /shown === "stepquizzes" \? <OnlineQuizzes token=\{token\} variant="steps" \/>/);
+});
+
+test("the server: right or wrong straight away (the answer only after the last try), one try per kid, and what shows at the end", async () => {
+  const routes: Record<string, any> = {};
+  const app: any = { get: (p: string, ...h: any[]) => { routes[`GET ${p}`] = h.at(-1); }, post: (p: string, ...h: any[]) => { routes[`POST ${p}`] = h.at(-1); }, put: (p: string, ...h: any[]) => { routes[`PUT ${p}`] = h.at(-1); }, delete: (p: string, ...h: any[]) => { routes[`DELETE ${p}`] = h.at(-1); } };
+  registerOnlineQuizRoutes(app, (_r: any, _s: any, n: any) => n(), { kv: memoryKV() });
+  const call = async (key: string, req: any) => {
+    let code = 200, body: any;
+    const res: any = { status(c: number) { code = c; return res; }, json(b: any) { body = b; return res; }, set() { return res; }, redirect() {} };
+    await routes[key]({ ip: req.ip ?? "2.2.2.2", params: req.params ?? {}, body: req.body ?? {}, user: req.user }, res);
+    return { code, body };
+  };
+  const made = await call("POST /api/quizzes", { user: { id: 9, role: "teacher" }, body: { quiz: { title: "E", questions: [{ kind: "choice", prompt: "Why?", choices: ["right", "wrong"], answer: "right" }], settings: { feedback: "instant", tries: 2, results: "answers", attempts: "once", passPct: 80, doneMessage: "Raise your hand" } } } });
+  const code = made.body.quiz.code;
+  const c1 = await call("POST /api/q/:code/check", { params: { code }, body: { id: "q1", answer: "wrong", try: 1 } });
+  assert.deepEqual(c1.body, { mark: 0, done: false }, "no answer while they still have a try");
+  const c2 = await call("POST /api/q/:code/check", { params: { code }, body: { id: "q1", answer: "wrong", try: 2 } });
+  assert.equal(c2.body.answer, "right");
+  const hand = await call("POST /api/q/:code", { params: { code }, body: { name: "Ava", answers: { q1: "right" }, firstTries: { q1: "wrong" } } });
+  assert.equal(hand.body.score, 0, "the first try is what counts");
+  assert.equal(hand.body.right.q1, "right");
+  assert.equal(hand.body.pass, false);
+  assert.equal(hand.body.message, "Raise your hand");
+  const again = await call("POST /api/q/:code", { params: { code }, body: { name: " ava ", answers: { q1: "right" } } });
+  assert.equal(again.code, 409, "one try per kid");
+});

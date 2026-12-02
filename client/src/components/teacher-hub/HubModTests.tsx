@@ -14,6 +14,7 @@ import type { Workspace } from "@shared/teacherHub";
 import { API_BASE } from "@/lib/queryClient";
 import { pdfsForAi } from "@/lib/pdfPages";
 import { printHtml, worksheetHtml } from "@/lib/lessonExport";
+import { MakeQuizButton } from "@/components/OnlineQuizzes";
 import { useClassGroups } from "./HubClassMinutes";
 import { WorksheetStudio } from "./HubWorksheet";
 import { askLessonAi } from "./HubLessonParts";
@@ -283,7 +284,7 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
       });
       const got = cleanWorksheet(data?.worksheet);
       if (!got || !got.sections.some((x) => x.items.length)) throw new Error("The AI's answer couldn't be read. Try again.");
-      const ws: GenWorksheet = { ...got, ...(styles.includes("largePrint") ? { large: true } : {}), ...(t.subject ? { subject: t.subject } : {}), ...(kind !== "test" ? { score: false } : {}) };
+      const ws: GenWorksheet = { ...got, ...(styles.includes("largePrint") ? { large: true } : {}), ...(styles.includes("steps") ? { steps: true } : {}), ...(t.subject ? { subject: t.subject } : {}), ...(kind !== "test" ? { score: false } : {}) };
       if (kind === "test" && !ws.title) ws.title = t.title;
       const m: ModMade = { id: makeId(), kind, styles: kind === "test" ? styles : styles.filter((s) => s !== "fewerQuestions" && s !== "fewerChoices"), worksheet: ws, createdAt: new Date().toISOString() };
       const next = { ...t, made: [m, ...t.made] };
@@ -350,6 +351,7 @@ function TestDetail({ test, workspace, save, remove, onBack, today, token, makeI
               <button type="button" onClick={() => setViewing(m)} className={`${btn} min-h-10 bg-white px-3 text-indigo-800 ring-1 ring-indigo-200 hover:bg-indigo-50`} data-testid="modtest-made-open">View & edit</button>
               <button type="button" onClick={() => printMade(m, false)} className={`${btn} min-h-10 bg-slate-950 px-3 text-white`} data-testid="modtest-made-print"><Printer className="h-4 w-4" /> Print</button>
               <button type="button" onClick={() => printMade(m, true)} className={`${btn} min-h-10 bg-white px-3 text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50`}>Answer key</button>
+              <MakeQuizButton token={token} worksheet={m.worksheet} />
               <button type="button" onClick={() => edit({ made: t.made.filter((x) => x.id !== m.id) })} aria-label="Delete this copy" className="grid h-10 w-10 place-items-center rounded-xl text-slate-400 hover:bg-white hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
             </li>))}</ul>
         </section>

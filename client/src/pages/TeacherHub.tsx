@@ -308,6 +308,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "wartime", label: "Wartime", icon: <Swords className="h-4 w-4" /> },
   { id: "spinners", label: "Fidget Spinners", icon: <Disc3 className="h-4 w-4" /> },
   { id: "quizzes", label: "Online quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
+  { id: "stepquizzes", label: "Step-by-step quizzes", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
@@ -2118,7 +2119,7 @@ function TeacherHubPage() {
           {/* No big title on Tasks (its look has its own top), the class-records plugins, Grade Plans and Online quizzes
               (each has its own title, so it showed twice). */}
           {tab !== "overview" && tab !== "caseload" && tab !== "minutes" && tab !== "calendar" && tab !== "notes" && tab !== "journal" && !isReaderTab(tab) && tab !== "admin"
-            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && (
+            && tab !== "tasks" && tab !== "behavior" && tab !== "passes" && tab !== "attendance" && tab !== "gradebook" && tab !== "wall" && tab !== "gradeplans" && tab !== "quizzes" && tab !== "stepquizzes" && (
             <HubPageHead tab={tab} title={TAB_META.find((m) => m.id === tab)?.label ?? groupLabel(group.id, visible)} workspace={workspace} />
           )}
 
@@ -2145,6 +2146,7 @@ function TeacherHubPage() {
           {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
           {tab === "spinners" && <Spinners />}
           {tab === "quizzes" && <OnlineQuizzes token={token} />}
+          {tab === "stepquizzes" && <OnlineQuizzes token={token} variant="steps" />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}

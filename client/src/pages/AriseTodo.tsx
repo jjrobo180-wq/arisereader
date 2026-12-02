@@ -343,7 +343,7 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   return next;
 };
 const SECTION_ICONS: Record<FamilySection, typeof Home> = {
-  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizNav, stepquizzes: QuizNav, checkin: CheckinNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,
@@ -1428,6 +1428,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Fidget Spinners: ten full-screen spinners with haptics (components/Spinners.tsx).
     : shown === "spinners" ? <Spinners />
     : shown === "quizzes" ? <OnlineQuizzes token={token} />
+    : shown === "stepquizzes" ? <OnlineQuizzes token={token} variant="steps" />
     : shown === "wartime" ? <Wartime say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
     // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).
