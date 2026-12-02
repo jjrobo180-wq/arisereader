@@ -47,7 +47,19 @@ export type QuizResult = { id: string; name: string; answers: Record<string, str
 export type QuizSettings = {
   /** "steps": a short reading part on a card, then its question (like a scaffolded worksheet); "classic": one question
    *  at a time with the reading above it. */
-  layout: "steps" | "classic";
+  layout: "steps" | "classic" | "all";
+  /** The quiz page's colors. */
+  theme: QuizTheme;
+  /** How big the words are on the kid's screen. */
+  textSize: "normal" | "large" | "xl";
+  /** The bar (or dots) showing how far along they are. */
+  showProgress: boolean;
+  /** The clock on screen when it's timed (it still hands in when time's up either way). */
+  showTimer: boolean;
+  /** "Ready to hand it in?" with every question to look over first, or hand in straight from the last question. */
+  review: boolean;
+  /** The AI voice that reads aloud (client/src/lib/aiVoice.ts). */
+  voice: QuizVoice;
   /** A time limit, in minutes; 0 = not timed. When time is up it's handed in as it is. */
   minutes: number;
   /** "instant": right or wrong after each answer; "end": nothing until it's handed in. */
@@ -73,18 +85,27 @@ export type QuizSettings = {
   /** A message kids see when they finish. */
   doneMessage: string;
 };
-export const DEFAULT_SETTINGS: QuizSettings = { layout: "classic", minutes: 0, feedback: "end", tries: 1, results: "score", count: 0, shuffleChoices: false, attempts: "many", readAloud: true, allowBack: true, passPct: 0, closesAt: "", doneMessage: "" };
+export const QUIZ_THEMES = ["violet", "teal", "blue", "green", "rose", "amber", "slate"] as const;
+export type QuizTheme = (typeof QUIZ_THEMES)[number];
+export const QUIZ_VOICES = ["hannah", "autumn", "diana", "austin", "daniel", "troy"] as const;
+export type QuizVoice = (typeof QUIZ_VOICES)[number];
+export const DEFAULT_SETTINGS: QuizSettings = { layout: "classic", theme: "violet", textSize: "normal", showProgress: true, showTimer: true, review: true, voice: "hannah", minutes: 0, feedback: "end", tries: 1, results: "score", count: 0, shuffleChoices: false, attempts: "many", readAloud: true, allowBack: true, passPct: 0, closesAt: "", doneMessage: "" };
 /** The step-by-step kind (the "Step-by-step quizzes" plugin): a reading part, then its question, right or wrong
  *  straight away with another try, read aloud. */
-export const STEP_SETTINGS: QuizSettings = { ...DEFAULT_SETTINGS, layout: "steps", feedback: "instant", tries: 2, results: "answers" };
+export const STEP_SETTINGS: QuizSettings = { ...DEFAULT_SETTINGS, layout: "steps", theme: "teal", feedback: "instant", tries: 2, results: "answers" };
 const pick = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? v as T : d);
 const int = (v: unknown, lo: number, hi: number, d: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 export function cleanSettings(raw: any, base: QuizSettings = DEFAULT_SETTINGS): QuizSettings {
   const r = raw && typeof raw === "object" ? raw : {};
-  const feedback = pick(r.feedback, ["instant", "end"] as const, base.feedback);
+  const layout = pick(r.layout, ["steps", "classic", "all"] as const, base.layout);
+  // Every question on one page is marked at the end (there's no "next" to wait on).
+  const feedback = layout === "all" ? "end" : pick(r.feedback, ["instant", "end"] as const, base.feedback);
+  const bool = (k: string, d: boolean) => (typeof r[k] === "boolean" ? r[k] : d);
   const closes = typeof r.closesAt === "string" && !Number.isNaN(Date.parse(r.closesAt)) ? new Date(r.closesAt).toISOString() : "";
   return {
-    layout: pick(r.layout, ["steps", "classic"] as const, base.layout),
+    layout, theme: pick(r.theme, QUIZ_THEMES, base.theme), textSize: pick(r.textSize, ["normal", "large", "xl"] as const, base.textSize),
+    showProgress: bool("showProgress", base.showProgress), showTimer: bool("showTimer", base.showTimer), review: bool("review", base.review),
+    voice: pick(r.voice, QUIZ_VOICES, base.voice),
     minutes: int(r.minutes, 0, 300, base.minutes),
     feedback, tries: int(r.tries, 0, 5, base.tries),
     results: pick(r.results, ["score", "answers", "none"] as const, base.results),

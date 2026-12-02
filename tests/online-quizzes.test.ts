@@ -166,7 +166,7 @@ test("every generator can make an online quiz, with settings, a QR code, and two
   assert.match(readFileSync("client/src/components/teacher-hub/HubModTests.tsx", "utf8"), /<MakeQuizButton token=\{token\} worksheet=\{m\.worksheet\} \/>/);
   assert.match(readFileSync("client/src/components/teacher-hub/HubLessonParts.tsx", "utf8"), /<MakeQuizButton token=\{token\} worksheet=\{m\.worksheet!\} \/>/);
   const screen = readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8");
-  for (const k of ['data-testid="quiz-settings"', 'data-testid="quiz-qr"', 'data-testid="quiz-qr-screen"', "Time limit", "Tries on each question", "How many each kid gets", "Mix up the choices", "Pass mark", "Closes by itself", "Message when they finish"]) assert.ok(screen.includes(k), k);
+  for (const k of ['data-testid="quiz-settings"', 'data-testid="quiz-qr"', 'data-testid="quiz-qr-screen"', "Time limit", "Tries on each question", "How many each kid gets", "Mix up the answer choices", "Pass mark", "Closes by itself", "Message when they finish"]) assert.ok(screen.includes(k), k);
   const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
   for (const k of ['data-testid="take-timer"', 'data-testid="take-check"', 'data-testid="take-read-aloud"', "questionsFor(quiz, name)", "firstTries"]) assert.ok(kid.includes(k), k);
   const { pluginsFor } = await import("../shared/pluginStore");
@@ -221,4 +221,19 @@ test("making a quiz is quick: the best model thinking less, one pass, and progre
   assert.ok(calls[0].max <= 6000);
   assert.ok(body.worksheet);
   assert.match(readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8"), /data-testid="quiz-making"/);
+});
+
+test("every setting is a dropdown, when making a quiz and after: layout, colors, text size, timer, questions, types and more", async () => {
+  const { cleanSettings } = await import("../shared/onlineQuiz");
+  const all = cleanSettings({ layout: "all", feedback: "instant", theme: "rose", textSize: "xl", showProgress: false, showTimer: false, review: false, voice: "daniel" });
+  assert.equal(all.feedback, "end", "every question on one page is marked at the end");
+  assert.deepEqual([all.theme, all.textSize, all.showProgress, all.showTimer, all.review, all.voice], ["rose", "xl", false, false, false, "daniel"]);
+  assert.equal(cleanSettings({ theme: "neon", voice: "robot" }).theme, "violet");
+  const screen = readFileSync("client/src/components/OnlineQuizzes.tsx", "utf8");
+  for (const id of ["set-layout", "set-theme", "set-minutes", "set-feedback", "set-tries", "set-count", "set-attempts", "set-results", "make-count", "make-difficulty", "make-grade", "make-choices", "make-reading", "make-language", "make-types"]) assert.ok(screen.includes(`"${id}"`), id);
+  assert.match(screen, /<QuizSettingsPanel value=\{settings\} shuffle=\{shuffle\}/, "every setting is there before the quiz is made");
+  const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
+  assert.match(kid, /sayAI\(/, "read aloud in the app's AI voice");
+  assert.doesNotMatch(kid, /speechSynthesis/, "never the phone's robot voice");
+  for (const k of ["if (all) return shell", "ZOOM[st.textSize]", "st.showProgress", "st.showTimer", "lastQ && !st.review"]) assert.ok(kid.includes(k), k);
 });
