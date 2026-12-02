@@ -90,7 +90,7 @@ test("Cooked's TV and watch apps have every guided session to play", () => {
 test("the Duo watch gets today's events and chores, and a chore checked off there is saved", () => {
   // Moved into shared/watchDuo.ts (tests/watch-duo.test.ts covers the payload and every action).
   const app = read("client/src/pages/AriseTodo.tsx");
-  assert.match(app, /publishWatchPart\("life", lifeWatchPart\(family, data\.tasks, data\.lists, currentDay\)/);
+  assert.match(app, /publishWatchPart\(familySpace \? "family" : "life", lifeWatchPart\(family, data\.tasks, data\.lists, currentDay\)/);
   assert.match(app, /setFamily\(\(f\) => applyLifeWatch\(f, rest, today\(\), makeId\)\)/);
   const shared = read("shared/watchDuo.ts");
   assert.match(shared, /a\.type === "chore" && id/);

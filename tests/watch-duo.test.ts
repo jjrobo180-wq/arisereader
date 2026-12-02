@@ -77,5 +77,20 @@ test("the watch app has the Life / Work switch and every Life app", () => {
   for (const f of ["grocery", "habits", "pills", "money", "meals", "countdowns", "notes", "calendar", "chores"]) assert.match(swift, new RegExp(`"${f}"`), f);
   assert.match(swift, /"hub"/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /publishWatchPart\("work"/);
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /publishWatchPart\("life"/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /publishWatchPart\(familySpace \? "family" : "life"/);
+});
+
+test("FamilyHub is its own hub on the watch (Life / Family / Work), not written over Life (Dec 2, 2026)", async () => {
+  const { watchPayload, actionHub } = await import("../shared/watchDuo");
+  const p = watchPayload({ life: { tasks: [{ id: "l" }] }, family: { tasks: [{ id: "f" }] }, work: { tasks: [{ id: "w" }] } }, "2026-12-02", "J") as any;
+  assert.deepEqual(Object.keys(p.hubs), ["life", "family", "work"]);
+  assert.equal(p.hubs.family.tasks[0].id, "f");
+  assert.equal(p.tasks[0].id, "l", "older watch apps still get Life at the top");
+  assert.equal(actionHub({ type: "toggle", hub: "family" }), "family");
+  assert.equal(actionHub({ type: "toggle" }), "life");
+  const page = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(page, /publishWatchPart\(familySpace \? "family" : "life"/);
+  assert.match(page, /\}, familySpace \? "family" : "life"\);/);
+  const swift = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
+  assert.match(swift, /ForEach\(hasFamily \? \["life", "family", "work"\] : \["life", "work"\]/);
 });

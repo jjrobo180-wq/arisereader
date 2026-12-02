@@ -1363,9 +1363,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Apple Watch (native/duo-watch): the Life side of the watch (tasks, calendar, chores, groceries, habits,
   // medicine, bills and money, meals, countdowns, notes); what's done there comes back here (shared/watchDuo.ts).
   useEffect(() => {
-    const t = window.setTimeout(() => publishWatchPart("life", lifeWatchPart(family, data.tasks, data.lists, currentDay), currentDay, (user?.displayName || "").split(" ")[0]), 800);
+    // FamilyHub is its own hub on the watch (it used to write over LifeHub's part).
+    const t = window.setTimeout(() => publishWatchPart(familySpace ? "family" : "life", lifeWatchPart(family, data.tasks, data.lists, currentDay), currentDay, (user?.displayName || "").split(" ")[0]), 800);
     return () => window.clearTimeout(t);
-  }, [data.tasks, data.lists, currentDay, family, user?.displayName]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data.tasks, data.lists, currentDay, family, user?.displayName, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!user) return;
     return watchActions((actions) => {
@@ -1379,8 +1380,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       // Chores, groceries, habits, medicine and bills.
       const rest = actions.filter((a) => a.type !== "toggle" && a.type !== "add");
       if (rest.length) setFamily((f) => applyLifeWatch(f, rest, today(), makeId));
-    }, "life");
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, familySpace ? "family" : "life");
+  }, [user?.id, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   // Where the Getting started page's buttons go (components/GettingStarted.tsx).
   const guideCanOpen = (t: string) => ["customize", "store", "search", "passcode", "notifications"].includes(t)
     || (t === "reader" ? sections.includes("reader") : (FAMILY_SECTIONS as readonly string[]).includes(t) && t !== "start");

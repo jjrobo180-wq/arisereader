@@ -176,7 +176,7 @@ struct DuoHub {
     /** Whether the phone has sent this hub at all (Work shows up once WorkHub has been opened on the phone). */
     var sent: Bool { (link.payload["hubs"] as? [String: Any])?[hub] != nil || (hub == "life" && link.payload["tasks"] != nil) }
     func list(_ key: String) -> [[String: Any]] { part[key] as? [[String: Any]] ?? [] }
-    var features: Set<String> { Set(part["features"] as? [String] ?? (hub == "life" ? ["calendar", "chores"] : ["calendar"])) }
+    var features: Set<String> { Set(part["features"] as? [String] ?? (hub != "work" ? ["calendar", "chores"] : ["calendar"])) }
     var today: String {
         let t = link.text("today")
         if !t.isEmpty { return t }
@@ -237,22 +237,27 @@ struct DuoWatchHome: View {
                 }
                 Section { AriseUpdatedNote(empty: "Open Arise To Do on your iPhone once, and your day shows up here.") }
             }
-            .navigationTitle(hub == "work" ? "Work" : "Life")
+            .navigationTitle(hub == "work" ? "Work" : hub == "family" ? "Family" : "Life")
             .sheet(isPresented: $adding) { DuoAddTask(h: h) }
         }
         .tint(duoViolet)
         .onAppear {
-            if let s = UserDefaults.standard.string(forKey: "duoHub"), s == "work" || s == "life" { hub = s }
+            if let s = UserDefaults.standard.string(forKey: "duoHub"), s == "work" || s == "life" || s == "family" { hub = s }
+            // FamilyHub shows once the phone has sent it (opening FamilyHub once); until then it isn't offered.
+            if hub == "family" && !hasFamily { hub = "life" }
             // The simulator screenshots: the made-up day, even if the app opened before it was set.
             if UserDefaults.standard.bool(forKey: "watchSample") && link.payload.isEmpty { link.preview(duoWatchSample()) }
         }
     }
 
-    /** Life | Work, like the switch at the top of the phone app. */
+    /** FamilyHub's part has come from the phone (Dec 2, 2026: Life, Family and Work, like the phone's hub switch). */
+    private var hasFamily: Bool { (link.payload["hubs"] as? [String: Any])?["family"] != nil }
+
+    /** Life | Family | Work, like the switch at the top of the phone app (Family once the phone has sent it). */
     private var switcher: some View {
         HStack(spacing: 4) {
-            ForEach(["life", "work"], id: \.self) { id in
-                let name = id == "work" ? "Work" : "Life"
+            ForEach(hasFamily ? ["life", "family", "work"] : ["life", "work"], id: \.self) { id in
+                let name = id == "work" ? "Work" : id == "family" ? "Family" : "Life"
                 Button {
                     WKInterfaceDevice.current().play(.click)
                     withAnimation(.snappy) { hub = id }

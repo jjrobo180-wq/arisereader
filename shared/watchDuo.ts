@@ -11,7 +11,7 @@ import { toggleTask, saveTask } from "./hubTasks";
 import { expandEvents } from "./hubRepeat";
 import type { Workspace } from "./teacherHub";
 
-export type WatchHub = "life" | "work";
+export type WatchHub = "life" | "family" | "work";
 export type WatchTask = { id: string; title: string; due: string; time: string; done: boolean; list: string };
 export type WatchAct = { type: string; hub?: string; [field: string]: unknown };
 
@@ -118,15 +118,16 @@ export function workWatchPart(w: Workspace, today: string): Record<string, unkno
   return { tasks: taskList(live.filter((t) => !t.done).map(mk), live.filter((t) => t.done).map(mk)), events, notes, features: ["calendar", "notes"] };
 }
 
-/** The watch's whole payload: both hubs, and Life's fields at the top too (for watch apps from before the switch). */
+/** The watch's whole payload: every hub sent (Life, Family, Work; Dec 2, 2026 added Family, which used to write over
+ *  Life's part), and Life's fields at the top too (for watch apps from before the switch). */
 export function watchPayload(parts: Partial<Record<WatchHub, Record<string, unknown>>>, today: string, name: string): Record<string, unknown> {
   const life = parts.life ?? {};
   const keep = (p: Record<string, unknown> | undefined) => (p ? { ...p } : undefined);
-  return { today, name, ...life, hubs: { ...(parts.life ? { life: keep(parts.life) } : {}), ...(parts.work ? { work: keep(parts.work) } : {}) } };
+  return { today, name, ...life, hubs: { ...(parts.life ? { life: keep(parts.life) } : {}), ...(parts.family ? { family: keep(parts.family) } : {}), ...(parts.work ? { work: keep(parts.work) } : {}) } };
 }
 
 /** Which hub a watch action is for (watch apps from before the switch only sent Life ones). */
-export const actionHub = (a: WatchAct): WatchHub => (a.hub === "work" ? "work" : "life");
+export const actionHub = (a: WatchAct): WatchHub => (a.hub === "work" ? "work" : a.hub === "family" ? "family" : "life");
 
 /** LifeHub actions that change the family (task ones are done by the page, which has its own undo and toasts). */
 export function applyLifeWatch(f: Family, actions: WatchAct[], today: string, makeId: () => string, now = new Date().toISOString()): Family {
