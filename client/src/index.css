@@ -368,6 +368,10 @@ html body [data-dark-island] .text-slate-950, html body [data-dark-island] .text
 html body [data-dark-island] .text-slate-700, html body [data-dark-island] .text-slate-600 { color: #cdc9e0 !important; }
 html body [data-dark-island] .text-slate-500, html body [data-dark-island] .text-slate-400 { color: #a29eba !important; }
 html body [data-dark-island] .text-white { color: #ffffff !important; }
+/* Words written on a dark picture (a banner): white, whatever a hub's look does to white text elsewhere. The
+   words' own buttons (a white "New quiz") keep their dark words. */
+html body [data-on-photo], html body [data-on-photo] h1, html body [data-on-photo] h2, html body [data-on-photo] h3 { color: #ffffff !important; }
+html body [data-on-photo] p:not([class*="bg-"]) { color: rgba(255,255,255,.92) !important; }
 html body [data-dark-island] .border-slate-100, html body [data-dark-island] .border-slate-200, html body [data-dark-island] .divide-slate-100 > * + *, html body [data-dark-island] .border-b, html body [data-dark-island] .border-t { border-color: #2c2939 !important; }
 html body [data-dark-island] .border-slate-300, html body [data-dark-island] .border-slate-400, html body [data-dark-island] .focus\:border-slate-400:focus { border-color: #4a4561 !important; }
 html body [data-dark-island] .bg-emerald-50, html body [data-dark-island] .hover\:bg-emerald-100:hover { background-color: #10291f !important; }

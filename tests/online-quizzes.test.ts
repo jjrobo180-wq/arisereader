@@ -270,3 +270,14 @@ test("design it like Google Forms: a banner (drawn or your own picture), a color
   const kid = readFileSync("client/src/pages/TakeQuiz.tsx", "utf8");
   for (const k of ["take-banner", "FONT_INFO[st.font]", "quizColors(st)"]) assert.ok(kid.includes(k), k);
 });
+
+test("the Online quizzes banner keeps white words on its dark picture in every hub look (Dec 1, 2026)", () => {
+  const src = readFileSync(new URL("../client/src/components/OnlineQuizzes.tsx", import.meta.url), "utf8");
+  const hero = src.slice(src.indexOf('data-testid="quizzes-hero"') - 200, src.indexOf('data-testid="quiz-new"'));
+  assert.match(hero, /data-on-photo/);
+  assert.match(hero, /<h2[^>]*style=\{\{ color: "#fff" \}\}/);
+  // The shade behind the words stays dark all the way across (it used to fade to nothing).
+  assert.doesNotMatch(hero, /rgba\(0,0,0,0\) 100%/);
+  const css = readFileSync(new URL("../client/src/index.css", import.meta.url), "utf8");
+  assert.match(css, /html body \[data-on-photo\] h2[^{]*\{ color: #ffffff !important; \}/);
+});

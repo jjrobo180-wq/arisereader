@@ -79,13 +79,15 @@ export default function OnlineQuizzes({ token, variant = "classic" }: { token: s
 
   return (
     <div className="mx-auto max-w-4xl space-y-5" data-testid="online-quizzes">
-      <header className="relative overflow-hidden rounded-[26px] text-white" data-testid="quizzes-hero">
+      {/* White words on a dark picture: data-on-photo keeps them white whatever the hub's look does to white text
+          (index.css), and the shade behind the words is dark enough to read on any screen (Dec 1, 2026). */}
+      <header className="relative overflow-hidden rounded-[26px] text-white" style={{ color: "#fff" }} data-on-photo data-testid="quizzes-hero">
         <img src={headerUrl(variant === "steps" ? "notebook" : "shapes", variant === "steps" ? "#0f766e" : "#6d28d9")} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${variant === "steps" ? "rgba(4,47,46,.92)" : "rgba(46,16,101,.92)"} 0%, ${variant === "steps" ? "rgba(4,47,46,.6)" : "rgba(46,16,101,.6)"} 55%, rgba(0,0,0,0) 100%)` }} />
+        <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, ${variant === "steps" ? "rgba(4,47,46,.96)" : "rgba(30,10,70,.96)"} 0%, ${variant === "steps" ? "rgba(4,47,46,.9)" : "rgba(30,10,70,.9)"} 60%, ${variant === "steps" ? "rgba(4,47,46,.55)" : "rgba(30,10,70,.55)"} 100%)` }} />
         <div className="relative flex min-h-[190px] flex-col justify-end gap-3 p-6 sm:p-7">
           <div>
-            <h2 className="text-[30px] font-extrabold leading-tight tracking-tight">{info.title}</h2>
-            <p className="mt-1 max-w-lg text-[15px] text-white/85">{info.blurb}</p>
+            <h2 className="text-[30px] font-extrabold leading-tight tracking-tight" style={{ color: "#fff" }}>{info.title}</h2>
+            <p className="mt-1 max-w-lg text-[16px] leading-relaxed" style={{ color: "rgba(255,255,255,.92)" }}>{info.blurb}</p>
           </div>
           <div><button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 text-[15px] font-bold text-slate-950 shadow-lg transition hover:bg-slate-50" onClick={() => setMaking(true)} data-testid="quiz-new"><Plus className="h-4 w-4" /> New quiz</button></div>
         </div>
