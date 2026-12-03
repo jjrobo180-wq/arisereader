@@ -515,6 +515,29 @@ html .arise-updates{--wu-accent:#5b53df;background:#fff;border-color:#eef0f7}
 .shots-phone img{display:block;width:100%;height:100%;object-fit:cover;border-radius:27px}
 .shots-row figcaption{margin-top:12px;font-size:14px;font-weight:700;color:#dfe3f7;text-align:center}
 @media (max-width:700px){.shots{padding:72px 0 64px}.shots-row figure{width:212px}.shots-head h3{font-size:22px}}
+.fdr{padding:72px 20px;background:linear-gradient(180deg,#f7f6ff 0%,#fff 100%)}
+.fdr-wrap{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px;align-items:stretch}
+.fdr-card{background:#fff;border:1px solid #e7e5f4;border-radius:24px;padding:28px;box-shadow:0 18px 48px -28px rgba(76,59,179,.35)}
+.fdr-kicker{font:800 12px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#6a55dc}
+.fdr h2{margin:10px 0 6px;font:800 clamp(26px,3.4vw,36px)/1.1 system-ui,-apple-system,sans-serif;letter-spacing:-.02em;color:#151327}
+.fdr-who{display:flex;align-items:center;gap:14px;margin:18px 0 14px}
+.fdr-mono{flex:none;display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:linear-gradient(135deg,#6a55dc,#db2777);color:#fff;font:800 20px/1 system-ui,sans-serif}
+.fdr-name{font:800 19px/1.2 system-ui,-apple-system,sans-serif;color:#151327}
+.fdr-role{font:500 14px/1.4 system-ui,-apple-system,sans-serif;color:#5b5873}
+.fdr p{font:400 15.5px/1.6 system-ui,-apple-system,sans-serif;color:#3d3a52;margin:0 0 12px}
+.fdr-creds{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.fdr-creds li{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:#f1eefe;color:#3f30a8;font:700 13px/1 system-ui,sans-serif}
+.fdr-creds li::before{content:"";width:7px;height:7px;border-radius:50%;background:#6a55dc}
+.fdr-press{display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit;background:#151327;color:#fff;border-radius:24px;padding:28px;position:relative;overflow:hidden;transition:transform .2s ease,box-shadow .2s ease}
+.fdr-press:hover{transform:translateY(-2px);box-shadow:0 22px 50px -24px rgba(21,19,39,.6)}
+.fdr-press::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(106,85,220,.55),transparent 70%)}
+.fdr-badge{display:inline-flex;align-items:center;gap:8px;font:800 12px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#c9c2ff}
+.fdr-badge b{display:inline-grid;place-items:center;height:24px;padding:0 8px;border-radius:7px;background:#fff;color:#151327;letter-spacing:.04em}
+.fdr-press h3{position:relative;margin:18px 0 10px;font:800 clamp(22px,2.6vw,28px)/1.2 system-ui,-apple-system,sans-serif;letter-spacing:-.01em}
+.fdr-press p{position:relative;color:#d9d6ee}
+.fdr-meta{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;font:600 13px/1.3 system-ui,sans-serif;color:#a8a3c7}
+.fdr-go{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:12px;background:#fff;color:#151327;font:800 13px/1 system-ui,sans-serif}
+@media (max-width:820px){.fdr{padding:52px 16px}.fdr-wrap{grid-template-columns:1fr}}
 .faq-section{padding:80px 0;background:#fff}
 .faq-wrap{max-width:860px}
 .faq-item{border:1px solid #e6e9f2;border-radius:16px;padding:4px 20px;margin-top:12px;background:#fbfbfe}
