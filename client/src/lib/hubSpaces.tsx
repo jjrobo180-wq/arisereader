@@ -216,29 +216,31 @@ const builtInHref = (h: BuiltInHub) => (h === "work" ? "#/workhub" : h === "life
 
 /** A hub's sub-hubs as underlined tabs (the owner picked this, Dec 2, 2026): "All" (the hub itself), then each sub-hub,
  *  the open one underlined, then + to make another. On a sub-hub's coloured bar they're white. */
-function SubHubTabs({ root, rootName, rootHref, openId, onColor }: { root: string; rootName: string; rootHref: string; openId: string; onColor?: string }) {
+function SubHubTabs({ root, rootName, rootHref, openId, onColor, night = false }: { root: string; rootName: string; rootHref: string; openId: string; onColor?: string; night?: boolean }) {
   const { spaces } = useHubSpaces();
   const kids = subHubsOf(spaces, root);
-  const light = !!onColor; // on the coloured bar
+  const light = !!onColor || night; // on the coloured bar, or under a night top bar
   const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition ${light
-    ? on ? "border-white font-extrabold text-white" : "border-transparent font-semibold text-white/75 hover:text-white"
-    : on ? "border-violet-600 font-extrabold text-slate-900 dark:border-violet-400 dark:text-white" : "border-transparent font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`;
+    ? on ? `${night && !onColor ? "border-violet-300" : "border-white"} font-extrabold text-white` : "border-transparent font-semibold text-white/60 hover:text-white"
+    : on ? "border-violet-600 font-extrabold text-slate-900" : "border-transparent font-semibold text-slate-500 hover:text-slate-900"}`;
   return <nav aria-label={`${rootName}'s sub-hubs`} className="flex min-w-0 items-end gap-5 overflow-x-auto [scrollbar-width:none]" data-testid="sub-hub-tabs">
     <a href={rootHref} aria-current={openId === root ? "page" : undefined} aria-label={`All of ${rootName}`} className={tab(openId === root)}>All</a>
     {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={tab(openId === k.id)} data-testid={`sub-hub-${k.id}`}>
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: light ? "rgba(255,255,255,.9)" : k.color }} />{k.name}</a>)}
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${light ? "text-white hover:bg-white/15" : "text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-white/10"}`} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
+      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: onColor ? "rgba(255,255,255,.9)" : k.color }} />{k.name}</a>)}
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${light ? `${night && !onColor ? "text-violet-300" : "text-white"} hover:bg-white/15` : "text-violet-700 hover:bg-violet-50"}`} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
   </nav>;
 }
 
 /** Under the top bar of WorkHub, LifeHub, FamilyHub or a hub of your own: its sub-hubs, when it has any. */
-export function SubHubStrip({ root }: { root: BuiltInHub | string }) {
+/** Night mode (Dec 3, 2026, "Seamless"): the row takes the top bar's own background class (`barBg`), so it's the
+ *  same colour as the bar in every theme, with a faint line between, light tabs and a violet underline. */
+export function SubHubStrip({ root, night = false, barBg = "" }: { root: BuiltInHub | string; night?: boolean; barBg?: string }) {
   const { spaces, looks } = useHubSpaces();
   if (!subHubsOf(spaces, root).length) return null;
   const isBuilt = root === "work" || root === "life" || root === "family";
   const name = isBuilt ? builtInName(looks, root as BuiltInHub) : spaces.find((x) => x.id === root)?.name || "Hub";
-  return <div className="border-b border-slate-200/70 bg-white/70 px-4 backdrop-blur dark:border-white/10 dark:bg-transparent" data-duo-chrome="" data-testid="sub-hub-strip">
-    <SubHubTabs root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} />
+  return <div className={night ? `${barBg} px-4` : "border-b border-slate-200/70 bg-white/70 px-4 backdrop-blur"} style={night ? { borderTop: "1px solid rgba(255,255,255,.06)" } : undefined} data-duo-chrome="" data-testid="sub-hub-strip">
+    <SubHubTabs root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} night={night} />
   </div>;
 }
 

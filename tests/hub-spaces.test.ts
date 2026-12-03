@@ -91,8 +91,8 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   // Sub-hubs aren't in the switch: they're in a row under the top bar, and the hub they're in stays lit.
   assert.ok(!sw.includes("subHubsOf"));
   assert.match(sw, /const on = current === cur \|\| inside === hub/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{space \? <HubSpaceBar space=\{space\} \/> : <SubHubStrip root="work" \/>\}/);
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /<SubHubStrip root=\{familySpace \? "family" : "life"\} \/>/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{space \? <HubSpaceBar space=\{space\} \/> : <SubHubStrip root="work" night=\{night\} barBg="bg-slate-100" \/>\}/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /<SubHubStrip root=\{familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /a sub-hub of \{parentName\}/);
   const work = read("client/src/pages/TeacherHub.tsx");
@@ -125,7 +125,7 @@ test("sub-hubs show as underlined tabs (All, each sub-hub, +) under the top bar 
   assert.match(lib, /function SubHubTabs\(/);
   assert.doesNotMatch(lib, /SubHubChips|rounded-full px-2\.5 text-xs font-bold transition/, "no chips left");
   assert.match(lib, /aria-label=\{`All of \$\{rootName\}`\} className=\{tab\(openId === root\)\}>All<\/a>/);
-  assert.match(lib, /on \? "border-violet-600 font-extrabold text-slate-900 /, "the open one is underlined");
+  assert.match(lib, /on \? "border-violet-600 font-extrabold text-slate-900"/, "the open one is underlined");
   assert.match(lib, /aria-label="New sub-hub"/);
   assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{name\}/, "under the top bar");
   assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{parentName \|\| space\.name\}/, "on a sub-hub's coloured bar");
@@ -135,10 +135,12 @@ test("sub-hubs show as underlined tabs (All, each sub-hub, +) under the top bar 
 test("the sub-hub tabs follow night mode: no light band, light text, and a solid dot on a coloured bar", () => {
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /data-testid="sub-hub-strip"/);
-  assert.match(lib, /bg-white\/70 px-4 backdrop-blur dark:border-white\/10 dark:bg-transparent/);
-  assert.match(lib, /dark:border-violet-400 dark:text-white/);
-  assert.match(lib, /dark:text-slate-400 dark:hover:text-white/);
-  assert.match(lib, /background: light \? "rgba\(255,255,255,\.9\)" : k\.color/);
+  // Night (Dec 3, 2026, "Seamless"): the hubs' night mode isn't Tailwind's dark class, so the row is told; it takes
+  // the top bar's own background class, a faint line, light tabs and a violet underline.
+  assert.ok(!/dark:/.test(lib.slice(lib.indexOf("function SubHubTabs"), lib.indexOf("export function HubSpaceBar"))), "no dark: classes (they never switch on in the hubs)");
+  assert.match(lib, /className=\{night \? `\$\{barBg\} px-4` : "border-b border-slate-200\/70 bg-white\/70 px-4 backdrop-blur"\}/);
+  assert.match(lib, /night && !onColor \? "border-violet-300" : "border-white"/);
+  assert.match(lib, /background: onColor \? "rgba\(255,255,255,\.9\)" : k\.color/, "a solid white dot on the coloured bar, the hub's colour under the night bar");
 });
 
 test("the Plugin Store picks the sub-hub plugins go into: All or a sub-hub, which reopens the store inside it", () => {
