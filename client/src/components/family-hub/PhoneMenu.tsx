@@ -9,6 +9,7 @@ import { inDuoPane } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT } from "./PhoneTabBar";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { AppDrawerGrid } from "./AppDrawerGrid";
+import { MenuTile } from "@/components/MenuTile";
 
 export type PhoneMenuItem = { id: string; label: string; icon: ReactNode; active: boolean; badge?: number; color?: string; onClick: () => void };
 
@@ -134,7 +135,7 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
           </button>,
           ...(openFolders.includes(entry.folder.id) || entry.items.some((i) => i.active) ? entry.items : [])]).map((item) => !("onClick" in item) ? item : <button key={item.id} type="button" onClick={() => { if (held.current) { held.current = false; return; } pick(item); }} {...hold} aria-current={item.active ? "page" : undefined} tabIndex={open ? 0 : -1} data-testid={`life-menu-${item.id}`}
           className={`relative flex min-h-[52px] ${across ? "min-w-[64px] snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-1 text-center text-[10px] font-semibold transition ${item.active ? "bg-[#292446] text-white" : "text-slate-500 hover:text-slate-900"}`}>
-          <span className="[&_svg]:h-5 [&_svg]:w-5">{item.icon}</span>
+          <MenuTile id={item.id} color={item.color}>{item.icon}</MenuTile>
           <span className={`${across ? "w-[72px]" : "w-[66px]"} line-clamp-2 break-words text-center leading-[1.15]`}>{item.label}</span>
           {badge(item.badge)}
         </button>)}
@@ -150,7 +151,7 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
         <p className="px-5 pb-2 text-sm text-slate-500">Move apps up and down, or remove them. The app drawer uses the same order.</p>
         <ul className="flex-1 overflow-y-auto overscroll-contain px-3">
           {railItems.map((item, n) => <li key={item.id} className="flex min-h-14 items-center gap-2 rounded-2xl px-2">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 [&_svg]:h-5 [&_svg]:w-5">{item.icon}</span>
+            <MenuTile id={item.id} color={item.color} size="lg">{item.icon}</MenuTile>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{item.label}</span>
             {!fixedId(item.id) && <>
               <button type="button" onClick={() => moveBy(item.id, -1)} disabled={n === 0 || fixedId(railItems[n - 1]?.id)} aria-label={`Move ${item.label} up`} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-30"><ArrowUp className="h-4 w-4" /></button>
@@ -160,7 +161,7 @@ export function PhoneMenu({ items, side, close, open, setRail, afterPick, top = 
           </li>)}
           {removedItems.length > 0 && <li className="px-2 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-slate-500">Removed</li>}
           {removedItems.map((item) => <li key={item.id} className="flex min-h-14 items-center gap-2 rounded-2xl px-2 opacity-70">
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 [&_svg]:h-5 [&_svg]:w-5">{item.icon}</span>
+            <MenuTile id={item.id} color={item.color} size="lg">{item.icon}</MenuTile>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{item.label}</span>
             <button type="button" onClick={() => putBack(item.id)} aria-label={`Put ${item.label} back`} className="inline-flex min-h-10 items-center gap-1 rounded-xl px-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"><Plus className="h-4 w-4" />Put back</button>
           </li>)}

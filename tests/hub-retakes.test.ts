@@ -95,9 +95,10 @@ test("the AI reader turns pasted missing work into rows (one student), and wirin
   assert.equal(out.rows.length, 1);
   assert.equal(out.rows[0].type, "Summative");
   const { readFileSync } = await import("node:fs");
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "retakes" && <HubRetakes /);
-  assert.match(readFileSync("client/src/components/teacher-hub/HubStudentProfile.tsx", "utf8"), /<HubRetakes [^\n]*onlyStudent=\{s\.name\}/);
-  assert.match(readFileSync("shared/pluginStore.ts", "utf8"), /id: "work-retakes"[^\n]*target: tab\("retakes"\)/);
+  // Missing work & retakes was removed from the menu and the store (Dec 2, 2026): its screen stays for saved data only.
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "retakes" && <><HubRetakes /);
+  assert.doesNotMatch(readFileSync("client/src/components/teacher-hub/HubStudentProfile.tsx", "utf8"), /<HubRetakes /);
+  assert.match(readFileSync("shared/pluginStore.ts", "utf8"), /RETIRED_IDS = new Set<string>\([^\n]*"work-retakes"/);
 });
 
 test("the email writer has tones to pick from and can ask teachers about other work in the update", () => {

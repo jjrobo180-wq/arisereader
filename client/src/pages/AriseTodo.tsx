@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { MenuTile } from "@/components/MenuTile";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -1583,20 +1584,20 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   pinnableNotes.forEach((p) => lifeExtras.set(`x:notes:${p.id}`, { label: p.name, body: <>
               <button type="button" onClick={() => { closeApps(); setNotesAppOpen(p.id); }} aria-current={notesAppOpen === p.id ? "page" : undefined} data-testid={`lifehub-notes-app-${p.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${notesAppOpen === p.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <StickyNote className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{p.name}</span>
+                <MenuTile id={p.id}><StickyNote className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{p.name}</span>
               </button>{removeX(p.name, () => removeApp(p), `lifehub-remove-notes-app-${p.id}`)}
             </> }));
-  installedOffice.forEach((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; lifeExtras.set(`x:office:${p.id}`, { label: p.name, body: <>{pro ? <button type="button" onClick={() => { closeApps(); setKitOpen(`pro:${pro}`); }} aria-current={kitOpen === `pro:${pro}` ? "page" : undefined} data-testid={`lifehub-office-app-${p.id}`} className={`flex min-h-10 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `pro:${pro}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /><span className="truncate">{p.name}</span></button> : <a href={p.target.kind === "officeApp" ? p.target.href : "#/lifehub"} data-testid={`lifehub-office-app-${p.id}`} className="flex min-h-11 w-full min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /><span className="truncate">{p.name}</span></a>}{removeX(p.name, () => { removeApp(p); if (kitOpen === `pro:${proAppOf(p.target.kind === "officeApp" ? p.target.href : "")}`) setKitOpen(null); }, `lifehub-remove-office-app-${p.id}`)}</> }); });
+  installedOffice.forEach((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; lifeExtras.set(`x:office:${p.id}`, { label: p.name, body: <>{pro ? <button type="button" onClick={() => { closeApps(); setKitOpen(`pro:${pro}`); }} aria-current={kitOpen === `pro:${pro}` ? "page" : undefined} data-testid={`lifehub-office-app-${p.id}`} className={`flex min-h-10 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `pro:${pro}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}><MenuTile id={p.id}><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /></MenuTile><span className="truncate">{p.name}</span></button> : <a href={p.target.kind === "officeApp" ? p.target.href : "#/lifehub"} data-testid={`lifehub-office-app-${p.id}`} className="flex min-h-11 w-full min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><MenuTile id={p.id}><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /></MenuTile><span className="truncate">{p.name}</span></a>}{removeX(p.name, () => { removeApp(p); if (kitOpen === `pro:${proAppOf(p.target.kind === "officeApp" ? p.target.href : "")}`) setKitOpen(null); }, `lifehub-remove-office-app-${p.id}`)}</> }); });
   pinnableSheets.forEach((p) => lifeExtras.set(`x:sheets:${p.id}`, { label: p.name, body: <>
               <button type="button" onClick={() => { closeApps(); setSheetsAppOpen(p.id); }} aria-current={sheetsAppOpen === p.id ? "page" : undefined} data-testid={`lifehub-sheets-app-${p.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${sheetsAppOpen === p.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <Table className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{p.name}</span>
+                <MenuTile id={p.id}><Table className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{p.name}</span>
               </button>{removeX(p.name, () => removeApp(p), `lifehub-remove-sheets-app-${p.id}`)}
             </> }));
   if (drivePlugin) lifeExtras.set("x:drive", { label: drivePlugin.name, body: <>
               <button type="button" onClick={() => { closeApps(); setDriveOpen(true); }} aria-current={driveOpen ? "page" : undefined} data-testid="lifehub-drive-app"
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${driveOpen ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <FolderOpen className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{drivePlugin.name}</span>
+                <MenuTile id={"drive"}><FolderOpen className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{drivePlugin.name}</span>
               </button>{removeX(drivePlugin.name, () => removeApp(drivePlugin), "lifehub-remove-drive-app")}
             </> });
   if (dropPlugin) lifeExtras.set("x:drop", { label: dropPlugin.name, body: <>
@@ -1673,7 +1674,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                   data-testid={`life-section-${id}`}
                   className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:gap-3 sm:px-4 sm:text-sm ${dsk === "top" ? "" : "lg:w-full"} ${dsk === "compact" ? "lg:justify-center lg:px-0" : ""} ${movable ? "cursor-grab active:cursor-grabbing" : ""} ${!kitOpen && !notesAppOpen && !sheetsAppOpen && shown === id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}
                 >
-                  <Icon className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className={`whitespace-nowrap ${dsk === "compact" ? "lg:sr-only" : ""}`}>{groupLabel(id, sections, SECTION_INFO[id].label)}</span>{dotted(id) ? <span className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff3b30] ring-2 ring-white/70" aria-label={`${badge(id)} to track`} data-testid={`life-dot-${id}`} />
+                  <MenuTile id={id}><Icon className="h-4 w-4" /></MenuTile><span className={`whitespace-nowrap ${dsk === "compact" ? "lg:sr-only" : ""}`}>{groupLabel(id, sections, SECTION_INFO[id].label)}</span>{dotted(id) ? <span className="ml-auto h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff3b30] ring-2 ring-white/70" aria-label={`${badge(id)} to track`} data-testid={`life-dot-${id}`} />
                     : badge(id) > 0 && (id === "lifescore"
                       ? <span className="ml-auto rounded-full bg-rose-600 px-1.5 text-xs font-bold text-white" aria-label={`${badge(id)} left to track today`}>{badge(id)}</span>
                       : <span className={`ml-auto rounded-lg px-1.5 text-xs font-semibold ${shown === id ? "text-white/70" : "opacity-65"}`}>{badge(id)}</span>)}
