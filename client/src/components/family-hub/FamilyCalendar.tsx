@@ -303,7 +303,7 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
             const inMonth = d.slice(0, 7) === month;
             return <div key={d} className={`group relative ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
               <button type="button" onClick={(e) => { e.stopPropagation(); add(d); }} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event"
-                className="absolute right-1 top-1 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-violet-600 text-white opacity-100 shadow-sm transition hover:bg-violet-700 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"><Plus size={15} /></button>
+                className="absolute right-1 top-1 z-10 hidden h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white opacity-0 shadow-sm transition hover:bg-violet-700 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(min-width:640px)]:inline-flex"><Plus size={14} /></button>
               <button type="button" onClick={() => { setPicked(d); setDayPop(d); }} onDoubleClick={() => { setDayPop(null); add(d); }} aria-label={`${shortDate(d)}, ${items.length} item${items.length === 1 ? "" : "s"}. Open the day`} aria-pressed={picked === d}
               className={`flex h-full w-full min-h-[64px] flex-col gap-1 p-1.5 text-left transition sm:min-h-[104px] ${inMonth ? "" : "text-slate-400"} ${picked === d ? "ring-2 ring-inset ring-violet-500" : "hover:bg-violet-50/40"}`}>
               <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${d === today ? "bg-violet-600 text-white" : ""}`}>{Number(d.slice(8))}</span>

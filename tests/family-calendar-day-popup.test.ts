@@ -24,3 +24,11 @@ test("no button inside a button (the + sits beside the day, not in it)", () => {
   assert.equal(opens, 2); assert.equal(closes, 2);
   assert.ok(cell.indexOf("</button>") < cell.lastIndexOf("<button"), "the + button closes before the day button opens");
 });
+
+test("the + never covers the days on a phone: hidden on small or touch screens, shown on hover on a computer", () => {
+  const plus = /aria-label=\{`Add an event on \$\{shortDate\(d\)\}`\}[^>]*className="([^"]*)"/.exec(src)![1];
+  assert.match(plus, /(^| )hidden( |$)/);
+  assert.match(plus, /\[@media\(hover:hover\)_and_\(min-width:640px\)\]:inline-flex/);
+  assert.match(plus, /opacity-0/);
+  assert.doesNotMatch(plus, /opacity-100 shadow/, "not always showing");
+});
