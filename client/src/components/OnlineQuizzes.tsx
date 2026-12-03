@@ -1,6 +1,7 @@
 // Online quizzes (shared/onlineQuiz.ts), in every hub: type what you want (or add a worksheet), the AI makes the quiz
 // (OpenAI's best model, checked like every worksheet), you give kids the link or the code, they take it on their
 // laptops, and their scores come back here. Kids' page: client/src/pages/TakeQuiz.tsx. Server: server/onlineQuizzes.ts.
+import HubForms from "@/components/HubForms";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, ChevronDown, ChevronRight, CircleCheck, ClipboardCheck, Clock, ImagePlus, ListOrdered, Trophy, Volume2, Copy, ExternalLink, FileText, Footprints, Loader2, Lock, Plus, QrCode, Settings2, Sparkles, Trash2, Unlock, Upload, X } from "lucide-react";
 import { qrSvg } from "@shared/pro/qr";
@@ -119,6 +120,8 @@ export default function OnlineQuizzes({ token, variant = "classic" }: { token: s
             </span>
           </button>
         </li>)}</ul>}
+      {/* Forms & surveys (Dec 2, 2026): forms people fill in from a link, like the Academic Recovery referral. */}
+      {variant === "classic" && <HubForms token={token} />}
     </div>
   );
 }

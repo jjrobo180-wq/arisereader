@@ -848,7 +848,7 @@ function TeacherHubPage() {
   const workLinks = useMemo(() => workLinkPage((workspace as any).linkPage, kitRecords), [(workspace as any).linkPage, kitRecords]); // eslint-disable-line react-hooks/exhaustive-deps
   const setWorkLinks = (update: (page: ReturnType<typeof cleanLinkPage>) => ReturnType<typeof cleanLinkPage>) => setWorkspace((prev) => ({ ...prev, linkPage: cleanLinkPage(update(workLinkPage((prev as any).linkPage, cleanKit((prev as any).kitRecords, 8000)))) }));
   /** Notes-app plugins (LifeHub Notes, installed here from the Store) this teacher added, same idea as myKits. */
-  const myNotesApps = ((workspace as any).notesInstalled as string[] | undefined ?? []).map((id) => notesAppPlugin("work", id)).filter((p): p is Plugin => !!p);
+  const myNotesApps = ((workspace as any).notesInstalled as string[] | undefined ?? []).map((id) => notesAppPlugin("work", id)).filter((p): p is Plugin => !!p && !p.retired);
   const notesAppRecords = Object.fromEntries(Object.entries((workspace as any).notesApps ?? {}).map(([pid, list]) => [pid, cleanNotesApp(list)])) as Record<string, ReturnType<typeof cleanNotesApp>>;
   const setNotesAppRecords = (pid: string, update: (all: ReturnType<typeof cleanNotesApp>) => ReturnType<typeof cleanNotesApp>) =>
     setWorkspace((prev) => ({ ...prev, notesApps: { ...(prev as any).notesApps, [pid]: update(cleanNotesApp(((prev as any).notesApps ?? {})[pid])) } }));
@@ -2192,7 +2192,7 @@ function TeacherHubPage() {
           {tab === "screen" && <ScreenFeed say={(t) => toasts.show(t, [])} token={token} userId={user?.id} />}
           {/* Wartime: the same plugin as in LifeHub; its daily reminder is a check-in in WorkHub's list. */}
           {tab === "spinners" && <Spinners />}
-          {tab === "quizzes" && <OnlineQuizzes token={token} />}
+          {tab === "quizzes" && <><HubRecovery say={(t) => toasts.show(t, [])} /><OnlineQuizzes token={token} /></>}
           {tab === "stepquizzes" && <OnlineQuizzes token={token} variant="steps" />}
           {tab === "teamchat" && <TeamChat token={token} hub="work" />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
@@ -2208,7 +2208,7 @@ function TeacherHubPage() {
           {tab === "coach" && <HubTeachCoach workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} token={token} />}
           {tab === "solver" && <HubProblemSolver workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(t) => toasts.show(t, [])} />}
           {tab === "gradeplans" && <HubGradePlans workspace={workspace} setWorkspace={setWorkspace} token={token} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} />}
-          {tab === "retakes" && <><HubRecovery say={(t) => toasts.show(t, [])} /><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} /></>}
+          {tab === "retakes" && <><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])} /></>}
           {tab === "makeups" && <HubMakeups workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(t) => toasts.show(t, [])}
             openStudent={(name) => { const st = workspace.students.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase()); if (st) { setProfileStudent(st.id); goTab("caseload"); } }} />}
           {tab === "profiles" && <HubProfiles workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} seats={seats} onOpenTab={goTab} onEdit={() => goTab("caseload")} />}

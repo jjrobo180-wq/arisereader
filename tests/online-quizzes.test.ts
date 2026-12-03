@@ -88,7 +88,7 @@ test("in every hub, made by the worksheet AI, and the kids' page has no sign-in"
   assert.match(store, /id: "work-quizzes", hub: "work"[^\n]*target: tab\("quizzes"\)/);
   assert.match(store, /id: "life-quizzes", hub: "life"[^\n]*target: section\("quizzes"\)/);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /shown === "quizzes" \? <OnlineQuizzes token=\{token\} \/>/);
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "quizzes" && <OnlineQuizzes token=\{token\} \/>/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /tab === "quizzes" && <><HubRecovery say=\{[^}]*\} \/><OnlineQuizzes token=\{token\} \/><\/>}/);
   assert.match(readFileSync("client/src/components/family-hub/Members.tsx", "utf8"), /quizzes: \{ label: "Arise Quizzes"/);
   const app = readFileSync("client/src/App.tsx", "utf8");
   assert.match(app, /<Route path="\/q\/:code">\{\(p: any\) => <TakeQuizPage code=\{p\.code\} \/>\}<\/Route>/);

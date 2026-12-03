@@ -149,6 +149,7 @@ import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerRecoveryRoutes } from "./recoveryReferrals";
+import { registerHubFormRoutes } from "./hubForms";
 import { registerAriseSocialRoutes, type ConnectInvite, type SocialUser } from "./ariseSocial";
 import { registerAriseMathRoutes } from "./ariseMath";
 import { registerMathPhotoRoutes } from "./ariseMathPhoto";
@@ -2168,6 +2169,8 @@ export async function registerRoutes(
       notify: (id, message) => notifyUser(id, message),
     }, text: textConfig ? createTextService(textConfig) : undefined });
   // Academic Recovery Advisory referrals: other teachers send in students from a private form link, no account needed.
+  // Arise Quizzes → Forms & surveys: forms anyone fills in from a private link (shared/hubForms.ts). Every hub.
+  registerHubFormRoutes(app, authMiddleware, { read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   registerRecoveryRoutes(app, authMiddleware, { gate: hubGate, read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   // Reminders from the Apple Reminders app (an iPhone Shortcut sends them), one way into the Hub.
   registerAppleReminderRoutes(app, authMiddleware, { gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(), textBody: expressText({ type: ["text/*", "application/octet-stream"], limit: "200kb" }), appUrl: APP_URL });

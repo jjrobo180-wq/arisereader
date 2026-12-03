@@ -228,7 +228,10 @@ export const WORK_ADD_ON_TABS: readonly HubTab[] = [
 /** Whether a WorkHub screen shows. The built-in four unless switched off; an App Store screen only
  *  once it has been added. An administrator sees everything, so nothing is hidden while running
  *  the site. (The Reader and admin screens are gated elsewhere, by role and plan.) */
+/** Screens the owner removed (Dec 2, 2026): never shown, for admins too. Their saved data is kept, not deleted. */
+export const RETIRED_TABS: readonly HubTab[] = ["makeups", "retakes"];
 export const isTabOn = (tab: HubTab, visible: Partial<Record<HubTab, boolean>>, isAdmin = false): boolean => {
+  if (RETIRED_TABS.includes(tab)) return false;
   // An App Store screen shows once it has been added — and always for an administrator, who needs
   // every screen to run the site. (Checking `!== false` wouldn't do for an admin: a new workspace
   // writes these as false, which is the default rather than a choice anyone made.)

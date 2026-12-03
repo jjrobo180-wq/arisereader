@@ -156,4 +156,6 @@ export const PRO_APPS: ProApp[] = [
 
 export const proApp = (id: string) => PRO_APPS.find((x) => x.id === id);
 
-export const liveProApps = (): ProApp[] => PRO_APPS.filter((x) => PRO_LIVE_GROUPS.includes(x.group));
+/** Premium apps the owner removed (Dec 2, 2026: Quiz Maker; Arise Quizzes makes quizzes). Their saved data is kept. */
+export const RETIRED_PRO_APPS: ReadonlySet<string> = new Set(["quiz-maker"]);
+export const liveProApps = (): ProApp[] => PRO_APPS.filter((x) => PRO_LIVE_GROUPS.includes(x.group) && !RETIRED_PRO_APPS.has(x.id));

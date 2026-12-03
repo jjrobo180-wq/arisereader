@@ -111,6 +111,7 @@ const AvatarWorld = lazyPage(() => import("./pages/AvatarWorld"));
 const Games = lazyPage(() => import("./pages/Games"));
 const MeetingPoll = lazyPage(() => import("./pages/MeetingPoll"));
 const RecoveryReferral = lazyPage(() => import("./pages/RecoveryReferral"));
+const FillForm = lazyPage(() => import("./pages/FillForm"));
 const LessonPlansPublic = lazyPage(() => import("./pages/LessonPlansPublic"));
 const TodoShare = lazyPage(() => import("./pages/TodoShare"));
 const JoinFamily = lazyPage(() => import("./pages/JoinFamily"));
@@ -734,6 +735,9 @@ function AppRoutes() {
       </Route>
       <Route path="/recovery/:token">
         <RecoveryReferral />
+      </Route>
+      <Route path="/f/:token">
+        <FillForm />
       </Route>
       <Route path="/plans/:token">
         <LessonPlansPublic />

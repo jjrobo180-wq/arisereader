@@ -268,7 +268,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-arise-records", hub: "work", name: "Reading records", tagline: "What your class has read, at a glance", category: "Students & IEPs", icon: "BookOpen", color: "#6d28d9", target: tab("arise"),
     description: "Your class's Arise Reader activity kept in WorkHub: what each student has read, their quizzes and how they're doing over time.",
     features: ["Each student's reading in one place", "Quizzes and scores", "Progress over the year"] },
-  { id: "work-lessons", hub: "work", name: "Lessons", tagline: "Plan lessons by subject and group", category: "Planning", icon: "BookOpenCheck", color: "#2563eb", target: tab("lessons"),
+  { id: "work-lessons", hub: "work", name: "Lesson Planning", tagline: "Plan lessons by subject and group", category: "Planning", icon: "BookOpenCheck", color: "#2563eb", target: tab("lessons"),
     description: "Plan lessons with their objective, materials and the group they're for.",
     features: ["Objective and materials", "By subject and group", "Dated, so you can plan ahead"] },
   { id: "work-caseload", hub: "work", name: "Caseload", tagline: "Every student, their IEP and levels", category: "Students & IEPs", icon: "Users", color: "#7c3aed", featured: true, target: tab("caseload"),
@@ -292,7 +292,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-solver", hub: "work", name: "Problem Solver", tagline: "Snap a problem, get the steps and a checked answer", category: "Teaching tools", icon: "Calculator", color: "#7c3aed", target: tab("solver"), featured: true,
     description: "Take a picture of a worksheet problem in any subject (math, reading, writing, science, social studies) and get step-by-step directions for how to solve it, and the answer. You see exactly what was read first and can fix it. Every answer is solved twice on its own and its math is recomputed; if anything disagrees it's solved a third time, and it tells you when to look it over. Fractions show as real fractions.",
     features: ["Camera, screenshot, PDF or typed", "Steps a student can follow, and the answer", "Solved twice; every calculation rechecked", "Real fractions, not 1/2"] },
-  { id: "work-gradeplans", hub: "work", name: "Grade Plans", tagline: "Missing and failed work, turned into a plan", category: "Students & IEPs", icon: "ClipboardList", color: "#db2777", target: tab("gradeplans"), featured: true,
+  { id: "work-gradeplans", hub: "work", name: "Missing and Make up Work Plans", tagline: "Missing and failed work, turned into a plan", category: "Students & IEPs", icon: "ClipboardList", color: "#db2777", target: tab("gradeplans"), featured: true,
     description: "Upload grades (a gradebook export, a PDF, a screenshot or a photo) and the AI finds missing work and failed tests and worksheets. Pick what to act on and it writes each student's plan: an email to the class teacher asking for a retake and where to find the work, one to the parents and one to the advisor. Pick an open time on your calendar to pull the student; it goes on your calendar and Makeup tests, and the plan's to-dos go on Tasks.",
     features: ["Reads any grade report", "Emails to the teacher, parents and advisor, ready to copy", "Retake time picked from your open calendar", "To-dos on Tasks; retakes in Makeup tests"] },
   { id: "work-coach", hub: "work", name: "Coach", tagline: "How to explain it, right now, for this student", category: "Students & IEPs", icon: "Lightbulb", color: "#4f46e5", target: tab("coach"),
@@ -307,7 +307,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-schedules", hub: "work", name: "Student schedules", tagline: "Who is where, and when", category: "Students & IEPs", icon: "Clock", color: "#9333ea", target: tab("schedules"),
     description: "Each student's week, so you always know where they are.",
     features: ["A week per student", "Times and places", "Fits with your minutes"] },
-  { id: "work-meetings", hub: "work", name: "IEP", tagline: "Meetings, notes, accommodations, progress and minutes in one place", category: "Students & IEPs", icon: "Handshake", color: "#c026d3", featured: true, target: tab("iep"),
+  { id: "work-meetings", hub: "work", name: "Case Manager", tagline: "Meetings, notes, accommodations, progress and minutes in one place", category: "Students & IEPs", icon: "Handshake", color: "#c026d3", featured: true, target: tab("iep"),
     description: "Plan every IEP meeting from first notice to signatures, with the deadline it has to beat and polls to find a time.",
     features: ["Ten-step meeting plan", "Deadline warnings", "Find a time with a poll", "Booked meetings go on your calendar"] },
   { id: "work-start", hub: "work", name: "Getting started", tagline: "A simple guide to everything in WorkHub", category: "Teaching tools", icon: "Rocket", color: "#0d9488", target: tab("start"),
@@ -322,7 +322,7 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "work-gradebook", hub: "work", name: "Gradebook", tagline: "Assignments, scores and overall grades", category: "Classroom", icon: "GraduationCap", color: "#ea580c", target: tab("gradebook"),
     description: "Weighted categories, every assignment and score, missing, late and excused work, and an overall grade with a letter. Share it with families and other staff when you choose.",
     features: ["Weighted categories and a letter scale", "Score a whole class fast", "Missing, late, excused and comments", "Families see each assignment and the overall grade", "CSV export"] },
-  { id: "work-behavior", hub: "work", name: "Behavior", tagline: "Points for the choices that count", category: "Classroom", icon: "Smile", color: "#d97706", target: tab("behavior"),
+  { id: "work-behavior", hub: "work", name: "Student Behavior", tagline: "Points for the choices that count", category: "Classroom", icon: "Smile", color: "#d97706", target: tab("behavior"),
     description: "Give and take points with a reason, see each student's week, and share it with families and other staff when you choose.",
     features: ["Points with a reason and a note", "Your own behaviors and point values", "Reports by student and CSV", "Families see their own child's", "Other staff can look students up"] },
   { id: "work-screen", hub: "work", name: "Arise Screen", tagline: "Movies and shows as a swipe feed of trailers", category: "Creators & media", icon: "Clapperboard", color: "#b45309", target: tab("screen"),
@@ -866,7 +866,10 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Health & Fitness pack in Bundles & packs adds them all (Nov 29, 2026). Anyone who had it keeps every tracker.
 // "life-sheets" (the simple Sheets) isn't offered any more: Arise Sheets does all it did and more, and two Sheets
 // side by side was confusing (Dec 2, 2026). Anyone with sheets saved in it keeps it in the menu (AriseTodo.tsx).
-const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets"]);
+// Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
+// Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
+// (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
+export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker"]);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
 
@@ -1291,8 +1294,8 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
     description: "Time together, added together: family game ideas, rainy day and free family fun, outdoor play, would you rather, jokes, riddles, road trip questions, your board game shelf and the randomizer.",
     plugins: ["life-kit-family-games", "life-kit-rainy-day", "life-kit-free-family-fun", "life-kit-outdoor-play", "life-kit-would-you-rather", "life-kit-jokes", "life-kit-riddles", "life-kit-road-trip-questions", "life-kit-board-games", "life-randomizer"] },
   { id: "life-pack-student", hub: "life", name: "Student", tagline: "Study, flashcards, grades and citations", icon: "BookOpen", color: "#2563eb",
-    description: "For high school and college, added together: a study planner, flashcards, a quiz maker, a study guide, an essay outliner, citations, a GPA calculator, a final grade calculator and a study time log.",
-    plugins: ["life-pro-study-planner", "life-ai-flashcards", "life-ai-quiz", "life-ai-study-guide", "life-ai-essay-outline", "life-pro-citations", "life-pro-gpa", "life-pro-final-grade", "life-kit-study-log"] },
+    description: "For high school and college, added together: a study planner, flashcards, a study guide, an essay outliner, citations, a GPA calculator, a final grade calculator and a study time log.",
+    plugins: ["life-pro-study-planner", "life-ai-flashcards", "life-ai-study-guide", "life-ai-essay-outline", "life-pro-citations", "life-pro-gpa", "life-pro-final-grade", "life-kit-study-log"] },
 ];
 
 /** The packs this person sees in a hub. */

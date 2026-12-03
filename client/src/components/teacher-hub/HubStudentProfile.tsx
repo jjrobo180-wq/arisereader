@@ -23,7 +23,6 @@ import { FEELING_FACE } from "@shared/hubOneOnOne";
 import { MAKEUP_STATUS_LABEL } from "@shared/hubMakeups";
 import { NoteCard, NoteModal } from "./HubNotes";
 import { StudentTeamSummary } from "./HubStudentTeam";
-import HubRetakes from "./HubRetakes";
 
 type SetWorkspace = Dispatch<SetStateAction<Workspace>>;
 const FIRST = 5;
@@ -166,21 +165,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
             </div> : <p className="text-sm text-slate-500">Nothing logged yet. In Coach, tap what you tried with {s.name.split(" ")[0]} and whether it worked.</p>}
           </Part>); })()}
 
-        {/* Missing work & retakes: the whole tracker for this student, right here (shared/hubRetakes.ts). */}
-        <Part title="Missing work & retakes" count={Array.isArray((workspace as any).retakes) ? (workspace as any).retakes.filter((x: any) => x?.stage !== "final" && String(x?.student || "").trim().toLowerCase() === s.name.trim().toLowerCase()).length : 0} tab="retakes" tabLabel="Missing work & retakes" onOpenTab={onOpenTab}>
-          <div className="p-3 sm:p-4" data-testid="profile-retakes"><HubRetakes workspace={workspace} setWorkspace={setWorkspace} today={today} makeId={makeId} say={(t) => setSaid(t)} onlyStudent={s.name} />
-            {said && <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900" role="status">{said}</p>}</div>
-        </Part>
-
-        <Part title="Makeup tests" count={profile.makeups.length} tab="makeups" tabLabel="Makeup tests" onOpenTab={onOpenTab}>
-          <Rows rows={profile.makeups} empty="No makeup tests." render={(m) => (
-            <li key={m.id} className={row} data-testid="profile-makeup">
-              <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium text-slate-900">{m.test}{m.subject ? ` · ${m.subject}` : ""}</span><span className="text-xs font-semibold text-slate-700">{m.date ? day(m.date) : "No day yet"} · {MAKEUP_STATUS_LABEL[m.status]}</span></div>
-              {(() => { const k = Object.keys(m.scores).find((n) => n.trim().toLowerCase() === s.name.trim().toLowerCase()); return k ? <p className="mt-1 text-xs text-slate-700">Score: {m.scores[k]}</p> : null; })()}
-              {m.notes && <p className="mt-1 line-clamp-2 whitespace-pre-wrap break-words text-xs text-slate-600">{m.notes}</p>}
-            </li>
-          )} />
-        </Part>
+        {/* Missing work & retakes and Makeup tests were removed (Dec 2, 2026): Missing and Make up Work Plans covers them. */}
 
         <Part title="1-on-1 meetings" count={profile.oneOnOnes.length} tab="oneonone" tabLabel="1-on-1 meetings" onOpenTab={onOpenTab}>
           <Rows rows={profile.oneOnOnes} empty="No 1-on-1 meetings yet." render={(m) => (
@@ -219,7 +204,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
           )} />
         </Part>
 
-        <Part title="Lessons" count={profile.lessons.length} tab="lessons" tabLabel="Lessons" onOpenTab={onOpenTab}>
+        <Part title="Lessons" count={profile.lessons.length} tab="lessons" tabLabel="Lesson Planning" onOpenTab={onOpenTab}>
           <Rows rows={profile.lessons} empty="Not in any lessons yet." render={({ lesson, mark, className }) => (
             <li key={lesson.id} className={row} data-testid="profile-lesson">
               <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium text-slate-900">{lesson.title || "Lesson"}</span><span className="text-xs font-semibold text-slate-700">{lesson.date ? day(lesson.date) : "No date"}{className ? ` · ${className}` : ""}</span></div>
@@ -230,7 +215,7 @@ export default function StudentProfileView({ workspace, setWorkspace, studentId,
           )} />
         </Part>
 
-        <Part title="Worksheets & files" count={profile.files.length} tab="lessons" tabLabel="Lessons" onOpenTab={onOpenTab}>
+        <Part title="Worksheets & files" count={profile.files.length} tab="lessons" tabLabel="Lesson Planning" onOpenTab={onOpenTab}>
           <Rows rows={profile.files} empty="No worksheets or files yet." render={({ material: m, from, date, given }) => (
             <li key={m.id} className={`${row} flex flex-wrap items-center justify-between gap-2`} data-testid="profile-file">
               <span className="min-w-0 break-words">
