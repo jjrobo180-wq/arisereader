@@ -100,3 +100,11 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   assert.match(read("client/src/lib/useTodoCloud.ts"), /arise-hubspace-draft-v1:\$\{id\}:\$\{custom\}/);
   assert.match(read("client/src/components/teacher-hub/useHubWorkspace.ts"), /const copyId = space && userId \? `\$\{userId\}~\$\{space\}` : userId;/);
 });
+
+test("the Hubs pop-up fits on a phone without scrolling: tabs in the header, one-line choices, the button pinned, no keyboard on open", () => {
+  const lib = read("client/src/lib/hubSpaces.tsx");
+  assert.ok(!lib.includes("autoFocus"), "the keyboard doesn't cover it as it opens");
+  assert.match(lib, /<SwitchRow on=\{inside\}/);
+  assert.match(lib, /role="radiogroup" aria-label="Like"/);
+  assert.match(lib, /border-t border-slate-100 px-4 pb-\[max\(\.75rem,env\(safe-area-inset-bottom\)\)\] pt-3/);
+});

@@ -87,8 +87,17 @@ const BUILT_IN: { hub: BuiltInHub; full: string }[] = [{ hub: "work", full: "Wor
 export const builtInName = (looks: HubLooks, hub: BuiltInHub) => looks[hub]?.name || BUILT_IN_NAMES[hub];
 
 function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
-  return <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">{HUB_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} onClick={() => onChange(c)}
-    className={`h-7 w-7 rounded-full ring-offset-2 transition ${value === c ? "ring-2 ring-slate-900" : "hover:scale-110"}`} style={{ background: c }} />)}</div>;
+  return <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Color">{HUB_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} onClick={() => onChange(c)}
+    className={`h-6 w-6 rounded-full ring-offset-2 transition ${value === c ? "ring-2 ring-slate-900" : "hover:scale-110"}`} style={{ background: c }} />)}</div>;
+}
+
+/** A one-line on/off switch row. */
+function SwitchRow({ on, onChange, title, sub, testId }: { on: boolean; onChange: (v: boolean) => void; title: string; sub: string; testId?: string }) {
+  return <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} data-testid={testId}
+    className="flex w-full items-center gap-3 rounded-xl bg-slate-50 px-3 py-2.5 text-left">
+    <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-slate-900">{title}</span><span className="block truncate text-xs text-slate-500">{sub}</span></span>
+    <span className={`relative h-6 w-10 shrink-0 rounded-full transition ${on ? "bg-slate-900" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} /></span>
+  </button>;
 }
 
 export function HubsSheet({ onClose, say }: { onClose: () => void; say?: (m: string) => void }) {
@@ -116,39 +125,41 @@ export function HubsSheet({ onClose, say }: { onClose: () => void; say?: (m: str
     window.location.hash = hubHash(s.id);
   });
 
+  // Compact (Dec 2, 2026: "I don't want to have to scroll"): the tabs sit in the header, each choice is one line,
+  // and the button stays at the bottom. The name box doesn't open the keyboard by itself.
   return createPortal(<div className="fixed inset-0 kb-sheet z-[660] flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Hubs" data-testid="hubs-sheet">
     <button type="button" aria-label="Close" className="absolute inset-0 cursor-default" onClick={onClose} />
-    <div className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl">
-      <div className="flex items-center gap-3 border-b border-slate-100 p-5 pb-3">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><Layers className="h-5 w-5" /></span>
-        <h2 className="flex-1 text-lg font-extrabold tracking-tight">Hubs</h2>
-        <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+    <div className="relative flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl">
+      <div className="flex items-center gap-2 px-4 pb-2 pt-3">
+        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><Layers className="h-4 w-4" /></span>
+        <div className="flex min-w-0 flex-1 gap-0.5 rounded-full bg-slate-100 p-0.5" role="tablist">{(["new", "mine", "join"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setErr(""); }}
+          className={`flex-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-bold transition ${tab === t ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>{t === "new" ? "New hub" : t === "mine" ? "Your hubs" : "Join"}</button>)}</div>
+        <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
       </div>
-      <div className="flex gap-1 px-5 pt-3" role="tablist">{(["new", "mine", "join"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setErr(""); }}
-        className={`rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t === "new" ? "New hub" : t === "mine" ? "Your hubs" : "Join"}</button>)}</div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {err && <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{err}</p>}
-        {tab === "new" && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void make(); }} data-testid="hubs-new">
-          <label className="block text-sm font-bold text-slate-700">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus placeholder="Science Dept, Denver office…" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400" data-testid="hubs-name" /></label>
-          <div><p className="mb-1.5 text-sm font-bold text-slate-700">Colour</p><Swatches value={color} onChange={setColor} /></div>
-          {here && <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm"><input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} className="mt-1" data-testid="hubs-inside" />
-            <span><b>Make it a sub-hub of {here.name}</b><span className="block text-slate-500">A hub inside {here.name}: a team, a department, a location. It shows under {here.name} in the switch.</span></span></label>}
-          {!inside && <div><p className="mb-1.5 text-sm font-bold text-slate-700">Like</p><div className="grid grid-cols-2 gap-2">{(["work", "life"] as const).map((b) => <button key={b} type="button" onClick={() => setBase(b)} aria-pressed={base === b}
-            className={`rounded-2xl border p-3 text-left text-sm ${base === b ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 hover:bg-slate-50"}`}><b className="block">{b === "work" ? "WorkHub" : "LifeHub"}</b><span className={base === b ? "text-white/70" : "text-slate-500"}>{b === "work" ? "Students, lessons, meetings, to-dos" : "Lists, calendar, family, home"}</span></button>)}</div></div>}
-          <p className="text-xs text-slate-500">{here && (inside || here.base === base) ? `It starts with ${here.name}'s setup: the same plugins, menu, layout, theme and settings, with none of its things.` : "It starts fresh, with the usual setup."} You can share it with a code once it's made.</p>
-          <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-60" data-testid="hubs-make"><Plus className="h-4 w-4" />{busy ? "Making it…" : "Make hub"}</button>
-        </form>}
-        {tab === "join" && <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run("join", async () => { const s = await api.join(code); toast(`You joined ${s.name}.`); onClose(); window.location.hash = hubHash(s.id); }); }}>
-          <p className="text-sm text-slate-600">Type the 6-letter code from the person who shared the hub.</p>
-          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-center font-mono text-xl tracking-[.3em] outline-none focus:border-slate-400" data-testid="hubs-code" />
-          <button type="submit" disabled={!!busy || code.replace(/\W/g, "").length !== 6} className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-50">{busy ? "Joining…" : "Join hub"}</button>
-        </form>}
-        {tab === "mine" && <div className="space-y-2">
-          {BUILT_IN.map(({ hub, full }) => <BuiltInRow key={hub} hub={hub} full={full} look={looks[hub]} onSave={(l) => void run(hub, () => api.setLook(hub, l))} />)}
-          {spaces.length > 0 && <p className="pt-2 text-xs font-bold uppercase tracking-wide text-slate-400">Your own hubs</p>}
-          {spaces.map((s) => <SpaceRow key={s.id} s={s} all={spaces} looks={looks} me={uid} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} api={api} run={run} />)}
-        </div>}
-      </div>
+      {err && <p className="mx-4 mb-1 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{err}</p>}
+      {tab === "new" && <form className="flex min-h-0 flex-col" onSubmit={(e) => { e.preventDefault(); void make(); }} data-testid="hubs-new">
+        <div className="space-y-3 overflow-y-auto px-4 pb-3 pt-1">
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Hub name (Science Dept, Denver office…)" aria-label="Hub name" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base outline-none focus:border-slate-400" data-testid="hubs-name" />
+          <Swatches value={color} onChange={setColor} />
+          {here && <SwitchRow on={inside} onChange={setInside} title={`Sub-hub of ${here.name}`} sub={`A team, department or location inside ${here.name}`} testId="hubs-inside" />}
+          {!inside && <div className="flex gap-0.5 rounded-xl bg-slate-100 p-0.5" role="radiogroup" aria-label="Like">{(["work", "life"] as const).map((b) => <button key={b} type="button" role="radio" aria-checked={base === b} onClick={() => setBase(b)}
+            className={`flex-1 rounded-[10px] py-2 text-[13px] font-bold transition ${base === b ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>Like {b === "work" ? "WorkHub" : "LifeHub"}</button>)}</div>}
+          <p className="text-xs leading-snug text-slate-500">{here && (inside || here.base === base) ? `Same plugins, menu, layout and theme as ${here.name}, but empty.` : "Starts fresh."} Share it with a code after.</p>
+        </div>
+        <div className="border-t border-slate-100 px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3">
+          <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white disabled:opacity-60" style={{ background: color }} data-testid="hubs-make"><Plus className="h-4 w-4" />{busy ? "Making it…" : `Make ${name.trim() || "hub"}`}</button>
+        </div>
+      </form>}
+      {tab === "join" && <form className="space-y-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1" onSubmit={(e) => { e.preventDefault(); void run("join", async () => { const s = await api.join(code); toast(`You joined ${s.name}.`); onClose(); window.location.hash = hubHash(s.id); }); }}>
+        <p className="text-sm text-slate-600">Type the 6-letter code from the person who shared the hub.</p>
+        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" aria-label="Hub code" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-center font-mono text-xl tracking-[.3em] outline-none focus:border-slate-400" data-testid="hubs-code" />
+        <button type="submit" disabled={!!busy || code.replace(/\W/g, "").length !== 6} className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-50">{busy ? "Joining…" : "Join hub"}</button>
+      </form>}
+      {tab === "mine" && <div className="min-h-0 space-y-2 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
+        {BUILT_IN.map(({ hub, full }) => <BuiltInRow key={hub} hub={hub} full={full} look={looks[hub]} onSave={(l) => void run(hub, () => api.setLook(hub, l))} />)}
+        {spaces.length > 0 && <p className="pt-2 text-xs font-bold uppercase tracking-wide text-slate-400">Your own hubs</p>}
+        {spaces.map((s) => <SpaceRow key={s.id} s={s} all={spaces} looks={looks} me={uid} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} api={api} run={run} />)}
+      </div>}
     </div>
   </div>, document.body);
 }
