@@ -64,23 +64,25 @@ function Card({ c, active, near, saved, d, sound, onSound, onSave, onSeen, onSha
 }) {
   const [play, setPlay] = useState(false);
   // The trailer starts on its own a moment after the card settles (muted, like any feed), and stops when you move on.
-  useEffect(() => { if (!active || !d?.trailer) { setPlay(false); return; } const t = window.setTimeout(() => setPlay(true), 650); return () => window.clearTimeout(t); }, [active, d?.trailer]);
+  useEffect(() => { if (!active || !(d?.trailer || d?.video)) { setPlay(false); return; } const t = window.setTimeout(() => setPlay(true), 650); return () => window.clearTimeout(t); }, [active, d?.trailer, d?.video]);
   const pic = img(c.backdrop || c.poster, c.backdrop ? "w1280" : "w780");
   const meta = [c.year, c.kind === "tv" ? "Series" : "Movie", d?.runtime, c.genres.slice(0, 2).map(genreLabel).join(" · "), d?.cert].filter(Boolean).join(" · ");
   const rail = (label: string, icon: ReactNode, on: () => void, testid?: string) => <button type="button" onClick={on} aria-label={label} data-testid={testid}
     className="flex min-h-12 min-w-12 flex-col items-center gap-1 text-white [filter:drop-shadow(0_1px_3px_rgba(0,0,0,.6))]">{icon}<span className="text-[11px] font-bold">{label}</span></button>;
   return <div className="absolute inset-0 bg-[#0b0b0f]" data-testid="screen-card">
     {(active || near) && pic && <img src={pic} alt="" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${play ? "scale-110 opacity-40 blur-xl" : "opacity-90"}`} draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-    {active && play && d?.trailer && <div className="absolute inset-x-0 top-[13%] aspect-video w-full bg-black">
+    {active && play && (d?.trailer || d?.video) && <div className="absolute inset-x-0 top-[13%] aspect-video w-full bg-black">
       {/* Swipes pass through the player to the feed; sound and stop are the buttons below it. */}
-      <iframe key={`${d.trailer}${sound ? 1 : 0}`} src={`${API_BASE}/api/screen/player/${d.trailer}?mute=${sound ? 0 : 1}`} title={`${c.title} trailer`} allow="autoplay; encrypted-media; picture-in-picture" className="pointer-events-none h-full w-full border-0" />
+      {d.video
+        ? <video key={d.video} src={d.video} autoPlay muted={!sound} playsInline loop preload="auto" aria-label={`${c.title} trailer`} className="pointer-events-none h-full w-full object-contain" />
+        : <iframe key={`${d.trailer}${sound ? 1 : 0}`} src={`${API_BASE}/api/screen/player/${d.trailer}?mute=${sound ? 0 : 1}`} title={`${c.title} trailer`} allow="autoplay; encrypted-media; picture-in-picture" className="pointer-events-none h-full w-full border-0" />}
       <div className="absolute -bottom-12 right-3 flex gap-2">
         <button type="button" onClick={onSound} aria-label={sound ? "Sound off" : "Sound on"} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur">{sound ? <Volume2 size={18} /> : <VolumeX size={18} />}</button>
         <button type="button" onClick={() => setPlay(false)} aria-label="Stop the trailer" className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur"><X size={18} /></button>
       </div>
     </div>}
     <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.55)_0%,rgba(0,0,0,0)_22%,rgba(0,0,0,0)_45%,rgba(0,0,0,.92)_100%)]" />
-    {active && !play && d?.trailer && <button type="button" onClick={() => setPlay(true)} className="absolute left-1/2 top-[36%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-white" data-testid="screen-play">
+    {active && !play && (d?.trailer || d?.video) && <button type="button" onClick={() => setPlay(true)} className="absolute left-1/2 top-[36%] flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-2 text-white" data-testid="screen-play">
       <span className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/80 bg-black/30 backdrop-blur"><Play size={28} fill="currentColor" className="ml-1" /></span>
       <span className="text-[12px] font-extrabold tracking-[.14em]">TRAILER</span>
     </button>}
@@ -127,7 +129,7 @@ function Details({ c, d, saved, onClose, onSave, onSeen, onShare, onPlay }: { c:
         <button type="button" onClick={onSeen} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Check size={16} />Seen it</button>
         <button type="button" onClick={onShare} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Share2 size={16} />Share</button>
       </div>
-      <p className="mt-4 text-[11px] text-white/40">Movie and show details from TMDB. Arise Screen isn't endorsed or certified by TMDB.</p>
+      <p className="mt-4 text-[11px] text-white/40">Movie and show details from TMDB or Apple. Arise Screen isn't endorsed or certified by either.</p>
     </div>
   </div>;
 }
@@ -222,7 +224,7 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
     const c = cards[i];
     if (c) {
       setProfile((p) => markSeen(p ?? newProfile(), [c.key]));
-      if (details[c.key]?.trailer) playedAt.current.add(c.key);
+      if (details[c.key]?.trailer || details[c.key]?.video) playedAt.current.add(c.key);
     }
   };
   const close = () => { leave(); shownAt.current = { i: -1, t: 0 }; setOpen(false); setInfo(null); };
@@ -301,11 +303,11 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
           </button>)}
         </div>}
     </div>
-    <p className="mt-6 text-[11px] text-slate-400">Movie and show details from TMDB. Arise Screen isn't endorsed or certified by TMDB.</p>
+    <p className="mt-6 text-[11px] text-slate-400">Movie and show details from TMDB or Apple. Arise Screen isn't endorsed or certified by either.</p>
 
     {open && <SwipeFeed key={`${mode.kind}${mode.kind === "search" ? mode.q : ""}`} ref={feedRef} pages={pages} label="Arise Screen" onClose={close} onIndex={onIndex} onNearEnd={() => void more()} top={top} />}
     {info && <Details c={info} d={details[info.key]} saved={!!profile && onWatchlist(profile, info.key)} onClose={() => setInfo(null)} onSave={() => save(info)} onSeen={() => seen(info)} onShare={() => void share(info)}
-      onPlay={!open && details[info.key]?.trailer ? () => { const t = info; setInfo(null); gen.current++; inFeed.current = new Set([t.key]); setMode({ kind: "you" }); setCards([t]); setIndex(0); setOpen(true); } : undefined} />}
+      onPlay={!open && (details[info.key]?.trailer || details[info.key]?.video) ? () => { const t = info; setInfo(null); gen.current++; inFeed.current = new Set([t.key]); setMode({ kind: "you" }); setCards([t]); setIndex(0); setOpen(true); } : undefined} />}
     <InfoLoader info={info} has={!!(info && details[info.key])} get={get} onLoaded={(k, d) => setDetails((x) => ({ ...x, [k]: d }))} />
   </div>;
 }

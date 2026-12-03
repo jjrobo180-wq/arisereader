@@ -108,8 +108,12 @@ test("Arise Screen's server: TMDB behind it, students kept to family titles, a s
   registerScreenRoutes(app, ((_q: any, _s: any, n: any) => n()) as any, { getSetting: async (k) => settings.get(k) ?? null, upsertSetting: async (k, v) => { settings.set(k, v); } }, fakeFetch);
   const adult = { id: 1, role: "parent" }, kid = { id: 2, role: "student" };
   try {
-    assert.equal((await run("GET", "/api/screen/status", {})).body.ready, false);
-    assert.equal((await run("GET", "/api/screen/list", { query: { lane: "trend" }, user: adult })).code, 503);
+    // No TMDB key: Apple's free catalog stands in (server/screenApple.ts), so Screen still works.
+    assert.deepEqual((await run("GET", "/api/screen/status", {})).body, { ready: true, source: "apple" });
+    const noKey = await run("GET", "/api/screen/list", { query: { lane: "trend" }, user: adult });
+    assert.equal(noKey.code, 200);
+    assert.ok(calls.some((u) => u.startsWith("https://itunes.apple.com/us/rss/topmovies/")), "asked Apple, not TMDB");
+    calls.length = 0;
     process.env.TMDB_API_KEY = "0123456789abcdef0123456789abcdef";
     assert.equal((await run("GET", "/api/screen/status", {})).body.ready, true);
 
@@ -144,4 +148,45 @@ test("Arise Screen is a plugin in every hub", () => {
   assert.ok(TOGGLEABLE.includes("screen") && WORK_ADD_ON_TABS.includes("screen"));
   assert.match(read("client/src/pages/AriseTodo.tsx"), /shown === "screen" \? <ScreenFeed/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /tab === "screen" && <ScreenFeed/);
+});
+
+test("without a TMDB key, Screen uses Apple's free catalog: top movies with trailers, genres, students only Kids & Family, search", async () => {
+  const { fromFeedEntry, fromSearchResult, createAppleCatalog, KID_SAFE } = await import("../server/screenApple");
+  const { img, parseKey } = await import("../shared/screenFeed");
+  // A real entry from https://itunes.apple.com/us/rss/topmovies/json (Dec 2, 2026), trimmed.
+  const entry = { "im:name": { label: "The Odyssey (2026)" }, "im:image": [{ label: "https://is1-ssl.mzstatic.com/image/thumb/Video211/v4/d8/x/ART.jpg/40x60bb.png" }, { label: "https://is1-ssl.mzstatic.com/image/thumb/Video211/v4/d8/x/ART.jpg/115x170bb.png" }],
+    summary: { label: "Christopher Nolan brings Homer's saga to the screen." }, link: [{ attributes: { rel: "alternate", href: "https://itunes.apple.com/us/movie/the-odyssey-2026/id6821732138?uo=2" } },
+      { attributes: { rel: "enclosure", type: "video/x-m4v", href: "https://video-ssl.itunes.apple.com/itunes-assets/Video221/v4/e7/x/mzvf_1.640x354.h264lc.U.p.m4v" } }],
+    id: { attributes: { "im:id": "6821732138" } }, category: { attributes: { term: "Action & Adventure" } }, "im:releaseDate": { label: "2026-07-17T00:00:00-07:00" } };
+  const item = fromFeedEntry(entry)!;
+  assert.equal(item.title.key, "m6821732138");
+  assert.ok(parseKey(item.title.key), "Apple's 10-digit ids are valid keys");
+  assert.deepEqual(item.title.genres, ["action", "adventure"]);
+  assert.equal(item.title.year, "2026");
+  assert.match(item.details.video!, /^https:\/\/video-ssl\.itunes\.apple\.com\/.*\.m4v$/);
+  assert.equal(img(item.title.poster, "w780"), "https://is1-ssl.mzstatic.com/image/thumb/Video211/v4/d8/x/ART.jpg/780x1170bb.jpg", "a big poster, not the thumbnail");
+  assert.equal(img("/abc.jpg", "w342"), "https://image.tmdb.org/t/p/w342/abc.jpg", "TMDB pictures unchanged");
+  assert.equal(img("https://evil.example.com/x.png"), "", "no other site's pictures");
+  assert.equal(fromFeedEntry({ ...entry, link: [{ attributes: { rel: "enclosure", href: "javascript:alert(1)" } }] })!.details.video, undefined);
+  assert.ok(KID_SAFE("PG") && KID_SAFE("G") && !KID_SAFE("R") && !KID_SAFE("PG-13"));
+  assert.equal(fromSearchResult({ trackId: 5, trackName: "X", kind: "song", artworkUrl100: "https://is1-ssl.mzstatic.com/a/100x100bb.jpg" }), null, "only movies");
+
+  const urls: string[] = [];
+  const fetcher = (async (url: string) => {
+    urls.push(url);
+    const body = url.includes("/rss/topmovies/") ? { feed: { entry: [entry, { ...entry, id: { attributes: { "im:id": "206329718" } }, "im:name": { label: "Muppets" }, category: { attributes: { term: "Kids & Family" } } }] } }
+      : url.includes("/search?") ? { results: [{ trackId: 7, trackName: "Up", kind: "feature-movie", artworkUrl100: "https://is1-ssl.mzstatic.com/a/100x100bb.jpg", contentAdvisoryRating: "PG", previewUrl: "https://video-ssl.itunes.apple.com/a.m4v", trackTimeMillis: 5760000, primaryGenreName: "Kids & Family" },
+        { trackId: 8, trackName: "Gory", kind: "feature-movie", artworkUrl100: "https://is1-ssl.mzstatic.com/b/100x100bb.jpg", contentAdvisoryRating: "R", primaryGenreName: "Horror" }] } : {};
+    return { ok: true, status: 200, json: async () => body } as any;
+  }) as typeof fetch;
+  const cat = createAppleCatalog(fetcher);
+  assert.deepEqual((await cat.list({ lane: "trend", page: 1, student: false })).map((t) => t.title), ["The Odyssey (2026)", "Muppets"]);
+  await cat.list({ lane: "genre", genre: "comedy", page: 1, student: false });
+  assert.ok(urls.some((u) => u.includes("/genre=4404/")), "a genre asks Apple's genre list");
+  await cat.list({ lane: "trend", genre: "horror", page: 1, student: true });
+  assert.ok(urls.at(-1)!.includes("/genre=4410/"), "a student only ever gets Kids & Family");
+  assert.deepEqual((await cat.search("up", true)).map((t) => t.title), ["Up"], "students don't see R in search");
+  const d = await cat.details("m7", false);
+  assert.equal(d!.runtime, "1h 36m");
+  assert.equal(await cat.details("m8", true), null);
 });

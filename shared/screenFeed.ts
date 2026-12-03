@@ -61,6 +61,8 @@ export type ScreenTitle = {
 };
 export type ScreenDetails = {
   trailer: string | null; // a YouTube video id
+  /** A trailer as a video file (Apple's previews, when titles come from the Apple catalog). */
+  video?: string;
   runtime: string;        // "2h 6m" or "3 seasons"
   cast: string[];
   where: string[];        // streaming services in the viewer's country
@@ -69,10 +71,17 @@ export type ScreenDetails = {
 };
 
 export const IMG = "https://image.tmdb.org/t/p/";
-export const img = (path: string, size: "w342" | "w500" | "w780" | "w1280" | "original" = "w780") => (path ? `${IMG}${size}${path}` : "");
+const APPLE_W = { w342: 342, w500: 500, w780: 780, w1280: 1000, original: 1400 } as const;
+/** A picture's address: a TMDB path, or (from the Apple catalog, used when there's no TMDB key) a full Apple address,
+ *  resized to the size asked for. */
+export const img = (path: string, size: "w342" | "w500" | "w780" | "w1280" | "original" = "w780") => {
+  if (!path) return "";
+  if (/^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//.test(path)) { const w = APPLE_W[size]; return path.replace(/\/\d+x\d+bb\.(png|jpg)$/, `/${w}x${Math.round(w * 1.5)}bb.jpg`); }
+  return path.startsWith("/") ? `${IMG}${size}${path}` : "";
+};
 export const keyOf = (kind: ScreenKind, id: number) => `${kind === "movie" ? "m" : "t"}${id}`;
 export const parseKey = (key: string): { kind: ScreenKind; id: number } | null => {
-  const m = /^([mt])(\d{1,9})$/.exec(key || "");
+  const m = /^([mt])(\d{1,12})$/.exec(key || ""); // up to 12 digits: Apple's ids are 10
   return m ? { kind: m[1] === "m" ? "movie" : "tv", id: Number(m[2]) } : null;
 };
 
@@ -152,7 +161,7 @@ const cleanTitle = (t: any): ScreenTitle | null => {
   const k = parseKey(t?.key);
   if (!k || typeof t?.title !== "string") return null;
   const s = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
-  return { key: t.key, kind: k.kind, id: k.id, title: s(t.title, 200), year: s(t.year, 4), overview: s(t.overview, 900), poster: s(t.poster, 80), backdrop: s(t.backdrop, 80), rating: num(t.rating, 0, 10), votes: num(t.votes, 0, 1e8), genres: Array.isArray(t.genres) ? t.genres.filter((g: any) => GENRE_IDS.includes(g)) : [] };
+  return { key: t.key, kind: k.kind, id: k.id, title: s(t.title, 200), year: s(t.year, 4), overview: s(t.overview, 900), poster: s(t.poster, 400), backdrop: s(t.backdrop, 400), rating: num(t.rating, 0, 10), votes: num(t.votes, 0, 1e8), genres: Array.isArray(t.genres) ? t.genres.filter((g: any) => GENRE_IDS.includes(g)) : [] };
 };
 
 export function cleanProfile(raw: any, now = Date.now()): ScreenProfile {

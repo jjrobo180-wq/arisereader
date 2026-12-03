@@ -1,5 +1,6 @@
 // Arise Screen's server side (shared/screenFeed.ts has the algorithm). Titles, posters and trailers come from TMDB
 // (themoviedb.org), with the key in TMDB_API_KEY (a v3 key or a v4 read token); the key never reaches the app.
+// With no key, Apple's free catalog is used instead (server/screenApple.ts), so Screen works either way.
 //   GET  /api/screen/status                 { ready }: whether a TMDB key is set
 //   GET  /api/screen/list?lane=&kind=&genre=&from=&page=   a page of cards for one lane
 //   GET  /api/screen/search?q=              movies and shows matching a search
@@ -13,6 +14,7 @@ import {
   GENRES, SAFE_GENRES, adultCert, bestTrailer, certOf, cleanProfile, isFamily, mergeProfiles, parseKey, runtimeText, toTitle,
   type GenreId, type ScreenDetails, type ScreenKind, type ScreenProfile, type ScreenTitle,
 } from "../shared/screenFeed";
+import { createAppleCatalog } from "./screenApple";
 
 type Settings = { getSetting(key: string): Promise<string | null | undefined>; upsertSetting(key: string, value: string): Promise<unknown> };
 const API = "https://api.themoviedb.org/3";
@@ -46,12 +48,14 @@ export function registerScreenRoutes(app: Express, auth: RequestHandler, setting
     return r.json() as Promise<any>;
   };
   const isStudent = (req: any) => req.user?.role === "student";
+  // No TMDB key on the server: Apple's free catalog (server/screenApple.ts) stands in, so Screen always works.
+  const apple = createAppleCatalog(fetcher);
   const fail = (res: any, e: any) => res.status(e?.status === 503 ? 503 : e?.status === 404 ? 404 : 502).json({ message: e?.status === 503 ? "Arise Screen isn't set up yet." : "Couldn't load movies right now." });
   const tvOrMovie = (v: unknown): ScreenKind => (v === "tv" ? "tv" : "movie");
   const genreOf = (v: unknown) => GENRES.find((g) => g.id === v);
   const pageOf = (v: unknown) => Math.max(1, Math.min(50, Math.floor(Number(v)) || 1));
 
-  app.get("/api/screen/status", (_req, res) => { res.set("Cache-Control", "no-store"); res.json({ ready: !!tmdbKey() }); });
+  app.get("/api/screen/status", (_req, res) => { res.set("Cache-Control", "no-store"); res.json({ ready: true, source: tmdbKey() ? "tmdb" : "apple" }); });
 
   app.get("/api/screen/list", auth, async (req: any, res) => {
     const lane = String(req.query.lane || "trend");
@@ -62,6 +66,9 @@ export function registerScreenRoutes(app: Express, auth: RequestHandler, setting
     if (student && g && !SAFE_GENRES.includes(g.id)) g = genreOf("family");
     if (g && !g[kind]) kind = kind === "movie" ? "tv" : "movie";
     const from = parseKey(String(req.query.from || ""));
+    if (!tmdbKey()) {
+      try { return res.json({ items: await apple.list({ lane, genre: g?.id, from: from ? String(req.query.from) : undefined, page, student }) }); } catch (e) { return fail(res, e); }
+    }
     const cacheKey = `${lane}|${kind}|${g?.id || ""}|${from ? `${from.kind}${from.id}` : ""}|${page}|${student ? 1 : 0}`;
     const hit = lists.get(cacheKey, now());
     if (hit) return res.json({ items: hit });
@@ -86,6 +93,7 @@ export function registerScreenRoutes(app: Express, auth: RequestHandler, setting
   app.get("/api/screen/search", auth, async (req: any, res) => {
     const q = String(req.query.q || "").trim().slice(0, 100);
     if (!q) return res.json({ items: [] });
+    if (!tmdbKey()) { try { return res.json({ items: await apple.search(q, isStudent(req)) }); } catch (e) { return fail(res, e); } }
     try {
       const json = await tmdb("/search/multi", { query: q, page: 1 });
       let items = (json?.results || []).map((r: any) => toTitle(r)).filter(Boolean) as ScreenTitle[];
@@ -97,6 +105,9 @@ export function registerScreenRoutes(app: Express, auth: RequestHandler, setting
   app.get("/api/screen/title/:key", auth, async (req: any, res) => {
     const k = parseKey(req.params.key);
     if (!k) return res.status(400).json({ message: "Which title?" });
+    if (!tmdbKey()) {
+      try { const d = await apple.details(req.params.key, isStudent(req)); return d ? res.json(d) : res.status(404).json({ message: "Not available." }); } catch (e) { return fail(res, e); }
+    }
     let d = details.get(req.params.key, now());
     try {
       if (!d) {
