@@ -149,11 +149,12 @@ const LETTERS = "ABCDEF";
 
 /** Text with $maths$ in it, as HTML: the maths typeset by KaTeX, everything else escaped. */
 export function mathHtml(text: string, mode: "katex" | "word" = "katex"): string {
-  const parts = String(text || "").split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g);
+  // Money is written \$ (shared/worksheetQuality.ts protectMoney): a dollar sign, never the start of maths.
+  const parts = String(text || "").replace(/\\\$/g, "\uE024").split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g);
   return parts.map((p) => {
     const m = /^\$\$?([^$]+)\$\$?$/.exec(p);
-    if (!m) return h(p).replace(/\n/g, "<br>");
-    const tex = m[1];
+    if (!m) return h(p).replace(/\uE024/g, "$").replace(/\n/g, "<br>");
+    const tex = m[1].replace(/\uE024/g, "\\$");
     if (mode === "word") return latexToSimpleHtml(tex);
     // Worksheet fractions are printed full size (\dfrac), the way they look in a textbook.
     try { return katex.renderToString(tex.replace(/\\frac/g, "\\dfrac"), { throwOnError: false, displayMode: p.startsWith("$$"), strict: false }); } catch { return h(tex); }
@@ -209,6 +210,7 @@ export function latexToSimpleHtml(tex: string): string {
 const WS_CSS = `
   @page { size: letter; margin: 0.55in; }
   * { box-sizing: border-box; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Century Gothic", "Avenir Next", "Segoe UI", Arial, sans-serif; color: #111827; background: #fff; font-size: 12.5pt; line-height: 1.45; max-width: 7.6in; margin: 0 auto; padding: 14px; }
   body.large { font-size: 15pt; }
   .top { display: flex; align-items: flex-end; gap: 14px; border-bottom: 2.5px solid #111827; padding-bottom: 6px; font-size: 10.5pt; }
@@ -260,6 +262,42 @@ const WS_CSS = `
   .chunk .ask { padding: 10px 14px 12px; background: #f7f9fc; }
   .chunk .ask .items { gap: 10px; }
   .chunk .bank { margin: 0 0 8px; }
+  /* A supported test (GenWorksheet.spacious, Dec 3, 2026): the layout of the modified test the owner's students did so
+     well on. Each problem in its own block under a header bar, a HINT box, Step frames to fill in, a bar model, three
+     choices one per row, and the answer in a box. */
+  body.spacious { font-size: 13.5pt; line-height: 1.5; }
+  .prob { break-inside: avoid; page-break-inside: avoid; margin: 0 0 30px; }
+  .pbar { display: flex; align-items: center; gap: 12px; background: #efeaf7; border-radius: 10px; padding: 7px 14px; margin: 0 0 12px; break-after: avoid; }
+  .pbar .pn { flex: none; width: 28px; height: 28px; border-radius: 50%; background: #4b2a8a; color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 12pt; }
+  .pbar .pt { font-weight: 800; color: #4b2a8a; font-size: 14pt; }
+  .pbar .sk { margin-left: auto; font-size: 9pt; color: #6b7280; white-space: nowrap; }
+  .prob .item { display: block; margin: 0 0 16px; }
+  .prob .items { gap: 6px; }
+  .ptag { font-weight: 800; margin-right: 4px; }
+  .hint { display: flex; gap: 14px; background: #fff7d6; border: 1px solid #e9c46a; border-radius: 6px; padding: 8px 12px; margin: 10px 0; font-size: .9em; line-height: 1.45; break-inside: avoid; }
+  .hint b { flex: none; color: #9a6b00; letter-spacing: .05em; }
+  .stepbox { border: 1px solid #93c5fd; background: #eaf3fc; border-radius: 6px; margin: 10px 0; break-inside: avoid; }
+  .stepbox > div { display: flex; gap: 18px; padding: 10px 14px; border-top: 1px solid #bfdbfe; align-items: baseline; }
+  .stepbox > div:first-child { border-top: 0; }
+  .stepbox b { flex: none; white-space: nowrap; }
+  .circle-lead { margin: 10px 0 2px; }
+  body.spacious .choices { grid-template-columns: 1fr; gap: 10px; margin-top: 6px; }
+  body.spacious .bub { width: 1.6em; height: 1.6em; }
+  .abox { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; font-weight: 700; }
+  .abox .box { min-width: 2.3in; min-height: .48in; border: 2px solid #4b2a8a; border-radius: 9px; display: inline-flex; align-items: center; padding: 0 12px; color: #b91c1c; }
+  .toolbox { border: 2px solid #4b2a8a; border-radius: 12px; padding: 12px 16px; margin: 12px 0 20px; break-inside: avoid; }
+  .toolbox h3 { margin: 0 0 8px; color: #4b2a8a; font-size: 13pt; }
+  .toolbox ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 24px; padding: 0; margin: 0; list-style: none; }
+  .toolbox li { padding-left: 14px; position: relative; } .toolbox li::before { content: "•"; position: absolute; left: 0; color: #4b2a8a; font-weight: 800; }
+  .toolbox .vis { margin-top: 10px; }
+  .check { margin-top: 8px; padding: 9px 12px; border: 1.5px dashed #9ca3af; border-radius: 8px; break-inside: avoid; display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline; }
+  .check b { flex: none; } .check span { white-space: nowrap; }
+  .src { margin-top: 18px; font-size: 7.5pt; color: #9ca3af; }
+  .tnotes h2 { background: none; border: 0; padding: 0; font-size: 17pt; }
+  .tnotes table { width: 100%; border-collapse: collapse; font-size: 9.5pt; margin: 10px 0 14px; }
+  .tnotes th, .tnotes td { border: 1px solid #d1d5db; padding: 6px 8px; vertical-align: top; text-align: left; }
+  .tnotes th { background: #efeaf7; color: #4b2a8a; }
+  .tnotes ul { margin: 4px 0 10px; padding-left: 18px; } .tnotes p { margin: 6px 0; }
   .passage .ptitle { margin-bottom: 8px; line-height: 1.4; } .passage .ptitle b { font-size: 12.5pt; } .passage .ptitle span { color: #4b5563; font-style: italic; }
 `;
 
@@ -272,19 +310,27 @@ function itemHtml(it: GenWorksheet["sections"][number]["items"][number], n: numb
   let prompt = M(it.prompt);
   if (kind === "blank") prompt = prompt.replace(/_{3,}/g, () => (answers ? `<span class="blank-ans">${M(it.answer)}</span>` : "<span style=\"display:inline-block;min-width:4.5em;border-bottom:1.2px solid #111827\">&nbsp;</span>"));
   const visual = answers && it.keyVisual ? it.keyVisual : it.visual;
-  let body = `<div class="prompt">${prompt}</div>`;
+  let body = `<div class="prompt">${it.part ? `<span class="ptag">${h(it.part)}.</span>` : ""}${prompt}</div>`;
+  // A supported item (Dec 3, 2026): the hint and the steps come before the picture, the way the student works it.
+  if (it.hint) body += `<div class="hint"><b>HINT</b><span>${M(it.hint)}</span></div>`;
+  if (it.steps?.length) body += `<div class="stepbox">${it.steps.map((st, i) => `<div><b>Step ${i + 1}</b><span>${M(st)}</span></div>`).join("")}</div>`;
   if (visual) body += `<div class="vis">${renderVisual(visual, { answers })}</div>`;
+  if (kind === "choice" && it.choices?.length && (it.hint || it.steps?.length)) body += `<div class="circle-lead">Circle the answer:</div>`;
   if (kind === "choice" && it.choices?.length) body += `<ul class="choices">${it.choices.map((c, i) => `<li class="${answers && isRight(c) ? "right" : ""}"><span class="bub">${LETTERS[i]}</span><span>${M(c)}</span></li>`).join("")}</ul>`;
   if (kind === "truefalse") { const t = /^t/i.test(it.answer.trim()); body += `<div class="tf"><span class="${answers && t ? "on" : ""}">True</span> &nbsp;&nbsp; / &nbsp;&nbsp; <span class="${answers && !t ? "on" : ""}">False</span></div>`; }
   if (kind === "match" && it.matches?.length) body += `<div class="match">${it.matches.map((m) => `<div>____ ${M(m)}</div>`).join("")}</div>`;
-  if (!answers) {
+  if (it.answerBox) body += `<div class="abox"><span>${M(it.answerBox)}</span><span class="box">${answers ? M(it.answer) : ""}</span></div>`;
+  // A supported item writes in its steps, table or answer box: lines only when it asks for them.
+  const supported = !!(it.hint || it.steps?.length || it.part);
+  if (!answers && !it.answerBox && !(supported && !it.lines && !it.space && kind !== "work")) {
     // A sentence starter sits on the first writing line ("Emmett's mother was nervous because ________").
     if (it.starter && kind !== "choice" && kind !== "truefalse") body += `<div class="lines"><div class="line starter"><span>${M(it.starter)}</span></div>${'<div class="line"></div>'.repeat(Math.max(0, (it.lines || 2) - 1))}</div>`;
     else if (kind === "short" || (it.lines && kind !== "choice")) body += `<div class="lines">${'<div class="line"></div>'.repeat(Math.max(1, it.lines || 2))}</div>`;
     if (kind === "work" || it.space) body += `<div class="work ${it.space || "medium"}"></div>`;
   }
-  if (answers && kind !== "choice" && kind !== "truefalse" && kind !== "blank" && it.answer) body += `<div class="ans">Answer: ${it.starter && !norm(it.answer).startsWith(norm(it.starter)) ? `${M(it.starter)} ` : ""}${M(it.answer)}</div>`;
+  if (answers && !it.answerBox && kind !== "choice" && kind !== "truefalse" && kind !== "blank" && it.answer) body += `<div class="ans">Answer: ${it.starter && !norm(it.answer).startsWith(norm(it.starter)) ? `${M(it.starter)} ` : ""}${M(it.answer)}</div>`;
   if (answers && kind === "choice" && it.answer && !(it.choices || []).some(isRight)) body += `<div class="ans">Answer: ${M(it.answer)}</div>`;
+  if (n <= 0) return `<li class="item"><div class="body">${body}</div></li>`;
   return `<li class="item"><span class="num">${n}.</span><div class="body">${body}</div></li>`;
 }
 const norm = (s: string) => String(s || "").replace(/\$/g, "").replace(/^[A-F][.)]\s*/i, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -295,6 +341,7 @@ type PageOpts = { className?: string; teacher?: string; word?: boolean; student?
 function worksheetPage(raw: GenWorksheet, answers: boolean, opts: PageOpts): string {
   // Every worksheet is cleaned as it's printed (shared/worksheetQuality.ts), so older ones print clean too.
   const ws = polishWorksheet(raw);
+  if (ws.spacious) return supportedPage(ws, answers, opts);
   {
     let n = 0;
     const sections = ws.sections.map((s) => {
@@ -315,11 +362,40 @@ function worksheetPage(raw: GenWorksheet, answers: boolean, opts: PageOpts): str
   }
 }
 
+/**
+ * A supported test (GenWorksheet.spacious, Dec 3, 2026), laid out like the modified Unit 4 test the owner's students did
+ * so well on: a toolbox to refer to, then each problem (one section) in its own block under a numbered bar with its
+ * skill, parts a, b, c inside it, roomy type, a check-yourself line at the end, the original's credit at the foot, and
+ * with the answer key the teacher's notes on what changed.
+ */
+function supportedPage(ws: GenWorksheet, answers: boolean, opts: PageOpts): string {
+  const M = (t: string) => mathHtml(t, opts.word ? "word" : "katex");
+  const total = ws.sections.reduce((a, s) => a + s.items.length, 0);
+  const probs = ws.sections.map((s, i) => {
+    const skill = s.items.find((it) => it.skill)?.skill;
+    const items = s.items.map((it) => itemHtml(it, 0, answers, !!opts.word)).join("");
+    return `<section class="prob"><div class="pbar"><span class="pn">${i + 1}</span><span class="pt">${h(s.heading || s.items[0]?.title || `Problem ${i + 1}`)}</span>${skill ? `<span class="sk">Skill: ${h(skill)}</span>` : ""}</div>${s.directions ? `<p class="dir">${M(s.directions)}</p>` : ""}${s.passage ? passageHtml(s.passage, opts.word ? "word" : "katex") : ""}${s.wordBank?.length ? `<div class="bank">${s.wordBank.map(h).join("<span>•</span>")}</div>` : ""}<ol class="items">${items}</ol></section>`;
+  }).join("");
+  const tb = ws.toolbox;
+  const toolbox = tb ? `<div class="toolbox"><h3>${h(tb.title)}</h3><ul>${tb.facts.map((f) => `<li>${M(f)}</li>`).join("")}</ul>${tb.visual ? `<div class="vis">${renderVisual(tb.visual)}</div>` : ""}</div>` : "";
+  const check = ws.checklist?.length && !answers ? `<div class="check"><b>Check yourself:</b>${ws.checklist.map((c) => `<span>${h(c)} &#9675;</span>`).join("")}</div>` : "";
+  const tn = answers && ws.teacherNotes;
+  const notes = tn ? `<div style="page-break-before:always;break-before:page"></div><section class="tnotes"><h2>Teacher answer key &amp; modification notes</h2>${tn.summary ? `<p>${M(tn.summary)}</p>` : ""}
+    ${tn.rows.length ? `<table><thead><tr><th>#</th><th>Original item</th><th>Modified item</th><th>Answers</th></tr></thead><tbody>${tn.rows.map((r) => `<tr><td><b>${h(r.n)}</b></td><td>${M(r.original)}</td><td>${M(r.modified)}</td><td>${M(r.answer)}</td></tr>`).join("")}</tbody></table>` : ""}
+    ${tn.supports?.length ? `<p><b>Supports built into this version</b></p><ul>${tn.supports.map((x) => `<li>${M(x)}</li>`).join("")}</ul>` : ""}${tn.scoring ? `<p><b>Scoring idea:</b> ${M(tn.scoring)}</p>` : ""}</section>` : "";
+  return `<div class="top"><b>Name</b><span class="who-name">${opts.student ? h(opts.student) : ""}</span><b>Date</b><span style="flex:.45"></span>${opts.className ? `<b>${h(opts.className)}</b>` : "<b>Period</b><span style=\"flex:.3\"></span>"}${ws.score !== false ? `<span class="score" style="border-bottom:2px solid #111827;flex:none">Score: ______ / ${total}</span>` : ""}</div>
+    ${ws.subject || ws.grade ? `<div class="tag" style="margin-top:10px">${h([ws.grade && `Grade ${ws.grade}`, ws.subject].filter(Boolean).join(" · "))}</div>` : ""}
+    <h1>${h(ws.title)}${answers ? '<span class="key">ANSWER KEY</span>' : ""}</h1>
+    ${ws.instructions ? `<p class="inst">${M(ws.instructions)}</p>` : ""}
+    ${toolbox}${probs}${check}${notes}
+    <div class="foot"><span>${opts.teacher ? h(opts.teacher) : ""}</span><span>Made with Arise WorkHub</span></div>${ws.source ? `<div class="src">${h(ws.source)}</div>` : ""}`;
+}
+
 export function worksheetHtml(ws: GenWorksheet, opts: { answers: boolean; className?: string; teacher?: string; word?: boolean; both?: boolean }): string {
   const page = (answers: boolean) => worksheetPage(ws, answers, opts);
   const katexCss = opts.word ? "" : `<link rel="stylesheet" href="${typeof location !== "undefined" ? location.origin : ""}/vendor/katex/katex.min.css">`;
   const content = opts.both ? `${page(false)}<div style="page-break-before:always;break-before:page"></div>${page(true)}` : page(opts.answers);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${h(ws.title)}${opts.answers && !opts.both ? " — Answer key" : ""}</title>${katexCss}<style>${WS_CSS}</style></head><body class="${ws.large ? "large" : ""}">${content}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${h(ws.title)}${opts.answers && !opts.both ? " — Answer key" : ""}</title>${katexCss}<style>${WS_CSS}</style></head><body class="${[ws.large && "large", ws.spacious && "spacious"].filter(Boolean).join(" ")}">${content}</body></html>`;
 }
 
 /** A plain-text answer key (for copying into a gradebook or an LMS). */

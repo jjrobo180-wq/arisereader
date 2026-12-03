@@ -100,6 +100,9 @@ export function WorksheetEditor({ ws, onChange }: { ws: GenWorksheet; onChange: 
                   <span className="mt-1.5 w-6 shrink-0 text-sm font-bold text-slate-500">{ii + 1}.</span>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <textarea value={it.prompt} onChange={(e) => setItem(si, ii, { prompt: e.target.value })} rows={2} className={input} aria-label="Question" />
+                    {(it.hint !== undefined || ws.spacious) && <label className="block text-xs font-semibold text-amber-700">Hint<input value={it.hint || ""} onChange={(e) => setItem(si, ii, { hint: e.target.value || undefined })} className={input + " mt-0.5 border-amber-200"} /></label>}
+                    {(it.steps !== undefined || ws.spacious) && <label className="block text-xs font-semibold text-sky-700">Steps (one per line, ______ for a blank)<textarea value={(it.steps || []).join("\n")} onChange={(e) => { const steps = e.target.value.split("\n").map((x) => x.trimStart()).filter((x, k, l) => x || k < l.length - 1); setItem(si, ii, { steps: steps.length ? steps : undefined }); }} rows={Math.max(2, (it.steps || []).length)} className={input + " mt-0.5 border-sky-200"} /></label>}
+                    {(it.answerBox !== undefined) && <label className="block text-xs font-semibold text-slate-500">Answer box label<input value={it.answerBox || ""} onChange={(e) => setItem(si, ii, { answerBox: e.target.value || undefined })} className={input + " mt-0.5"} /></label>}
                     {it.choices && (
                       <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">{it.choices.map((c, ci) => <input key={ci} value={c} onChange={(e) => setItem(si, ii, { choices: it.choices!.map((x, k) => (k === ci ? e.target.value : x)) })} className={input} aria-label={`Choice ${"ABCD"[ci]}`} />)}</div>
                     )}
