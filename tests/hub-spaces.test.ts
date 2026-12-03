@@ -127,7 +127,7 @@ test("sub-hubs show as underlined tabs (All, each sub-hub, +) under the top bar 
   assert.match(lib, /aria-label=\{`All of \$\{rootName\}`\} className=\{tab\(openId === root\)\} style=\{tabStyle\(openId === root\)\}>All<\/a>/);
   assert.match(lib, /on \? \{ borderColor: night \? "#c4b5fd" : "#7c3aed"/, "the open one is underlined, in day and night");
   assert.match(lib, /aria-label="New sub-hub"/);
-  assert.match(lib, /\{tabs && <div className="-mt-1"><SubHubTabs root=\{root\} rootName=\{rootName\}/, "in the banner, for a hub and for a sub-hub");
+  assert.match(lib, /\{tabs && <div className="-mt-1[^"]*"><SubHubTabs root=\{root\} rootName=\{rootName\}/, "in the banner, for a hub and for a sub-hub");
 });
 
 test("every hub has the banner (You're in <hub>.), blended into the top bar in day and night; a hub's colour is only on its icon (Dec 3, 2026)", () => {
@@ -154,4 +154,14 @@ test("the Plugin Store picks the sub-hub plugins go into: All or a sub-hub, whic
   assert.match(read("client/src/pages/HubSpacePage.tsx"), /<TeacherHub key=\{space\.id\} \/>/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /sessionStorage\.getItem\(OPEN_STORE_KEY\) === "1"/);
   assert.match(read("client/src/pages/AriseTodo.tsx"), /sessionStorage\.getItem\(OPEN_STORE_KEY\) === "1"/);
+});
+
+test("on a computer the hub banner and its sub-hub tabs are one row; phones keep two (Dec 3, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../client/src/lib/hubSpaces.tsx", import.meta.url), "utf8");
+  const b = s.slice(s.indexOf("export function HubBanner"), s.indexOf("export function HubsSheetHost"));
+  assert.match(b, /className="lg:flex lg:items-center lg:gap-4" data-testid="hub-banner-row"/);
+  assert.match(b, /hidden h-5 w-px shrink-0 lg:block/, "a thin line between the name and the tabs, on a computer only");
+  assert.match(b, /-mt-1 lg:mt-0 lg:min-w-0 lg:flex-1/);
+  assert.match(s, /ml-auto inline-flex h-10 w-10 lg:ml-0/, "the + sits right after the tabs on a computer");
 });

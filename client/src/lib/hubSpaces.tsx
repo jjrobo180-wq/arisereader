@@ -225,7 +225,7 @@ function SubHubTabs({ root, rootName, rootHref, openId, night = false }: { root:
     <a href={rootHref} aria-current={openId === root ? "page" : undefined} aria-label={`All of ${rootName}`} className={tab(openId === root)} style={tabStyle(openId === root)}>All</a>
     {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={tab(openId === k.id)} style={tabStyle(openId === k.id)} data-testid={`sub-hub-${k.id}`}>
       <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: k.color }} />{k.name}</a>)}
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className="ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition hover:bg-black/5" style={{ color: night ? "#c4b5fd" : "#6d28d9" }} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className="ml-auto inline-flex h-10 w-10 lg:ml-0 shrink-0 items-center justify-center rounded-lg transition hover:bg-black/5" style={{ color: night ? "#c4b5fd" : "#6d28d9" }} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
   </nav>;
 }
 
@@ -233,7 +233,9 @@ const FULL_NAMES: Record<BuiltInHub, string> = { work: "WorkHub", life: "LifeHub
 
 /** The bar under the top bar in every hub (Dec 3, 2026): "You're in <hub>." (for a sub-hub, which hub it's inside,
  *  with the way back), and the hub's sub-hub tabs when it has any. It takes the top bar's own background class
- *  (`barBg`), so it blends into the bar in day and night and every theme; a hub's colour is only on its icon. */
+ *  (`barBg`), so it blends into the bar in day and night and every theme; a hub's colour is only on its icon.
+ *  On a computer (lg and up) it's one row (the owner picked prototype 1, Dec 3, 2026): "You're in …", a thin line,
+ *  then the sub-hub tabs and their +. Phones keep two rows. */
 export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | HubSpace; night?: boolean; barBg: string }) {
   const { spaces, looks } = useHubSpaces();
   const space = typeof hub === "string" ? null : hub;
@@ -250,12 +252,15 @@ export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | Hub
   const ink = night ? { text: "#cbd5e1", strong: "#ffffff", line: "rgba(255,255,255,.07)", chip: "rgba(255,255,255,.1)" } : { text: "#475569", strong: "#0f172a", line: "rgba(15,23,42,.07)", chip: "rgba(15,23,42,.06)" };
   const shared = space && space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : "";
   return <div className={`${barBg} px-4`} style={{ borderTop: `1px solid ${ink.line}`, borderBottom: `1px solid ${ink.line}` }} data-duo-chrome="" data-testid="hub-banner">
-    <div className="flex min-h-9 items-center gap-2 py-1.5 text-[13px] font-medium" style={{ color: ink.text }}>
+    <div className="lg:flex lg:items-center lg:gap-4" data-testid="hub-banner-row">
+    <div className="flex min-h-9 items-center gap-2 py-1.5 text-[13px] font-medium lg:min-w-0 lg:shrink" style={{ color: ink.text }}>
       <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 truncate">You're in <b style={{ color: ink.strong }}>{name}</b>{parentName ? `, a sub-hub of ${parentName}` : shared}.</span>
-      {parentHref && <a href={parentHref} className="ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: ink.chip, color: ink.strong }}>Back to {parentName}</a>}
+      {parentHref && <a href={parentHref} className="ml-auto shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold lg:ml-1" style={{ background: ink.chip, color: ink.strong }}>Back to {parentName}</a>}
     </div>
-    {tabs && <div className="-mt-1"><SubHubTabs root={root} rootName={rootName} rootHref={rootHref} openId={space ? space.id : root} night={night} /></div>}
+    {tabs && <span aria-hidden className="hidden h-5 w-px shrink-0 lg:block" style={{ background: night ? "rgba(255,255,255,.16)" : "rgba(15,23,42,.14)" }} />}
+    {tabs && <div className="-mt-1 lg:mt-0 lg:min-w-0 lg:flex-1"><SubHubTabs root={root} rootName={rootName} rootHref={rootHref} openId={space ? space.id : root} night={night} /></div>}
+    </div>
   </div>;
 }
 
