@@ -69,6 +69,18 @@ export type WorksheetItem = {
   matches?: string[];
   /** A sentence starter printed on the first writing line ("Emmett's mother was nervous because"). */
   starter?: string;
+  // ── A supported test item (Dec 3, 2026: the modified test the owner's students did so well on). ──
+  /** The problem's short name in its header bar ("Banana Bread"), and the skill it checks ("percent error"). */
+  title?: string;
+  skill?: string;
+  /** Part of a numbered problem: "a", "b", "c". Parts after the first share the problem's number. */
+  part?: string;
+  /** A hint in a yellow HINT box under the question. */
+  hint?: string;
+  /** Step-by-step frames with blanks (______) to fill: "How far off was Diego? 10 − 9 = ______ cm". */
+  steps?: string[];
+  /** The answer goes in a box with this label ("Sale price: $", "Elena runs:"). */
+  answerBox?: string;
 };
 export type WorksheetSection = { heading: string; directions?: string; items: WorksheetItem[];
   /** A reading passage the questions are about. */
@@ -89,6 +101,17 @@ export type GenWorksheet = { title: string; instructions: string; sections: Work
   /** Step by step (Dec 1, 2026): each section is a short reading part in its own box with its questions right under it,
    *  like a scaffolded worksheet, instead of all the reading and then all the questions. */
   steps?: boolean;
+  // ── A supported test (Dec 3, 2026) ──
+  /** Room to breathe: each problem in its own block with a header bar, one or two problems to a page. */
+  spacious?: boolean;
+  /** A reference box on the first page ("Percent Toolbox"): short facts, each one line, and a picture if it helps. */
+  toolbox?: { title: string; facts: string[]; visual?: WsVisual };
+  /** A "Check yourself" line at the end ("Did I fill in every blank?"). */
+  checklist?: string[];
+  /** The original's credit line, printed small at the foot of every page ("Adapted from …. CC BY …"). */
+  source?: string;
+  /** For the teacher, printed only with the answer key: what changed on each problem and why. */
+  teacherNotes?: { summary?: string; rows: { n: string; original: string; modified: string; answer: string }[]; supports?: string[]; scoring?: string };
 };
 /**
  * The step-by-step format (the owner, Dec 1, 2026: "get rid of the excess fat of the article, do a paragraph then ask a
@@ -277,7 +300,10 @@ export function cleanWorksheet(raw: any): GenWorksheet | undefined {
       const matches = strings(it.matches, 12, 200);
       const space = ["small", "medium", "large"].includes(it.space) ? it.space : undefined;
       const starter = line(it.starter, 200).replace(/[_\s.…]+$/, "");
-      items.push({ prompt, answer: typedEnd(str(it.answer, 1500)), ...(starter ? { starter } : {}), ...(kind ? { kind } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(lines ? { lines } : {}), ...(space ? { space } : {}), ...(visual ? { visual } : {}), ...(keyVisual ? { keyVisual } : {}), ...(matches.length ? { matches } : {}) });
+      const title = line(it.title, 60), skill = line(it.skill, 60), part = /^[a-h]$/i.test(String(it.part || "").trim()) ? String(it.part).trim().toLowerCase() : "";
+      const hint = typedEnd(str(it.hint, 400)), steps = strings(it.steps, 6, 240), answerBox = line(it.answerBox, 60);
+      items.push({ prompt, answer: typedEnd(str(it.answer, 1500)), ...(starter ? { starter } : {}),
+        ...(title ? { title } : {}), ...(skill ? { skill } : {}), ...(part ? { part } : {}), ...(hint ? { hint } : {}), ...(steps.length ? { steps } : {}), ...(answerBox ? { answerBox } : {}), ...(kind ? { kind } : {}), ...(choices.length >= 2 ? { choices } : {}), ...(lines ? { lines } : {}), ...(space ? { space } : {}), ...(visual ? { visual } : {}), ...(keyVisual ? { keyVisual } : {}), ...(matches.length ? { matches } : {}) });
       if (items.length >= LIMITS.worksheetItems) break;
     }
     if (!items.length) continue;
@@ -290,7 +316,30 @@ export function cleanWorksheet(raw: any): GenWorksheet | undefined {
   }
   if (!sections.length) return undefined;
   return { title: line(raw.title, 160) || "Worksheet", instructions: typedEnd(str(raw.instructions, 800)), sections,
-    ...(raw.large ? { large: true } : {}), ...(raw.steps === true ? { steps: true } : {}), ...(raw.score === false ? { score: false } : {}), ...(line(raw.grade, 20) ? { grade: line(raw.grade, 20) } : {}), ...(line(raw.subject, 60) ? { subject: line(raw.subject, 60) } : {}) };
+    ...(raw.large ? { large: true } : {}), ...(raw.steps === true ? { steps: true } : {}), ...(raw.spacious === true ? { spacious: true } : {}),
+    ...cleanSupportedParts(raw), ...(raw.score === false ? { score: false } : {}), ...(line(raw.grade, 20) ? { grade: line(raw.grade, 20) } : {}), ...(line(raw.subject, 60) ? { subject: line(raw.subject, 60) } : {}) };
+}
+
+/** A supported test's toolbox, checklist, credit line and teacher notes, made safe. */
+function cleanSupportedParts(raw: any): Pick<GenWorksheet, "toolbox" | "checklist" | "source" | "teacherNotes"> {
+  const out: Pick<GenWorksheet, "toolbox" | "checklist" | "source" | "teacherNotes"> = {};
+  const tb = raw?.toolbox;
+  if (tb && typeof tb === "object") {
+    const facts = strings(tb.facts, 10, 160), visual = cleanVisual(tb.visual);
+    if (facts.length) out.toolbox = { title: line(tb.title, 60) || "Toolbox", facts, ...(visual ? { visual } : {}) };
+  }
+  const checklist = strings(raw?.checklist, 5, 80);
+  if (checklist.length) out.checklist = checklist;
+  const source = line(raw?.source, 240);
+  if (source) out.source = source;
+  const tn = raw?.teacherNotes;
+  if (tn && typeof tn === "object") {
+    const rows = (Array.isArray(tn.rows) ? tn.rows : []).slice(0, 40).map((x: any) => ({ n: line(x?.n, 8), original: line(x?.original, 240), modified: line(x?.modified, 240), answer: line(x?.answer, 300) })).filter((x: any) => x.original || x.modified || x.answer);
+    const supports = strings(tn.supports, 10, 240);
+    const summary = typedEnd(str(tn.summary, 600)), scoring = typedEnd(str(tn.scoring, 400));
+    if (rows.length || supports.length || summary) out.teacherNotes = { rows, ...(summary ? { summary } : {}), ...(supports.length ? { supports } : {}), ...(scoring ? { scoring } : {}) };
+  }
+  return out;
 }
 
 export function cleanSlides(raw: unknown): GenSlide[] | undefined {

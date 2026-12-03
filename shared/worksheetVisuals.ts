@@ -24,6 +24,9 @@ export type WsVisual =
   | { type: "shape"; shape: "rectangle" | "square" | "triangle" | "right-triangle" | "circle" | "trapezoid" | "parallelogram" | "rectangular-prism"; labels?: string[] }
   | { type: "angle"; degrees: number; label?: string; protractor?: boolean }
   | { type: "table"; headers: string[]; rows: string[][] }
+  /** A bar model (tape diagram): rows of equal boxes, each with its text ("50", "$?", "1 cm"), some shaded (the part
+   *  taken off, the part that's left), an amount after the row ("= 100 inches"), and a note under it. Dec 3, 2026. */
+  | { type: "tape"; rows: { label: string; cells: string[]; shade?: number[]; after?: string }[]; note?: string }
   | { type: "grid-paper"; rows: number; cols: number }
   | { type: "tally"; labels: string[]; values: number[] }
   | { type: "money"; coins: { kind: "penny" | "nickel" | "dime" | "quarter" | "dollar"; count: number }[] };
@@ -77,6 +80,14 @@ export function cleanVisual(raw: any): WsVisual | null {
     case "shape": { const shapes = ["rectangle", "square", "triangle", "right-triangle", "circle", "trapezoid", "parallelogram", "rectangular-prism"]; return shapes.includes(raw.shape) ? { type: t, shape: raw.shape, labels: strs(raw.labels, 4, 16) } : null; }
     case "angle": return { type: t, degrees: n(raw.degrees, 1, 359, 45), label: s(raw.label, 10), protractor: !!raw.protractor };
     case "table": { const headers = strs(raw.headers, 8, 30); const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 15).map((r: any) => strs(r, 8, 40)); return headers.length || rows.length ? { type: t, headers, rows } : null; }
+    case "tape": {
+      const rows = (Array.isArray(raw.rows) ? raw.rows : []).slice(0, 4).map((x: any) => ({
+        label: s(x?.label, 24), cells: strs(x?.cells, 12, 12),
+        ...(Array.isArray(x?.shade) ? { shade: nums(x.shade, 12).map((i) => Math.round(i)).filter((i) => i >= 0 && i < 12) } : {}),
+        ...(s(x?.after, 30) ? { after: s(x.after, 30) } : {}),
+      })).filter((x: any) => x.cells.length);
+      return rows.length ? { type: t, rows, ...(s(raw.note, 160) ? { note: s(raw.note, 160) } : {}) } : null;
+    }
     case "grid-paper": return { type: t, rows: Math.round(n(raw.rows, 2, 30, 10)), cols: Math.round(n(raw.cols, 2, 30, 10)) };
     case "money": { const kinds = ["penny", "nickel", "dime", "quarter", "dollar"]; const coins = (Array.isArray(raw.coins) ? raw.coins : []).filter((c: any) => kinds.includes(c?.kind)).slice(0, 5).map((c: any) => ({ kind: c.kind, count: Math.round(n(c.count, 1, 9, 1)) })); return coins.length ? { type: t, coins } : null; }
   }
@@ -334,6 +345,28 @@ export function renderVisual(v: WsVisual, opts: { answers?: boolean } = {}): str
       for (let i = 0; i <= cols; i++) b += `<line x1="${1 + i * cw}" y1="1" x2="${1 + i * cw}" y2="${H - 1}" stroke="${INK}"/>`;
       for (let yy = 1; yy <= H; yy += rh) b += `<line x1="1" y1="${yy}" x2="${W - 1}" y2="${yy}" stroke="${INK}"/>`;
       return svg(W, H, b, "Table");
+    }
+    case "tape": {
+      // Each row's boxes share one width, so 10 boxes of 10% line up under 1 box of 100%... and two rows compare.
+      const most = Math.max(...v.rows.map((r) => r.cells.length));
+      const labelW = v.rows.some((r) => r.label) ? Math.min(90, 12 + Math.max(...v.rows.map((r) => r.label.length)) * 7.5) : 0;
+      const afterW = v.rows.some((r) => r.after) ? Math.min(150, 14 + Math.max(...v.rows.map((r) => (r.after || "").length)) * 7) : 0;
+      const cw = Math.max(34, Math.min(90, Math.floor((560 - labelW - afterW) / most))), rh = 30, gap = 12;
+      const W = labelW + most * cw + afterW + 2, H = v.rows.length * (rh + gap) - gap + 2 + (v.note ? 20 : 0);
+      let b = "";
+      v.rows.forEach((row, ri) => {
+        const y = 1 + ri * (rh + gap);
+        if (row.label) b += txt(4, y + rh / 2 + 4, row.label, 12, "start", 'font-weight="bold"');
+        row.cells.forEach((c, i) => {
+          const x = labelW + i * cw;
+          const shaded = row.shade?.includes(i);
+          b += `<rect x="${x}" y="${y}" width="${cw}" height="${rh}" fill="${shaded ? "#fbcfe8" : "#fff"}" stroke="${INK}" stroke-width="1.2"/>`;
+          if (c) b += txt(x + cw / 2, y + rh / 2 + 4, c, c.length > 6 ? 10 : 12);
+        });
+        if (row.after) b += txt(labelW + row.cells.length * cw + 8, y + rh / 2 + 4, row.after, 12, "start");
+      });
+      if (v.note) b += `<text x="${labelW}" y="${H - 4}" font-size="10" fill="#6b7280">${esc(v.note)}</text>`;
+      return svg(W, H, b, "Bar model");
     }
     case "grid-paper": {
       const g = 18, W = v.cols * g + 2, H = v.rows * g + 2;

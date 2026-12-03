@@ -20,9 +20,10 @@ export const MOD_KINDS: { id: ModKind; label: string; blurb: string }[] = [
 ];
 
 /** The kinds of modification. Each is told to the AI as one sentence (server/lessonPlanner.ts), never anything else. */
-export type ModStyle = "scaffolded" | "simplified" | "fewerChoices" | "fewerQuestions" | "chunked" | "visuals" | "wordBank" | "largePrint" | "readAloud" | "steps";
+export type ModStyle = "friendlyNumbers" | "scaffolded" | "simplified" | "fewerChoices" | "fewerQuestions" | "chunked" | "visuals" | "wordBank" | "largePrint" | "readAloud" | "steps";
 export const MOD_STYLES: { id: ModStyle; label: string; blurb: string }[] = [
-  { id: "scaffolded", label: "Scaffolded", blurb: "Worked example, sentence frames, hints that fade" },
+  { id: "friendlyNumbers", label: "Friendlier numbers", blurb: "Same skill with easier numbers (10%, 50%, whole numbers)" },
+  { id: "scaffolded", label: "Scaffolded", blurb: "A hint box and fill-in steps on every problem" },
   { id: "simplified", label: "Simpler wording", blurb: "Shorter sentences, easier words, same task" },
   { id: "fewerChoices", label: "Fewer answer choices", blurb: "3 choices instead of 4 or more" },
   { id: "fewerQuestions", label: "Fewer questions", blurb: "About two-thirds, every skill still there" },
@@ -34,7 +35,7 @@ export const MOD_STYLES: { id: ModStyle; label: string; blurb: string }[] = [
   { id: "steps", label: "Step by step", blurb: "A short part of the reading, then its question, and so on" },
 ];
 /** What's picked to start with: the usual set for a modified test. */
-export const DEFAULT_STYLES: ModStyle[] = ["scaffolded", "simplified", "fewerChoices", "wordBank"];
+export const DEFAULT_STYLES: ModStyle[] = ["friendlyNumbers", "scaffolded", "simplified", "fewerChoices", "chunked", "visuals"];
 
 /**
  * A file kept with a test: the original test, the original practice test, the original study guide (Dec 1, 2026: any

@@ -261,6 +261,7 @@ const WORKSHEET_RULES = `Worksheet rules:
 - The instructions are true for the whole page (never "no right or wrong answers" when some questions have one).
 - For computation practice set the section's "columns" to 2 or 3. For reading, put the passage in the section's "passage". A "wordBank" list is allowed.
 - Age-appropriate wording, accurate maths, no trick questions.`;
+const SUPPORTED_SHAPE = `{"title": string, "subject": string, "grade": string, "instructions": string, "spacious": true, "toolbox": {"title": string, "facts": string[], "visual": object}, "checklist": string[], "source": string, "sections": [{"heading": string, "items": [{"part": string (optional), "skill": string, "kind": string, "prompt": string, "hint": string, "steps": string[], "visual": object (optional), "choices": string[] (optional), "answerBox": string (optional), "answer": string}]}], "teacherNotes": {"summary": string, "rows": [{"n": string, "original": string, "modified": string, "answer": string}], "supports": string[], "scoring": string}}`;
 const WORKSHEET_SHAPE = `{"title": string, "subject": string, "instructions": string, "large": boolean (true for grades K-2), "sections": [{"heading": string, "directions": string, "columns": number, "passage": string (optional), "wordBank": string[] (optional), "items": [{"kind": string, "prompt": string, "choices": string[] (optional), "answer": string, "lines": number (optional), "space": string (optional), "visual": object (optional), "keyVisual": object (optional), "matches": string[] (optional), "starter": string (optional)}]}]}`;
 
 /**
@@ -323,6 +324,7 @@ const MODIFY_RULES = `Rewording rules: the teacher gave you their ORIGINAL page 
 
 /** Modified tests (shared/modTests.ts): each modification the teacher can pick, as the one sentence the AI is told. */
 const STYLE_RULES: Record<ModStyle, string> = {
+  friendlyNumbers: "Friendlier numbers: keep each problem's skill and story, but use benchmark percents (10%, 25%, 50%, 100%) and whole numbers or simple money, so the student can do the maths with the toolbox and a calculator. Never change what the problem asks the student to do.",
   scaffolded: "Scaffolded: before the first question of each kind, put a short worked example (in the section's directions or passage); give written answers a sentence frame inside the answer; add a short hint to the hardest questions. The help fades toward the end.",
   simplified: "Simpler wording: shorter sentences and everyday words. Keep every name, number, date, fact and key term exactly; when a hard key term must stay, add its meaning in brackets right after it. Same question, same answer.",
   fewerChoices: "Fewer answer choices: each multiple-choice question has 3 choices: the correct one and the two most likely wrong ones.",
@@ -334,6 +336,29 @@ const STYLE_RULES: Record<ModStyle, string> = {
   readAloud: "Read-aloud friendly: directions short and plain, one direction per sentence, nothing that depends on how the page looks to be understood.",
   steps: STEP_RULE,
 };
+/**
+ * A supported modified test (Dec 3, 2026). The owner's students did very well on a modified Unit 4 test made by hand
+ * with Claude, and the one made here was "horrible": the worked examples crammed into one paragraph at the top, the
+ * original's hard numbers kept, two columns, no steps. This is what that test did, as rules, and the page prints it
+ * the same way (client/src/lib/lessonExport.ts supportedPage).
+ */
+const SUPPORTED_TEST_RULES = `How the modified test is built (follow it exactly, it is what works for these students):
+- ONE SECTION PER PROBLEM of the original, in the original's order. "heading" is a short friendly title for the problem ("Banana Bread", "Measuring a Pen", "Store Sale"). Every problem of the original is there (unless "Fewer questions" was picked) and checks the SAME skill as the original problem. Put that skill in each item's "skill" ("percent error", "discount", "proportional relationships").
+- An original problem with parts a, b, c stays ONE section with one item per part, each with "part": "a", "b", "c". Never split parts into separate problems.
+- Each item: a short "prompt" in plain words (bold-worthy numbers written out, no extra story), then the supports:
+  - "hint": one or two plain sentences that tie the key word to what to do ("Off means subtract. 10% means divide by 10.", "Longer means add. 50% means half.").
+  - "steps": 2 to 4 fill-in frames that walk through the maths, each with ______ where the student writes ("How far off was Diego? 10 − 9 = ______ cm", "Subtract: $20 − $______ = $______"). The last step lands on the answer. Two-part problems get "Part 1" and "Part 2" steps in order.
+  - "visual" when it helps the student SEE it: a "table" (ratio table with the first columns filled and blanks to finish), a "tape" bar model, or a "double-number-line". A tape is {"type":"tape","rows":[{"label":"Car","cells":["50","50"],"after":"= 100 inches"},{"label":"Truck","cells":["50","50","?"],"after":"= ______ inches"}],"note":"one short line"}; "shade" lists the boxes (0-based) to shade, like the 10% taken off. A 10-box tape shows tenths and percents.
+  - Multiple choice keeps 3 "choices" (the right one and the two most likely mistakes). A written answer gets "answerBox", the label printed before the answer box ("Sale price: $", "Elena runs:", "Regular price: $"), and the answer in "answer".
+- Every number a student needs is in the prompt. Every blank in the steps has one right answer, and the problem's final "answer" is right: work each one out.
+- Money is written with a $ sign before the number ($20, $______); maths that needs LaTeX (fractions, x) goes between $ signs as usual.
+- "toolbox": a reference box for the whole test, made from what THIS test needs: {"title": "Percent Toolbox", "facts": 4 to 8 short lines ("10% = divide by 10", "50% = half, divide by 2", "Less words: discount, sale, off, coupon → subtract", "More words: tax, markup, raise, longer → add"), "visual": a picture that helps, like a 10-box tape of 10% each}. For other subjects, the formulas, rules and key words the test uses.
+- "checklist": 3 short check-yourself lines ("Did I fill in every blank?", "Did I circle an answer?", "Did I use the Toolbox?").
+- "source": the original's credit line if it has one ("Adapted from IM Grade 7 Unit 4 End-of-Unit Assessment (A). CC BY Open Up Resources. Adaptations CC BY IM."), else "".
+- "teacherNotes" (printed only with the answer key, for the teacher): {"summary": one or two sentences on what changed and what stayed, "rows": one per original problem part, {"n": "1", "5a"…, "original": the original problem and its answer in a few words ("$18 shirt, 20% off → $14.40"), "modified": what it is now and its supports ("$20 shirt, 10% off; steps + hint"), "answer": every blank's answer and the final answer in order ("$2; $20 − $2 = $18")}, "supports": the supports built in, as short lines, "scoring": a fair partial-credit idea (a point for each filled step and circled answer)}.
+- "instructions": two short sentences ("Read each problem. Use the hint boxes and fill in the steps. Show your work in the space."), plus any tools the student may use from their accommodations (calculator, multiplication chart).
+- Never put worked examples in the directions or instructions; the help goes in each problem's hint and steps.`;
+
 const MODTEST_RULES = `Modified test rules: the teacher gave you their ORIGINAL test, practice test or study guide (below), from a general-education class. You make what their students with IEPs need from it.
 - Every question must be about what is on the original test: the same skills, the same content, the same vocabulary. Never add a new topic.
 - Keep it respectful and age-appropriate: a capable student who needs a way in. Never babyish.
@@ -379,9 +404,10 @@ export function lessonPrompt(a: CleanAsk, example = ""): { system: string; user:
         ? `Make a STUDY GUIDE for this test. ${STUDY_GUIDE_RULES}`
         : a.makeKind === "worksheet"
         ? `Make a PRACTICE WORKSHEET for this test with about ${Math.min(a.count, 20)} questions: new questions that are exact models of the test's (same skills, same kinds of question, new numbers, names and wording), never the test's own questions.`
-        : `Make the MODIFIED VERSION of this test: the same questions in the same order (same skills, same correct answers wherever the question allows), changed ONLY by the modifications below. Keep any reading passage the questions need.`;
-      return { maxTokens: 8000, system: `${BASE}\n${WORKSHEET_RULES}\n${MODTEST_RULES}`,
-        user: `${job}${styles ? `\n\nModifications:\n${styles}` : ""}${acc}${a.grade ? `\n\nGrade: ${a.grade}.` : ""}${a.subject ? ` Subject: ${a.subject}.` : ""}${a.topic ? `\nThe test: ${a.topic}.` : ""}${a.notes ? `\nThe teacher's notes: ${a.notes}` : ""}\n\n${example || "(No original was given.)"}\n\nReturn ${WORKSHEET_SHAPE}` };
+        : `Make the MODIFIED VERSION of this test: every problem of the original in the same order, each checking the same skill, changed by the modifications below and built the supported way described. Keep any reading passage the questions need.`;
+      const supported = a.makeKind === "test";
+      return { maxTokens: supported ? 14000 : 8000, system: `${BASE}\n${WORKSHEET_RULES}\n${MODTEST_RULES}${supported ? `\n${SUPPORTED_TEST_RULES}` : ""}`,
+        user: `${job}${styles ? `\n\nModifications:\n${styles}` : ""}${acc}${a.grade ? `\n\nGrade: ${a.grade}.` : ""}${a.subject ? ` Subject: ${a.subject}.` : ""}${a.topic ? `\nThe test: ${a.topic}.` : ""}${a.notes ? `\nThe teacher's notes: ${a.notes}` : ""}\n\n${example || "(No original was given.)"}${supported ? `\n\nIf the original's text above has gaps where maths was (a fraction, an equation, a blank amount), read them from the attached PDF or photos; never guess a number.` : ""}\n\nReturn ${supported ? SUPPORTED_SHAPE : WORKSHEET_SHAPE}` };
     }
     case "slides":
       return { maxTokens: 4000, system: BASE, user: `${ctx}\n\nMake a slide deck the teacher can present for this lesson, about ${Math.min(a.count, 20)} slides: a title slide, the learning objective ("I can…"), warm-up, vocabulary, teaching slides with worked examples, guided practice, independent practice directions, and an exit ticket. Keep bullets short (under 15 words each, at most 6 per slide). Put what the teacher says in notes.\nReturn {"slides": [{"title": string, "bullets": string[], "notes": string}]}.` };
@@ -470,7 +496,11 @@ export function registerLessonPlannerRoutes(app: Express, authMiddleware: Reques
         const see = deps.seePhoto ?? seePhotoAnyAi;
         const read: string[] = [];
         for (const u of all) read.push(await see(u));
-        attachments = [];
+        // A modified test also sends the original PDF and photos themselves (Dec 3, 2026): a PDF's maths is often drawn,
+        // not typed, so its words come out with gaps (½ read as "12", "uses cups of flour") and the AI made numbers up.
+        attachments = a.mode === "modtest" && a.makeKind === "test"
+          ? [...up.attachments.filter((x) => x.startsWith("data:application/pdf") && x.length <= 8_000_000).slice(0, 2), ...photos.slice(0, 4)]
+          : [];
         const pages = [];
         for (const l of links) pages.push(await fetchPageText(l));
         example = [
