@@ -1,9 +1,13 @@
-Fixes and improvements:
+What's new:
 
-• Split screen keeps you signed in, and both sides now sit neatly below the clock.
-• Night mode is one setting: it stays on (or off) as you move between LifeHub, FamilyHub and WorkHub.
-• The hub switch is in the same spot in every hub.
-• Wartime: every day of the war now has "Life on this day", with the news, life at home and what people were watching and hearing.
-• Health & Fitness opens straight to your trackers (Food Diary, Workouts, Water and more).
-• Pages opened from LifeHub take you back to LifeHub.
-• Easier-to-read text in night mode.
+• Make your own hubs and sub-hubs: tap + in the hub switch, give each one a name and an icon colour, and share it with a code.
+• Arise Docs: record and transcribe, handwrite and draw, folders, pinned files, colours, and lock a document with Face ID.
+• Lessons: one "Create with AI" that does it all, and a cleaner week view.
+• Arise Link keeps Notes, Journal, plugins and Templates the same across your hubs, with one student list for every plugin.
+• Every hub has a clean banner that blends into the top bar, and the hub's full name fits on your phone.
+• A tidier Drive, a Connections section for your linked apps, and full screen in every hub.
+• Better-looking Day ring and Link list widgets.
+
+Fixes:
+• LifeHub saves properly again (no more "Connection interrupted").
+• Pop-ups fit on your phone without scrolling.
