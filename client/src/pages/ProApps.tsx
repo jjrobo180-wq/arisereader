@@ -13,6 +13,9 @@ import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { PRO_GROUPS, PRO_LIVE_GROUPS, liveProApps, proApp, type ProGroup } from "@shared/pro/apps";
 const GooglePlugin = lazy(() => import("@/components/duo/GooglePlugin"));
 const BuddyInDuo = lazy(() => import("@/components/super-apps/BuddyInDuo"));
+// Para Team and Arise Sign open inside the hub like any plugin (Dec 3, 2026): the hub's own menu stays beside them.
+const ParaTeamInHub = lazy(() => import("@/pages/ParaTeam").then((m) => ({ default: m.ParaTeamInHub })));
+const SignApp = lazy(() => import("@/components/sign/SignApp"));
 
 type Bundle = Record<string, ComponentType>;
 const LOADERS: Record<ProGroup, () => Promise<Bundle>> = {
@@ -99,6 +102,8 @@ export function ProAppInHub({ id }: { id: string }) {
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
   // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).
   if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
+  if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
+  if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
   const found = proApp(id);
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;

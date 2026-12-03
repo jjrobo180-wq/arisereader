@@ -1,0 +1,442 @@
+// Arise Sign (Dec 3, 2026): the sender's side, a premium plugin in LifeHub, FamilyHub and WorkHub (#/pro?app=sign).
+// Folders (to sign, waiting, completed, drafts, templates, closed), a new document (a PDF or photos of a form), who
+// signs and in what order, fields placed on the pages ("Find the signature lines" does it for you), the message,
+// reminders and expiry, then send. Each sent document can be tracked, reminded, voided, signed in person, copied,
+// saved as a template, and downloaded signed with its certificate.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Bell, Check, Copy, Download, FilePlus2, FileSignature, Inbox, Loader2, Mail, PenLine, Plus, Search, Trash2, Users, Wand2, X, XCircle } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { FIELD_BY_TYPE, SIGN_ROLES, folderOf, readyToSend, signId, statusLine, suggestFields, type FieldType, type SignField, type SignFolder, type SignRecipient } from "@shared/ariseSign";
+import { dataUrlBlob, signApi, type InboxItem, type OwnerEnvelope } from "@/lib/signApi";
+import { pdfPagePictures, pdfWords } from "@/lib/pdfPages";
+import { allValues, buildSignedPdf, saveFile } from "@/lib/signPdf";
+import SignPages, { FieldPalette, colorFor } from "./SignPages";
+
+const PURPLE = "#4b2a8a";
+const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50";
+const PRIMARY = `${BTN} bg-[#4b2a8a] text-white hover:bg-[#3b2070]`;
+const SECOND = `${BTN} bg-white text-slate-800 ring-1 ring-slate-200 hover:bg-slate-50`;
+const INPUT = "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base";
+const FOLDERS: { id: SignFolder; label: string }[] = [
+  { id: "action", label: "To sign" }, { id: "waiting", label: "Waiting" }, { id: "completed", label: "Completed" },
+  { id: "drafts", label: "Drafts" }, { id: "templates", label: "Templates" }, { id: "closed", label: "Closed" },
+];
+const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
+const tokenOf = (url: string) => url.split("/sign/")[1] || "";
+const fileName = (title: string) => `${title.replace(/[^\w\- ]+/g, "").trim() || "Signed document"} (signed).pdf`;
+
+/** The page pictures of one of my envelopes as blob URLs (they need my sign-in, so <img> can't fetch them itself). */
+function usePages(api: ReturnType<typeof signApi>, env: OwnerEnvelope | null) {
+  const [urls, setUrls] = useState<string[]>([]);
+  const key = env ? `${env.id}:${env.pages.length}` : "";
+  useEffect(() => {
+    if (!env) return;
+    let live = true; const made: string[] = [];
+    Promise.all(env.pages.map((_, n) => api.pageBlob(env.id, n).then((b) => { const u = URL.createObjectURL(b); made.push(u); return u; }).catch(() => "")))
+      .then((list) => { if (live) setUrls(list); });
+    return () => { live = false; made.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return urls;
+}
+
+/** Pictures of the pages, made in the browser: a PDF's pages, or photos turned into JPEG pages. */
+async function photosToPages(files: File[]) {
+  const out: { jpeg: string; w: number; h: number }[] = [];
+  for (const f of files.slice(0, 40)) {
+    const url = URL.createObjectURL(f);
+    try {
+      const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+      const scale = Math.min(1, 1400 / img.naturalWidth);
+      const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+      const ctx = c.getContext("2d")!; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      out.push({ jpeg: c.toDataURL("image/jpeg", 0.85), w: c.width, h: c.height });
+    } finally { URL.revokeObjectURL(url); }
+  }
+  return out;
+}
+
+export default function SignApp() {
+  const { token, user } = useAuth();
+  const api = useMemo(() => signApi(token), [token]);
+  const [list, setList] = useState<OwnerEnvelope[] | null>(null);
+  const [inbox, setInbox] = useState<InboxItem[]>([]);
+  const [me, setMe] = useState<{ name: string; email: string } | null>(null);
+  const [error, setError] = useState("");
+  const [folder, setFolder] = useState<SignFolder>("waiting");
+  const [open, setOpen] = useState<string | null>(null);
+  const [toast, setToast] = useState("");
+  const [query, setQuery] = useState("");
+  const [uploading, setUploading] = useState("");
+  const words = useRef(new Map<string, Awaited<ReturnType<typeof pdfWords>>>());
+  const fileRef = useRef<HTMLInputElement>(null);
+  const selfRef = useRef(false);
+
+  const load = useCallback(async () => {
+    try { const r = await api.list(); setList(r.envelopes); setInbox(r.inbox); setMe(r.me); setError(""); }
+    catch (e: any) { setError(e.message); }
+  }, [api]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(""), 4000); return () => clearTimeout(t); }, [toast]);
+  // First visit: the folder with something in it.
+  const picked = useRef(false);
+  useEffect(() => {
+    if (!list || picked.current) return; picked.current = true;
+    if (inbox.some((i) => i.yourTurn)) setFolder("action");
+    else if (!list.some((e) => folderOf(e) === "waiting")) setFolder(list.some((e) => e.status === "draft") ? "drafts" : list.length ? "completed" : "waiting");
+  }, [list, inbox]);
+
+  const replace = (e: OwnerEnvelope) => setList((l) => (l ? (l.some((x) => x.id === e.id) ? l.map((x) => (x.id === e.id ? e : x)) : [e, ...l]) : [e]));
+
+  /** A new draft from a PDF or photos: the pages go up as pictures, a PDF's original too (its fingerprint). */
+  const start = async (files: File[], self: boolean) => {
+    if (!files.length) return;
+    const pdf = files.find((f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name));
+    setUploading("Reading the pages…");
+    try {
+      const pages = pdf ? await pdfPagePictures(pdf, 40, 1400) : await photosToPages(files.filter((f) => f.type.startsWith("image/")));
+      if (!pages.length) throw new Error("That file has no pages Arise Sign can read. Try a PDF or photos.");
+      const title = (pdf?.name || files[0].name).replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim() || "Document";
+      const { envelope } = await api.create({ title, docName: pdf?.name || `${title}.pdf`, docType: pdf ? "pdf" : "images", pages: pages.map((p) => ({ w: p.w, h: p.h })) });
+      if (pdf) { setUploading("Uploading the document…"); await api.uploadDoc(envelope.id, pdf); void pdfWords(pdf).then((w) => words.current.set(envelope.id, w)).catch(() => {}); }
+      for (let n = 0; n < pages.length; n++) { setUploading(`Uploading page ${n + 1} of ${pages.length}…`); await api.uploadPage(envelope.id, n, dataUrlBlob(pages[n].jpeg)); }
+      let env = (await api.get(envelope.id)).envelope;
+      // Signing it myself: I'm the one signer, in person, on this device.
+      if (self) env = (await api.save(env.id, { recipients: [{ id: signId(), name: me?.name || user?.displayName || "Me", email: me?.email || "", role: "inperson", order: 1, status: "waiting" }] })).envelope;
+      replace(env); setOpen(env.id);
+    } catch (e: any) { setToast(e.message || "That didn't upload. Try again."); }
+    setUploading("");
+  };
+
+  const current = list?.find((e) => e.id === open) || null;
+  if (current) {
+    const back = () => { setOpen(null); void load(); };
+    return <div className="text-slate-900" data-testid="sign-app">
+      {toast && <Toast text={toast} />}
+      {current.status === "draft" || current.status === "template"
+        ? <Editor key={current.id} api={api} env={current} words={words.current} onSaved={replace} onBack={back} say={setToast}
+          onSent={(e) => { replace(e); setToast(e.recipients.some((r) => r.role !== "inperson" && r.role !== "cc") ? "Sent. Everyone who signs gets an email with their own link." : "Ready to sign."); }}
+          onUse={async () => { try { const { envelope } = await api.copy(current.id, "draft"); replace(envelope); setOpen(envelope.id); } catch (e: any) { setToast(e.message); } }}
+          onDelete={async () => { try { await api.remove(current.id); setList((l) => l?.filter((x) => x.id !== current.id) ?? null); setOpen(null); setToast("Deleted."); } catch (e: any) { setToast(e.message); } }} />
+        : <Detail key={current.id} api={api} env={current} onChange={replace} onBack={back} say={setToast}
+          onCopy={async (as) => { try { const { envelope } = await api.copy(current.id, as); replace(envelope); setOpen(envelope.id); setToast(as === "template" ? "Saved as a template." : "A new draft, with the same document, people and fields."); } catch (e: any) { setToast(e.message); } }}
+          onDelete={async () => { try { await api.remove(current.id); setList((l) => l?.filter((x) => x.id !== current.id) ?? null); setOpen(null); setToast("Deleted."); } catch (e: any) { setToast(e.message); } }} />}
+    </div>;
+  }
+
+  const counts = Object.fromEntries(FOLDERS.map((f) => [f.id, f.id === "action" ? inbox.filter((i) => i.yourTurn).length : (list ?? []).filter((e) => folderOf(e) === f.id).length])) as Record<SignFolder, number>;
+  const q = query.trim().toLowerCase();
+  const shown = (list ?? []).filter((e) => folderOf(e) === folder && (!q || e.title.toLowerCase().includes(q) || e.recipients.some((r) => `${r.name} ${r.email}`.toLowerCase().includes(q))));
+  const inboxShown = inbox.filter((i) => (folder === "action" ? i.yourTurn : false) && (!q || i.title.toLowerCase().includes(q) || i.sender.toLowerCase().includes(q)));
+
+  return <div className="text-slate-900" data-testid="sign-app">
+    {toast && <Toast text={toast} />}
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: PURPLE }}><FileSignature size={22} /></span>
+      <div className="min-w-0 flex-1"><h2 className="text-xl font-black">Arise Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
+      <button type="button" className={SECOND} onClick={() => { selfRef.current = true; fileRef.current?.click(); }} data-testid="sign-self"><PenLine size={16} /> Sign it myself</button>
+      <button type="button" className={PRIMARY} onClick={() => { selfRef.current = false; fileRef.current?.click(); }} data-testid="sign-new"><FilePlus2 size={16} /> New document</button>
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/*" multiple hidden data-testid="sign-file"
+        onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; void start(files, selfRef.current); }} />
+    </div>
+    {uploading && <p className="mt-4 flex items-center gap-2 rounded-xl bg-violet-50 p-3 text-sm font-semibold text-violet-900"><Loader2 className="animate-spin" size={16} />{uploading}</p>}
+
+    <div className="mt-5 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Folders">
+      {FOLDERS.map((f) => <button key={f.id} type="button" role="tab" aria-selected={folder === f.id} onClick={() => setFolder(f.id)} data-testid={`sign-folder-${f.id}`}
+        className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold ${folder === f.id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>
+        {f.label}{counts[f.id] > 0 && <span className={`rounded-full px-1.5 text-xs ${folder === f.id ? "bg-white/20" : f.id === "action" ? "bg-amber-400 text-amber-950" : "bg-slate-100"}`}>{counts[f.id]}</span>}
+      </button>)}
+    </div>
+    <label className="relative mt-3 block"><Search className="pointer-events-none absolute left-3 top-3.5 text-slate-400" size={16} /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or person" className={`${INPUT} pl-9`} /></label>
+
+    {error && !list ? <div className="mt-6 rounded-2xl bg-white p-6 text-center ring-1 ring-slate-200"><p className="text-sm">{error}</p><button type="button" className={`${SECOND} mt-3`} onClick={() => void load()}>Try again</button></div>
+      : !list ? <p className="flex items-center justify-center gap-2 py-12 text-sm font-semibold text-slate-500"><Loader2 className="animate-spin" size={16} /> Loading…</p>
+      : <div className="mt-4 space-y-2">
+        {folder === "action" && inboxShown.map((i) => <a key={i.id} href={`#/sign/${tokenOf(i.url)}`} className="flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-amber-200 hover:ring-amber-400" data-testid="sign-inbox-item">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><Inbox size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-bold">{i.title}</span><span className="block truncate text-sm text-slate-500">From {i.sender} · {when(i.at)}</span></span>
+          <span className="shrink-0 rounded-lg bg-amber-400 px-3 py-1.5 text-sm font-bold text-amber-950">Sign</span>
+        </a>)}
+        {shown.map((e) => <button key={e.id} type="button" onClick={() => setOpen(e.id)} className="flex w-full items-center gap-3 rounded-2xl bg-white p-4 text-left ring-1 ring-slate-200 hover:ring-slate-300" data-testid="sign-envelope">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-800"><FileSignature size={18} /></span>
+          <span className="min-w-0 flex-1"><span className="block truncate font-bold">{e.title}</span><span className="block truncate text-sm text-slate-500">{statusLine(e)}{e.recipients.length ? ` · ${e.recipients.map((r) => r.name).join(", ")}` : ""}</span></span>
+          <span className="shrink-0 text-xs text-slate-400">{when(e.completedAt || e.sentAt || e.updatedAt)}</span>
+        </button>)}
+        {!shown.length && !(folder === "action" && inboxShown.length) && <Empty folder={folder} onNew={() => { selfRef.current = false; fileRef.current?.click(); }} />}
+      </div>}
+  </div>;
+}
+
+function Empty({ folder, onNew }: { folder: SignFolder; onNew: () => void }) {
+  const text: Record<SignFolder, string> = {
+    action: "Nothing for you to sign right now. Documents sent to your email show up here.",
+    waiting: "Nothing out for signing. Start with a PDF or photos of a form.",
+    completed: "Documents everyone has signed show up here.",
+    drafts: "Documents you haven't sent yet show up here.",
+    templates: "Save a document as a template to send the same form again with one tap.",
+    closed: "Voided, declined and expired documents show up here.",
+  };
+  return <div className="rounded-2xl border-2 border-dashed border-slate-200 p-8 text-center">
+    <p className="text-sm text-slate-500">{text[folder]}</p>
+    {(folder === "waiting" || folder === "drafts") && <button type="button" className={`${PRIMARY} mt-4`} onClick={onNew}><FilePlus2 size={16} /> New document</button>}
+  </div>;
+}
+
+function Toast({ text }: { text: string }) {
+  return <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[300] flex justify-center px-4" role="status" aria-live="polite"><p className="max-w-md rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-lg">{text}</p></div>;
+}
+
+// ─── A draft or template: people, fields, message, send ───
+
+type Step = "people" | "fields" | "send";
+function Editor({ api, env, words, onSaved, onBack, onSent, onUse, onDelete, say }: {
+  api: ReturnType<typeof signApi>; env: OwnerEnvelope; words: Map<string, Awaited<ReturnType<typeof pdfWords>>>;
+  onSaved: (e: OwnerEnvelope) => void; onBack: () => void; onSent: (e: OwnerEnvelope) => void; onUse: () => void; onDelete: () => void; say: (t: string) => void;
+}) {
+  const template = env.status === "template";
+  const [title, setTitle] = useState(env.title);
+  const [message, setMessage] = useState(env.message);
+  const [people, setPeople] = useState<SignRecipient[]>(env.recipients.length ? env.recipients : [{ id: signId(), name: "", email: "", role: "signer", order: 1, status: "waiting" }]);
+  const [fields, setFields] = useState<SignField[]>(env.fields);
+  const [sequential, setSequential] = useState(env.sequential);
+  const [reminderDays, setReminderDays] = useState(env.reminderDays);
+  const [expireDays, setExpireDays] = useState(env.expireDays);
+  const [step, setStep] = useState<Step>(env.recipients.length && env.fields.length ? "send" : env.recipients.length ? "fields" : "people");
+  const [who, setWho] = useState<string>(env.recipients.find((r) => r.role !== "cc")?.id || "");
+  const [kind, setKind] = useState<FieldType>("signature");
+  const [pickedField, setPickedField] = useState<string | null>(null);
+  const [busy, setBusy] = useState("");
+  const pageUrls = usePages(api, env);
+  const signers = people.filter((r) => r.role !== "cc" && (r.name.trim() || r.email.trim()));
+  const ids = people.map((r) => r.id);
+  useEffect(() => { if (!signers.some((s) => s.id === who)) setWho(signers[0]?.id || ""); }, [signers.map((s) => s.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const body = () => ({ title, message, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, sequential, reminderDays, expireDays });
+  const save = async (quiet = false) => {
+    try { const { envelope } = await api.save(env.id, body()); onSaved(envelope); setFields(envelope.fields); if (!quiet) say("Saved."); return envelope; }
+    catch (e: any) { say(e.message); return null; }
+  };
+  // Saved as they go, a moment after each change.
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } const t = setTimeout(() => void save(true), 1200); return () => clearTimeout(t); }, [title, message, people, fields, sequential, reminderDays, expireDays]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const problems = readyToSend({ title, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, pages: env.pages });
+  const send = async () => {
+    setBusy("send");
+    const saved = await save(true);
+    if (saved) {
+      try {
+        const { envelope } = await api.send(env.id);
+        onSent(envelope);
+        // Someone signing in person signs now, on this device.
+        const here = envelope.recipients.find((r) => r.role === "inperson" && envelope.links[r.id]);
+        if (here && !envelope.recipients.some((r) => r.role === "signer")) window.location.hash = `/sign/${tokenOf(envelope.links[here.id])}`;
+      } catch (e: any) { say(e.message); }
+    }
+    setBusy("");
+  };
+  const findLines = async () => {
+    if (!who) return say("Add who signs first.");
+    setBusy("find");
+    try {
+      let w = words.get(env.id);
+      if (!w && env.docType === "pdf") {
+        w = await pdfWords(await api.docBlob(env.id)); words.set(env.id, w);
+      }
+      const found = suggestFields(w ?? [], who).filter((f) => !fields.some((x) => x.page === f.page && Math.abs(x.x - f.x) < 0.03 && Math.abs(x.y - f.y) < 0.02));
+      if (!found.length) say(env.docType === "images" ? "Photos don't have readable lines. Tap the page to place fields." : "No signature lines found. Tap the page to place fields.");
+      else { setFields((fs) => [...fs, ...found.map((f) => ({ ...f, id: signId() }))]); say(`Added ${found.length} ${found.length === 1 ? "field" : "fields"}. Check them, then move any that are off.`); }
+    } catch { say("That didn't work. Tap the page to place fields."); }
+    setBusy("");
+  };
+  const picked = fields.find((f) => f.id === pickedField) || null;
+
+  return <div>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={async () => { await save(true); onBack(); }} className={`${SECOND} px-3`} aria-label="Back to documents"><ArrowLeft size={16} /></button>
+      <input value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Document name" className="min-h-11 min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-2 text-xl font-black hover:border-slate-200 focus:border-slate-300 focus:bg-white" />
+      {template && <button type="button" className={PRIMARY} onClick={onUse} data-testid="sign-use-template"><Plus size={16} /> Use this template</button>}
+      <button type="button" className={`${SECOND} px-3 text-rose-600`} onClick={() => { if (confirmDelete()) onDelete(); }} aria-label="Delete"><Trash2 size={16} /></button>
+    </div>
+    {template && <p className="mt-2 rounded-xl bg-violet-50 p-3 text-sm text-violet-900">A template: set up the roles (like "Parent" and "Teacher") and their fields once. "Use this template" makes a new copy to fill in the people and send.</p>}
+
+    <ol className="mt-4 grid grid-cols-3 gap-1.5" aria-label="Steps">
+      {([["people", "1. Who signs"], ["fields", "2. Fields"], ["send", template ? "3. Message" : "3. Send"]] as [Step, string][]).map(([id, label]) =>
+        <li key={id}><button type="button" onClick={() => setStep(id)} aria-current={step === id ? "step" : undefined} className={`min-h-11 w-full rounded-xl text-sm font-bold ${step === id ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200"}`} data-testid={`sign-step-${id}`}>{label}</button></li>)}
+    </ol>
+
+    {step === "people" && <section className="mt-4 space-y-3">
+      {people.map((r, i) => <div key={r.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" style={{ borderLeft: `5px solid ${colorFor(ids, r.id)}` }} data-testid="sign-person">
+        <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
+          <input value={r.name} onChange={(e) => setPeople((p) => p.map((x) => (x.id === r.id ? { ...x, name: e.target.value } : x)))} placeholder={template ? "Role, like Parent" : "Name"} aria-label="Name" className={INPUT} />
+          {!template && r.role !== "inperson" && <input value={r.email} type="email" inputMode="email" onChange={(e) => setPeople((p) => p.map((x) => (x.id === r.id ? { ...x, email: e.target.value } : x)))} placeholder="Email" aria-label="Email" className={INPUT} />}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {SIGN_ROLES.map((role) => <button key={role.id} type="button" title={role.blurb} onClick={() => setPeople((p) => p.map((x) => (x.id === r.id ? { ...x, role: role.id } : x)))}
+            className={`min-h-9 rounded-full px-3 text-sm font-semibold ${r.role === role.id ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}>{role.label}</button>)}
+          {sequential && r.role !== "cc" && <label className="ml-auto flex items-center gap-1 text-sm text-slate-600">Order
+            <select value={r.order} onChange={(e) => setPeople((p) => p.map((x) => (x.id === r.id ? { ...x, order: Number(e.target.value) } : x)))} className="min-h-9 rounded-lg border border-slate-300 px-2">
+              {people.map((_, n) => <option key={n} value={n + 1}>{n + 1}</option>)}
+            </select></label>}
+          {people.length > 1 && <button type="button" onClick={() => { setPeople((p) => p.filter((x) => x.id !== r.id)); setFields((fs) => fs.filter((f) => f.recipient !== r.id)); }} className="ml-auto inline-flex min-h-9 items-center rounded-full px-2 text-slate-400 hover:text-rose-600" aria-label={`Remove ${r.name || `person ${i + 1}`}`}><X size={16} /></button>}
+        </div>
+      </div>)}
+      <button type="button" className={SECOND} onClick={() => setPeople((p) => [...p, { id: signId(), name: "", email: "", role: "signer", order: p.length + 1, status: "waiting" }])} data-testid="sign-add-person"><Users size={16} /> Add someone</button>
+      <label className="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm ring-1 ring-slate-200">
+        <input type="checkbox" checked={sequential} onChange={(e) => setSequential(e.target.checked)} className="mt-0.5 h-5 w-5" />
+        <span><b>Sign in order.</b> Each person gets their email after the one before them signs.</span>
+      </label>
+      <div className="flex justify-end"><button type="button" className={PRIMARY} disabled={!signers.length} onClick={() => setStep("fields")}>Next: place the fields</button></div>
+    </section>}
+
+    {step === "fields" && <section className="mt-4">
+      <div className="sticky top-0 z-20 -mx-1 space-y-2 rounded-2xl bg-slate-50/95 p-2 backdrop-blur">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-sm font-bold text-slate-600">For</span>
+          {signers.map((r) => <button key={r.id} type="button" onClick={() => setWho(r.id)} aria-pressed={who === r.id} className={`min-h-9 rounded-full px-3 text-sm font-bold ring-2 ${who === r.id ? "text-white" : "bg-white"}`}
+            style={{ ...(who === r.id ? { background: colorFor(ids, r.id) } : { color: colorFor(ids, r.id) }), ["--tw-ring-color" as any]: colorFor(ids, r.id) }}>{r.name || r.email || "Someone"}</button>)}
+        </div>
+        <FieldPalette value={kind} onChange={setKind} extra={<button type="button" onClick={findLines} disabled={busy === "find"} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-violet-100 px-3 text-sm font-bold text-violet-900" data-testid="sign-find-lines">{busy === "find" ? <Loader2 className="animate-spin" size={14} /> : <Wand2 size={14} />} Find the signature lines</button>} />
+        <p className="text-xs text-slate-500">Tap the page to put a {FIELD_BY_TYPE.get(kind)!.label.toLowerCase()} box there. Drag a box to move it; tap it for more.</p>
+        {picked && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-200" data-testid="sign-field-tools">
+          <span className="text-sm font-bold">{FIELD_BY_TYPE.get(picked.type)!.label}</span>
+          <select value={picked.recipient} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, recipient: e.target.value } : f)))} className="min-h-9 rounded-lg border border-slate-300 px-2 text-sm" aria-label="Who fills it in">
+            {signers.map((r) => <option key={r.id} value={r.id}>{r.name || r.email}</option>)}
+          </select>
+          {picked.type === "text" && <input value={picked.label || ""} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, label: e.target.value } : f)))} placeholder="Label, like Student name" className="min-h-9 rounded-lg border border-slate-300 px-2 text-sm" />}
+          <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={picked.required} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, required: e.target.checked } : f)))} /> Required</label>
+          <span className="flex items-center gap-1 text-sm">Size
+            <button type="button" className="h-8 w-8 rounded-lg bg-slate-100 font-bold" onClick={() => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, w: Math.max(0.03, f.w * 0.85), h: Math.max(0.015, f.h * 0.85) } : f)))} aria-label="Smaller">−</button>
+            <button type="button" className="h-8 w-8 rounded-lg bg-slate-100 font-bold" onClick={() => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, w: Math.min(1 - f.x, f.w * 1.15), h: Math.min(0.3, f.h * 1.15) } : f)))} aria-label="Bigger">+</button></span>
+          <button type="button" onClick={() => { setFields((fs) => fs.filter((f) => f.id !== picked.id)); setPickedField(null); }} className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50"><Trash2 size={14} /> Remove</button>
+        </div>}
+      </div>
+      <div className="mt-3">
+        {pageUrls.length ? <SignPages mode="place" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={fields} people={ids} values={{}} picked={pickedField} onPick={setPickedField}
+          onAdd={(page, x, y) => {
+            if (!who) return say("Add who signs first.");
+            if (pickedField) return setPickedField(null);
+            const s = FIELD_BY_TYPE.get(kind)!;
+            const f: SignField = { id: signId(), recipient: who, type: kind, page, x: Math.min(1 - s.w, Math.max(0, x - s.w / 2)), y: Math.min(1 - s.h, Math.max(0, y - s.h / 2)), w: s.w, h: s.h, required: kind !== "checkbox" };
+            setFields((fs) => [...fs, f]);
+          }}
+          onMove={(id, x, y) => setFields((fs) => fs.map((f) => (f.id === id ? { ...f, x, y } : f)))} />
+          : <p className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="animate-spin" size={16} /> Loading the pages…</p>}
+      </div>
+      <div className="mt-4 flex justify-end"><button type="button" className={PRIMARY} onClick={() => setStep("send")}>Next: {template ? "message" : "review and send"}</button></div>
+    </section>}
+
+    {step === "send" && <section className="mt-4 space-y-3">
+      <label className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200"><span className="text-sm font-bold">Message in the email</span>
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} placeholder="Please review and sign. Thank you!" className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-base" /></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200"><span className="text-sm font-bold">Remind people who haven't signed</span>
+          <select value={reminderDays} onChange={(e) => setReminderDays(Number(e.target.value))} className={`${INPUT} mt-2`}>
+            <option value={0}>Never</option><option value={1}>Every day</option><option value={2}>Every 2 days</option><option value={3}>Every 3 days</option><option value={7}>Every week</option>
+          </select></label>
+        <label className="block rounded-2xl bg-white p-4 ring-1 ring-slate-200"><span className="text-sm font-bold">Can be signed for</span>
+          <select value={expireDays} onChange={(e) => setExpireDays(Number(e.target.value))} className={`${INPUT} mt-2`}>
+            {[7, 14, 30, 60, 90, 120].map((d) => <option key={d} value={d}>{d} days</option>)}
+          </select></label>
+      </div>
+      {!template && <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        <p className="text-sm font-bold">Going to</p>
+        <ul className="mt-2 space-y-1 text-sm">{people.filter((r) => r.name.trim() || r.email.trim()).map((r) => <li key={r.id} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colorFor(ids, r.id) }} />
+          <b>{r.name || r.email}</b><span className="text-slate-500">{r.role === "inperson" ? "signs in person, here" : r.role === "cc" ? `gets a copy${r.email ? ` (${r.email})` : ""}` : r.email}{sequential && r.role !== "cc" ? ` · #${r.order}` : ""} · {fields.filter((f) => f.recipient === r.id).length} fields</span></li>)}</ul>
+        {problems.length > 0 && <ul className="mt-3 space-y-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-900" data-testid="sign-problems">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+      </div>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={SECOND} onClick={() => void save()}>Save</button>
+        {template ? <button type="button" className={PRIMARY} onClick={onUse}><Plus size={16} /> Use this template</button>
+          : <button type="button" className={PRIMARY} disabled={!!problems.length || busy === "send"} onClick={send} data-testid="sign-send">{busy === "send" ? <Loader2 className="animate-spin" size={16} /> : <Mail size={16} />} {people.some((r) => r.role === "signer") ? "Send" : "Start signing"}</button>}
+      </div>
+    </section>}
+  </div>;
+}
+
+const confirmDelete = () => { try { return window.confirm("Delete this document? This can't be undone."); } catch { return true; } };
+
+// ─── A sent document: where it stands ───
+
+function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
+  api: ReturnType<typeof signApi>; env: OwnerEnvelope; onChange: (e: OwnerEnvelope) => void; onBack: () => void;
+  onCopy: (as: "draft" | "template") => void; onDelete: () => void; say: (t: string) => void;
+}) {
+  const [busy, setBusy] = useState("");
+  const [voiding, setVoiding] = useState(false);
+  const [reason, setReason] = useState("");
+  const [tab, setTab] = useState<"people" | "doc" | "history">("people");
+  const pageUrls = usePages(api, env);
+  const ids = env.recipients.map((r) => r.id);
+  const values = allValues(env.recipients);
+  const turn = env.status === "sent" ? env.recipients.filter((r) => r.role !== "cc" && r.status !== "signed") : [];
+  // Refresh while it's out, so signing shows up.
+  useEffect(() => {
+    if (env.status !== "sent") return;
+    const t = setInterval(() => { void api.get(env.id).then(({ envelope }) => onChange(envelope)).catch(() => {}); }, 20_000);
+    return () => clearInterval(t);
+  }, [env.id, env.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const download = async () => {
+    setBusy("pdf");
+    try { saveFile(await buildSignedPdf({ ...env, values }, (n) => pageUrls[n] || api.pageBlob(env.id, n).then((b) => URL.createObjectURL(b))), fileName(env.title)); }
+    catch (e: any) { say(e.message || "The PDF couldn't be made."); }
+    setBusy("");
+  };
+  const copyLink = async (url: string) => { try { await navigator.clipboard.writeText(url); say("Link copied. It's private to that person."); } catch { say(url); } };
+
+  return <div>
+    <div className="flex flex-wrap items-center gap-2">
+      <button type="button" onClick={onBack} className={`${SECOND} px-3`} aria-label="Back to documents"><ArrowLeft size={16} /></button>
+      <div className="min-w-0 flex-1"><h2 className="truncate text-xl font-black">{env.title}</h2><p className="text-sm text-slate-500">{statusLine(env)}</p></div>
+      {env.status === "completed" && <button type="button" className={PRIMARY} onClick={download} disabled={busy === "pdf" || !pageUrls.length} data-testid="sign-download">{busy === "pdf" ? <Loader2 className="animate-spin" size={16} /> : <Download size={16} />} Signed PDF</button>}
+    </div>
+    <div className="mt-3 flex flex-wrap gap-2">
+      {env.status === "sent" && <button type="button" className={SECOND} disabled={busy === "remind"} onClick={async () => { setBusy("remind"); try { const r = await api.remind(env.id); onChange(r.envelope); say(r.reminded ? `Reminder sent to ${r.reminded} ${r.reminded === 1 ? "person" : "people"}.` : "Nobody to email a reminder to."); } catch (e: any) { say(e.message); } setBusy(""); }}><Bell size={16} /> Remind</button>}
+      {env.status === "sent" && <button type="button" className={SECOND} onClick={() => setVoiding(true)}><XCircle size={16} /> Void</button>}
+      <button type="button" className={SECOND} onClick={() => onCopy("draft")}><Copy size={16} /> Send again</button>
+      <button type="button" className={SECOND} onClick={() => onCopy("template")}><FileSignature size={16} /> Save as template</button>
+      {env.status !== "sent" && <button type="button" className={`${SECOND} text-rose-600`} onClick={() => { if (confirmDelete()) onDelete(); }}><Trash2 size={16} /> Delete</button>}
+    </div>
+
+    <div className="mt-4 flex gap-1.5" role="tablist">
+      {([["people", "People"], ["doc", "Document"], ["history", "History"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`min-h-10 rounded-full px-4 text-sm font-semibold ${tab === id ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200"}`}>{label}</button>)}
+    </div>
+
+    {tab === "people" && <ul className="mt-3 space-y-2">
+      {env.recipients.map((r) => {
+        const link = env.links[r.id];
+        const canSignHere = env.status === "sent" && r.role !== "cc" && r.status !== "signed" && turn.some((x) => x.id === r.id);
+        return <li key={r.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" style={{ borderLeft: `5px solid ${colorFor(ids, r.id)}` }} data-testid="sign-detail-person">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="min-w-0 flex-1"><b>{r.name}</b> <span className="text-sm text-slate-500">{r.email}{env.sequential && r.role !== "cc" ? ` · #${r.order}` : ""}</span></span>
+            <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${r.status === "signed" ? "bg-emerald-100 text-emerald-800" : r.status === "declined" ? "bg-rose-100 text-rose-800" : r.status === "viewed" ? "bg-sky-100 text-sky-800" : "bg-slate-100 text-slate-600"}`}>
+              {r.role === "cc" ? "Gets a copy" : r.status === "signed" ? <><Check size={12} className="-mt-0.5 inline" /> Signed {when(r.signedAt)}</> : r.status === "declined" ? `Declined${r.declineReason ? `: ${r.declineReason}` : ""}` : r.status === "viewed" ? `Opened ${when(r.viewedAt)}` : r.status === "sent" ? (r.role === "inperson" ? "Ready to sign here" : `Emailed ${when(r.sentAt)}`) : "Waiting their turn"}
+            </span>
+          </div>
+          {link && env.status === "sent" && r.status !== "signed" && <div className="mt-2 flex flex-wrap gap-2">
+            {canSignHere && <a href={`#/sign/${tokenOf(link)}`} className={`${PRIMARY} min-h-9`}><PenLine size={14} /> {r.role === "inperson" ? "Sign in person now" : "Sign here with them"}</a>}
+            {r.role !== "inperson" && <button type="button" className={`${SECOND} min-h-9`} onClick={() => copyLink(link)}><Copy size={14} /> Copy their link</button>}
+            {r.role !== "inperson" && canSignHere && <button type="button" className={`${SECOND} min-h-9`} onClick={async () => { try { const x = await api.remind(env.id, r.id); onChange(x.envelope); say(x.reminded ? `Reminder sent to ${r.name}.` : "No email to send to."); } catch (e: any) { say(e.message); } }}><Bell size={14} /> Remind</button>}
+          </div>}
+        </li>;
+      })}
+    </ul>}
+    {tab === "doc" && <div className="mt-3">{pageUrls.length ? <SignPages mode="view" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={env.fields} people={ids} values={values} /> : <p className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="animate-spin" size={16} /> Loading the pages…</p>}</div>}
+    {tab === "history" && <ol className="mt-3 space-y-1.5 rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-testid="sign-history">
+      {[...env.audit].reverse().map((a, i) => <li key={i} className="flex gap-3 text-sm"><span className="w-32 shrink-0 text-slate-400">{when(a.at)}</span><span className="min-w-0"><b>{a.who}</b> {a.what}{a.detail ? `: ${a.detail}` : ""}{a.ip ? <span className="text-slate-400"> · {a.ip}</span> : null}</span></li>)}
+      {env.docHash && <li className="break-all pt-2 text-xs text-slate-400">SHA-256 of the original: {env.docHash}</li>}
+    </ol>}
+
+    {voiding && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Void">
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+        <p className="text-lg font-black">Void this document?</p>
+        <p className="mt-1 text-sm text-slate-500">Nobody can sign it after this. Everyone who hasn't signed gets an email saying so.</p>
+        <textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why? (optional, goes in the email)" rows={3} className="mt-3 w-full rounded-xl border border-slate-300 p-3 text-base" />
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className={SECOND} onClick={() => setVoiding(false)}>Back</button>
+          <button type="button" className={`${BTN} bg-rose-600 text-white`} disabled={busy === "void"} onClick={async () => { setBusy("void"); try { onChange((await api.void(env.id, reason)).envelope); say("Voided."); } catch (e: any) { say(e.message); } setBusy(""); setVoiding(false); }}>Void it</button>
+        </div>
+      </div>
+    </div>}
+  </div>;
+}

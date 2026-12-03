@@ -259,7 +259,8 @@ test("routes: a teacher makes a team, a para joins by link, and each sees only w
 test("Para Team is reachable from WorkHub, LifeHub and the teacher Reader, and invite links survive signing in", () => {
   const app = read("client/src/App.tsx");
   assert.match(app, /<Route path="\/para-team\/join\/:code">\s*<JoinParaTeam \/>/);
-  assert.match(app, /<Route path="\/para-team">\s*\{!user \? <Redirect to="\/signin" replace \/> : <ParaTeam \/>\}/);
+  // Para Team opens inside the hub like other plugins (Dec 3, 2026); the old address opens it there.
+  assert.match(app, /<Route path="\/para-team">\s*\{!user \? <Redirect to="\/signin" replace \/> : <ParaTeamOpenInHub \/>\}/);
   assert.match(app, /const paraJoin = pendingParaJoin\(\);\s*if \(paraJoin && isHubAccount\(user\)\) return <Redirect to=\{`\/para-team\/join\/\$\{paraJoin\}`\} replace \/>;/);
   assert.match(app, /<ParaJoinResume \/>/);
   assert.match(read("client/src/lib/paraTeam.ts"), /export const PENDING_JOIN_KEY = "para_team_join_code";/, "the same key App.tsx reads");
@@ -268,8 +269,10 @@ test("Para Team is reachable from WorkHub, LifeHub and the teacher Reader, and i
   assert.match(join, /useEffect\(\(\) => \{ if \(user\) store\.set\(PENDING_JOIN_KEY, ""\); \}, \[user\]\);/, "a failed join can't loop");
   // Para Team is in the Plugin Store (not pre-installed): once added it shows under My apps in either hub.
   const store = read("shared/pluginStore.ts");
-  assert.match(store, /id: "work-para-team"[\s\S]*?href: "#\/para-team"/);
-  assert.match(store, /id: "life-para-team"[\s\S]*?href: "#\/para-team"/);
+  assert.match(store, /id: "work-para-team"[\s\S]*?href: "#\/pro\?app=para"/);
+  assert.match(store, /id: "life-para-team"[\s\S]*?href: "#\/pro\?app=para"/);
+  assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "para"\) return[\s\S]*?<ParaTeamInHub \/>/);
+  assert.match(join, /navigate\(`\$\{backToHub\(user\)\.slice\(1\)\}\?go=pro&app=para`/);
   assert.doesNotMatch(read("client/src/pages/TeacherHub.tsx"), /\{navItem\(entry\.item, menu\.indexOf\(entry\.item\)\)\}\{paraBlock\}/);
   assert.doesNotMatch(read("client/src/pages/AriseTodo.tsx"), /data-testid="life-para-team"/);
   const reader = read("client/src/pages/TeacherReader.tsx");

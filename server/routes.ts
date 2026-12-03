@@ -149,6 +149,7 @@ import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQ
 import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
+import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { registerRecoveryRoutes } from "./recoveryReferrals";
 import { registerHubFormRoutes } from "./hubForms";
 import { registerAriseSocialRoutes, type ConnectInvite, type SocialUser } from "./ariseSocial";
@@ -2170,6 +2171,12 @@ export async function registerRoutes(
     console.warn("[mailbox] connecting a teacher's own mailbox is off:", error?.message);
   }
   const textConfig = textConfigFromEnv();
+  // Arise Sign (shared/ariseSign.ts): documents to sign, sent from any hub; signers use a private link, no account.
+  registerAriseSignRoutes(app, authMiddleware, raw, {
+    store: supabaseSignStore(getAdminSupabase), sendEmail,
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
+  });
   registerMeetingPollRoutes(app, authMiddleware, {
     gate: hubGate, sendEmail, appUrl: APP_URL, mailbox,
     teacher: {

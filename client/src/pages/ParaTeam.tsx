@@ -50,11 +50,29 @@ function useToast() {
   return { say: setText, node };
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function PageShell({ children, embedded }: { children: React.ReactNode; embedded?: boolean }) {
+  // Inside a hub (Dec 3, 2026): just the plugin, under the hub's own menu, like every other plugin.
+  if (embedded) return <div className="w-full min-w-0 text-slate-900" data-testid="para-team-page" data-para-embedded>{children}</div>;
   return <div className={`min-h-screen w-full max-w-[100vw] overflow-x-clip bg-slate-50 text-slate-900 ${hubNightClass()}`} data-testid="para-team-page">{children}</div>;
 }
 
-export default function ParaTeam() {
+/** #/para-team (older links, the join page, Reader's menu): opens Para Team inside the person's hub, on the team asked for. */
+export function ParaTeamOpenInHub() {
+  const { user } = useAuth();
+  const [, navigate] = useLocation();
+  useEffect(() => {
+    const team = hashParams().get("team");
+    if (team) store.set(LAST_TEAM_KEY, team);
+    if (user && isHubAccount(user)) navigate(`${backToHub(user).slice(1)}?go=pro&app=para`, { replace: true });
+  }, [user, navigate]);
+  if (!user || !isHubAccount(user)) return <PageShell><NotStaff /></PageShell>;
+  return <PageShell><Centered><p className="text-sm text-slate-500">Opening Para Team…</p></Centered></PageShell>;
+}
+
+/** Para Team as a plugin inside LifeHub, FamilyHub or WorkHub (opened from the Plugin Store's Premium apps). */
+export function ParaTeamInHub() { return <ParaTeam embedded />; }
+
+export default function ParaTeam({ embedded = false }: { embedded?: boolean }) {
   const { user, token } = useAuth();
   const [, navigate] = useLocation();
   const { teams, error, reload } = useMyTeams(token);
@@ -70,21 +88,21 @@ export default function ParaTeam() {
   }, [teams, teamId]);
   useEffect(() => { if (teamId) store.set(LAST_TEAM_KEY, teamId); }, [teamId]);
 
-  if (!user || !isHubAccount(user)) return <Shell><NotStaff /></Shell>;
+  if (!user || !isHubAccount(user)) return <PageShell embedded={embedded}><NotStaff /></PageShell>;
   // Back goes where they came from: the teacher Reader on arisereader.com, else WorkHub.
   const back = isReaderHost() && (user.isAdmin || user.role === "teacher" || user.role === "parent")
     ? { label: "Reader", go: goToReader } : { label: hubLabel(backToHub(user)), go: () => navigate(backToHub(user).slice(1)) };
-  if (error && !teams) return <Shell><Centered><p className="text-sm text-slate-700">{error}</p><button type="button" className={`${SECOND} mt-3`} onClick={() => reload()}>Try again</button></Centered></Shell>;
-  if (!teams) return <Shell><Centered><p className="text-sm text-slate-500">Opening Para Team…</p></Centered></Shell>;
+  if (error && !teams) return <PageShell embedded={embedded}><Centered><p className="text-sm text-slate-700">{error}</p><button type="button" className={`${SECOND} mt-3`} onClick={() => reload()}>Try again</button></Centered></PageShell>;
+  if (!teams) return <PageShell embedded={embedded}><Centered><p className="text-sm text-slate-500">Opening Para Team…</p></Centered></PageShell>;
   if (!teams.length || creating) {
-    return <Shell>{toast.node}<Welcome canCancel={teams.length > 0} onCancel={() => setCreating(false)} say={toast.say}
-      onReady={(t) => { setCreating(false); setTeamId(t.id); void reload(); }} back={back} /></Shell>;
+    return <PageShell embedded={embedded}>{toast.node}<Welcome canCancel={teams.length > 0} onCancel={() => setCreating(false)} say={toast.say}
+      onReady={(t) => { setCreating(false); setTeamId(t.id); void reload(); }} back={embedded ? null : back} /></PageShell>;
   }
   const current = teams.find((t) => t.id === teamId) || teams[0];
-  return <Shell>{toast.node}
+  return <PageShell embedded={embedded}>{toast.node}
     <TeamScreen key={current.id} teamId={current.id} teams={teams} onPick={(id) => setTeamId(id)} onNew={() => setCreating(true)}
-      onGone={() => { store.set(LAST_TEAM_KEY, ""); setTeamId(null); void reload(); }} say={toast.say} back={back} />
-  </Shell>;
+      onGone={() => { store.set(LAST_TEAM_KEY, ""); setTeamId(null); void reload(); }} say={toast.say} back={embedded ? null : back} />
+  </PageShell>;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
@@ -103,7 +121,7 @@ function NotStaff() {
 
 type Back = { label: string; go: () => void };
 
-function Welcome({ onReady, canCancel, onCancel, say, back }: { onReady: (t: ParaTeamView) => void; canCancel: boolean; onCancel: () => void; say: (t: string) => void; back: Back }) {
+function Welcome({ onReady, canCancel, onCancel, say, back }: { onReady: (t: ParaTeamView) => void; canCancel: boolean; onCancel: () => void; say: (t: string) => void; back: Back | null }) {
   const { token } = useAuth();
   const [name, setName] = useState("");
   const [title, setTitle] = useState("Teacher");
@@ -127,7 +145,7 @@ function Welcome({ onReady, canCancel, onCancel, say, back }: { onReady: (t: Par
   };
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:py-10">
-      <button type="button" onClick={canCancel ? onCancel : back.go} className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-white"><ArrowLeft className="h-4 w-4" />{canCancel ? "Back to my team" : `Back to ${back.label}`}</button>
+      {(canCancel || back) && <button type="button" onClick={canCancel ? onCancel : back!.go} className="mb-6 inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-white"><ArrowLeft className="h-4 w-4" />{canCancel ? "Back to my team" : `Back to ${back!.label}`}</button>}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-start">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-teal-100 px-3 py-1 text-sm font-bold text-teal-900"><HeartHandshake className="h-4 w-4" />Para Team</p>
@@ -167,9 +185,10 @@ function Welcome({ onReady, canCancel, onCancel, say, back }: { onReady: (t: Par
 // ─── One team ───
 
 function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
-  teamId: string; teams: Array<{ id: string; name: string }>; onPick: (id: string) => void; onNew: () => void; onGone: () => void; say: (t: string) => void; back: Back;
+  teamId: string; teams: Array<{ id: string; name: string }>; onPick: (id: string) => void; onNew: () => void; onGone: () => void; say: (t: string) => void; back: Back | null;
 }) {
   const { token } = useAuth();
+  const embedded = !back;
   const api = useParaTeam(token, teamId);
   const [section, setSection] = useState<Section>(() => { const s = hashParams().get("s"); return isSection(s) ? s : "today"; });
   const [focus, setFocus] = useState<string | undefined>(() => hashParams().get("app") || undefined);
@@ -177,6 +196,7 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
   // A page left open overnight moves on to the new day.
   useEffect(() => { const t = window.setInterval(() => setToday(dayKey(new Date())), 60_000); return () => window.clearInterval(t); }, []);
   useEffect(() => {
+    if (!back) return; // inside a hub, the address is the hub's
     try { window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}#/para-team?team=${teamId}&s=${section}${section === "app" && focus ? `&app=${encodeURIComponent(focus)}` : ""}`); } catch { /* the address just doesn't update */ }
   }, [teamId, section, focus]);
 
@@ -212,9 +232,9 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
 
   return (
     <ParaProvider value={para}>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:px-6">
-          <button type="button" onClick={back.go} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100" aria-label={`Back to ${back.label}`}><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{back.label}</span></button>
+      <header className={`${embedded ? "rounded-2xl bg-white ring-1 ring-slate-200" : "sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur"} print:hidden`}>
+        <div className={`mx-auto flex h-16 items-center gap-2 px-3 ${embedded ? "" : "max-w-7xl sm:px-6"}`}>
+          {back && <button type="button" onClick={back.go} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100" aria-label={`Back to ${back.label}`}><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{back.label}</span></button>}
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white"><HeartHandshake className="h-5 w-5" /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-bold leading-none text-teal-700">Para Team</p>
@@ -230,7 +250,7 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
           {para.lead && <button type="button" onClick={() => go("team")} className={`${PRIMARY} min-h-10 shrink-0 px-3`}><Users className="h-4 w-4" /><span className="hidden sm:inline">Invite paras</span><span className="sm:hidden">Invite</span></button>}
         </div>
         {/* Phones: the menu is a row of tabs that scrolls sideways. */}
-        <nav aria-label="Para Team" className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden" data-testid="para-tabs">
+        <nav aria-label="Para Team" className={`flex gap-1 overflow-x-auto px-3 pb-2 ${embedded ? "" : "lg:hidden"}`} data-testid="para-tabs">
           {SECTIONS.map((s) => {
             const on = section === s.id, n = badge(s.id), Icon = s.icon;
             return <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? "page" : undefined}
@@ -241,8 +261,9 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
           <TeamAppsNav compact current={appNav} onOpen={openApp} />
         </nav>
       </header>
-      <div className="mx-auto flex max-w-7xl gap-6 px-3 py-5 sm:px-6">
-        <nav aria-label="Para Team" className="sticky top-20 hidden h-fit w-56 shrink-0 flex-col gap-0.5 lg:flex print:hidden">
+      <div className={embedded ? "flex gap-6 py-4" : "mx-auto flex max-w-7xl gap-6 px-3 py-5 sm:px-6"}>
+        {/* Inside a hub, the hub's menu is the menu: Para Team's sections are the row of tabs above. */}
+        {!embedded && <nav aria-label="Para Team" className="sticky top-20 hidden h-fit w-56 shrink-0 flex-col gap-0.5 lg:flex print:hidden">
           {SECTIONS.map((s) => {
             const on = section === s.id, n = badge(s.id), Icon = s.icon;
             return <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? "page" : undefined} data-testid={`para-nav-${s.id}`}
@@ -253,7 +274,7 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
           })}
           <TeamAppsNav current={appNav} onOpen={openApp} />
           <p className="mt-4 px-3 text-xs leading-relaxed text-slate-500">{team.members.filter((m) => !m.left).length} on the team · {para.lead ? "you're a lead" : "you're a para"}</p>
-        </nav>
+        </nav>}
         <main className="min-w-0 flex-1" key={`${section}:${focus || ""}`}>
           <Suspense fallback={null}>
             {section === "today" && <TodaySection />}
@@ -307,7 +328,7 @@ export function JoinParaTeam() {
     } catch (e: any) { toast.say(e.message); setBusy(false); }
   };
 
-  return <Shell>{toast.node}
+  return <PageShell>{toast.node}
     <Centered>
       <HeartHandshake className="mx-auto h-11 w-11 text-teal-700" />
       {problem ? <>
@@ -329,5 +350,5 @@ export function JoinParaTeam() {
         </div>}
       </>}
     </Centered>
-  </Shell>;
+  </PageShell>;
 }

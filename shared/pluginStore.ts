@@ -167,6 +167,8 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   // TTS Buddy (shared/ttsBuddy.ts): snap a worksheet and a student hears it read aloud on a laptop. Opens inside the
   // hub like the other plugins (components/super-apps/BuddyInDuo.tsx); students use arisetodo.com/buddy.
   { id: `${hub}-google`, hub, name: "Google", tagline: "Docs and Calendar", description: "Connect your Google account. Make a Google Doc from a to-do and attach it, and put to-dos with a time on Google Calendar." + (hub === "work" ? " Teachers can bring in Google Classroom assignments too." : "") + " Connect only the parts you want; Google asks you to allow each one.", features: ["Make a new Doc from a to-do", "Your Docs from To Do on Home", "Put to-dos on Google Calendar", ...(hub === "work" ? ["Google Classroom assignments as to-dos"] : [])], icon: "FileText", color: "#1a73e8", category: "Connections", target: { kind: "officeApp", id: `${hub}-google`, href: "#/pro?app=google" } },
+  // Arise Sign (Dec 3, 2026): send documents to be signed, DocuSign-style, inside the hub (components/sign/SignApp.tsx).
+  { id: `${hub}-sign`, hub, name: "Arise Sign", tagline: "Send documents to sign, sign anything", description: "Upload a PDF or snap photos of a form, drop signature, initial, date and text boxes on it (or let Arise find the signature lines), and send it. Everyone signs from their own private link on any phone or computer, no account needed, one after another or all at once. Track who has opened and signed, send reminders, sign in person on your own device, reuse templates, and download the signed PDF with a certificate of completion and full history.", features: ["Signature, initials, date, name, text and checkbox fields", "Finds the signature lines for you", "Signing order, reminders and expiry", "Sign in person, or sign it yourself", "Templates for forms you send often", "Signed PDF with certificate and history"], category: "Premium", icon: "FileSignature", color: "#4b2a8a", featured: true, target: { kind: "officeApp", id: `${hub}-sign`, href: "#/pro?app=sign" } },
   { id: `${hub}-buddy`, hub, name: "TTS Buddy", tagline: "Worksheets read aloud to students", description: "Snap a photo of any worksheet with your phone. TTS Buddy splits it into one question at a time, and a student on a laptop hears each question and every answer choice read aloud in a natural voice while the words light up. The student opens arisetodo.com/buddy and you pair with a 4-digit code: no student accounts or names needed.", features: ["Snap a worksheet, ready in seconds", "Natural voice with words that light up", "Supports: simpler wording, hints, word banks", "Pairs with a 4-digit code, no student accounts"], category: "Premium", icon: "AudioLines", color: "#0ea5a4", featured: true, target: { kind: "officeApp", id: `${hub}-buddy`, href: "#/pro?app=buddy" } },
   { id: `${hub}-arise-notes`, hub, name: "Arise Notes", tagline: "AI note taker: record, transcribe, summarize", description: "Record a meeting, class or visit (or upload one, up to 2 hours) and get a transcript with times, a clear summary, decisions and action items. Check the to-dos and they go straight into your planner. Templates for IEP meetings, parent conferences, lectures and doctor visits, parent-friendly emails in any language, flashcards and quizzes, and Ask your notes. Free: 60 minutes a month.", features: ["Record live or upload audio and video", "Summaries, decisions and action items", "To-dos and dates into your planner, after you check them", "IEP mode, parent emails, study tools", "Audio deleted after transcription by default"], category: "Premium", icon: "NotebookPen", color: "#6a55dc", featured: true, target: { kind: "officeApp", id: `${hub}-arise-notes`, href: `#/arise-notes?hub=${hub}` } },
   { id: `${hub}-sleep-studio`, hub, name: "Arise Sleep Studio", tagline: "Ultra-realistic rain and sleep sounds", description: "An immersive landscape sanctuary with cinematic raindrops on glass, photo scenery, customizable rain intensity, rich ambient sound, wind mixing, bedtime clock and an automatic sleep timer.", features: ["Rain on glass with detailed reflections", "Looping layered rain and wind sound", "Sleep timer from 15 minutes to 8 hours", "Full screen, high-resolution, landscape-first"], category: hub === "work" ? "Wellness" : "Health & wellness", icon: "Moon", color: "#788cbb", featured: true, target: { kind: "officeApp", id: `${hub}-sleep-studio`, href: `#/ambient?mode=sleep&hub=${hub}` } },
@@ -401,8 +403,8 @@ export const PLUGINS: readonly Plugin[] = [
     features: ["Your own forwarding address", "Works from any email app", "Shows up in Email and Tasks"] },
   // Para Team (pages/ParaTeam.tsx): a teacher's shared space with their paras and 1:1s. Added from
   // the Plugin Store like anything else, by the teacher or by a para joining a team.
-  { id: "work-para-team", hub: "work", name: "Para Team", tagline: "Your paras and 1:1s, all in one place", category: "Planning", icon: "HeartHandshake", color: "#0f766e",
-    target: { kind: "officeApp", id: "work-para-team", href: "#/para-team" },
+  { id: "work-para-team", hub: "work", name: "Para Team", tagline: "Your paras and 1:1s, all in one place", category: "Premium", icon: "HeartHandshake", color: "#0f766e",
+    target: { kind: "officeApp", id: "work-para-team", href: "#/pro?app=para" },
     description: "A shared space for a teacher and their paraprofessionals: schedules, student notes and messages, so everyone knows the plan.",
     features: ["Make a team or join one", "Shared schedules and notes", "Works with free accounts"] },
   // Arise Math, History and Social are no longer offered (Nov 25, 2026): ARISE_APPS stays out of the store.
@@ -685,8 +687,8 @@ export const PLUGINS: readonly Plugin[] = [
     needsNote: "The site admin turns email on once for the whole site.",
     description: "Your own LifeHub address: forward any email to it and it becomes a task.",
     features: ["Your own forwarding address", "Works from any email app", "Lands in Tasks"] },
-  { id: "life-para-team", hub: "life", name: "Para Team", tagline: "Join your teacher's team", category: "Everyday", icon: "HeartHandshake", color: "#0f766e",
-    target: { kind: "officeApp", id: "life-para-team", href: "#/para-team" },
+  { id: "life-para-team", hub: "life", name: "Para Team", tagline: "Join your teacher's team", category: "Premium", icon: "HeartHandshake", color: "#0f766e",
+    target: { kind: "officeApp", id: "life-para-team", href: "#/pro?app=para" },
     description: "For paraprofessionals and 1:1 aides: join the team your teacher made, with the day's schedule, student notes and messages in one place.",
     features: ["Join with your teacher's code", "The day's schedule", "Notes and messages"] },
   // (Arise Math, History and Social left out, Nov 25, 2026.)
@@ -793,7 +795,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|atmosphere|sleep-studio|para-team|buddy)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|atmosphere|sleep-studio|para-team|buddy|sign)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026). */
