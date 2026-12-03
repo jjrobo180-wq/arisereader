@@ -15,6 +15,9 @@ export type DocContent = {
   /** Handwriting and drawings (Dec 2, 2026, from Arise Notes), by id: the picture in the document is
    *  <img data-ink="id">, and this keeps the strokes so tapping it opens it again. Cleaned where it's drawn. */
   inks?: Record<string, unknown>;
+  /** A locked document (Dec 2, 2026): the whole document sealed on the device with the notes password
+   *  (client/src/components/office/docsLock.tsx). html is then empty; nothing else is kept plain. */
+  locked?: { v: 1; iv: string; data: string };
 };
 export type DocPaperLines = "none" | "lined" | "grid" | "dots";
 export type DocPaper = { theme: string; lines: DocPaperLines };
@@ -53,6 +56,7 @@ export function cleanDoc(raw: any): DocContent {
     header: sanitizeHtml(String(raw.header || "")).slice(0, 4000),
     footer: sanitizeHtml(String(raw.footer || "")).slice(0, 4000),
     pageNumbers: !!raw.pageNumbers,
+    ...(raw.locked && raw.locked.v === 1 && typeof raw.locked.iv === "string" && typeof raw.locked.data === "string" && raw.locked.iv.length < 64 ? { locked: { v: 1 as const, iv: raw.locked.iv, data: raw.locked.data } } : {}),
     ...(raw.inks && typeof raw.inks === "object" && !Array.isArray(raw.inks) ? { inks: cleanInks(raw.inks) } : {}),
     ...(raw.paper && typeof raw.paper === "object" && (DOC_PAPER_THEMES.includes(raw.paper.theme) || ["lined", "grid", "dots"].includes(raw.paper.lines))
       ? { paper: { theme: DOC_PAPER_THEMES.includes(raw.paper.theme) ? raw.paper.theme : "paper", lines: ["lined", "grid", "dots"].includes(raw.paper.lines) ? raw.paper.lines : "none" } } : {}),

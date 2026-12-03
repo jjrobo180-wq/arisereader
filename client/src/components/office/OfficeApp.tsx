@@ -4,7 +4,7 @@
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  FileText, Folder, FolderPlus, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw,
+  FileText, Folder, FolderPlus, Lock, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw,
 } from "lucide-react";
 import { DOC_COLORS, DOC_COLOR_NAMES, dateGroups, type DocFolder } from "@shared/office/docOrganize";
 import { Grid3x3 } from "./icons";
@@ -187,7 +187,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: config.color }}>{config.icon}</span>
     {renaming === d.id ? <input autoFocus defaultValue={d.name} className="h-9 flex-1 rounded-md border border-sky-500 px-2 text-sm" aria-label="New name"
         onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== d.name) void act(() => api.save(d.id, { name: v })); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-      : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
+      : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.locked && <Lock size={12} className="mr-1 inline text-slate-500" aria-label="Locked" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
     <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>
   </li>;
   const fileCard = (d: DocEntry) => <div key={d.id} className="group relative rounded-xl bg-white ring-1 ring-slate-200 hover:ring-2 hover:ring-sky-400">

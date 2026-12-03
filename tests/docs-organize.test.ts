@@ -68,3 +68,34 @@ test("the file home shows folders beside the list on an iPad or computer and as 
   assert.match(home, /label: "Move to folder"/);
   assert.match(home, /sort === "modified" \? dateGroups\(shown\)/);
 });
+
+// ─── Stage 5: locked documents ───
+test("a locked document keeps only its sealed copy, and locking clears the unlocked versions", async () => {
+  const { cleanDoc } = await import("../shared/office/docModel");
+  const sealed = cleanDoc({ locked: { v: 1, iv: "abc", data: "xyz" }, html: "<p>secret</p>" });
+  assert.deepEqual(sealed.locked, { v: 1, iv: "abc", data: "xyz" });
+  assert.equal(cleanDoc({ locked: { v: 2, iv: "a", data: "b" } }).locked, undefined);
+  const a = fakeApp();
+  const doc = (await a.send("POST", "/api/docs", { kind: "doc", name: "Private", content: { html: "<p>plain</p>" } })).data.doc;
+  a.tick(11 * 60_000);
+  await a.send("PUT", "/api/docs/:id", { content: { html: "<p>plain 2</p>" } }, { id: doc.id }); // makes a version
+  assert.equal((await a.send("GET", "/api/docs/:id/versions", undefined, { id: doc.id })).data.versions.length, 1);
+  a.tick(11 * 60_000);
+  const locked = (await a.send("PUT", "/api/docs/:id", { content: { html: "", locked: { v: 1, iv: "i", data: "d" } } }, { id: doc.id })).data.doc;
+  assert.equal(locked.locked, true);
+  assert.equal((await a.send("GET", "/api/docs/:id/versions", undefined, { id: doc.id })).data.versions.length, 0, "nothing plain left behind");
+  const opened = (await a.send("GET", "/api/docs/:id", undefined, { id: doc.id })).data;
+  assert.ok(!JSON.stringify(opened).includes("plain"));
+  const unlocked = (await a.send("PUT", "/api/docs/:id", { content: { html: "<p>open again</p>" } }, { id: doc.id })).data.doc;
+  assert.ok(!("locked" in unlocked));
+});
+
+test("locking uses Arise Notes' own password, encryption and Face ID, and an offline phone never makes a second password", () => {
+  const lock = read("client/src/components/office/docsLock.tsx");
+  assert.match(lock, /from "@\/components\/arise-notes\/pages\/pagesLock";/);
+  assert.match(lock, /s\.settings\.vault \?\? \(s\.state === "synced" \? null : undefined\)/);
+  assert.match(lock, /faceIdLoad\(userId\)/);
+  const ed = read("client/src/components/office/DocsEditor.tsx");
+  assert.match(ed, /label: "Lock with password…"/);
+  assert.match(ed, /<LockedScreen name=/);
+});

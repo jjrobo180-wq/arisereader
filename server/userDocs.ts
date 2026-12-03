@@ -34,7 +34,9 @@ const TRASH_DAYS = 30;
 export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean;
   /** Made by Arise Intelligence (the AI Files plugin lists these). */ ai?: boolean;
   /** Organizing (Dec 2, 2026, shared/office/docOrganize.ts): its folder, pinned to the top, a colour. */
-  folder?: string; pinned?: boolean; color?: string };
+  folder?: string; pinned?: boolean; color?: string;
+  /** Locked with the notes password: the file holds only a sealed copy (docsLock.tsx). */
+  locked?: boolean };
 
 /** What a storage bucket needs to do here. The real one is Supabase Storage; tests pass a map. */
 export type DocStore = {
@@ -207,7 +209,11 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
           // A copy for version history, at most every ten minutes.
           const versions = (await store.list(verDir(u, id)).catch(() => [])).filter((n) => n.endsWith(".json")).sort().reverse();
           const last = versions[0] ? Number(versions[0].replace(".json", "")) : 0;
-          if (now() - last >= VERSION_EVERY_MS) {
+          const sealing = !!(req.body.content as any)?.locked;
+          if (sealing && !entry.locked) {
+            // Being locked: the older, unlocked versions go, so nothing plain is left behind.
+            if (versions.length) await store.remove(versions.map((n) => `${verDir(u, id)}/${n}`)).catch(() => {});
+          } else if (now() - last >= VERSION_EVERY_MS) {
             const prev = await store.read(docPath(u, id)).catch(() => null);
             if (prev) {
               await store.write(`${verDir(u, id)}/${now()}.json`, prev).catch(() => {});
@@ -225,13 +231,15 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
         if ("folder" in (req.body || {})) org.folder = isFolderId(req.body.folder) ? req.body.folder : undefined;
         if (typeof req.body?.pinned === "boolean") org.pinned = req.body.pinned || undefined;
         if ("color" in (req.body || {})) org.color = isDocColor(req.body.color) ? req.body.color : undefined;
+        if (typeof req.body?.locked === "boolean") org.locked = req.body.locked || undefined;
+        if (hasContent) org.locked = (req.body.content as any)?.locked ? true : undefined;
         const next: DocEntry = {
           ...entry, ...org,
           name: req.body?.name !== undefined ? cleanName(req.body.name, entry.kind) : entry.name,
           ...(typeof req.body?.starred === "boolean" ? { starred: req.body.starred } : {}),
           updatedAt: onlyOrganized ? entry.updatedAt : at, size: hasContent ? Buffer.byteLength(body) : entry.size,
         };
-        for (const k of ["folder", "pinned", "color"] as const) if (next[k] === undefined) delete next[k];
+        for (const k of ["folder", "pinned", "color", "locked"] as const) if (next[k] === undefined) delete next[k];
         await store.write(docPath(u, id), JSON.stringify({ ...next, content }));
         await writeIndex(u, [next, ...list.filter((e) => e.id !== id)]);
         return next;
@@ -286,6 +294,17 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
   });
   app.post("/api/docs/:id/restore", authMiddleware, trashMove(false));
 
+  // Locking a document clears its older versions, which weren't locked.
+  app.delete("/api/docs/:id/versions", authMiddleware, async (req: any, res) => {
+    const u = uid(req), id = req.params.id;
+    if (!u) return res.status(401).json({ message: "Sign in first." });
+    if (!isId(id)) return res.status(400).json({ message: "That isn't a file." });
+    try {
+      const names = (await store.list(verDir(u, id)).catch(() => [])).filter((n) => n.endsWith(".json"));
+      if (names.length) await store.remove(names.map((n) => `${verDir(u, id)}/${n}`));
+      res.json({ ok: true, removed: names.length });
+    } catch { res.status(500).json({ message: "Couldn't clear the older versions. Try again." }); }
+  });
   app.get("/api/docs/:id/versions", authMiddleware, async (req: any, res) => {
     const u = uid(req), id = req.params.id;
     if (!u || !isId(id)) return res.status(400).json({ message: "That isn't a file." });

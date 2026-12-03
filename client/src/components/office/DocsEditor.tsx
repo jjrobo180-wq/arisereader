@@ -18,11 +18,15 @@ import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml,
 import { ColorGrid, Dialog, DropButton, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
 import { FONT_LINK, loadOfficeFonts } from "./sheetsHelpers";
 import { mailtoLink } from "@/components/arise-notes/exporters";
+import { LockedScreen, PasswordDialog, isLockedDoc, lockNow, useDocLock, useVault } from "./docsLock";
+import type { Vault } from "@shared/arisePages";
 import { InkEditor, blankInk, inkOf, newInkId, photoForInk } from "./docsInk";
 import type { InkPage } from "@shared/arisePages";
 import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, aiTextToHtml, docsAi, newRecordingsSince, noteIdOfHref, recordingHtmlFor, sendToPlanner, takeTypedCommands, useDocRecording, type DocsAiAction, type NotesScreen } from "./docsNotes";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
+/** Locking this document (docsLock.tsx), for the File menu. */
+type LockControls = { locked: boolean; lock: () => void; remove: () => void; lockNow: () => void };
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72];
 const STYLES: { tag: string; label: string; cls: string }[] = [
@@ -31,16 +35,44 @@ const STYLES: { tag: string; label: string; cls: string }[] = [
 ];
 
 export default function DocsEditor({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen?: (id: string) => void }) {
-  const doc = useCloudDoc<DocContent>(id, cleanDoc);
+  const raw = useCloudDoc<DocContent>(id, cleanDoc);
+  const { token, user } = useAuth();
+  const userId = user?.id ? Number(user.id) : undefined;
+  // Locked documents: the notes password is only looked up when this one is locked or being locked.
+  const [ask, setAsk] = useState<"" | "unlock" | "lock" | "remove">("");
+  const { vault, save: saveVault, offline } = useVault(userId, isLockedDoc(raw.content) || !!ask);
+  const locked = useDocLock(raw, vault);
+  const doc = locked.doc;
   useEffect(() => { loadOfficeFonts(); }, []);
+  const gotKey = async (k: CryptoKey, v: Vault) => {
+    const what = ask; setAsk("");
+    if (what === "lock" && doc.content) {
+      if (!vault) saveVault(v); // the first lock made the password
+      await locked.lock(k, v, doc.content);
+      await docsApi(token).clearVersions(id).catch(() => {});
+    } else if (what === "remove") await locked.unlockForGood();
+  };
+  const controls: LockControls = {
+    locked: isLockedDoc(raw.content),
+    lock: () => setAsk("lock"),
+    remove: () => setAsk("remove"),
+    lockNow: () => { void locked.sealNow().then(() => lockNow()); },
+  };
+  const dialog = ask && userId && vault !== undefined
+    ? <PasswordDialog vault={vault} userId={userId} making={ask === "lock" && !vault} onKey={(k, v) => void gotKey(k, v)} onClose={() => setAsk("")} />
+    : ask && offline ? <Dialog title="You're offline" onClose={() => setAsk("")} footer={<button type="button" className={btnPrimary} onClick={() => setAsk("")}>OK</button>}><p className="text-sm text-slate-600">Connect to the internet once so Arise can check your password for locked documents and notes, then try again.</p></Dialog> : null;
+  if (raw.content && locked.shut) return <>
+    <LockedScreen name={raw.name || "Locked document"} onUnlock={() => setAsk("unlock")} onBack={onBack} waiting={!!ask && vault === undefined} />
+    {dialog}
+  </>;
   if (!doc.content) return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-white text-slate-600">
     {doc.loading ? <><div className="h-8 w-8 animate-spin rounded-full border-4 border-sky-200 border-t-sky-600" /><p className="text-sm font-semibold">Opening document…</p></>
       : <><p className="text-sm font-semibold">{doc.error || "That document couldn't be opened."}</p><button type="button" onClick={onBack} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">Back to files</button></>}
   </div>;
-  return <Writer doc={doc as DocHandle} id={id} onBack={onBack} onOpen={onOpen} />;
+  return <><Writer doc={doc as DocHandle} id={id} onBack={onBack} onOpen={onOpen} lock={controls} />{dialog}</>;
 }
 
-function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBack: () => void; onOpen?: (id: string) => void }) {
+function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string; onBack: () => void; onOpen?: (id: string) => void; lock: LockControls }) {
   const { token } = useAuth();
   const api = docsApi(token);
   const content = doc.content;
@@ -339,6 +371,11 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { label: "Open a Word or text file here…", onClick: () => void importInto() },
       { label: "Download", sub: [{ label: "Microsoft Word (.docx)", onClick: () => download("docx") }, { label: "PDF document (.pdf)", onClick: print }, { label: "Web page (.html)", onClick: () => download("html") }, { label: "Markdown (.md)", onClick: () => download("md") }, { label: "Plain text (.txt)", onClick: () => download("txt") }] },
       { label: "Email…", onClick: () => { flushHtml(); window.location.href = mailtoLink(doc.name || "Document", htmlText(html())); } },
+      { sep: true },
+      ...(lock.locked ? [
+        { label: "Lock now", onClick: () => { flushHtml(); lock.lockNow(); } },
+        { label: "Remove lock…", onClick: () => { flushHtml(); lock.remove(); } },
+      ] : [{ label: "Lock with password…", hint: "Face ID on iPhone", onClick: () => { flushHtml(); lock.lock(); } }]) as MenuItem[],
       { sep: true }, { label: "Page setup", onClick: () => setDialog("page") }, { label: "Version history", onClick: () => setDialog("versions") }, { label: "Print", keys: "Ctrl+P", onClick: print }, { sep: true },
       { label: "Move to trash", danger: true, onClick: () => void trash() },
     ] },
