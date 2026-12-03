@@ -1,7 +1,7 @@
 // Your own hubs on this device (shared/hubSpaces.ts, server/hubSpaces.ts): the list, the + screen to make, join,
 // rename, recolour and share hubs (and rename and recolour WorkHub, LifeHub and FamilyHub), the "you're in a
 // sub-hub" bar, and which hub is open (HubSpaceContext).
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Layers, Plus, Trash2, Users, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
@@ -231,6 +231,28 @@ function SubHubTabs({ root, rootName, rootHref, openId, night = false }: { root:
 
 const FULL_NAMES: Record<BuiltInHub, string> = { work: "WorkHub", life: "LifeHub", family: "FamilyHub" };
 
+/**
+ * How much of the banner is still on screen under the top bar, as --hub-banner-left (px) on the page (Dec 3, 2026).
+ * The hubs' sidebars stick under the top bar and take the rest of the screen less this, so at the top of the page the
+ * banner doesn't push the sidebar's end (the Plugin Store) off the bottom, and once it has scrolled away the sidebar
+ * fills the screen again.
+ */
+export function useBannerRoom(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const root = document.documentElement;
+    let frame = 0;
+    const update = () => { frame = 0; const h = el.offsetHeight; root.style.setProperty("--hub-banner-left", `${Math.max(0, Math.round(h - Math.max(0, window.scrollY)))}px`); };
+    const soon = () => { if (!frame) frame = requestAnimationFrame(update); };
+    update();
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(soon) : null;
+    ro?.observe(el);
+    return () => { window.removeEventListener("scroll", soon); window.removeEventListener("resize", soon); ro?.disconnect(); if (frame) cancelAnimationFrame(frame); root.style.removeProperty("--hub-banner-left"); };
+  }, [ref]);
+}
+
 /** The bar under the top bar in every hub (Dec 3, 2026): "You're in <hub>." (for a sub-hub, which hub it's inside,
  *  with the way back), and the hub's sub-hub tabs when it has any. It takes the top bar's own background class
  *  (`barBg`), so it blends into the bar in day and night and every theme; a hub's colour is only on its icon.
@@ -238,6 +260,8 @@ const FULL_NAMES: Record<BuiltInHub, string> = { work: "WorkHub", life: "LifeHub
  *  then the sub-hub tabs and their +. Phones keep two rows. */
 export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | HubSpace; night?: boolean; barBg: string }) {
   const { spaces, looks } = useHubSpaces();
+  const ref = useRef<HTMLDivElement>(null);
+  useBannerRoom(ref);
   const space = typeof hub === "string" ? null : hub;
   const nameOf = (h: BuiltInHub) => looks[h]?.name || FULL_NAMES[h];
   const name = space ? space.name : nameOf(hub as BuiltInHub);
@@ -251,7 +275,7 @@ export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | Hub
   const tabs = subHubsOf(spaces, root).length > 0;
   const ink = night ? { text: "#cbd5e1", strong: "#ffffff", line: "rgba(255,255,255,.07)", chip: "rgba(255,255,255,.1)" } : { text: "#475569", strong: "#0f172a", line: "rgba(15,23,42,.07)", chip: "rgba(15,23,42,.06)" };
   const shared = space && space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : "";
-  return <div className={`${barBg} px-4`} style={{ borderTop: `1px solid ${ink.line}`, borderBottom: `1px solid ${ink.line}` }} data-duo-chrome="" data-testid="hub-banner">
+  return <div className={`${barBg} px-4`} style={{ borderTop: `1px solid ${ink.line}`, borderBottom: `1px solid ${ink.line}` }} data-duo-chrome="" data-testid="hub-banner" ref={ref}>
     <div className="lg:flex lg:items-center lg:gap-4" data-testid="hub-banner-row">
     <div className="flex min-h-9 items-center gap-2 py-1.5 text-[13px] font-medium lg:min-w-0 lg:shrink" style={{ color: ink.text }}>
       <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden />
