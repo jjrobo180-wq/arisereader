@@ -15,6 +15,35 @@ export const MONEY = "\uE024";
 const hideMoney = (t: string) => String(t || "").replace(/\\\$/g, MONEY);
 const showMoney = (t: string) => t.replace(/\uE024/g, () => "\\$");
 
+/**
+ * Arithmetic the AI wrapped in maths ("$10\% = $", "$6 \div 3 = $______", "$100 \times 50\%$") becomes plain text with
+ * the real signs (10% =, 6 ÷ 3 =, 100 × 50%), for a supported test (Dec 3, 2026: the page showed "$10\% = $" and
+ * "$$6 ÷ 3 ="). Real maths (a fraction, a root, a power) stays maths. A bare amount in a money problem ("a $20$ meal")
+ * becomes money (\$20).
+ */
+const MONEY_WORDS = /\$|\b(price|cost|costs|pay|pays|paid|meal|sold|sell|sells|commission|earns?|dollars?|wage|per hour|raise|coupon|tax|sale|discount|markup|spend|spent|bill)\b/i;
+export function flattenSimpleMath(text: string, money = MONEY_WORDS.test(text)): string {
+  const t = hideMoney(text);
+  const out = t.replace(/\$\$([^$]+)\$\$|\$([^$\n]*)\$/g, (m, display: string | undefined, inline: string | undefined) => {
+    const inner = (display ?? inline ?? "");
+    if (/\\(?:d?t?frac|sqrt|sum|int|overline|begin)|\^|_\{/.test(inner)) return m;
+    let plain = inner.replace(/\\left\s*\||\\right\s*\||\\vert|\\lvert|\\rvert/g, "|").replace(/\\text\{([^{}]*)\}|\\mathrm\{([^{}]*)\}/g, (_x, a, b) => a ?? b ?? "")
+      .replace(/\\times/g, "×").replace(/\\div/g, "÷").replace(/\\cdot/g, "·").replace(/\\%/g, "%").replace(/\\pm/g, "±").replace(/\\le(q)?\b/g, "≤").replace(/\\ge(q)?\b/g, "≥").replace(/\\ne(q)?\b/g, "≠")
+      .replace(/\\[,;!: ]/g, " ").replace(/\\\$/g, MONEY).replace(/\\(?:left|right)/g, "");
+    if (/\\[a-zA-Z]/.test(plain)) return m;
+    plain = plain.replace(/\s*([×÷=+±≤≥≠])\s*/g, " $1 ").replace(/\s{2,}/g, " ");
+    const bare = plain.trim();
+    if (money && /^\d[\d,]*(\.\d{1,2})?$/.test(bare)) return `${MONEY}${bare}`;
+    // Keep the space the maths sat in ("$20 - $______" is "20 - ______").
+    return inline !== undefined && /\s$/.test(inner) ? `${bare} ` : bare;
+  });
+  // A percent sign left escaped outside the maths ("______\%") is just a percent sign.
+  return showMoney(out.split(/(\$[^$\n]*\$)/g).map((p, i) => (i % 2 ? p : p.replace(/\\%/g, "%"))).join("")).replace(/[ \t]{2,}/g, " ");
+}
+
+/** "Step 1: Find …" and "Part 2: …" in a step frame: the page numbers the steps already. */
+export const stripStepLabel = (t: string) => String(t || "").replace(/^\s*(?:step|part)\s*\d+\s*[:.)\-–]\s*/i, "");
+
 /** The parts of a text outside $…$, changed by `fn`; the maths is left as it is. Money (\$) is never maths. */
 function outsideMath(text: string, fn: (plain: string) => string): string {
   return showMoney(hideMoney(text).split(/(\$\$[^$]+\$\$|\$[^$\n]+\$)/g).map((p, i) => (i % 2 ? p : fn(p))).join(""));
@@ -36,7 +65,7 @@ export function protectMoney(text: string): string {
     const j = t.indexOf("$", i + 1);
     const span = j > 0 ? t.slice(i + 1, j) : "";
     const startsAmount = /^\d/.test(t.slice(i + 1)) || /^_{2,}/.test(t.slice(i + 1));
-    const money = startsAmount && (j < 0 || span.includes("\n") || /[A-Za-z]{3,}/.test(span.replace(/\\[a-zA-Z]+/g, "")) || /[\s+\-−=×÷*/,]$/.test(span) || /^\d/.test(t.slice(j + 1)) || /^_{2,}/.test(t.slice(i + 1)));
+    const money = startsAmount && !/\\[a-zA-Z%]/.test(span) && (j < 0 || span.includes("\n") || /[A-Za-z]{3,}/.test(span.replace(/\\[a-zA-Z]+/g, "")) || /[\s+\-−=×÷*/,]$/.test(span) || /^\d/.test(t.slice(j + 1)) || /^_{2,}/.test(t.slice(i + 1)));
     if (money) { out += MONEY; continue; }
     if (j > 0) { out += t.slice(i, j + 1); i = j; continue; }
     out += c;
@@ -128,8 +157,11 @@ function stripChoices(prompt: string, at: number): string {
 
 const isMathy = (ws: GenWorksheet) => /math|algebra|geometry|calculus|statistics|arithmetic/i.test(`${ws.subject || ""} ${ws.title}`) || ws.sections.some((s) => s.items.some((it) => /\$[^$]+\$/.test(it.prompt)));
 
-function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
-  const fix = (t: string) => unwrapPlainNumbers(mathy ? fractionsToMath(wrapBareLatex(protectMoney(t))) : wrapBareLatex(protectMoney(t)));
+function polishItem(it: WorksheetItem, mathy: boolean, supported = false): WorksheetItem {
+  // A supported test is read by students who need it plain: arithmetic as text, money as money (flattenSimpleMath).
+  const money = supported && MONEY_WORDS.test([it.prompt, it.hint, ...(it.steps || []), it.answerBox, it.answer].join(" "));
+  const flat = (t: string) => (supported ? flattenSimpleMath(protectMoney(t), money) : t);
+  const fix = (t: string) => unwrapPlainNumbers(mathy ? fractionsToMath(wrapBareLatex(protectMoney(flat(t)))) : wrapBareLatex(protectMoney(flat(t))));
   let prompt = fix(paperWords(cleanPrompt(it.prompt)));
   let choices = it.choices?.map((c) => fix(cleanChoice(c))).filter(Boolean);
   let kind = it.kind;
@@ -141,7 +173,8 @@ function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
   }
   const out: WorksheetItem = { ...it, prompt, answer: fix(it.answer) };
   if (it.hint) out.hint = fix(it.hint);
-  if (it.steps) out.steps = it.steps.map(fix);
+  if (it.steps) out.steps = it.steps.map((x) => fix(stripStepLabel(x)));
+  if (supported && out.choices) out.choices = out.choices.map((c) => fix(c));
   if (it.answerBox) out.answerBox = protectMoney(it.answerBox);
   if (choices?.length) out.choices = choices; else delete out.choices;
   if (kind) out.kind = kind;
@@ -159,9 +192,9 @@ function polishItem(it: WorksheetItem, mathy: boolean): WorksheetItem {
   return out;
 }
 
-function polishSection(s: WorksheetSection, mathy: boolean): WorksheetSection {
+function polishSection(s: WorksheetSection, mathy: boolean, supported = false): WorksheetSection {
   const fix = (t: string) => unwrapPlainNumbers(paperWords(mathy ? fractionsToMath(wrapBareLatex(protectMoney(t))) : wrapBareLatex(protectMoney(t))));
-  const out: WorksheetSection = { ...s, heading: s.heading.replace(TEACHER_WORDS, " ").replace(/\s{2,}/g, " ").trim(), items: s.items.map((it) => polishItem(it, mathy)) };
+  const out: WorksheetSection = { ...s, heading: s.heading.replace(TEACHER_WORDS, " ").replace(/\s{2,}/g, " ").trim(), items: s.items.map((it) => polishItem(it, mathy, supported)) };
   if (s.directions) out.directions = fix(s.directions.replace(TEACHER_WORDS, " ").trim());
   if (s.passage) out.passage = unwrapPlainNumbers(mathy ? fractionsToMath(wrapBareLatex(protectMoney(s.passage))) : wrapBareLatex(protectMoney(s.passage)));
   return out;
@@ -173,16 +206,16 @@ function polishSection(s: WorksheetSection, mathy: boolean): WorksheetSection {
  */
 export function polishWorksheet(ws: GenWorksheet, kind?: PolishKind): GenWorksheet {
   const mathy = isMathy(ws);
-  const out: GenWorksheet = { ...ws, title: unwrapPlainNumbers(ws.title).replace(/\$/g, ""), sections: ws.sections.map((s) => polishSection(s, mathy)) };
+  const out: GenWorksheet = { ...ws, title: unwrapPlainNumbers(ws.title).replace(/\$/g, ""), sections: ws.sections.map((s) => polishSection(s, mathy, !!ws.spacious)) };
   if (ws.instructions) {
     let inst = unwrapPlainNumbers(paperWords(mathy ? fractionsToMath(wrapBareLatex(protectMoney(ws.instructions))) : wrapBareLatex(protectMoney(ws.instructions))));
     // "There are no right or wrong answers" on a page with questions that have one isn't true.
     if (out.sections.some((x) => x.items.some((it) => it.kind === "choice" || it.kind === "truefalse"))) inst = inst.replace(/\s*There (?:are|is) no right or wrong answers?\.?/i, "").trim();
     out.instructions = inst;
   }
-  if (ws.toolbox) out.toolbox = { ...ws.toolbox, facts: ws.toolbox.facts.map((f) => unwrapPlainNumbers(wrapBareLatex(protectMoney(f)))) };
+  if (ws.toolbox) out.toolbox = { ...ws.toolbox, facts: ws.toolbox.facts.map((f) => unwrapPlainNumbers(wrapBareLatex(protectMoney(ws.spacious ? flattenSimpleMath(protectMoney(f), false) : f)))) };
   if (ws.teacherNotes) {
-    const m = (t: string) => unwrapPlainNumbers(wrapBareLatex(protectMoney(t)));
+    const m = (t: string) => unwrapPlainNumbers(wrapBareLatex(protectMoney(ws.spacious ? flattenSimpleMath(protectMoney(t)) : t)));
     const tn = ws.teacherNotes;
     out.teacherNotes = { ...tn, rows: tn.rows.map((r) => ({ ...r, original: m(r.original), modified: m(r.modified), answer: m(r.answer) })),
       ...(tn.summary ? { summary: m(tn.summary) } : {}), ...(tn.supports ? { supports: tn.supports.map(m) } : {}), ...(tn.scoring ? { scoring: m(tn.scoring) } : {}) };
@@ -204,6 +237,15 @@ export function worksheetProblems(ws: GenWorksheet): string[] {
     if (!String(it.answer || "").trim()) out.push(`Question ${n} has no "answer" for the answer key.`);
     if (/\\(?:frac|times|div|sqrt)/.test(p.replace(/\$[^$]*\$/g, ""))) out.push(`Question ${n} has maths outside $ signs. Every bit of maths goes between $ signs.`);
     if (/\(\s*\)|_{3,}\s*(?:cup|cups|ounces|inches)/i.test(p) && /\bneeds\b|\buses\b/i.test(p) && !/\$/.test(p)) out.push(`Question ${n} is missing its numbers. Write the numbers into the question.`);
+  }
+  // A supported test: the help goes in the hint and steps, never as a worked example glued to the question.
+  if (ws.spacious) {
+    let k = 0;
+    for (const s of ws.sections) for (const it of s.items) {
+      k++;
+      if (/\bworked example\b|\bexample\s*:/i.test(it.prompt)) out.push(`Question ${k} has a worked example in its prompt. Take it out: the prompt is only the problem; the help goes in "hint" and "steps".`);
+      if (!it.hint && !it.steps?.length) out.push(`Question ${k} has no "hint" and no "steps". Give it a hint and 2 to 4 fill-in steps.`);
+    }
   }
   const seen = new Map<string, number>();
   n = 0;

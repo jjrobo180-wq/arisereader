@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { cleanWorksheet } from "../shared/lessonPlanner";
-import { polishWorksheet, protectMoney } from "../shared/worksheetQuality";
+import { flattenSimpleMath, polishWorksheet, protectMoney, stripStepLabel, worksheetProblems } from "../shared/worksheetQuality";
 import { cleanVisual, renderVisual } from "../shared/worksheetVisuals";
 import { DEFAULT_STYLES, MOD_STYLES } from "../shared/modTests";
 import { mathHtml, worksheetHtml } from "../client/src/lib/lessonExport";
@@ -81,4 +81,31 @@ test("the modified test is made the supported way, from the original PDF itself"
   assert.match(server, /attachments = a\.mode === "modtest" && a\.makeKind === "test"\s*\? \[\.\.\.up\.attachments\.filter\(\(x\) => x\.startsWith\("data:application\/pdf"\)/);
   assert.ok(MOD_STYLES.some((s) => s.id === "friendlyNumbers"));
   assert.deepEqual(DEFAULT_STYLES.slice(0, 2), ["friendlyNumbers", "scaffolded"]);
+});
+
+test("a supported test reads plainly: arithmetic as text, money as money, steps without their own labels", () => {
+  const f = (t: string, money?: boolean) => protectMoney(flattenSimpleMath(protectMoney(t), money));
+  assert.equal(f("$10\\% = $ divide by 10", false), "10% = divide by 10");
+  assert.equal(f("Find the scale factor: $6 \\div 3 = $______", false), "Find the scale factor: 6 ÷ 3 = ______");
+  assert.equal(f("Lin's father pays for a $20$ meal."), "Lin's father pays for a \\$20 meal.");
+  assert.equal(f("Subtract: $20 − $______ = $______"), "Subtract: \\$20 − \\$______ = \\$______");
+  assert.equal(f("$0.5 \\times 100\\% = $ ______\\%", false), "0.5 × 100% = ______%");
+  assert.equal(f("$c = \\frac{2}{3}l$", false), "$c = \\frac{2}{3}l$", "real maths stays maths");
+  assert.equal(stripStepLabel("Step 1: Find the scale factor"), "Find the scale factor");
+  assert.equal(stripStepLabel("Part 2: Discount price"), "Discount price");
+  // The Unit 4 test made Dec 3, 2026 ("Unit 4 Test no.pdf"), as it printed: fixed when printed.
+  const ws = polishWorksheet(cleanWorksheet({ title: "Unit 4 Test", spacious: true, sections: [{ heading: "Store Sale", items: [
+    { part: "a", skill: "discount", kind: "short", prompt: "Worked example: 10% off 20 is 2 off. The regular price of a T-shirt is $20$. What is the discount price?", hint: "Find 10% of the regular price.", steps: ["Step 1: Discount amount: $20 \\times 10\\% = $ ______", "Step 2: Discount price: $20 - ______ = $______"], answerBox: "Sale price: $", answer: "18" },
+  ] }] })!);
+  const it = ws.sections[0].items[0];
+  assert.match(it.prompt, /T-shirt is \\\$20\./);
+  assert.equal(it.steps![0], "Discount amount: 20 × 10% = ______");
+  assert.ok(!/Step \d/.test(it.steps!.join(" ")));
+  // A worked example glued to the question goes back to the AI to take out.
+  assert.ok(worksheetProblems(ws).some((p) => /worked example in its prompt/.test(p)));
+});
+
+test("the AI is told: no worked examples, plain arithmetic, money with its $, friendlier numbers, and a real example", () => {
+  const server = read("server/lessonPlanner.ts");
+  for (const rule of ['NEVER write "Worked example" anywhere', "Write arithmetic as plain text with the real signs", "Money always has its dollar sign", "never divide by a decimal like 0.9", '"heading": "Store Sale"', "Scaffolded: every problem gets a hint and 2 to 4 fill-in steps (no worked examples anywhere)."]) assert.ok(server.includes(rule), rule);
 });
