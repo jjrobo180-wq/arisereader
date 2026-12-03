@@ -2,6 +2,9 @@
 // colours and highlight, lists and checklists, tables, images, links, page breaks, page size and
 // margins, header, footer and page numbers, find and replace, word count, an outline, Markdown-style
 // shortcuts, version history, Word/PDF/HTML/text in and out, and an AI writing helper.
+// With Arise Notes inside (Dec 2, 2026, docsNotes.tsx): record a meeting or class into the document (the 🎙 button or
+// typing @ariserecord), upload a recording, a recording's transcript and AI tools, voice memos and Ask AI. Most of it is
+// in the menus Docs already had, so the screen stays as simple as it was.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Image as ImageIcon, Italic, Link as LinkIcon, List, Printer, Sparkles, Star, Table as TableIcon, Underline, FileText,
@@ -13,6 +16,7 @@ import { useSavedChoice } from "@/lib/useSavedChoice";
 import { DOC_FONTS, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent } from "@shared/office/docModel";
 import { ColorGrid, Dialog, DropButton, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
 import { FONT_LINK, loadOfficeFonts } from "./sheetsHelpers";
+import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, newRecordingsSince, noteIdOfHref, recordingHtmlFor, takeTypedCommands, useDocRecording, type NotesScreen } from "./docsNotes";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -51,7 +55,9 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const [, setTick] = useState(0);
   const [toast, setToast] = useState("");
   const say = (m: string) => { setToast(m); window.setTimeout(() => setToast(""), 3000); };
-  const [dialog, setDialog] = useState<null | "find" | "page" | "link" | "table" | "words" | "ai" | "versions" | "chars" | "shortcuts">(null);
+  const [dialog, setDialog] = useState<null | "find" | "page" | "link" | "table" | "words" | "ai" | "versions" | "chars" | "shortcuts" | "ask" | "recording">(null);
+  /** Arise Notes' screens over the document (docsNotes.tsx), and when they opened (to add a recording made there). */
+  const [notesScreen, setNotesScreen] = useState<(NotesScreen & { since: number }) | null>(null);
   const [state, setState] = useState({ block: "p", font: "Arial", size: 11, b: false, i: false, u: false, s: false, align: "left", ul: false, ol: false, inTable: false });
   const [starred, setStarred] = useState(false);
   useEffect(() => { api.list("doc").then((all) => setStarred(!!all.find((d) => d.id === id)?.starred)).catch(() => {}); // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -72,10 +78,33 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     const html = sanitizeHtml(ed.current.innerHTML);
     doc.setContent((c) => (c.html === html ? c : { ...c, html }));
   }, [doc]);
-  const changed = () => { if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(flushHtml, 500); setTick((t) => t + 1); };
+  const changed = () => {
+    // Typed @ariserecord, @arisepause, @ariseresume, @arisestop and @arisemark run and are taken out.
+    if (ed.current) { const cmds = takeTypedCommands(ed.current); cmds.forEach((c) => recording.run(c)); }
+    if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(flushHtml, 500); setTick((t) => t + 1);
+  };
   useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); flushHtml(); } }, [flushHtml]);
   /** Replaces the whole page (restore, import, AI) — undoable with Ctrl+Z through the browser. */
   const replaceAll = (html: string) => { if (!ed.current) return; ed.current.focus(); document.execCommand("selectAll"); document.execCommand("insertHTML", false, sanitizeHtml(html) || "<p><br></p>"); changed(); };
+  /** Adds to the end of the document (a recording's write-up). If the document was closed while it finished, it's saved there anyway. */
+  const appendHtml = (h: string) => {
+    if (ed.current?.isConnected) { ed.current.insertAdjacentHTML("beforeend", sanitizeHtml(h)); changed(); ed.current.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "end" }); return; }
+    void (async () => { try { const d = await api.open<DocContent>(id); const c = cleanDoc(d.content); await api.save(id, { content: { ...c, html: `${c.html}${sanitizeHtml(h)}` } }); } catch { /* kept in Arise Notes: Insert → Recording adds it */ } })();
+  };
+  // Recording into this document (docsNotes.tsx): the summary and the whole transcript are added when it stops.
+  const recording = useDocRecording((h, quiet) => { appendHtml(h); if (!quiet) say("The recording's summary and transcript are in your document."); }, (m) => say(m));
+  /** Coming back from Arise Notes' screens: a recording uploaded there is added to the document. */
+  const closeNotes = async () => {
+    const since = notesScreen?.since ?? Date.now(); const wasUpload = notesScreen && "page" in notesScreen && notesScreen.page === "upload";
+    setNotesScreen(null);
+    if (!wasUpload) return;
+    try {
+      const r = await newRecordingsSince(since);
+      for (const nid of r.ready) appendHtml(await recordingHtmlFor(nid));
+      if (r.ready.length) say(`Added ${r.ready.length === 1 ? "the recording" : `${r.ready.length} recordings`} to your document.`);
+      else if (r.waiting) say("Still being written down. Add it later from Insert → Recording.");
+    } catch (e: any) { say(e.message); }
+  };
 
   // ─── Selection ───
   const saveSel = () => { const s = window.getSelection(); if (s && s.rangeCount && ed.current?.contains(s.anchorNode)) savedRange.current = s.getRangeAt(0).cloneRange(); };
@@ -231,6 +260,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       if (e.clientX - rect.left < 22) { li.setAttribute("data-checked", li.getAttribute("data-checked") === "true" ? "false" : "true"); changed(); }
     }
     const a = (e.target as HTMLElement).closest("a");
+    const noteId = noteIdOfHref(a?.getAttribute("href"));
+    if (noteId) { e.preventDefault(); flushHtml(); setNotesScreen({ note: noteId, since: Date.now() }); return; }
     if (a && (e.ctrlKey || e.metaKey)) window.open(a.getAttribute("href") || "", "_blank", "noopener");
   };
 
@@ -305,7 +336,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { label: "Horizontal line", onClick: () => insertHtml("<hr><p><br></p>") }, { label: "Page break", keys: "Ctrl+Enter", onClick: () => insertHtml('<div data-page-break=""></div><p><br></p>') },
       { label: "Checklist", icon: <CheckSquare size={14} />, onClick: checklist }, { label: "Today's date", onClick: () => insertHtml(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })) },
       { label: "Special characters", onClick: () => { saveSel(); setDialog("chars"); } }, { label: "Table of contents", onClick: () => insertHtml(tocHtml(ed.current)) }, { sep: true },
-      { label: "Header and footer", onClick: () => setDialog("page") },
+      { label: "Header and footer", onClick: () => setDialog("page") }, { sep: true },
+      { label: "Recording…", icon: <MicIcon size={14} />, onClick: () => { saveSel(); setDialog("recording"); } },
     ] },
     { label: "Format", items: (): MenuItem[] => [
       { label: "Text", sub: [{ label: "Bold", keys: "Ctrl+B", onClick: () => exec("bold") }, { label: "Italic", keys: "Ctrl+I", onClick: () => exec("italic") }, { label: "Underline", keys: "Ctrl+U", onClick: () => exec("underline") }, { label: "Strikethrough", onClick: () => exec("strikeThrough") }, { label: "Superscript", onClick: () => exec("superscript") }, { label: "Subscript", onClick: () => exec("subscript") }] },
@@ -317,7 +349,12 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { sep: true }, { label: "Clear formatting", keys: "Ctrl+\\", onClick: () => exec("removeFormat") },
     ] },
     { label: "Tools", items: (): MenuItem[] => [
-      { label: "AI writing helper", icon: <Sparkles size={14} />, onClick: () => { saveSel(); setDialog("ai"); } }, { label: "Word count", onClick: () => setDialog("words") }, { label: "Keyboard shortcuts", onClick: () => setDialog("shortcuts") },
+      { label: "AI writing helper", icon: <Sparkles size={14} />, onClick: () => { saveSel(); setDialog("ai"); } }, { label: "Ask AI about this document", onClick: () => { saveSel(); setDialog("ask"); } }, { sep: true },
+      { label: recording.state === "idle" ? "Record a meeting or class" : "Stop recording", icon: <MicIcon size={14} />, onClick: () => (recording.state === "idle" ? void recording.start() : void recording.stop()) },
+      { label: "Upload a recording (audio or video)", onClick: () => { flushHtml(); setNotesScreen({ page: "upload", since: Date.now() }); } },
+      { label: "Voice memo to a to-do", onClick: () => setNotesScreen({ page: "memo", since: Date.now() }) },
+      { label: "Ask your recordings", onClick: () => setNotesScreen({ page: "ask", since: Date.now() }) }, { sep: true },
+      { label: "Word count", onClick: () => setDialog("words") }, { label: "Keyboard shortcuts", onClick: () => setDialog("shortcuts") },
     ] },
   ];
 
@@ -330,6 +367,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Document name" data-testid="docs-name" className="min-w-0 max-w-[60vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold text-slate-900 hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n = !starred; setStarred(n); void api.save(id, { starred: n }).catch(() => setStarred(!n)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
+          {recording.state === "idle" && <button type="button" onClick={() => void recording.start()} aria-label="Record a meeting or class into this document" title="Record a meeting or class into this document" data-testid="docs-record"
+            className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-rose-600 hover:bg-rose-50"><MicIcon size={16} /><span className="hidden sm:inline">Record</span></button>}
         </div>
         <MenuBar menus={menus} />
       </div>
@@ -383,6 +422,7 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       </div>}
     </div>
 
+    <RecordingBar r={recording} />
     {/* Page */}
     <div className="flex min-h-0 flex-1 border-t border-slate-200">
       {outline === "on" && <aside className="hidden w-56 shrink-0 overflow-auto border-r border-slate-200 bg-white p-3 text-sm md:block" data-testid="docs-outline">
@@ -418,6 +458,9 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     {dialog === "ai" && <AiWriter token={token} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
     {dialog === "versions" && <Versions token={token} id={id} onClose={() => setDialog(null)} onRestore={(c) => { setDialog(null); replaceAll(c.html); setPage({ page: c.page, header: c.header, footer: c.footer, pageNumbers: c.pageNumbers }); say("Restored. Undo brings back what you had."); }} />}
     {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)} wide><div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{[["Ctrl + B / I / U", "Bold, italic, underline"], ["Ctrl + Alt + 1–4", "Heading 1–4"], ["Ctrl + Alt + 0", "Normal text"], ["Ctrl + Shift + 7 / 8 / 9", "Numbered list / bullets / checklist"], ["Tab / Shift + Tab", "Indent list item, next table cell"], ["Ctrl + K", "Link"], ["Ctrl + Enter", "Page break"], ["Ctrl + F / H", "Find / replace"], ["Ctrl + \\", "Clear formatting"], ["Ctrl + P", "Print or PDF"], ["# + space", "Heading 1 (## for 2)"], ["- + space", "Bulleted list"], ["1. + space", "Numbered list"], ["[] + space", "Checklist"], ["> + space", "Quote"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><span>{v}</span><kbd className="rounded bg-slate-100 px-1.5 font-mono text-xs">{k}</kbd></div>)}</div></Dialog>}
+    {dialog === "recording" && <RecordingPicker onClose={() => setDialog(null)} onPick={(h) => { setDialog(null); insertHtml(h); say("Added the recording to your document."); }} />}
+    {dialog === "ask" && <AskDocDialog text={() => htmlText(html())} onClose={() => setDialog(null)} onInsert={(h) => { setDialog(null); insertHtml(h); say("Added. Undo removes it."); }} />}
+    {notesScreen && <NotesOverlay screen={notesScreen} onClose={() => void closeNotes()} />}
     {toast && <div role="status" className="pointer-events-none fixed bottom-6 left-1/2 z-[1100] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xl">{toast}</div>}
   </div>;
 }

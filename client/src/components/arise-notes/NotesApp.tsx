@@ -74,7 +74,7 @@ export type NotesDuo = {
 };
 /** To Do's page names for Notes' screens, and back. */
 export const notesRouteOf = (page: string | null | undefined): Route =>
-  page === "record" ? { name: "record" } : page === "upload" ? { name: "upload" } : page === "ask" ? { name: "undercover" } : page === "memo" ? { name: "memo" }
+  page?.startsWith("note:") ? { name: "note", id: page.slice(5) } : page === "record" ? { name: "record" } : page === "upload" ? { name: "upload" } : page === "ask" ? { name: "undercover" } : page === "memo" ? { name: "memo" }
   : page === "apps" ? { name: "apps" } : page === "settings" ? { name: "settings" } : { name: "pages" };
 export const notesPageOf = (r: Route): string =>
   r.name === "record" || r.name === "upload" || r.name === "memo" ? r.name : r.name === "ask" || r.name === "undercover" ? "ask"

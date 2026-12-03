@@ -39,7 +39,7 @@ export function mergeHeard(heard: Segment[], add: Segment[]): Segment[] {
   return [...byIdx.values()].sort((a, b) => a.idx - b.idx);
 }
 
-export function useNoteRecording(ctx: AppCtx, onWritten: (html: string, title: string, quiet: boolean) => void, say: (m: string) => void) {
+export function useNoteRecording(ctx: AppCtx, onWritten: (html: string, title: string, quiet: boolean, noteId: string) => void, say: (m: string) => void) {
   const [state, setState] = useState<NoteRecState>("idle");
   const [secs, setSecs] = useState(0);
   const [level, setLevel] = useState(0);
@@ -77,7 +77,7 @@ export function useNoteRecording(ctx: AppCtx, onWritten: (html: string, title: s
     } catch (e: any) { say(e?.message ? `${e.message} The transcript is still added to your note.` : "The summary couldn't be written, but the transcript is added to your note."); }
     const segments = full?.segments.length ? full.segments : heard.current;
     if (segments.length || full?.summary) {
-      written.current(recordingHtml({ title: full?.title || n.title, createdAt: full?.createdAt || started.current, durationSecs: full?.durationSecs || Math.round(r.elapsed), template: full?.template || n.template, summary: full?.summary ?? null, segments, speakers: full?.speakers ?? {} }), full?.title || n.title, quiet);
+      written.current(recordingHtml({ title: full?.title || n.title, createdAt: full?.createdAt || started.current, durationSecs: full?.durationSecs || Math.round(r.elapsed), template: full?.template || n.template, summary: full?.summary ?? null, segments, speakers: full?.speakers ?? {} }), full?.title || n.title, quiet, n.id);
     } else if (!quiet) say("Nothing was heard in that recording, so nothing was added to the note.");
     ctx.refreshNotes();
     rec.current = null; note.current = null; sender.current = null; heard.current = [];
