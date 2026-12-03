@@ -211,7 +211,8 @@ import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
+import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
+import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
 
 import HeaderShortcut from "@/components/HeaderShortcut";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
@@ -996,6 +997,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Health & fitness kits are gone (Cooked covers them): hidden from the menu even if added before.
   /** Health & Fitness trackers added as their own apps (shared/fitGroups.ts), in the gallery's order. Not in FamilyHub. */
   const myTrackers = familySpace ? [] : (family.fitInstalled ?? []).map((id) => FIT_PLUGIN_BY_ID.get(id)).filter((t): t is NonNullable<ReturnType<typeof FIT_PLUGIN_BY_ID.get>> => !!t);
+  // Arise Link: mini plugins can fill a Child or Name box from the family, and send rows to each other.
+  useKitFlowSource(useMemo(() => hubPeople(family.members), [family.members]), family.kitInstalled ?? []);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
   /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
    *  icon and color, like the other plugins (Dec 1, 2026). */

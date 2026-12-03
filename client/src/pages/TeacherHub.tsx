@@ -240,7 +240,9 @@ import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { linkables, setWorkItems, workItems } from "@shared/ariseLink";
+import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
+import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
+import { hubPeople, linkables, setWorkItems, workItems } from "@shared/ariseLink";
 import HeaderShortcut, { type ShortcutChoice } from "@/components/HeaderShortcut";
 import { smartDate } from "@shared/smartDate";
 import { IPHONE_CALENDAR_URL, isIphoneCalendar, readIphoneEvents } from "@/lib/nativeCalendar";
@@ -844,6 +846,9 @@ function TeacherHubPage() {
   /** The WorkHub apps this teacher added from the App Store, in the order they were added. They get their own place in the menu. */
   const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d); // WorkHub's own, and any linked in from LifeHub (Arise Link)
   const kitRecords = cleanKit((workspace as any).kitRecords, 8000);
+  // Arise Link: mini plugins can fill a Student box from the caseload and class rosters, and send rows to each other.
+  useKitFlowSource(useMemo(() => hubPeople(workspace.students, cleanLessonClasses((workspace as any).lessonClasses).flatMap((c) => c.students)), [workspace.students, (workspace as any).lessonClasses]), // eslint-disable-line react-hooks/exhaustive-deps
+    ((workspace as any).kitInstalled as string[] | undefined) ?? []);
   const setKitRecords = (update: (all: KitRecord[]) => KitRecord[]) => setWorkspace((prev) => ({ ...prev, kitRecords: cleanKit(update(cleanKit((prev as any).kitRecords, 8000)), 8000) }));
   const openKit = (k: string | null) => { setKitOpen(k); if (k) window.scrollTo({ top: 0 }); };
   // The WorkHub's own Link page (workspace.linkPage). It is separate from the LifeHub's: nothing is shared between them.

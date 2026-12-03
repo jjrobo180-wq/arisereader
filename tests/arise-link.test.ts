@@ -67,3 +67,23 @@ test("every hub has Arise Link: the ⋯ menu opens it, and it only runs once the
   assert.match(read("client/src/pages/TeacherHub.tsx"), /<AriseLink hub="work" ready=\{loaded && !loadError\}/);
   assert.match(read("client/src/pages/AriseTodo.tsx"), /<AriseLink hub=\{familySpace \? "family" : "life"\} ready=\{sync\.loaded && !sync\.recovery\}/);
 });
+
+test("Send to…: a row's boxes land in the right boxes of another plugin", async () => {
+  const { sendRow, isPersonField, hubPeople } = await import("../shared/ariseLink");
+  const { kitDef } = await import("../shared/pluginKit");
+  const abc = kitDef("abc-data") as any, jobs = kitDef("class-jobs") as any;
+  const row = { student: "Ava", date: "2026-12-02", behavior: "Left seat" };
+  assert.deepEqual(sendRow(abc, jobs, row), { student: "Ava", job: "Left seat" }, "the student stays the student; the first box gets something");
+  assert.deepEqual(sendRow({ id: "a", fields: [{ key: "child", label: "Child" }] }, { id: "b", fields: [{ key: "title", label: "Title" }, { key: "name", label: "Name" }] }, { child: "Mia" }), { name: "Mia" });
+  assert.ok(isPersonField({ key: "student", label: "Student" }) && isPersonField({ key: "who", label: "Who" }) && !isPersonField({ key: "job", label: "Job" }));
+  assert.deepEqual(hubPeople([{ name: "Ava" }, { name: " Ava " }], ["Ben", ""]), ["Ava", "Ben"]);
+});
+
+test("every list plugin offers the hub's people and Send to…, in WorkHub, LifeHub and FamilyHub", () => {
+  const kit = read("client/src/components/plugin-kit/KitPlugin.tsx");
+  assert.match(kit, /people\.length > 0 && isPersonField\(fl\) && picker\(`Pick a \$\{fl\.label\.toLowerCase\(\)\}`/);
+  assert.match(kit, /picker\("Send to…"/);
+  assert.match(kit, /picker\(`Send all \$\{shown\.length\} to…`/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /useKitFlowSource\(useMemo\(\(\) => hubPeople\(workspace\.students,/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /useKitFlowSource\(useMemo\(\(\) => hubPeople\(family\.members\)/);
+});

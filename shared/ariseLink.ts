@@ -135,3 +135,32 @@ export function linkables(installedKits: string[], tables: unknown[]): { key: Li
     ...(tables as any[]).filter((t) => t && typeof t.id === "string" && /^[\w-]{1,60}$/.test(t.id)).map((t) => ({ key: `table:${t.id}`, name: String(t.name || "Table"), kind: "Template" })),
   ];
 }
+
+// ─── Arise Link inside a hub: student names and Send to… ─────────────────────
+// Every list plugin with a person in it (Student, Child, Name…) can fill that box from the hub's people (WorkHub:
+// students and class rosters; LifeHub and FamilyHub: the family), and any row can be sent to another list plugin,
+// its boxes matched by what they hold.
+
+const PERSON = /^(student|students|name|child|kid|person|who|member|camper|player|reader|learner)$/i;
+export const isPersonField = (f: { key: string; label: string }) => PERSON.test(f.key) || /\b(student|child|kid)\b/i.test(f.label);
+
+type ListLike = { id: string; fields: { key: string; label: string; type?: string }[] };
+/** One row's boxes, for another list plugin: the same box, else a person for a person, the same label, or the
+ *  only date for the only date. The first box is never left empty when there's something to put there. */
+export function sendRow(from: ListLike, to: ListLike, data: Record<string, string | number | boolean>): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
+  const used = new Set<string>();
+  const take = (tk: string, fk: string | undefined) => { if (fk && data[fk] !== undefined && data[fk] !== "" && !used.has(fk)) { out[tk] = data[fk]; used.add(fk); } };
+  for (const t of to.fields) take(t.key, from.fields.find((f) => f.key === t.key)?.key);
+  for (const t of to.fields) if (out[t.key] === undefined && isPersonField(t)) take(t.key, from.fields.find((f) => isPersonField(f) && !used.has(f.key))?.key);
+  for (const t of to.fields) if (out[t.key] === undefined) take(t.key, from.fields.find((f) => f.label.toLowerCase() === t.label.toLowerCase())?.key);
+  const dates = (l: ListLike) => l.fields.filter((f) => f.type === "date");
+  if (dates(to).length === 1 && dates(from).length === 1 && out[dates(to)[0].key] === undefined) take(dates(to)[0].key, dates(from)[0].key);
+  const first = to.fields[0];
+  if (first && out[first.key] === undefined) { const plain = (f: { type?: string }) => !f.type || f.type === "text" || f.type === "select";
+    const any = from.fields.find((f) => !used.has(f.key) && plain(f) && typeof data[f.key] === "string" && data[f.key]); if (any) { out[first.key] = data[any.key]; used.add(any.key); } }
+  return out;
+}
+
+/** The people a hub offers: names, once each, in order. */
+export const hubPeople = (...lists: unknown[][]): string[] => [...new Set(lists.flat().map((x) => (typeof x === "string" ? x : (x as any)?.name)).filter((n): n is string => typeof n === "string" && !!n.trim()).map((n) => n.trim()))].slice(0, 500);

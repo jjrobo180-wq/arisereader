@@ -2,9 +2,11 @@
 // drawn from the plugin's definition in shared/pluginKit.ts. Used by LifeHub sections and by
 // WorkHub's plugins (opened from the Plugin Store). Records are passed in and saved by the hub.
 import { Suspense, lazy, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { Check, Copy, ExternalLink, Eye, Heart, Minus, Phone, Plus, RotateCcw, Shuffle, Trash2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Eye, Heart, Minus, Phone, Plus, RotateCcw, Send, Shuffle, Trash2, Users, X } from "lucide-react";
 import { addDaysTo, daysUntil, forDay, nextYearly } from "@shared/lifePlugins";
-import type { KitCalc, KitCards, KitChecklist, KitDef, KitList, KitLog, KitRecord } from "@shared/pluginKit";
+import { kitDef, type KitCalc, type KitCards, type KitChecklist, type KitDef, type KitList, type KitLog, type KitRecord } from "@shared/pluginKit";
+import { isPersonField, sendRow } from "@shared/ariseLink";
+import { useKitFlow } from "./kitFlow";
 import { Empty, PageHead, Panel, danger, inputClass, plain, primary, soft } from "@/components/family-hub/ui";
 import { kitIcon } from "./kitIcons";
 import { attendanceRate, bedtimeFor, finalNeeded, fuelCost, hourlyFromSalary, letterFor, payFromHourly, savingsPlan, scoreStats, serviceMinutes, unitPrice, weightedGrade } from "@shared/kitCalcs";
@@ -53,6 +55,18 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
   const mine = records.filter((r) => r.plugin === def.id);
   const first = def.fields[0];
   const status = (r: KitRecord) => String(r.data.status || def.statuses?.[0] || "");
+  // Arise Link (Dec 2, 2026): the hub's people for a Student box, and the other list plugins to send rows to.
+  const { people, lists } = useKitFlow();
+  const targets = lists.filter((id) => id !== def.id).map((id) => kitDef(id)).filter((d): d is KitList => !!d && d.type === "list" && !!d.fields?.length);
+  const send = (rows: KitRecord[], toId: string) => {
+    const to = targets.find((t) => t.id === toId);
+    if (!to || !rows.length) return;
+    setRecords((all) => [...all, ...rows.map((r) => ({ id: makeId(), plugin: to.id, date: "", data: { ...sendRow(def, to, r.data), ...(to.statuses ? { status: to.statuses[0] } : {}) } }))]);
+    say(`${rows.length === 1 ? "Sent" : `${rows.length} sent`} to ${to.name}.`);
+  };
+  /** A native picker laid over a small button: the iPhone's own wheel, a menu on a computer. */
+  const picker = (label: string, options: { v: string; t: string }[], pick: (v: string) => void, face: ReactNode, cls: string) =>
+    <span className={`relative inline-flex shrink-0 ${cls}`}>{face}<select aria-label={label} value="" onChange={(e) => { if (e.target.value) pick(e.target.value); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"><option value="">{label}</option>{options.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></span>;
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -88,13 +102,17 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
       <form onSubmit={add} className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {def.fields.map((fl) => fl.type === "select"
           ? <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<select value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} className={inputClass + " mt-1"}>{fl.options!.map((o) => <option key={o} value={o}>{o || "—"}</option>)}</select></label>
-          : <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<input value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} type={fl.type === "date" ? "date" : fl.type === "time" ? "time" : "text"} inputMode={fl.type === "number" || fl.type === "money" ? "decimal" : fl.type === "phone" ? "tel" : fl.type === "url" ? "url" : undefined} maxLength={fl.type === "url" ? 1000 : 300} placeholder={fl.placeholder} className={inputClass + " mt-1"} /></label>)}
+          : <label key={fl.key} className="text-xs font-bold text-slate-500">{fl.label}<span className="relative mt-1 block"><input value={form[fl.key]} onChange={(e) => setForm({ ...form, [fl.key]: e.target.value })} type={fl.type === "date" ? "date" : fl.type === "time" ? "time" : "text"} inputMode={fl.type === "number" || fl.type === "money" ? "decimal" : fl.type === "phone" ? "tel" : fl.type === "url" ? "url" : undefined} maxLength={fl.type === "url" ? 1000 : 300} placeholder={fl.placeholder} className={inputClass + (people.length && isPersonField(fl) ? " pr-11" : "")} />
+            {people.length > 0 && isPersonField(fl) && picker(`Pick a ${fl.label.toLowerCase()}`, people.map((n) => ({ v: n, t: n })), (n) => setForm((f) => ({ ...f, [fl.key]: n })),
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600"><Users size={15} /></span>, "absolute right-1.5 top-1/2 -translate-y-1/2")}</span></label>)}
         <button type="submit" className={primary + " self-end"} disabled={!form[first.key]?.trim()}><Plus size={15} />Add{def.statuses ? ` to ${tab}` : ""}</button>
       </form>
       {def.hint && <p className="mt-3 text-xs text-slate-500">{def.hint}</p>}
     </Panel>
-    {(def.statuses || sumField || def.random) && <div className="flex flex-wrap items-center gap-1.5">
+    {(def.statuses || sumField || def.random || (targets.length > 0 && shown.length > 1)) && <div className="flex flex-wrap items-center gap-1.5">
       {def.statuses?.map((s) => <button key={s} type="button" onClick={() => setTab(s)} aria-pressed={tab === s} className={`min-h-10 rounded-xl px-4 text-sm font-bold ${tab === s ? "bg-[#292446] text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"}`}>{s} · {mine.filter((r) => status(r) === s).length}</button>)}
+      {targets.length > 0 && shown.length > 1 && picker(`Send all ${shown.length} to…`, targets.map((t) => ({ v: t.id, t: t.name })), (id) => send(shown, id),
+        <span className={soft}><Send size={15} />Send all to…</span>, "")}
       {def.random && shown.length > 1 && <button type="button" onClick={() => { const r = shown[Math.floor(Math.random() * shown.length)]; setPicked(r.id); say(`Picked: ${r.data[first.key]}`); }} className={soft}><Shuffle size={15} />Pick one</button>}
       {sumField && shown.length > 0 && <span className="ml-auto text-sm font-bold text-slate-500">Total: <span className="text-base font-black text-slate-900">{sumField.type === "money" ? money(total) : total.toLocaleString()}</span></span>}
     </div>}
@@ -108,6 +126,8 @@ function ListTool({ def, records, setRecords, today, makeId, say }: KitProps & {
           </span>
           {due !== null && <span className={`rounded-full px-2.5 py-1 text-xs font-black ${due < 0 ? "bg-rose-50 text-rose-600" : due <= 7 ? "bg-amber-50 text-amber-700" : "bg-slate-50 text-slate-500"}`}>{due < 0 ? `${-due}d ago` : due === 0 ? "Today" : `${niceDay(String(r.data[def.dueField!]))}`}</span>}
           {def.statuses && <select value={status(r)} onChange={(e) => patch(r.id, { status: e.target.value })} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold text-slate-600" aria-label="Move">{def.statuses.map((s) => <option key={s}>{s}</option>)}</select>}
+          {targets.length > 0 && picker("Send to…", targets.map((t) => ({ v: t.id, t: t.name })), (id) => send([r], id),
+            <span className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-indigo-600 hover:bg-indigo-50" title="Send to another plugin"><Send size={14} /></span>, "")}
           <button type="button" onClick={() => setRecords((all) => all.filter((x) => x.id !== r.id))} className={danger + " px-2"} aria-label="Delete"><Trash2 size={14} /></button>
         </li>; })}</ul> : <Empty icon={(() => { const I = kitIcon(def.icon); return <I />; })()} title="Nothing here yet.">Add the first one above.</Empty>}
     </Panel>
