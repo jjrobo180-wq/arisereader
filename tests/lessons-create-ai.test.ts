@@ -21,3 +21,11 @@ test("Kha ELA is removed completely", () => {
     assert.ok(!/kha.?ela/i.test(read(f)), f);
   }
 });
+
+test("the week grid is quiet: small status word, three-line titles, no stripes, and the picked class chip isn't cut off", () => {
+  const s = read("client/src/components/teacher-hub/HubLessons.tsx");
+  assert.match(s, /line-clamp-3/);
+  assert.ok(!s.includes("repeating-linear-gradient"), "no striped cells");
+  assert.ok(!s.includes("It meets after all"));
+  assert.match(s, /-m-1 flex max-w-full gap-1\.5 overflow-x-auto p-1/);
+});

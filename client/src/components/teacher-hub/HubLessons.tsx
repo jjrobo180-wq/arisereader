@@ -178,7 +178,7 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
           { id: "students", label: <><Users className="h-4 w-4" /> Students</> },
         ]} />
         {classes.length > 0 && (
-          <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1">
+          <div className="-m-1 flex max-w-full gap-1.5 overflow-x-auto p-1">
             <button type="button" onClick={() => setClassFilter("")} className={`min-h-9 shrink-0 rounded-full border px-3 text-xs font-semibold ${!activeClass ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600"}`}>All classes</button>
             {classes.map((c) => (
               <button key={c.id} type="button" onClick={() => setClassFilter(c.id)} className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold ${activeClass?.id === c.id ? `${COLOR[c.color].chip} ring-2 ${COLOR[c.color].ring}` : "border-slate-200 bg-white text-slate-600"}`}>
@@ -256,23 +256,29 @@ function LessonCard({ l, classes, onOpen, compact }: { l: LessonPlan; classes: L
   const full = planFullness(l);
   const reteach = Object.values(l.marks || {}).filter((m) => m.status === "reteach").length;
   const marked = Object.values(l.marks || {}).filter((m) => m.status).length;
+  const st = l.status || "draft";
+  // A quiet card (Dec 2, 2026 makeover): the status as a small coloured word, the title in three lines at most
+  // (all of it shows when it's opened, and on hover), and the details in grey underneath.
   return (
-    <button type="button" onClick={() => onOpen(l.id)} className={`group w-full min-w-0 overflow-hidden rounded-xl border border-slate-200 border-l-4 ${color.bar} bg-white p-2.5 text-left shadow-sm transition hover:-translate-y-px hover:shadow-md`} data-testid="lesson-card">
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1 break-words text-sm font-semibold leading-snug text-slate-900 [overflow-wrap:anywhere]">{l.reteachOf && <RotateCcw className="mr-1 inline h-3.5 w-3.5 text-rose-600" />}{l.title}</div>
-        <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase ${STATUS_STYLE[l.status || "draft"]}`}>{l.status === "ready" ? "Ready" : STATUS_LABEL[l.status || "draft"]}</span>
+    <button type="button" onClick={() => onOpen(l.id)} title={l.title} className="group w-full min-w-0 overflow-hidden rounded-xl bg-white p-2.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.06)] ring-1 ring-slate-200/80 transition hover:-translate-y-px hover:shadow-[0_6px_16px_-6px_rgba(15,23,42,0.18)] hover:ring-slate-300" data-testid="lesson-card">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide">
+        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${c ? color.dot : "bg-slate-300"}`} />
+        <span className={STATUS_TEXT[st] || "text-slate-500"}>{st === "ready" ? "Ready" : STATUS_LABEL[st]}</span>
+        {l.reteachOf && <span className="inline-flex items-center gap-0.5 text-rose-600"><RotateCcw className="h-3 w-3" />Reteach</span>}
       </div>
-      {!compact && l.objective && <p className="mt-1 line-clamp-2 text-xs text-slate-600">{l.objective}</p>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-        {(l.standards || []).slice(0, compact ? 1 : 3).map((s) => <span key={s} title={s} className="max-w-full truncate rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">{standardCode(s)}</span>)}
-        {!!l.files?.length && <span className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600"><FileStack className="h-3 w-3" />{l.files.length}</span>}
-        {marked > 0 && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">✓ {marked}</span>}
-        {reteach > 0 && <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">{reteach} reteach</span>}
-        {!compact && <span className="ml-auto text-[10px] text-slate-400">{full.done}/{full.of}</span>}
-      </div>
+      <div className={`${compact ? "line-clamp-3" : "line-clamp-2"} break-words text-[13px] font-semibold leading-snug text-slate-800 [overflow-wrap:anywhere]`}>{l.title}</div>
+      {!compact && l.objective && <p className="mt-1 line-clamp-2 text-xs text-slate-500">{l.objective}</p>}
+      {((l.standards || []).length > 0 || !!l.files?.length || marked > 0 || reteach > 0 || !compact) && <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-slate-400">
+        {(l.standards || []).slice(0, compact ? 1 : 3).map((s) => <span key={s} title={s} className="max-w-full truncate font-mono">{standardCode(s)}</span>)}
+        {!!l.files?.length && <span className="inline-flex items-center gap-0.5"><FileStack className="h-3 w-3" />{l.files.length}</span>}
+        {marked > 0 && <span>✓ {marked}</span>}
+        {reteach > 0 && <span className="font-semibold text-rose-600">{reteach} reteach</span>}
+        {!compact && <span className="ml-auto">{full.done}/{full.of}</span>}
+      </div>}
     </button>
   );
 }
+const STATUS_TEXT: Record<string, string> = { idea: "text-slate-500", draft: "text-amber-600", ready: "text-sky-600", taught: "text-emerald-600", partial: "text-orange-600" };
 
 // ─── Week ───────────────────────────────────────────────────────────────────
 
@@ -291,8 +297,8 @@ function AbPick({ cal, d, onDayType, className = "" }: { cal: AbCalendar | null;
 /** "Doesn't meet this day" for a class that normally would, or "Meets again" to undo it. */
 function OffToggle({ c, d, onToggleOff, wide }: { c: LessonClass; d: string; onToggleOff: (classId: string, d: string) => void; wide?: boolean }) {
   const off = !!c.off?.includes(d);
-  return <button type="button" onClick={() => onToggleOff(c.id, d)} className={`inline-flex min-h-7 items-center justify-center rounded-lg px-2 text-[11px] font-semibold ${off ? "bg-white text-teal-800 ring-1 ring-teal-200 hover:bg-teal-50" : `text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${wide ? "focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" : ""}`} ${wide ? "w-full" : ""}`} data-testid="class-off-toggle">
-    {off ? "It meets after all" : "Doesn't meet"}
+  return <button type="button" onClick={() => onToggleOff(c.id, d)} className={`inline-flex min-h-7 items-center justify-center rounded-lg px-2 text-[11px] font-semibold ${off ? "text-indigo-600 hover:bg-indigo-50" : `text-slate-400 hover:bg-slate-100 hover:text-slate-700 ${wide ? "focus:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100" : ""}`} ${wide ? "w-full" : ""}`} data-testid="class-off-toggle">
+    {off ? "Undo" : "Doesn't meet"}
   </button>;
 }
 const noMeetWords = (c: LessonClass, d: string) => (c.off?.includes(d) ? "Doesn't meet this day" : abDayOf(c.cal, d) === "off" ? "No school" : c.rotation && abDayOf(c.cal, d) ? `${c.rotation} days only` : "Doesn't meet");
@@ -332,12 +338,13 @@ function WeekView({ week, today, classes, allClasses, lessons, blocks, onOpen, o
         </section>
       ))}
     </div>
-    <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white md:block">
+    <div className="hidden overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.05)] md:block">
       <div className="grid min-w-[860px]" style={{ gridTemplateColumns: "150px repeat(5, minmax(0, 1fr))" }}>
-        <div className="sticky left-0 z-10 border-b border-slate-200 bg-slate-50" />
+        <div className="sticky left-0 z-10 border-b border-slate-100 bg-white" />
         {week.map((d) => (
-          <div key={d} className={`border-b border-l border-slate-200 px-2 py-2 text-center text-xs font-semibold ${d === today ? "bg-teal-50 text-teal-800" : "bg-slate-50 text-slate-500"}`}>
-            {nice(d, { weekday: "short" })} <span className={`ml-1 inline-flex h-6 min-w-6 items-center justify-center rounded-full ${d === today ? "bg-teal-600 px-1.5 text-white" : ""}`}>{d.slice(8).replace(/^0/, "")}</span>
+          <div key={d} className="border-b border-l border-slate-100 bg-white px-2 py-2.5 text-center">
+            <span className={`block text-[10.5px] font-bold uppercase tracking-[.12em] ${d === today ? "text-teal-700" : "text-slate-400"}`}>{nice(d, { weekday: "short" })}</span>
+            <span className={`mt-0.5 inline-flex h-7 min-w-7 items-center justify-center rounded-full text-[15px] font-bold ${d === today ? "bg-teal-600 px-1.5 text-white shadow-sm" : "text-slate-700"}`}>{d.slice(8).replace(/^0/, "")}</span>
             {cal?.on && <div className="mt-1"><AbPick cal={cal} d={d} onDayType={onDayType} /></div>}
           </div>
         ))}
@@ -354,22 +361,22 @@ function Row({ c, week, today, lessons, classes, blocks, onOpen, onNew, onToggle
   const color = c ? COLOR[c.color] : NO_CLASS;
   return (
     <>
-      <div className={`sticky left-0 z-10 border-b border-slate-200 ${color.soft} px-3 py-2`}>
-        <div className={`flex items-center gap-1.5 text-sm font-semibold ${color.text}`}><span className={`mt-1 h-2.5 w-2.5 shrink-0 self-start rounded-full ${color.dot}`} /><span className="leading-tight [overflow-wrap:anywhere]">{c?.name || "No class"}</span></div>
+      <div className="sticky left-0 z-10 border-b border-slate-100 bg-white px-3 py-2.5">
+        <div className="flex items-center gap-1.5 text-[13px] font-bold text-slate-800"><span className={`mt-1 h-2.5 w-2.5 shrink-0 self-start rounded-full ${color.dot}`} /><span className="leading-tight [overflow-wrap:anywhere]">{c?.name || "No class"}</span></div>
         {c && <div className="mt-0.5 text-[11px] text-slate-500">{[c.rotation && c.cal?.on && `${c.rotation} days`, blockName(blocks, c.block), c.grade && `Gr ${c.grade}`, c.students.length && `${c.students.length} students`].filter(Boolean).join(" · ")}</div>}
       </div>
       {week.map((d) => {
         const here = lessons.filter((l) => l.date === d);
         const meets = !c || meetsOn(c, d);
         return (
-          <div key={d} className={`group min-h-[96px] space-y-1.5 border-b border-l border-slate-200 p-1.5 ${d === today ? "bg-teal-50/30" : ""} ${!meets ? "bg-[repeating-linear-gradient(45deg,#f8fafc,#f8fafc_6px,#f1f5f9_6px,#f1f5f9_12px)]" : ""}`}>
+          <div key={d} className={`group min-h-[96px] space-y-1.5 border-b border-l border-slate-100 p-1.5 ${!meets ? "bg-slate-50/70" : d === today ? "bg-teal-50/25" : ""}`}>
             {here.map((l) => <LessonCard key={l.id} l={l} classes={classes} onOpen={onOpen} compact />)}
             {meets && (
-              <button type="button" onClick={() => onNew(d, c?.id || "")} aria-label={`Add a lesson${c ? ` for ${c.name}` : ""} on ${nice(d)}`} className={`flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-slate-200 text-xs font-medium text-slate-400 transition hover:border-slate-400 hover:text-slate-700 ${here.length ? "min-h-7" : "min-h-[52px]"}`}>
+              <button type="button" onClick={() => onNew(d, c?.id || "")} aria-label={`Add a lesson${c ? ` for ${c.name}` : ""} on ${nice(d)}`} className={`flex w-full items-center justify-center gap-1 rounded-lg text-xs font-medium text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 ${here.length ? "min-h-7 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100" : "min-h-[52px] border border-dashed border-slate-200 hover:border-slate-300"}`}>
                 <Plus className="h-3.5 w-3.5" />{here.length ? "" : "Plan"}
               </button>
             )}
-            {c && !meets && <p className="px-1 pt-1 text-center text-[11px] font-semibold text-slate-400">{noMeetWords(c, d)}</p>}
+            {c && !meets && <p className="px-1 pt-3 text-center text-[11px] font-medium text-slate-400">{noMeetWords(c, d)}</p>}
             {c && (meets || c.off?.includes(d)) && <OffToggle c={c} d={d} onToggleOff={onToggleOff} wide />}
           </div>
         );
