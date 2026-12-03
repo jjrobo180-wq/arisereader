@@ -1891,9 +1891,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {!osCore && lifeBell}
           <LockButton className="hidden sm:inline-flex duo:hidden" />
           <FocusButton className="hidden lg:inline-flex duo:hidden" />
+          {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
+          <div className={tabBar && !osOn ? "hidden lg:contents" : "contents"}>
           <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
             buttonClass="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
             status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
+          </div>
         </div>
       </div>
     </header>
@@ -1952,7 +1955,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }}
       onTasks={() => { closeApps(); setStore(false); setAddMenu(false); goSection("tasks"); }}
       youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) setAddMenu(false); }}
-      you={moreGroups.flatMap((g) => g.items)} />}
+      you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
+      status={sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
     {briefOpen && <DailyBrief hub="life" brief={buildLifeBrief(family, data.tasks, currentDay, new Date().getHours(), (user.displayName || "").split(" ")[0])} onClose={() => setBriefOpen(false)} onOpen={goSection} />}
     {/* On a computer the menu beside the page has Home, so the Start button is for phones and tablets. */}
     {awayFromStart && <button type="button" onClick={backToStart} aria-label="Back to Start" data-duo-chrome="" data-testid="life-start-back"

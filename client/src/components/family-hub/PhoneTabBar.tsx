@@ -12,11 +12,15 @@ export const OPEN_AI_EVENT = "arise-ai-open";
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, youOpen, setYouOpen, raise = false, hub = "life", ai = true }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
   /** What the You sheet holds. */ you: TabSheetItem[];
+  /** The same items in their groups (Notifications, Settings, Help & account), shown with their headings: the
+   *  You sheet is the phone's only settings menu, the ⋯ button isn't in the top bar there (Dec 2, 2026). */
+  groups?: { title: string; items: TabSheetItem[] }[];
+  /** Whether everything is saved, as the ⋯ menu said it. */ status?: ReactNode;
   youOpen: boolean; setYouOpen: (open: boolean) => void;
   /** Sits a little higher, e.g. while something else is pinned to the bottom. */ raise?: boolean;
   /** LifeHub (Arise To Do, purple, sidebar from lg) or WorkHub (teal, sidebar from md). */ hub?: "life" | "work";
@@ -54,18 +58,21 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
         <div className="flex items-center gap-3 px-2 pb-2 pt-3">
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#292446] text-lg font-black text-white">{initial}</span>
-          <div className="min-w-0 flex-1"><p className="truncate text-base font-extrabold text-slate-900">{name || "You"}</p><p className="text-xs text-slate-500">Account and settings</p></div>
+          <div className="min-w-0 flex-1"><p className="truncate text-base font-extrabold text-slate-900">{name || "You"}</p><p className="text-xs text-slate-500" data-testid={id("you-status")}>{status ?? "Account and settings"}</p></div>
           <button type="button" onClick={() => setYouOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>
-        <ul className="space-y-0.5">
-          {you.map((item) => <li key={item.id}>
+        {(groups ?? [{ title: "", items: you }]).map((g, gi) => <div key={g.title || gi} className={gi ? "mt-1 border-t border-slate-100 pt-1" : ""}>
+          {g.title && <p className="px-3 pb-0.5 pt-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">{g.title}</p>}
+          <ul className="space-y-0.5">
+          {g.items.map((item) => <li key={item.id}>
             <button type="button" onClick={() => { setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)}
               className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold hover:bg-slate-50 ${item.danger ? "text-rose-600" : "text-slate-800"}`}>
               <span className={`[&_svg]:h-5 [&_svg]:w-5 ${item.danger ? "text-rose-500" : "text-slate-500"}`}>{item.icon}</span>
               <span className="min-w-0"><span className="block truncate">{item.label}</span>{item.detail && <span className="block truncate text-xs font-normal text-slate-500">{item.detail}</span>}</span>
             </button>
           </li>)}
-        </ul>
+          </ul>
+        </div>)}
       </div>
     </div>}
   </>;

@@ -1492,11 +1492,14 @@ function TeacherHubPage() {
             </button>
             <LockButton className="hidden sm:inline-flex duo:hidden" />
             <FocusButton className="hidden lg:inline-flex duo:hidden" />
+            {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
+            <div className={tabBar && !osOn ? "hidden md:contents" : "contents"}>
             <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
               buttonClass="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
               status={view.kind === "retrying" || view.kind === "blocked" ? <span className="inline-flex items-center gap-2 font-semibold text-red-700"><AlertTriangle className="h-4 w-4 text-red-600" />Not saved</span>
                 : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                 : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
+            </div>
           </div>
         </div>
       </header>
@@ -2321,7 +2324,8 @@ function TeacherHubPage() {
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
         youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) setAddMenu(false); }}
-        you={moreGroups.flatMap((g) => g.items)} />}
+        you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
+        status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
       {quickEvent && <AddEventModal onClose={() => setQuickEvent(false)} onAdd={(items) => { setWorkspace((p) => addQuickItems(p, items, id)); if (items.task) reminderAdded(items); }} />}
       {homeTask === NEW_TASK && <TaskModal task={null} startTitle={homeQuick} today={TODAY()} lists={cleanTaskLists(workspace.taskLists)}
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}

@@ -1,0 +1,15 @@
+// Dec 2, 2026: on a phone with the tab bar, the top bar's ⋯ is gone (the hub's name gets the room) and You holds
+// the same menu, with its headings and whether everything is saved.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("no ⋯ beside the name on a phone with the tab bar; You has every item, the headings and the saved line", () => {
+  const life = read("client/src/pages/AriseTodo.tsx"), work = read("client/src/pages/TeacherHub.tsx"), bar = read("client/src/components/family-hub/PhoneTabBar.tsx");
+  assert.match(life, /<div className=\{tabBar && !osOn \? "hidden lg:contents" : "contents"\}>\s*<HubMoreMenu testId="life-more"/);
+  assert.match(work, /<div className=\{tabBar && !osOn \? "hidden md:contents" : "contents"\}>\s*<HubMoreMenu testId="hub-more"/);
+  for (const s of [life, work]) assert.match(s, /you=\{moreGroups\.flatMap\(\(g\) => g\.items\)\} groups=\{moreGroups\}/);
+  assert.match(bar, /\{status \?\? "Account and settings"\}/);
+  assert.match(bar, /\{g\.title && <p className="px-3 pb-0\.5 pt-2 text-\[11px\] font-bold uppercase/);
+});
