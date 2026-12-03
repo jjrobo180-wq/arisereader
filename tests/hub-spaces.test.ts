@@ -109,7 +109,8 @@ test("the Hubs pop-up fits on a phone without scrolling: tabs in the header, one
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.ok(!lib.includes("autoFocus"), "the keyboard doesn't cover it as it opens");
   assert.match(lib, /<SwitchRow on=\{inside\}/);
-  assert.match(lib, /role="radiogroup" aria-label="Like"/);
+  assert.match(lib, /role="radiogroup" aria-label="What's it for\?"/);
+  assert.ok(!lib.includes("Like WorkHub") && !lib.includes("but empty"), "plain words, not \"Like WorkHub … but empty\"");
   assert.match(lib, /border-t border-slate-100 px-4 pb-\[max\(\.75rem,env\(safe-area-inset-bottom\)\)\] pt-3/);
 });
 

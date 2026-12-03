@@ -142,9 +142,14 @@ export function HubsSheet({ onClose, say, startInside = false }: { onClose: () =
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Hub name (Science Dept, Denver office…)" aria-label="Hub name" className="h-11 w-full rounded-xl border border-slate-200 px-3 text-base outline-none focus:border-slate-400" data-testid="hubs-name" />
           <Swatches value={color} onChange={setColor} />
           {here && <SwitchRow on={inside} onChange={setInside} title={`Sub-hub of ${here.name}`} sub={`A team, department or location inside ${here.name}`} testId="hubs-inside" />}
-          {!inside && <div className="flex gap-0.5 rounded-xl bg-slate-100 p-0.5" role="radiogroup" aria-label="Like">{(["work", "life"] as const).map((b) => <button key={b} type="button" role="radio" aria-checked={base === b} onClick={() => setBase(b)}
-            className={`flex-1 rounded-[10px] py-2 text-[13px] font-bold transition ${base === b ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>Like {b === "work" ? "WorkHub" : "LifeHub"}</button>)}</div>}
-          <p className="text-xs leading-snug text-slate-500">{here && (inside || here.base === base) ? `Same plugins, menu, layout and theme as ${here.name}, but empty.` : "Starts fresh."} Share it with a code after.</p>
+          {!inside && <div>
+            <p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-400">What's it for?</p>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1" role="radiogroup" aria-label="What's it for?">{(["work", "life"] as const).map((b) => <button key={b} type="button" role="radio" aria-checked={base === b} onClick={() => setBase(b)}
+              className={`rounded-[10px] px-2 py-1.5 text-left transition ${base === b ? "bg-white shadow-sm" : ""}`} data-testid={`hubs-base-${b}`}>
+              <span className={`block text-[13px] font-bold ${base === b ? "text-slate-900" : "text-slate-500"}`}>{b === "work" ? "Work" : "Personal"}</span>
+              <span className="block truncate text-[11px] text-slate-500">{b === "work" ? "Students, lessons, meetings" : "Lists, calendar, home"}</span></button>)}</div>
+          </div>}
+          <p className="text-xs leading-snug text-slate-500">{here && (inside || here.base === base) ? `It gets the same menu and plugins you have in ${here.name}, with nothing saved in it yet.` : "It starts with the usual menu and plugins, with nothing saved in it yet."} You can invite people to it afterward.</p>
         </div>
         <div className="border-t border-slate-100 px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3">
           <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold text-white disabled:opacity-60" style={{ background: color }} data-testid="hubs-make"><Plus className="h-4 w-4" />{busy ? "Making it…" : `Make ${name.trim() || "hub"}`}</button>
