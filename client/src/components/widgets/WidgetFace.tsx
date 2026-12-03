@@ -256,23 +256,38 @@ function CountdownFace({ t, item, now, size, since }: { t: WidgetTheme; item: Wi
   );
 }
 
-function Ring({ frac, t, label, children }: { frac: number; t: WidgetTheme; label: string; children: ReactNode }) {
-  const r = 40, c = 2 * Math.PI * r;
+function Ring({ frac, t, label, children, stroke = 8 }: { frac: number; t: WidgetTheme; label: string; children?: ReactNode; stroke?: number }) {
+  const r = 50 - stroke / 2 - 2, c = 2 * Math.PI * r;
   return (
     <div className="relative mx-auto aspect-square h-full max-h-full max-w-full">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={label}>
-        <circle cx="50" cy="50" r={r} fill="none" stroke={t.soft} strokeWidth="10" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={t.accent} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${c * frac} ${c}`} style={t.glow ? { filter: `drop-shadow(0 0 4px ${t.accent})` } : undefined} />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={t.soft} strokeWidth={stroke} />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={t.accent} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${Math.max(0.001, c * frac)} ${c}`} style={t.glow ? { filter: `drop-shadow(0 0 4px ${t.accent})` } : undefined} />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
+      {children && <div className="absolute inset-[18%] flex flex-col items-center justify-center text-center">{children}</div>}
     </div>
   );
 }
 
-function DayRingFace({ t, now }: { t: WidgetTheme; now: Date }) {
-  const p = progressOf(now).day;
+/** How much of today has gone by (Dec 3, 2026 redo): a slimmer ring in the widget's own colours. Square: the
+ *  percent in the ring and the time left under it, each on its own line. Wide and large: the ring beside the words. */
+function DayRingFace({ t, now, size }: { t: WidgetTheme; now: Date; size: WidgetSize }) {
+  const p = progressOf(now).day, pct = Math.round(p * 100);
   const left = 24 * 60 - (now.getHours() * 60 + now.getMinutes());
-  return <Ring frac={p} t={t} label={`${Math.round(p * 100)}% of today has gone by`}><p className="text-xl font-black tabular-nums leading-none">{Math.round(p * 100)}%</p><p className="mt-0.5 text-[10px] font-bold" style={{ color: t.sub }}>{Math.floor(left / 60)}h {left % 60}m left</p></Ring>;
+  const leftText = `${Math.floor(left / 60)}h ${left % 60}m`;
+  const label = `${pct}% of today has gone by, ${leftText} left`;
+  if (size === "small") return <div className="flex h-full flex-col items-center justify-center gap-1.5">
+    <div className="min-h-0 w-full flex-1"><Ring frac={p} t={t} label={label}><p className="font-black tabular-nums leading-none tracking-tight" style={{ color: t.fg, fontSize: "1.55rem" }}>{pct}<span className="text-[.6em]">%</span></p></Ring></div>
+    <p className="text-[11px] font-bold tabular-nums leading-none" style={{ color: t.sub }}>{leftText} left</p>
+  </div>;
+  return <div className="flex h-full items-center gap-4">
+    <div className="h-full min-h-0 shrink-0" style={{ width: "42%" }}><Ring frac={p} t={t} label={label} stroke={10} /></div>
+    <div className="min-w-0">
+      <p className="text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: t.sub }}>Today</p>
+      <p className="font-black tabular-nums leading-none tracking-tight" style={{ color: t.fg, fontSize: big(size, "2rem", "2.6rem", "3.2rem") }}>{pct}<span className="text-[.55em]">%</span></p>
+      <p className="mt-1.5 text-sm font-bold tabular-nums" style={{ color: t.fg }}>{leftText} <span style={{ color: t.sub, fontWeight: 600 }}>left</span></p>
+    </div>
+  </div>;
 }
 
 function Bar({ t, frac, thin }: { t: WidgetTheme; frac: number; thin?: boolean }) {
@@ -551,7 +566,7 @@ export function WidgetFace(props: FaceProps) {
     case "date-facts": return <DateFactsFace t={t} now={now} />;
     case "countdown": return <CountdownFace t={t} item={item} now={now} size={size} />;
     case "since": return <CountdownFace t={t} item={item} now={now} size={size} since />;
-    case "day-ring": return <DayRingFace t={t} now={now} />;
+    case "day-ring": return <DayRingFace t={t} now={now} size={size} />;
     case "progress": return <ProgressFace t={t} now={now} />;
     case "workday": return <WorkdayFace t={t} item={item} now={now} size={size} />;
     case "bells": return <BellsFace t={t} item={item} now={now} size={size} />;
