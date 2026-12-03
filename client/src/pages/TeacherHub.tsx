@@ -240,7 +240,7 @@ import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { HubSpaceBar, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { HubSpaceBar, SubHubStrip, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
 import { workSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
@@ -1501,7 +1501,7 @@ function TeacherHubPage() {
         </div>
       </header>
       {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-      {space && <HubSpaceBar space={space} />}
+      {space ? <HubSpaceBar space={space} /> : <SubHubStrip root="work" />}
 
       <div data-duo-grid="" className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-3 py-3 transition-[padding] duration-200 sm:gap-4 sm:py-4 ${pagePad} ${deskGrid} ${deskSidebar ? "md:!gap-0 md:!px-0 md:!py-0" : "max-w-[1500px] md:px-6"}`}>
         {!menuOpen && !drawerMenu && <button type="button" onClick={() => setRail(true)} aria-label="Show menu" data-testid="hub-rail-show" data-duo-chrome=""

@@ -100,14 +100,14 @@ function SwitchRow({ on, onChange, title, sub, testId }: { on: boolean; onChange
   </button>;
 }
 
-export function HubsSheet({ onClose, say }: { onClose: () => void; say?: (m: string) => void }) {
+export function HubsSheet({ onClose, say, startInside = false }: { onClose: () => void; say?: (m: string) => void; startInside?: boolean }) {
   const { spaces, looks, api } = useHubSpaces();
   const { user } = useAuth();
   const uid = Number(user?.id || 0);
   const here = source;
   const [tab, setTab] = useState<"new" | "mine" | "join">("new");
   const [name, setName] = useState(""); const [color, setColor] = useState<string>(HUB_COLORS[1]);
-  const [inside, setInside] = useState(false);
+  const [inside, setInside] = useState(startInside);
   const [base, setBase] = useState<HubBase>(here?.base ?? "work");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
@@ -207,18 +207,53 @@ function SpaceRow({ s, all, looks, me, open, onOpen, api, run }: { s: HubSpace; 
   </div>;
 }
 
-/** The bar that says you're in a sub-hub (or a shared hub), with the way back. */
+const builtInHref = (h: BuiltInHub) => (h === "work" ? "#/workhub" : h === "life" ? "#/lifehub" : "#/familyhub");
+
+/** A hub's sub-hubs as chips: the hub itself first, then each sub-hub, the open one lit, and "+ Sub-hub". */
+function SubHubChips({ root, rootName, rootHref, openId, onColor }: { root: string; rootName: string; rootHref: string; openId: string; onColor?: string }) {
+  const { spaces } = useHubSpaces();
+  const kids = subHubsOf(spaces, root);
+  const light = !!onColor; // on the coloured bar
+  const chip = (on: boolean) => `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition ${light
+    ? on ? "bg-white" : "bg-white/15 text-white hover:bg-white/25"
+    : on ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"}`;
+  return <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" data-testid="sub-hub-chips">
+    <a href={rootHref} className={chip(openId === root)} style={light && openId === root ? { color: onColor } : undefined}>{rootName}</a>
+    <span className={light ? "text-white/50" : "text-slate-300"} aria-hidden>›</span>
+    {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={chip(openId === k.id)} style={light && openId === k.id ? { color: k.color } : undefined} data-testid={`sub-hub-${k.id}`}>
+      <span className="h-2 w-2 rounded-full" style={{ background: openId === k.id && !light ? "#fff" : k.color, boxShadow: light ? "0 0 0 1.5px rgba(255,255,255,.7)" : undefined }} />{k.name}</a>)}
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-bold ${light ? "text-white/90 hover:bg-white/15" : "text-indigo-700 hover:bg-indigo-50"}`} data-testid="sub-hub-add"><Plus className="h-3.5 w-3.5" />Sub-hub</button>
+  </div>;
+}
+
+/** Under the top bar of WorkHub, LifeHub, FamilyHub or a hub of your own: its sub-hubs, when it has any. */
+export function SubHubStrip({ root }: { root: BuiltInHub | string }) {
+  const { spaces, looks } = useHubSpaces();
+  if (!subHubsOf(spaces, root).length) return null;
+  const isBuilt = root === "work" || root === "life" || root === "family";
+  const name = isBuilt ? builtInName(looks, root as BuiltInHub) : spaces.find((x) => x.id === root)?.name || "Hub";
+  return <div className="flex items-center gap-2 border-b border-slate-200/70 bg-white/70 px-4 py-1.5 backdrop-blur" data-duo-chrome="" data-testid="sub-hub-strip">
+    <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="hidden shrink-0 text-xs font-semibold text-slate-500 sm:inline">Sub-hubs</span>
+    <SubHubChips root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} />
+  </div>;
+}
+
+/** The bar in a hub of your own, in its colour: which hub you're in and, for a sub-hub, the hub it's inside with its
+ *  other sub-hubs to switch to. A hub of your own with sub-hubs shows them here too. */
 export function HubSpaceBar({ space }: { space: HubSpace }) {
   const { spaces, looks } = useHubSpaces();
   const parent = space.parent;
   const parentName = !parent ? "" : parent === "work" || parent === "life" || parent === "family" ? builtInName(looks, parent) : spaces.find((p) => p.id === parent)?.name || "";
-  const parentHref = !parent ? "" : parent === "work" ? "#/workhub" : parent === "life" ? "#/lifehub" : parent === "family" ? "#/familyhub" : hubHash(parent);
-  const kids = subHubsOf(spaces, space.id);
-  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 text-xs font-semibold text-white" style={{ background: space.color }} data-duo-chrome="" data-testid="hub-space-bar">
-    <Layers className="h-3.5 w-3.5 shrink-0" />
-    {parentName ? <span>You're in <b>{space.name}</b>, a sub-hub of {parentName}.</span> : <span>You're in <b>{space.name}</b>{space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : ""}.</span>}
-    {kids.length > 0 && <span className="opacity-80">Its sub-hubs: {kids.map((k, i) => <a key={k.id} href={hubHash(k.id)} className="underline">{k.name}{i < kids.length - 1 ? ", " : ""}</a>)}</span>}
-    {parentHref && <a href={parentHref} className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 hover:bg-white/30">Back to {parentName}</a>}
+  const parentHref = !parent ? "" : parent === "work" || parent === "life" || parent === "family" ? builtInHref(parent) : hubHash(parent);
+  const root = parentName ? parent! : space.id;
+  const hasKids = subHubsOf(spaces, space.id).length > 0;
+  return <div className="px-4 py-2 text-xs font-semibold text-white" style={{ background: space.color }} data-duo-chrome="" data-testid="hub-space-bar">
+    <div className="flex items-center gap-2">
+      <Layers className="h-3.5 w-3.5 shrink-0" />
+      {parentName ? <span className="min-w-0 truncate">You're in <b>{space.name}</b>, a sub-hub of {parentName}.</span> : <span className="min-w-0 truncate">You're in <b>{space.name}</b>{space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : ""}.</span>}
+      {parentHref && <a href={parentHref} className="ml-auto shrink-0 rounded-full bg-white/20 px-2.5 py-1 hover:bg-white/30">Back to {parentName}</a>}
+    </div>
+    {(parentName || hasKids) && <div className="mt-1.5"><SubHubChips root={root} rootName={parentName || space.name} rootHref={parentHref || hubHash(space.id)} openId={space.id} onColor={space.color} /></div>}
   </div>;
 }
 
@@ -226,12 +261,13 @@ export function HubSpaceBar({ space }: { space: HubSpace }) {
 let hostClaimed = 0;
 export function HubsSheetHost({ say }: { say?: (m: string) => void }): ReactNode {
   const [open, setOpen] = useState(false);
+  const [inside, setInside] = useState(false);
   useEffect(() => {
     if (hostClaimed) return;
     const me = ++hostClaimed;
-    const o = () => setOpen(true);
+    const o = (e: Event) => { setInside(!!(e as CustomEvent).detail?.inside); setOpen(true); };
     window.addEventListener(HUBS_OPEN_EVENT, o);
     return () => { window.removeEventListener(HUBS_OPEN_EVENT, o); if (hostClaimed === me) hostClaimed = 0; };
   }, []);
-  return open ? <HubsSheet onClose={() => setOpen(false)} say={say} /> : null;
+  return open ? <HubsSheet onClose={() => setOpen(false)} say={say} startInside={inside} /> : null;
 }

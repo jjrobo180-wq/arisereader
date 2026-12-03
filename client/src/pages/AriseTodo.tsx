@@ -211,7 +211,7 @@ import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { HubSpaceBar, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { HubSpaceBar, SubHubStrip, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
 import { lifeSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
@@ -1898,7 +1898,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-    {custom && <HubSpaceBar space={customSpace!} />}
+    {custom ? <HubSpaceBar space={customSpace!} /> : <SubHubStrip root={familySpace ? "family" : "life"} />}
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}

@@ -24,7 +24,7 @@ export type DuoSwitchMessage = { type: typeof DUO_SWITCH_MESSAGE; hub: "workhub"
 import HubMark from "@/components/HubMark";
 import { Plus } from "lucide-react";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
-import { subHubsOf, topHubs } from "@shared/hubSpaces";
+import { topHubs } from "@shared/hubSpaces";
 
 /** Which hub is showing: WorkHub ("hub"), LifeHub ("todo"), FamilyHub ("family") or one of your own ("space:<id>"). */
 export type HubSwitchCurrent = "hub" | "todo" | "family" | `space:${string}`;
@@ -38,16 +38,16 @@ export default function HubSwitch({ current, night }: { current: HubSwitchCurren
   const style = (on: boolean, color?: string): CSSProperties | undefined => night ? (on ? { background: color || "#e2e8f0", color: color ? "#fff" : "#0f172a" } : { color: "#cbd5e1" }) : on && color ? { background: color } : undefined;
   const openId = current.startsWith("space:") ? current.slice(6) : "";
   const openSpace = spaces.find((x) => x.id === openId);
-  // The hub whose sub-hubs show: the one open, or the one the open sub-hub is in.
-  const family = openSpace?.parent ?? (current === "hub" ? "work" : current === "todo" ? "life" : current === "family" ? "family" : openId);
-  const subs = family ? subHubsOf(spaces, family) : [];
+  // Sub-hubs aren't in the switch (Dec 2, 2026): they're in their own row under the top bar (SubHubStrip). In a
+  // sub-hub, the hub it's inside stays lit here.
+  const inside = openSpace?.parent ?? null;
   const builtIn = (hub: "work" | "life" | "family", cur: HubSwitchCurrent, href: "#/workhub" | "#/lifehub" | "#/familyhub", tone: "work" | "life" | "family", testId?: string) => {
-    const on = current === cur, look = looks[hub];
+    const on = current === cur || inside === hub, look = looks[hub];
     return <a href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on, look?.color)} style={style(on, look?.color)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
       <HubMark tone={tone} className="h-[15px] w-[15px] shrink-0" /><span className="hidden sm:inline">{builtInName(looks, hub)}</span></a>;
   };
   const own = (id: string, name: string, color: string, sub = false) => {
-    const on = openId === id;
+    const on = openId === id || inside === id;
     return <a key={id} href={hubHash(id)} onClick={(e) => switchHub(hubHash(id) as `#/hub/${string}`, e)} aria-current={on ? "page" : undefined} className={item(on, color)} style={style(on, color)} title={sub ? `${name} (a sub-hub)` : name} data-testid={`hub-switch-${id}`}>
       <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: on ? "rgba(255,255,255,.25)" : color }}>{name.slice(0, 1).toUpperCase()}</span>
       <span className={sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>;
@@ -58,8 +58,6 @@ export default function HubSwitch({ current, night }: { current: HubSwitchCurren
     {builtIn("life", "todo", "#/lifehub", "life")}
     {builtIn("family", "family", "#/familyhub", "family", "hub-switch-family")}
     {topHubs(spaces).map((x) => own(x.id, x.name, x.color))}
-    {subs.length > 0 && <span className={`mx-0.5 h-5 w-px ${night ? "bg-white/20" : "bg-slate-300"}`} aria-hidden />}
-    {subs.map((x) => own(x.id, x.name, x.color, true))}
     <button type="button" onClick={() => window.dispatchEvent(new Event(HUBS_OPEN_EVENT))} aria-label="New hub, or manage hubs" title="New hub, or manage hubs"
       className={`inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg ${night ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-white hover:text-slate-900"}`} data-testid="hub-switch-add"><Plus className="h-4 w-4" /></button>
     <HubsSheetHost />

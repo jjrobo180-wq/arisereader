@@ -88,7 +88,11 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   const sw = read("client/src/components/HubSwitch.tsx");
   assert.match(sw, /data-testid="hub-switch-add"/);
   assert.match(sw, /\{topHubs\(spaces\)\.map/);
-  assert.match(sw, /\{subs\.map\(\(x\) => own\(x\.id, x\.name, x\.color, true\)\)\}/);
+  // Sub-hubs aren't in the switch: they're in a row under the top bar, and the hub they're in stays lit.
+  assert.ok(!sw.includes("subHubsOf"));
+  assert.match(sw, /const on = current === cur \|\| inside === hub/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{space \? <HubSpaceBar space=\{space\} \/> : <SubHubStrip root="work" \/>\}/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /<SubHubStrip root=\{familySpace \? "family" : "life"\} \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /a sub-hub of \{parentName\}/);
   const work = read("client/src/pages/TeacherHub.tsx");
