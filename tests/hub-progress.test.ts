@@ -136,3 +136,9 @@ test("the IEP goals page is the modern one: a summary header, student chips, car
   assert.match(screen, /<Spark goal=\{g\} color=/);
   assert.ok(!screen.includes('<Card title="IEP goals & progress monitoring"'), "the old plain header is gone");
 });
+
+test("the Goals page has no empty Goals board above the IEP goals: it shows only when it already has goals", () => {
+  const hub = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
+  assert.equal((hub.match(/\{boardGoals\(workspace\)\.length > 0 && <HubGoalBoard /g) || []).length, 2);
+  assert.ok(!/<><HubGoalBoard /.test(hub), "never shown unconditionally");
+});
