@@ -58,7 +58,13 @@ export type Envelope = {
   recipients: SignRecipient[]; fields: SignField[]; audit: AuditEvent[];
   /** A template's name for the roles ("Parent", "Teacher"), kept when a template becomes an envelope. */
   fromTemplate?: string;
+  /** What the sender filled in themselves before sending (Dec 3, 2026): their own signature, dates, names…, by field id.
+   *  Those fields belong to OWNER and show on the document for everyone. */
+  ownerValues?: Record<string, string>;
 };
+
+/** The recipient id of fields the sender fills in themselves, in the editor, before it goes out. */
+export const OWNER = "owner";
 
 export const SIGN_LIMITS = { title: 120, message: 2000, recipients: 20, fields: 300, pages: 40, name: 80, email: 160, text: 300, signature: 180_000, reasons: 500, docBytes: 25_000_000, pageBytes: 3_000_000 };
 
@@ -86,7 +92,7 @@ export function cleanRecipients(raw: unknown): SignRecipient[] {
 
 /** Fields as placed, made safe: on a real page, inside it, for someone on the envelope who signs. */
 export function cleanFields(raw: unknown, recipients: Pick<SignRecipient, "id" | "role">[], pages: number): SignField[] {
-  const signers = new Set(recipients.filter((r) => r.role !== "cc").map((r) => r.id));
+  const signers = new Set([OWNER, ...recipients.filter((r) => r.role !== "cc").map((r) => r.id)]);
   const out: SignField[] = [];
   for (const f of Array.isArray(raw) ? raw : []) {
     if (!f || typeof f !== "object") continue;
@@ -120,14 +126,33 @@ export function whoseTurn(e: Pick<Envelope, "recipients" | "sequential" | "statu
 }
 
 /** What's wrong before it can be sent, as plain sentences ([] when it's ready). */
-export function readyToSend(e: Pick<Envelope, "title" | "recipients" | "fields" | "pages">): string[] {
+export function readyToSend(e: Pick<Envelope, "title" | "recipients" | "fields" | "pages"> & { ownerValues?: Record<string, string> }): string[] {
   const out: string[] = [];
   if (!e.pages.length) out.push("Add the document first.");
   const signers = signersOf(e);
-  if (!signers.length) out.push("Add at least one person who signs.");
+  // Filled in only by the sender (a form they sign and send on as a copy) is fine too.
+  if (!signers.length && !e.fields.some((f) => f.recipient === OWNER)) out.push("Add at least one person who signs.");
   for (const r of e.recipients) if (r.role !== "inperson" && !isEmail(r.email)) out.push(`${r.name || "Someone"} needs an email address.`);
   for (const r of signers) if (!e.fields.some((f) => f.recipient === r.id && (f.type === "signature" || f.type === "initials"))) out.push(`Put a signature (or initials) for ${r.name} on the document.`);
+  const mine = e.fields.filter((f) => f.recipient === OWNER && f.required && !e.ownerValues?.[f.id]);
+  if (mine.length) out.push(`Fill in your own ${mine.length === 1 ? (mine[0].label || FIELD_BY_TYPE.get(mine[0].type)!.label).toLowerCase() : `${mine.length} fields`} (the ones marked "Me").`);
   if (!e.title.trim()) out.push("Give it a name.");
+  return out;
+}
+
+/** What the sender filled in themselves, made safe: only their own fields, signatures only as pictures. Nothing is
+ *  required here; readyToSend says what's still empty. */
+export function cleanOwnerValues(fields: SignField[], raw: unknown): Record<string, string> {
+  const given = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const f of fields.filter((x) => x.recipient === OWNER)) {
+    const v = given[f.id];
+    let ok = "";
+    if (f.type === "signature" || f.type === "initials") ok = typeof v === "string" && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v) && v.length <= SIGN_LIMITS.signature ? v : "";
+    else if (f.type === "checkbox") ok = v === true || v === "true" || v === "x" ? "x" : "";
+    else ok = str(v, SIGN_LIMITS.text);
+    if (ok) out[f.id] = ok;
+  }
   return out;
 }
 

@@ -47,7 +47,7 @@ export default function SignPage() {
 
   const me = env.me;
   const mine = env.fields.filter((f) => f.recipient === me.id);
-  const shown = { ...allValues(env.recipients), ...values };
+  const shown = { ...(env.ownerValues ?? {}), ...allValues(env.recipients), ...values };
   const people = env.recipients.map((r) => r.id);
   const todo = mine.filter((f) => f.required && !FIELD_BY_TYPE.get(f.type)!.auto && !values[f.id]);
   const preview: Record<string, string> = { ...shown };
@@ -56,7 +56,9 @@ export default function SignPage() {
   const download = async () => {
     setBusy("pdf"); setProblem("");
     try {
-      const doc = { ...env, recipients: (env.recipientsFull ?? env.recipients) as any, values: allValues(env.recipients), audit: env.audit ?? [] };
+      const people = (env.recipientsFull ?? env.recipients) as any[];
+      const sender = Object.keys(env.ownerValues ?? {}).length ? [{ id: "owner", name: `${env.senderName} (sender)`, email: env.senderEmail, role: "signer", status: "signed", signedAt: env.sentAt }] : [];
+      const doc = { ...env, recipients: [...sender, ...people] as any, values: { ...(env.ownerValues ?? {}), ...allValues(env.recipients) }, audit: env.audit ?? [] };
       saveFile(await buildSignedPdf(doc, (n) => blobUrl(api.pageUrl(n))), fileName(env.title));
     } catch (e: any) { setProblem(e.message || "The PDF couldn't be made."); }
     setBusy("");

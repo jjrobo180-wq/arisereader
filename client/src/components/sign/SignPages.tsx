@@ -10,7 +10,9 @@ export const PERSON_COLORS = ["#4f46e5", "#0d9488", "#d97706", "#db2777", "#2563
 export const colorFor = (ids: string[], id: string) => PERSON_COLORS[Math.max(0, ids.indexOf(id)) % PERSON_COLORS.length];
 
 type Common = { pages: SignPage[]; pageSrc: (n: number) => string; fields: SignField[]; people: string[]; values: Record<string, string>; names?: Record<string, string> };
-type PlaceProps = Common & { mode: "place"; picked: string | null; onPick: (id: string | null) => void; onAdd: (page: number, x: number, y: number) => void; onMove: (id: string, x: number, y: number) => void };
+type PlaceProps = Common & { mode: "place"; picked: string | null; onPick: (id: string | null) => void; onAdd: (page: number, x: number, y: number) => void; onMove: (id: string, x: number, y: number) => void;
+  /** Stretching a box by its corner handle (Dec 3, 2026). */
+  onResize?: (id: string, w: number, h: number) => void };
 type FillProps = Common & { mode: "fill"; me: string; onField: (f: SignField) => void; onText: (f: SignField, v: string) => void; active?: string | null };
 type ViewProps = Common & { mode: "view" };
 
@@ -24,6 +26,7 @@ function Value({ f, v }: { f: SignField; v: string }) {
 export default function SignPages(props: PlaceProps | FillProps | ViewProps) {
   const { pages, pageSrc, fields, people, values } = props;
   const drag = useRef<{ id: string; dx: number; dy: number; el: HTMLElement; moved: boolean } | null>(null);
+  const stretch = useRef<{ id: string; el: HTMLElement } | null>(null);
   const [, force] = useState(0);
   const frac = (e: React.PointerEvent | React.MouseEvent, el: HTMLElement) => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] as const; };
 
@@ -42,12 +45,19 @@ export default function SignPages(props: PlaceProps | FillProps | ViewProps) {
           if (props.mode === "place") {
             const on = props.picked === f.id;
             return <button key={f.id} type="button" style={{ ...box, borderColor: color, background: `${color}22` }} data-testid={`sign-field-${f.type}`}
-              className={`absolute flex touch-none items-center gap-1 overflow-hidden rounded border-2 px-1 text-left text-[10px] font-bold ${on ? "ring-2 ring-offset-1" : ""}`}
+              className={`absolute flex touch-none items-center gap-1 rounded border-2 px-1 text-left text-[10px] font-bold ${on ? "ring-2 ring-offset-1" : ""}`}
               onClick={(e) => { e.stopPropagation(); if (!drag.current?.moved) props.onPick(on ? null : f.id); }}
               onPointerDown={(e) => { e.stopPropagation(); const parent = e.currentTarget.parentElement!; const [x, y] = frac(e, parent); drag.current = { id: f.id, dx: x - f.x, dy: y - f.y, el: parent, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }}
               onPointerMove={(e) => { const d = drag.current; if (!d || d.id !== f.id) return; const [x, y] = frac(e, d.el); if (!d.moved && Math.hypot(x - d.dx - f.x, y - d.dy - f.y) < 0.004) return; d.moved = true; props.onMove(f.id, Math.min(1 - f.w, Math.max(0, x - d.dx)), Math.min(1 - f.h, Math.max(0, y - d.dy))); }}
               onPointerUp={() => { setTimeout(() => { drag.current = null; force((k) => k + 1); }, 0); }}>
-              <span style={{ color }} className="truncate">{f.label || FIELD_BY_TYPE.get(f.type)!.label}{f.required ? "" : " (optional)"}</span>
+              {v ? <Value f={f} v={v} /> : <span style={{ color }} className="min-w-0 truncate">{f.label || FIELD_BY_TYPE.get(f.type)!.label}{f.required ? "" : " (optional)"}</span>}
+              {/* The corner handle: drag it to make the box wider, narrower, taller or shorter. */}
+              {props.onResize && <span role="presentation" data-testid="sign-resize" title="Drag to resize"
+                className={`absolute -bottom-1.5 -right-1.5 h-4 w-4 cursor-nwse-resize touch-none rounded-full border-2 border-white shadow ${on ? "" : "opacity-70"}`} style={{ background: color }}
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); stretch.current = { id: f.id, el: e.currentTarget.parentElement!.parentElement! }; e.currentTarget.setPointerCapture(e.pointerId); }}
+                onPointerMove={(e) => { const st = stretch.current; if (!st || st.id !== f.id) return; e.stopPropagation(); const [x, y] = frac(e, st.el); props.onResize!(f.id, Math.min(1 - f.x, Math.max(0.02, x - f.x)), Math.min(1 - f.y, Math.max(0.012, y - f.y))); }}
+                onPointerUp={(e) => { e.stopPropagation(); stretch.current = null; }} />}
             </button>;
           }
           if (props.mode === "fill" && f.recipient === props.me) {

@@ -1,7 +1,8 @@
 // Arise Sign (Dec 3, 2026): the shared rules, the PDF writer, and the server's routes end to end with a memory store.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkValues, cleanFields, cleanRecipients, folderOf, readyToSend, statusLine, suggestFields, whoseTurn, type SignRecipient } from "../shared/ariseSign";
+import { readFileSync } from "node:fs";
+import { OWNER, checkValues, cleanFields, cleanOwnerValues, cleanRecipients, folderOf, readyToSend, statusLine, suggestFields, whoseTurn, type SignRecipient } from "../shared/ariseSign";
 import { imagesToPdf } from "../shared/pdfWriter";
 import { memorySignStore, registerAriseSignRoutes } from "../server/ariseSign";
 
@@ -236,4 +237,50 @@ test("Arise Sign and Para Team are Premium plugins that open inside every hub", 
     }
     assert.ok(pluginsFor(hub, { teacher: hub === "work" }).some((p) => p.id === `${hub}-sign`), `${hub} lists Arise Sign`);
   }
+});
+
+test("the sender fills in their own fields before sending: kept safe, required ones checked, shown to signers", async () => {
+  const fields = cleanFields([
+    { id: "ms", recipient: OWNER, type: "signature", page: 0, x: 0.1, y: 0.1 },
+    { id: "md", recipient: OWNER, type: "date", page: 0, x: 0.5, y: 0.1 },
+    { id: "ps", recipient: "p", type: "signature", page: 0, x: 0.1, y: 0.8 },
+  ], [person("p", 1)], 1);
+  assert.equal(fields.length, 3, "Me fields stay");
+  assert.deepEqual(cleanOwnerValues(fields, { ms: "not a picture", md: "Dec 1, 2026", ps: PNG }), { md: "Dec 1, 2026" }, "only my fields, signatures only as pictures");
+  const base = { title: "Form", pages: [{ w: 10, h: 10 }], recipients: [person("p", 1)], fields };
+  assert.ok(readyToSend({ ...base, ownerValues: { md: "Dec 1, 2026" } }).some((p) => /Fill in your own signature/.test(p)));
+  assert.deepEqual(readyToSend({ ...base, ownerValues: { md: "Dec 1, 2026", ms: PNG } }), []);
+  // Only me: no one else signs, so it needs no signer.
+  assert.deepEqual(readyToSend({ title: "x", pages: [{ w: 10, h: 10 }], recipients: [], fields: fields.slice(0, 2), ownerValues: { ms: PNG, md: "x" } }), []);
+
+  const s = await server();
+  const { body } = await s.call("POST", "/api/sign/envelopes", { title: "Form", pages: [{ w: 850, h: 1100 }] });
+  const id = body.envelope.id;
+  await s.call("POST", `/api/sign/envelopes/${id}/page/0`, JPEG, 1, "image/jpeg");
+  const saved = await s.call("PUT", `/api/sign/envelopes/${id}`, { recipients: [{ id: "p", name: "Pat", email: "pat@x.com" }], fields, ownerValues: { ms: PNG, md: "Dec 2, 2026", ps: PNG } });
+  assert.deepEqual(Object.keys(saved.body.envelope.ownerValues).sort(), ["md", "ms"]);
+  const sent = await s.call("POST", `/api/sign/envelopes/${id}/send`, {});
+  assert.equal(sent.body.envelope.status, "sent");
+  assert.ok(sent.body.envelope.audit.some((a: any) => /Filled in by the sender/.test(a.detail || "")));
+  const view = await s.call("GET", `/api/sign/r/${tokenIn(sent.body.envelope.links.p)}`, undefined, null);
+  assert.equal(view.body.envelope.ownerValues.md, "Dec 2, 2026", "the signer sees what I filled in");
+
+  // Everything mine, a copy to someone: done the moment it's sent, and the copy gets the signed one.
+  const two = (await s.call("POST", "/api/sign/envelopes", { title: "Note", pages: [{ w: 850, h: 1100 }] })).body.envelope.id;
+  await s.call("POST", `/api/sign/envelopes/${two}/page/0`, JPEG, 1, "image/jpeg");
+  await s.call("PUT", `/api/sign/envelopes/${two}`, { recipients: [{ id: "c", name: "Office", email: "office@school.org", role: "cc" }], fields: fields.slice(0, 2), ownerValues: { ms: PNG, md: "Dec 2, 2026" } });
+  const done = await s.call("POST", `/api/sign/envelopes/${two}/send`, {});
+  assert.equal(done.body.envelope.status, "completed");
+  assert.ok(s.mails.some((m) => m.to === "office@school.org" && /^Completed:/.test(m.subject)));
+  assert.ok(!s.mails.some((m) => m.to === "office@school.org" && /sent you a document/.test(m.subject)), "no 'please look' email for something already done");
+});
+
+test("boxes can be stretched from their corner in the editor, and Me's boxes are filled in right there", () => {
+  const pages = readFileSync(new URL("../client/src/components/sign/SignPages.tsx", import.meta.url), "utf8");
+  assert.match(pages, /data-testid="sign-resize"/);
+  assert.match(pages, /props\.onResize!\(f\.id,/);
+  const app = readFileSync(new URL("../client/src/components/sign/SignApp.tsx", import.meta.url), "utf8");
+  assert.match(app, /onResize=\{\(id, w, h\) => setFields/);
+  assert.match(app, /Me \(fill in now\)/);
+  assert.match(app, /ownerValues: mine/);
 });

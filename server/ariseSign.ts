@@ -11,7 +11,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
-  SIGN_LIMITS, checkValues, cleanFields, cleanRecipients, isEmail, readyToSend, signDate, signId, signersOf, statusLine, whoseTurn,
+  SIGN_LIMITS, checkValues, cleanFields, cleanOwnerValues, cleanRecipients, isEmail, readyToSend, signDate, signId, signersOf, statusLine, whoseTurn,
   type AuditEvent, type Envelope, type SignPage, type SignRecipient,
 } from "../shared/ariseSign";
 
@@ -255,6 +255,8 @@ export function registerAriseSignRoutes(app: Express, authMiddleware: RequestHan
     if (typeof b.message === "string") e.message = b.message.slice(0, SIGN_LIMITS.message);
     if (b.recipients !== undefined) e.recipients = cleanRecipients(b.recipients);
     if (b.fields !== undefined || b.recipients !== undefined) e.fields = cleanFields(b.fields ?? e.fields, e.recipients, e.pages.length);
+    // The sender's own answers (their signature, the date…), kept only for fields still theirs.
+    e.ownerValues = cleanOwnerValues(e.fields, b.ownerValues !== undefined ? b.ownerValues : e.ownerValues);
     if (b.sequential !== undefined) e.sequential = b.sequential === true;
     if (b.reminderDays !== undefined) e.reminderDays = Math.max(0, Math.min(30, Math.round(Number(b.reminderDays) || 0)));
     if (b.expireDays !== undefined) e.expireDays = Math.max(1, Math.min(365, Math.round(Number(b.expireDays) || 30)));
@@ -286,12 +288,15 @@ export function registerAriseSignRoutes(app: Express, authMiddleware: RequestHan
         await store.putJson(key, [{ env: e.id, rec: r.id }, ...list.filter((x) => x.env !== e.id)].slice(0, 500));
       }
     }
-    audit(e, "sent", e.senderName, { ip: clientAddress(req), detail: `To ${signersOf(e).map((r) => r.name).join(", ")}${e.sequential ? " (in order)" : ""}` });
+    if (Object.keys(e.ownerValues ?? {}).length) audit(e, "signed", e.senderName, { ip: clientAddress(req), detail: "Filled in by the sender before sending" });
+    audit(e, "sent", e.senderName, { ip: clientAddress(req), detail: signersOf(e).length ? `To ${signersOf(e).map((r) => r.name).join(", ")}${e.sequential ? " (in order)" : ""}` : "Signed by the sender; copies to the others" });
     await sendTurn(e);
     // People who only get a copy hear about it now, with their link.
-    for (const r of e.recipients.filter((x) => x.role === "cc")) { if (await mail(e, r, "request")) audit(e, "emailed", r.name, { detail: `Copy sent to ${r.email}` }); }
+    for (const r of signersOf(e).length ? e.recipients.filter((x) => x.role === "cc") : []) { if (await mail(e, r, "request")) audit(e, "emailed", r.name, { detail: `Copy sent to ${r.email}` }); }
+    // Nobody else signs (the sender filled it all in): it's done now, and the copies go out signed.
+    if (!signersOf(e).length) await finish(e);
     await saveEnv(e);
-    await addTo("active.json", e.id);
+    if (e.status === "sent") await addTo("active.json", e.id);
     res.json({ envelope: forOwner(e, deps.siteUrl) });
   });
 
@@ -370,6 +375,7 @@ export function registerAriseSignRoutes(app: Express, authMiddleware: RequestHan
     fields: e.fields,
     // Others' answers show once they've signed (and everyone's when it's done).
     recipients: e.recipients.map((x) => ({ id: x.id, name: x.name, role: x.role, status: x.status, signedAt: x.signedAt, ...(x.status === "signed" || x.id === r.id ? { values: x.values ?? {} } : {}) })),
+    ownerValues: e.ownerValues ?? {},
     ...(e.status === "completed" ? { audit: e.audit, recipientsFull: e.recipients.map(({ values: _v, ...x }) => x) } : {}),
   });
 
