@@ -43,7 +43,9 @@ test("upload, voice memo, Ask your recordings and a recording's own page open Ar
 test("Insert → Recording and Tools → Ask AI about this document; nothing is added twice", () => {
   assert.match(docs, /label: "Recording…"/);
   assert.match(docs, /label: "Ask AI about this document"/);
-  assert.equal((docs.match(/label: "AI writing helper"/g) || []).length, 1);
+  // One AI helper: the Tools menu and the feature bar both open the same one.
+  assert.equal((docs.match(/function AiWriter\(/g) || []).length, 1);
+  assert.equal((docs.match(/<AiWriter /g) || []).length, 1);
   assert.match(bridge, /askAi\(\[\{ role: "user", content: q\.trim\(\) \}\], \{ \.\.\.askPrefs\(\), context: text\(\)\.slice\(0, 24000\) \}, "docNotes"\)/);
 });
 
