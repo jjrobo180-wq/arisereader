@@ -25,6 +25,7 @@ import { caloriesLeft, dayTotals, goalsFor, healthPeople } from "@shared/familyH
 import type { CalendarTask } from "./FamilyCalendar";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
 import { WidgetLinksProvider } from "@/components/widgets/linkWidgets";
+import FamilyBulletins from "./FamilyBulletins";
 import { cleanWidgets } from "@shared/widgets";
 import { Avatar, Bar, Panel, Stat, clock12, memberOf, primary, shortDate, type SectionProps } from "./ui";
 
@@ -205,6 +206,8 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     return { ...t, faces: faces[key], photos: shots?.length ? shots : undefined };
   });
   return <WidgetLinksProvider page={family.linkPage} open={() => go("links")}><div className="space-y-4 sm:space-y-6">
+    {/* FamilyHub only: the family's bulletin board, at the very top of Home (Dec 2, 2026). */}
+    {setupFamily && !tileMode && <FamilyBulletins family={family} setFamily={setFamily} today={today} makeId={makeId} say={say} name={name} />}
     {setupFamily && !family.members.length && !tileMode && <section className="flex flex-col gap-4 rounded-[1.5rem] bg-[#292446] p-5 text-white sm:flex-row sm:items-center">
       <span className="self-start rounded-2xl bg-white/10 p-3 text-[#bcb2ff] sm:self-auto"><UserPlus size={26} /></span>
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>

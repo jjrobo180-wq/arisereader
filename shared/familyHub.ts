@@ -134,6 +134,13 @@ export type Bill = { id: string; name: string; amount: number; dueDay: number; c
   /** Paid in parts (half the rent on the 1st, half on the 15th): see shared/moneyPlan.ts. */ parts?: { day: number; amount: number }[] };
 export type BudgetCategory = { id: string; name: string; limit: number };
 export type Expense = { id: string; categoryId: string; amount: number; date: string; note: string };
+/** A note on FamilyHub's bulletin board. `until`: the last day it shows ("" = until someone takes it down). */
+export type BulletinColor = "yellow" | "blue" | "green" | "pink" | "purple";
+export const BULLETIN_COLORS: BulletinColor[] = ["yellow", "blue", "green", "pink", "purple"];
+export type Bulletin = { id: string; title: string; body: string; color: BulletinColor; important: boolean; until: string; by: string; createdAt: string };
+/** The notes up on the board today: important ones first, then newest. */
+export const bulletinsUp = (f: Pick<Family, "bulletins">, today: string): Bulletin[] =>
+  (f.bulletins ?? []).filter((b) => !b.until || b.until >= today).sort((a, b) => Number(b.important) - Number(a.important) || b.createdAt.localeCompare(a.createdAt));
 export type Note = { id: string; title: string; body: string; color: string; pinned: boolean; updatedAt: string; /** Formatted version from the full-screen editor (shared/richNote.ts); body stays the plain text. */ html?: string; /** Needs the hub passcode to open (shared/privacyLock.ts). */ locked?: boolean };
 /* Food & fitness. Adults get calories, macros and weight; kids get healthy habits only. */
 export type Meal = "breakfast" | "lunch" | "dinner" | "snacks";
@@ -253,6 +260,8 @@ export type Family = {
   events: FamilyEvent[];
   trips: Trip[];
   polls: Poll[];
+  /** FamilyHub's bulletin board at the top of Home (Dec 2, 2026): notes for the whole family. */
+  bulletins: Bulletin[];
   bills: Bill[];
   budget: BudgetCategory[];
   expenses: Expense[];
@@ -413,7 +422,7 @@ export const DEFAULT_BUDGET: BudgetCategory[] = [
 export const emptyFamily = (): Family => ({
   members: [], sections: { health: true }, sectionOrder: [...TOGGLEABLE], layers: { tasks: true, bills: true, trips: true, chores: false, hub: false }, chorePointsCount: true,
   chores: [], choreDone: [], behavior: [], rewards: DEFAULT_REWARDS.map((r) => ({ ...r })), redemptions: [],
-  calendars: DEFAULT_CALENDARS.map((c) => ({ ...c })), events: [], trips: [], polls: [],
+  calendars: DEFAULT_CALENDARS.map((c) => ({ ...c })), events: [], trips: [], polls: [], bulletins: [],
   bills: [], budget: DEFAULT_BUDGET.map((b) => ({ ...b })), expenses: [], income: 0, money: emptyMoney(), notes: [], health: emptyHealth(), cycleLogs: [], pills: [], pillDoses: [], moods: [], goals: [], news: { topics: ["top", "local", "NATION"], place: "" },
   notify: defaultNotify(),
   journal: [], countdowns: [], groceries: [], savedVerses: [], meditations: [], savedQuotes: [],
@@ -468,7 +477,7 @@ function rows<T extends { id: string }>(v: unknown, max: number, clean: (row: Re
   return newest ? out.slice(-max) : out;
 }
 
-export const LIMITS = { members: 20, chores: 300, choreDone: 8000, behavior: 8000, rewards: 60, redemptions: 3000, calendars: 30, events: 3000, trips: 100, polls: 300, bills: 200, budget: 60, expenses: 8000, notes: 1000, food: 12000, exercise: 6000, days: 8000, weights: 3000, foods: 500, cycleLogs: 6000, moods: 6000, goals: 300, pills: 60, pillDoses: 12000, journal: 3000, countdowns: 100, groceries: 300, savedVerses: 300, meditations: 6000, savedQuotes: 300, stickies: 60, randomLists: 50, savedWords: 1000, links: 200, habits: 40, gratitude: 3000, focusLog: 6000, recipes: 500, meals: 2000, care: 300, birthdays: 300, contacts: 200, subscriptions: 100, jars: 40, collections: 3000, sleep: 3000, workouts: 8000, routines: 20, milestones: 1000, ious: 1000, allowance: 5000, giftCards: 200, warranties: 500, mileage: 5000, clocks: 12, medical: 20 };
+export const LIMITS = { bulletins: 60, members: 20, chores: 300, choreDone: 8000, behavior: 8000, rewards: 60, redemptions: 3000, calendars: 30, events: 3000, trips: 100, polls: 300, bills: 200, budget: 60, expenses: 8000, notes: 1000, food: 12000, exercise: 6000, days: 8000, weights: 3000, foods: 500, cycleLogs: 6000, moods: 6000, goals: 300, pills: 60, pillDoses: 12000, journal: 3000, countdowns: 100, groceries: 300, savedVerses: 300, meditations: 6000, savedQuotes: 300, stickies: 60, randomLists: 50, savedWords: 1000, links: 200, habits: 40, gratitude: 3000, focusLog: 6000, recipes: 500, meals: 2000, care: 300, birthdays: 300, contacts: 200, subscriptions: 100, jars: 40, collections: 3000, sleep: 3000, workouts: 8000, routines: 20, milestones: 1000, ious: 1000, allowance: 5000, giftCards: 200, warranties: 500, mileage: 5000, clocks: 12, medical: 20 };
 
 /** A link page made safe: the page name and line, the look (theme and list or grid) and the links. Used for the
  *  LifeHub's page (family.linkPage) and, separately, the WorkHub's own page (workspace.linkPage). */
@@ -593,6 +602,11 @@ export function cleanFamily(input: unknown): Family {
           return item ? { id: id(p.id), item, memberId: id(p.memberId), packed: bool(p.packed) } : null;
         }),
       } : null;
+    }),
+    bulletins: rows(raw.bulletins, LIMITS.bulletins, (r) => {
+      const title = typedEnd(str(r.title, 120)), body = str(r.body, 3000).trim();
+      if (!title && !body) return null;
+      return { id: id(r.id), title, body, color: oneOf(r.color, BULLETIN_COLORS, "yellow"), important: r.important === true, until: day(r.until), by: typedEnd(str(r.by, 60)), createdAt: str(r.createdAt, 30) };
     }),
     polls: rows(raw.polls, LIMITS.polls, (r) => {
       const question = typedEnd(str(r.question, 160));
