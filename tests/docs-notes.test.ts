@@ -104,3 +104,12 @@ test("the handwriting screen is Arise Notes' own ink: Apple Pencil, pen, pencil,
   assert.match(ink, /\(Object\.keys\(INK_PAPERS\) as InkPaper\[\]\)\.map/);
   assert.match(ink, /pencilOnly=\{pencilOnly\} onPencilOnly=\{setPencilOnly\}/);
 });
+
+test("the new features are out on the title row, not only in menus: Record, Ask AI, AI tools, Handwrite, Lock", () => {
+  assert.match(docs, /role="toolbar" aria-label="Arise features" data-testid="docs-features"/);
+  for (const id of ["docs-record", "docs-ask", "docs-ai-tools", "docs-handwrite", "docs-lock"]) assert.ok(docs.includes(`data-testid="${id}"`), id);
+  // A phone gives them their own row with labels, so the document's name keeps its room.
+  assert.match(docs, /order-last flex w-full shrink-0 items-center gap-0\.5 overflow-x-auto/);
+  // AI tools start the helper on the tool picked.
+  assert.match(docs, /\{ label: "Find to-dos", hint: "add them to your planner", onClick: \(\) => openAi\("todos"\) \}/);
+});

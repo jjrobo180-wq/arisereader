@@ -7,7 +7,7 @@
 // in the menus Docs already had, so the screen stays as simple as it was.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, Image as ImageIcon, Italic, Link as LinkIcon, List, Printer, Sparkles, Star, Table as TableIcon, Underline, FileText,
+  AlignCenter, AlignLeft, AlignRight, ArrowLeft, Bold, ChevronDown, Image as ImageIcon, Italic, Link as LinkIcon, List, Lock as LockIcon, MessageCircleQuestion, PenLine, Printer, Sparkles, Star, Table as TableIcon, Underline, FileText, WandSparkles,
 } from "lucide-react";
 import { AlignJustify, CheckSquare, Highlighter, Indent, ListOrdered, Outdent, Redo2, RemoveFormatting, Strikethrough, Undo2, Baseline, PanelLeft } from "./icons";
 import { useAuth } from "@/context/AuthContext";
@@ -15,7 +15,7 @@ import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { PAPER_THEMES, type PaperTheme } from "@shared/arisePages";
 import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent, type DocPaper } from "@shared/office/docModel";
-import { ColorGrid, Dialog, DropButton, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
+import { ColorGrid, Dialog, DropButton, Floating, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
 import { FONT_LINK, loadOfficeFonts } from "./sheetsHelpers";
 import { mailtoLink } from "@/components/arise-notes/exporters";
 import { LockedScreen, PasswordDialog, isLockedDoc, lockNow, useDocLock, useVault } from "./docsLock";
@@ -91,6 +91,9 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
   const [, setTick] = useState(0);
   const [toast, setToast] = useState("");
   const say = (m: string) => { setToast(m); window.setTimeout(() => setToast(""), 3000); };
+  /** The feature bar's open menu (Record ▾, AI tools ▾, Handwrite ▾), and which AI tool to start on. */
+  const [barMenu, setBarMenu] = useState<{ id: "record" | "ai" | "ink"; el: HTMLElement } | null>(null);
+  const [aiStart, setAiStart] = useState<string | undefined>(undefined);
   const [dialog, setDialog] = useState<null | "find" | "page" | "link" | "table" | "words" | "ai" | "versions" | "chars" | "shortcuts" | "ask" | "recording">(null);
   /** Arise Notes' screens over the document (docsNotes.tsx), and when they opened (to add a recording made there). */
   const [notesScreen, setNotesScreen] = useState<(NotesScreen & { since: number }) | null>(null);
@@ -365,6 +368,27 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
   }, []);
   const pages = Math.max(1, Math.ceil((height + margin) / ph));
 
+  const startInk = () => { saveSel(); setInk({ id: newInkId(), page: blankInk("lined"), isNew: true }); };
+  const startPhotoInk = async () => { saveSel(); try { const bg = await photoForInk(); if (bg) setInk({ id: newInkId(), page: { ...blankInk("blank"), bg }, isNew: true }); } catch (err: any) { say(err.message); } };
+  const openAi = (start?: string) => { saveSel(); setAiStart(start); setDialog("ai"); };
+  // What the feature bar's menus hold (the same things are in File, Insert and Tools too).
+  const barItems = (k: "record" | "ai" | "ink"): MenuItem[] => k === "record" ? [
+    { label: "Record now", icon: <MicIcon size={14} />, hint: "or type @ariserecord", onClick: () => void recording.start() },
+    { label: "Upload a recording (audio or video)", onClick: () => { flushHtml(); setNotesScreen({ page: "upload", since: Date.now() }); } },
+    { label: "Add a past recording here", onClick: () => { saveSel(); setDialog("recording"); } },
+    { label: "Voice memo to a to-do", onClick: () => setNotesScreen({ page: "memo", since: Date.now() }) },
+  ] : k === "ai" ? [
+    { label: "AI writing helper", icon: <Sparkles size={14} />, hint: "write, improve, shorten…", onClick: () => openAi() },
+    { label: "Summarize", onClick: () => openAi("summarize") },
+    { label: "Tidy up", onClick: () => openAi("tidy") },
+    { label: "Find to-dos", hint: "add them to your planner", onClick: () => openAi("todos") },
+    { label: "Suggest a title", onClick: () => openAi("title") },
+    { label: "Translate to Spanish", onClick: () => openAi("translate to Spanish") },
+    { sep: true }, { label: "Ask your recordings", onClick: () => setNotesScreen({ page: "ask", since: Date.now() }) },
+  ] : [
+    { label: "Handwriting or drawing", icon: <PenLine size={14} />, hint: "Apple Pencil works", onClick: startInk },
+    { label: "Photo to write on", icon: <ImageIcon size={14} />, onClick: () => void startPhotoInk() },
+  ];
   const menus = [
     { label: "File", items: (): MenuItem[] => [
       { label: "New document", onClick: () => void newFile() }, { label: "Open…", onClick: onBack }, { label: "Make a copy", onClick: () => void copy() }, { sep: true },
@@ -392,8 +416,8 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     ] },
     { label: "Insert", items: (): MenuItem[] => [
       { label: "Image", icon: <ImageIcon size={14} />, onClick: () => void insertImage() }, { label: "Table", icon: <TableIcon size={14} />, onClick: () => { saveSel(); setDialog("table"); } },
-      { label: "Handwriting or drawing…", onClick: () => { saveSel(); setInk({ id: newInkId(), page: blankInk("lined"), isNew: true }); } },
-      { label: "Photo to write on…", onClick: async () => { saveSel(); try { const bg = await photoForInk(); if (bg) setInk({ id: newInkId(), page: { ...blankInk("blank"), bg }, isNew: true }); } catch (err: any) { say(err.message); } } },
+      { label: "Handwriting or drawing…", onClick: startInk },
+      { label: "Photo to write on…", onClick: () => void startPhotoInk() },
       { label: "Link", keys: "Ctrl+K", icon: <LinkIcon size={14} />, onClick: () => { saveSel(); setDialog("link"); } }, { sep: true },
       { label: "Horizontal line", onClick: () => insertHtml("<hr><p><br></p>") }, { label: "Page break", keys: "Ctrl+Enter", onClick: () => insertHtml('<div data-page-break=""></div><p><br></p>') },
       { label: "Checklist", icon: <CheckSquare size={14} />, onClick: checklist }, { label: "Today's date", onClick: () => insertHtml(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })) },
@@ -425,12 +449,28 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
       <button type="button" onClick={async () => { flushHtml(); await doc.flush(); onBack(); }} aria-label="Back to files" title="Back to files" className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><ArrowLeft size={18} /></button>
       <span className="mt-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white sm:inline-flex"><FileText size={18} /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Document name" data-testid="docs-name" className="min-w-0 max-w-[60vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold text-slate-900 hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n = !starred; setStarred(n); void api.save(id, { starred: n }).catch(() => setStarred(!n)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
-          {recording.state === "idle" && <button type="button" onClick={() => void recording.start()} aria-label="Record a meeting or class into this document" title="Record a meeting or class into this document" data-testid="docs-record"
-            className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-rose-600 hover:bg-rose-50"><MicIcon size={16} /><span className="hidden sm:inline">Record</span></button>}
+          {/* What's new in Arise Docs, out where it's seen (Dec 2, 2026): record, Ask AI, AI tools, handwriting, lock.
+              On a phone they get their own row, with labels; beside the title on an iPad (icons) and a computer (labels). Each is in the menus too. */}
+          <div className="order-last flex w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-slate-100 p-0.5 [scrollbar-width:none] sm:order-none sm:ml-auto sm:w-auto" role="toolbar" aria-label="Arise features" data-testid="docs-features">
+            {recording.state === "idle" && <span className="inline-flex shrink-0 items-center rounded-full text-rose-600 hover:bg-white">
+              <button type="button" onClick={() => void recording.start()} title="Record a meeting or class into this document" data-testid="docs-record"
+                className="inline-flex h-8 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 text-[13px] font-semibold"><MicIcon size={16} /><span className="sm:hidden md:inline">Record</span></button>
+              <button type="button" onClick={(e) => setBarMenu({ id: "record", el: e.currentTarget })} aria-label="More ways to record" className="inline-flex h-8 items-center rounded-r-full pl-0.5 pr-2"><ChevronDown size={13} /></button>
+            </span>}
+            <button type="button" onClick={() => { saveSel(); setDialog("ask"); }} title="Ask AI about this document" aria-label="Ask AI" data-testid="docs-ask"
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><MessageCircleQuestion size={16} /><span className="whitespace-nowrap sm:hidden md:inline">Ask AI</span></button>
+            <button type="button" onClick={(e) => setBarMenu({ id: "ai", el: e.currentTarget })} title="AI tools: summarize, tidy up, find to-dos, a title…" aria-label="AI tools" data-testid="docs-ai-tools"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><WandSparkles size={16} /><span className="whitespace-nowrap sm:hidden lg:inline">AI tools</span><ChevronDown size={13} className="hidden lg:block" /></button>
+            <button type="button" onClick={(e) => setBarMenu({ id: "ink", el: e.currentTarget })} title="Handwrite or draw, or write on a photo" aria-label="Handwrite" data-testid="docs-handwrite"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-sky-700 hover:bg-white"><PenLine size={16} /><span className="sm:hidden lg:inline">Handwrite</span><ChevronDown size={13} className="hidden lg:block" /></button>
+            <button type="button" onClick={() => { flushHtml(); if (lock.locked) lock.lockNow(); else lock.lock(); }} title={lock.locked ? "Locked. Tap to close it now" : "Lock with a password (Face ID on iPhone)"} aria-label={lock.locked ? "Lock now" : "Lock"} data-testid="docs-lock"
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold hover:bg-white ${lock.locked ? "text-emerald-700" : "text-slate-600"}`}><LockIcon size={15} /><span className="sm:hidden lg:inline">{lock.locked ? "Locked" : "Lock"}</span></button>
+          </div>
+          {barMenu && <Floating anchor={barMenu.el} onClose={() => setBarMenu(null)}><MenuList items={barItems(barMenu.id)} onDone={() => setBarMenu(null)} /></Floating>}
         </div>
         <MenuBar menus={menus} />
       </div>
@@ -517,7 +557,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     {dialog === "words" && <Dialog title="Word count" onClose={() => setDialog(null)}><dl className="grid grid-cols-2 gap-y-2">{[["Pages", pages], ["Words", stats.words], ["Characters", stats.chars], ["Characters without spaces", stats.charsNoSpaces], ["Paragraphs", stats.paragraphs], ["Reading time", `${stats.minutes} min`]].flatMap(([k, v]) => [<dt key={`k${k}`} className="text-slate-600">{k}</dt>, <dd key={`v${k}`} className="text-right font-bold">{typeof v === "number" ? v.toLocaleString() : v}</dd>])}</dl></Dialog>}
     {dialog === "page" && <PageSetup content={content} onClose={() => setDialog(null)} onSave={(p) => { setPage(p); setDialog(null); }} />}
     {dialog === "chars" && <Dialog title="Special characters" onClose={() => setDialog(null)}><div className="grid grid-cols-10 gap-1">{"©®™°±×÷≠≤≥≈∞√π∑µ½¼¾²³€£¥¢§¶•…–—«»‹›“”‘’←→↑↓↔⇒✓✗★☆♥♦♣♠☐☑☺✉☎✏✂⚠".split("").map((ch) => <button key={ch} type="button" onClick={() => { setDialog(null); insertHtml(ch); }} className="h-9 rounded-md text-lg hover:bg-slate-100">{ch}</button>)}</div></Dialog>}
-    {dialog === "ai" && <AiWriter token={token} docName={doc.name} onRename={(n) => { doc.setName(n.slice(0, 120)); say("Renamed."); }} say={say} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
+    {dialog === "ai" && <AiWriter start={aiStart} token={token} docName={doc.name} onRename={(n) => { doc.setName(n.slice(0, 120)); say("Renamed."); }} say={say} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
     {dialog === "versions" && <Versions token={token} id={id} onClose={() => setDialog(null)} onRestore={(c) => { setDialog(null); replaceAll(c.html); setPage({ page: c.page, header: c.header, footer: c.footer, pageNumbers: c.pageNumbers }); say("Restored. Undo brings back what you had."); }} />}
     {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)} wide><div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{[["Ctrl + B / I / U", "Bold, italic, underline"], ["Ctrl + Alt + 1–4", "Heading 1–4"], ["Ctrl + Alt + 0", "Normal text"], ["Ctrl + Shift + 7 / 8 / 9", "Numbered list / bullets / checklist"], ["Tab / Shift + Tab", "Indent list item, next table cell"], ["Ctrl + K", "Link"], ["Ctrl + Enter", "Page break"], ["Ctrl + F / H", "Find / replace"], ["Ctrl + \\", "Clear formatting"], ["Ctrl + P", "Print or PDF"], ["# + space", "Heading 1 (## for 2)"], ["- + space", "Bulleted list"], ["1. + space", "Numbered list"], ["[] + space", "Checklist"], ["> + space", "Quote"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><span>{v}</span><kbd className="rounded bg-slate-100 px-1.5 font-mono text-xs">{k}</kbd></div>)}</div></Dialog>}
     {dialog === "recording" && <RecordingPicker onClose={() => setDialog(null)} onPick={(h) => { setDialog(null); insertHtml(h); say("Added the recording to your document."); }} />}
@@ -701,9 +741,9 @@ const AI_ACTIONS: { id: string; label: string; needsText: boolean; prompt?: bool
   // From Arise Notes (Dec 2, 2026): they work on the whole document, or the part you selected.
   { id: "tidy", label: "Tidy up", needsText: true, special: "tidy" }, { id: "todos", label: "Find to-dos", needsText: true, special: "todos" }, { id: "title", label: "Suggest a title", needsText: true, special: "title" },
 ];
-function AiWriter({ token, getSelection, fullText, onInsert, onClose, docName, onRename, say }: { token: string | null; getSelection: () => string; fullText: () => string; onInsert: (html: string, mode: "insert" | "all") => void; onClose: () => void; docName: string; onRename: (name: string) => void; say: (m: string) => void }) {
+function AiWriter({ start, token, getSelection, fullText, onInsert, onClose, docName, onRename, say }: { token: string | null; getSelection: () => string; fullText: () => string; onInsert: (html: string, mode: "insert" | "all") => void; onClose: () => void; docName: string; onRename: (name: string) => void; say: (m: string) => void; start?: string }) {
   const [sel] = useState(getSelection);
-  const [action, setAction] = useState(sel ? "improve the writing of" : "write");
+  const [action, setAction] = useState(start && AI_ACTIONS.some((x) => x.id === start) ? start : sel ? "improve the writing of" : "write");
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("clear and friendly");
   const [busy, setBusy] = useState(false);
