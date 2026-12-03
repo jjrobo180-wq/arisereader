@@ -1,0 +1,34 @@
+# Is the website running the latest master? Asks arisetodo.com/api/version (server/version.ts) which commit it runs
+# and compares it with master, checking again every 30 seconds for up to 20 minutes while a deploy finishes.
+# Run it from the Actions tab (or `gh workflow run live-version.yml`) after a merge. Dec 3, 2026.
+name: Is the website up to date
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The commit to wait for (blank: the newest master)"
+        required: false
+        default: ""
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Compare the live site with master
+        env:
+          WANT: ${{ inputs.commit || github.sha }}
+        run: |
+          echo "Waiting for the website to run ${WANT:0:8}"
+          for i in $(seq 1 40); do
+            got=$(curl -fsS --max-time 15 https://arisetodo.com/api/version || echo '{}')
+            live=$(echo "$got" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            started=$(echo "$got" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("startedAt",""))' 2>/dev/null || true)
+            echo "check $i: website runs ${live:0:8} (started $started)"
+            if [ -n "$live" ] && [ "${live:0:8}" = "${WANT:0:8}" ]; then
+              echo "::notice::The website is up to date: it runs ${live:0:8} (started $started)."
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::After 20 minutes the website still runs ${live:0:8}, not ${WANT:0:8}. Check the deploy on Render."
+          exit 1
