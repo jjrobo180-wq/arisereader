@@ -1085,8 +1085,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const dsk = osOn ? "drawer" : shown === "tasks" ? "left" : layout.deskSide;
   const deskAside = dsk === "drawer" ? "lg:hidden"
     : dsk === "top" ? "lg:sticky lg:top-16 lg:z-30 lg:block lg:w-full"
-    : dsk === "compact" ? "lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
-    : `lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh-4rem)] lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 xl:w-72 ${dsk === "right" ? "lg:border-l" : "lg:border-r"}`;
+    : dsk === "compact" ? "lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
+    : `lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 xl:w-72 ${dsk === "right" ? "lg:border-l" : "lg:border-r"}`;
   const [openFolders, setOpenFolders] = useState<string[]>([]);
   // Search everything in LifeHub (header button, Ctrl/⌘ K or "/") and the Daily Brief app.
   const [customizing, setCustomizing] = useState(false);
@@ -1967,7 +1967,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 lg:hidden inline-flex h-14 items-center gap-1.5 rounded-full bg-[#292446] pl-4 pr-5 text-sm font-extrabold text-white shadow-xl transition active:scale-90"><ArrowLeft className="h-5 w-5" /> Start</button>}
     {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
-      <aside className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh-4rem)] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="">
+      <aside className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="">
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
           {renderSectionItems(lifeMenuKeys)}
 
