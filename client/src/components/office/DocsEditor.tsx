@@ -18,6 +18,8 @@ import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml,
 import { ColorGrid, Dialog, DropButton, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
 import { FONT_LINK, loadOfficeFonts } from "./sheetsHelpers";
 import { mailtoLink } from "@/components/arise-notes/exporters";
+import { InkEditor, blankInk, inkOf, newInkId, photoForInk } from "./docsInk";
+import type { InkPage } from "@shared/arisePages";
 import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, aiTextToHtml, docsAi, newRecordingsSince, noteIdOfHref, recordingHtmlFor, sendToPlanner, takeTypedCommands, useDocRecording, type DocsAiAction, type NotesScreen } from "./docsNotes";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
@@ -60,6 +62,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const [dialog, setDialog] = useState<null | "find" | "page" | "link" | "table" | "words" | "ai" | "versions" | "chars" | "shortcuts" | "ask" | "recording">(null);
   /** Arise Notes' screens over the document (docsNotes.tsx), and when they opened (to add a recording made there). */
   const [notesScreen, setNotesScreen] = useState<(NotesScreen & { since: number }) | null>(null);
+  /** The handwriting being written (docsInk.tsx): a new one, or one already in the document (its id). */
+  const [ink, setInk] = useState<{ id: string; page: InkPage; isNew: boolean } | null>(null);
   const [state, setState] = useState({ block: "p", font: "Arial", size: 11, b: false, i: false, u: false, s: false, align: "left", ul: false, ol: false, inTable: false });
   const [starred, setStarred] = useState(false);
   useEffect(() => { api.list("doc").then((all) => setStarred(!!all.find((d) => d.id === id)?.starred)).catch(() => {}); // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -78,7 +82,12 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const flushHtml = useCallback(() => {
     if (!ed.current) return;
     const html = sanitizeHtml(ed.current.innerHTML);
-    doc.setContent((c) => (c.html === html ? c : { ...c, html }));
+    doc.setContent((c) => {
+      if (c.html === html) return c;
+      // A drawing taken out of the document is forgotten too.
+      const inks = c.inks && Object.fromEntries(Object.entries(c.inks).filter(([k]) => html.includes(`data-ink="${k}"`)));
+      return { ...c, html, ...(c.inks ? { inks } : {}) };
+    });
   }, [doc]);
   const changed = () => {
     // Typed @ariserecord, @arisepause, @ariseresume, @arisestop and @arisemark run and are taken out.
@@ -261,6 +270,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       const rect = li.getBoundingClientRect();
       if (e.clientX - rect.left < 22) { li.setAttribute("data-checked", li.getAttribute("data-checked") === "true" ? "false" : "true"); changed(); }
     }
+    const pic = (e.target as HTMLElement).closest("img[data-ink]");
+    if (pic) { const k = pic.getAttribute("data-ink") || ""; const pg = inkOf(content.inks?.[k]); if (pg) { saveSel(); setInk({ id: k, page: pg, isNew: false }); return; } }
     const a = (e.target as HTMLElement).closest("a");
     const noteId = noteIdOfHref(a?.getAttribute("href"));
     if (noteId) { e.preventDefault(); flushHtml(); setNotesScreen({ note: noteId, since: Date.now() }); return; }
@@ -344,6 +355,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     ] },
     { label: "Insert", items: (): MenuItem[] => [
       { label: "Image", icon: <ImageIcon size={14} />, onClick: () => void insertImage() }, { label: "Table", icon: <TableIcon size={14} />, onClick: () => { saveSel(); setDialog("table"); } },
+      { label: "Handwriting or drawing…", onClick: () => { saveSel(); setInk({ id: newInkId(), page: blankInk("lined"), isNew: true }); } },
+      { label: "Photo to write on…", onClick: async () => { saveSel(); try { const bg = await photoForInk(); if (bg) setInk({ id: newInkId(), page: { ...blankInk("blank"), bg }, isNew: true }); } catch (err: any) { say(err.message); } } },
       { label: "Link", keys: "Ctrl+K", icon: <LinkIcon size={14} />, onClick: () => { saveSel(); setDialog("link"); } }, { sep: true },
       { label: "Horizontal line", onClick: () => insertHtml("<hr><p><br></p>") }, { label: "Page break", keys: "Ctrl+Enter", onClick: () => insertHtml('<div data-page-break=""></div><p><br></p>') },
       { label: "Checklist", icon: <CheckSquare size={14} />, onClick: checklist }, { label: "Today's date", onClick: () => insertHtml(new Date().toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })) },
@@ -472,6 +485,14 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)} wide><div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{[["Ctrl + B / I / U", "Bold, italic, underline"], ["Ctrl + Alt + 1–4", "Heading 1–4"], ["Ctrl + Alt + 0", "Normal text"], ["Ctrl + Shift + 7 / 8 / 9", "Numbered list / bullets / checklist"], ["Tab / Shift + Tab", "Indent list item, next table cell"], ["Ctrl + K", "Link"], ["Ctrl + Enter", "Page break"], ["Ctrl + F / H", "Find / replace"], ["Ctrl + \\", "Clear formatting"], ["Ctrl + P", "Print or PDF"], ["# + space", "Heading 1 (## for 2)"], ["- + space", "Bulleted list"], ["1. + space", "Numbered list"], ["[] + space", "Checklist"], ["> + space", "Quote"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><span>{v}</span><kbd className="rounded bg-slate-100 px-1.5 font-mono text-xs">{k}</kbd></div>)}</div></Dialog>}
     {dialog === "recording" && <RecordingPicker onClose={() => setDialog(null)} onPick={(h) => { setDialog(null); insertHtml(h); say("Added the recording to your document."); }} />}
     {dialog === "ask" && <AskDocDialog text={() => htmlText(html())} onClose={() => setDialog(null)} onInsert={(h) => { setDialog(null); insertHtml(h); say("Added. Undo removes it."); }} />}
+    {ink && <InkEditor start={ink.page} onCancel={() => setInk(null)} onDone={(pg, png) => {
+      const k = ink.id, wasNew = ink.isNew; setInk(null);
+      if (!png) { if (!wasNew) say("Nothing written, so the picture stays as it was."); return; }
+      if (wasNew) insertHtml(`<p><img src="${png}" data-ink="${k}" alt="Handwriting" style="${pg.bg || pg.paper !== "blank" ? "width: 560px; " : ""}max-width: 100%"></p><p><br></p>`);
+      else { const el = ed.current?.querySelector(`img[data-ink="${k}"]`); if (el) el.setAttribute("src", png); }
+      flushHtml(); doc.setContent((c) => ({ ...c, html: html(), inks: { ...(c.inks || {}), [k]: pg } }));
+      say(wasNew ? "Added. Tap it to keep writing." : "Updated.");
+    }} />}
     {notesScreen && <NotesOverlay screen={notesScreen} onClose={() => void closeNotes()} />}
     {toast && <div role="status" className="pointer-events-none fixed bottom-6 left-1/2 z-[1100] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xl">{toast}</div>}
   </div>;

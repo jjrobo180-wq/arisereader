@@ -83,3 +83,24 @@ test("AI text becomes tidy document HTML", async () => {
   const src = read("client/src/components/office/docsNotes.tsx");
   assert.match(src, /export function aiTextToHtml/);
 });
+
+// ─── Stage 3: handwriting and drawing ───
+test("a drawing goes into the document as a picture that remembers its strokes, so tapping it opens it again", async () => {
+  const { cleanDoc, sanitizeHtml } = await import("../shared/office/docModel");
+  assert.match(sanitizeHtml('<p><img src="data:image/png;base64,AAAA" data-ink="ink1" style="max-width: 100%"></p>'), /data-ink="ink1"/);
+  const c = cleanDoc({ html: "<p>x</p>", inks: { ink1: { id: "p1", paper: "lined", tint: "paper", strokes: [] }, "bad key!": {}, ink2: "nope" } });
+  assert.deepEqual(Object.keys(c.inks!), ["ink1"]);
+  assert.match(docs, /const pic = \(e\.target as HTMLElement\)\.closest\("img\[data-ink\]"\);/);
+  assert.match(docs, /label: "Handwriting or drawing…"/);
+  assert.match(docs, /label: "Photo to write on…"/);
+  // A drawing deleted from the document is forgotten when it saves.
+  assert.match(docs, /Object\.entries\(c\.inks\)\.filter\(\(\[k\]\) => html\.includes\(`data-ink="\$\{k\}"`\)\)/);
+});
+
+test("the handwriting screen is Arise Notes' own ink: Apple Pencil, pen, pencil, highlighter, shapes, every paper, a photo underneath", () => {
+  const ink = read("client/src/components/office/docsInk.tsx");
+  assert.match(ink, /import InkCanvas, \{ type ToolState \} from "@\/components\/arise-notes\/pages\/InkCanvas";/);
+  assert.match(ink, /<InkToolbar compact tools=\{tools\}/);
+  assert.match(ink, /\(Object\.keys\(INK_PAPERS\) as InkPaper\[\]\)\.map/);
+  assert.match(ink, /pencilOnly=\{pencilOnly\} onPencilOnly=\{setPencilOnly\}/);
+});

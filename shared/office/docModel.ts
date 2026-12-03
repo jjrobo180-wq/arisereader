@@ -12,6 +12,9 @@ export type DocContent = {
   pageNumbers: boolean;
   /** How the page looks on screen (Dec 2, 2026, from Arise Notes): a paper colour and lines. It prints on white. */
   paper?: DocPaper;
+  /** Handwriting and drawings (Dec 2, 2026, from Arise Notes), by id: the picture in the document is
+   *  <img data-ink="id">, and this keeps the strokes so tapping it opens it again. Cleaned where it's drawn. */
+  inks?: Record<string, unknown>;
 };
 export type DocPaperLines = "none" | "lined" | "grid" | "dots";
 export type DocPaper = { theme: string; lines: DocPaperLines };
@@ -26,6 +29,18 @@ export const blankDoc = (html = "<p><br></p>"): DocContent => ({ v: 1, html, pag
 
 const escText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+/** Drawings kept by id: at most 60, about 6 MB in all (each is checked again before it's drawn). */
+function cleanInks(raw: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  let bytes = 0;
+  for (const [k, v] of Object.entries(raw).slice(0, 60)) {
+    if (!/^[\w-]{1,40}$/.test(k) || !v || typeof v !== "object") continue;
+    const n = JSON.stringify(v).length;
+    if (bytes + n > 6_000_000) break;
+    bytes += n; out[k] = v;
+  }
+  return out;
+}
 export function cleanDoc(raw: any): DocContent {
   if (!raw || typeof raw !== "object") return blankDoc();
   // The first Office editor stored plain text.
@@ -38,6 +53,7 @@ export function cleanDoc(raw: any): DocContent {
     header: sanitizeHtml(String(raw.header || "")).slice(0, 4000),
     footer: sanitizeHtml(String(raw.footer || "")).slice(0, 4000),
     pageNumbers: !!raw.pageNumbers,
+    ...(raw.inks && typeof raw.inks === "object" && !Array.isArray(raw.inks) ? { inks: cleanInks(raw.inks) } : {}),
     ...(raw.paper && typeof raw.paper === "object" && (DOC_PAPER_THEMES.includes(raw.paper.theme) || ["lined", "grid", "dots"].includes(raw.paper.lines))
       ? { paper: { theme: DOC_PAPER_THEMES.includes(raw.paper.theme) ? raw.paper.theme : "paper", lines: ["lined", "grid", "dots"].includes(raw.paper.lines) ? raw.paper.lines : "none" } } : {}),
   };
@@ -51,7 +67,7 @@ const ALLOWED: Record<string, string[]> = {
   b: [], strong: [], i: [], em: [], u: [], s: [], strike: [], sub: [], sup: [], code: [], mark: ["style"],
   span: ["style"], font: ["color", "face", "size"], a: ["href", "title"], br: [], hr: ["style"],
   table: ["style"], thead: [], tbody: [], tr: ["style"], td: ["style", "colspan", "rowspan"], th: ["style", "colspan", "rowspan"],
-  img: ["src", "alt", "width", "height", "style"], div: ["style", "data-page-break", "align"], figure: ["style"], figcaption: ["style"],
+  img: ["src", "alt", "width", "height", "style", "data-ink"], div: ["style", "data-page-break", "align"], figure: ["style"], figcaption: ["style"],
 };
 const VOID = new Set(["br", "hr", "img"]);
 const STYLE_PROPS = new Set(["color", "background-color", "background", "font-family", "font-size", "font-weight", "font-style", "text-decoration", "text-align", "line-height", "margin-left", "margin-top", "margin-bottom", "padding-left", "text-indent", "width", "height", "border", "border-collapse", "vertical-align", "float", "max-width", "list-style-type"]);
