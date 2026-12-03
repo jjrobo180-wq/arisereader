@@ -140,3 +140,16 @@ test("the sub-hub tabs follow night mode: no light band, light text, and a solid
   assert.match(lib, /dark:text-slate-400 dark:hover:text-white/);
   assert.match(lib, /background: light \? "rgba\(255,255,255,\.9\)" : k\.color/);
 });
+
+test("the Plugin Store picks the sub-hub plugins go into: All or a sub-hub, which reopens the store inside it", () => {
+  const src = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(src, /const subRoot: string = inSpace \? \(inSpace\.parent \|\| inSpace\.id\) : here;/);
+  assert.match(src, /data-testid="plugin-store-subhubs"/);
+  assert.match(src, /onClick=\{on \? undefined : \(\) => openStoreIn\(t\.href\)\}/);
+  assert.match(src, /sessionStorage\.setItem\(OPEN_STORE_KEY, "1"\); \} catch \{ \/\* it just opens the hub \*\/ \} window\.location\.replace\(href\)/);
+  assert.match(src, /Plugins you add go into <b/);
+  // Each sub-hub is its own page that opens the store when asked, so Add saves into that sub-hub.
+  assert.match(read("client/src/pages/HubSpacePage.tsx"), /<TeacherHub key=\{space\.id\} \/>/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /sessionStorage\.getItem\(OPEN_STORE_KEY\) === "1"/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /sessionStorage\.getItem\(OPEN_STORE_KEY\) === "1"/);
+});

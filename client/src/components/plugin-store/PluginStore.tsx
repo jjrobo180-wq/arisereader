@@ -41,6 +41,8 @@ import type { Note } from "@shared/notesApp";
 import {
   familyShareable, packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, isConnection, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
 } from "@shared/pluginStore";
+import { builtInName, hubHash, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
+import { subHubsOf } from "@shared/hubSpaces";
 
 /** In the iPhone app, a description never talks about the app "coming soon": that's this app. */
 const nativeBlurb = (text: string) => text.replace(/\s*The full browser, with every site, comes with the Arise To Do iPhone app, coming soon to the App Store\./, "");
@@ -387,6 +389,17 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   /** Work, Life and Family: the store opens again in the hub switched to. */
   const here: "work" | "life" | "family" = familySpace ? "family" : hub;
+  /** Sub-hubs (Dec 2, 2026): which hub or sub-hub plugins are added to. Picking one opens the store again inside it,
+   *  so Add puts the plugin in that sub-hub's own menu. */
+  const inSpace = useHubSpace();
+  const { spaces: allSpaces, looks: hubLooks } = useHubSpaces();
+  const subRoot: string = inSpace ? (inSpace.parent || inSpace.id) : here;
+  const subKids = subHubsOf(allSpaces, subRoot);
+  const subRootBuilt = subRoot === "work" || subRoot === "life" || subRoot === "family";
+  const subRootName = subRootBuilt ? builtInName(hubLooks, subRoot as "work" | "life" | "family") : allSpaces.find((x) => x.id === subRoot)?.name || "Hub";
+  const subRootHref = subRootBuilt ? (subRoot === "work" ? "#/workhub" : subRoot === "life" ? "#/lifehub" : "#/familyhub") : hubHash(subRoot);
+  const subOpenId = inSpace ? inSpace.id : subRoot;
+  const openStoreIn = (href: string) => { try { sessionStorage.setItem(OPEN_STORE_KEY, "1"); } catch { /* it just opens the hub */ } window.location.replace(href); };
   const switchHub = (to: "work" | "life" | "family") => {
     try { sessionStorage.setItem(OPEN_STORE_KEY, "1"); } catch { /* the other hub just opens normally */ }
     window.location.replace(to === "work" ? "#/workhub" : to === "life" ? "#/lifehub" : "#/familyhub");
@@ -605,6 +618,18 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             </button>)}
           </nav>}
         </div>
+        {subKids.length > 0 && <div className="mb-2" data-testid="plugin-store-subhubs">
+          <nav aria-label="Add plugins to" className="flex min-w-0 items-end gap-5 overflow-x-auto border-b border-[var(--s-line)] [scrollbar-width:none]">
+            {[{ id: subRoot, name: "All", href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => {
+              const on = t.id === subOpenId;
+              return <button key={t.id} type="button" onClick={on ? undefined : () => openStoreIn(t.href)} aria-current={on ? "page" : undefined} aria-label={t.color ? t.name : `All of ${subRootName}`} data-testid={`plugin-store-subhub-${t.id}`}
+                className={`inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition-colors ${ring} ${on ? "border-[var(--s-accent)] font-extrabold text-[var(--s-text)]" : "border-transparent font-semibold text-[var(--s-sub)] hover:text-[var(--s-text)]"}`}>
+                {t.color && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: t.color }} />}{t.name}
+              </button>;
+            })}
+          </nav>
+          <p className="pt-2 text-[12.5px] font-medium text-[var(--s-faint)]">Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
+        </div>}
         <div className="flex items-end justify-between gap-3 pb-3">
           <h1 className="text-[32px] font-bold leading-none tracking-[-.02em] text-[var(--s-text)] sm:text-[36px]">{STORE_NAME}</h1>
           <span className="pb-1 text-right text-[13px] font-medium leading-tight text-[var(--s-faint)]" data-testid="store-app-count">{premiumCount} premium · {miniCount.toLocaleString()} mini</span>
