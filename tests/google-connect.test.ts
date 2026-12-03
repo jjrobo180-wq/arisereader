@@ -176,7 +176,7 @@ test("To Do shows it: the Google box under Tasks, recent Docs on Home, the store
   assert.match(hub, /tab === "overview" && <GoogleRecentDocs/);
   assert.match(hub, /useClassroomSync\(/);
   const store = read("shared/pluginStore.ts");
-  for (const id of ["work-google-classroom", "work-google-docs", "work-google-calendar", "work-gmail"]) assert.ok(store.includes(`id: "${id}"`), id);
+  for (const id of ["work-google-classroom", "work-google-calendar", "work-gmail"]) assert.ok(store.includes(`id: "${id}"`), id);
   const routes = read("server/routes.ts");
   assert.match(routes, /registerGoogleRoutes\(app, authMiddleware, \{/);
   assert.match(routes, /clientId: process\.env\.GOOGLE_CLIENT_ID, clientSecret: process\.env\.GOOGLE_CLIENT_SECRET/);
@@ -189,7 +189,7 @@ test("Google is a plugin in every hub, and works with the hub it's opened from (
     const g = pluginsFor(hub, { teacher: true, arise: true }).find((p) => p.id === `${hub}-google`);
     assert.ok(g && (g.target as any).href === "#/pro?app=google", hub);
   }
-  for (const id of ["work-google-classroom", "work-google-docs", "work-google-calendar"])
+  for (const id of ["work-google-classroom", "work-google-calendar"])
     assert.equal((pluginsFor("work", { teacher: true, arise: true }).find((p) => p.id === id)!.target as any).href, "#/pro?app=google", id);
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "google"\) return/);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<HubTasksContext\.Provider value=\{tasksBridge\}>/);
@@ -244,4 +244,18 @@ test("every Google card is given its hub's to-dos (WorkHub's Tasks page broke wi
   const files = ["client/src/pages/TeacherHub.tsx", "client/src/components/duo/GooglePlugin.tsx"];
   for (const f of files) for (const m of readFileSync(f, "utf8").matchAll(/<GoogleCard [^>]*\/>/g)) assert.match(m[0], /bridge=\{/, f);
   assert.match(readFileSync("client/src/components/teacher-hub/HubGoogle.tsx", "utf8"), /if \(!status \|\| !bridge\) return null;/);
+});
+
+test("Google Docs was the same as Google, so it's gone; connections have their own section, not the menu or the plugin lists (Dec 2, 2026)", async () => {
+  const { pluginsFor, isConnection } = await import("../shared/pluginStore");
+  const work = pluginsFor("work", { teacher: true, arise: true });
+  assert.ok(!work.some((p) => p.id === "work-google-docs"));
+  assert.ok(isConnection(work.find((p) => p.id === "work-google")!));
+  assert.ok(!isConnection(work.find((p) => p.id === "work-teamchat")!), "Arise Messenger is a Premium app");
+  const store = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(store, /const live = useMemo\(\(\) => all\.filter\(\(p\) => !p\.retired && !isConnection\(p\)\), \[all\]\);/);
+  assert.match(store, /data-testid="plugin-tier-btn-connections"/);
+  assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "connections", label: "Connections"/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)\)/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)\)/);
 });

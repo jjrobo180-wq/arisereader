@@ -39,7 +39,7 @@ import { KIT_ICONS } from "@/components/plugin-kit/kitIcons";
 import { kitDef, type KitRecord } from "@shared/pluginKit";
 import type { Note } from "@shared/notesApp";
 import {
-  familyShareable, packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
+  familyShareable, packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, isConnection, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
 } from "@shared/pluginStore";
 
 /** In the iPhone app, a description never talks about the app "coming soon": that's this app. */
@@ -129,6 +129,8 @@ export type PluginStoreProps = {
   hub: PluginHub;
   /** Open straight on one app's page (search's "In the Plugin Store" results). */
   initialOpen?: string;
+  /** Open on the Connections tab (⋯ / You → Connections). */
+  initialSection?: "connections";
   /** Teachers (and admins) have both hubs and see the teacher-only apps. */
   teacher: boolean;
   /** Teacher-only apps and teacher wording (defaults to `teacher`). False for someone who didn't sign up as a teacher. */
@@ -177,7 +179,7 @@ const TIER_BLURB: Record<PluginTier, string> = {
   mini: "Small tools that each do one job, like a grade calculator, gift dates or a chore chart.",
 };
 
-export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, familySpace = false, onUseTemplate }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
+export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, initialSection, familySpace = false, onUseTemplate }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
   /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
@@ -195,6 +197,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [tier, setTier] = useState<"all" | PluginTier>("all");
   /** Templates (Notion-style tables with formulas), the gallery's third kind (Dec 1, 2026). */
   const [tplOn, setTplOn] = useState(false);
+  /** Connections: Google, calendars, email, Apple (Dec 2, 2026), in their own tab, not among the plugins. */
+  const [connOn, setConnOn] = useState(initialSection === "connections");
   const tplCatalog = useTemplateCatalog();
   const tplHub = familySpace ? "family" as const : hub;
   const [query, setQuery] = useState("");
@@ -225,7 +229,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // FamilyHub shows only what makes sense to share (familyShareable), plus anything already added there, so it can be removed.
   const all = useMemo(() => pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }).filter((p) => !familySpace || familyShareable(p) || isInstalled(p)), [hub, teacher, teacherApps, arise, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What's on offer: everything but the retired plugins. */
-  const live = useMemo(() => all.filter((p) => !p.retired), [all]);
+  const live = useMemo(() => all.filter((p) => !p.retired && !isConnection(p)), [all]);
+  const connections = useMemo(() => all.filter((p) => !p.retired && isConnection(p)), [all]);
   const premiumCount = live.filter((p) => p.tier === "premium").length;
   const miniCount = live.length - premiumCount;
   /** The running plugin's definition: either a Kit plugin, or a Notes-app install (by its store id).
@@ -317,13 +322,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   const shown = useMemo(() => {
     let list = searchPlugins(view === "installed" ? all : live, query);
-    if (view === "installed") list = list.filter((p) => isAddable(p) && isInstalled(p));
+    if (view === "installed") list = list.filter((p) => isAddable(p) && isInstalled(p) && !isConnection(p));
     if (tier !== "all") list = list.filter((p) => p.tier === tier);
     if (category) list = list.filter((p) => p.shelf === category);
     return list;
   }, [all, live, query, view, tier, category, isInstalled]);
 
-  const installedCount = all.filter((p) => isAddable(p) && isInstalled(p)).length;
+  const installedCount = all.filter((p) => isAddable(p) && isInstalled(p) && !isConnection(p)).length;
   const browsing = view === "discover" && !category && !query.trim();
   // The Plugin of the day: a featured one not added yet, worked out once when the store opens, so it
   // never changes the moment it's added.
@@ -527,7 +532,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** The shelves for a tier that have something on them, in order. */
   const shelvesOf = (t: PluginTier) => (t === "premium" ? PREMIUM_SHELVES : MINI_SHELVES[hub]).filter((s) => live.some((p) => p.tier === t && p.shelf === s));
   const chipShelves = tier === "all" ? [] : shelvesOf(tier);
-  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); setTplOn(false); };
+  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); setTplOn(false); setConnOn(false); };
   /** One shelf: its name, the first few (or all) of its apps, and See all. */
   const shelf = (t: PluginTier, s: string, limit = PER_CATEGORY) => {
     const inShelf = live.filter((p) => p.tier === t && p.shelf === s);
@@ -616,18 +621,23 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className={`grid ${onUseTemplate ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-2xl bg-[var(--s-raised)] p-1`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
-          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && tier === t}
-            className={`h-10 min-w-0 truncate rounded-xl px-1 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${!tplOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+        <div className="flex gap-1 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none]" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
+            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
           </button>)}
-          {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
-            className={`h-10 min-w-0 truncate rounded-xl px-1 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
+          {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setConnOn(false); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
+            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
             Templates
+          </button>}
+          {connections.length > 0 && <button type="button" onClick={() => { setConnOn(true); setTplOn(false); setCategory(null); setView("discover"); }} aria-pressed={connOn}
+            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections">
+            Connections
           </button>}
         </div>
         {/* The chips scroll sideways; they start on the same edge as the title. */}
-        {tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
+        {connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
+        : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
@@ -641,7 +651,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8">
         <div className="space-y-9">
-          {tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
+          {connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
+          : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {browsing && tier === "all" && spotlight && <section aria-labelledby="ps-spotlight">
             <h2 id="ps-spotlight" className="sr-only">Plugin of the day</h2>
             {spotlightCard(spotlight)}

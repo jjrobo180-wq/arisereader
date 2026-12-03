@@ -2,7 +2,7 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
+import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
 
@@ -18,6 +18,7 @@ export const IPHONE_SETUP_EVENT = "arise:iphone-setup";
 export function hubMoreGroups(o: {
   openNotifications: () => void; notificationSettings: () => void; customize: () => void; night: boolean; toggleNight: () => void;
   lock: () => void; gallery: () => void; privacy: () => void; signOut: () => void; extra?: MoreItem[];
+  /** The Plugin Store's Connections tab: Google, calendars, email, Apple (Dec 2, 2026). */ connections?: () => void;
 }): MoreGroup[] {
   return [
     { title: "Notifications", items: [
@@ -33,7 +34,8 @@ export function hubMoreGroups(o: {
       { id: "arise-link", label: "Arise Link", detail: "Keep notes and plugins the same in your hubs", icon: <Link2 />, onClick: () => window.dispatchEvent(new Event("arise:link-open")) },
       { id: "night", label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
-      { id: "gallery", label: "Plugin Store", detail: "Add plugins and connections", icon: <ShoppingBag />, onClick: o.gallery },
+      { id: "gallery", label: "Plugin Store", detail: "Add plugins and Premium apps", icon: <ShoppingBag />, onClick: o.gallery },
+      ...(o.connections ? [{ id: "connections", label: "Connections", detail: "Google, calendars, email, iPhone", icon: <Plug />, onClick: o.connections }] : []),
       ...(o.extra ?? []),
     ] },
     { title: "Help & account", items: [

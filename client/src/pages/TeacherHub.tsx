@@ -96,7 +96,7 @@ import { TemplateIcon } from "@/components/templates/templateCatalog";
 import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
-import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -874,7 +874,8 @@ function TeacherHubPage() {
    *  icon and color, like the other plugins (Dec 1, 2026). */
   const myTables = cleanTables((workspace as any).tables);
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
-  const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p);
+  // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
+  const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p && !isConnection(p));
   // Already on a para team: Para Team is added to WorkHub's apps once.
   useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
     const p = officeAppPlugin("work", "work-para-team");
@@ -1376,6 +1377,7 @@ function TeacherHubPage() {
     openNotifications: openNotificationBell, notificationSettings: () => setNotifyOpen(true),
     customize: () => setCustomize(true), night, toggleNight, lock: () => setLockSettings(true),
     gallery: () => setStore(true), privacy: () => setPrivacy(true), signOut: () => void signOut(),
+    connections: () => { setStoreOpenApp("@connections"); setStore(true); },
     // The admin console is on the website only, never in the iPhone app.
     extra: user.isAdmin && !isNativeApp() ? [{ id: "admin", label: "To-Do admin", icon: <ShieldCheck />, onClick: () => { window.location.hash = "/todo-admin"; } }] : [],
   });
@@ -1441,7 +1443,7 @@ function TeacherHubPage() {
       {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 50 GB of storage." />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
-        initialOpen={storeOpenApp ?? undefined}
+        initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
         night={night}
         accent={accent}
         teacher

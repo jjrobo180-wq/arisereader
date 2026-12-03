@@ -449,26 +449,27 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
       <button type="button" onClick={async () => { flushHtml(); await doc.flush(); onBack(); }} aria-label="Back to files" title="Back to files" className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"><ArrowLeft size={18} /></button>
       <span className="mt-1 hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white sm:inline-flex"><FileText size={18} /></span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <div className="flex items-center gap-1.5">
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Document name" data-testid="docs-name" className="min-w-0 max-w-[60vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold text-slate-900 hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n = !starred; setStarred(n); void api.save(id, { starred: n }).catch(() => setStarred(!n)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           {/* What's new in Arise Docs, out where it's seen (Dec 2, 2026): record, Ask AI, AI tools, handwriting, lock.
               On a phone they get their own row, with labels; beside the title on an iPad (icons) and a computer (labels). Each is in the menus too. */}
-          <div className="order-last flex w-full shrink-0 items-center gap-0.5 overflow-x-auto rounded-full bg-slate-100 p-0.5 [scrollbar-width:none] sm:order-none sm:ml-auto sm:w-auto" role="toolbar" aria-label="Arise features" data-testid="docs-features">
+          {/* Beside the title on an iPad or computer; on a phone they're a row along the bottom (featureDock below). */}
+          <div className="ml-auto hidden shrink-0 items-center gap-0.5 rounded-full bg-slate-100 p-0.5 sm:flex" role="toolbar" aria-label="Arise features" data-testid="docs-features">
             {recording.state === "idle" && <span className="inline-flex shrink-0 items-center rounded-full text-rose-600 hover:bg-white">
               <button type="button" onClick={() => void recording.start()} title="Record a meeting or class into this document" data-testid="docs-record"
-                className="inline-flex h-8 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 text-[13px] font-semibold"><MicIcon size={16} /><span className="sm:hidden md:inline">Record</span></button>
+                className="inline-flex h-8 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 text-[13px] font-semibold"><MicIcon size={16} /><span className="hidden md:inline">Record</span></button>
               <button type="button" onClick={(e) => setBarMenu({ id: "record", el: e.currentTarget })} aria-label="More ways to record" className="inline-flex h-8 items-center rounded-r-full pl-0.5 pr-2"><ChevronDown size={13} /></button>
             </span>}
             <button type="button" onClick={() => { saveSel(); setDialog("ask"); }} title="Ask AI about this document" aria-label="Ask AI" data-testid="docs-ask"
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><MessageCircleQuestion size={16} /><span className="whitespace-nowrap sm:hidden md:inline">Ask AI</span></button>
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><MessageCircleQuestion size={16} /><span className="hidden md:inline">Ask AI</span></button>
             <button type="button" onClick={(e) => setBarMenu({ id: "ai", el: e.currentTarget })} title="AI tools: summarize, tidy up, find to-dos, a title…" aria-label="AI tools" data-testid="docs-ai-tools"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><WandSparkles size={16} /><span className="whitespace-nowrap sm:hidden lg:inline">AI tools</span><ChevronDown size={13} className="hidden lg:block" /></button>
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><WandSparkles size={16} /><span className="hidden lg:inline">AI tools</span><ChevronDown size={13} className="hidden lg:block" /></button>
             <button type="button" onClick={(e) => setBarMenu({ id: "ink", el: e.currentTarget })} title="Handwrite or draw, or write on a photo" aria-label="Handwrite" data-testid="docs-handwrite"
-              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-sky-700 hover:bg-white"><PenLine size={16} /><span className="sm:hidden lg:inline">Handwrite</span><ChevronDown size={13} className="hidden lg:block" /></button>
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-sky-700 hover:bg-white"><PenLine size={16} /><span className="hidden lg:inline">Handwrite</span><ChevronDown size={13} className="hidden lg:block" /></button>
             <button type="button" onClick={() => { flushHtml(); if (lock.locked) lock.lockNow(); else lock.lock(); }} title={lock.locked ? "Locked. Tap to close it now" : "Lock with a password (Face ID on iPhone)"} aria-label={lock.locked ? "Lock now" : "Lock"} data-testid="docs-lock"
-              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold hover:bg-white ${lock.locked ? "text-emerald-700" : "text-slate-600"}`}><LockIcon size={15} /><span className="sm:hidden lg:inline">{lock.locked ? "Locked" : "Lock"}</span></button>
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold hover:bg-white ${lock.locked ? "text-emerald-700" : "text-slate-600"}`}><LockIcon size={15} /><span className="hidden lg:inline">{lock.locked ? "Locked" : "Lock"}</span></button>
           </div>
           {barMenu && <Floating anchor={barMenu.el} onClose={() => setBarMenu(null)}><MenuList items={barItems(barMenu.id)} onDone={() => setBarMenu(null)} /></Floating>}
         </div>
@@ -543,6 +544,16 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
           </div>
         </div>
       </div>
+    </div>
+    {/* On a phone the Arise features are a row along the bottom, in easy reach (Dec 2, 2026). */}
+    <div className="grid grid-cols-5 border-t border-slate-200 bg-white px-1 pt-1 sm:hidden" role="toolbar" aria-label="Arise features" data-testid="docs-dock">
+      {[
+        { k: "rec", label: recording.state === "idle" ? "Record" : "Stop", icon: <MicIcon size={20} />, cls: "text-rose-600", go: (e: React.MouseEvent<HTMLButtonElement>) => (recording.state === "idle" ? setBarMenu({ id: "record", el: e.currentTarget }) : void recording.stop()) },
+        { k: "ask", label: "Ask AI", icon: <MessageCircleQuestion size={20} />, cls: "text-violet-700", go: () => { saveSel(); setDialog("ask"); } },
+        { k: "ai", label: "AI tools", icon: <WandSparkles size={20} />, cls: "text-violet-700", go: (e: React.MouseEvent<HTMLButtonElement>) => setBarMenu({ id: "ai", el: e.currentTarget }) },
+        { k: "ink", label: "Handwrite", icon: <PenLine size={20} />, cls: "text-sky-700", go: (e: React.MouseEvent<HTMLButtonElement>) => setBarMenu({ id: "ink", el: e.currentTarget }) },
+        { k: "lock", label: lock.locked ? "Locked" : "Lock", icon: <LockIcon size={19} />, cls: lock.locked ? "text-emerald-700" : "text-slate-600", go: () => { flushHtml(); if (lock.locked) lock.lockNow(); else lock.lock(); } },
+      ].map((b) => <button key={b.k} type="button" onClick={(e) => b.go(e)} className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-semibold active:bg-slate-100 ${b.cls}`} data-testid={`docs-dock-${b.k}`}>{b.icon}{b.label}</button>)}
     </div>
     <div className="flex items-center gap-3 border-t border-slate-200 bg-slate-50 px-3 py-1 text-[12px] text-slate-600">
       <button type="button" onClick={() => setDialog("words")} className="font-semibold hover:text-slate-900" data-testid="docs-words">{stats.words.toLocaleString()} words</button>

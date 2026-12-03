@@ -100,7 +100,7 @@ import Quotes from "@/components/family-hub/Quotes";
 import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import PluginStore, { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
-import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
 import OfficeApp from "@/components/office/OfficeApp";
 import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
@@ -975,7 +975,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const moveButton = (TOGGLEABLE as readonly string[]).includes(shown)
     ? <MoveAppButton key={`move-${shown}`} space={familySpace ? "family" : "life"} token={token} userId={user?.id} section={shown as FamilySection} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} onMoved={() => setSection("home")} />
     : null;
-  const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p);
+  // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
+  const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p));
   // Already on a para team: Para Team is added to LifeHub's apps once.
   // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
   // splitCombinedFit). Only after the account has loaded, so it acts on their real data.
@@ -1715,6 +1716,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     notificationSettings: () => { closeApps(); goSection("notifications"); },
     customize: () => setCustomizing(true), night, toggleNight, lock: () => setLockSettings(true),
     gallery: () => setStore(true), privacy: () => setPrivacy(true), signOut: () => void signOut(),
+    connections: () => { setStoreOpenApp("@connections"); setStore(true); },
     extra: [
       { id: "sharing", label: "Sharing", detail: "Everyone you share with, and what", icon: <Users />, onClick: () => { closeApps(); goSection("linked"); } },
       { id: "family", label: "Family & settings", detail: "People, linked children and sections", icon: <Users />, onClick: () => { closeApps(); goSection("family"); } },
@@ -1790,7 +1792,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {store && <PluginStore
       hub="life"
       familySpace={familySpace}
-      initialOpen={storeOpenApp ?? undefined}
+      initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
       night={night}
       teacher={user.role === "teacher" || !!user.isAdmin}
       arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}

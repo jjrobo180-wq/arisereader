@@ -381,12 +381,6 @@ export const PLUGINS: readonly Plugin[] = [
     needsNote: "Needs a Google account with Classroom.",
     description: "Google Classroom assignments in your to-do list, kept in step by themselves. Teachers can see class lists and post announcements and assignments.",
     features: ["Assignments as to-dos", "Checks off when turned in", "Class lists and posting for teachers"] },
-  { id: "work-google-docs", hub: "work", name: "Google Docs", tagline: "Open and edit your Docs here", category: "Connections", icon: "FileText", color: "#4285f4", target: { kind: "officeApp", id: "work-google-docs", href: "#/pro?app=google" },
-    anchor: '[data-plugin-anchor="google"]',
-    steps: ["Open Tasks in WorkHub and find Google at the bottom.", "Tap Connect next to Google Docs and allow it.", "Tap Add from Google Drive to pick your Docs, then open one and tap any paragraph to change it, or add to the end. New Docs and Docs on to-dos work too."],
-    needsNote: "Needs a Google account.",
-    description: "See your Google Docs right here, open one and edit it a paragraph at a time, add to it, or start a new one. To Do only sees the Docs it made and the ones you pick.",
-    features: ["Your Docs, opened here", "Edit and add to them", "New Docs and Docs on to-dos"] },
   { id: "work-google-calendar", hub: "work", name: "Google Calendar", tagline: "Both ways with your calendar", category: "Connections", icon: "CalendarPlus", color: "#1a73e8", target: { kind: "officeApp", id: "work-google-calendar", href: "#/pro?app=google" },
     anchor: '[data-plugin-anchor="google"]',
     steps: ["Open Tasks in WorkHub and find Google at the bottom.", "Tap Connect next to Google Calendar and allow it.", "See what's coming up, and put any to-do with a date on your Google Calendar."],
@@ -869,6 +863,10 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
 export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker"]);
+/** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
+ *  menu or the Plugin Store's lists: they have their own Connections section (the store's Connections tab, and
+ *  ⋯ / You → Connections). Arise Messenger is filed under Connections too, but it's a Premium app. */
+export const isConnection = (p: Pick<Plugin, "category" | "id"> & { tier?: string }) => p.category === "Connections" && p.tier !== "premium" && !/teamchat/.test(p.id);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
 

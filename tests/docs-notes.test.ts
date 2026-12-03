@@ -110,8 +110,9 @@ test("the handwriting screen is Arise Notes' own ink: Apple Pencil, pen, pencil,
 test("the new features are out on the title row, not only in menus: Record, Ask AI, AI tools, Handwrite, Lock", () => {
   assert.match(docs, /role="toolbar" aria-label="Arise features" data-testid="docs-features"/);
   for (const id of ["docs-record", "docs-ask", "docs-ai-tools", "docs-handwrite", "docs-lock"]) assert.ok(docs.includes(`data-testid="${id}"`), id);
-  // A phone gives them their own row with labels, so the document's name keeps its room.
-  assert.match(docs, /order-last flex w-full shrink-0 items-center gap-0\.5 overflow-x-auto/);
+  // On a phone they're a row along the bottom (icon over label), so nothing is cut off and the name keeps its room.
+  assert.match(docs, /className="grid grid-cols-5 border-t border-slate-200 bg-white px-1 pt-1 sm:hidden" role="toolbar" aria-label="Arise features" data-testid="docs-dock"/);
+  assert.match(docs, /className="ml-auto hidden shrink-0 items-center gap-0\.5 rounded-full bg-slate-100 p-0\.5 sm:flex"/);
   // AI tools start the helper on the tool picked.
   assert.match(docs, /\{ label: "Find to-dos", hint: "add them to your planner", onClick: \(\) => openAi\("todos"\) \}/);
 });
