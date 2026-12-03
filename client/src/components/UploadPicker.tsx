@@ -1,4 +1,4 @@
-// "Add a file" for the Exemplar Makers (SPED Exemplar Maker, Kha ELA): PDF, Word, Excel, PowerPoint, CSV or text. The files are sent
+// "Add a file" for the Exemplar Makers (SPED Exemplar Maker): PDF, Word, Excel, PowerPoint, CSV or text. The files are sent
 // to the server as they are (base64) and read there (server/uploadText.ts); nothing is read in the browser except the bytes.
 import { UPLOAD_ACCEPT, UPLOAD_LIMITS, type UploadedFile } from "@shared/uploads";
 

@@ -7,7 +7,6 @@ import { deflateRawSync } from "node:zlib";
 import { UploadError, pptxToText, readUploads } from "../server/uploadText";
 import { UPLOAD_LIMITS, UPLOAD_ACCEPT } from "../shared/uploads";
 import { registerSpedExemplarRoutes } from "../server/spedExemplar";
-import { registerKhaElaRoutes } from "../server/khaEla";
 import { memoryKV } from "../server/podcastDirectory";
 import type { SpedAsk } from "../server/spedExemplar";
 
@@ -105,7 +104,7 @@ function appFor(register: (app: any, auth: any, deps: any) => void, deps: Record
 }
 const until = async (fn: () => Promise<any>, ok: (v: any) => boolean) => { for (let i = 0; i < 200; i++) { const v = await fn(); if (ok(v)) return v; await new Promise((r) => setTimeout(r, 20)); } throw new Error("timed out"); };
 
-for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes], ["Kha ELA", "/api/kha-ela", registerKhaElaRoutes]] as const) {
+for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exemplar", registerSpedExemplarRoutes]] as const) {
   test(`${name}: a PDF plus a PowerPoint plus typed words all reach the AI`, async () => {
     const asked: SpedAsk[] = [];
     const call = appFor(register as any, { askAI: async (a: SpedAsk) => { asked.push(a); return "{}"; } });
@@ -126,16 +125,14 @@ for (const [name, route, register] of [["SPED Exemplar Maker", "/api/sped-exempl
   });
 }
 
-test("the server accepts big uploads on both routes, the buttons are wired, and the AI call sends PDFs as files", () => {
+test("the server accepts big uploads, the buttons are wired, and the AI call sends PDFs as files", () => {
   const index = read("server/index.ts");
-  assert.match(index, /sped-exemplar\|kha-ela[\s\S]{0,200}express\.json\(\{ limit: "50mb" \}\)/);
-  assert.ok(index.indexOf("sped-exemplar|kha-ela") < index.indexOf("  express.json({"), "the big limit is registered before the 100 kb default");
+  assert.match(index, /sped-exemplar\|teacher-hub[\s\S]{0,200}express\.json\(\{ limit: "50mb" \}\)/);
+  assert.ok(index.indexOf("sped-exemplar|teacher-hub") < index.indexOf("  express.json({"), "the big limit is registered before the 100 kb default");
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /testId="sped-files"/);
-  assert.match(read("client/src/pages/KhaElaMaker.tsx"), /testId="kha-files"/);
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /\{ title, grade, text, links, files: ready\.files, images:/);
   // PDFs are read in the browser first (words as text, a scan as page pictures): the site's AI can't open PDFs.
   assert.match(read("client/src/pages/SpedExemplarMaker.tsx"), /pdfsForAi\(files/);
-  assert.match(read("client/src/pages/KhaElaMaker.tsx"), /pdfsForAi\(files/);
   assert.match(read("server/spedExemplar.ts"), /type: "file"[\s\S]{0,120}data:application\/pdf|application\/pdf[\s\S]{0,200}type: "file"/);
 });
 

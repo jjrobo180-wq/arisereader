@@ -4,7 +4,7 @@
 // year-ahead view, a searchable list, or by student (who mastered it, who needs a reteach).
 // An AI helper builds ideas and full plans, finds state standards, makes worksheets with answer
 // keys and PowerPoints, and plans whole units ahead. See shared/lessonPlanner.ts for the rules.
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import {
   AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CloudSnow, FileStack, LayoutGrid, List, Plus, RotateCcw, Search,
   Settings2, Sparkles, Trash2, Users, X, BookCheck, CalendarClock, Link2,
@@ -23,7 +23,7 @@ import { useSavedChoice } from "@/lib/useSavedChoice";
 import { HubModal } from "./HubModal";
 import HubLessonEditor from "./HubLessonEditor";
 import { StudentCopiesMaker, WorksheetMaker } from "./HubWorksheet";
-import HubExemplarModal, { type ExemplarTool } from "./HubExemplarModal";
+import HubExemplarModal from "./HubExemplarModal";
 import { COLOR, NO_CLASS, STATUS_STYLE, Segmented, Spinner, aiBtn, askLessonAi, smallBtn } from "./HubLessonParts";
 
 type View = "week" | "day" | "month" | "year" | "list" | "students";
@@ -65,8 +65,10 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
   const [shiftOpen, setShiftOpen] = useState(false);
   const [makerOpen, setMakerOpen] = useState(false);
   const [copiesOpen, setCopiesOpen] = useState(false);
-  /** The SPED Exemplar Maker or the Kha ELA Worksheet Maker, when one is open. */
-  const [exemplar, setExemplar] = useState<ExemplarTool | null>(null);
+  /** The SPED Exemplar Maker, when open. */
+  const [exemplar, setExemplar] = useState(false);
+  /** "Create with AI": every AI maker behind one button; the teacher picks what to make (Dec 2, 2026). */
+  const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
 
   const activeClass = classes.find((c) => c.id === classFilter);
@@ -129,23 +131,28 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
 
   return (
     <div className="space-y-4 text-slate-900" data-testid="lesson-planner">
-      {/* Stats + main actions */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => newLesson()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800"><Plus className="h-4 w-4" /> New lesson</button>
-        <button type="button" onClick={() => setUnitOpen(true)} className={aiBtn + " min-h-11"}><Sparkles className="h-4 w-4" /> Plan a unit with AI</button>
-        <button type="button" onClick={() => setMakerOpen(true)} className={smallBtn + " min-h-11 px-3 text-sm"}><FileStack className="h-4 w-4" /> Worksheet maker</button>
-        <button type="button" onClick={() => setCopiesOpen(true)} className={smallBtn + " min-h-11 px-3 text-sm"} data-testid="open-student-copies"><Scissors className="h-4 w-4" /> Modify for students</button>
-        <button type="button" onClick={() => setExemplar("sped")} className={smallBtn + " min-h-11 px-3 text-sm"} data-testid="open-sped-exemplar"><BookCheck className="h-4 w-4" /> SPED Exemplar Maker</button>
-        <button type="button" onClick={() => setExemplar("kha")} className={smallBtn + " min-h-11 px-3 text-sm"} data-testid="open-kha-ela"><Sparkles className="h-4 w-4" /> Kha ELA</button>
-        <button type="button" onClick={() => setClassesOpen(true)} className={smallBtn + " min-h-11 px-3 text-sm"}><Settings2 className="h-4 w-4" /> Classes & periods</button>
-        <button type="button" onClick={() => setShiftOpen(true)} className={smallBtn + " min-h-11 px-3 text-sm"} title="Snow day, assembly, ran long — push lessons back"><CloudSnow className="h-4 w-4" /> Shift lessons</button>
-        <button type="button" onClick={() => setShareOpen((o) => !o)} className={smallBtn + " min-h-11 px-3 text-sm"} data-testid="lesson-share-open"><Link2 className="h-4 w-4" /> Share with school</button>
-        <div className="ml-auto flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">{upcoming.length} this week</span>
-          {notReady.length > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800">{notReady.length} not ready yet</span>}
-          {openReteaches > 0 && <button type="button" onClick={() => setView("students")} className="rounded-full bg-rose-100 px-2.5 py-1 font-semibold text-rose-800 hover:bg-rose-200">{openReteaches} student{openReteaches === 1 ? "" : "s"} need a reteach</button>}
+      {/* The actions (Dec 2, 2026 makeover): two big ones, the AI makers behind one "Create with AI", and the
+          setup tools quiet on the right. */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4" data-testid="lesson-actions">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => newLesson()} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-slate-950 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[.98]"><Plus className="h-4 w-4" /> New lesson</button>
+          <button type="button" onClick={() => setCreateOpen(true)} data-testid="lesson-create-ai"
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-600 via-fuchsia-600 to-pink-500 px-4 text-sm font-semibold text-white shadow-[0_6px_18px_-6px_rgba(168,85,247,0.6)] transition hover:brightness-110 active:scale-[.98]">
+            <Sparkles className="h-4 w-4" /> Create with AI
+          </button>
+          <div className="ml-auto flex items-center gap-0.5 rounded-2xl bg-slate-100 p-1" role="toolbar" aria-label="Lesson tools">
+            <button type="button" onClick={() => setClassesOpen(true)} title="Classes & periods" aria-label="Classes & periods" className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-900 hover:shadow-sm"><Settings2 className="h-4 w-4" /><span className="hidden xl:inline">Classes</span></button>
+            <button type="button" onClick={() => setShiftOpen(true)} title="Shift lessons: snow day, assembly, ran long" aria-label="Shift lessons" className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-slate-600 transition hover:bg-white hover:text-slate-900 hover:shadow-sm"><CloudSnow className="h-4 w-4" /><span className="hidden xl:inline">Shift</span></button>
+            <button type="button" onClick={() => setShareOpen((o) => !o)} title="Share with school" aria-label="Share with school" aria-pressed={shareOpen} data-testid="lesson-share-open" className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold transition hover:bg-white hover:text-slate-900 hover:shadow-sm ${shareOpen ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}><Link2 className="h-4 w-4" /><span className="hidden xl:inline">Share</span></button>
+          </div>
         </div>
-      </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600"><span className="h-1.5 w-1.5 rounded-full bg-slate-400" />{upcoming.length} this week</span>
+          {notReady.length > 0 ? <button type="button" onClick={() => { setStatusFilter(""); setView("list"); }} className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-200"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{notReady.length} not ready yet</button>
+            : upcoming.length > 0 && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />All ready</span>}
+          {openReteaches > 0 && <button type="button" onClick={() => setView("students")} className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 font-semibold text-rose-800 hover:bg-rose-200"><span className="h-1.5 w-1.5 rounded-full bg-rose-500" />{openReteaches} student{openReteaches === 1 ? "" : "s"} need a reteach</button>}
+        </div>
+      </section>
 
       {shareOpen && <LessonSharePanel token={token} onClose={() => setShareOpen(false)} />}
 
@@ -159,7 +166,8 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
         </div>
       )}
 
-      {/* View + class pickers */}
+      {/* View, class and dates together */}
+      <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] sm:p-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <Segmented label="View" value={view} onChange={setView} options={[
           { id: "week", label: <><LayoutGrid className="h-4 w-4" /> Week</> },
@@ -182,7 +190,7 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
       </div>
 
       {(view === "week" || view === "day" || view === "month" || view === "year") && (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 border-t border-slate-100 pt-3">
           <button type="button" aria-label="Back" onClick={() => step(-1)} className={smallBtn + " min-h-10 min-w-10"}><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => setCursor(today)} className={smallBtn + " min-h-10 px-3"}>Today</button>
           <button type="button" aria-label="Forward" onClick={() => step(1)} className={smallBtn + " min-h-10 min-w-10"}><ChevronRight className="h-4 w-4" /></button>
@@ -190,6 +198,7 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
           <input type="date" aria-label="Jump to a date" value={cursor} onChange={(e) => e.target.value && setCursor(e.target.value)} className="hidden min-h-10 rounded-xl border border-slate-200 bg-white px-2 text-sm sm:block" />
         </div>
       )}
+      </section>
 
       {view === "week" && <WeekView week={schoolWeek(cursor)} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} cal={cal} onDayType={setDayType} onToggleOff={toggleOff} />}
       {view === "day" && <DayView day={cursor} today={today} classes={shownClasses} allClasses={classes} lessons={lessons.filter(inScope)} blocks={blocks} onOpen={setOpenId} onNew={newLesson} showUnassigned={!activeClass} cal={cal} onDayType={setDayType} onToggleOff={toggleOff} />}
@@ -218,7 +227,8 @@ export default function HubLessons({ workspace, setWorkspace, token, makeId, say
           say={say}
         />
       )}
-      {exemplar && <HubExemplarModal which={exemplar} onClose={() => setExemplar(null)} />}
+      {exemplar && <HubExemplarModal onClose={() => setExemplar(false)} />}
+      {createOpen && <CreateWithAi onClose={() => setCreateOpen(false)} onPick={(k) => { setCreateOpen(false); if (k === "unit") setUnitOpen(true); else if (k === "worksheet") setMakerOpen(true); else if (k === "modify") setCopiesOpen(true); else setExemplar(true); }} />}
       {classesOpen && <ClassesManager cal={cal} setCal={setCal} today={today} classes={classes} setClasses={setClasses} caseload={caseload} blocks={blocks} makeId={makeId} lessons={lessons} onClose={() => setClassesOpen(false)} />}
       {unitOpen && <UnitPlanner token={token} classes={classes} lessons={lessons} state={state} onState={setState} defaultClass={activeClass?.id || classes[0]?.id || ""} today={today}
         onAdd={(made) => { setLessons((all) => [...made, ...all]); say(`${made.length} lessons added to your plan.`); setView("year"); }} onClose={() => setUnitOpen(false)} makeId={makeId} />}
@@ -830,3 +840,36 @@ function ShiftLessons({ classes, today, onShift, onClose }: { classes: LessonCla
   );
 }
 
+
+// ─── Create with AI ─────────────────────────────────────────────────────────
+// Every AI maker on the Lessons screen behind one button (Dec 2, 2026): the teacher picks what to make, and that
+// maker opens. They're the same makers as before; only how you reach them changed.
+type CreateKind = "unit" | "worksheet" | "modify" | "exemplar";
+const CREATE: { id: CreateKind; title: string; blurb: string; icon: ReactNode; tint: string }[] = [
+  { id: "unit", title: "Plan a unit", blurb: "Weeks of lessons with standards, placed on your class calendar.", icon: <CalendarClock className="h-5 w-5" />, tint: "from-violet-500 to-fuchsia-500" },
+  { id: "worksheet", title: "Make a worksheet", blurb: "Questions and an answer key from a topic or your file, saved to a lesson.", icon: <FileStack className="h-5 w-5" />, tint: "from-sky-500 to-indigo-500" },
+  { id: "modify", title: "Modify for students", blurb: "Simplified, read-aloud or modified copies made for each student.", icon: <Scissors className="h-5 w-5" />, tint: "from-emerald-500 to-teal-500" },
+  { id: "exemplar", title: "SPED exemplar", blurb: "A worked teacher exemplar and a practice pack, every answer checked.", icon: <BookCheck className="h-5 w-5" />, tint: "from-amber-500 to-orange-500" },
+];
+
+function CreateWithAi({ onPick, onClose }: { onPick: (k: CreateKind) => void; onClose: () => void }) {
+  return (
+    <HubModal title="Create with AI" onClose={onClose} size="lg" closeOnBackdrop>
+      <div data-testid="lesson-create-picker">
+        <p className="mb-4 text-sm text-slate-600">What do you want to make?</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {CREATE.map((c) => (
+            <button key={c.id} type="button" onClick={() => onPick(c.id)} data-testid={`lesson-create-${c.id}`}
+              className="group flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-[0_10px_28px_-12px_rgba(124,58,237,0.35)] active:translate-y-0">
+              <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm ${c.tint}`}>{c.icon}</span>
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 font-semibold text-slate-900">{c.title}<ChevronRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-violet-500" /></span>
+                <span className="mt-0.5 block text-sm leading-snug text-slate-500">{c.blurb}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </HubModal>
+  );
+}

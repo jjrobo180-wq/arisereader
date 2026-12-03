@@ -307,12 +307,12 @@ app.use(/^\/api\/buddy\/teacher\/worksheets\/[^/]+\/pages\/[^/]+$/, express.json
 app.use(/^\/api\/buddy\/teacher\/worksheets\/[^/]+\/pages$/, express.json({ limit: "6mb" }));
 app.use(/^\/api\/buddy\/laptop\/[^/]+\/hear$/, express.json({ limit: "6mb" }));
 // Arise Math "Test Prep": up to 6 photos of practice sheets in one request (each shrunk on the device first).
-// SPED Exemplar Maker and Kha ELA: photos and files (PDF, Word, Excel...) arrive in the request. Without this the 100 KB default of the
+// SPED Exemplar Maker: photos and files (PDF, Word, Excel...) arrive in the request. Without this the 100 KB default of the
 // parser below turns any photo or file away. Signed in people only, and only POST carries a body.
 // Grade Plans and Retakes (server/gradePlans.ts): up to 10 files and 10 photos of grades. It was on the 100 KB
 // default, which turned away anything but a small file.
 app.use(/^\/api\/teacher-hub\/grade-plans\/ai$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "60mb" }));
-app.use(/^\/api\/(sped-exemplar|kha-ela|teacher-hub\/lessons\/ai|quizzes\/ai)$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "50mb" }));
+app.use(/^\/api\/(sped-exemplar|teacher-hub\/lessons\/ai|quizzes\/ai)$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "50mb" }));
 // Arise Chat files (up to 25 MB, sent as base64): room for them, for signed-in people only.
 app.use(/^\/api\/team-chat\/c\/[^/]+\/files$/, (req, res, next) => { if (req.method !== "POST") return next(); authMiddleware(req, res, next).catch(next); }, express.json({ limit: "40mb" }));
 

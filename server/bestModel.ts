@@ -3,7 +3,7 @@
 // Nov 17, 2026, on Chat Completions). When it can't be used (not on this account yet, refused, too busy), the next one
 // is tried, down to gpt-4.1, which every account has. OPENAI_WORKSHEET_MODEL puts another first for all of them.
 //   The worksheet makers: WorkHub's Worksheet maker, scaffolds, Modify for students and Modified tests
-//   (server/lessonPlanner.ts), the Exemplar Maker and the ELA comic worksheets (server/spedExemplar.ts, khaEla.ts),
+//   (server/lessonPlanner.ts), the Exemplar Maker (server/spedExemplar.ts),
 //   Math Prep (server/ariseMathPrep.ts), Accountability's worksheets and quizzes (server/accountability.ts), and
 //   "@arise make a worksheet" (server/todoAsks.ts).
 // The GPT-6 models think before answering: they take max_completion_tokens (room to think too) and no temperature.

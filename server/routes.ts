@@ -157,7 +157,6 @@ import { createSupabaseFiles, registerTtsBuddyRoutes } from "./ttsBuddy";
 import { createSupabaseKv } from "./fitKv";
 import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
-import { registerKhaElaRoutes } from "./khaEla";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
 import { registerTeamChatRoutes } from "./teamChat";
 import { familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
@@ -2445,8 +2444,6 @@ export async function registerRoutes(
   });
   // Math Lessons → "SPED Exemplar Maker": one lesson in, a teacher exemplar and a separate practice pack out. See server/spedExemplar.ts.
   registerSpedExemplarRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
-  // Kha ELA Worksheet Maker (Math Lessons → "Kha ELA"): poems, 10 questions, a comic and a teacher key. See server/khaEla.ts.
-  registerKhaElaRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
   // Online quizzes kids take on their laptops (shared/onlineQuiz.ts).
   registerOnlineQuizRoutes(app, authMiddleware, { kv: supabaseKV(getAdminSupabase) });
   // Arise Chat (shared/teamChat.ts): Teams-style chat in every hub. Files go in a private bucket, opened by short-lived links.
