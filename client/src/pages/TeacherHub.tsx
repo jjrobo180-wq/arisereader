@@ -824,6 +824,11 @@ function TeacherHubPage() {
         const focus = params.get("focus");
         if (focus) scrollToFocus(focus);
         if (!task && !focus) window.scrollTo({ top: 0 });
+      } else if (go === "pro") {
+        // A premium plugin (Para Team, Arise Sign…): opened inside WorkHub, menu and all.
+        const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
+        if (app) { closeApps(); setKitOpen(`in:pro:${app}`); }
+        params.delete("app");
       } else return;
       params.delete("go"); params.delete("ask"); params.delete("task"); params.delete("view"); params.delete("focus"); params.delete("c"); params.delete("m");
       const rest = params.toString();
