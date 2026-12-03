@@ -8,7 +8,7 @@ import { Clock, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { DAY_NAMES, GOAL_AREAS, SERVICE_KINDS, WEEK_DAYS, cleanDayGuide, countedPlan, goalProgress, guideDays, meetingDays, optionalDays, planFields, planText, sessionLog, weekStart, withPoint, type GoalStatus, type WeekDay } from "@shared/hubProgress";
 import { friendlyDate } from "@shared/hubDates";
 import type { Goal, ServiceLog, ServicePlan, Workspace } from "@shared/teacherHub";
-import { Card, Empty, Field, GhostButton, Labeled, PrimaryButton, Select, TextArea } from "./ui";
+import { Empty, Field, GhostButton, Labeled, PrimaryButton, Select, TextArea } from "./ui";
 import { HubModal } from "./HubModal";
 import { BlocksModal, MinutesWeekView, type LogStart } from "./HubMinutesWeek";
 import { NOT_MET_REASONS, blockLogs, notMetLogs, setPlanBlock, updateLog, type MinutesItem } from "@shared/hubMinutesWeek";
@@ -30,30 +30,56 @@ type Props = { workspace: Workspace; setWorkspace: Setter; remove: (key: keyof W
 
 const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 const chipCls = (on: boolean) => `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold ${on ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
-const STATUS: Record<GoalStatus, { word: string; cls: string }> = {
-  met: { word: "Goal met", cls: "bg-emerald-100 text-emerald-800" },
-  "on track": { word: "On track", cls: "bg-teal-100 text-teal-800" },
-  close: { word: "Close", cls: "bg-amber-100 text-amber-800" },
-  behind: { word: "Behind", cls: "bg-red-100 text-red-700" },
-  "no data": { word: "No data yet", cls: "bg-slate-100 text-slate-600" },
+const STATUS: Record<GoalStatus, { word: string; cls: string; ring: string; dot: string }> = {
+  met: { word: "Goal met", cls: "bg-emerald-50 text-emerald-700 ring-emerald-200", ring: "#10b981", dot: "bg-emerald-500" },
+  "on track": { word: "On track", cls: "bg-teal-50 text-teal-700 ring-teal-200", ring: "#14b8a6", dot: "bg-teal-500" },
+  close: { word: "Close", cls: "bg-amber-50 text-amber-700 ring-amber-200", ring: "#f59e0b", dot: "bg-amber-500" },
+  behind: { word: "Behind", cls: "bg-rose-50 text-rose-700 ring-rose-200", ring: "#f43f5e", dot: "bg-rose-500" },
+  "no data": { word: "No data yet", cls: "bg-slate-50 text-slate-500 ring-slate-200", ring: "#cbd5e1", dot: "bg-slate-300" },
 };
+/** Each goal area has its own soft colour (Dec 3, 2026), so a page of goals reads at a glance. */
+const AREA_TONE: Record<string, string> = {
+  Reading: "bg-sky-50 text-sky-700", Writing: "bg-violet-50 text-violet-700", Math: "bg-indigo-50 text-indigo-700",
+  Behavior: "bg-orange-50 text-orange-700", "Social skills": "bg-pink-50 text-pink-700", Communication: "bg-cyan-50 text-cyan-700",
+  "Self-help": "bg-lime-50 text-lime-700",
+};
+const areaTone = (area: string) => AREA_TONE[area] || "bg-slate-100 text-slate-600";
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "?";
+const AVATARS = ["from-violet-500 to-indigo-500", "from-teal-500 to-emerald-500", "from-amber-500 to-orange-500", "from-pink-500 to-rose-500", "from-sky-500 to-blue-500", "from-fuchsia-500 to-purple-500"];
+const avatarOf = (name: string) => AVATARS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
 
-function Bar({ percent, label, tone = "bg-teal-600" }: { percent: number; label: string; tone?: string }) {
-  return <div className="h-[5px] overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.max(percent ? 3 : 0, percent)}%` }} /></div>;
+/** How far along, as a ring. */
+function Ring({ percent, color, label }: { percent: number; color: string; label: string }) {
+  const r = 30, c = 2 * Math.PI * r;
+  return <div className="relative h-[76px] w-[76px] shrink-0" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+    <svg viewBox="0 0 76 76" className="h-full w-full -rotate-90">
+      <circle cx="38" cy="38" r={r} fill="none" stroke="#f1f5f9" strokeWidth="8" />
+      <circle cx="38" cy="38" r={r} fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(100, Math.max(0, percent)) / 100)} style={{ transition: "stroke-dashoffset .6s ease" }} />
+    </svg>
+    <span className="absolute inset-0 flex items-center justify-center text-[15px] font-bold tabular-nums text-slate-900">{percent}%</span>
+  </div>;
 }
 
-function Spark({ goal }: { goal: Goal }) {
+/** The readings over time: a soft area under the line, the target as a dashed line, the latest point ringed. */
+function Spark({ goal, color }: { goal: Goal; color: string }) {
   const pts = [...goal.points].sort((a, b) => a.date.localeCompare(b.date));
-  if (pts.length < 2) return null;
+  if (!pts.length) return <div className="flex h-24 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs text-slate-400">The trend shows here after the first data point.</div>;
   const values = [...pts.map((p) => p.value), goal.target, goal.baseline];
   const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
-  const y = (v: number) => 56 - ((v - lo) / span) * 52;
-  const x = (i: number) => 6 + (i / (pts.length - 1)) * 288;
+  const W = 300, H = 96;
+  const y = (v: number) => H - 10 - ((v - lo) / span) * (H - 22);
+  const x = (i: number) => (pts.length === 1 ? W / 2 : 10 + (i / (pts.length - 1)) * (W - 20));
+  const line = pts.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
+  const id = `g-${goal.id}`;
+  const last = pts[pts.length - 1];
   return (
-    <svg viewBox="0 0 300 60" className="mt-3 h-16 w-full" role="img" aria-label={`Trend: ${pts.map((p) => p.value).join(", ")}`}>
-      <line x1="0" x2="300" y1={y(goal.target)} y2={y(goal.target)} stroke="#0d9488" strokeDasharray="4 4" strokeWidth="1.5" />
-      <polyline fill="none" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round" points={pts.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} />
-      {pts.map((p, i) => <circle key={p.id} cx={x(i)} cy={y(p.value)} r="3" fill="#0f172a" />)}
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-24 w-full overflow-visible" role="img" aria-label={`Trend: ${pts.map((p) => p.value).join(", ")}; goal ${goal.target}`}>
+      <defs><linearGradient id={id} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity="0.28" /><stop offset="100%" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+      <line x1="0" x2={W} y1={y(goal.target)} y2={y(goal.target)} stroke="#94a3b8" strokeDasharray="5 5" strokeWidth="1.2" />
+      <text x={W} y={y(goal.target) - 5} textAnchor="end" className="fill-slate-400 text-[10px] font-semibold">Goal {goal.target}</text>
+      {pts.length > 1 && <polygon points={`${x(0)},${H} ${line} ${x(pts.length - 1)},${H}`} fill={`url(#${id})`} />}
+      {pts.length > 1 && <polyline fill="none" stroke={color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={line} />}
+      {pts.map((p, i) => <circle key={p.id} cx={x(i)} cy={y(p.value)} r={p === last ? 5 : 3} fill={p === last ? "#fff" : color} stroke={color} strokeWidth={p === last ? 3 : 0}><title>{`${p.date}: ${p.value}${p.note ? ` · ${p.note}` : ""}`}</title></circle>)}
     </svg>
   );
 }
@@ -105,38 +131,100 @@ export function GoalsTab({ workspace, setWorkspace, remove, makeId, today }: Pro
   }
   const editing = adding ? workspace.goals.find((g) => g.id === adding.goalId) : undefined;
 
+  // The whole caseload at a glance: how many goals, and how many on track, behind, or waiting for data.
+  const all = useMemo(() => workspace.goals.map((g) => goalProgress(g, today).status), [workspace.goals, today]);
+  const count = (...st: GoalStatus[]) => all.filter((x) => st.includes(x)).length;
+  const withGoals = names.filter((n) => workspace.goals.some((g) => g.student === n));
+  const openEdit = (g: Goal) => setDraft({ id: g.id, student: g.student, area: g.area, text: g.text, baseline: String(g.baseline), target: String(g.target), unit: g.unit, direction: g.direction, startDate: g.startDate, targetDate: g.targetDate });
+
   return (
     <>
-      <Card title="IEP goals & progress monitoring" right={<PrimaryButton onClick={() => setDraft(blank())}><Plus className="h-4 w-4" /> New IEP goal</PrimaryButton>}>
-        <p className="text-sm text-slate-600">Track each IEP goal over time. Add a data point whenever you check progress and the trend line shows whether the student is on track for the target date.</p>
-        {names.length > 1 && <div className="mt-3"><Select aria-label="Show goals for" value={student} onChange={(e) => setStudent(e.target.value)}><option value="">All students</option>{names.map((n) => <option key={n}>{n}</option>)}</Select></div>}
-      </Card>
+      <section className="overflow-hidden rounded-[28px] bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-900 p-6 text-white shadow-[0_20px_60px_-30px_rgba(76,29,149,.7)] sm:p-8" data-testid="goals-hero">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-200/80">Progress monitoring</p>
+            <h2 className="mt-1 text-[28px] font-semibold tracking-tight sm:text-[32px]">IEP goals</h2>
+            <p className="mt-1 max-w-xl text-sm text-indigo-100/80">Add a data point each time you check progress. The trend shows whether each student is on track for their target date.</p>
+          </div>
+          <button type="button" onClick={() => setDraft(blank())} className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-white px-4 text-sm font-semibold text-slate-950 shadow-sm transition hover:bg-violet-50" data-testid="goal-new"><Plus className="h-4 w-4" /> New IEP goal</button>
+        </div>
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {([["Goals", workspace.goals.length, "text-white"], ["On track or met", count("on track", "met"), "text-emerald-300"], ["Behind or close", count("behind", "close"), "text-amber-300"], ["Need data", count("no data"), "text-slate-300"]] as const).map(([label, n, tone]) => (
+            <div key={label} className="rounded-2xl bg-white/[0.07] px-4 py-3 ring-1 ring-white/10 backdrop-blur">
+              <div className={`text-2xl font-semibold tabular-nums ${tone}`}>{n}</div>
+              <div className="text-xs text-indigo-100/70">{label}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {names.length > 1 && (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Show goals for" data-testid="goal-students">
+          {["", ...(withGoals.length ? withGoals : names)].map((n) => {
+            const on = student === n;
+            const k = n ? workspace.goals.filter((g) => g.student === n).length : workspace.goals.length;
+            return <button key={n || "all"} type="button" aria-pressed={on} onClick={() => setStudent(n)}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-3.5 text-sm font-semibold transition ${on ? "bg-slate-950 text-white shadow-sm" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:ring-slate-300"}`}>
+              <span className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold text-white ${n ? `bg-gradient-to-br ${avatarOf(n)}` : on ? "bg-white/20" : "bg-slate-800"}`}>{n ? initials(n) : <Users className="h-3.5 w-3.5" />}</span>
+              {n || "All students"}<span className={`tabular-nums ${on ? "text-white/60" : "text-slate-400"}`}>{k}</span>
+            </button>;
+          })}
+        </div>
+      )}
+
       {goals.length ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3" data-testid="goal-cards">
           {goals.map((g) => {
             const pr = goalProgress(g, today);
             const st = STATUS[pr.status];
+            const last = g.points.length ? g.points[g.points.length - 1] : null;
             return (
-              <Card key={g.id} title={`${g.student} · ${g.area}`} right={<span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${st.cls}`}>{st.word}</span>}>
-                <p className="break-words text-sm font-medium text-slate-900">{g.text}</p>
-                <div className="mt-3 flex items-end justify-between gap-3">
-                  <div><span className="hub-figure text-[30px]">{pr.latest ?? "—"}</span> <span className="text-sm text-slate-500">{g.unit} · goal {g.target}{g.unit && !/^[%]/.test(g.unit) ? "" : ""}</span></div>
-                  <span className="text-sm font-semibold text-slate-600">{pr.percent}%</span>
+              <article key={g.id} className="group flex min-w-0 flex-col rounded-[24px] bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,.04),0_12px_32px_-20px_rgba(15,23,42,.25)] ring-1 ring-slate-200/70 transition hover:shadow-[0_1px_2px_rgba(15,23,42,.04),0_20px_40px_-20px_rgba(15,23,42,.35)]" data-testid="goal-card">
+                <header className="flex items-center gap-3">
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-sm font-bold text-white ${avatarOf(g.student)}`}>{initials(g.student)}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-semibold text-slate-950">{g.student}</p>
+                    <span className={`mt-0.5 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${areaTone(g.area)}`}>{g.area}</span>
+                  </div>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${st.cls}`}><span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.word}</span>
+                </header>
+
+                <p className="mt-4 break-words text-[15px] font-medium leading-6 text-slate-800">{g.text}</p>
+
+                <div className="mt-4 flex items-center gap-4 rounded-2xl bg-slate-50/80 p-3">
+                  <Ring percent={pr.percent} color={st.ring} label={`${g.student} progress on goal`} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-1.5"><span className="text-[28px] font-semibold leading-none tabular-nums text-slate-950">{pr.latest ?? "—"}</span><span className="truncate text-sm text-slate-500">{g.unit}</span></div>
+                    <p className="mt-1 text-xs text-slate-500">from {g.baseline} toward <span className="font-semibold text-slate-700">{g.target}{g.unit === "%" ? "%" : ""}</span></p>
+                    {pr.expected !== null && pr.status !== "met" && pr.status !== "no data" && <p className="mt-0.5 text-xs text-slate-400">Expected by now: {Math.round(pr.expected * 100)}%</p>}
+                  </div>
                 </div>
-                <div className="mt-2"><Bar percent={pr.percent} label={`${g.student} progress on goal`} tone={pr.status === "behind" ? "bg-red-500" : pr.status === "close" ? "bg-amber-500" : "bg-teal-600"} /></div>
-                <Spark goal={g} />
-                <div className="mt-2 text-xs text-slate-500">Started at {g.baseline}{g.targetDate ? ` · target ${friendlyDate(g.targetDate, today)}` : ""}{g.points.length ? ` · last checked ${friendlyDate(g.points[g.points.length - 1].date, today)}` : ""}</div>
+
+                <div className="mt-4"><Spark goal={g} color={st.ring === "#cbd5e1" ? "#6366f1" : st.ring} /></div>
+
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] font-medium text-slate-500">
+                  <span className="rounded-full bg-slate-100 px-2 py-1">Started {friendlyDate(g.startDate, today) || g.startDate}</span>
+                  {g.targetDate && <span className="rounded-full bg-slate-100 px-2 py-1">Target {friendlyDate(g.targetDate, today)}</span>}
+                  <span className="rounded-full bg-slate-100 px-2 py-1">{last ? `Checked ${friendlyDate(last.date, today)}` : "Not checked yet"}</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-1">{g.points.length} {g.points.length === 1 ? "data point" : "data points"}</span>
+                </div>
+
                 <GoalQuizResults goal={g} />
                 <ItemConnections kind="goal" id={g.id} text={`${g.student} ${g.area} ${g.text}`} setWorkspace={(u) => setWorkspace((p) => u(p))} focusKey="arise-goal-focus" />
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <PrimaryButton onClick={() => setAdding({ goalId: g.id, date: today, value: "", note: "" })}><Plus className="h-4 w-4" /> Add data</PrimaryButton>
-                  <GhostButton onClick={() => setDraft({ id: g.id, student: g.student, area: g.area, text: g.text, baseline: String(g.baseline), target: String(g.target), unit: g.unit, direction: g.direction, startDate: g.startDate, targetDate: g.targetDate })}><Pencil className="h-4 w-4" /> Edit</GhostButton>
+
+                <div className="mt-auto flex gap-2 pt-4">
+                  <button type="button" onClick={() => setAdding({ goalId: g.id, date: today, value: "", note: "" })} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white transition hover:bg-slate-800" data-testid="goal-add-data"><Plus className="h-4 w-4" /> Add data</button>
+                  <button type="button" onClick={() => openEdit(g)} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-slate-700 ring-1 ring-slate-200 transition hover:bg-slate-50" aria-label={`Edit ${g.student}'s goal`}><Pencil className="h-4 w-4" /> Edit</button>
                 </div>
-              </Card>
+              </article>
             );
           })}
         </div>
-      ) : <Empty>{names.length ? "No goals yet. Tap New goal to start tracking one." : "Add your students on the Caseload tab first, then add their goals here."}</Empty>}
+      ) : <div className="rounded-[24px] border border-dashed border-slate-300 bg-white/60 px-6 py-12 text-center">
+        <p className="text-base font-semibold text-slate-900">{names.length ? "No goals yet" : "Add your students first"}</p>
+        <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">{names.length ? "Tap New IEP goal to start tracking one. Each data point you add builds the trend line." : "Add your students on the Caseload tab, then add their goals here."}</p>
+        {names.length > 0 && <button type="button" onClick={() => setDraft(blank())} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> New IEP goal</button>}
+      </div>}
 
       {draft && (
         <HubModal title={draft.id ? "Edit goal" : "New goal"} onClose={() => setDraft(null)}
