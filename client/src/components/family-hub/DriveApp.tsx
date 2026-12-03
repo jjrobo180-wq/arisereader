@@ -228,19 +228,23 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
   const opened = open ? shown.find((f) => f.id === open) || files.find((f) => f.id === open) || null : null;
   const step = (d: number) => { if (!opened) return; const i = shown.findIndex((f) => f.id === opened.id); const n = shown[(i + d + shown.length) % shown.length]; if (n) setOpen(n.id); };
 
-  const thumb = (f: DriveFile) => {
+  const thumb = (f: DriveFile, small = false) => {
     const k = driveKind(f), look = KIND_LOOK[k];
     if (k === "photo" && urls[f.id]) return <img src={urls[f.id]} alt="" className="h-full w-full object-cover" loading="lazy" draggable={false} />;
-    return <span className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-500">{look.icon}</span>;
+    // Not a photo: the kind's own colour, a small icon and the file type (Dec 2, 2026: smaller, not a big grey box).
+    return <span className="relative flex h-full w-full items-center justify-center" style={{ background: look.tint, color: look.ink }}>
+      <span className={small ? "[&>svg]:h-4 [&>svg]:w-4" : "[&>svg]:h-5 [&>svg]:w-5"}>{look.icon}</span>
+      {!small && ext(f.name) && <span className="absolute bottom-1 right-1 rounded bg-white/80 px-1 text-[8.5px] font-bold tracking-wide" style={{ color: look.ink }}>{ext(f.name)}</span>}
+    </span>;
   };
-  const tabBtn = (on: boolean) => `inline-flex min-h-9 flex-none items-center gap-1.5 rounded-full px-3 text-sm font-semibold transition ${on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
+  const tabBtn = (on: boolean) => `inline-flex min-h-8 flex-none items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold transition ${on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`;
   const count = (n: number, on: boolean) => <span className={on ? "text-white/60" : "text-slate-400"}>{n}</span>;
 
-  return <div className="mx-auto max-w-5xl space-y-4 pb-8" data-testid="drive-app" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }} onDrop={onDrop}>
+  return <div className="mx-auto max-w-5xl space-y-3 pb-8" data-testid="drive-app" onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false); }} onDrop={onDrop}>
     {/* Header: name, storage, upload */}
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-950">Drive</h1>
+        <h1 className="text-xl font-bold tracking-tight text-slate-950">Drive</h1>
         <div className="mt-1 flex items-center gap-2 text-xs text-slate-500" data-testid="drive-meter">
           <span className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200" role="meter" aria-label="Drive storage used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={meter.percent}>
             <span className={`block h-full rounded-full ${meter.nearlyFull ? "bg-amber-500" : "bg-slate-700"}`} style={{ width: `${meter.percent}%` }} /></span>
@@ -248,8 +252,8 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
         </div>
       </div>
       <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={() => cameraRef.current?.click()} aria-label="Take a photo or video" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><Camera className="h-4 w-4" /></button>
-        <button type="button" onClick={() => pickRef.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800" data-testid="drive-upload"><Upload className="h-4 w-4" />Upload</button>
+        <button type="button" onClick={() => cameraRef.current?.click()} aria-label="Take a photo or video" className="grid h-9 w-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><Camera className="h-4 w-4" /></button>
+        <button type="button" onClick={() => pickRef.current?.click()} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-[13px] font-semibold text-white hover:bg-slate-800" data-testid="drive-upload"><Upload className="h-4 w-4" />Upload</button>
       </div>
     </div>
     <input ref={pickRef} type="file" multiple className="hidden" onChange={(e) => void upload(e.target.files)} />
@@ -276,12 +280,12 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
         <button type="button" onClick={() => { setFolder(""); setFilter("all"); }} aria-pressed={!folder && filter === "all"} className={tabBtn(!folder && filter === "all")}>All{count(files.length, !folder && filter === "all")}</button>
         <button type="button" onClick={() => { setFolder(""); setFilter("starred"); }} aria-pressed={filter === "starred"} className={tabBtn(filter === "starred")}><Star className="h-3.5 w-3.5" />Starred</button>
         {allFolders.map((name) => <button key={name} type="button" onClick={() => { setFolder(name); setFilter("all"); }} aria-pressed={folder === name} className={tabBtn(folder === name)}><Folder className="h-3.5 w-3.5" />{name}{count(files.filter((f) => f.folder === name).length, folder === name)}</button>)}
-        <button type="button" onClick={newFolder} className="inline-flex min-h-9 flex-none items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-slate-500 hover:bg-slate-100" data-testid="drive-new-folder"><FolderPlus className="h-4 w-4" />New folder</button>
+        <button type="button" onClick={newFolder} className="inline-flex min-h-8 flex-none items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-slate-500 hover:bg-slate-100" data-testid="drive-new-folder"><FolderPlus className="h-4 w-4" />New folder</button>
       </div>
       <button type="button" onClick={() => setView(view === "grid" ? "list" : "grid")} aria-label={view === "grid" ? "Show as a list" : "Show as a grid"} className="grid h-9 w-9 flex-none place-items-center rounded-xl text-slate-500 hover:bg-slate-100">
         {view === "grid" ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</button>
     </div>
-    {files.length > 6 && <label className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-slate-400">
+    {files.length > 6 && <label className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-slate-400">
       <Search className="h-4 w-4 flex-none text-slate-400" />
       <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search your files" className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400" />
       {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="text-slate-400"><X className="h-4 w-4" /></button>}
@@ -305,16 +309,16 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
       : shown.length === 0
         ? <p className="rounded-2xl border border-slate-200 bg-white px-4 py-10 text-center text-sm text-slate-500">{folder ? "Nothing in this folder yet. Upload here, or move files in." : filter === "starred" ? "Star a file to keep it here." : "No files match."}</p>
         : view === "grid"
-          ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="drive-grid">
+          ? <ul className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200/80 bg-white p-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7" data-testid="drive-grid">
               {shown.map((f) => <li key={f.id} className="group relative">
-                <button type="button" onClick={() => tap(f)} onContextMenu={(e) => { e.preventDefault(); toggle(f.id); }} className="block w-full text-left">
-                  <span className={`block aspect-square overflow-hidden rounded-xl ${picked.has(f.id) ? "ring-2 ring-slate-900" : ""}`}>{thumb(f)}</span>
-                  <span className="mt-1.5 block truncate text-sm text-slate-800">{f.name}</span>
-                  <span className="block truncate text-xs text-slate-400">{formatBytes(f.size)}{f.uploadedAt ? ` · ${when(f.uploadedAt)}` : ""}</span>
+                <button type="button" onClick={() => tap(f)} onContextMenu={(e) => { e.preventDefault(); toggle(f.id); }} className="block w-full rounded-xl p-1 text-left transition hover:bg-slate-50">
+                  <span className={`block aspect-[4/3] overflow-hidden rounded-lg ring-1 ring-black/5 ${picked.has(f.id) ? "ring-2 ring-slate-900" : ""}`}>{thumb(f)}</span>
+                  <span className="mt-1 block truncate text-[12px] font-medium leading-tight text-slate-800" title={f.name}>{f.name}</span>
+                  <span className="block truncate text-[10.5px] text-slate-400">{formatBytes(f.size)}{f.uploadedAt ? ` · ${when(f.uploadedAt)}` : ""}</span>
                 </button>
                 <button type="button" onClick={() => toggle(f.id)} aria-label={picked.has(f.id) ? `Unselect ${f.name}` : `Select ${f.name}`} aria-pressed={picked.has(f.id)}
-                  className={`absolute left-2 top-2 grid h-6 w-6 place-items-center rounded-full border-2 transition ${picked.has(f.id) ? "border-slate-900 bg-slate-900 text-white" : "border-white bg-black/20 text-transparent opacity-0 group-hover:opacity-100"}`}><Check className="h-3.5 w-3.5" /></button>
-                {f.starred && <Star className="absolute right-2 top-2 h-4 w-4 fill-amber-400 text-amber-400 drop-shadow" />}
+                  className={`absolute left-2 top-2 grid h-5 w-5 place-items-center rounded-full border-2 transition ${picked.has(f.id) ? "border-slate-900 bg-slate-900 text-white" : "border-white bg-black/20 text-transparent opacity-0 group-hover:opacity-100"}`}><Check className="h-3.5 w-3.5" /></button>
+                {f.starred && <Star className="absolute right-2 top-2 h-3.5 w-3.5 fill-amber-400 text-amber-400 drop-shadow" />}
               </li>)}
             </ul>
           : <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white" data-testid="drive-list">
@@ -322,7 +326,7 @@ export default function DriveApp({ files, setFiles, say, token, onReadWithAI }: 
                 <button type="button" onClick={() => toggle(f.id)} aria-label={picked.has(f.id) ? `Unselect ${f.name}` : `Select ${f.name}`} aria-pressed={picked.has(f.id)}
                   className={`grid h-5 w-5 flex-none place-items-center rounded-full border-2 ${picked.has(f.id) ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 text-transparent"}`}><Check className="h-3 w-3" /></button>
                 <button type="button" onClick={() => tap(f)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <span className="block h-9 w-9 flex-none overflow-hidden rounded-lg">{thumb(f)}</span>
+                  <span className="block h-8 w-8 flex-none overflow-hidden rounded-lg">{thumb(f, true)}</span>
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm text-slate-900">{f.name}</span>
                     <span className="block truncate text-xs text-slate-400">{formatBytes(f.size)}{f.uploadedAt ? ` · ${when(f.uploadedAt)}` : ""}{!folder && f.folder ? ` · ${f.folder}` : ""}</span></span>
                 </button>
