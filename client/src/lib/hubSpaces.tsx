@@ -222,12 +222,12 @@ function SubHubTabs({ root, rootName, rootHref, openId, onColor }: { root: strin
   const light = !!onColor; // on the coloured bar
   const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition ${light
     ? on ? "border-white font-extrabold text-white" : "border-transparent font-semibold text-white/75 hover:text-white"
-    : on ? "border-violet-600 font-extrabold text-slate-900" : "border-transparent font-semibold text-slate-500 hover:text-slate-900"}`;
+    : on ? "border-violet-600 font-extrabold text-slate-900 dark:border-violet-400 dark:text-white" : "border-transparent font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"}`;
   return <nav aria-label={`${rootName}'s sub-hubs`} className="flex min-w-0 items-end gap-5 overflow-x-auto [scrollbar-width:none]" data-testid="sub-hub-tabs">
     <a href={rootHref} aria-current={openId === root ? "page" : undefined} aria-label={`All of ${rootName}`} className={tab(openId === root)}>All</a>
     {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={tab(openId === k.id)} data-testid={`sub-hub-${k.id}`}>
-      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: k.color, boxShadow: light ? "0 0 0 1.5px rgba(255,255,255,.8)" : undefined }} />{k.name}</a>)}
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${light ? "text-white hover:bg-white/15" : "text-violet-700 hover:bg-violet-50"}`} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
+      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: light ? "rgba(255,255,255,.9)" : k.color }} />{k.name}</a>)}
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${light ? "text-white hover:bg-white/15" : "text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-white/10"}`} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
   </nav>;
 }
 
@@ -237,7 +237,7 @@ export function SubHubStrip({ root }: { root: BuiltInHub | string }) {
   if (!subHubsOf(spaces, root).length) return null;
   const isBuilt = root === "work" || root === "life" || root === "family";
   const name = isBuilt ? builtInName(looks, root as BuiltInHub) : spaces.find((x) => x.id === root)?.name || "Hub";
-  return <div className="border-b border-slate-200/70 bg-white/70 px-4 backdrop-blur" data-duo-chrome="" data-testid="sub-hub-strip">
+  return <div className="border-b border-slate-200/70 bg-white/70 px-4 backdrop-blur dark:border-white/10 dark:bg-transparent" data-duo-chrome="" data-testid="sub-hub-strip">
     <SubHubTabs root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} />
   </div>;
 }

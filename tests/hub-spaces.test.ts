@@ -125,9 +125,18 @@ test("sub-hubs show as underlined tabs (All, each sub-hub, +) under the top bar 
   assert.match(lib, /function SubHubTabs\(/);
   assert.doesNotMatch(lib, /SubHubChips|rounded-full px-2\.5 text-xs font-bold transition/, "no chips left");
   assert.match(lib, /aria-label=\{`All of \$\{rootName\}`\} className=\{tab\(openId === root\)\}>All<\/a>/);
-  assert.match(lib, /on \? "border-violet-600 font-extrabold text-slate-900"/, "the open one is underlined");
+  assert.match(lib, /on \? "border-violet-600 font-extrabold text-slate-900 /, "the open one is underlined");
   assert.match(lib, /aria-label="New sub-hub"/);
   assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{name\}/, "under the top bar");
   assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{parentName \|\| space\.name\}/, "on a sub-hub's coloured bar");
   assert.doesNotMatch(lib.slice(lib.indexOf("export function SubHubStrip")), /^[\s\S]*?<Layers[\s\S]*?data-testid="sub-hub-strip"/, "no layers icon or label in the strip");
+});
+
+test("the sub-hub tabs follow night mode: no light band, light text, and a solid dot on a coloured bar", () => {
+  const lib = read("client/src/lib/hubSpaces.tsx");
+  assert.match(lib, /data-testid="sub-hub-strip"/);
+  assert.match(lib, /bg-white\/70 px-4 backdrop-blur dark:border-white\/10 dark:bg-transparent/);
+  assert.match(lib, /dark:border-violet-400 dark:text-white/);
+  assert.match(lib, /dark:text-slate-400 dark:hover:text-white/);
+  assert.match(lib, /background: light \? "rgba\(255,255,255,\.9\)" : k\.color/);
 });
