@@ -11,6 +11,8 @@ export type SignerView = {
   yourTurn: boolean; fields: SignField[];
   recipients: { id: string; name: string; role: SignRecipient["role"]; status: SignRecipient["status"]; signedAt?: string; values?: Record<string, string> }[];
   audit?: AuditEvent[]; recipientsFull?: Omit<SignRecipient, "values">[];
+  /** What the sender filled in before sending. */
+  ownerValues?: Record<string, string>;
 };
 
 async function call<T>(path: string, init: RequestInit & { token?: string | null } = {}): Promise<T> {
@@ -27,7 +29,7 @@ export const signApi = (token: string | null) => ({
   uploadDoc: (id: string, pdf: Blob) => call<{ docHash: string }>(`/api/sign/envelopes/${id}/doc`, { token, method: "POST", body: pdf, headers: { "Content-Type": "application/pdf" } }),
   uploadPage: (id: string, n: number, jpeg: Blob) => call<{ ok: true }>(`/api/sign/envelopes/${id}/page/${n}`, { token, method: "POST", body: jpeg, headers: { "Content-Type": "image/jpeg" } }),
   get: (id: string) => call<{ envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}`, { token }),
-  save: (id: string, b: Partial<Pick<Envelope, "title" | "message" | "recipients" | "fields" | "sequential" | "reminderDays" | "expireDays">>) => call<{ envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}`, { token, method: "PUT", body: JSON.stringify(b) }),
+  save: (id: string, b: Partial<Pick<Envelope, "title" | "message" | "recipients" | "fields" | "sequential" | "reminderDays" | "expireDays" | "ownerValues">>) => call<{ envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}`, { token, method: "PUT", body: JSON.stringify(b) }),
   send: (id: string) => call<{ envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}/send`, { token, method: "POST", body: "{}" }),
   remind: (id: string, recipient?: string) => call<{ reminded: number; envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}/remind`, { token, method: "POST", body: JSON.stringify({ recipient }) }),
   void: (id: string, reason: string) => call<{ envelope: OwnerEnvelope }>(`/api/sign/envelopes/${id}/void`, { token, method: "POST", body: JSON.stringify({ reason }) }),

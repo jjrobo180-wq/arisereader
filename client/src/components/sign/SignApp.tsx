@@ -6,11 +6,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Bell, Check, Copy, Download, FilePlus2, FileSignature, Inbox, Loader2, Mail, PenLine, Plus, Search, Trash2, Users, Wand2, X, XCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { FIELD_BY_TYPE, SIGN_ROLES, folderOf, readyToSend, signId, statusLine, suggestFields, type FieldType, type SignField, type SignFolder, type SignRecipient } from "@shared/ariseSign";
+import { FIELD_BY_TYPE, OWNER, SIGN_ROLES, folderOf, signDate, readyToSend, signId, statusLine, suggestFields, type FieldType, type SignField, type SignFolder, type SignRecipient } from "@shared/ariseSign";
 import { dataUrlBlob, signApi, type InboxItem, type OwnerEnvelope } from "@/lib/signApi";
 import { pdfPagePictures, pdfWords } from "@/lib/pdfPages";
 import { allValues, buildSignedPdf, saveFile } from "@/lib/signPdf";
 import SignPages, { FieldPalette, colorFor } from "./SignPages";
+import SignatureMaker from "./SignatureMaker";
 
 const PURPLE = "#4b2a8a";
 const BTN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-50";
@@ -197,29 +198,36 @@ function Editor({ api, env, words, onSaved, onBack, onSent, onUse, onDelete, say
   const [message, setMessage] = useState(env.message);
   const [people, setPeople] = useState<SignRecipient[]>(env.recipients.length ? env.recipients : [{ id: signId(), name: "", email: "", role: "signer", order: 1, status: "waiting" }]);
   const [fields, setFields] = useState<SignField[]>(env.fields);
+  // What I fill in myself before it goes out (Dec 3, 2026): my signature, the date, names… on fields marked "Me".
+  const [mine, setMine] = useState<Record<string, string>>(env.ownerValues ?? {});
+  const [signing, setSigning] = useState<SignField | null>(null);
   const [sequential, setSequential] = useState(env.sequential);
   const [reminderDays, setReminderDays] = useState(env.reminderDays);
   const [expireDays, setExpireDays] = useState(env.expireDays);
   const [step, setStep] = useState<Step>(env.recipients.length && env.fields.length ? "send" : env.recipients.length ? "fields" : "people");
-  const [who, setWho] = useState<string>(env.recipients.find((r) => r.role !== "cc")?.id || "");
+  const [who, setWho] = useState<string>(env.recipients.find((r) => r.role !== "cc")?.id || OWNER);
   const [kind, setKind] = useState<FieldType>("signature");
   const [pickedField, setPickedField] = useState<string | null>(null);
   const [busy, setBusy] = useState("");
   const pageUrls = usePages(api, env);
   const signers = people.filter((r) => r.role !== "cc" && (r.name.trim() || r.email.trim()));
-  const ids = people.map((r) => r.id);
-  useEffect(() => { if (!signers.some((s) => s.id === who)) setWho(signers[0]?.id || ""); }, [signers.map((s) => s.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ids = [OWNER, ...people.map((r) => r.id)];
+  useEffect(() => { if (who !== OWNER && !signers.some((s) => s.id === who)) setWho(signers[0]?.id || OWNER); }, [signers.map((s) => s.id).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const meName = env.senderName || "Me";
+  /** Fills in one of my own fields; a new one gets the obvious thing (today's date, my name, my email). */
+  const fillMine = (f: SignField, v: string) => setMine((m) => ({ ...m, [f.id]: v }));
+  const autoMine = (f: SignField) => (f.type === "date" ? signDate() : f.type === "name" ? env.senderName : f.type === "email" ? env.senderEmail : "");
 
-  const body = () => ({ title, message, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, sequential, reminderDays, expireDays });
+  const body = () => ({ title, message, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, sequential, reminderDays, expireDays, ownerValues: mine });
   const save = async (quiet = false) => {
     try { const { envelope } = await api.save(env.id, body()); onSaved(envelope); setFields(envelope.fields); if (!quiet) say("Saved."); return envelope; }
     catch (e: any) { say(e.message); return null; }
   };
   // Saved as they go, a moment after each change.
   const first = useRef(true);
-  useEffect(() => { if (first.current) { first.current = false; return; } const t = setTimeout(() => void save(true), 1200); return () => clearTimeout(t); }, [title, message, people, fields, sequential, reminderDays, expireDays]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (first.current) { first.current = false; return; } const t = setTimeout(() => void save(true), 1200); return () => clearTimeout(t); }, [title, message, people, fields, sequential, reminderDays, expireDays, mine]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const problems = readyToSend({ title, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, pages: env.pages });
+  const problems = readyToSend({ title, recipients: people.filter((r) => r.name.trim() || r.email.trim()), fields, pages: env.pages, ownerValues: mine });
   const send = async () => {
     setBusy("send");
     const saved = await save(true);
@@ -292,16 +300,21 @@ function Editor({ api, env, words, onSaved, onBack, onSent, onUse, onDelete, say
       <div className="sticky top-0 z-20 -mx-1 space-y-2 rounded-2xl bg-slate-50/95 p-2 backdrop-blur">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-sm font-bold text-slate-600">For</span>
+          <button type="button" onClick={() => setWho(OWNER)} aria-pressed={who === OWNER} data-testid="sign-for-me" title="Fields you fill in yourself now, before sending"
+            className={`min-h-9 rounded-full px-3 text-sm font-bold ring-2 ${who === OWNER ? "text-white" : "bg-white"}`}
+            style={{ ...(who === OWNER ? { background: colorFor(ids, OWNER) } : { color: colorFor(ids, OWNER) }), ["--tw-ring-color" as any]: colorFor(ids, OWNER) }}>Me (fill in now)</button>
           {signers.map((r) => <button key={r.id} type="button" onClick={() => setWho(r.id)} aria-pressed={who === r.id} className={`min-h-9 rounded-full px-3 text-sm font-bold ring-2 ${who === r.id ? "text-white" : "bg-white"}`}
             style={{ ...(who === r.id ? { background: colorFor(ids, r.id) } : { color: colorFor(ids, r.id) }), ["--tw-ring-color" as any]: colorFor(ids, r.id) }}>{r.name || r.email || "Someone"}</button>)}
         </div>
         <FieldPalette value={kind} onChange={setKind} extra={<button type="button" onClick={findLines} disabled={busy === "find"} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-violet-100 px-3 text-sm font-bold text-violet-900" data-testid="sign-find-lines">{busy === "find" ? <Loader2 className="animate-spin" size={14} /> : <Wand2 size={14} />} Find the signature lines</button>} />
-        <p className="text-xs text-slate-500">Tap the page to put a {FIELD_BY_TYPE.get(kind)!.label.toLowerCase()} box there. Drag a box to move it; tap it for more.</p>
+        <p className="text-xs text-slate-500">Tap the page to put a {FIELD_BY_TYPE.get(kind)!.label.toLowerCase()} box there. Drag a box to move it, drag its corner dot to stretch it, tap it for more.{who === OWNER ? " Boxes for Me you fill in yourself, right here." : ""}</p>
         {picked && <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white p-2 ring-1 ring-slate-200" data-testid="sign-field-tools">
           <span className="text-sm font-bold">{FIELD_BY_TYPE.get(picked.type)!.label}</span>
           <select value={picked.recipient} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, recipient: e.target.value } : f)))} className="min-h-9 rounded-lg border border-slate-300 px-2 text-sm" aria-label="Who fills it in">
+            <option value={OWNER}>Me (fill in now)</option>
             {signers.map((r) => <option key={r.id} value={r.id}>{r.name || r.email}</option>)}
           </select>
+          {picked.recipient === OWNER && <MineInput f={picked} value={mine[picked.id] || ""} onChange={(v) => fillMine(picked, v)} onSign={() => setSigning(picked)} />}
           {picked.type === "text" && <input value={picked.label || ""} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, label: e.target.value } : f)))} placeholder="Label, like Student name" className="min-h-9 rounded-lg border border-slate-300 px-2 text-sm" />}
           <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={picked.required} onChange={(e) => setFields((fs) => fs.map((f) => (f.id === picked.id ? { ...f, required: e.target.checked } : f)))} /> Required</label>
           <span className="flex items-center gap-1 text-sm">Size
@@ -311,18 +324,28 @@ function Editor({ api, env, words, onSaved, onBack, onSent, onUse, onDelete, say
         </div>}
       </div>
       <div className="mt-3">
-        {pageUrls.length ? <SignPages mode="place" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={fields} people={ids} values={{}} picked={pickedField} onPick={setPickedField}
+        {pageUrls.length ? <SignPages mode="place" pages={env.pages} pageSrc={(n) => pageUrls[n]} fields={fields} people={ids} values={mine} picked={pickedField} onPick={(id) => {
+            setPickedField(id);
+            // Tapping one of my empty signature boxes signs it; a date, name or email of mine fills itself in.
+            const f = fields.find((x) => x.id === id);
+            if (f?.recipient === OWNER && !mine[f.id]) { if (f.type === "signature" || f.type === "initials") setSigning(f); else if (autoMine(f)) fillMine(f, autoMine(f)); }
+          }}
           onAdd={(page, x, y) => {
             if (!who) return say("Add who signs first.");
             if (pickedField) return setPickedField(null);
             const s = FIELD_BY_TYPE.get(kind)!;
             const f: SignField = { id: signId(), recipient: who, type: kind, page, x: Math.min(1 - s.w, Math.max(0, x - s.w / 2)), y: Math.min(1 - s.h, Math.max(0, y - s.h / 2)), w: s.w, h: s.h, required: kind !== "checkbox" };
             setFields((fs) => [...fs, f]);
+            // Mine: filled in as it's placed (the date, my name, my email; a signature box asks me to sign).
+            if (who === OWNER) { setPickedField(f.id); if (kind === "signature" || kind === "initials") setSigning(f); else if (autoMine(f)) fillMine(f, autoMine(f)); else if (kind === "checkbox") fillMine(f, "x"); }
           }}
-          onMove={(id, x, y) => setFields((fs) => fs.map((f) => (f.id === id ? { ...f, x, y } : f)))} />
+          onMove={(id, x, y) => setFields((fs) => fs.map((f) => (f.id === id ? { ...f, x, y } : f)))}
+          onResize={(id, w, h) => setFields((fs) => fs.map((f) => (f.id === id ? { ...f, w, h } : f)))} />
           : <p className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="animate-spin" size={16} /> Loading the pages…</p>}
       </div>
       <div className="mt-4 flex justify-end"><button type="button" className={PRIMARY} onClick={() => setStep("send")}>Next: {template ? "message" : "review and send"}</button></div>
+      {signing && <SignatureMaker kind={signing.type === "initials" ? "initials" : "signature"} name={meName} onCancel={() => setSigning(null)}
+        onDone={(png) => { const f = signing; setMine((m) => { const out = { ...m, [f.id]: png }; for (const x of fields) if (x.recipient === OWNER && x.type === f.type && !out[x.id]) out[x.id] = png; return out; }); setSigning(null); }} />}
     </section>}
 
     {step === "send" && <section className="mt-4 space-y-3">
@@ -339,6 +362,7 @@ function Editor({ api, env, words, onSaved, onBack, onSent, onUse, onDelete, say
           </select></label>
       </div>
       {!template && <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200">
+        {fields.some((f) => f.recipient === OWNER) && <p className="mb-2 text-sm"><span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: colorFor(ids, OWNER) }} /><b>You</b> <span className="text-slate-500">filled in {fields.filter((f) => f.recipient === OWNER && mine[f.id]).length} of {fields.filter((f) => f.recipient === OWNER).length} of your fields</span></p>}
         <p className="text-sm font-bold">Going to</p>
         <ul className="mt-2 space-y-1 text-sm">{people.filter((r) => r.name.trim() || r.email.trim()).map((r) => <li key={r.id} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: colorFor(ids, r.id) }} />
           <b>{r.name || r.email}</b><span className="text-slate-500">{r.role === "inperson" ? "signs in person, here" : r.role === "cc" ? `gets a copy${r.email ? ` (${r.email})` : ""}` : r.email}{sequential && r.role !== "cc" ? ` · #${r.order}` : ""} · {fields.filter((f) => f.recipient === r.id).length} fields</span></li>)}</ul>
@@ -367,7 +391,7 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
   const [tab, setTab] = useState<"people" | "doc" | "history">("people");
   const pageUrls = usePages(api, env);
   const ids = env.recipients.map((r) => r.id);
-  const values = allValues(env.recipients);
+  const values = { ...(env.ownerValues ?? {}), ...allValues(env.recipients) };
   const turn = env.status === "sent" ? env.recipients.filter((r) => r.role !== "cc" && r.status !== "signed") : [];
   // Refresh while it's out, so signing shows up.
   useEffect(() => {
@@ -378,7 +402,7 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
 
   const download = async () => {
     setBusy("pdf");
-    try { saveFile(await buildSignedPdf({ ...env, values }, (n) => pageUrls[n] || api.pageBlob(env.id, n).then((b) => URL.createObjectURL(b))), fileName(env.title)); }
+    try { saveFile(await buildSignedPdf({ ...env, values, recipients: withSender(env) }, (n) => pageUrls[n] || api.pageBlob(env.id, n).then((b) => URL.createObjectURL(b))), fileName(env.title)); }
     catch (e: any) { say(e.message || "The PDF couldn't be made."); }
     setBusy("");
   };
@@ -439,4 +463,22 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
       </div>
     </div>}
   </div>;
+}
+
+/** What I fill in myself, in the field's tools: a signature button, a tick, or the words (a date picker for a date). */
+function MineInput({ f, value, onChange, onSign }: { f: SignField; value: string; onChange: (v: string) => void; onSign: () => void }) {
+  if (f.type === "signature" || f.type === "initials") return <button type="button" onClick={onSign} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-violet-100 px-3 text-sm font-bold text-violet-900" data-testid="sign-mine-sign"><PenLine size={14} /> {value ? "Sign again" : f.type === "initials" ? "Add my initials" : "Sign"}</button>;
+  if (f.type === "checkbox") return <label className="flex items-center gap-1 text-sm font-semibold"><input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked ? "x" : "")} /> Ticked</label>;
+  if (f.type === "date") {
+    // A date picker, written the way the document shows it ("Dec 3, 2026"); typing works too.
+    const asIso = (() => { const d = new Date(value); return value && !isNaN(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : ""; })();
+    return <input type="date" value={asIso} onChange={(e) => onChange(e.target.value ? signDate(new Date(`${e.target.value}T12:00:00`)) : "")} aria-label="Date" className="min-h-9 rounded-lg border border-slate-300 px-2 text-sm" data-testid="sign-mine-date" />;
+  }
+  return <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={`Your ${(f.label || FIELD_BY_TYPE.get(f.type)!.label).toLowerCase()}`} aria-label="Fill in" className="min-h-9 min-w-40 flex-1 rounded-lg border border-slate-300 px-2 text-sm" data-testid="sign-mine-text" />;
+}
+
+/** The sender as a signer, for the certificate, when they filled in fields of their own. */
+function withSender(env: OwnerEnvelope) {
+  if (!Object.keys(env.ownerValues ?? {}).length) return env.recipients;
+  return [{ id: OWNER, name: `${env.senderName} (sender)`, email: env.senderEmail, role: "signer" as const, order: 0, status: "signed" as const, signedAt: env.sentAt }, ...env.recipients];
 }
