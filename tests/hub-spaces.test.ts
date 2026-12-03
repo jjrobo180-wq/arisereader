@@ -112,3 +112,9 @@ test("the Hubs pop-up fits on a phone without scrolling: tabs in the header, one
   assert.match(lib, /role="radiogroup" aria-label="Like"/);
   assert.match(lib, /border-t border-slate-100 px-4 pb-\[max\(\.75rem,env\(safe-area-inset-bottom\)\)\] pt-3/);
 });
+
+test("LifeHub's server still has its save check (it uses it itself, not only passes it on)", () => {
+  const s = read("server/ariseTodo.ts");
+  assert.match(s, /^import \{ validateWorkspace \} from "\.\.\/shared\/todoWorkspace";$/m);
+  assert.ok(!/^export \{ validateWorkspace \} from/m.test(s), "a bare re-export leaves it undefined in this file");
+});

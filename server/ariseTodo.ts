@@ -15,7 +15,10 @@ export const MAX_BYTES = 5_000_000;
 const signupLimits = createAttemptLimiter({ max: 30, windowMs: 60 * 60_000 });
 
 // The check lives in shared/todoWorkspace.ts (Dec 2, 2026) so your own hubs (server/hubSpaces.ts) use the same one.
-export { validateWorkspace } from "../shared/todoWorkspace";
+// Imported, not only passed on: this file uses it too (a bare re-export left it undefined here and every LifeHub save
+// failed with "Connection interrupted", Dec 2, 2026).
+import { validateWorkspace } from "../shared/todoWorkspace";
+export { validateWorkspace };
 
 /** Only when the saved copy last changed. A few bytes, where reading the copy itself can be hundreds of
  *  kilobytes: the "anything newer?" check every open phone makes, and every save, need nothing more. */
