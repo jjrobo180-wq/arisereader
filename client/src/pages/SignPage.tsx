@@ -122,7 +122,12 @@ export default function SignPage() {
       for (const f of mine) if (values[f.id]) vals[f.id] = f.type === "checkbox" ? true : values[f.id];
       setEnv((await api.sign({ consent: true, name: name.trim(), values: vals })).envelope);
       window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (e: any) { setProblem(e.message); }
+    } catch (e: any) {
+      // The signing may have gone through while the answer got lost (a dropped connection): look before saying it failed.
+      const now = await api.get().then((r) => r.envelope).catch(() => null);
+      if (now && (now.me.status === "signed" || now.status === "completed")) { setEnv(now); window.scrollTo({ top: 0, behavior: "smooth" }); }
+      else setProblem(e.message);
+    }
     setBusy("");
   };
 

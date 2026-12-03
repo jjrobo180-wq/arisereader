@@ -15,12 +15,30 @@ export type SignerView = {
   ownerValues?: Record<string, string>;
 };
 
+/** A moment's wait between tries. */
+const pause = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** The server was out of reach for a moment (a phone between networks, or the site restarting for an update): these
+ *  are tried again by themselves, so the person doesn't see "That didn't work" and have to tap again (Dec 3, 2026). */
+const BRIEF = new Set([0, 502, 503, 504, 520, 521, 522, 524]);
+
 async function call<T>(path: string, init: RequestInit & { token?: string | null } = {}): Promise<T> {
   const { token, ...rest } = init;
-  const res = await fetch(`${API_BASE}${path}`, { ...rest, headers: { ...(rest.body && typeof rest.body === "string" ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(rest.headers || {}) } });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(body?.message || "That didn't work. Try again."), { problems: body?.problems as string[] | undefined, missing: body?.missing as string[] | undefined });
-  return body as T;
+  const headers = { ...(rest.body && typeof rest.body === "string" ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(rest.headers || {}) };
+  let last: { status: number; body: any } = { status: 0, body: {} };
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (attempt) await pause(attempt * 1200);
+    let res: Response;
+    try { res = await fetch(`${API_BASE}${path}`, { ...rest, headers }); }
+    catch { last = { status: 0, body: {} }; continue; }
+    const body = await res.json().catch(() => null);
+    if (res.ok && body) return body as T;
+    last = { status: res.status, body: body ?? {} };
+    // An answer from Arise Sign itself (it has a message) is final; only a moment out of reach is tried again.
+    if (body?.message || !BRIEF.has(res.status)) break;
+  }
+  const { status, body } = last;
+  const message = body?.message || (status === 0 || BRIEF.has(status) ? "Couldn't reach Arise Sign. Check your connection and try again." : "That didn't work. Try again.");
+  throw Object.assign(new Error(message), { status, problems: body?.problems as string[] | undefined, missing: body?.missing as string[] | undefined });
 }
 
 export const signApi = (token: string | null) => ({
