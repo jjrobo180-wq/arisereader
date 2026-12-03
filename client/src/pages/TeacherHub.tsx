@@ -239,6 +239,8 @@ import { addEmailToTasks, arrangeEmails, emailCounts, emailTask, toggleEmailFlag
 import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
+import { AriseLink } from "@/lib/ariseLink";
+import { linkables, setWorkItems, workItems } from "@shared/ariseLink";
 import HeaderShortcut, { type ShortcutChoice } from "@/components/HeaderShortcut";
 import { smartDate } from "@shared/smartDate";
 import { IPHONE_CALENDAR_URL, isIphoneCalendar, readIphoneEvents } from "@/lib/nativeCalendar";
@@ -840,7 +842,7 @@ function TeacherHubPage() {
   };
   const openTasks = workspace.tasks.filter((t) => !t.done && !t.archived).length;
   /** The WorkHub apps this teacher added from the App Store, in the order they were added. They get their own place in the menu. */
-  const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.hub === "work");
+  const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d); // WorkHub's own, and any linked in from LifeHub (Arise Link)
   const kitRecords = cleanKit((workspace as any).kitRecords, 8000);
   const setKitRecords = (update: (all: KitRecord[]) => KitRecord[]) => setWorkspace((prev) => ({ ...prev, kitRecords: cleanKit(update(cleanKit((prev as any).kitRecords, 8000)), 8000) }));
   const openKit = (k: string | null) => { setKitOpen(k); if (k) window.scrollTo({ top: 0 }); };
@@ -2226,6 +2228,10 @@ function TeacherHubPage() {
         </main>
       </div>
       <FocusExit hub={"WorkHub"} />
+      {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
+      {canUseHub && !needsPlan && <AriseLink hub="work" ready={loaded && !loadError} doc={workspace} setDoc={(u) => setWorkspace((p) => u(p))}
+        get={workItems as any} set={(w: any, k, items) => setWorkItems(w, k, items, TODAY()) as any}
+        things={linkables(((workspace as any).kitInstalled as string[] | undefined) ?? [], Array.isArray((workspace as any).tables) ? (workspace as any).tables : [])} say={(t) => toasts.show(t, [])} />}
       {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
           only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
       {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}

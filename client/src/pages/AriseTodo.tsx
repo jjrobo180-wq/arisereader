@@ -210,6 +210,8 @@ import { HOME_SIZES, MENU_CLOSES, MENU_SIDES, moveSection, pinId, resizeSection,
 import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
+import { AriseLink } from "@/lib/ariseLink";
+import { lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
 
 import HeaderShortcut from "@/components/HeaderShortcut";
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
@@ -1882,6 +1884,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     <FocusExit hub={hubTitle} />
+    {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
+    <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
+      things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />
     {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
     {family.widgets.chat && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}

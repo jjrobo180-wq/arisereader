@@ -2,7 +2,7 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Lock, LogOut, Maximize2, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
+import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
 
@@ -29,6 +29,8 @@ export function hubMoreGroups(o: {
     { title: "Settings", items: [
       { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },
       { id: "customize", label: "Customize", detail: "Menu, Home, theme and split screen", icon: <Settings2 />, onClick: o.customize },
+      // Arise Link (Dec 2, 2026, lib/ariseLink.tsx): keep Notes, Journal, plugins and Templates the same in your hubs.
+      { id: "arise-link", label: "Arise Link", detail: "Keep notes and plugins the same in your hubs", icon: <Link2 />, onClick: () => window.dispatchEvent(new Event("arise:link-open")) },
       { id: "night", label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
       { id: "gallery", label: "Plugin Store", detail: "Add plugins and connections", icon: <ShoppingBag />, onClick: o.gallery },
