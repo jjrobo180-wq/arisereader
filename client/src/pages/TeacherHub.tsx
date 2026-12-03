@@ -240,6 +240,8 @@ import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
+import { HubSpaceBar, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { workSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
 import { hubPeople, linkables, setWorkItems, workItems } from "@shared/ariseLink";
@@ -484,20 +486,25 @@ const NEW_TASK = "__new__";
 
 export default function TeacherHub() {
   const { user } = useAuth();
+  // One of your own hubs that's like WorkHub (pages/HubSpacePage.tsx), or WorkHub itself.
+  const space = useHubSpace();
   // Signing in as someone else starts with a clean page, so one teacher's Hub is never shown to the next.
   // Pages opened from here on their own address come back to WorkHub (lib/hubs.ts backToHub).
-  useEffect(() => { if (!inDuoPane()) rememberHub("work"); }, []);
-  return <TeacherHubPage key={user?.id ?? "signed-out"} />;
+  useEffect(() => { if (!inDuoPane() && !space) rememberHub("work"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <TeacherHubPage key={`${user?.id ?? "signed-out"}:${space?.id ?? "work"}`} />;
 }
 
 function TeacherHubPage() {
   const { user, token, logout } = useAuth();
+  /** One of your own hubs (shared/hubSpaces.ts): its own saved things; the phone's reminders, the watch, forwarded
+   *  email, Apple Reminders, Classroom and Arise Link stay with WorkHub itself. */
+  const space = useHubSpace();
   // Coming back from connecting a mailbox lands on the meetings tab, where the polls are.
   // The old teacher dashboard address opens the Arise Reader tab (see OpenHubTab in App.tsx).
   // Which tab is showing is remembered per account (sessionStorage key below), so a
   // browser refresh lands back where the teacher/parent actually was instead of
   // always resetting to Overview.
-  const lastTabKey = `workhub_last_tab_${user?.id ?? "x"}`;
+  const lastTabKey = `workhub_last_tab_${user?.id ?? "x"}${space ? `_${space.id}` : ""}`;
   const [tab, setTabState] = useState<HubTab>(() => {
     if (/[?&]mailbox=/.test(window.location.search)) return "iep";
     try {
@@ -658,18 +665,18 @@ function TeacherHubPage() {
   // What stays paid is the A.R.I.S.E. programs inside, not the hub itself.
   const canUseHub = isHubAccount(user);
   // Opening the Hub and keeping it saved (see useHubWorkspace).
-  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id });
+  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id, space: space?.id });
   const { workspace, setWorkspace: setWorkspaceRaw, loaded, loadError, needsPlan, seats, view, bytes } = sync;
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {
-    if (!loaded || !isNativeApp()) return;
+    if (!loaded || !isNativeApp() || space) return;
     const t = window.setTimeout(() => { void scheduleNativeReminders("work", workspace).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [workspace, loaded]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindWorkspace = useRef(workspace); remindWorkspace.current = workspace;
   useEffect(() => {
-    if (!user || !isNativeApp()) return;
+    if (!user || !isNativeApp() || space) return;
     installReminderTaps();
     const again = () => { void scheduleNativeReminders("work", remindWorkspace.current).catch(() => {}); };
     const front = () => { if (document.visibilityState === "visible") again(); };
@@ -710,12 +717,12 @@ function TeacherHubPage() {
   // Connected calendars are read again when the Hub opens.
   useCalendarRefresh(loaded && !loadError && !needsPlan && canUseHub, token, workspace.calendars, setWorkspace, id);
   // Reminders sent from the Apple Reminders app (by an iPhone Shortcut) become to-dos.
-  const checkApple = useAppleInbox(loaded && !loadError && !needsPlan && canUseHub, token, TODAY, workspace, setWorkspace, id, (text) => { toasts.show(text, []); });
+  const checkApple = useAppleInbox(loaded && !loadError && !needsPlan && canUseHub && !space, token, TODAY, workspace, setWorkspace, id, (text) => { toasts.show(text, []); });
   // Google: Classroom assignments come into the to-dos by themselves once Classroom is connected.
   const google = useGoogleStatus(loaded && !loadError && !needsPlan && canUseHub ? token : null);
-  const syncClassroom = useClassroomSync(loaded && !loadError && !needsPlan && canUseHub && !!google.status?.features.includes("classroom"), token, setWorkspace, id, (text) => { toasts.show(text, []); });
+  const syncClassroom = useClassroomSync(loaded && !loadError && !needsPlan && canUseHub && !space && !!google.status?.features.includes("classroom"), token, setWorkspace, id, (text) => { toasts.show(text, []); });
   // Work emails forwarded to the teacher's Hub address land in Emails, flagged, and on the to-do list.
-  useHubInbox(loaded && !loadError && !needsPlan && canUseHub, token, workspace, setWorkspace, id, TODAY, (n) => toasts.show(n === 1 ? "A forwarded email was added to your to-do list." : `${n} forwarded emails were added to your to-do list.`, [{ label: "View", run: () => setTab("tasks") }]));
+  useHubInbox(loaded && !loadError && !needsPlan && canUseHub && !space, token, workspace, setWorkspace, id, TODAY, (n) => toasts.show(n === 1 ? "A forwarded email was added to your to-do list." : `${n} forwarded emails were added to your to-do list.`, [{ label: "View", run: () => setTab("tasks") }]));
 
   // "Open email" on a to-do: go to Emails with that email open, and it is no longer new.
   const [openEmailId, setOpenEmailId] = useStayOnRefresh<string | null>("work-email", null);
@@ -755,12 +762,12 @@ function TeacherHubPage() {
   // Apple Watch (native/duo-watch): the Work side of the watch (to-dos, the week's calendar, notes); a to-do
   // checked off or added there comes back here (shared/watchDuo.ts).
   useEffect(() => {
-    if (!loaded || !user) return;
+    if (!loaded || !user || space) return;
     const t = window.setTimeout(() => publishWatchPart("work", workWatchPart(workspace, TODAY()), TODAY(), (user.displayName || "").split(" ")[0]), 1000);
     return () => window.clearTimeout(t);
   }, [workspace.tasks, workspace.events, workspace.notes, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!loaded || !user) return;
+    if (!loaded || !user || space) return;
     return watchActions((actions) => setWorkspace((p) => applyWorkWatch(p, actions, TODAY(), id)), "work");
   }, [loaded, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const undoCheck = (taskId: string) => setWorkspace((p) => ({ ...p, tasks: undoTask(p.tasks, taskId, Date.now()) }));
@@ -846,6 +853,8 @@ function TeacherHubPage() {
   /** The WorkHub apps this teacher added from the App Store, in the order they were added. They get their own place in the menu. */
   const myKits = ((workspace as any).kitInstalled as string[] | undefined ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d); // WorkHub's own, and any linked in from LifeHub (Arise Link)
   const kitRecords = cleanKit((workspace as any).kitRecords, 8000);
+  // A new hub (the + in the hub switch) made from this one starts with its setup (shared/hubSpaces.ts).
+  useHubSetupSource(loaded ? { hub: space?.id ?? "work", base: "work", name: space?.name ?? "WorkHub", setup: () => workSetup(latest.current as unknown as Record<string, unknown>) } : null);
   // Arise Link: mini plugins can fill a Student box from the caseload and class rosters, and send rows to each other.
   useKitFlowSource(useMemo(() => hubPeople(workspace.students, cleanLessonClasses((workspace as any).lessonClasses).flatMap((c) => c.students)), [workspace.students, (workspace as any).lessonClasses]), // eslint-disable-line react-hooks/exhaustive-deps
     ((workspace as any).kitInstalled as string[] | undefined) ?? []);
@@ -867,7 +876,7 @@ function TeacherHubPage() {
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   // Already on a para team: Para Team is added to WorkHub's apps once.
-  useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
+  useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
     const p = officeAppPlugin("work", "work-para-team");
     if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
   });
@@ -1460,14 +1469,14 @@ function TeacherHubPage() {
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
           <a href="#/workhub" onClick={(e) => { e.preventDefault(); setTab("overview"); }} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label="WorkHub home" title="WorkHub home">
             <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="work" className="h-full w-full" /></span>
-            <span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">WorkHub</span>
+            <span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">{space?.name ?? "WorkHub"}</span>
           </a>
           {/* The same spacing as LifeHub's and FamilyHub's header, so the hub switch sits in the same spot in every hub. */}
           <div className="flex shrink-0 items-center gap-2">
             {/* The To-Do Admin (people, plans, payments) lives in WorkHub's header, not LifeHub's. */}
             {user.isAdmin && !isNativeApp() && <a href="#/todo-admin" aria-label="To-Do Admin" title="To-Do Admin" className="hidden sm:inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 text-sm font-bold text-violet-800 transition hover:bg-violet-100 duo:hidden" data-testid="todo-admin-link"><ShieldCheck className="h-4 w-4" /> <span className="hidden lg:inline">Admin</span></a>}
             <DuoHeaderButton onOpen={() => { setCustomizeTab("duo"); setCustomize(true); }} />
-            <HubSwitch current="hub" night={night} />
+            <HubSwitch current={space ? `space:${space.id}` : "hub"} night={night} />
             {/* The ⚡ shortcut: on a phone only once one is set, so the name "WorkHub" fits in the header. */}
             <div className={layout.shortcut ? "contents" : "hidden sm:contents duo:hidden"}>
             {/* Not in the iPhone app: the app is the real thing, no Shortcut. */}{!isNativeApp() && <HeaderShortcut shortcut={layout.shortcut} choices={shortcutChoices()} say={(m) => toasts.show(m, [])}
@@ -1491,6 +1500,8 @@ function TeacherHubPage() {
           </div>
         </div>
       </header>
+      {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
+      {space && <HubSpaceBar space={space} />}
 
       <div data-duo-grid="" className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-3 py-3 transition-[padding] duration-200 sm:gap-4 sm:py-4 ${pagePad} ${deskGrid} ${deskSidebar ? "md:!gap-0 md:!px-0 md:!py-0" : "max-w-[1500px] md:px-6"}`}>
         {!menuOpen && !drawerMenu && <button type="button" onClick={() => setRail(true)} aria-label="Show menu" data-testid="hub-rail-show" data-duo-chrome=""
@@ -2234,7 +2245,7 @@ function TeacherHubPage() {
       </div>
       <FocusExit hub={"WorkHub"} />
       {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
-      {canUseHub && !needsPlan && <AriseLink hub="work" ready={loaded && !loadError} doc={workspace} setDoc={(u) => setWorkspace((p) => u(p))}
+      {canUseHub && !needsPlan && !space && <AriseLink hub="work" ready={loaded && !loadError} doc={workspace} setDoc={(u) => setWorkspace((p) => u(p))}
         get={workItems as any} set={(w: any, k, items) => setWorkItems(w, k, items, TODAY()) as any}
         things={linkables(((workspace as any).kitInstalled as string[] | undefined) ?? [], Array.isArray((workspace as any).tables) ? (workspace as any).tables : [])} say={(t) => toasts.show(t, [])} />}
       {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
@@ -2298,7 +2309,7 @@ function TeacherHubPage() {
           </button>
         </div>
       )}
-      {osCore && hubLook.look && <LookOS bell={workBell} hubName="WorkHub" hubSwitch={<HubSwitch current="hub" night={night} />} look={hubLook.look} name={osFirst} dateLabel={new Date(`${osToday}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+      {osCore && hubLook.look && <LookOS bell={workBell} hubName={space?.name ?? "WorkHub"} hubSwitch={<HubSwitch current={space ? `space:${space.id}` : "hub"} night={night} />} look={hubLook.look} name={osFirst} dateLabel={new Date(`${osToday}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         screen={osTab!} go={osGo} openApps={osApps} add={osAdd} addTask={() => { setHomeQuick(""); setHomeTask(NEW_TASK); }} tasks={osTasks} days={osDays} notes={osNotes} shortcuts={osShortcuts} off={osOff} lockedApps={workspace.lock?.apps} onYou={() => setYouOpen(true)}
         toggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, TODAY()).tasks }))} openTask={setHomeTask}
         content={<LockedApp locked={appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>{tab === "calendar" ? <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} /> : tab === "notes" ? <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : tab === "journal" ? <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : null}</LockedApp>} />}

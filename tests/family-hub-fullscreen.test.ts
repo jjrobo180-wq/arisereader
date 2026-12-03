@@ -20,7 +20,7 @@ test("family codes: 6 clear letters, typed any way", () => {
 });
 
 test("FamilyHub: its own route, the Family switch, its own shared copy, and no LifeHub reminders or plan count", () => {
-  assert.match(read("client/src/components/HubSwitch.tsx"), /href="#\/familyhub"/);
+  assert.match(read("client/src/components/HubSwitch.tsx"), /builtIn\("family", "family", "#\/familyhub", "family", "hub-switch-family"\)/);
   const app = read("client/src/App.tsx");
   assert.match(app, /<Route path="\/familyhub">/);
   assert.match(app, /<AriseTodo key="life" \/>/);

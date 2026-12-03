@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { API_BASE } from "@/lib/queryClient";
 import { HubSaver, type SaveView } from "@/lib/hubSaver";
 import { announceSaved, onOtherCopySaved } from "@/lib/paneSync";
-import { markHubOpen, prefetchHub, recallHub, rememberHub } from "@/lib/hubMemory";
+import { markHubOpen, prefetchHub, recallHub, rememberHub, type HubMemKey } from "@/lib/hubMemory";
 import { HUB_REQUIRED } from "@shared/plans";
 import { workspaceBytes } from "@shared/hubSave";
 import { emptyWorkspace, normalizeWorkspace, type Workspace } from "@shared/teacherHub";
@@ -21,9 +21,9 @@ import { isNativeApp } from "@/lib/nativeApp";
 // stop at "Could not load Arise WorkHub"). Changes made with no signal are kept with it and saved, and
 // merged with anything another device saved, once the signal is back. Only in the app: a browser on a
 // shared school computer keeps nothing. Signing out removes it.
-const copyKey = (id: number) => `arise-workhub-copy-v1:${id}`;
+const copyKey = (id: number | string) => `arise-workhub-copy-v1:${id}`;
 type DeviceCopy = { workspace: Workspace; saved: Workspace; updatedAt: string; seats: number | null };
-function readDeviceCopy(userId: number | undefined): DeviceCopy | null {
+function readDeviceCopy(userId: number | string | undefined): DeviceCopy | null {
   if (!userId || !isNativeApp()) return null;
   try {
     const kept = JSON.parse(localStorage.getItem(copyKey(userId)) || "null");
@@ -36,7 +36,7 @@ function readDeviceCopy(userId: number | undefined): DeviceCopy | null {
     return { workspace, saved: normalizeWorkspace(kept.base), updatedAt: kept.updatedAt, seats };
   } catch { return null; }
 }
-function writeDeviceCopy(userId: number | undefined, instance: HubSaver<Workspace>, seats: number | null): void {
+function writeDeviceCopy(userId: number | string | undefined, instance: HubSaver<Workspace>, seats: number | null): void {
   if (!userId || !isNativeApp()) return;
   const updatedAt = instance.baseUpdatedAt;
   if (typeof updatedAt !== "string") return;
@@ -102,12 +102,17 @@ export function prefetchWorkHub(userId: number | undefined, token: string | null
   });
 }
 
-export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; token: string | null; userId?: number }): HubSync {
+export function useHubWorkspace({ enabled, token, userId, space }: { enabled: boolean; token: string | null; userId?: number;
+  /** One of your own hubs that's like WorkHub (shared/hubSpaces.ts): its own saved copy, kept apart on the phone and in memory. */
+  space?: string }): HubSync {
+  const wsUrl = space ? `${API_BASE}/api/hub-spaces/${space}/workspace` : `${API_BASE}/api/teacher-hub/workspace`;
+  const MEM: HubMemKey = space ? `space:${space}` : "work";
+  const copyId = space && userId ? `${userId}~${space}` : userId;
   // The copy WorkHub opens with, before the first draw (memory, or the phone's copy): set in the effect below it came
   // one draw late, and switching hubs flashed a blank waiting screen (Dec 2, 2026).
   const [first] = useState<Workspace | null>(() => {
     if (!enabled || !token) return null;
-    try { return recallHub<Workspace>("work", userId)?.workspace ?? readDeviceCopy(userId)?.workspace ?? null; } catch { return null; }
+    try { return recallHub<Workspace>(MEM, userId)?.workspace ?? readDeviceCopy(copyId)?.workspace ?? null; } catch { return null; }
   });
   const [workspace, setWorkspace] = useState<Workspace>(() => first ?? emptyWorkspace());
   const [loaded, setLoaded] = useState(!!first);
@@ -132,7 +137,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
   /** Writes the phone's copy now (turning a whole Hub into text takes a moment, so it waits for a pause in typing). */
   const keepCopy = useCallback(() => {
     if (copyTimer.current !== null) { window.clearTimeout(copyTimer.current); copyTimer.current = null; }
-    if (saver.current) writeDeviceCopy(userRef.current, saver.current, seatsRef.current);
+    if (saver.current) writeDeviceCopy(space && userRef.current ? `${userRef.current}~${space}` : userRef.current, saver.current, seatsRef.current);
   }, []);
   const keepCopySoon = useCallback(() => {
     if (!isNativeApp()) return;
@@ -145,7 +150,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
       put: async (request, options) => {
         const body = JSON.stringify(request);
         // A save sent while the page is closing has to be small enough to be allowed to finish.
-        const res = await fetch(`${API_BASE}/api/teacher-hub/workspace`, {
+        const res = await fetch(wsUrl, {
           method: "PUT",
           headers: { "Content-Type": "application/json", ...authHeaders(tokenRef.current) },
           body,
@@ -154,12 +159,12 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
         return { status: res.status, body: await res.json().catch(() => null) };
       },
       onView: (next) => { if (isLive()) { setView(next); if (next.kind === "saved") keepCopySoon(); } },
-      onSaved: ({ bytes: size }) => { if (isLive()) setBytes(size); announceSaved("workhub", userRef.current); },
+      onSaved: ({ bytes: size }) => { if (isLive()) setBytes(size); announceSaved(space ? `space:${space}` : "workhub", userRef.current); },
       setTimer: (run, ms) => window.setTimeout(run, ms),
       clearTimer: (handle) => window.clearTimeout(handle as number),
       // Two devices saved at once: both sets of changes are merged and saved, no "which copy?" question.
       fetchLatest: async () => {
-        const r = await fetch(`${API_BASE}/api/teacher-hub/workspace`, { headers: authHeaders(tokenRef.current), cache: "no-store" });
+        const r = await fetch(wsUrl, { headers: authHeaders(tokenRef.current), cache: "no-store" });
         const data = await r.json().catch(() => null);
         if (!r.ok) throw new Error("not reached");
         return { workspace: workspaceFrom(data), updatedAt: typeof data?.updatedAt === "string" ? data.updatedAt : null };
@@ -174,14 +179,14 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
     if (!enabled || !token) return;
     let cancelled = false;
     const live = () => !cancelled;
-    markHubOpen("work", userId, true);
+    markHubOpen(MEM, userId, true);
     setLoadError("");
     setNeedsPlan(false);
     // Coming back from LifeHub (or anywhere else on this page): show the copy kept in memory at once
     // and catch up with the server in the background — no "Opening your Arise WorkHub…" screen.
     // Opening the app fresh: the copy kept on the phone shows the same way, signal or not.
-    const kept = recallHub<Workspace>("work", userId) ? null : readDeviceCopy(userId);
-    const memo = recallHub<Workspace>("work", userId) ?? (kept ? { workspace: kept.workspace, saved: kept.saved, updatedAt: kept.updatedAt, extra: { seats: kept.seats }, pending: undefined as Promise<void> | undefined } : null);
+    const kept = recallHub<Workspace>(MEM, userId) ? null : readDeviceCopy(copyId);
+    const memo = recallHub<Workspace>(MEM, userId) ?? (kept ? { workspace: kept.workspace, saved: kept.saved, updatedAt: kept.updatedAt, extra: { seats: kept.seats }, pending: undefined as Promise<void> | undefined } : null);
     if (memo) {
       setWorkspace(memo.workspace);
       setBytes(workspaceBytes(memo.workspace));
@@ -192,16 +197,16 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
       void (async () => {
         if (memo.pending) await memo.pending.catch(() => {});
         if (cancelled) return;
-        const latest = recallHub<Workspace>("work", userId) ?? memo;
+        const latest = recallHub<Workspace>(MEM, userId) ?? memo;
         saver.current?.dispose();
         saver.current = makeSaver(latest.saved, latest.updatedAt, live);
         saver.current.change(memo.pending ? workspaceRef.current : memo.workspace);
         window.setTimeout(() => { if (!cancelled) { lastCheck.current = 0; void checkRef.current(); } }, 60);
       })();
-      return () => { cancelled = true; leave(); markHubOpen("work", userId, false); };
+      return () => { cancelled = true; leave(); markHubOpen(MEM, userId, false); };
     }
     setLoaded(false);
-    fetch(`${API_BASE}/api/teacher-hub/workspace`, { headers: authHeaders(token), cache: "no-store" })
+    fetch(wsUrl, { headers: authHeaders(token), cache: "no-store" })
       .then(async (r) => {
         const data = await r.json().catch(() => null);
         if (r.status === 402 && data?.code === HUB_REQUIRED) return { needsPlan: true } as const;
@@ -226,7 +231,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
         setLoadError(err?.message || "Could not load Arise WorkHub.");
         setLoaded(true);
       });
-    return () => { cancelled = true; leave(); markHubOpen("work", userId, false); };
+    return () => { cancelled = true; leave(); markHubOpen(MEM, userId, false); };
   }, [enabled, token, userId, round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Every change goes to the saver — once a real copy is showing. (On an instant open the saver can
@@ -244,10 +249,10 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
     const signedIn = !!tokenRef.current;
     const unsaved = instance.hasUnsaved();
     const pending = unsaved
-      ? instance.finish().then(() => { if (signedIn) rememberHub<Workspace>("work", uid, { saved: instance.saved, updatedAt: instance.baseUpdatedAt, pending: undefined }); })
+      ? instance.finish().then(() => { if (signedIn) rememberHub<Workspace>(MEM, uid, { saved: instance.saved, updatedAt: instance.baseUpdatedAt, pending: undefined }); })
       : undefined;
     if (!unsaved) instance.dispose();
-    if (signedIn) rememberHub<Workspace>("work", uid, { workspace: instance.current(), saved: instance.saved, updatedAt: instance.baseUpdatedAt, pending, extra: { seats: seatsRef.current } });
+    if (signedIn) rememberHub<Workspace>(MEM, uid, { workspace: instance.current(), saved: instance.saved, updatedAt: instance.baseUpdatedAt, pending, extra: { seats: seatsRef.current } });
   }
 
   // Has the Hub been changed somewhere else? Only asked when nothing here is waiting to be saved.
@@ -259,7 +264,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
     lastCheck.current = Date.now();
     try {
       const since = current.baseUpdatedAt;
-      const r = await fetch(`${API_BASE}/api/teacher-hub/workspace${since ? `?since=${encodeURIComponent(since)}` : ""}`, { headers: authHeaders(key), cache: "no-store" });
+      const r = await fetch(`${wsUrl}${since ? `?since=${encodeURIComponent(since)}` : ""}`, { headers: authHeaders(key), cache: "no-store" });
       if (!r.ok) return;
       const data = await r.json().catch(() => null);
       if (!data || data.unchanged || !data.workspace) return;
@@ -290,7 +295,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
     // A tab left open all day still catches up with work done on another device.
     const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, 90_000);
     // The other pane (or tab) just saved: catch up now.
-    const stopListening = onOtherCopySaved("workhub", userId, () => { lastCheck.current = 0; void check(); });
+    const stopListening = onOtherCopySaved(space ? `space:${space}` : "workhub", userId, () => { lastCheck.current = 0; void check(); });
     return () => {
       stopListening();
       window.removeEventListener("pagehide", save);
@@ -304,7 +309,7 @@ export function useHubWorkspace({ enabled, token, userId }: { enabled: boolean; 
   const useNewest = useCallback(async () => {
     const key = tokenRef.current;
     if (!key) return;
-    const r = await fetch(`${API_BASE}/api/teacher-hub/workspace`, { headers: authHeaders(key), cache: "no-store" });
+    const r = await fetch(wsUrl, { headers: authHeaders(key), cache: "no-store" });
     const data = await r.json().catch(() => null);
     if (!r.ok) throw new Error(data?.message || "Could not load the newest copy.");
     const next = workspaceFrom(data);

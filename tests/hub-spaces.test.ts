@@ -1,0 +1,102 @@
+// Your own hubs and sub-hubs (Dec 2, 2026): make, share with a code, rename, recolour, save, and the setup a new
+// hub copies (setup, not things).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { cleanHubSpace, lifeSetup, subHubsOf, topHubs, workSetup } from "../shared/hubSpaces";
+import { emptyFamily } from "../shared/familyHub";
+import { registerHubSpaceRoutes } from "../server/hubSpaces";
+import type { DocStore } from "../server/userDocs";
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+test("a new hub copies the setup (plugins, menu, layout, theme, settings), not the things", () => {
+  const ws = { version: 3, profile: { accent: "#123456" }, visibleTabs: { lessons: true }, layout: { menuSide: "left" }, kitInstalled: ["abc-data"], aiChat: true,
+    tasks: [{ id: "t" }], students: [{ name: "Ava" }], notes: [{ id: "n" }], kitRecords: [{ id: "r" }], lock: { code: "1234" }, someNewSetting: "x" };
+  const w = workSetup(ws);
+  assert.deepEqual(Object.keys(w).sort(), ["aiChat", "kitInstalled", "layout", "profile", "someNewSetting", "version", "visibleTabs"]);
+  const data = { version: 2, lists: [{ id: "l1", name: "Inbox", color: "#4f46e5" }], tasks: [{ id: "t" }], family: { ...emptyFamily(), notes: [{ id: "n" }], kitInstalled: ["chores"], layout: { theme: "x" }, members: [{ id: "m" }] } };
+  const l: any = lifeSetup(data, emptyFamily() as any);
+  assert.deepEqual(l.lists, data.lists, "the lists themselves are setup");
+  assert.deepEqual(l.tasks, []);
+  assert.deepEqual(l.family.notes, []);
+  assert.deepEqual(l.family.members, []);
+  assert.deepEqual(l.family.kitInstalled, ["chores"]);
+  assert.deepEqual(l.family.layout, { theme: "x" });
+});
+
+test("sub-hubs sit under their hub; hubs of your own sit beside WorkHub, LifeHub and FamilyHub", () => {
+  const mk = (id: string, parent: string | null) => cleanHubSpace({ id, name: id, color: "#4f46e5", base: "work", parent, ownerId: 1, members: [{ id: 1 }] })!;
+  const all = [mk("haaaaaaaaaa", null), mk("hbbbbbbbbbb", "work"), mk("hcccccccccc", "haaaaaaaaaa"), mk("hdddddddddd", "hzzzzzzzzzz")];
+  assert.deepEqual(topHubs(all).map((s) => s.id), ["haaaaaaaaaa", "hdddddddddd"], "a sub-hub whose hub is gone shows on its own");
+  assert.deepEqual(subHubsOf(all, "work").map((s) => s.id), ["hbbbbbbbbbb"]);
+  assert.deepEqual(subHubsOf(all, "haaaaaaaaaa").map((s) => s.id), ["hcccccccccc"]);
+  assert.equal(cleanHubSpace({ id: "nope", base: "work", ownerId: 1 }), null);
+});
+
+function fakeApp() {
+  const routes = new Map<string, Function[]>();
+  const add = (m: string) => (path: string, ...h: Function[]) => { routes.set(`${m} ${path}`, h); };
+  const app: any = { get: add("GET"), post: add("POST"), put: add("PUT"), patch: add("PATCH"), delete: add("DELETE") };
+  const map = new Map<string, string>();
+  const store: DocStore = { read: async (p) => map.get(p) ?? null, write: async (p, b) => { map.set(p, b); }, remove: async (ps) => { ps.forEach((p) => map.delete(p)); }, list: async () => [] };
+  registerHubSpaceRoutes(app, ((_q: any, _s: any, n: any) => n()) as any, store, async (ids) => new Map(ids.map((i) => [i, `Person ${i}`])));
+  async function send(user: number, method: string, path: string, body?: unknown, params: Record<string, string> = {}, query: Record<string, string> = {}) {
+    const h = routes.get(`${method} ${path}`)!;
+    let status = 200, data: any;
+    const res: any = { status(n: number) { status = n; return res; }, json(d: any) { data = d; return res; }, set() { return res; } };
+    await h[h.length - 1]({ user: { id: user }, body, params, query }, res);
+    return { status, data };
+  }
+  return { send };
+}
+
+test("make a sub-hub, share it with a code, someone joins, both save, and a stale save is turned back", async () => {
+  const a = fakeApp();
+  const made = await a.send(1, "POST", "/api/hub-spaces", { name: "Science Dept", color: "#db2777", base: "work", parent: "work", workspace: { version: 3, kitInstalled: ["abc-data"] } });
+  assert.equal(made.status, 200);
+  const s = made.data.space, id = s.id;
+  assert.equal(s.parent, "work"); assert.equal(s.color, "#db2777"); assert.match(s.code, /^[A-Z2-9]{6}$/);
+  // Joining with the code; the joiner doesn't get the code.
+  const joined = await a.send(2, "POST", "/api/hub-spaces/join", { code: s.code.toLowerCase() });
+  assert.equal(joined.data.space.members.length, 2); assert.equal(joined.data.space.code, undefined);
+  assert.deepEqual((await a.send(2, "GET", "/api/hub-spaces")).data.spaces.map((x: any) => x.id), [id]);
+  // Its workspace started with the setup.
+  const ws = await a.send(2, "GET", "/api/hub-spaces/:id/workspace", undefined, { id });
+  assert.deepEqual(ws.data.workspace, { version: 3, kitInstalled: ["abc-data"] });
+  const saved = await a.send(2, "PUT", "/api/hub-spaces/:id/workspace", { workspace: { version: 3, tasks: [{ id: "t1" }] }, baseUpdatedAt: ws.data.updatedAt }, { id });
+  assert.equal(saved.status, 200);
+  const stale = await a.send(1, "PUT", "/api/hub-spaces/:id/workspace", { workspace: { version: 3 }, baseUpdatedAt: ws.data.updatedAt }, { id });
+  assert.equal(stale.status, 409, "someone saved in between: merge first");
+  // Rename and colour; only the owner deletes; someone else can't read it.
+  assert.equal((await a.send(2, "PATCH", "/api/hub-spaces/:id", { name: "Science", color: "#16a34a" }, { id })).data.space.name, "Science");
+  assert.equal((await a.send(3, "GET", "/api/hub-spaces/:id/workspace", undefined, { id })).status, 404);
+  assert.equal((await a.send(2, "DELETE", "/api/hub-spaces/:id", undefined, { id })).status, 403);
+  assert.equal((await a.send(2, "POST", "/api/hub-spaces/:id/leave", undefined, { id })).status, 200);
+  assert.equal((await a.send(1, "DELETE", "/api/hub-spaces/:id", undefined, { id })).status, 200);
+  assert.deepEqual((await a.send(1, "GET", "/api/hub-spaces")).data.spaces, []);
+});
+
+test("a LifeHub-like hub with nothing to copy opens fresh, and must be a real LifeHub when it's saved", async () => {
+  const a = fakeApp();
+  const s = (await a.send(1, "POST", "/api/hub-spaces", { name: "Home 2", base: "life", parent: null })).data.space;
+  assert.equal((await a.send(1, "GET", "/api/hub-spaces/:id/workspace", undefined, { id: s.id })).data.workspace, null);
+  assert.equal((await a.send(1, "PUT", "/api/hub-spaces/:id/workspace", { workspace: { nope: 1 }, baseUpdatedAt: null }, { id: s.id })).status, 400);
+});
+
+test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hubs leave the phone's reminders and Arise Link to the real hubs", () => {
+  const sw = read("client/src/components/HubSwitch.tsx");
+  assert.match(sw, /data-testid="hub-switch-add"/);
+  assert.match(sw, /\{topHubs\(spaces\)\.map/);
+  assert.match(sw, /\{subs\.map\(\(x\) => own\(x\.id, x\.name, x\.color, true\)\)\}/);
+  const lib = read("client/src/lib/hubSpaces.tsx");
+  assert.match(lib, /a sub-hub of \{parentName\}/);
+  const work = read("client/src/pages/TeacherHub.tsx");
+  assert.match(work, /if \(!loaded \|\| !isNativeApp\(\) \|\| space\) return;/);
+  assert.match(work, /\{canUseHub && !needsPlan && !space && <AriseLink hub="work"/);
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.match(life, /if \(!user \|\| !isNativeApp\(\) \|\| custom\) return;/);
+  assert.match(life, /\{!custom && <AriseLink/);
+  assert.match(read("client/src/lib/useTodoCloud.ts"), /arise-hubspace-draft-v1:\$\{id\}:\$\{custom\}/);
+  assert.match(read("client/src/components/teacher-hub/useHubWorkspace.ts"), /const copyId = space && userId \? `\$\{userId\}~\$\{space\}` : userId;/);
+});

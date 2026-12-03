@@ -1,0 +1,226 @@
+// Your own hubs on this device (shared/hubSpaces.ts, server/hubSpaces.ts): the list, the + screen to make, join,
+// rename, recolour and share hubs (and rename and recolour WorkHub, LifeHub and FamilyHub), the "you're in a
+// sub-hub" bar, and which hub is open (HubSpaceContext).
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { Check, Copy, Layers, Plus, Trash2, Users, X } from "lucide-react";
+import { API_BASE } from "@/lib/queryClient";
+import { useAuth } from "@/context/AuthContext";
+import { BUILT_IN_NAMES, HUB_COLORS, cleanHubLooks, cleanHubSpace, subHubsOf, type BuiltInHub, type HubBase, type HubLooks, type HubSpace } from "@shared/hubSpaces";
+
+/** The custom hub that's open (null in WorkHub, LifeHub and FamilyHub). */
+export const HubSpaceContext = createContext<HubSpace | null>(null);
+export const useHubSpace = () => useContext(HubSpaceContext);
+export const HUBS_OPEN_EVENT = "arise:hubs-open";
+export const hubHash = (id: string) => `#/hub/${id}`;
+
+// ─── The list, shared by the switch and the + screen ─────────────────────────
+type State = { spaces: HubSpace[]; looks: HubLooks; loaded: boolean };
+let state: State = { spaces: [], looks: {}, loaded: false };
+const subs = new Set<() => void>();
+const set = (next: Partial<State>, uid?: number) => {
+  state = { ...state, ...next };
+  if (uid) try { localStorage.setItem(`arise-hubspaces:${uid}`, JSON.stringify({ spaces: state.spaces, looks: state.looks })); } catch { /* fine */ }
+  subs.forEach((f) => f());
+};
+let loading: Promise<void> | null = null;
+
+async function call<T>(token: string | null, path: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, cache: "no-store" });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) throw Object.assign(new Error(body?.message || "That didn't work. Try again."), { code: body?.code });
+  return body as T;
+}
+
+export function useHubSpaces() {
+  const { token, user } = useAuth();
+  const uid = user?.id ? Number(user.id) : 0;
+  const snap = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => state);
+  useEffect(() => {
+    if (!uid || !token) return;
+    if (!state.loaded) try { const kept = JSON.parse(localStorage.getItem(`arise-hubspaces:${uid}`) || "null"); if (kept) set({ spaces: (kept.spaces || []).map(cleanHubSpace).filter(Boolean), looks: cleanHubLooks(kept.looks) }); } catch { /* fine */ }
+    if (!loading) loading = refresh(token, uid).finally(() => { loading = null; });
+  }, [uid, token]);
+  return { ...snap, api: hubApi(token, uid) };
+}
+async function refresh(token: string | null, uid: number) {
+  try {
+    const [list, looks] = await Promise.all([
+      call<{ spaces: unknown[] }>(token, "/api/hub-spaces"),
+      call<{ data: unknown }>(token, "/api/app-data/hub-looks").catch(() => ({ data: null })),
+    ]);
+    set({ spaces: list.spaces.map(cleanHubSpace).filter((s): s is HubSpace => !!s), looks: cleanHubLooks(looks.data), loaded: true }, uid);
+  } catch { set({ loaded: true }); }
+}
+const hubApi = (token: string | null, uid: number) => {
+  const upsert = (s: HubSpace) => set({ spaces: [...state.spaces.filter((x) => x.id !== s.id), s] }, uid);
+  const one = async (p: Promise<{ space: unknown }>) => { const s = cleanHubSpace((await p).space); if (s) upsert(s); return s!; };
+  return {
+    refresh: () => refresh(token, uid),
+    create: (body: { name: string; color: string; base: HubBase; parent: string | null; workspace: unknown }) => one(call(token, "/api/hub-spaces", { method: "POST", body: JSON.stringify(body) })),
+    join: (code: string) => one(call(token, "/api/hub-spaces/join", { method: "POST", body: JSON.stringify({ code }) })),
+    get: (id: string) => one(call(token, `/api/hub-spaces/${id}`)),
+    edit: (id: string, patch: { name?: string; color?: string }) => one(call(token, `/api/hub-spaces/${id}`, { method: "PATCH", body: JSON.stringify(patch) })),
+    newCode: (id: string) => one(call(token, `/api/hub-spaces/${id}/code`, { method: "POST" })),
+    removeMember: (id: string, userId: number) => one(call(token, `/api/hub-spaces/${id}/remove`, { method: "POST", body: JSON.stringify({ userId }) })),
+    leave: async (id: string) => { await call(token, `/api/hub-spaces/${id}/leave`, { method: "POST" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
+    remove: async (id: string) => { await call(token, `/api/hub-spaces/${id}`, { method: "DELETE" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
+    /** WorkHub, LifeHub or FamilyHub with your own name and colour. */
+    setLook: async (hub: BuiltInHub, look: { name: string; color: string } | null) => {
+      const looks = { ...state.looks }; if (look) looks[hub] = look; else delete looks[hub];
+      set({ looks }, uid);
+      await call(token, "/api/app-data/hub-looks", { method: "PUT", body: JSON.stringify({ data: looks }) });
+    },
+  };
+};
+
+// ─── The open hub's setup, for a new hub made from it ────────────────────────
+type SetupSource = { hub: BuiltInHub | string; base: HubBase; name: string; setup: () => unknown };
+let source: SetupSource | null = null;
+/** The open hub says what it is and how to copy its setup (call while it's open). */
+export function useHubSetupSource(s: SetupSource | null) {
+  useEffect(() => { source = s; return () => { if (source === s) source = null; }; });
+}
+
+// ─── The + screen ────────────────────────────────────────────────────────────
+const BUILT_IN: { hub: BuiltInHub; full: string }[] = [{ hub: "work", full: "WorkHub" }, { hub: "life", full: "LifeHub" }, { hub: "family", full: "FamilyHub" }];
+export const builtInName = (looks: HubLooks, hub: BuiltInHub) => looks[hub]?.name || BUILT_IN_NAMES[hub];
+
+function Swatches({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">{HUB_COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} onClick={() => onChange(c)}
+    className={`h-7 w-7 rounded-full ring-offset-2 transition ${value === c ? "ring-2 ring-slate-900" : "hover:scale-110"}`} style={{ background: c }} />)}</div>;
+}
+
+export function HubsSheet({ onClose, say }: { onClose: () => void; say?: (m: string) => void }) {
+  const { spaces, looks, api } = useHubSpaces();
+  const { user } = useAuth();
+  const uid = Number(user?.id || 0);
+  const here = source;
+  const [tab, setTab] = useState<"new" | "mine" | "join">("new");
+  const [name, setName] = useState(""); const [color, setColor] = useState<string>(HUB_COLORS[1]);
+  const [inside, setInside] = useState(false);
+  const [base, setBase] = useState<HubBase>(here?.base ?? "work");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const toast = (m: string) => { say?.(m); };
+  const run = async (k: string, fn: () => Promise<unknown>) => { setBusy(k); setErr(""); try { await fn(); } catch (e: any) { setErr(e.message); } finally { setBusy(""); } };
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+
+  const make = () => run("make", async () => {
+    // The new hub starts with the setup of the open hub when it's the same kind, else a fresh one of its kind.
+    const from = here && here.base === (inside ? here.base : base) ? here.setup() : null;
+    const s = await api.create({ name: name || "New hub", color, base: inside && here ? here.base : base, parent: inside && here ? here.hub : null, workspace: from ?? null });
+    toast(`${s.name} is ready.`);
+    onClose();
+    window.location.hash = hubHash(s.id);
+  });
+
+  return createPortal(<div className="fixed inset-0 kb-sheet z-[660] flex items-end justify-center bg-slate-950/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Hubs" data-testid="hubs-sheet">
+    <button type="button" aria-label="Close" className="absolute inset-0 cursor-default" onClick={onClose} />
+    <div className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white text-slate-900 shadow-2xl sm:rounded-3xl">
+      <div className="flex items-center gap-3 border-b border-slate-100 p-5 pb-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white"><Layers className="h-5 w-5" /></span>
+        <h2 className="flex-1 text-lg font-extrabold tracking-tight">Hubs</h2>
+        <button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+      </div>
+      <div className="flex gap-1 px-5 pt-3" role="tablist">{(["new", "mine", "join"] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setErr(""); }}
+        className={`rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t === "new" ? "New hub" : t === "mine" ? "Your hubs" : "Join"}</button>)}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+        {err && <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{err}</p>}
+        {tab === "new" && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void make(); }} data-testid="hubs-new">
+          <label className="block text-sm font-bold text-slate-700">Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus placeholder="Science Dept, Denver office…" className="mt-1 h-11 w-full rounded-xl border border-slate-200 px-3 text-base font-normal outline-none focus:border-slate-400" data-testid="hubs-name" /></label>
+          <div><p className="mb-1.5 text-sm font-bold text-slate-700">Colour</p><Swatches value={color} onChange={setColor} /></div>
+          {here && <label className="flex items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm"><input type="checkbox" checked={inside} onChange={(e) => setInside(e.target.checked)} className="mt-1" data-testid="hubs-inside" />
+            <span><b>Make it a sub-hub of {here.name}</b><span className="block text-slate-500">A hub inside {here.name}: a team, a department, a location. It shows under {here.name} in the switch.</span></span></label>}
+          {!inside && <div><p className="mb-1.5 text-sm font-bold text-slate-700">Like</p><div className="grid grid-cols-2 gap-2">{(["work", "life"] as const).map((b) => <button key={b} type="button" onClick={() => setBase(b)} aria-pressed={base === b}
+            className={`rounded-2xl border p-3 text-left text-sm ${base === b ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 hover:bg-slate-50"}`}><b className="block">{b === "work" ? "WorkHub" : "LifeHub"}</b><span className={base === b ? "text-white/70" : "text-slate-500"}>{b === "work" ? "Students, lessons, meetings, to-dos" : "Lists, calendar, family, home"}</span></button>)}</div></div>}
+          <p className="text-xs text-slate-500">{here && (inside || here.base === base) ? `It starts with ${here.name}'s setup: the same plugins, menu, layout, theme and settings, with none of its things.` : "It starts fresh, with the usual setup."} You can share it with a code once it's made.</p>
+          <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-60" data-testid="hubs-make"><Plus className="h-4 w-4" />{busy ? "Making it…" : "Make hub"}</button>
+        </form>}
+        {tab === "join" && <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void run("join", async () => { const s = await api.join(code); toast(`You joined ${s.name}.`); onClose(); window.location.hash = hubHash(s.id); }); }}>
+          <p className="text-sm text-slate-600">Type the 6-letter code from the person who shared the hub.</p>
+          <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-center font-mono text-xl tracking-[.3em] outline-none focus:border-slate-400" data-testid="hubs-code" />
+          <button type="submit" disabled={!!busy || code.replace(/\W/g, "").length !== 6} className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-50">{busy ? "Joining…" : "Join hub"}</button>
+        </form>}
+        {tab === "mine" && <div className="space-y-2">
+          {BUILT_IN.map(({ hub, full }) => <BuiltInRow key={hub} hub={hub} full={full} look={looks[hub]} onSave={(l) => void run(hub, () => api.setLook(hub, l))} />)}
+          {spaces.length > 0 && <p className="pt-2 text-xs font-bold uppercase tracking-wide text-slate-400">Your own hubs</p>}
+          {spaces.map((s) => <SpaceRow key={s.id} s={s} all={spaces} looks={looks} me={uid} open={open === s.id} onOpen={() => setOpen(open === s.id ? null : s.id)} api={api} run={run} />)}
+        </div>}
+      </div>
+    </div>
+  </div>, document.body);
+}
+
+function BuiltInRow({ hub, full, look, onSave }: { hub: BuiltInHub; full: string; look?: { name: string; color: string }; onSave: (l: { name: string; color: string } | null) => void }) {
+  const [edit, setEdit] = useState(false);
+  const [name, setName] = useState(look?.name || BUILT_IN_NAMES[hub]); const [color, setColor] = useState(look?.color || "");
+  return <div className="rounded-2xl border border-slate-200 p-3">
+    <div className="flex items-center gap-2"><span className="h-3 w-3 rounded-full" style={{ background: look?.color || "#0f172a" }} /><b className="flex-1 text-sm">{look?.name || BUILT_IN_NAMES[hub]}</b><span className="text-xs text-slate-400">{full}</span>
+      <button type="button" onClick={() => setEdit(!edit)} className="rounded-lg px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{edit ? "Close" : "Rename or colour"}</button></div>
+    {edit && <div className="mt-3 space-y-3"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label={`${full}'s name`} className="h-10 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-slate-400" />
+      <Swatches value={color} onChange={setColor} />
+      <div className="flex gap-2"><button type="button" onClick={() => { onSave({ name, color }); setEdit(false); }} className="h-9 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white">Save</button>
+        {look && <button type="button" onClick={() => { onSave(null); setName(BUILT_IN_NAMES[hub]); setColor(""); setEdit(false); }} className="h-9 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">Back to {BUILT_IN_NAMES[hub]}</button>}</div></div>}
+  </div>;
+}
+
+function SpaceRow({ s, all, looks, me, open, onOpen, api, run }: { s: HubSpace; all: HubSpace[]; looks: HubLooks; me: number; open: boolean; onOpen: () => void; api: ReturnType<typeof hubApi>; run: (k: string, fn: () => Promise<unknown>) => Promise<void> }) {
+  const [name, setName] = useState(s.name); const [copied, setCopied] = useState(false);
+  const owner = s.ownerId === me;
+  const parentName = !s.parent ? "" : s.parent === "work" || s.parent === "life" || s.parent === "family" ? builtInName(looks, s.parent) : all.find((p) => p.id === s.parent)?.name || "a hub";
+  useEffect(() => { if (open) void api.get(s.id).catch(() => {}); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div className="rounded-2xl border border-slate-200 p-3" data-testid={`hubs-row-${s.id}`}>
+    <div className="flex items-center gap-2">
+      <span className="h-3 w-3 rounded-full" style={{ background: s.color }} />
+      <a href={hubHash(s.id)} className="min-w-0 flex-1 truncate text-sm font-bold hover:underline">{s.name}</a>
+      <span className="truncate text-xs text-slate-400">{parentName ? `in ${parentName}` : s.base === "work" ? "like WorkHub" : "like LifeHub"}{s.members.length > 1 ? ` · ${s.members.length} people` : ""}</span>
+      <button type="button" onClick={onOpen} className="rounded-lg px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{open ? "Close" : "Manage"}</button>
+    </div>
+    {open && <div className="mt-3 space-y-3 text-sm">
+      <div className="flex gap-2"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Hub name" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400" />
+        <button type="button" onClick={() => void run(`n${s.id}`, () => api.edit(s.id, { name }))} className="h-10 rounded-xl bg-slate-900 px-3 font-bold text-white">Rename</button></div>
+      <Swatches value={s.color} onChange={(c) => void run(`c${s.id}`, () => api.edit(s.id, { color: c }))} />
+      {owner && s.code && <div className="rounded-xl bg-indigo-50 p-3"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Share it</p>
+        <p className="mt-1 text-slate-600">People join with this code: + → Join.</p>
+        <div className="mt-2 flex items-center gap-2"><span className="font-mono text-xl font-bold tracking-[.25em] text-indigo-900">{s.code}</span>
+          <button type="button" onClick={() => { void navigator.clipboard?.writeText(s.code!).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy"}</button>
+          <button type="button" onClick={() => void run(`k${s.id}`, () => api.newCode(s.id))} className="h-8 rounded-lg px-2 text-xs font-semibold text-indigo-700 hover:bg-white">New code</button></div></div>}
+      <div><p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><Users className="h-3.5 w-3.5" />People</p>
+        <ul className="divide-y divide-slate-100">{s.members.map((m) => <li key={m.id} className="flex items-center gap-2 py-1.5"><span className="flex-1">{m.id === me ? "You" : m.name}{m.owner ? " · made it" : ""}</span>
+          {owner && m.id !== me && <button type="button" onClick={() => void run(`r${m.id}`, () => api.removeMember(s.id, m.id))} className="text-xs font-semibold text-rose-600 hover:underline">Remove</button>}</li>)}</ul></div>
+      {owner ? <button type="button" onClick={() => { if (window.confirm(`Delete ${s.name} for everyone in it? Its things are deleted too. This can't be undone.`)) void run(`d${s.id}`, async () => { await api.remove(s.id); if (window.location.hash.startsWith(hubHash(s.id))) window.location.hash = "#/workhub"; }); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:underline"><Trash2 className="h-3.5 w-3.5" />Delete hub</button>
+        : <button type="button" onClick={() => void run(`l${s.id}`, async () => { await api.leave(s.id); if (window.location.hash.startsWith(hubHash(s.id))) window.location.hash = "#/workhub"; })} className="text-xs font-bold text-rose-600 hover:underline">Leave hub</button>}
+    </div>}
+  </div>;
+}
+
+/** The bar that says you're in a sub-hub (or a shared hub), with the way back. */
+export function HubSpaceBar({ space }: { space: HubSpace }) {
+  const { spaces, looks } = useHubSpaces();
+  const parent = space.parent;
+  const parentName = !parent ? "" : parent === "work" || parent === "life" || parent === "family" ? builtInName(looks, parent) : spaces.find((p) => p.id === parent)?.name || "";
+  const parentHref = !parent ? "" : parent === "work" ? "#/workhub" : parent === "life" ? "#/lifehub" : parent === "family" ? "#/familyhub" : hubHash(parent);
+  const kids = subHubsOf(spaces, space.id);
+  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 text-xs font-semibold text-white" style={{ background: space.color }} data-duo-chrome="" data-testid="hub-space-bar">
+    <Layers className="h-3.5 w-3.5 shrink-0" />
+    {parentName ? <span>You're in <b>{space.name}</b>, a sub-hub of {parentName}.</span> : <span>You're in <b>{space.name}</b>{space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : ""}.</span>}
+    {kids.length > 0 && <span className="opacity-80">Its sub-hubs: {kids.map((k, i) => <a key={k.id} href={hubHash(k.id)} className="underline">{k.name}{i < kids.length - 1 ? ", " : ""}</a>)}</span>}
+    {parentHref && <a href={parentHref} className="ml-auto rounded-full bg-white/20 px-2.5 py-0.5 hover:bg-white/30">Back to {parentName}</a>}
+  </div>;
+}
+
+/** The + screen, opened from any hub switch. Only one host listens even when two switches are drawn. */
+let hostClaimed = 0;
+export function HubsSheetHost({ say }: { say?: (m: string) => void }): ReactNode {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (hostClaimed) return;
+    const me = ++hostClaimed;
+    const o = () => setOpen(true);
+    window.addEventListener(HUBS_OPEN_EVENT, o);
+    return () => { window.removeEventListener(HUBS_OPEN_EVENT, o); if (hostClaimed === me) hostClaimed = 0; };
+  }, []);
+  return open ? <HubsSheet onClose={() => setOpen(false)} say={say} /> : null;
+}

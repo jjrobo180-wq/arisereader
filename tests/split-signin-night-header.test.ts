@@ -61,7 +61,7 @@ test("split screen: each side leaves no clock room of its own, and keeps the Wor
   const index = readFileSync("client/src/index.css", "utf8");
   assert.doesNotMatch(index, /html\[data-duo-pane\] \[data-testid="hub-todo-switch"\] \{ display: none/, "the hub switch shows on each side");
   const sw = readFileSync("client/src/components/HubSwitch.tsx", "utf8");
-  assert.match(sw, /if \(inDuoPane\(\)\) \{[\s\S]*?window\.parent\.postMessage\(msg/, "on a side, the split screen changes what that side shows");
+  assert.match(sw, /if \(inDuoPane\(\) && !hash\.startsWith\("#\/hub\/"\)\) \{[\s\S]*?window\.parent\.postMessage\(msg/, "on a side, the split screen changes what that side shows");
   const split = readFileSync("client/src/pages/DuoSplit.tsx", "utf8");
   assert.match(split, /m\.type !== DUO_SWITCH_MESSAGE/);
   assert.match(split, /p\[other\] === id \? \{ \.\.\.p, \[side\]: id, \[other\]: p\[side\] \}/, "the sides swap when the other one already shows that hub");

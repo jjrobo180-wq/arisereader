@@ -138,6 +138,7 @@ import { registerWartimeRoutes } from "./wartime";
 import { registerWartimeDayRoutes } from "./wartimeDay";
 import { registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
+import { registerHubSpaceRoutes } from "./hubSpaces";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
@@ -2086,6 +2087,14 @@ export async function registerRoutes(
     nameOf: acctDeps.nameOf,
     sharers: profileLinks.appPeople,
     checkOff: (userId, what) => checkOffLinkedTasks(acctDeps, userId, "potty", what),
+  });
+  // Your own hubs and sub-hubs, shared with a code (Dec 2, 2026; shared/hubSpaces.ts). Kept in the same storage as files.
+  registerHubSpaceRoutes(app, authMiddleware, userDocStore, async (ids) => {
+    const out = new Map<number, string>();
+    if (!ids.length) return out;
+    const { data } = await getAdminSupabase().from("users").select("id, display_name, username").in("id", ids);
+    for (const p of data ?? []) out.set(Number((p as any).id), String((p as any).display_name || (p as any).username || "Member"));
+    return out;
   });
   registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP);
   // Health Nudges (a premium app) sends phone notifications from the settings it saved with the person's app data.

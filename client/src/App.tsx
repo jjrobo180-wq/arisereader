@@ -141,6 +141,8 @@ const StandaloneGame = lazyPage(() => import("./pages/StandaloneGame"));
 const TeacherHub = lazyPage(() => import("./pages/TeacherHub"));
 const AriseTodo = lazyPage(() => import("./pages/AriseTodo"));
 const FamilyHub = lazyPage(() => import("./pages/FamilyHub"));
+// Your own hubs and sub-hubs (Dec 2, 2026, shared/hubSpaces.ts).
+const HubSpacePage = lazyPage(() => import("./pages/HubSpacePage"));
 const Register = lazyPage(() => import("./pages/Register"));
 const TeacherSignup = lazyPage(() => import("./pages/TeacherSignup"));
 const ParentSignup = lazyPage(() => import("./pages/ParentSignup"));
@@ -566,7 +568,7 @@ function TodoPublicHomeRedirect() {
 /** While a page's code arrives: the last hub's own background (never a white flash on a dark theme),
  *  and a loading circle only if it takes more than a moment — a quick switch shows nothing at all. */
 function PageFallback({ path }: { path: string }) {
-  const hub = /^\/(workhub|teacher-hub|lifehub|familyhub|to-do|duo)(\/|$)/.test(path);
+  const hub = /^\/(workhub|teacher-hub|lifehub|familyhub|to-do|duo|hub)(\/|$)/.test(path);
   return hub ? <HubWaiting /> : <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" style={{ opacity: 0, animation: "spin 1s linear infinite, arise-fade-in .3s ease .6s forwards" }} /></div>;
 }
 
@@ -693,6 +695,9 @@ function AppRoutes() {
       </Route>
       <Route path="/lifehub">
         {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : onReaderDomain && isHubAccount(user) ? <ReaderToHubHandoff /> : onReaderDomain && !user ? <Redirect to="/signin" replace /> : onReaderDomain ? <ReaderToTodoRedirect /> : <TodoGate><AriseTodo key="life" /></TodoGate>}
+      </Route>
+      <Route path="/hub/:id">
+        {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : !user ? <Redirect to="/signin" replace /> : <TodoGate><HubSpacePage /></TodoGate>}
       </Route>
       <Route path="/familyhub">
         {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : onReaderDomain && isHubAccount(user) ? <ReaderToHubHandoff /> : onReaderDomain && !user ? <Redirect to="/signin" replace /> : onReaderDomain ? <ReaderToTodoRedirect /> : !user ? <Redirect to="/signin" replace /> : <FamilyHub />}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { API_BASE } from "@/lib/queryClient";
 import { HubSaver, type SaveView } from "@/lib/hubSaver";
 import { announceSaved, onOtherCopySaved } from "@/lib/paneSync";
-import { markHubOpen, prefetchHub, recallHub, rememberHub } from "@/lib/hubMemory";
+import { markHubOpen, prefetchHub, recallHub, rememberHub, type HubMemKey } from "@/lib/hubMemory";
 import { merge3 } from "@shared/mergeJson";
 
 const api = `${API_BASE}/api/arise-todo/workspace`;
@@ -55,13 +55,15 @@ export function useTodoCloud<W extends object>({
   token: string | null;
   blank: () => W;
   isValid: (value: unknown) => value is W;
-  /** "family": the family's shared FamilyHub instead of this person's LifeHub. Fixed for the life of the hook. */
-  space?: "life" | "family";
+  /** "family": the family's shared FamilyHub instead of this person's LifeHub; "custom:<id>": one of your own hubs
+   *  that's like LifeHub (shared/hubSpaces.ts). Fixed for the life of the hook. */
+  space?: "life" | "family" | `custom:${string}`;
 }) {
   const family = space === "family";
-  const api = family ? familyApi : lifeApi;
-  const backupKey = family ? familyBackupKey : lifeBackupKey;
-  const MEM = family ? "family" as const : "todo" as const;
+  const custom = space.startsWith("custom:") ? space.slice(7) : "";
+  const api = custom ? `${API_BASE}/api/hub-spaces/${custom}/workspace` : family ? familyApi : lifeApi;
+  const backupKey = custom ? (id: number) => `arise-hubspace-draft-v1:${id}:${custom}` : family ? familyBackupKey : lifeBackupKey;
+  const MEM: HubMemKey = custom ? `space:${custom}` : family ? "family" : "todo";
   // The copy this hub opens with, worked out before the first draw: the one kept in memory (coming back from another
   // hub) or on this device. Set in the effect below, it came one draw late, and switching hubs flashed a blank
   // waiting screen for a moment (Dec 2, 2026).

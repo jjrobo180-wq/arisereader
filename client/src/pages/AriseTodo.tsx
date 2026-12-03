@@ -211,6 +211,8 @@ import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
+import { HubSpaceBar, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { lifeSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
 
@@ -397,14 +399,18 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
 
 /** LifeHub is the person's own; FamilyHub ("family") is the same hub, shared by everyone in their family
  *  (server/familySpace.ts). `onFamilyPeople` opens the family's people and code (pages/FamilyHub.tsx). */
-export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family"; onFamilyPeople?: () => void } = {}) {
+export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family" | `custom:${string}`; onFamilyPeople?: () => void } = {}) {
   const familySpace = space === "family";
+  /** One of your own hubs that's like LifeHub (shared/hubSpaces.ts, pages/HubSpacePage.tsx): its own saved things;
+   *  the phone's reminders, widgets, the watch, email, Apple Reminders and Arise Link stay with LifeHub itself. */
+  const customSpace = useHubSpace();
+  const custom = space.startsWith("custom:") && !!customSpace;
   // Pages opened from here on their own address (AI tools, Office, premium apps) come back here, not to WorkHub.
-  useEffect(() => { if (!inDuoPane()) rememberHub(familySpace ? "family" : "life"); }, [familySpace]);
+  useEffect(() => { if (!inDuoPane() && !custom) rememberHub(familySpace ? "family" : "life"); }, [familySpace, custom]);
   // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
   const aiAdd = useRef<() => void>(() => {});
   useEffect(() => { const add = () => aiAdd.current(); window.addEventListener(AI_LINK_EVENT, add); return () => window.removeEventListener(AI_LINK_EVENT, add); }, []);
-  const hubTitle = familySpace ? "FamilyHub" : "LifeHub";
+  const hubTitle = custom ? customSpace!.name : familySpace ? "FamilyHub" : "LifeHub";
   const [location, navigate] = useLocation();
   const { user, token, logout } = useAuth();
   const onTodoSite = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
@@ -415,14 +421,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const data = useMemo(() => upgrade(sync.workspace), [sync.workspace]);
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {
-    if (!user || !isNativeApp()) return;
+    if (!user || !isNativeApp() || custom) return;
     const t = window.setTimeout(() => { void scheduleNativeReminders(familySpace ? "family" : "life", data).catch(() => { /* tried again on the next change */ }); }, 4000);
     return () => window.clearTimeout(t);
   }, [data, user, familySpace]);
   // ...and again when reminders are switched on (in either hub) and whenever the app comes back to the front.
   const remindData = useRef(data); remindData.current = data;
   useEffect(() => {
-    if (!user || !isNativeApp()) return;
+    if (!user || !isNativeApp() || custom) return;
     installReminderTaps();
     // FamilyHub schedules its own shared check-ins and chores (kind "family"); LifeHub keeps its own.
     const again = () => { void scheduleNativeReminders(familySpace ? "family" : "life", remindData.current).catch(() => {}); };
@@ -588,7 +594,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   };
   const [memberFilter, setMemberFilter] = useState("");
   // Forwarded emails become tasks in an "Email" list (made the first time one arrives).
-  useEmailInbox(user ? token : null, !!user && sync.loaded && !sync.recovery, items => {
+  useEmailInbox(user ? token : null, !!user && sync.loaded && !sync.recovery && !custom, items => {
     setData(previous => {
       let lists = previous.lists;
       let email = lists.find(list => list.name.toLowerCase() === "email");
@@ -609,7 +615,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // the Reminders app is kept in step. One deleted here isn't brought back.
   const remindersTick = useRef(0);
   const pullReminders = useCallback(async (say = false) => {
-    if (!appleRemindersAvailable() || !appleRemindersOn() || Date.now() - remindersTick.current < 20_000) return;
+    if (custom || !appleRemindersAvailable() || !appleRemindersOn() || Date.now() - remindersTick.current < 20_000) return;
     remindersTick.current = Date.now();
     let items: PhoneReminder[] = [];
     try { items = await readAppleReminders(); } catch { return; }
@@ -964,7 +970,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The simple Sheets is retired (Arise Sheets is the one Sheets): it stays only for someone with sheets saved in it.
   const pinnableSheets = (family.sheetsInstalled ?? []).map((id) => sheetsAppPlugin("life", id)).filter((p): p is Plugin => !!p && (!p.retired || (family.sheets?.[p.id]?.length ?? 0) > 0));
   // What you share with your family lives in FamilyHub, not here (shared/familyTransfer.ts).
-  useFamilyTransfer({ space: familySpace ? "family" : "life", on: sync.loaded && !sync.recovery, token, me: Number(user?.id), data: data as unknown as HubWorkspace, setData: setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void });
+  useFamilyTransfer({ space: familySpace ? "family" : "life", on: sync.loaded && !sync.recovery && !custom, token, me: Number(user?.id), data: data as unknown as HubWorkspace, setData: setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void });
   // "Move to FamilyHub" / "Move to LifeHub" at the top of each app (components/family-hub/MoveBetweenHubs.tsx).
   const moveButton = (TOGGLEABLE as readonly string[]).includes(shown)
     ? <MoveAppButton key={`move-${shown}`} space={familySpace ? "family" : "life"} token={token} userId={user?.id} section={shown as FamilySection} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} onMoved={() => setSection("home")} />
@@ -979,7 +985,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     if (familySpace || !sync.loaded || sync.recovery || !splitCombinedFit(family, cookedOn)) return;
     setFamily((f) => splitCombinedFit(f, f.sections.cooked === true) ?? f);
   }, [familySpace, sync.loaded, sync.recovery, cookedOn, family.fitSplit]); // eslint-disable-line react-hooks/exhaustive-deps
-  useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
+  useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery && !custom, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
     const p = officeAppPlugin("life", "life-para-team");
     if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));
   });
@@ -999,6 +1005,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const myTrackers = familySpace ? [] : (family.fitInstalled ?? []).map((id) => FIT_PLUGIN_BY_ID.get(id)).filter((t): t is NonNullable<ReturnType<typeof FIT_PLUGIN_BY_ID.get>> => !!t);
   // Arise Link: mini plugins can fill a Child or Name box from the family, and send rows to each other.
   useKitFlowSource(useMemo(() => hubPeople(family.members), [family.members]), family.kitInstalled ?? []);
+  // A new hub (the + in the hub switch) made from this one starts with its setup (shared/hubSpaces.ts).
+  const setupFrom = useRef(data); setupFrom.current = data;
+  useHubSetupSource(sync.loaded ? { hub: custom ? customSpace!.id : familySpace ? "family" : "life", base: "life", name: hubTitle, setup: () => lifeSetup(setupFrom.current as unknown as Record<string, any>, emptyFamily() as unknown as Record<string, unknown>) } : null);
   const myKits = (family.kitInstalled ?? []).map((k) => kitDef(k)).filter((d): d is NonNullable<ReturnType<typeof kitDef>> => !!d && d.category !== "Health & wellness");
   /** Tables made from Templates (components/templates): each one is its own app in the menu, with its own name,
    *  icon and color, like the other plugins (Dec 1, 2026). */
@@ -1330,6 +1339,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const weatherFeed = useLifeFeed<Forecast>(family.weather.place ? `/api/lifehub/weather?place=${encodeURIComponent(family.weather.place)}&unit=${family.weather.unit}` : null, 0);
   // Worked out once typing or tapping pauses (not on every keystroke), so the page never waits on it.
   useEffect(() => {
+    if (custom) return; // the iPhone widgets show LifeHub and FamilyHub, not your own hubs
     const t = window.setTimeout(() => {
       const listName = (id: string) => data.lists.find(l => l.id === id)?.name;
       publishWidgets(duoWidgetSlots(family, data.tasks.filter(t => !t.archived).map(t => ({ id: t.id, title: t.title, due: t.due, time: t.time, done: t.done, listName: listName(t.listId) })), currentDay, weatherFeed.data ?? null));
@@ -1369,12 +1379,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Apple Watch (native/duo-watch): the Life side of the watch (tasks, calendar, chores, groceries, habits,
   // medicine, bills and money, meals, countdowns, notes); what's done there comes back here (shared/watchDuo.ts).
   useEffect(() => {
-    // FamilyHub is its own hub on the watch (it used to write over LifeHub's part).
+    // FamilyHub is its own hub on the watch (it used to write over LifeHub's part). Your own hubs aren't on it.
+    if (custom) return;
     const t = window.setTimeout(() => publishWatchPart(familySpace ? "family" : "life", lifeWatchPart(family, data.tasks, data.lists, currentDay), currentDay, (user?.displayName || "").split(" ")[0]), 800);
     return () => window.clearTimeout(t);
   }, [data.tasks, data.lists, currentDay, family, user?.displayName, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!user) return;
+    if (!user || custom) return;
     return watchActions((actions) => {
       for (const a of actions) {
         if (a.type === "toggle" && typeof a.id === "string") { const t = latest.current.data.tasks.find((x) => x.id === a.id); if (t) latest.current.toggleDone(t); }
@@ -1870,7 +1881,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </button>
         <div className="flex shrink-0 items-center gap-2">
           <DuoHeaderButton onOpen={() => { setCustomizeTab("duo"); setCustomizing(true); }} />
-          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <HubSwitch current={familySpace ? "family" : "todo"} night={night} />}
+          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} night={night} />}
           <div className={layout.shortcut ? "contents" : "hidden sm:contents duo:hidden"}>
           {/* Not in the iPhone app: the app is the real thing, no Shortcut. */}{!isNativeApp() && <HeaderShortcut shortcut={layout.shortcut} choices={phoneItems} say={setMessage}
             onChange={(next) => setFamily((f) => { const { shortcut: _old, ...rest } = f.layout ?? layout; return { ...f, layout: next ? { ...rest, shortcut: next } : rest }; })} />}
@@ -1886,10 +1897,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </div>
       </div>
     </header>
+    {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
+    {custom && <HubSpaceBar space={customSpace!} />}
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
-    <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
-      things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />
+    {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
+      things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />}
     {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
     {family.widgets.chat && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
@@ -1924,7 +1937,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         <Plus className={`h-5 w-5 transition-transform ${addMenu ? "rotate-45" : ""}`} size={20} /> Add
       </button>
     </div>
-    {osCore && hubLook.look && <LookOS bell={lifeBell} hubName={hubTitle} hubSwitch={(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) ? <HubSwitch current={familySpace ? "family" : "todo"} night={night} /> : null} look={hubLook.look} name={osFirst} dateLabel={new Date(`${currentDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+    {osCore && hubLook.look && <LookOS bell={lifeBell} hubName={hubTitle} hubSwitch={(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) ? <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} night={night} /> : null} look={hubLook.look} name={osFirst} dateLabel={new Date(`${currentDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
       addTask={() => setEditing(emptyTask(data.lists[0].id))} banner={<>{moveButton}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{family.widgets.stickies && <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{null}</StickyBoard>}</>} screen={shown as OsScreen} go={osGo} openApps={osApps} add={osAdd} tasks={osTasks} days={osDays} off={osOff} onYou={() => setYouOpen(true)}
       toggle={(id) => { const task = data.tasks.find((t) => t.id === id); if (task) toggleDone(task); }} openTask={(id) => { const task = data.tasks.find((t) => t.id === id); if (task) setEditing({ ...task }); }}
       notes={[...family.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt))} lockedApps={family.lock?.apps}
