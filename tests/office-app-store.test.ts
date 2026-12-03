@@ -6,7 +6,7 @@ import { countsAsApp, workApps, lifeApps } from "../shared/todoPlan";
 import { emptyWorkspace } from "../shared/teacherHub";
 import { emptyFamily } from "../shared/familyHub";
 
-const wanted = ["office-sheet", "office-doc", "office-slides", "ai-meeting-agenda", "ai-quiz", "ai-meal-plan"];
+const wanted = ["office-sheet", "office-doc", "office-slides", "ai-meeting-agenda", "ai-rubric", "ai-meal-plan"];
 
 for (const hub of ["work", "life"] as const) {
   test(`${hub} App Store lists working, individually installable Office & AI tools`, () => {
@@ -48,10 +48,10 @@ test("WorkHub install/remove uses existing synced list and free slot counter", (
   assert.deepEqual(setWorkSheetsApp(list, p, false), []);
 });
 test("LifeHub install/remove uses existing synced list and free slot counter", () => {
-  const p = officeAppPlugin("life", "life-ai-quiz")!;
+  const p = officeAppPlugin("life", "life-ai-rubric")!;
   const list = setLifeSheetsApp([], p, true);
-  assert.deepEqual(list, ["life-ai-quiz"]);
+  assert.deepEqual(list, ["life-ai-rubric"]);
   assert.equal(lifeInstalled(p, { ...emptyFamily(), sheetsInstalled: list }, [], list), true);
-  assert.deepEqual(lifeApps({ family: { ...emptyFamily(), sheetsInstalled: list } }).filter((v) => v.startsWith("sheets:")), ["sheets:life-ai-quiz"]);
+  assert.deepEqual(lifeApps({ family: { ...emptyFamily(), sheetsInstalled: list } }).filter((v) => v.startsWith("sheets:")), ["sheets:life-ai-rubric"]);
   assert.deepEqual(setLifeSheetsApp(list, p, false), []);
 });

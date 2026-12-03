@@ -37,7 +37,6 @@ export const AI_TASKS: Record<string, AiTask> = {
 
   // School
   "flashcards": t("You make study flashcards that test one fact each.", (i) => `Make ${v(i, "count", "15")} flashcards about: ${v(i, "topic")}\n${i.text ? `From these notes:\n${i.text}` : ""}\nLevel: ${v(i, "level", "middle school")}.\nReturn {"cards": [{"front": string, "back": string}]}.`, 3000),
-  "quiz": t("You write fair, clear quiz questions.", (i) => `Write ${v(i, "count", "10")} multiple-choice questions about: ${v(i, "topic")}\n${i.text ? `Based on:\n${i.text}` : ""}\nLevel: ${v(i, "level", "middle school")}. 4 choices each, one correct.\nReturn {"questions": [{"q": string, "choices": string[], "answer": number (0-3), "why": string}]}.`, 3500),
   "essay-outline": t("You are a writing teacher.", (i) => `Make an essay outline. Prompt or topic: ${v(i, "topic")}. Type: ${v(i, "type", "argumentative")}. Level: ${v(i, "level", "high school")}.\nReturn {"thesis": string, "hook": string, "body": [{"point": string, "evidence": string[], "explain": string}], "counter": string, "conclusion": string}.`, 2000),
   "study-guide": t("You make clear study guides.", (i) => `Make a study guide on: ${v(i, "topic")}\n${i.text ? `From:\n${i.text}` : ""}\nReturn {"title": string, "keyTerms": [{"term": string, "meaning": string}], "bigIdeas": string[], "practice": string[]}.`, 3000),
   "mnemonic": t("You make memorable mnemonics.", (i) => `Make 3 mnemonics to remember: ${v(i, "topic")}\nReturn {"mnemonics": [{"device": string, "how": string}]}.`, 800),
