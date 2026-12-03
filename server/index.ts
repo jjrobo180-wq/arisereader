@@ -273,6 +273,9 @@ app.use("/api/notes/memo", (req, res, next) => { authMiddleware(req, res, next).
 // Arise Notes → Notes: a note with pictures or handwritten pages (up to 6 MB, a little more as JSON).
 app.use(/^\/api\/pages\/[0-9a-fA-F-]{36}$/, express.json({ limit: "9mb" }));
 app.use("/api/talk/backup", express.json({ limit: "8mb" }));
+// Arise Sign: a signer's answers carry their signature and initials as pictures (several can pass 100 KB together),
+// and a sender's draft carries their own. Before the global JSON parser, which stops at 100 KB.
+app.use(/^\/api\/sign\//, express.json({ limit: "3mb" }));
 app.use("/api/talk/ai/photo", express.json({ limit: "4mb" }));
 app.use("/api/talk/listen", express.raw({ type: "audio/*", limit: "4mb" }));
 app.use("/api/app-data", express.json({ limit: "2500kb" }));

@@ -284,3 +284,15 @@ test("boxes can be stretched from their corner in the editor, and Me's boxes are
   assert.match(app, /Me \(fill in now\)/);
   assert.match(app, /ownerValues: mine/);
 });
+
+test("signing doesn't fail on a moment out of reach, and big signatures fit", () => {
+  const api = readFileSync(new URL("../client/src/lib/signApi.ts", import.meta.url), "utf8");
+  assert.match(api, /const BRIEF = new Set\(\[0, 502, 503, 504/);
+  assert.match(api, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
+  assert.match(api, /if \(body\?\.message \|\| !BRIEF\.has\(res\.status\)\) break;/, "the server's own answers aren't repeated");
+  const page = readFileSync(new URL("../client/src/pages/SignPage.tsx", import.meta.url), "utf8");
+  assert.match(page, /now\.me\.status === "signed" \|\| now\.status === "completed"/, "a signing that went through isn't shown as failed");
+  const index = readFileSync(new URL("../server/index.ts", import.meta.url), "utf8");
+  assert.ok(index.indexOf('app.use(/^\\/api\\/sign\\//, express.json({ limit: "3mb" }));') > 0);
+  assert.ok(index.indexOf("/api\\/sign\\//, express.json") < index.indexOf("express.json({\n    verify"), "before the 100 KB parser");
+});
