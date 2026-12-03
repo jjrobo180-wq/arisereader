@@ -13,3 +13,12 @@ test("no ⋯ beside the name on a phone with the tab bar; You has every item, th
   assert.match(bar, /\{status \?\? "Account and settings"\}/);
   assert.match(bar, /\{g\.title && <p className="px-3 pb-0\.5 pt-2 text-\[11px\] font-bold uppercase/);
 });
+
+test("the hub's whole name fits on a phone (Dec 3, 2026, prototype 1): smaller name, a little less space around the switch", () => {
+  for (const f of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) {
+    const s = read(f);
+    assert.match(s, /text-\[12\.5px\] font-extrabold tracking-tight text-slate-700 sm:text-\[15px\]" data-testid="hub-name"/, f);
+    assert.match(s, /<div className="flex shrink-0 items-center gap-1\.5 sm:gap-2">/, f);
+  }
+  assert.match(read("client/src/components/HubSwitch.tsx"), /rounded-lg px-2 text-xs font-bold transition sm:px-3/);
+});

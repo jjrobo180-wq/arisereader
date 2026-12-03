@@ -47,7 +47,7 @@ test("night mode is one setting for every hub", async () => {
 
 test("the hub switch sits in the same spot in every hub", () => {
   const work = read("client/src/pages/TeacherHub.tsx");
-  assert.match(work, /<div className="flex shrink-0 items-center gap-2">\n\s*\{\/\* The To-Do Admin/);
+  assert.match(work, /<div className="flex shrink-0 items-center gap-1\.5 sm:gap-2">\n\s*\{\/\* The To-Do Admin/);
   assert.match(work, /<span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-\[0_5px_14px_#6d5ce72b\]"><HubMark tone="work"/);
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /<span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-\[0_5px_14px_#6d5ce72b\]"><HubMark tone=\{familySpace \? "family" : "life"\}/);

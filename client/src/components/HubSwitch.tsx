@@ -33,7 +33,7 @@ export default function HubSwitch({ current, night }: { current: HubSwitchCurren
   // Your names and colours for the three hubs, your own hubs, and their sub-hubs (Dec 2, 2026: lib/hubSpaces.tsx).
   const { spaces, looks } = useHubSpaces();
   // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
-  const item = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${night
+  const item = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${night
     ? on ? "" : "hover:bg-white/10"
     : on ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900"}`;
   const style = (on: boolean): CSSProperties | undefined => night ? (on ? { background: "#e2e8f0", color: "#0f172a" } : { color: "#cbd5e1" }) : undefined;
