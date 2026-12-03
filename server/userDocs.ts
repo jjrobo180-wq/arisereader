@@ -19,6 +19,7 @@
 // server itself ever read them.
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
+import { cleanFolders, isDocColor, isFolderId } from "@shared/office/docOrganize";
 
 const BUCKET = "arise-user-docs";
 export const DOC_KINDS = ["sheet", "doc", "slides", "design"] as const;
@@ -31,7 +32,9 @@ const VERSIONS_KEPT = 25;
 const TRASH_DAYS = 30;
 
 export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean;
-  /** Made by Arise Intelligence (the AI Files plugin lists these). */ ai?: boolean };
+  /** Made by Arise Intelligence (the AI Files plugin lists these). */ ai?: boolean;
+  /** Organizing (Dec 2, 2026, shared/office/docOrganize.ts): its folder, pinned to the top, a colour. */
+  folder?: string; pinned?: boolean; color?: string };
 
 /** What a storage bucket needs to do here. The real one is Supabase Storage; tests pass a map. */
 export type DocStore = {
@@ -216,12 +219,19 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
           const raw = await store.read(docPath(u, id));
           content = raw ? JSON.parse(raw).content : null;
         }
+        // Moving, pinning or colouring a file doesn't count as changing it, so it keeps its place by date.
+        const onlyOrganized = !hasContent && req.body?.name === undefined && typeof req.body?.starred !== "boolean";
+        const org: Partial<DocEntry> = {};
+        if ("folder" in (req.body || {})) org.folder = isFolderId(req.body.folder) ? req.body.folder : undefined;
+        if (typeof req.body?.pinned === "boolean") org.pinned = req.body.pinned || undefined;
+        if ("color" in (req.body || {})) org.color = isDocColor(req.body.color) ? req.body.color : undefined;
         const next: DocEntry = {
-          ...entry,
+          ...entry, ...org,
           name: req.body?.name !== undefined ? cleanName(req.body.name, entry.kind) : entry.name,
           ...(typeof req.body?.starred === "boolean" ? { starred: req.body.starred } : {}),
-          updatedAt: at, size: hasContent ? Buffer.byteLength(body) : entry.size,
+          updatedAt: onlyOrganized ? entry.updatedAt : at, size: hasContent ? Buffer.byteLength(body) : entry.size,
         };
+        for (const k of ["folder", "pinned", "color"] as const) if (next[k] === undefined) delete next[k];
         await store.write(docPath(u, id), JSON.stringify({ ...next, content }));
         await writeIndex(u, [next, ...list.filter((e) => e.id !== id)]);
         return next;
@@ -250,6 +260,30 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
     }
   };
   app.delete("/api/docs/:id", authMiddleware, trashMove(true));
+
+  // Folders for files (Docs, Sheets, Slides). A file in a folder that's gone just shows with no folder.
+  const foldersPath = (u: string) => `${u}/_folders.json`;
+  app.get("/api/docs-folders", authMiddleware, async (req: any, res) => {
+    const u = uid(req);
+    if (!u) return res.status(401).json({ message: "Sign in first." });
+    try {
+      const raw = await store.read(foldersPath(u));
+      let list: unknown = [];
+      try { list = raw ? JSON.parse(raw) : []; } catch { list = []; }
+      res.set("Cache-Control", "no-store");
+      res.json({ folders: cleanFolders(list) });
+    } catch { res.status(500).json({ message: "Couldn't load your folders. Try again." }); }
+  });
+  app.put("/api/docs-folders", authMiddleware, async (req: any, res) => {
+    const u = uid(req);
+    if (!u) return res.status(401).json({ message: "Sign in first." });
+    if (!Array.isArray(req.body?.folders)) return res.status(400).json({ message: "Send the folders." });
+    try {
+      const folders = cleanFolders(req.body.folders);
+      await withLock(`${u}:folders`, () => store.write(foldersPath(u), JSON.stringify(folders)));
+      res.json({ folders });
+    } catch { res.status(500).json({ message: "Couldn't save your folders. Try again." }); }
+  });
   app.post("/api/docs/:id/restore", authMiddleware, trashMove(false));
 
   app.get("/api/docs/:id/versions", authMiddleware, async (req: any, res) => {

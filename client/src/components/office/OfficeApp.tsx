@@ -4,8 +4,9 @@
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  FileText, LayoutGrid, List as ListIcon, MoreVertical, Palette, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw,
+  FileText, Folder, FolderPlus, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw,
 } from "lucide-react";
+import { DOC_COLORS, DOC_COLOR_NAMES, dateGroups, type DocFolder } from "@shared/office/docOrganize";
 import { Grid3x3 } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { docsApi, type DocEntry, type DocKind } from "@/lib/cloudDocs";
@@ -82,10 +83,16 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   const [err, setErr] = useState("");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState("");
-  const [menu, setMenu] = useState<{ doc: DocEntry; el: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<({ doc: DocEntry } | { folder: DocFolder }) & { el: HTMLElement } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [allTemplates, setAllTemplates] = useState(false);
   const [msg, setMsg] = useState("");
+  // Folders (Dec 2, 2026): which one is open, and naming a new one or renaming one (shared/office/docOrganize.ts).
+  const [folders, setFolders] = useState<DocFolder[]>([]);
+  const [folderId, setFolderIdState] = useState<string | null>(() => { try { return localStorage.getItem(`office-${config.kind}-folder`); } catch { return null; } });
+  const setFolderId = (id: string | null) => { setFolderIdState(id); try { if (id) localStorage.setItem(`office-${config.kind}-folder`, id); else localStorage.removeItem(`office-${config.kind}-folder`); } catch { /* fine */ } };
+  const [naming, setNaming] = useState<{ id: string | null; moveDoc?: string } | null>(null);
+  const folder = tab === "recent" ? folders.find((f) => f.id === folderId) || null : null;
   const say = (m: string) => { setMsg(m); sayOut?.(m); window.setTimeout(() => setMsg(""), 3000); };
 
   const load = async () => {
@@ -94,6 +101,17 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   };
   useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token, config.kind]);
+  useEffect(() => { if (token) api.folders().then(setFolders, () => {}); }, [api, token]);
+  const saveFolders = async (next: DocFolder[]) => { const prev = folders; setFolders(next); try { setFolders(await api.saveFolders(next)); } catch (e: any) { setFolders(prev); say(e.message || "Couldn't save your folders."); } };
+  const nameFolder = async (name: string) => {
+    const n = name.trim(), was = naming; setNaming(null);
+    if (!n || !was) return;
+    if (was.id) return void saveFolders(folders.map((f) => (f.id === was.id ? { ...f, name: n } : f)));
+    const f = { id: `f${Date.now().toString(36)}`, name: n };
+    await saveFolders([...folders, f]);
+    if (was.moveDoc) void act(() => api.save(was.moveDoc!, { folder: f.id }), `Moved to ${n}.`);
+    else { setTab("recent"); setFolderId(f.id); }
+  };
 
   // Older files saved inside the hub move into the account the first time Office opens.
   useEffect(() => {
@@ -132,14 +150,53 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     { label: "Open", onClick: () => onOpen(d.id) },
     { label: "Rename", onClick: () => setRenaming(d.id) },
     { label: d.starred ? "Remove star" : "Add star", icon: <Star size={14} />, onClick: () => void act(() => api.save(d.id, { starred: !d.starred })) },
+    { label: d.pinned ? "Unpin" : "Pin to the top", icon: <Pin size={14} />, onClick: () => void act(() => api.save(d.id, { pinned: !d.pinned })) },
+    { label: "Move to folder", icon: <Folder size={14} />, sub: [
+      { label: "No folder", checked: !d.folder || !folders.some((f) => f.id === d.folder), onClick: () => void act(() => api.save(d.id, { folder: null }), "Taken out of its folder.") },
+      ...folders.map((f): MenuItem => ({ label: f.name, checked: d.folder === f.id, onClick: () => void act(() => api.save(d.id, { folder: f.id }), `Moved to ${f.name}.`) })),
+      { sep: true }, { label: "New folder…", icon: <FolderPlus size={14} />, onClick: () => setNaming({ id: null, moveDoc: d.id }) },
+    ] },
+    { label: "Color", icon: <span className="inline-block h-3 w-3 rounded-full" style={{ background: d.color ? DOC_COLORS[d.color] : "#cbd5e1" }} />, sub: [
+      { label: "None", checked: !d.color, onClick: () => void act(() => api.save(d.id, { color: null })) },
+      ...Object.keys(DOC_COLORS).map((c): MenuItem => ({ label: DOC_COLOR_NAMES[c], checked: d.color === c, icon: <span className="inline-block h-3 w-3 rounded-full" style={{ background: DOC_COLORS[c] }} />, onClick: () => void act(() => api.save(d.id, { color: c })) })),
+    ] },
     { label: "Make a copy", onClick: () => void act(async () => { const full = await api.open(d.id); await api.create(config.kind, `Copy of ${d.name}`, full.content); }, "Copy made.") },
     ...config.downloads.map((dl): MenuItem => ({ label: `Download ${dl.label}`, onClick: () => void act(async () => { const full = await api.open(d.id); await dl.run(full.content, safeName(d.name)); }) })),
     { sep: true },
     { label: "Move to trash", danger: true, icon: <Trash2 size={14} />, onClick: () => void act(() => api.trash(d.id), "Moved to trash. Restore it from Trash for 30 days.") },
   ];
 
-  const source = tab === "trash" ? trash : (files || []).filter((d) => tab !== "starred" || d.starred);
+  const folderMenu = (f: DocFolder): MenuItem[] => [
+    { label: "Rename folder", onClick: () => setNaming({ id: f.id }) },
+    { label: "Delete folder", danger: true, icon: <Trash2 size={14} />, onClick: () => { setFolderId(null); void saveFolders(folders.filter((x) => x.id !== f.id)).then(() => say(`Folder deleted. Its ${config.noun}s are still in Recent.`)); } },
+  ];
+  const source = tab === "trash" ? trash : (files || []).filter((d) => (tab !== "starred" || d.starred) && (!folder || d.folder === folder.id));
   const shown = (source || []).filter((d) => !q || d.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt)));
+  // Grouped like Arise Notes: Pinned, Today, Yesterday, Previous 7 Days… (by name: pinned, then the rest).
+  const groups = tab === "trash" ? [{ label: "", files: shown }]
+    : sort === "modified" ? dateGroups(shown)
+    : [{ label: "Pinned", files: shown.filter((d) => d.pinned) }, { label: shown.some((d) => d.pinned) ? "Everything else" : "", files: shown.filter((d) => !d.pinned) }].filter((g) => g.files.length);
+  const inFolder = (id: string) => (files || []).filter((d) => d.folder === id).length;
+  const places: { key: string; label: string; icon: ReactNode; on: boolean; go: () => void; count?: number }[] = [
+    { key: "recent", label: "Recent", icon: <FileText size={15} />, on: tab === "recent" && !folder, go: () => { setTab("recent"); setFolderId(null); } },
+    { key: "starred", label: "Starred", icon: <Star size={15} />, on: tab === "starred", go: () => setTab("starred") },
+    ...folders.map((f) => ({ key: `folder:${f.id}`, label: f.name, icon: <Folder size={15} />, on: tab === "recent" && folder?.id === f.id, go: () => { setTab("recent"); setFolderId(f.id); }, count: inFolder(f.id) })),
+    { key: "trash", label: "Trash", icon: <Trash2 size={15} />, on: tab === "trash", go: () => setTab("trash"), count: trash?.length || undefined },
+  ];
+  const fileRow = (d: DocEntry) => <li key={d.id} className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50">
+    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: config.color }}>{config.icon}</span>
+    {renaming === d.id ? <input autoFocus defaultValue={d.name} className="h-9 flex-1 rounded-md border border-sky-500 px-2 text-sm" aria-label="New name"
+        onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== d.name) void act(() => api.save(d.id, { name: v })); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
+      : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
+    <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>
+  </li>;
+  const fileCard = (d: DocEntry) => <div key={d.id} className="group relative rounded-xl bg-white ring-1 ring-slate-200 hover:ring-2 hover:ring-sky-400">
+    <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="block w-full text-left">
+      <div className="flex aspect-[4/3] items-center justify-center rounded-t-xl" style={{ background: `${d.color ? DOC_COLORS[d.color] : config.color}1a` }}><span className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-white" style={{ background: config.color }}>{config.icon}</span></div>
+      <div className="p-2.5"><p className="truncate text-sm font-bold">{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.name}</p><p className="text-xs text-slate-500">{ago(d.updatedAt)}</p></div>
+    </button>
+    <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="absolute bottom-2 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={15} /></button>
+  </div>;
   const templates = allTemplates ? config.templates : config.templates.slice(0, 5);
 
   return <div className="space-y-5 text-slate-900" data-testid={`office-home-${config.kind}`}>
@@ -174,35 +231,45 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
       </div>
     </section>
 
-    <section>
+    <section className="md:grid md:grid-cols-[190px_minmax(0,1fr)] md:gap-5" data-testid="office-files">
+      {/* Folders beside the list on an iPad or a computer; a row to swipe on a phone. */}
+      <nav className="hidden md:block" aria-label="Folders" data-testid="office-folders-side">
+        <ul className="space-y-0.5">{places.map((p) => <li key={p.key}><button type="button" onClick={p.go} aria-current={p.on ? "page" : undefined}
+          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold ${p.on ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{p.icon}<span className="min-w-0 flex-1 truncate">{p.label}</span>{p.count ? <span className={`text-xs ${p.on ? "text-white/70" : "text-slate-400"}`}>{p.count}</span> : null}</button></li>)}</ul>
+        <button type="button" onClick={() => setNaming({ id: null })} className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50" data-testid="office-new-folder"><FolderPlus size={15} />New folder</button>
+      </nav>
+      <div className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        {(["recent", "starred", "trash"] as const).map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-full px-3 py-1.5 text-sm font-bold ${tab === t ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{t === "recent" ? "Recent" : t === "starred" ? "Starred" : "Trash"}{t === "trash" && trash?.length ? ` (${trash.length})` : ""}</button>)}
+        <div className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] md:hidden" data-testid="office-folders-row">
+          {places.map((p) => <button key={p.key} type="button" onClick={p.go} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${p.on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{p.label}{p.count && p.key === "trash" ? ` (${p.count})` : ""}</button>)}
+          <button type="button" onClick={() => setNaming({ id: null })} aria-label="New folder" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-700 hover:bg-sky-50"><FolderPlus size={16} /></button>
+        </div>
+        {folder && <h3 className="mr-auto hidden items-center gap-2 text-lg font-extrabold md:flex"><Folder size={18} className="text-slate-500" />{folder.name}</h3>}
         <div className="ml-auto flex items-center gap-1">
+          {folder && <button type="button" onClick={(e) => setMenu({ folder, el: e.currentTarget })} aria-label={`More for the ${folder.name} folder`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100" data-testid="office-folder-menu"><MoreVertical size={16} /></button>}
           <select value={sort} onChange={(e) => setSort(e.target.value as "modified" | "name")} aria-label="Sort" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="modified">Last changed</option><option value="name">Name</option></select>
           <button type="button" onClick={() => setView(view === "list" ? "grid" : "list")} aria-label={view === "list" ? "Grid view" : "List view"} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">{view === "list" ? <LayoutGrid size={16} /> : <ListIcon size={16} />}</button>
         </div>
       </div>
+      {naming && <form onSubmit={(e) => { e.preventDefault(); void nameFolder(String(new FormData(e.currentTarget).get("name") || "")); }} className="mb-2 flex items-center gap-2 rounded-xl bg-sky-50 p-2 ring-1 ring-sky-200" data-testid="office-folder-name">
+        <Folder size={16} className="ml-1 shrink-0 text-sky-700" />
+        <input name="name" autoFocus defaultValue={naming.id ? folders.find((f) => f.id === naming.id)?.name : ""} placeholder="Folder name" aria-label="Folder name" maxLength={60} className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 text-sm" onKeyDown={(e) => { if (e.key === "Escape") setNaming(null); }} />
+        <button type="submit" className="h-9 rounded-lg bg-slate-900 px-3 text-sm font-bold text-white">{naming.id ? "Rename" : "Make"}</button>
+        <button type="button" onClick={() => setNaming(null)} className="h-9 rounded-lg px-2 text-sm font-semibold text-slate-600">Cancel</button>
+      </form>}
       {err && <p className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{err} <button type="button" className="font-bold underline" onClick={() => void load()}>Try again</button></p>}
       {msg && <p className="mb-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status">{msg}</p>}
       {files === null ? <p className="py-8 text-center text-sm text-slate-500">Loading your {config.noun}s…</p>
-        : shown.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{tab === "trash" ? "Trash is empty." : tab === "starred" ? `Star a ${config.noun} to keep it here.` : q ? "Nothing matches that search." : `No ${config.noun}s yet. Start one above.`}</p>
-        : view === "list" ? <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200" data-testid="office-file-list">{shown.map((d) => <li key={d.id} className="flex items-center gap-3 px-3 py-2 hover:bg-slate-50">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: config.color }}>{config.icon}</span>
-            {renaming === d.id ? <input autoFocus defaultValue={d.name} className="h-9 flex-1 rounded-md border border-sky-500 px-2 text-sm" aria-label="New name"
-                onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== d.name) void act(() => api.save(d.id, { name: v })); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-              : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}</span></button>}
-            <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>
-          </li>)}</ul>
-        : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{shown.map((d) => <div key={d.id} className="group relative rounded-xl bg-white ring-1 ring-slate-200 hover:ring-2 hover:ring-sky-400">
-            <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="block w-full text-left">
-              <div className="flex aspect-[4/3] items-center justify-center rounded-t-xl" style={{ background: `${config.color}12` }}><span className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-white" style={{ background: config.color }}>{config.icon}</span></div>
-              <div className="p-2.5"><p className="truncate text-sm font-bold">{d.name}</p><p className="text-xs text-slate-500">{ago(d.updatedAt)}</p></div>
-            </button>
-            <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="absolute bottom-2 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={15} /></button>
+        : shown.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{tab === "trash" ? "Trash is empty." : tab === "starred" ? `Star a ${config.noun} to keep it here.` : q ? "Nothing matches that search." : folder ? `This folder is empty. Use ⋮ → Move to folder on a ${config.noun} to put it here.` : `No ${config.noun}s yet. Start one above.`}</p>
+        : <div className="space-y-4" data-testid="office-file-list">{groups.map((g) => <div key={g.label || "all"}>
+            {g.label && <h4 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wide text-slate-500" data-testid="office-date-group">{g.label}</h4>}
+            {view === "list" ? <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">{g.files.map(fileRow)}</ul>
+              : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{g.files.map(fileCard)}</div>}
           </div>)}</div>}
       {tab === "trash" && !!trash?.length && <p className="mt-2 text-xs text-slate-500">Files in the trash are deleted for good after 30 days.</p>}
+      </div>
     </section>
-    {menu && <Floating anchor={menu.el} onClose={() => setMenu(null)}><MenuList items={docMenu(menu.doc)} onDone={() => setMenu(null)} /></Floating>}
+    {menu && <Floating anchor={menu.el} onClose={() => setMenu(null)}><MenuList items={"doc" in menu ? docMenu(menu.doc) : folderMenu(menu.folder)} onDone={() => setMenu(null)} /></Floating>}
   </div>;
 }
 
