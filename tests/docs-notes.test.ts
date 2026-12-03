@@ -46,3 +46,40 @@ test("Insert → Recording and Tools → Ask AI about this document; nothing is 
   assert.equal((docs.match(/label: "AI writing helper"/g) || []).length, 1);
   assert.match(bridge, /askAi\(\[\{ role: "user", content: q\.trim\(\) \}\], \{ \.\.\.askPrefs\(\), context: text\(\)\.slice\(0, 24000\) \}, "docNotes"\)/);
 });
+
+// ─── Stage 2: paper, templates, the AI buttons from Notes, email ───
+test("a document keeps its paper (colour and lines); anything else is dropped", async () => {
+  const { cleanDoc } = await import("../shared/office/docModel");
+  assert.deepEqual(cleanDoc({ html: "<p>x</p>", paper: { theme: "cream", lines: "lined" } }).paper, { theme: "cream", lines: "lined" });
+  assert.deepEqual(cleanDoc({ html: "<p>x</p>", paper: { theme: "neon", lines: "grid" } }).paper, { theme: "paper", lines: "grid" });
+  assert.equal(cleanDoc({ html: "<p>x</p>", paper: { theme: "neon", lines: "wavy" } }).paper, undefined);
+  assert.equal(cleanDoc({ html: "<p>x</p>" }).paper, undefined, "a document without one looks as it always did");
+  assert.match(docs, /label: "Paper", sub:/);
+  assert.match(docs, /onSave\(\{ page, header: wrap\(header\), footer: wrap\(footer\), pageNumbers: nums, paper \}\)/);
+});
+
+test("Docs gets the note templates it didn't have (Cornell notes, Checklist), and none twice", async () => {
+  const { DOC_TEMPLATES } = await import("../shared/office/docTemplates");
+  const ids = DOC_TEMPLATES.map((t) => t.id);
+  for (const id of ["cornell", "checklist", "meeting-notes", "lesson", "daily-journal"]) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.match(DOC_TEMPLATES.find((t) => t.id === "checklist")!.make().html, /<ul data-check="">/);
+});
+
+test("the AI writing helper gets Tidy up, Find to-dos (to the planner or a checklist here) and Suggest a title; no second AI menu", () => {
+  for (const l of ["Tidy up", "Find to-dos", "Suggest a title"]) assert.match(docs, new RegExp(`label: "${l}", needsText: true, special:`));
+  assert.match(docs, /sendToPlanner\(token, items, docName\)/);
+  assert.match(docs, /onRename\(title\)/);
+  const server = read("server/arisePages.ts");
+  assert.match(server, /app\.post\("\/api\/docs-ai", auth/);
+  assert.match(server, /app\.post\("\/api\/docs-ai\/planner", auth/);
+});
+
+test("File → Email sends the document's text", () => {
+  assert.match(docs, /label: "Email…", onClick: \(\) => \{ flushHtml\(\); window\.location\.href = mailtoLink\(/);
+});
+
+test("AI text becomes tidy document HTML", async () => {
+  const src = read("client/src/components/office/docsNotes.tsx");
+  assert.match(src, /export function aiTextToHtml/);
+});

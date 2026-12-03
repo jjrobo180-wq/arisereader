@@ -10,7 +10,13 @@ export type DocContent = {
   header: string;
   footer: string;
   pageNumbers: boolean;
+  /** How the page looks on screen (Dec 2, 2026, from Arise Notes): a paper colour and lines. It prints on white. */
+  paper?: DocPaper;
 };
+export type DocPaperLines = "none" | "lined" | "grid" | "dots";
+export type DocPaper = { theme: string; lines: DocPaperLines };
+/** The paper colours (shared/arisePages.ts PAPER_THEMES has their colours; listed here so this file doesn't import it). */
+export const DOC_PAPER_THEMES = ["paper", "cream", "sepia", "mint", "rose", "sky", "graphite", "midnight", "charcoal"];
 export const PAGE_PX: Record<PageSize, { w: number; h: number; label: string }> = {
   letter: { w: 816, h: 1056, label: "Letter (8.5 × 11 in)" }, a4: { w: 794, h: 1123, label: "A4 (21 × 29.7 cm)" }, legal: { w: 816, h: 1344, label: "Legal (8.5 × 14 in)" },
 };
@@ -32,6 +38,8 @@ export function cleanDoc(raw: any): DocContent {
     header: sanitizeHtml(String(raw.header || "")).slice(0, 4000),
     footer: sanitizeHtml(String(raw.footer || "")).slice(0, 4000),
     pageNumbers: !!raw.pageNumbers,
+    ...(raw.paper && typeof raw.paper === "object" && (DOC_PAPER_THEMES.includes(raw.paper.theme) || ["lined", "grid", "dots"].includes(raw.paper.lines))
+      ? { paper: { theme: DOC_PAPER_THEMES.includes(raw.paper.theme) ? raw.paper.theme : "paper", lines: ["lined", "grid", "dots"].includes(raw.paper.lines) ? raw.paper.lines : "none" } } : {}),
   };
 }
 

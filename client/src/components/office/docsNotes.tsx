@@ -12,6 +12,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createPortal } from "react-dom";
 import { ArrowLeft, Mic, Pause, Play, Send, Sparkles, Square, Star } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { API_BASE } from "@/lib/queryClient";
 import { notesApi, setNotesToken, type Me } from "@/components/arise-notes/api";
 import { COMMAND_RE, useNoteRecording, type NoteCommand } from "@/components/arise-notes/pages/useNoteRecording";
 import type { AppCtx, NotesDuo } from "@/components/arise-notes/NotesApp";
@@ -171,4 +172,31 @@ export function AskDocDialog({ text, onClose, onInsert }: { text: () => string; 
     {err && <p className="mt-3 text-sm text-rose-600">{err}</p>}
     {a && <div className="mt-3 space-y-2 rounded-xl bg-violet-50 p-3 text-[15px] leading-relaxed text-slate-800 ring-1 ring-violet-200" data-testid="docs-ask-answer"><p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-violet-700"><Sparkles size={13} />Answer</p>{a.map((l, i) => <p key={i}>{l}</p>)}</div>}
   </Dialog>;
+}
+
+// ─── The AI buttons from Arise Notes that Docs' AI writing helper didn't have (server/arisePages.ts /api/docs-ai) ───
+export type DocsAiAction = "tidy" | "title" | "todos";
+export async function docsAi(token: string | null, action: DocsAiAction, text: string): Promise<{ text?: string; items?: { title: string; due: string }[] }> {
+  const res = await fetch(`${API_BASE}/api/docs-ai`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ action, text: text.slice(0, 24000) }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.message || "The AI couldn't do that just now. Try again.");
+  return data;
+}
+export async function sendToPlanner(token: string | null, tasks: { title: string; due: string }[], from: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/docs-ai/planner`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ tasks, from }) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.message || "Couldn't add them to your planner. Try again.");
+}
+/** AI text (paragraphs, "- " bullets) as document HTML. */
+export function aiTextToHtml(t: string): string {
+  const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const out: string[] = []; let list = false;
+  for (const raw of t.split(/\r?\n/)) {
+    const line = raw.trim(), b = /^[-*•]\s+(.*)/.exec(line);
+    if (b) { if (!list) { out.push("<ul>"); list = true; } out.push(`<li>${esc(b[1])}</li>`); continue; }
+    if (list) { out.push("</ul>"); list = false; }
+    if (line) out.push(/^#{1,3}\s/.test(line) ? `<h2>${esc(line.replace(/^#+\s*/, ""))}</h2>` : `<p>${esc(line)}</p>`);
+  }
+  if (list) out.push("</ul>");
+  return out.join("") || "<p><br></p>";
 }

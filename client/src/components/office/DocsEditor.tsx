@@ -13,10 +13,12 @@ import { AlignJustify, CheckSquare, Highlighter, Indent, ListOrdered, Outdent, R
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
 import { useSavedChoice } from "@/lib/useSavedChoice";
-import { DOC_FONTS, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent } from "@shared/office/docModel";
+import { PAPER_THEMES, type PaperTheme } from "@shared/arisePages";
+import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent, type DocPaper } from "@shared/office/docModel";
 import { ColorGrid, Dialog, DropButton, Label, MenuBar, MenuList, Tool, ToolSep, btnGhost, btnPrimary, downloadBlob, field, pickFile, safeName, type MenuItem } from "./officeUi";
 import { FONT_LINK, loadOfficeFonts } from "./sheetsHelpers";
-import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, newRecordingsSince, noteIdOfHref, recordingHtmlFor, takeTypedCommands, useDocRecording, type NotesScreen } from "./docsNotes";
+import { mailtoLink } from "@/components/arise-notes/exporters";
+import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, aiTextToHtml, docsAi, newRecordingsSince, noteIdOfHref, recordingHtmlFor, sendToPlanner, takeTypedCommands, useDocRecording, type DocsAiAction, type NotesScreen } from "./docsNotes";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -303,6 +305,13 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const zoom = phone ? 1 : zoomStr === "fit" ? (fitW ? Math.max(0.3, Math.min(1.5, (fitW - 48) / pw)) : 1) : Math.max(50, Math.min(200, Number(zoomStr) || 100)) / 100;
   const viewW = phone ? Math.max(260, fitW - 8) : pw;
   const margin = phone ? 18 : content.page.margin * 96;
+  // The paper (Dec 2, 2026, from Arise Notes): a colour and lines, on screen; it prints on white.
+  const paper = PAPER_THEMES[(content.paper?.theme as PaperTheme) || "paper"] ?? PAPER_THEMES.paper;
+  const lines = content.paper?.lines ?? "none";
+  const paperStyle: React.CSSProperties = { background: paper.bg, color: paper.ink,
+    backgroundImage: lines === "lined" ? `repeating-linear-gradient(to bottom, transparent 0, transparent 21px, ${paper.line} 21px, ${paper.line} 22px)` : lines === "grid" ? `linear-gradient(${paper.line} 1px, transparent 1px), linear-gradient(90deg, ${paper.line} 1px, transparent 1px)` : lines === "dots" ? `radial-gradient(${paper.line} 1.4px, transparent 1.6px)` : undefined,
+    backgroundSize: lines === "grid" || lines === "dots" ? "22px 22px" : undefined, backgroundPosition: lines === "lined" ? `0 ${margin + 4}px` : undefined };
+  const setPaper = (p: Partial<DocPaper>) => setPage({ paper: { theme: content.paper?.theme || "paper", lines: content.paper?.lines || "none", ...p } });
   const [height, setHeight] = useState(ph);
   useEffect(() => {
     const el = ed.current; if (!el) return;
@@ -318,6 +327,7 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { label: "New document", onClick: () => void newFile() }, { label: "Open…", onClick: onBack }, { label: "Make a copy", onClick: () => void copy() }, { sep: true },
       { label: "Open a Word or text file here…", onClick: () => void importInto() },
       { label: "Download", sub: [{ label: "Microsoft Word (.docx)", onClick: () => download("docx") }, { label: "PDF document (.pdf)", onClick: print }, { label: "Web page (.html)", onClick: () => download("html") }, { label: "Markdown (.md)", onClick: () => download("md") }, { label: "Plain text (.txt)", onClick: () => download("txt") }] },
+      { label: "Email…", onClick: () => { flushHtml(); window.location.href = mailtoLink(doc.name || "Document", htmlText(html())); } },
       { sep: true }, { label: "Page setup", onClick: () => setDialog("page") }, { label: "Version history", onClick: () => setDialog("versions") }, { label: "Print", keys: "Ctrl+P", onClick: print }, { sep: true },
       { label: "Move to trash", danger: true, onClick: () => void trash() },
     ] },
@@ -328,6 +338,8 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     ] },
     { label: "View", items: (): MenuItem[] => [
       { label: "Show outline", checked: outline === "on", onClick: () => setOutline(outline === "on" ? "off" : "on") },
+      { label: "Paper", sub: [...DOC_PAPER_THEMES.map((t): MenuItem => ({ label: PAPER_THEMES[t as PaperTheme].name, checked: (content.paper?.theme || "paper") === t, icon: <span className="inline-block h-3.5 w-3.5 rounded-full ring-1 ring-slate-300" style={{ background: PAPER_THEMES[t as PaperTheme].bg }} />, onClick: () => setPaper({ theme: t }) })), { sep: true },
+        ...([["none", "No lines"], ["lined", "Lined"], ["grid", "Grid"], ["dots", "Dots"]] as const).map(([v, l]): MenuItem => ({ label: l, checked: lines === v, onClick: () => setPaper({ lines: v }) }))] },
       { label: "Zoom", sub: [{ label: "Fit to screen", checked: zoomStr === "fit", onClick: () => setZoomStr("fit") } as MenuItem, ...[50, 75, 90, 100, 125, 150, 200].map((n): MenuItem => ({ label: `${n}%`, checked: zoomStr !== "fit" && Math.round(zoom * 100) === n, onClick: () => setZoomStr(String(n)) }))] },
     ] },
     { label: "Insert", items: (): MenuItem[] => [
@@ -431,12 +443,12 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       </aside>}
       <div ref={scrollerRef} className={`relative min-w-0 flex-1 overflow-auto bg-[#eef1f5] ${phone ? "py-1" : "py-3 sm:py-6"}`} data-testid="docs-scroller">
         <div className="mx-auto" style={{ width: viewW * zoom }}>
-          <div className="relative origin-top-left bg-white shadow-[0_1px_3px_rgba(0,0,0,.15),0_8px_24px_rgba(0,0,0,.06)]" style={{ width: viewW, minHeight: phone ? fitW * 1.2 : ph * pages, transform: zoom === 1 ? undefined : `scale(${zoom})`, marginBottom: (zoom - 1) * ph * pages }}>
+          <div className="relative origin-top-left bg-white shadow-[0_1px_3px_rgba(0,0,0,.15),0_8px_24px_rgba(0,0,0,.06)]" data-paper={content.paper?.theme || "paper"} style={{ ...paperStyle, width: viewW, minHeight: phone ? fitW * 1.2 : ph * pages, transform: zoom === 1 ? undefined : `scale(${zoom})`, marginBottom: (zoom - 1) * ph * pages }}>
             {Array.from({ length: phone ? 0 : pages - 1 }, (_, i) => <div key={i} className="pointer-events-none absolute inset-x-0 border-t-[10px] border-[#eef1f5]" style={{ top: ph * (i + 1) - 5 }}><span className="absolute right-2 top-0.5 text-[10px] text-slate-400">Page {i + 2}</span></div>)}
             {content.header && <div className="absolute inset-x-0 top-0 px-[1in] pt-6 text-[11px] text-slate-500" style={{ paddingLeft: margin, paddingRight: margin }} dangerouslySetInnerHTML={{ __html: content.header }} />}
             <div ref={ed} contentEditable suppressContentEditableWarning spellCheck data-testid="docs-page" role="textbox" aria-multiline="true" aria-label="Document"
               onInput={changed} onKeyDown={onKeyDown} onPaste={onPaste} onClick={onClick} onBlur={() => { saveSel(); flushHtml(); }} onKeyUp={readState} onMouseUp={readState}
-              className="arise-doc min-h-full text-[11pt] leading-[1.5] text-slate-900 outline-none" style={{ padding: margin, minHeight: phone ? fitW * 1.2 : ph * pages, fontFamily: "Arial, sans-serif" }} />
+              className="arise-doc min-h-full text-[11pt] leading-[1.5] outline-none" style={{ color: paper.ink, padding: margin, minHeight: phone ? fitW * 1.2 : ph * pages, fontFamily: "Arial, sans-serif" }} />
             {!phone && (content.footer || content.pageNumbers) && <div className="pointer-events-none absolute inset-x-0 text-[11px] text-slate-500" style={{ top: ph * pages - 40, paddingLeft: margin, paddingRight: margin }}><span dangerouslySetInnerHTML={{ __html: content.footer }} />{content.pageNumbers && <span className="float-right">Page {pages} of {pages}</span>}</div>}
           </div>
         </div>
@@ -455,7 +467,7 @@ function Writer({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     {dialog === "words" && <Dialog title="Word count" onClose={() => setDialog(null)}><dl className="grid grid-cols-2 gap-y-2">{[["Pages", pages], ["Words", stats.words], ["Characters", stats.chars], ["Characters without spaces", stats.charsNoSpaces], ["Paragraphs", stats.paragraphs], ["Reading time", `${stats.minutes} min`]].flatMap(([k, v]) => [<dt key={`k${k}`} className="text-slate-600">{k}</dt>, <dd key={`v${k}`} className="text-right font-bold">{typeof v === "number" ? v.toLocaleString() : v}</dd>])}</dl></Dialog>}
     {dialog === "page" && <PageSetup content={content} onClose={() => setDialog(null)} onSave={(p) => { setPage(p); setDialog(null); }} />}
     {dialog === "chars" && <Dialog title="Special characters" onClose={() => setDialog(null)}><div className="grid grid-cols-10 gap-1">{"©®™°±×÷≠≤≥≈∞√π∑µ½¼¾²³€£¥¢§¶•…–—«»‹›“”‘’←→↑↓↔⇒✓✗★☆♥♦♣♠☐☑☺✉☎✏✂⚠".split("").map((ch) => <button key={ch} type="button" onClick={() => { setDialog(null); insertHtml(ch); }} className="h-9 rounded-md text-lg hover:bg-slate-100">{ch}</button>)}</div></Dialog>}
-    {dialog === "ai" && <AiWriter token={token} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
+    {dialog === "ai" && <AiWriter token={token} docName={doc.name} onRename={(n) => { doc.setName(n.slice(0, 120)); say("Renamed."); }} say={say} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
     {dialog === "versions" && <Versions token={token} id={id} onClose={() => setDialog(null)} onRestore={(c) => { setDialog(null); replaceAll(c.html); setPage({ page: c.page, header: c.header, footer: c.footer, pageNumbers: c.pageNumbers }); say("Restored. Undo brings back what you had."); }} />}
     {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)} wide><div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{[["Ctrl + B / I / U", "Bold, italic, underline"], ["Ctrl + Alt + 1–4", "Heading 1–4"], ["Ctrl + Alt + 0", "Normal text"], ["Ctrl + Shift + 7 / 8 / 9", "Numbered list / bullets / checklist"], ["Tab / Shift + Tab", "Indent list item, next table cell"], ["Ctrl + K", "Link"], ["Ctrl + Enter", "Page break"], ["Ctrl + F / H", "Find / replace"], ["Ctrl + \\", "Clear formatting"], ["Ctrl + P", "Print or PDF"], ["# + space", "Heading 1 (## for 2)"], ["- + space", "Bulleted list"], ["1. + space", "Numbered list"], ["[] + space", "Checklist"], ["> + space", "Quote"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><span>{v}</span><kbd className="rounded bg-slate-100 px-1.5 font-mono text-xs">{k}</kbd></div>)}</div></Dialog>}
     {dialog === "recording" && <RecordingPicker onClose={() => setDialog(null)} onPick={(h) => { setDialog(null); insertHtml(h); say("Added the recording to your document."); }} />}
@@ -603,8 +615,9 @@ function PageSetup({ content, onClose, onSave }: { content: DocContent; onClose:
   const [header, setHeader] = useState(htmlText(content.header));
   const [footer, setFooter] = useState(htmlText(content.footer));
   const [nums, setNums] = useState(content.pageNumbers);
+  const [paper, setPaperV] = useState<DocPaper>(content.paper ?? { theme: "paper", lines: "none" });
   const wrap = (t: string) => (t.trim() ? `<p>${esc(t.trim())}</p>` : "");
-  return <Dialog title="Page setup" onClose={onClose} footer={<><button type="button" className={btnGhost} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} onClick={() => onSave({ page, header: wrap(header), footer: wrap(footer), pageNumbers: nums })}>OK</button></>}>
+  return <Dialog title="Page setup" onClose={onClose} footer={<><button type="button" className={btnGhost} onClick={onClose}>Cancel</button><button type="button" className={btnPrimary} onClick={() => onSave({ page, header: wrap(header), footer: wrap(footer), pageNumbers: nums, paper })}>OK</button></>}>
     <div className="space-y-3">
       <Label text="Paper size"><select value={page.size} onChange={(e) => setPage({ ...page, size: e.target.value as DocContent["page"]["size"] })} className={field}>{Object.entries(PAGE_PX).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Label>
       <Label text="Orientation"><select value={page.landscape ? "l" : "p"} onChange={(e) => setPage({ ...page, landscape: e.target.value === "l" })} className={field}><option value="p">Portrait</option><option value="l">Landscape</option></select></Label>
@@ -612,28 +625,44 @@ function PageSetup({ content, onClose, onSave }: { content: DocContent; onClose:
       <Label text="Header"><input value={header} onChange={(e) => setHeader(e.target.value)} placeholder="Shown at the top of every page" className={field} /></Label>
       <Label text="Footer"><input value={footer} onChange={(e) => setFooter(e.target.value)} placeholder="Shown at the bottom of every page" className={field} /></Label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={nums} onChange={(e) => setNums(e.target.checked)} />Page numbers</label>
+      <div><p className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">Paper (on screen)</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Paper colour">{DOC_PAPER_THEMES.map((t) => <button key={t} type="button" role="radio" aria-checked={paper.theme === t} aria-label={PAPER_THEMES[t as PaperTheme].name} title={PAPER_THEMES[t as PaperTheme].name} onClick={() => setPaperV({ ...paper, theme: t })}
+          className={`h-8 w-8 rounded-full ring-1 ${paper.theme === t ? "ring-2 ring-sky-500 ring-offset-2" : "ring-slate-300"}`} style={{ background: PAPER_THEMES[t as PaperTheme].bg }} />)}</div>
+        <select value={paper.lines} onChange={(e) => setPaperV({ ...paper, lines: e.target.value as DocPaper["lines"] })} className={`${field} mt-2`} aria-label="Lines"><option value="none">No lines</option><option value="lined">Lined</option><option value="grid">Grid</option><option value="dots">Dots</option></select>
+      </div>
     </div>
   </Dialog>;
 }
 
-const AI_ACTIONS: { id: string; label: string; needsText: boolean; prompt?: boolean }[] = [
+const AI_ACTIONS: { id: string; label: string; needsText: boolean; prompt?: boolean; special?: DocsAiAction }[] = [
   { id: "write", label: "Write something new", needsText: false, prompt: true }, { id: "continue writing", label: "Keep writing from here", needsText: true },
   { id: "improve the writing of", label: "Improve the writing", needsText: true }, { id: "fix spelling and grammar in", label: "Fix spelling and grammar", needsText: true },
   { id: "shorten", label: "Make it shorter", needsText: true }, { id: "expand with more detail", label: "Make it longer", needsText: true },
   { id: "summarize", label: "Summarize", needsText: true }, { id: "rewrite at a 3rd-grade reading level", label: "Simplify for kids", needsText: true },
   { id: "translate to Spanish", label: "Translate to Spanish", needsText: true }, { id: "turn into bullet points", label: "Turn into bullet points", needsText: true },
+  // From Arise Notes (Dec 2, 2026): they work on the whole document, or the part you selected.
+  { id: "tidy", label: "Tidy up", needsText: true, special: "tidy" }, { id: "todos", label: "Find to-dos", needsText: true, special: "todos" }, { id: "title", label: "Suggest a title", needsText: true, special: "title" },
 ];
-function AiWriter({ token, getSelection, fullText, onInsert, onClose }: { token: string | null; getSelection: () => string; fullText: () => string; onInsert: (html: string, mode: "insert" | "all") => void; onClose: () => void }) {
+function AiWriter({ token, getSelection, fullText, onInsert, onClose, docName, onRename, say }: { token: string | null; getSelection: () => string; fullText: () => string; onInsert: (html: string, mode: "insert" | "all") => void; onClose: () => void; docName: string; onRename: (name: string) => void; say: (m: string) => void }) {
   const [sel] = useState(getSelection);
   const [action, setAction] = useState(sel ? "improve the writing of" : "write");
   const [topic, setTopic] = useState("");
   const [tone, setTone] = useState("clear and friendly");
   const [busy, setBusy] = useState(false);
   const [res, setRes] = useState(""); const [err, setErr] = useState("");
+  const [title, setTitle] = useState("");
+  const [todos, setTodos] = useState<{ title: string; due: string; on: boolean }[] | null>(null);
   const a = AI_ACTIONS.find((x) => x.id === action)!;
   const run = async () => {
-    setBusy(true); setErr(""); setRes("");
+    setBusy(true); setErr(""); setRes(""); setTitle(""); setTodos(null);
     try {
+      if (a.special) {
+        const r = await docsAi(token, a.special, (sel || fullText()));
+        if (a.special === "title") { const t = (r.text || "").replace(/^["'“]|["'”]$/g, "").trim(); if (!t) throw new Error("Nothing came back. Try again."); setTitle(t); }
+        else if (a.special === "todos") setTodos((r.items || []).map((x) => ({ ...x, on: true })));
+        else setRes(sanitizeHtml(aiTextToHtml(r.text || "")));
+        return;
+      }
       const text = a.needsText ? (sel || fullText()).slice(0, 12000) : "";
       const r = await askAppAi<{ html: string }>(token, "doc-write", { action: a.id, tone, topic: a.prompt ? topic : `the text below${topic ? ` (${topic})` : ""}`, text });
       const h = sanitizeHtml(r?.html || "");
@@ -641,10 +670,23 @@ function AiWriter({ token, getSelection, fullText, onInsert, onClose }: { token:
       setRes(h);
     } catch (e: any) { setErr(e.message || "The AI helper couldn't answer. Try again."); } finally { setBusy(false); }
   };
-  return <Dialog title="AI writing helper" onClose={onClose} wide footer={<>{res && <><button type="button" className={btnGhost} onClick={() => onInsert(res, "insert")}>{sel ? "Replace selection" : "Insert at cursor"}</button></>}<button type="button" className={res ? btnGhost : btnPrimary} onClick={() => void run()} disabled={busy || (a.prompt && !topic.trim())}><Sparkles size={14} />{busy ? "Writing…" : res ? "Try again" : "Go"}</button></>}>
+  const sendTodos = async (where: "planner" | "here") => {
+    const items = (todos || []).filter((x) => x.on);
+    if (!items.length) return;
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    if (where === "here") { onInsert(`<ul data-check="">${items.map((x) => `<li data-checked="false">${esc(x.title)}${x.due ? ` (${esc(x.due)})` : ""}</li>`).join("")}</ul>`, "insert"); return; }
+    try { await sendToPlanner(token, items, docName); say(`Added ${items.length} to-do${items.length === 1 ? "" : "s"} to your planner.`); onClose(); } catch (e: any) { setErr(e.message); }
+  };
+  const done = !!(res || title || todos);
+  return <Dialog title="AI writing helper" onClose={onClose} wide footer={<>
+    {res && a.special === "tidy" && !sel && <button type="button" className={btnGhost} onClick={() => onInsert(res, "all")}>Replace the document</button>}
+    {res && <button type="button" className={btnGhost} onClick={() => onInsert(res, "insert")}>{sel ? "Replace selection" : "Insert at cursor"}</button>}
+    {title && <button type="button" className={btnGhost} onClick={() => { onRename(title); onClose(); }} data-testid="docs-ai-use-title">Use as the name</button>}
+    {todos && todos.length > 0 && <><button type="button" className={btnGhost} onClick={() => void sendTodos("here")}>Add as a checklist here</button><button type="button" className={btnGhost} onClick={() => void sendTodos("planner")} data-testid="docs-ai-planner">Add to my planner</button></>}
+    <button type="button" className={done ? btnGhost : btnPrimary} onClick={() => void run()} disabled={busy || (a.prompt && !topic.trim())}><Sparkles size={14} />{busy ? "Writing…" : done ? "Try again" : "Go"}</button></>}>
     <div className="grid grid-cols-1 gap-4 md:grid-cols-[260px_1fr]">
       <div className="space-y-3">
-        <div className="space-y-1">{AI_ACTIONS.map((x) => <button key={x.id} type="button" disabled={x.needsText && !sel && x.id !== "summarize" && x.id !== "continue writing"} onClick={() => setAction(x.id)} className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-sm disabled:opacity-40 ${action === x.id ? "bg-violet-100 font-bold text-violet-900" : "hover:bg-slate-50"}`}>{x.label}</button>)}</div>
+        <div className="space-y-1">{AI_ACTIONS.map((x) => <button key={x.id} type="button" disabled={x.needsText && !sel && x.id !== "summarize" && x.id !== "continue writing" && !x.special} onClick={() => setAction(x.id)} className={`block w-full rounded-lg px-2.5 py-1.5 text-left text-sm disabled:opacity-40 ${action === x.id ? "bg-violet-100 font-bold text-violet-900" : "hover:bg-slate-50"}`}>{x.label}</button>)}</div>
         {!sel && <p className="text-xs text-slate-500">Select some text first to rewrite just that part.</p>}
       </div>
       <div className="space-y-3">
@@ -653,6 +695,9 @@ function AiWriter({ token, getSelection, fullText, onInsert, onClose }: { token:
         {sel && <p className="max-h-20 overflow-auto rounded-lg bg-slate-50 p-2 text-xs text-slate-600">“{sel.slice(0, 400)}{sel.length > 400 ? "…" : ""}”</p>}
         {err && <p className="text-rose-600">{err}</p>}
         {res && <div className="arise-doc max-h-72 overflow-auto rounded-xl bg-violet-50 p-3 text-sm ring-1 ring-violet-200" dangerouslySetInnerHTML={{ __html: res }} />}
+        {title && <p className="rounded-xl bg-violet-50 p-3 text-[17px] font-bold ring-1 ring-violet-200" data-testid="docs-ai-title">{title}</p>}
+        {todos && (todos.length ? <div className="space-y-1.5" data-testid="docs-ai-todos">{todos.map((x, i) => <label key={i} className="flex items-start gap-2.5 rounded-lg border border-slate-200 p-2.5 text-sm"><input type="checkbox" className="mt-0.5 h-4 w-4" checked={x.on} onChange={(e) => setTodos(todos.map((y, k) => (k === i ? { ...y, on: e.target.checked } : y)))} /><span>{x.title}{x.due && <span className="text-slate-500"> · {x.due}</span>}</span></label>)}</div>
+          : <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">No to-dos found.</p>)}
       </div>
     </div>
   </Dialog>;

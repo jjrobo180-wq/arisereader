@@ -203,6 +203,44 @@ export function registerPagesRoutes(app: Express, auth: RequestHandler, deps: Pa
     } catch (e) { fail(res, e, "ai"); }
   });
 
+  // Arise Docs (Dec 2, 2026): the same AI tools on a document's text, which the device sends (Docs files live in
+  // server/userDocs.ts, not here). Only the actions Docs' own AI writing helper doesn't already have.
+  app.post("/api/docs-ai", auth, async (req: any, res) => {
+    try {
+      const user = who(req, res);
+      if (!user) return;
+      if (!deps.ask || !(deps.aiReady?.() ?? true)) return res.status(503).json({ message: "AI help isn't switched on for this site yet." });
+      const action = String(req.body?.action || "");
+      if (action !== "todos" && action !== "title" && action !== "tidy") return res.status(400).json({ message: "Choose what the AI should do." });
+      if (limited(ais, `u${user.id}`, res)) return;
+      const text = String(req.body?.text ?? "").slice(0, 24_000);
+      if (text.trim().length < 3) return res.status(400).json({ message: "There's nothing in this document yet." });
+      const today = new Date(now()).toISOString().slice(0, 10);
+      const { json } = await deps.ask(AI_ACTIONS[action].replace(/this note/g, "this document").replace("TODAY", today), text, { maxTokens: 1400, temperature: 0.3 });
+      if (action === "todos") {
+        const items = (Array.isArray(json?.items) ? json.items : []).slice(0, 20).map((x: any) => ({ title: String(x?.title ?? x ?? "").replace(/\s+/g, " ").trim().slice(0, 200), due: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.due)) ? String(x.due) : "" })).filter((x: any) => x.title);
+        return res.json({ items });
+      }
+      const out = String(json?.text ?? "").trim().slice(0, 20_000);
+      if (!out) return res.status(502).json({ message: "The AI didn't answer. Try again in a moment." });
+      res.json({ text: out });
+    } catch (e) { fail(res, e, "docs-ai"); }
+  });
+  app.post("/api/docs-ai/planner", auth, async (req: any, res) => {
+    try {
+      const user = who(req, res);
+      if (!user) return;
+      if (!deps.life) return res.status(503).json({ message: "LifeHub isn't available here." });
+      const tasks: TaskIn[] = (Array.isArray(req.body?.tasks) ? req.body.tasks : []).slice(0, 60).map((t: any) => ({ title: String(t?.title ?? "").replace(/\s+/g, " ").trim().slice(0, 200), notes: "", due: /^\d{4}-\d{2}-\d{2}$/.test(String(t?.due)) ? t.due : "", time: "", who: "" })).filter((t: TaskIn) => t.title);
+      if (!tasks.length) return res.status(400).json({ message: "Check at least one to-do." });
+      const r = await addToLife(deps.life, user.id, { tasks, events: [], from: String(req.body?.from || "a document").slice(0, 120) || "a document" });
+      res.json({ ok: true, ...r });
+    } catch (e: any) {
+      if (/full|out of space|busy saving/i.test(String(e?.message))) return res.status(409).json({ message: e.message });
+      fail(res, e, "docs-planner");
+    }
+  });
+
   // Checked to-dos go to Arise To Do's LifeHub (the Reminders and Calendar happen on the iPhone).
   app.post("/api/pages/:id/planner", auth, async (req: any, res) => {
     try {
