@@ -1603,25 +1603,25 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   if (dropPlugin) lifeExtras.set("x:drop", { label: dropPlugin.name, body: <>
               <button type="button" onClick={() => { closeApps(); setDropOpen(true); }} aria-current={dropOpen ? "page" : undefined} data-testid="lifehub-drop-app"
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${dropOpen ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <QrCode className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{dropPlugin.name}</span>
+                <MenuTile id="drop"><QrCode className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{dropPlugin.name}</span>
               </button>{removeX(dropPlugin.name, () => removeApp(dropPlugin), "lifehub-remove-drop-app")}
             </> });
   myKits.forEach((d) => lifeExtras.set(`x:kit:${d.id}`, { label: d.name, body: <>
               <button type="button" onClick={() => { closeApps(); setKitOpen(d.id); }} aria-current={kitOpen === d.id ? "page" : undefined} data-testid={`lifehub-kit-${d.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === d.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <Puzzle className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{d.name}</span>
+                <MenuTile id={d.id} color={d.color}>{(() => { const KI = kitIcon(d.icon); return <KI className="h-4 w-4" />; })()}</MenuTile><span className="whitespace-nowrap">{d.name}</span>
               </button>{removeX(d.name, () => setRemoving({ label: d.name, run: () => { setFamily((f) => ({ ...f, kitInstalled: (f.kitInstalled ?? []).filter((k) => k !== d.id) })); if (kitOpen === d.id) setKitOpen(null); } }), `lifehub-remove-kit-${d.id}`)}
             </> }));
   myTrackers.forEach((t) => lifeExtras.set(`x:fit:${t.id}`, { label: t.name, body: <>
               <button type="button" onClick={() => { closeApps(); setKitOpen(`fit:${t.id}`); }} aria-current={kitOpen === `fit:${t.id}` ? "page" : undefined} data-testid={`lifehub-fit-${t.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `fit:${t.id}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <OfficeAppIcon icon={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{t.name}</span>
+                <MenuTile id={t.id} color={t.color}><OfficeAppIcon icon={t.icon} className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{t.name}</span>
               </button>{removeX(t.name, () => setRemoving({ label: t.name, run: () => { setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, t.id, false) })); if (kitOpen === `fit:${t.id}`) setKitOpen(null); } }), `lifehub-remove-fit-${t.id}`)}
             </> }));
   myTables.forEach((t) => lifeExtras.set(`x:table:${t.id}`, { label: t.name, body: <>
               <button type="button" onClick={() => { closeApps(); setKitOpen(`tables:${t.id}`); }} aria-current={kitOpen === `tables:${t.id}` ? "page" : undefined} data-testid={`lifehub-table-${t.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `tables:${t.id}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
-                <TemplateIcon name={t.icon} className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /><span className="whitespace-nowrap">{t.name}</span>
+                <MenuTile id={t.id} color={t.color}><TemplateIcon name={t.icon} className="h-4 w-4" /></MenuTile><span className="whitespace-nowrap">{t.name}</span>
               </button>{removeX(t.name, () => setRemoving({ label: t.name, run: () => { setFamily((f) => ({ ...f, tables: cleanTables(f.tables).filter((x) => x.id !== t.id) })); if (kitOpen === `tables:${t.id}`) setKitOpen(null); } }), `lifehub-remove-table-${t.id}`)}
             </> }));
   /** Up and down arrows on hover, for any item in the computer's side menu. */
@@ -1943,7 +1943,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {renderSectionItems(lifeMenuKeys)}
 
         </nav>
-        <div className={`hidden px-3 pt-2 duo-book:block ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}><button type="button" onClick={() => setStore(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-bold text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-[#5f4dc8]" data-testid="lifehub-plugin-store"><ShoppingBag size={18} />Plugin Store</button></div>
+        <div className={`hidden px-3 pt-2 duo-book:block ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}><button type="button" onClick={() => setStore(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-bold text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-[#5f4dc8]" data-testid="lifehub-plugin-store"><MenuTile id="app-store" color="#6a55dc"><ShoppingBag /></MenuTile>Plugin Store</button></div>
         <div className={`mt-auto hidden px-5 pb-7 pt-6 ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}>
           <div className="rounded-2xl bg-[#f4f1ff] p-4">
             <div className="mb-2 inline-flex rounded-xl bg-white p-2 text-[#715fe3]"><Heart size={18} /></div>

@@ -27,3 +27,25 @@ test("a plugin gets the same color every time, and a known page its own color", 
   assert.notEqual(tileColor({ id: "calendar" }), tileColor({ id: "tasks" }));
   assert.match(tileColor({ id: "some-new-plugin" }), /^linear-gradient/);
 });
+
+test("no menu row anywhere in WorkHub, LifeHub or FamilyHub draws a plain icon (every plugin kind is checked)", () => {
+  // Every menu row: WorkHub's (data-hub-nav, hub-*) and LifeHub/FamilyHub's (life-section-*, lifehub-*). Its first
+  // thing must be a colored tile.
+  const ok = /^\s*(\{[^}]*\?\s*)?(<MenuTile|<LearningIcon|<span className="inline-flex h-7 w-7|\{inner\})/;
+  const row = /<(button|a)\b(?=[^>]*?(data-hub-nav|data-testid=\{?[`"](life-section-|lifehub-(?!plugin-store)|hub-menu-|hub-office-|hub-kit-|hub-table-|hub-notes-|hub-sheets-|hub-drive|hub-drop|hub-learning-|hub-para)))/g;
+  const bad: string[] = [];
+  for (const f of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) {
+    const s = read(f);
+    for (const m of s.matchAll(row)) {
+      let i = m.index! + m[0].length, depth = 0;
+      for (; i < s.length; i++) { const c = s[i]; if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break; }
+      const body = s.slice(i + 1, i + 300);
+      if (!ok.test(body)) bad.push(`${f}:${s.slice(0, m.index).split("\n").length}: ${body.trim().slice(0, 80)}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  const kinds = ["lifehub-office-app-", "lifehub-notes-app-", "lifehub-sheets-app-", "lifehub-drive-app", "lifehub-drop-app", "lifehub-kit-", "lifehub-fit-", "lifehub-table-", "life-section-"];
+  const life = read("client/src/pages/AriseTodo.tsx");
+  for (const k of kinds) assert.ok(life.includes(`data-testid={\`${k}`) || life.includes(`data-testid="${k}`), `the check sees LifeHub's ${k} rows`);
+  assert.match(life, /<MenuTile id="app-store" color="#6a55dc"><ShoppingBag \/><\/MenuTile>Plugin Store/);
+});
