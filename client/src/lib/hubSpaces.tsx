@@ -214,21 +214,21 @@ function SpaceRow({ s, all, looks, me, open, onOpen, api, run }: { s: HubSpace; 
 
 const builtInHref = (h: BuiltInHub) => (h === "work" ? "#/workhub" : h === "life" ? "#/lifehub" : "#/familyhub");
 
-/** A hub's sub-hubs as chips: the hub itself first, then each sub-hub, the open one lit, and "+ Sub-hub". */
-function SubHubChips({ root, rootName, rootHref, openId, onColor }: { root: string; rootName: string; rootHref: string; openId: string; onColor?: string }) {
+/** A hub's sub-hubs as underlined tabs (the owner picked this, Dec 2, 2026): "All" (the hub itself), then each sub-hub,
+ *  the open one underlined, then + to make another. On a sub-hub's coloured bar they're white. */
+function SubHubTabs({ root, rootName, rootHref, openId, onColor }: { root: string; rootName: string; rootHref: string; openId: string; onColor?: string }) {
   const { spaces } = useHubSpaces();
   const kids = subHubsOf(spaces, root);
   const light = !!onColor; // on the coloured bar
-  const chip = (on: boolean) => `inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs font-bold transition ${light
-    ? on ? "bg-white" : "bg-white/15 text-white hover:bg-white/25"
-    : on ? "bg-slate-900 text-white" : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"}`;
-  return <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" data-testid="sub-hub-chips">
-    <a href={rootHref} className={chip(openId === root)} style={light && openId === root ? { color: onColor } : undefined}>{rootName}</a>
-    <span className={light ? "text-white/50" : "text-slate-300"} aria-hidden>›</span>
-    {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={chip(openId === k.id)} style={light && openId === k.id ? { color: k.color } : undefined} data-testid={`sub-hub-${k.id}`}>
-      <span className="h-2 w-2 rounded-full" style={{ background: openId === k.id && !light ? "#fff" : k.color, boxShadow: light ? "0 0 0 1.5px rgba(255,255,255,.7)" : undefined }} />{k.name}</a>)}
-    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-bold ${light ? "text-white/90 hover:bg-white/15" : "text-indigo-700 hover:bg-indigo-50"}`} data-testid="sub-hub-add"><Plus className="h-3.5 w-3.5" />Sub-hub</button>
-  </div>;
+  const tab = (on: boolean) => `inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition ${light
+    ? on ? "border-white font-extrabold text-white" : "border-transparent font-semibold text-white/75 hover:text-white"
+    : on ? "border-violet-600 font-extrabold text-slate-900" : "border-transparent font-semibold text-slate-500 hover:text-slate-900"}`;
+  return <nav aria-label={`${rootName}'s sub-hubs`} className="flex min-w-0 items-end gap-5 overflow-x-auto [scrollbar-width:none]" data-testid="sub-hub-tabs">
+    <a href={rootHref} aria-current={openId === root ? "page" : undefined} aria-label={`All of ${rootName}`} className={tab(openId === root)}>All</a>
+    {kids.map((k) => <a key={k.id} href={hubHash(k.id)} aria-current={openId === k.id ? "page" : undefined} className={tab(openId === k.id)} data-testid={`sub-hub-${k.id}`}>
+      <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: k.color, boxShadow: light ? "0 0 0 1.5px rgba(255,255,255,.8)" : undefined }} />{k.name}</a>)}
+    <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} aria-label="New sub-hub" title="New sub-hub" className={`ml-auto inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${light ? "text-white hover:bg-white/15" : "text-violet-700 hover:bg-violet-50"}`} data-testid="sub-hub-add"><Plus className="h-4 w-4" /></button>
+  </nav>;
 }
 
 /** Under the top bar of WorkHub, LifeHub, FamilyHub or a hub of your own: its sub-hubs, when it has any. */
@@ -237,9 +237,8 @@ export function SubHubStrip({ root }: { root: BuiltInHub | string }) {
   if (!subHubsOf(spaces, root).length) return null;
   const isBuilt = root === "work" || root === "life" || root === "family";
   const name = isBuilt ? builtInName(looks, root as BuiltInHub) : spaces.find((x) => x.id === root)?.name || "Hub";
-  return <div className="flex items-center gap-2 border-b border-slate-200/70 bg-white/70 px-4 py-1.5 backdrop-blur" data-duo-chrome="" data-testid="sub-hub-strip">
-    <Layers className="h-3.5 w-3.5 shrink-0 text-slate-400" /><span className="hidden shrink-0 text-xs font-semibold text-slate-500 sm:inline">Sub-hubs</span>
-    <SubHubChips root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} />
+  return <div className="border-b border-slate-200/70 bg-white/70 px-4 backdrop-blur" data-duo-chrome="" data-testid="sub-hub-strip">
+    <SubHubTabs root={root} rootName={name} rootHref={isBuilt ? builtInHref(root as BuiltInHub) : hubHash(root)} openId={root} />
   </div>;
 }
 
@@ -258,7 +257,7 @@ export function HubSpaceBar({ space }: { space: HubSpace }) {
       {parentName ? <span className="min-w-0 truncate">You're in <b>{space.name}</b>, a sub-hub of {parentName}.</span> : <span className="min-w-0 truncate">You're in <b>{space.name}</b>{space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : ""}.</span>}
       {parentHref && <a href={parentHref} className="ml-auto shrink-0 rounded-full bg-white/20 px-2.5 py-1 hover:bg-white/30">Back to {parentName}</a>}
     </div>
-    {(parentName || hasKids) && <div className="mt-1.5"><SubHubChips root={root} rootName={parentName || space.name} rootHref={parentHref || hubHash(space.id)} openId={space.id} onColor={space.color} /></div>}
+    {(parentName || hasKids) && <div className="-mb-2 mt-1"><SubHubTabs root={root} rootName={parentName || space.name} rootHref={parentHref || hubHash(space.id)} openId={space.id} onColor={space.color} /></div>}
   </div>;
 }
 
