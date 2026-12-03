@@ -1,7 +1,7 @@
 // The full screen buttons for the hubs (lib/focusMode.ts): one in the top bar to go full screen, and, while
-// full screen, one small button in the corner to come back. The hub renders <FocusExit /> once.
-import { useEffect } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+// full screen, a slim header with a back button to come back. The hub renders <FocusExit /> once.
+import { useEffect, useState } from "react";
+import { ChevronLeft, Maximize2 } from "lucide-react";
 import { setFocusMode, useFocusMode } from "@/lib/focusMode";
 
 export function FocusButton({ className = "" }: { className?: string }) {
@@ -11,19 +11,45 @@ export function FocusButton({ className = "" }: { className?: string }) {
   </button>;
 }
 
-export function FocusExit() {
+/** The open section's name: the hub menu marks it (aria-current), even while the menu is hidden. */
+function openSectionName(): string {
+  // The side menu first (the top bar's hub switch marks the hub, not the section).
+  const el = document.querySelector<HTMLElement>('aside[data-duo-chrome] [aria-current="page"]')
+    || [...document.querySelectorAll<HTMLElement>('[data-duo-chrome] [aria-current="page"]')].find((e) => !e.closest("header"));
+  if (!el) return "";
+  const label = el.getAttribute("title") || el.querySelector<HTMLElement>(".truncate")?.textContent || el.textContent || "";
+  return label.replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+/** While full screen: a header like WorkHub Essentials' (Dec 2, 2026): a round back button, then "Arise" over
+ *  the open section's name. Back (or Esc) brings the hub's top bar and menu back. */
+export function FocusExit({ hub = "" }: { hub?: string }) {
   const on = useFocusMode();
+  const [name, setName] = useState("");
   // Leaving the hub (another hub, signing out) leaves full screen too.
   useEffect(() => () => setFocusMode(false), []);
   useEffect(() => {
     if (!on) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"], [aria-modal="true"]')) setFocusMode(false); };
     document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
+    // The name follows the section, if another one is opened while full screen.
+    const read = () => setName(openSectionName());
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+    return () => { document.removeEventListener("keydown", esc); watch.disconnect(); };
   }, [on]);
   if (!on) return null;
-  return <button type="button" onClick={() => setFocusMode(false)} aria-label="Exit full screen" data-testid="focus-off"
-    className="fixed right-3 top-[max(0.6rem,env(safe-area-inset-top))] z-[640] inline-flex h-10 items-center gap-1.5 rounded-full bg-slate-900/75 px-3 text-xs font-bold text-white shadow-lg backdrop-blur transition hover:bg-slate-900 sm:px-4">
-    <Minimize2 className="h-4 w-4" /><span className="hidden sm:inline">Exit full screen</span>
-  </button>;
+  return <header className="fixed inset-x-0 top-0 z-[640] bg-slate-50/90 pt-[env(safe-area-inset-top)] backdrop-blur" data-testid="focus-header">
+    <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-4 py-2.5 sm:px-6 sm:py-3">
+      <button type="button" onClick={() => setFocusMode(false)} aria-label="Exit full screen" title="Exit full screen" data-testid="focus-off"
+        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm ring-1 ring-slate-200 transition hover:bg-slate-100 hover:text-slate-950">
+        <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
+      </button>
+      <div className="min-w-0">
+        <p className="text-[11px] font-bold uppercase tracking-[.16em] text-slate-500">Arise</p>
+        <h1 className="truncate text-xl font-extrabold leading-tight tracking-tight text-slate-900">{name || hub || "Full screen"}</h1>
+      </div>
+    </div>
+  </header>;
 }

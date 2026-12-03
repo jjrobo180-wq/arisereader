@@ -35,12 +35,17 @@ test("FamilyHub: its own route, the Family switch, its own shared copy, and no L
   assert.match(read("server/routes.ts"), /registerFamilySpaceRoutes\(app, authMiddleware\);/);
 });
 
-test("full screen: in the ⋯ menu and the top bar; the hub's bars hide and an Exit button shows", () => {
+test("full screen: in the ⋯ menu and the top bar; the hub's bars hide and a header like WorkHub Essentials' shows", () => {
   assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "fullscreen", label: "Full screen"/);
   assert.match(read("client/src/index.css"), /html\.duo-focus \[data-duo-chrome\] \{ display: none !important; \}/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = read(f);
-    assert.match(s, /<FocusExit \/>/, f);
+    assert.match(s, /<FocusExit hub=\{(?:"WorkHub"|hubTitle)\} \/>/, f);
     assert.ok((s.match(/data-duo-chrome=""/g) ?? []).length >= 4, f);
   }
+  // Dec 2, 2026: a round back button, then "Arise" over the open section's name (read from the hidden side menu).
+  const exit = read("client/src/components/FocusMode.tsx");
+  assert.match(exit, /<ChevronLeft className="h-5 w-5" strokeWidth=\{2\.4\} \/>/);
+  assert.match(exit, /tracking-\[\.16em\] text-slate-500">Arise<\/p>/);
+  assert.match(exit, /aside\[data-duo-chrome\] \[aria-current="page"\]/);
 });

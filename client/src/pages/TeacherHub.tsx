@@ -2225,7 +2225,7 @@ function TeacherHubPage() {
           </LockedApp>}
         </main>
       </div>
-      <FocusExit />
+      <FocusExit hub={"WorkHub"} />
       {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
           only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
       {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}

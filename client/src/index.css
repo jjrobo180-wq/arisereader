@@ -1164,7 +1164,7 @@ html.eyegaze-edge:not(.edge-screen) .sticky.top-0 { top: var(--sat); }
 html.duo-focus [data-duo-chrome] { display: none !important; }
 html.duo-focus [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; max-width: none !important; }
 html.duo-focus [data-duo-grid],
-html.duo-focus main[data-tour="life-content"] { padding-top: max(3.25rem, calc(env(safe-area-inset-top) + 2.75rem)) !important; }
+html.duo-focus main[data-tour="life-content"] { padding-top: calc(env(safe-area-inset-top) + 4.5rem) !important; }
 @media (max-width: 1023px) {
   html.duo-focus [data-duo-grid],
   html.duo-focus main[data-tour="life-content"] { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
