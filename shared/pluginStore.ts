@@ -862,7 +862,8 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
-export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker"]);
+export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes"]);
+// Arise Notes was replaced by Arise Docs (the owner, Dec 2, 2026): gone from the store and every hub's menu.
 /** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
  *  menu or the Plugin Store's lists: they have their own Connections section (the store's Connections tab, and
  *  ⋯ / You → Connections). Arise Messenger is filed under Connections too, but it's a Premium app. */
@@ -1250,7 +1251,7 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
     plugins: ["work-kit-fr-projects", "work-kit-fr-pitches", "work-kit-fr-portfolio", "work-kit-biz-clients", "work-kit-acct-billable", "work-pro-time-tracker", "work-pro-invoice", "work-kit-biz-expenses", "work-kit-biz-tax-dates"] },
   { id: "work-job-nonprofit", hub: "work", industry: true, name: "Nonprofit & ministry", tagline: "Donors, events, grants and fundraisers", icon: "HandHeart", color: "#e11d48",
     description: "For nonprofits and ministries, added together: donors, events, grants, fundraisers, a newsletter writer, Docs and Arise Notes for meetings.",
-    plugins: ["work-kit-np-donors", "work-kit-np-events", "work-kit-grants", "work-kit-fundraisers", "work-ai-newsletter", "work-office-doc", "work-arise-notes"] },
+    plugins: ["work-kit-np-donors", "work-kit-np-events", "work-kit-grants", "work-kit-fundraisers", "work-ai-newsletter", "work-office-doc"] },
   { id: "work-job-legal", hub: "work", industry: true, name: "Legal", tagline: "Matters, deadlines and billable hours", icon: "Scale", color: "#334155",
     description: "For lawyers and paralegals, added together: matters with their next deadline, billable hours, clients, a time tracker, invoices, Docs and meeting summaries.",
     plugins: ["work-kit-lg-matters", "work-kit-acct-billable", "work-kit-biz-clients", "work-pro-time-tracker", "work-pro-invoice", "work-office-doc", "work-ai-meeting-summary"] },

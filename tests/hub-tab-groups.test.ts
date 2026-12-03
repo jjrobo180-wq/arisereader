@@ -58,3 +58,16 @@ test("removed screens (Makeup tests, Missing work & retakes) never show, even fo
   for (const now of ["Case Manager", "Lesson Planning", "Missing and Make up Work Plans", "Student Behavior", "Arise Quizzes"]) assert.ok(names.includes(now), now);
   assert.ok(!pluginsFor("life", { teacher: true }).some((p) => /^Quiz (Maker|Builder)$/.test(p.name)));
 });
+
+test("Arise Notes is gone from every hub's Plugin Store and menu (replaced by Arise Docs)", async () => {
+  const { pluginsFor, PLUGINS } = await import("../shared/pluginStore");
+  for (const hub of ["work", "life"] as const) {
+    const names = pluginsFor(hub, { teacher: true }).map((p) => p.name);
+    assert.ok(!names.includes("Arise Notes"), hub);
+    assert.ok(names.includes("Arise Docs"), `${hub} still has Arise Docs`);
+  }
+  assert.ok(PLUGINS.filter((p) => /-arise-notes$/.test(p.id)).every((p) => p.retired));
+  const { readFileSync } = await import("node:fs");
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /id !== "start" && id !== "arisenotes" && !parentOf\(id\)/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /officeAppPlugin\("work", id\)\)\.filter\(\(p\): p is Plugin => !!p && !isConnection\(p\) && !p\.retired\)/);
+});

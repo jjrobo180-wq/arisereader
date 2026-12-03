@@ -921,7 +921,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const memberByName = (name: string) => members.find(m => m.name.toLowerCase() === name.trim().toLowerCase());
   // The Arise Reader tab is the parent portal, so only parents have it.
   // Getting started was replaced by the first-run walkthrough (components/AppWalkthrough.tsx).
-  const sections = sectionOrderFor(family).filter(id => id !== "start" && !parentOf(id) && isOn(id, family) && (id !== "reader" || user?.role === "parent"));
+  // Arise Notes was replaced by Arise Docs (Dec 2, 2026): its section is never shown, even for someone who had added it.
+  const sections = sectionOrderFor(family).filter(id => id !== "start" && id !== "arisenotes" && !parentOf(id) && isOn(id, family) && (id !== "reader" || user?.role === "parent"));
   // Health & Fitness is its trackers, each its own app (family.fitInstalled): the old all-in-one app stays out of the
   // menu once someone has them (its section stays on, so links into it still open it).
   const installedSections = sections.filter((id) => ADD_ON_SECTIONS.includes(id) && (id !== "cooked" || familySpace || combinedFitInMenu(family)));
@@ -976,7 +977,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ? <MoveAppButton key={`move-${shown}`} space={familySpace ? "family" : "life"} token={token} userId={user?.id} section={shown as FamilySection} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} onMoved={() => setSection("home")} />
     : null;
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
-  const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p));
+  const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
   // Already on a para team: Para Team is added to LifeHub's apps once.
   // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
   // splitCombinedFit). Only after the account has loaded, so it acts on their real data.
