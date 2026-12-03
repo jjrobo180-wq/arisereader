@@ -190,3 +190,19 @@ test("without a TMDB key, Screen uses Apple's free catalog: top movies with trai
   assert.equal(d!.runtime, "1h 36m");
   assert.equal(await cat.details("m8", true), null);
 });
+
+test("a playing trailer sits on a clean dark screen (no blurred poster), with a small sharp poster by the title", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("client/src/components/family-hub/ScreenFeed.tsx", "utf8");
+  assert.doesNotMatch(src, /blur-xl/, "no blurred background");
+  assert.match(src, /\$\{play \? "opacity-0" : "opacity-90"\}/);
+  assert.match(src, /top-\[22%\] aspect-video/);
+  assert.match(src, /\{play && c\.poster && <img src=\{img\(c\.poster, "w342"\)\}/);
+});
+
+test("the Plugin Store's five tabs fit on a phone (Connections reads Connect there)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.equal((src.match(/h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1\.5 text-\[13px\]/g) || []).length, 3);
+  assert.match(src, /<span className="sm:hidden">Connect<\/span><span className="hidden sm:inline">Connections<\/span>/);
+});

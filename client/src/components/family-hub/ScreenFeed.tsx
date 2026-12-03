@@ -70,8 +70,10 @@ function Card({ c, active, near, saved, d, sound, onSound, onSave, onSeen, onSha
   const rail = (label: string, icon: ReactNode, on: () => void, testid?: string) => <button type="button" onClick={on} aria-label={label} data-testid={testid}
     className="flex min-h-12 min-w-12 flex-col items-center gap-1 text-white [filter:drop-shadow(0_1px_3px_rgba(0,0,0,.6))]">{icon}<span className="text-[11px] font-bold">{label}</span></button>;
   return <div className="absolute inset-0 bg-[#0b0b0f]" data-testid="screen-card">
-    {(active || near) && pic && <img src={pic} alt="" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${play ? "scale-110 opacity-40 blur-xl" : "opacity-90"}`} draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-    {active && play && (d?.trailer || d?.video) && <div className="absolute inset-x-0 top-[13%] aspect-video w-full bg-black">
+    {(active || near) && pic && <img src={pic} alt="" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${play ? "opacity-0" : "opacity-90"}`} draggable={false} onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+    {/* While a trailer plays: a clean dark screen (no blurred poster), the trailer centred in the space above the title. */}
+    {active && play && <div aria-hidden className="absolute inset-0 bg-[radial-gradient(120%_70%_at_50%_30%,#2a2230_0%,#0b0b0f_70%)]" />}
+    {active && play && (d?.trailer || d?.video) && <div className="absolute inset-x-0 top-[22%] aspect-video w-full bg-black shadow-[0_20px_60px_rgba(0,0,0,.6)]">
       {/* Swipes pass through the player to the feed; sound and stop are the buttons below it. */}
       {d.video
         ? <video key={d.video} src={d.video} autoPlay muted={!sound} playsInline loop preload="auto" aria-label={`${c.title} trailer`} className="pointer-events-none h-full w-full object-contain" />
@@ -93,6 +95,7 @@ function Card({ c, active, near, saved, d, sound, onSound, onSave, onSeen, onSha
       {rail("Not for me", <EyeOff size={27} />, onNope, "screen-nope")}
     </div>
     <div className="absolute bottom-[max(2.5rem,calc(env(safe-area-inset-bottom)+1.5rem))] left-4 right-[5.5rem] flex flex-col gap-2 text-white">
+      {play && c.poster && <img src={img(c.poster, "w342")} alt="" className="h-[110px] w-[74px] rounded-lg object-cover shadow-[0_8px_24px_rgba(0,0,0,.6)] ring-1 ring-white/15" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
       {c.lane && <span className="self-start rounded-full border border-[rgba(251,191,36,.45)] bg-[rgba(251,191,36,.18)] px-2.5 py-1 text-[12px] font-bold text-[#fde68a]">{why[c.lane]}</span>}
       <h2 className="text-[30px] font-black leading-[1.05] tracking-[-0.01em] [text-wrap:balance]">{c.title}</h2>
       <p className="text-[13px] font-semibold text-[#d6d3d1]">{meta}{c.rating > 0 && c.votes >= 20 ? <> · <span className="text-[#fde68a]">★ {c.rating.toFixed(1)}</span></> : null}</p>

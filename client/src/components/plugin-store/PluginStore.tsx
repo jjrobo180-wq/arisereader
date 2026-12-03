@@ -621,18 +621,18 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className="flex gap-1 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none]" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+        <div className="flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
-            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
           </button>)}
           {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setConnOn(false); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
-            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
             Templates
           </button>}
           {connections.length > 0 && <button type="button" onClick={() => { setConnOn(true); setTplOn(false); setCategory(null); setView("discover"); }} aria-pressed={connOn}
-            className={`h-10 flex-1 shrink-0 whitespace-nowrap rounded-xl px-2.5 text-[13.5px] font-bold transition-colors sm:text-[14px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections">
-            Connections
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections" aria-label="Connections">
+            <span className="sm:hidden">Connect</span><span className="hidden sm:inline">Connections</span>
           </button>}
         </div>
         {/* The chips scroll sideways; they start on the same edge as the title. */}
