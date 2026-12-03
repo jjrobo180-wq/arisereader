@@ -211,7 +211,7 @@ import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { HubSpaceBar, SubHubStrip, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { lifeSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
@@ -404,6 +404,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** One of your own hubs that's like LifeHub (shared/hubSpaces.ts, pages/HubSpacePage.tsx): its own saved things;
    *  the phone's reminders, widgets, the watch, email, Apple Reminders and Arise Link stay with LifeHub itself. */
   const customSpace = useHubSpace();
+  const { looks: hubLooks } = useHubSpaces();
   const custom = space.startsWith("custom:") && !!customSpace;
   // Pages opened from here on their own address (AI tools, Office, premium apps) come back here, not to WorkHub.
   useEffect(() => { if (!inDuoPane() && !custom) rememberHub(familySpace ? "family" : "life"); }, [familySpace, custom]);
@@ -1879,7 +1880,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
         <button type="button" onClick={() => setSection("home")} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label={`${hubTitle} home`}>
-          <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone={familySpace ? "family" : "life"} className="h-full w-full" /></span>
+          <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone={familySpace ? "family" : "life"} accent={custom ? customSpace!.color : hubLooks[familySpace ? "family" : "life"]?.color || undefined} className="h-full w-full" /></span>
           <span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">{hubTitle}</span>
         </button>
         <div className="flex shrink-0 items-center gap-2">
@@ -1904,7 +1905,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>
     {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-    {custom ? <HubSpaceBar space={customSpace!} /> : <SubHubStrip root={familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />}
+    <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}

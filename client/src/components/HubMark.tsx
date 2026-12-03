@@ -10,7 +10,8 @@ const INK = "#15131f";
 /** The half that tells the hubs apart. Brand matches the favicon. */
 const ACCENT: Record<Tone, string> = { work: "#22d3ee", life: "#7c4dff", family: "#f59e0b", brand: "#7c4dff" };
 
-export default function HubMark({ tone = "brand", className = "h-5 w-5", label }: { tone?: Tone; className?: string; label?: string }) {
+/** `accent`: the colour someone gave their hub (Hubs → Rename or colour). It only ever colours the icon. */
+export default function HubMark({ tone = "brand", className = "h-5 w-5", label, accent }: { tone?: Tone; className?: string; label?: string; accent?: string }) {
   // Each instance needs its own clip id, or two marks on one page collide.
   const clip = `hub-mark-${useId().replace(/:/g, "")}`;
   return (
@@ -18,7 +19,7 @@ export default function HubMark({ tone = "brand", className = "h-5 w-5", label }
       <defs><clipPath id={clip}><rect width="96" height="96" rx="22" /></clipPath></defs>
       <g clipPath={`url(#${clip})`}>
         <rect width="48" height="96" fill={INK} />
-        <rect x="48" width="48" height="96" fill={ACCENT[tone]} />
+        <rect x="48" width="48" height="96" fill={accent || ACCENT[tone]} />
         <rect x="14" y="32" width="42" height="12" rx="6" fill="#ffffff" />
         <rect x="14" y="52" width="68" height="12" rx="6" fill="#ffffff" />
       </g>

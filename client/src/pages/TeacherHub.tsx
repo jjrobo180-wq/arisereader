@@ -240,7 +240,7 @@ import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { HubSpaceBar, SubHubStrip, useHubSetupSource, useHubSpace } from "@/lib/hubSpaces";
+import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { workSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
@@ -499,6 +499,7 @@ function TeacherHubPage() {
   /** One of your own hubs (shared/hubSpaces.ts): its own saved things; the phone's reminders, the watch, forwarded
    *  email, Apple Reminders, Classroom and Arise Link stay with WorkHub itself. */
   const space = useHubSpace();
+  const { looks: hubLooks } = useHubSpaces();
   // Coming back from connecting a mailbox lands on the meetings tab, where the polls are.
   // The old teacher dashboard address opens the Arise Reader tab (see OpenHubTab in App.tsx).
   // Which tab is showing is remembered per account (sessionStorage key below), so a
@@ -1470,7 +1471,7 @@ function TeacherHubPage() {
       <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} bg-slate-100 py-1 transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && workHeaderHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-duo-chrome="" data-header-hidden={!osCore && workHeaderHidden ? "true" : undefined}>
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
           <a href="#/workhub" onClick={(e) => { e.preventDefault(); setTab("overview"); }} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label="WorkHub home" title="WorkHub home">
-            <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="work" className="h-full w-full" /></span>
+            <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="work" accent={space ? space.color : hubLooks.work?.color || undefined} className="h-full w-full" /></span>
             <span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">{space?.name ?? "WorkHub"}</span>
           </a>
           {/* The same spacing as LifeHub's and FamilyHub's header, so the hub switch sits in the same spot in every hub. */}
@@ -1506,7 +1507,7 @@ function TeacherHubPage() {
         </div>
       </header>
       {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-      {space ? <HubSpaceBar space={space} /> : <SubHubStrip root="work" night={night} barBg="bg-slate-100" />}
+      <HubBanner hub={space ?? "work"} night={night} barBg="bg-slate-100" />
 
       <div data-duo-grid="" className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-3 py-3 transition-[padding] duration-200 sm:gap-4 sm:py-4 ${pagePad} ${deskGrid} ${deskSidebar ? "md:!gap-0 md:!px-0 md:!py-0" : "max-w-[1500px] md:px-6"}`}>
         {!menuOpen && !drawerMenu && <button type="button" onClick={() => setRail(true)} aria-label="Show menu" data-testid="hub-rail-show" data-duo-chrome=""

@@ -91,10 +91,10 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   // Sub-hubs aren't in the switch: they're in a row under the top bar, and the hub they're in stays lit.
   assert.ok(!sw.includes("subHubsOf"));
   assert.match(sw, /const on = current === cur \|\| inside === hub/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{space \? <HubSpaceBar space=\{space\} \/> : <SubHubStrip root="work" night=\{night\} barBg="bg-slate-100" \/>\}/);
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /<SubHubStrip root=\{familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="bg-slate-100" \/>/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /<HubBanner hub=\{custom \? customSpace! : familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
-  assert.match(lib, /a sub-hub of \{parentName\}/);
+  assert.match(lib, /\{parentName \? `, a sub-hub of \$\{parentName\}` : shared\}/);
   const work = read("client/src/pages/TeacherHub.tsx");
   assert.match(work, /if \(!loaded \|\| !isNativeApp\(\) \|\| space\) return;/);
   assert.match(work, /\{canUseHub && !needsPlan && !space && <AriseLink hub="work"/);
@@ -124,23 +124,23 @@ test("sub-hubs show as underlined tabs (All, each sub-hub, +) under the top bar 
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /function SubHubTabs\(/);
   assert.doesNotMatch(lib, /SubHubChips|rounded-full px-2\.5 text-xs font-bold transition/, "no chips left");
-  assert.match(lib, /aria-label=\{`All of \$\{rootName\}`\} className=\{tab\(openId === root\)\}>All<\/a>/);
-  assert.match(lib, /on \? "border-violet-600 font-extrabold text-slate-900"/, "the open one is underlined");
+  assert.match(lib, /aria-label=\{`All of \$\{rootName\}`\} className=\{tab\(openId === root\)\} style=\{tabStyle\(openId === root\)\}>All<\/a>/);
+  assert.match(lib, /on \? \{ borderColor: night \? "#c4b5fd" : "#7c3aed"/, "the open one is underlined, in day and night");
   assert.match(lib, /aria-label="New sub-hub"/);
-  assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{name\}/, "under the top bar");
-  assert.match(lib, /<SubHubTabs root=\{root\} rootName=\{parentName \|\| space\.name\}/, "on a sub-hub's coloured bar");
-  assert.doesNotMatch(lib.slice(lib.indexOf("export function SubHubStrip")), /^[\s\S]*?<Layers[\s\S]*?data-testid="sub-hub-strip"/, "no layers icon or label in the strip");
+  assert.match(lib, /\{tabs && <div className="-mt-1"><SubHubTabs root=\{root\} rootName=\{rootName\}/, "in the banner, for a hub and for a sub-hub");
 });
 
-test("the sub-hub tabs follow night mode: no light band, light text, and a solid dot on a coloured bar", () => {
+test("every hub has the banner (You're in <hub>.), blended into the top bar in day and night; a hub's colour is only on its icon (Dec 3, 2026)", () => {
   const lib = read("client/src/lib/hubSpaces.tsx");
-  assert.match(lib, /data-testid="sub-hub-strip"/);
-  // Night (Dec 3, 2026, "Seamless"): the hubs' night mode isn't Tailwind's dark class, so the row is told; it takes
-  // the top bar's own background class, a faint line, light tabs and a violet underline.
-  assert.ok(!/dark:/.test(lib.slice(lib.indexOf("function SubHubTabs"), lib.indexOf("export function HubSpaceBar"))), "no dark: classes (they never switch on in the hubs)");
-  assert.match(lib, /className=\{night \? `\$\{barBg\} px-4` : "border-b border-slate-200\/70 bg-white\/70 px-4 backdrop-blur"\}/);
-  assert.match(lib, /night && !onColor \? "border-violet-300" : "border-white"/);
-  assert.match(lib, /background: onColor \? "rgba\(255,255,255,\.9\)" : k\.color/, "a solid white dot on the coloured bar, the hub's colour under the night bar");
+  assert.match(lib, /<div className=\{`\$\{barBg\} px-4`\} style=\{\{ borderTop: `1px solid \$\{ink\.line\}`/);
+  assert.match(lib, /You're in <b style=\{\{ color: ink\.strong \}\}>\{name\}<\/b>/);
+  assert.ok(!/style=\{\{ background: space\.color \}\}/.test(lib), "no coloured bar");
+  assert.ok(!/dark:/.test(lib.slice(lib.indexOf("function SubHubTabs"), lib.indexOf("/** The + screen"))), "no dark: classes (they never switch on in the hubs)");
+  const sw = read("client/src/components/HubSwitch.tsx");
+  assert.match(sw, /<HubMark tone=\{tone\} accent=\{look\?\.color \|\| undefined\}/);
+  assert.ok(!/style=\{\{ background: on \? /.test(sw) && !/item\(on, /.test(sw), "the open hub is lit the same way for every hub");
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubMark tone="work" accent=\{space \? space\.color : hubLooks\.work\?\.color \|\| undefined\}/);
+  assert.match(read("client/src/components/HubMark.tsx"), /fill=\{accent \|\| ACCENT\[tone\]\}/);
 });
 
 test("the Plugin Store picks the sub-hub plugins go into: All or a sub-hub, which reopens the store inside it", () => {

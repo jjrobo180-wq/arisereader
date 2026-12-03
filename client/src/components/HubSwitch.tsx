@@ -32,24 +32,25 @@ export type HubSwitchCurrent = "hub" | "todo" | "family" | `space:${string}`;
 export default function HubSwitch({ current, night }: { current: HubSwitchCurrent; night?: boolean }) {
   // Your names and colours for the three hubs, your own hubs, and their sub-hubs (Dec 2, 2026: lib/hubSpaces.tsx).
   const { spaces, looks } = useHubSpaces();
-  const item = (on: boolean, color?: string) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${night
+  // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
+  const item = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${night
     ? on ? "" : "hover:bg-white/10"
-    : on ? (color ? "text-white" : "bg-slate-900 text-white") : "text-slate-500 hover:text-slate-900"}`;
-  const style = (on: boolean, color?: string): CSSProperties | undefined => night ? (on ? { background: color || "#e2e8f0", color: color ? "#fff" : "#0f172a" } : { color: "#cbd5e1" }) : on && color ? { background: color } : undefined;
+    : on ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900"}`;
+  const style = (on: boolean): CSSProperties | undefined => night ? (on ? { background: "#e2e8f0", color: "#0f172a" } : { color: "#cbd5e1" }) : undefined;
   const openId = current.startsWith("space:") ? current.slice(6) : "";
   const openSpace = spaces.find((x) => x.id === openId);
-  // Sub-hubs aren't in the switch (Dec 2, 2026): they're in their own row under the top bar (SubHubStrip). In a
+  // Sub-hubs aren't in the switch (Dec 2, 2026): they're tabs in the banner under the top bar (HubBanner). In a
   // sub-hub, the hub it's inside stays lit here.
   const inside = openSpace?.parent ?? null;
   const builtIn = (hub: "work" | "life" | "family", cur: HubSwitchCurrent, href: "#/workhub" | "#/lifehub" | "#/familyhub", tone: "work" | "life" | "family", testId?: string) => {
     const on = current === cur || inside === hub, look = looks[hub];
-    return <a href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on, look?.color)} style={style(on, look?.color)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
-      <HubMark tone={tone} className="h-[15px] w-[15px] shrink-0" /><span className="hidden sm:inline">{builtInName(looks, hub)}</span></a>;
+    return <a href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
+      <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className="hidden sm:inline">{builtInName(looks, hub)}</span></a>;
   };
   const own = (id: string, name: string, color: string, sub = false) => {
     const on = openId === id || inside === id;
-    return <a key={id} href={hubHash(id)} onClick={(e) => switchHub(hubHash(id) as `#/hub/${string}`, e)} aria-current={on ? "page" : undefined} className={item(on, color)} style={style(on, color)} title={sub ? `${name} (a sub-hub)` : name} data-testid={`hub-switch-${id}`}>
-      <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: on ? "rgba(255,255,255,.25)" : color }}>{name.slice(0, 1).toUpperCase()}</span>
+    return <a key={id} href={hubHash(id)} onClick={(e) => switchHub(hubHash(id) as `#/hub/${string}`, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={sub ? `${name} (a sub-hub)` : name} data-testid={`hub-switch-${id}`}>
+      <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: color }}>{name.slice(0, 1).toUpperCase()}</span>
       <span className={sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>;
   };
   return <nav aria-label="Switch app" className={`inline-flex max-w-[calc(100vw-9rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ring-1 [scrollbar-width:none] ${night ? "" : "bg-slate-100 ring-slate-200"}`}
