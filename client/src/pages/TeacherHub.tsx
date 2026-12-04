@@ -11,7 +11,8 @@ import { createPortal } from "react-dom";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
+import { noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
@@ -199,7 +200,7 @@ import { inDuoPane, useAriseDuo } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { PhoneLookMenu, PhoneRailStrip, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
-import { arrangeDrawer, phoneLookOf, setMenuLook } from "@shared/hubLayout";
+import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
 import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import SameBothHubs from "@/components/SameBothHubs";
@@ -963,6 +964,10 @@ function TeacherHubPage() {
   /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default. Inside a split-screen pane the app drawer stands in. */
   const tabBar = side === "tabs" && !inDuoPane();
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
+  // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device.
+  const useHub = space?.id ?? "work";
+  const byUse = !!layout.menuSort && layout.menuSort !== "set";
+  const menuUse = useMenuUse(useHub, byUse);
   const drawerMenu = side === "drawer" || side === "tabs";
   const menuOpen = (layout.menuClose === "always" && !inDuoPane()) || rail;
   const canHide = layout.menuClose !== "always";
@@ -1457,7 +1462,8 @@ function TeacherHubPage() {
   // The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): the bottom bar's menus opened the way the computer's
   // menu style does on a phone, with the same items as the app drawer. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideScreen ? phoneLookOf(layout.menuLook, night) : null;
-  const phoneLookItems: PhoneMenuItem[] = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? [])
+  const drawerNow = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? []);
+  const phoneLookItems: PhoneMenuItem[] = [...drawerNow.filter((d) => d.id === "home"), ...sortByUse(drawerNow.filter((d) => d.id !== "home"), (d) => d.label, menuUse, layout.menuSort)]
     .map((d) => ({ id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick }));
   return (
     <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
@@ -1846,7 +1852,7 @@ function TeacherHubPage() {
                 rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
                 return <>
                   {home && navItem(home, menu.indexOf(home))}
-                  {rows.map((r, i) => <Fragment key={`az-${i}-${r.label}`}>{r.node}</Fragment>)}
+                  {sortByUse(rows, (r) => r.label, menuUse, layout.menuSort).map((r, i) => <div key={`az-${i}-${r.label}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
                   {railEditor}
                 </>;
               }
@@ -2071,6 +2077,7 @@ function TeacherHubPage() {
                   </div>}
                 </CustomizeGroup>
                 <DeskSidePicker layout={layout} setLayout={setLayout} dark="#020617" />
+                <MenuSortPicker layout={layout} setLayout={setLayout} dark="#020617" />
                 <FolderEditor layout={layout} setLayout={setLayout} makeId={id} items={menu.filter((m) => m.id !== "home").map((m) => ({ id: m.id, label: groupLabel(m.id, visible) }))} />
               </> },
               { id: "more", label: "Plan & data", icon: <Sparkles />, content: <>
@@ -2407,7 +2414,7 @@ function TeacherHubPage() {
         lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
         onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
-      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
         onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
         page={{ crumb: `${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`, title: groupLabel(group.id, visible) }} />}

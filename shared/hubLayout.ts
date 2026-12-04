@@ -159,7 +159,39 @@ export type AnyLayout = {
   /** The computer menu's style (Dec 3, 2026): "quiet" (design #19, the default for everyone) or "classic" (the menu
    *  before it, with the top bar). Not set means quiet. */
   menuLook?: MenuLook;
+  /** The menu's plugins in order of use (the owner, Dec 4, 2026): "recent" (last opened first) or "used" (opened
+   *  most first), then the rest as usual. Not set: as usual (A–Z in the quiet menus, your order in Classic). */
+  menuSort?: MenuSort;
 };
+
+export type MenuSort = "set" | "recent" | "used";
+export const MENU_SORTS: { id: MenuSort; label: string; detail: string }[] = [
+  { id: "set", label: "A to Z", detail: "The usual order: A–Z, or the order you set in the Classic menu." },
+  { id: "recent", label: "Most recent", detail: "The plugins you opened last come first." },
+  { id: "used", label: "Most used", detail: "The plugins you open most come first." },
+];
+/** How often and when each plugin was last opened from this hub's menu, kept on the device (by the plugin's name). */
+export type MenuUse = Record<string, { n: number; at: number }>;
+/** The use with one more opening of `key` at `now` (the 150 most recent kept). */
+export function noteUse(use: MenuUse, key: string, now: number): MenuUse {
+  const k = key.trim().toLowerCase();
+  if (!k) return use;
+  const next: MenuUse = { ...use, [k]: { n: (use[k]?.n ?? 0) + 1, at: now } };
+  const keys = Object.keys(next);
+  if (keys.length <= 150) return next;
+  return Object.fromEntries(keys.sort((a, b) => next[b].at - next[a].at).slice(0, 150).map((x) => [x, next[x]]));
+}
+/** Items in the menu's order: under "recent" or "used", the opened ones first (last opened, or most opened, first),
+ *  then the never-opened ones in their usual order. `items` come in their usual order; the sort keeps it for ties. */
+export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, use: MenuUse, sort: MenuSort | undefined): T[] {
+  if (!sort || sort === "set") return [...items];
+  const of = (t: T) => use[nameOf(t).trim().toLowerCase()];
+  return items.map((item, i) => ({ item, i, u: of(item) })).sort((a, b) => {
+    if (!a.u || !b.u) return a.u ? -1 : b.u ? 1 : a.i - b.i;
+    if (sort === "used" && a.u.n !== b.u.n) return b.u.n - a.u.n;
+    return b.u.at - a.u.at || a.i - b.i;
+  }).map((x) => x.item);
+}
 
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
@@ -241,7 +273,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
   const menuLook = menuLookRaw;
-  return { ...(menuLook ? { menuLook } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  const menuSort: MenuSort | null = r.menuSort === "recent" || r.menuSort === "used" ? r.menuSort : null;
+  return { ...(menuLook ? { menuLook } : {}), ...(menuSort ? { menuSort } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
 

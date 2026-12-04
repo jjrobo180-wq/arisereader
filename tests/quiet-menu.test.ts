@@ -52,7 +52,7 @@ test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
   assert.match(life, /data-quiet-menu=\{quiet \? "life" : undefined\}/);
   assert.match(life, /\{!quiet && !phoneLook && <header/);
   assert.match(life, /\{!quiet && !phoneLook && <HubBanner/);
-  assert.match(life, /renderSectionItems\(quiet \? \["home", \.\.\.lifeMenuKeys/);
+  assert.match(life, /renderSectionItems\(quiet \? \["home", \.\.\.sortByUse\(lifeMenuKeys/); // A–Z, or by use (tests/menu-sort.test.ts)
   for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
   assert.match(life, /bellFor\("quiet-row", "Inbox"\)/);
 });
