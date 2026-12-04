@@ -7,6 +7,7 @@ import { ArrowLeft, Bell, Check, ClipboardList, GraduationCap, Home, Link2, Load
 import { cleanCode, type FileRef, type StudentView } from "@shared/classPortal";
 import { agoText, dueText, joinClass, saveKeys, savedKeys, studentApi } from "@/lib/classApi";
 import { Comments, FileChip, RichText, RubricTable, StatusPill, initials } from "@/components/classroom/parts";
+import { MathText, useKatexCss } from "@/components/OnlineQuizzes";
 
 type A = StudentView["assignments"][number];
 type Tab = "home" | "work" | "grades" | "talk";
@@ -157,9 +158,9 @@ function AssignmentPage({ a, run, api, openFile, onBack }: { a: A; run: (op: Rec
     </div>
     {a.rubric && <div className={CARD}><p className="mb-2 font-semibold">Rubric</p><RubricTable rubric={a.rubric} chosen={s.rubric} /></div>}
 
-    {(s.score !== null || s.excused) && <div className={`${CARD} bg-emerald-50/60`}><p className="text-sm font-semibold text-emerald-800">Your grade</p><p className="mt-1 text-3xl font-bold tabular-nums text-emerald-900">{s.excused ? "Excused" : `${s.score}/${a.points}`}</p></div>}
+    {(s.score !== null || s.excused) && !a.quiz && <div className={`${CARD} bg-emerald-50/60`}><p className="text-sm font-semibold text-emerald-800">Your grade</p><p className="mt-1 text-3xl font-bold tabular-nums text-emerald-900">{s.excused ? "Excused" : `${s.score}/${a.points}`}</p></div>}
 
-    <div className={CARD}>
+    {a.quiz ? <QuizPanel a={a} run={run} /> : <div className={CARD}>
       <p className="font-semibold">Your work</p>
       {a.kinds.every((k) => k === "paper") ? <p className="mt-1 text-sm text-slate-500">This one is turned in on paper or in class.</p>
         : editable ? <div className="mt-3 space-y-3">
@@ -177,7 +178,7 @@ function AssignmentPage({ a, run, api, openFile, onBack }: { a: A; run: (op: Rec
           {s.files.length > 0 && <div className="flex flex-wrap gap-2">{s.files.map((f) => <FileChip key={f.id} file={f} open={openFile} />)}</div>}
           {s.submittedAt && s.score === null && !s.excused && <button type="button" className={SECOND} onClick={() => run({ op: "unsubmit", assignmentId: a.id }, "Taken back. Change it and turn it in again.")}>Take it back to change it</button>}
         </div>}
-    </div>
+    </div>}
     <CommentBox comments={s.comments} onSend={(body) => run({ op: "comment", assignmentId: a.id, body }, "Sent to your teacher.")} />
   </div>;
 }
@@ -229,3 +230,66 @@ function ThreadPage({ v, d, run, onBack }: { v: StudentView; d: StudentView["dis
   </div>;
 }
 
+
+/** A quiz inside the class: start it, answer (saved on this device as they go), a clock when it's timed, turn it in and
+ *  see the score (and which were right, when the teacher shows that). */
+function QuizPanel({ a, run }: { a: A; run: (op: Record<string, unknown>, ok?: string) => Promise<boolean> }) {
+  useKatexCss();
+  const quiz = a.quiz!;
+  const s = a.submission;
+  const taking = !!s.quiz?.startedAt && !s.submittedAt;
+  const tries = s.quiz?.tries ?? 0;
+  const left = quiz.attempts ? quiz.attempts - tries : Infinity;
+  const key = `arise.class.quiz.${a.id}.${s.quiz?.startedAt || ""}`;
+  const [answers, setAnswers] = useState<Record<string, string>>(() => { try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; } });
+  const [busy, setBusy] = useState(false);
+  const [nowMs, setNowMs] = useState(Date.now());
+  const ends = taking && quiz.minutes ? Date.parse(s.quiz!.startedAt) + quiz.minutes * 60_000 : 0;
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(answers)); } catch { /* kept for this visit */ } }, [answers, key]);
+  useEffect(() => { if (!ends) return; const t = setInterval(() => setNowMs(Date.now()), 1000); return () => clearInterval(t); }, [ends]);
+  const turnIn = useCallback(async () => {
+    setBusy(true);
+    if (await run({ op: "submit", assignmentId: a.id, answers }, "Quiz turned in!")) { try { localStorage.removeItem(key); } catch { /* none */ } window.scrollTo({ top: 0, behavior: "smooth" }); }
+    setBusy(false);
+  }, [a.id, answers, key, run]);
+  // Time's up: it's turned in with what they have.
+  const remaining = ends ? Math.max(0, ends - nowMs) : 0;
+  useEffect(() => { if (ends && remaining === 0 && taking && !busy) void turnIn(); }, [remaining]); // eslint-disable-line react-hooks/exhaustive-deps
+  const answered = quiz.questions.filter((q) => (answers[q.id] || "").trim()).length;
+  const marks = s.quiz?.marks ?? {};
+  const showMarks = quiz.showAnswers === "after" && !!s.submittedAt;
+
+  if (!taking) return <div className={CARD} data-testid="class-quiz">
+    <p className="font-semibold">Quiz</p>
+    <div className="mt-2 flex flex-wrap gap-2 text-sm">
+      <span className="rounded-full bg-slate-100 px-3 py-1">{quiz.questions.length} questions</span>
+      <span className="rounded-full bg-slate-100 px-3 py-1">{quiz.minutes ? `${quiz.minutes} minutes` : "No time limit"}</span>
+      <span className="rounded-full bg-slate-100 px-3 py-1">{quiz.attempts ? `${quiz.attempts} ${quiz.attempts === 1 ? "try" : "tries"}` : "Unlimited tries"}</span>
+    </div>
+    {s.submittedAt && <div className="mt-4 rounded-2xl bg-emerald-50 p-4"><p className="text-sm font-semibold text-emerald-800">{s.score === null ? "Turned in. Your teacher is reading your written answers." : "Your score"}</p>{s.score !== null && <p className="text-3xl font-bold tabular-nums text-emerald-900">{s.score}/{a.points}</p>}</div>}
+    {showMarks && <ol className="mt-4 space-y-2">{quiz.questions.map((q, i) => { const m = marks[q.id]; return <li key={q.id} className={`rounded-2xl p-3 ring-1 ${m === 1 ? "bg-emerald-50/60 ring-emerald-200" : m === 0 ? "bg-rose-50/60 ring-rose-200" : "bg-slate-50 ring-slate-200"}`}>
+      <p className="text-sm font-semibold">{i + 1}. <MathText text={q.prompt} /></p>
+      <p className="mt-1 text-sm">You said: <b><MathText text={s.quiz?.answers[q.id] || "(blank)"} /></b> {m === 1 ? <span className="font-semibold text-emerald-700">✓ Right</span> : m === 0 ? <span className="font-semibold text-rose-700">✗</span> : <span className="text-slate-500">(your teacher reads this one)</span>}</p>
+      {m === 0 && q.answer && <p className="text-sm text-slate-600">Right answer: <MathText text={q.answer} /></p>}
+    </li>; })}</ol>}
+    {left > 0 && (!a.due || new Date().toISOString() <= a.due || a.allowLate) ? <button type="button" className={`${PRIMARY} mt-4`} onClick={() => run({ op: "startQuiz", assignmentId: a.id })} data-testid="class-quiz-start">{s.submittedAt ? `Take it again${Number.isFinite(left) ? ` (${left} ${left === 1 ? "try" : "tries"} left)` : ""}` : "Start the quiz"}</button>
+      : !s.submittedAt && <p className="mt-3 text-sm text-slate-500">This quiz is closed.</p>}
+  </div>;
+
+  return <div className="space-y-3" data-testid="class-quiz">
+    <div className="sticky top-0 z-20 -mx-4 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur">
+      <p className="min-w-0 flex-1 text-sm font-semibold">{answered} of {quiz.questions.length} answered</p>
+      {ends > 0 && <span className={`rounded-full px-3 py-1 font-mono text-sm font-bold tabular-nums ${remaining < 60_000 ? "bg-rose-100 text-rose-700" : "bg-slate-100"}`}>{Math.floor(remaining / 60000)}:{String(Math.floor((remaining % 60000) / 1000)).padStart(2, "0")}</span>}
+      <button type="button" className={PRIMARY} disabled={busy} onClick={() => { if (answered < quiz.questions.length && !confirm(`You've answered ${answered} of ${quiz.questions.length}. Turn it in anyway?`)) return; void turnIn(); }} data-testid="class-quiz-turn-in">{busy && <Loader2 size={15} className="animate-spin" />} Turn it in</button>
+    </div>
+    {quiz.questions.map((q, i) => <div key={q.id} className={CARD}>
+      {q.passage && <MathText text={q.passage} className="mb-3 block whitespace-pre-wrap rounded-2xl bg-slate-50 p-4 text-[15px] leading-7" />}
+      <p className="text-[16px] font-semibold leading-7"><span className="mr-1 text-slate-400">{i + 1}.</span><MathText text={q.prompt} /></p>
+      {q.kind === "choice" && <div className="mt-3 grid gap-2">{(q.choices ?? []).map((ch) => { const on = answers[q.id] === ch; return <button key={ch} type="button" onClick={() => setAnswers((x) => ({ ...x, [q.id]: ch }))} aria-pressed={on} className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 text-left text-[15px] ring-2 ${on ? "bg-violet-50 ring-violet-500" : "bg-white ring-slate-200"}`}><span className={`h-5 w-5 shrink-0 rounded-full border-2 ${on ? "border-violet-600 bg-violet-600" : "border-slate-300"}`} /><MathText text={ch} /></button>; })}</div>}
+      {q.kind === "truefalse" && <div className="mt-3 grid grid-cols-2 gap-2">{["True", "False"].map((t) => { const on = answers[q.id] === t; return <button key={t} type="button" onClick={() => setAnswers((x) => ({ ...x, [q.id]: t }))} aria-pressed={on} className={`min-h-12 rounded-2xl text-[15px] font-semibold ring-2 ${on ? "bg-violet-50 ring-violet-500" : "bg-white ring-slate-200"}`}>{t}</button>; })}</div>}
+      {q.kind === "number" && <input value={answers[q.id] || ""} onChange={(e) => setAnswers((x) => ({ ...x, [q.id]: e.target.value }))} inputMode="decimal" placeholder="Your answer" className="mt-3 min-h-12 w-full max-w-xs rounded-2xl border border-slate-300 px-4 text-lg" />}
+      {q.kind === "short" && <textarea value={answers[q.id] ?? (q.starter ? `${q.starter} ` : "")} onChange={(e) => setAnswers((x) => ({ ...x, [q.id]: e.target.value }))} rows={3} placeholder="Your answer" className="mt-3 w-full rounded-2xl border border-slate-300 p-3 text-base" />}
+    </div>)}
+    <button type="button" className={`${PRIMARY} w-full`} disabled={busy} onClick={() => { if (answered < quiz.questions.length && !confirm(`You've answered ${answered} of ${quiz.questions.length}. Turn it in anyway?`)) return; void turnIn(); }}>Turn in the quiz</button>
+  </div>;
+}
