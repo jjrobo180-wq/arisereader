@@ -9,12 +9,13 @@
 import { isNativeApp } from "@/lib/nativeApp";
 import { inAppBack } from "@/lib/inAppBack";
 import "./pluginStore.css";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
+import { Home as HomeIcon } from "lucide-react";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
@@ -68,6 +69,8 @@ export const STORE_NAME = "Plugin Store";
 /** How the store looks on a computer: "today" (prototype 1) or "sidebar" (prototype 2). Kept on the device. */
 export type StoreLayout = "today" | "sidebar";
 export const LAYOUT_KEY = "arise-store-layout";
+/** The quiet store's way back to the hub: "menu" (the hub's own side menu) or "strip" (Home and the hubs). Kept on the device. */
+export const QUIET_NAV_KEY = "arise-store-quiet-nav";
 
 /**
  * Scrolls to a connection's setup box once the hub has drawn it (the tab or section opens first),
@@ -133,6 +136,8 @@ type AppAccess = Partial<Record<"history" | "math" | "social", boolean>>;
 
 export type PluginStoreProps = {
   hub: PluginHub;
+  /** Back out of the store to the hub's Home (the quiet store's Home button, Dec 3, 2026). Without it, Home just closes. */
+  onHome?: () => void;
   /** Open straight on one app's page (search's "In the Plugin Store" results). */
   initialOpen?: string;
   /** Open on the Connections tab (⋯ / You → Connections). */
@@ -185,7 +190,7 @@ const TIER_BLURB: Record<PluginTier, string> = {
   mini: "Small tools that each do one job, like a grade calculator, gift dates or a chore chart.",
 };
 
-export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, initialSection, familySpace = false, onUseTemplate }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
+export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
   /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
@@ -618,6 +623,25 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [layout, setLayoutState] = useState<StoreLayout>(() => { try { return localStorage.getItem(LAYOUT_KEY) === "sidebar" ? "sidebar" : "today"; } catch { return "today"; } });
   const setLayout = (l: StoreLayout) => { setLayoutState(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* this visit only */ } };
   const sidebarOn = wide && layout === "sidebar";
+  // ── The quiet store (the owner, Dec 3, 2026) ─────────────────────────────────────────────────────────────────
+  // With a quiet menu style on (Quiet, Mac Finder…), the store on a computer matches it: the main page is design 9
+  // (Today, the Plugin of the day, Getting started, then shelves of cards) and every other page is design 1 (a title
+  // and a grid of cards). Two ways out to the hub, switched in the header and kept on this device: "menu" keeps the
+  // hub's own side menu beside the store (its categories move into the page as chips), "strip" is a narrow strip with
+  // Home and the hubs, then the store's categories.
+  const quietLook = useMemo(() => (typeof document === "undefined" ? "" : document.querySelector<HTMLElement>("[data-quiet-look]")?.dataset.quietLook || ""), []);
+  const quietStore = wide && !!quietLook;
+  const [qNav, setQNavState] = useState<"menu" | "strip">(() => { try { return localStorage.getItem(QUIET_NAV_KEY) === "strip" ? "strip" : "menu"; } catch { return "menu"; } });
+  const setQNav = (v: "menu" | "strip") => { setQNavState(v); try { localStorage.setItem(QUIET_NAV_KEY, v); } catch { /* this visit only */ } };
+  /** Where the hub's side menu ends, so the store sits beside it ("menu"). */
+  const [hubMenuRight, setHubMenuRight] = useState(0);
+  useLayoutEffect(() => {
+    if (!quietStore || qNav !== "menu") { setHubMenuRight(0); return; }
+    const measure = () => setHubMenuRight(Math.round(document.querySelector<HTMLElement>("aside[data-quiet-menu]")?.getBoundingClientRect().right || 0));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [quietStore, qNav]);
   /** In the sidebar layout: show everything, only what isn't added yet, or only what's added; and A–Z or the store's order. */
   const [sbShow, setSbShow] = useState<"all" | "new" | "added">("all");
   const [sbAz, setSbAz] = useState(false);
@@ -720,7 +744,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <span className="truncate">{label}</span>{count !== null && <span className="shrink-0 text-[12.5px] font-semibold opacity-70">{count}</span>}
     </button></li>;
   };
-  const sidebarView = () => {
+  const sidebarView = (part: "all" | "nav" | "main" = "all") => {
     const q = query.trim();
     const featured = [...(spotlight ? [spotlight] : []), ...todayPicks].filter((p, i, a) => a.indexOf(p) === i);
     const base: Plugin[] = q ? shown : sideSel === "premium" ? premiumList : sideSel === "discover" ? featured : shown;
@@ -730,8 +754,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const eyebrow = q ? `“${q}”` : sideSel.startsWith("shelf:") ? TIER_NAME.mini : sideSel === "discover" ? "Discover" : STORE_NAME;
     const pill = (on: boolean) => `inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
     const gridKind = !["tpl", "conn", "packs", "creators"].includes(sideSel) || !!q;
-    return <div className="flex items-start gap-8" data-testid="store-sidebar-layout">
-      <aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections">
+    const sideNav = <>
         <ul className="space-y-0.5">
           {sideItem("discover", "Discover", null, () => goSide({}))}
           {sideItem("premium", TIER_NAME.premium, premiumCount, () => goSide({ tier: "premium" }))}
@@ -744,8 +767,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           <ul className="space-y-0.5">{shelvesOf("mini").map((sh) => sideItem(`shelf:${sh}`, sh, live.filter((p) => p.tier === "mini" && p.shelf === sh).length, () => goSide({ tier: "mini", category: sh })))}</ul>
         </div>
         <ul>{sideItem("added", `Added to ${HUB_NAME[hub]}`, installedCount, () => goSide({ view: "installed" }))}</ul>
-      </aside>
-      <div className="min-w-0 flex-1 space-y-5 pb-6">
+      </>;
+    const sideMain = <div className="min-w-0 flex-1 space-y-5 pb-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0"><p className="text-[13px] font-semibold text-[var(--s-faint)]">{eyebrow}</p>
             <h2 className="text-[30px] font-extrabold leading-tight tracking-[-.02em] text-[var(--s-text)]" data-testid="store-sidebar-title">{title}</h2></div>
@@ -763,13 +786,82 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           : sideSel === "conn" ? rows(connections)
           : sideSel === "packs" ? <ul className="grid grid-cols-2 gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
           : null}
-      </div>
+      </div>;
+    if (part === "nav") return sideNav;
+    if (part === "main") return sideMain;
+    return <div className="flex items-start gap-8" data-testid="store-sidebar-layout">
+      <aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections">{sideNav}</aside>
+      {sideMain}
     </div>;
+  };
+
+  // ── The quiet store's pages (design 9 home, design 1 everywhere else) and its two ways back out ──────────────
+  const quietHome = () => {
+    const getting = (quickAdds.length ? quickAdds : todayPicks).slice(0, 4);
+    const sec = (title: string, list: Plugin[], seeAll?: () => void) => list.length > 0 && <section className="space-y-3">
+      <div className="flex items-baseline justify-between"><h3 className="text-[16px] font-bold text-[var(--s-text)]">{title}</h3>
+        {seeAll && <button type="button" onClick={seeAll} className={`text-[13px] text-[var(--s-sub)] hover:text-[var(--s-text)] ${ring}`}>See all</button>}</div>
+      <ul className="grid grid-cols-3 gap-3 xl:grid-cols-4">{list.map(gridCard)}</ul>
+    </section>;
+    return <div className="space-y-7" data-testid="quiet-store-home">
+      <div><p className="text-[14px] text-[var(--s-sub)]">{todayLabel}</p><h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Today</h2></div>
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3.5">
+        {spotlight && <div role="button" tabIndex={0} onClick={() => setOpenId(spotlight.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(spotlight.id); } }}
+          className={`flex min-h-[180px] cursor-pointer items-end gap-4 rounded-[14px] bg-[#37352f] p-6 text-left text-white ${ring}`} data-testid="quiet-store-hero">
+          <span className="min-w-0 flex-1"><span className="block text-[12px] uppercase tracking-[.12em] text-white/80">Plugin of the day</span>
+            <span className="mt-1.5 block text-[30px] font-bold leading-tight">{spotlight.name}</span>
+            <span className="mt-1 line-clamp-2 text-[15px] text-white/85">{spotlight.tagline || spotlight.description}</span></span>
+          <span onClick={(e) => e.stopPropagation()}>{action(spotlight, true, true)}</span>
+        </div>}
+        {getting.length > 0 && <div className="flex flex-col gap-2.5 rounded-[14px] border border-[var(--s-line)] p-4" data-testid="quiet-store-getting-started">
+          <p className="font-bold text-[var(--s-text)]">Getting started</p>
+          {getting.map((p) => <div key={p.id} className="flex items-center gap-2.5">
+            <button type="button" onClick={() => setOpenId(p.id)} className={`flex min-w-0 flex-1 items-center gap-2.5 text-left ${ring}`}><Tile p={p} /><span className="truncate text-[14px] text-[var(--s-text)]">{p.name}</span></button>
+            <span className="shrink-0">{action(p)}</span>
+          </div>)}
+        </div>}
+      </div>
+      {sec("Picked by Arise", todayPicks.slice(0, 8))}
+      {sec(TIER_NAME.premium, premiumList.slice(0, 4), () => goSide({ tier: "premium" }))}
+    </div>;
+  };
+  /** "menu": the store's sections as chips in the page (the hub's side menu is beside the store). */
+  const quietChips = () => {
+    const c = (key: string, label: string, go: () => void) => { const on = !query.trim() && sideSel === key;
+      return <button key={key} type="button" onClick={go} aria-pressed={on} className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors ${ring} ${on ? "bg-[#37352f] text-white" : "bg-[#f1f1ef] text-[#37352f] hover:bg-[#ebebea]"}`}>{label}</button>; };
+    return <nav aria-label="Store sections" className="flex flex-wrap gap-1.5" data-testid="quiet-store-chips">
+      {c("discover", "Today", () => goSide({}))}
+      {c("premium", TIER_NAME.premium, () => goSide({ tier: "premium" }))}
+      {onUseTemplate && c("tpl", "Templates", () => goSide({ tpl: true }))}
+      {templates.length > 0 && c("packs", "Packs", () => goSide({ view: "templates" }))}
+      {connections.length > 0 && c("conn", "Connections", () => goSide({ conn: true }))}
+      {shelvesOf("mini").map((sh) => c(`shelf:${sh}`, sh, () => goSide({ tier: "mini", category: sh })))}
+      {c("added", `Added · ${installedCount}`, () => goSide({ view: "installed" }))}
+    </nav>;
+  };
+  const quietBody = () => {
+    const body = !query.trim() && sideSel === "discover" ? quietHome() : sidebarView("main");
+    return qNav === "strip"
+      ? <div className="flex items-start gap-8"><aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections" data-testid="quiet-store-sections">{sidebarView("nav")}</aside><div className="min-w-0 flex-1 pb-6">{body}</div></div>
+      : <div className="space-y-6 pb-6">{quietChips()}{body}</div>;
+  };
+  /** "strip": Home and the hubs, down the far left, to go back out of the store. */
+  const quietStrip = () => {
+    const hubs = [["work", "#/workhub", "W", "WorkHub"], ["life", "#/lifehub", "L", "LifeHub"], ["family", "#/familyhub", "F", "FamilyHub"]] as const;
+    return <nav aria-label="Hubs" className="absolute inset-y-0 left-0 flex w-16 flex-col items-center gap-1.5 border-r border-[#e9e9e7] bg-[#efefed] py-3.5" data-testid="quiet-store-strip">
+      <button type="button" onClick={() => (onHome ? onHome() : close())} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} data-testid="quiet-store-home-button"
+        className={`flex w-12 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[10px] font-semibold text-[#37352f] hover:bg-[#e3e3e0] ${ring}`}><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
+      <span className="my-1 h-px w-8 bg-[#dcdcd8]" aria-hidden />
+      {hubs.map(([h, href, letter, name]) => <button key={h} type="button" onClick={h === here ? () => (onHome ? onHome() : close()) : () => window.location.replace(href)} aria-current={h === here ? "page" : undefined} aria-label={name} title={name}
+        className={`grid h-10 w-10 place-items-center rounded-[10px] text-[14px] font-bold ${ring} ${h === here ? "bg-[#37352f] text-[#f7f7f5]" : "text-[#6b6a66] hover:bg-[#e3e3e0]"}`}>{letter}</button>)}
+    </nav>;
   };
 
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
-  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" style={vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
+  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? quietLook : undefined}
+    style={quietStore ? { ...vars, ...(qNav === "menu" && hubMenuRight ? { left: hubMenuRight } : {}), ...(qNav === "strip" ? { paddingLeft: 64 } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
+    {quietStore && qNav === "strip" && quietStrip()}
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className="shrink-0 border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 pt-[var(--sat,env(safe-area-inset-top,0px))] backdrop-blur-xl">
       <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
@@ -779,7 +871,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold lg:order-1 lg:h-9 lg:shrink-0 lg:text-[15px] text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
             <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden /><span className="truncate">{familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
           </button>
-          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
+          {(teacher || familySpace || hub === "life") && !quietStore && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
             {(["work", "life", "family"] as const).map((h) => <button key={h} type="button" onClick={h === here ? undefined : () => switchHub(h)} aria-current={h === here ? "page" : undefined} aria-label={h === "family" ? "FamilyHub" : HUB_NAME[h]} data-testid={`plugin-store-hub-${h}`}
               className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${ring} ${h === here ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`}>
               <HubMark tone={h} className="h-4 w-4 shrink-0" />{h === "family" ? "Family" : h === "work" ? "Work" : "Life"}
@@ -816,7 +908,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 lg:top-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className={`flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5 ${sidebarOn ? "lg:hidden" : ""}`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+        <div className={`flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5 ${sidebarOn || quietStore ? "lg:hidden" : ""}`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
             className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
@@ -832,15 +924,21 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         </div>
         </div>
         {/* Today or Sidebar: the two ways to see the store on a computer. */}
-        {wide && <div role="group" aria-label="Store layout" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[5] lg:inline-flex" data-testid="store-layout-switch">
+        {quietStore && <div role="group" aria-label="Way back to the hub" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[#f1f1ef] p-0.5 lg:order-[5] lg:inline-flex" data-testid="quiet-store-nav-switch">
+          {(["menu", "strip"] as const).map((v) => <button key={v} type="button" onClick={() => setQNav(v)} aria-pressed={qNav === v} title={v === "menu" ? "Keep your hub's side menu beside the store" : "Home and your hubs in a strip on the left"}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${ring} ${qNav === v ? "bg-white text-[#37352f] shadow-sm" : "text-[#6b6a66]"}`} data-testid={`quiet-store-nav-${v}`}>
+            {v === "menu" ? <PanelLeft className="h-4 w-4" aria-hidden /> : <LayoutGrid className="h-4 w-4" aria-hidden />}{v === "menu" ? "Hub menu" : "Hubs strip"}
+          </button>)}
+        </div>}
+        {wide && !quietStore && <div role="group" aria-label="Store layout" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[5] lg:inline-flex" data-testid="store-layout-switch">
           {(["today", "sidebar"] as const).map((l) => <button key={l} type="button" onClick={() => setLayout(l)} aria-pressed={layout === l} title={l === "today" ? "Today: the magazine-style home" : "Sidebar: shelves on the left, a grid of plugins"}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${ring} ${layout === l ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`store-layout-${l}`}>
             {l === "today" ? <LayoutGrid className="h-4 w-4" aria-hidden /> : <PanelLeft className="h-4 w-4" aria-hidden />}{l === "today" ? "Today" : "Sidebar"}
           </button>)}
         </div>}
-        <div aria-hidden className={`hidden lg:order-[6] lg:h-0 lg:basis-full ${sidebarOn ? "" : "lg:block"}`} />
+        <div aria-hidden className={`hidden lg:order-[6] lg:h-0 lg:basis-full ${sidebarOn || quietStore ? "" : "lg:block"}`} />
         {/* The chips scroll sideways; they start on the same edge as the title. */}
-        {sidebarOn ? null : connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
+        {sidebarOn || quietStore ? null : connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
         : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden lg:order-[7] lg:py-0" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
@@ -854,7 +952,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5">
-        {sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
+        {quietStore ? quietBody() : sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
           {connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
           : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more

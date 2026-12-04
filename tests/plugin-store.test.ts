@@ -322,8 +322,8 @@ test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switche
   assert.match(s, /const sidebarOn = wide && layout === "sidebar";/);
   assert.match(s, /matchMedia\?\.\("\(min-width: 1024px\)"\)/);
   // The sidebar replaces the tabs and chips; the content area is the sidebar view.
-  assert.match(s, /\{sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
-  assert.match(s, /lg:p-0\.5 \$\{sidebarOn \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/);
+  assert.match(s, /\{quietStore \? quietBody\(\) : sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
+  assert.match(s, /lg:p-0\.5 \$\{sidebarOn \|\| quietStore \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/);
   for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
   assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
   // Cards use the same Add / Added button as everywhere else.

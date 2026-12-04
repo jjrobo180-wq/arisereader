@@ -90,7 +90,8 @@ test("Arise Feed is a theme only: no plugin, no menu item, Home is the feed with
   assert.match(app, /data-testid="arise-feed-edit"/);
   for (const k of ["onNearEnd={nearEnd}", "setDay(f.health", "pillDoses", "choreDone", "gratitude", "journal", "/api/earshot/feed", "/api/fit/data", "/api/lifehub/bible", "savedVerses", "savedWords", "collections", "earshot", "meditations"]) assert.ok(app.includes(k), k);
   // The theme's preview is the feed itself, not a recolored hub.
-  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /t\.id === "feed" \? \{ preview: \(small: boolean\) => <FeedThemePreview small=\{small\} \/> \}/);
+  // Arise Feed isn't offered any more: the owner trimmed the theme list (Dec 3, 2026, shared/hubLayout.ts SHOWN_THEMES).
+  assert.ok(!readFileSync("shared/hubLayout.ts", "utf8").match(/SHOWN_THEMES[^\n]*"feed"/));
 });
 
 test("each tab shows its own cards: the hello card is only on For you", async () => {

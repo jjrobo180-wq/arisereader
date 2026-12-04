@@ -154,3 +154,18 @@ aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
 [data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-hub-row { justify-content: center; }
 [data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row.quiet-sub { width: 40px !important; min-height: 28px !important; padding: 0 !important; justify-content: center !important; }
 [data-quiet-look="rail"] .quiet-sub-dot { display: block !important; width: 10px; height: 10px; }
+
+/* ── The Plugin Store with a quiet style on (components/plugin-store/PluginStore.tsx, data-quiet-store; the owner,
+   Dec 3, 2026): white, ink #37352f, thin gray lines, Inter; Mac Finder and iPad use the Apple font and blue. ── */
+[data-quiet-store] {
+  --s-bg: #ffffff !important; --s-surface: #ffffff !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important;
+  --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-faint: #76756f !important;
+  --s-chip-on: #37352f !important; --s-chip-on-text: #ffffff !important; --s-accent: #37352f !important; --s-on-accent: #ffffff !important;
+  --s-accent-soft: #f1f1ef !important; --s-accent-text: #37352f !important;
+  font-family: "Inter", system-ui, sans-serif; color-scheme: light;
+}
+[data-quiet-store] :is(.font-extrabold, .font-black) { font-weight: 700 !important; }
+[data-quiet-store] [class*="rounded-[1.1rem]"], [data-quiet-store] [class*="rounded-[1.4rem]"] { border-radius: 10px !important; }
+[data-quiet-store] [class*="shadow-[0_10px_24px"]:hover { box-shadow: none !important; background: #f7f7f5; }
+[data-quiet-store="finder"], [data-quiet-store="ipad"] { font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --s-accent: #0a84ff !important; --s-accent-text: #0a84ff !important; --s-accent-soft: #eef4ff !important; }
+[data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #2a1f5a !important; --s-sub: #5d5385 !important; --s-raised: #f1edfd !important; --s-line: #ece7fb !important; --s-accent: #5b4bc4 !important; --s-accent-text: #5b4bc4 !important; --s-accent-soft: #efeafd !important; --s-chip-on: #2a1f5a !important; }

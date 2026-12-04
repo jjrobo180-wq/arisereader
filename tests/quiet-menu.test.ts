@@ -114,3 +114,15 @@ test("the Inbox panel opens beside the side menu and matches the quiet styles", 
   assert.match(skins, /if \(quietLookNow\(\)\) return "quiet";/);
   assert.match(read("client/src/components/notifSkins.css"), /\.hub-notif\[data-skin="quiet"\] \{/);
 });
+
+test("the Plugin Store in a quiet style: design 9 home, design 1 pages, hub menu or hubs strip", () => {
+  const store = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(store, /const quietStore = wide && !!quietLook;/);
+  assert.match(store, /const body = !query\.trim\(\) && sideSel === "discover" \? quietHome\(\) : sidebarView\("main"\);/);
+  assert.ok(store.includes('data-testid="quiet-store-nav-switch"') && store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
+  assert.match(store, /export const QUIET_NAV_KEY = "arise-store-quiet-nav";/);
+  assert.match(work, /onHome=\{\(\) => \{ setStore\(false\); closeApps\(\); setTab\("overview"\); \}\}/);
+  assert.match(life, /onHome=\{\(\) => \{ setStore\(false\); setSection\("home"\); \}\}/);
+  assert.ok(work.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}') && life.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}'));
+  assert.match(css, /\[data-quiet-store\] \{/);
+});
