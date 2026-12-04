@@ -174,6 +174,9 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
+/** The only themes people can pick besides the menu styles (the owner, Dec 3, 2026): Classic (shown as Original),
+ *  Desktop, Tile and Board Columns. Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
+export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile", "x-t-board"];
 /** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
 export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => layout.menuLook !== "classic";
 
@@ -228,7 +231,9 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const homeSize: Partial<Record<Id, HomeSize>> = {};
   if (r.homeSize && typeof r.homeSize === "object") for (const [k, v] of Object.entries(r.homeSize)) if (isPart(k) && HOME_SIZES.some((z) => z.id === v)) homeSize[k] = v as HomeSize;
   const deskSide: DeskSide = DESK_SIDES.some((s) => s.id === r.deskSide) ? r.deskSide : "left";
-  const menuLookRaw: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
+  const lookPicked: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
+  // A hidden theme (not in SHOWN_THEMES) goes back to the default: the Quiet menu.
+  const menuLookRaw: MenuLook | null = lookPicked === "classic" && isHubThemeId(r.theme) && !SHOWN_THEMES.includes(r.theme) ? null : lookPicked;
   // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
   // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
   const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;

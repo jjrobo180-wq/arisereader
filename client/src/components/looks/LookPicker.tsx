@@ -64,9 +64,9 @@ function Sheet({ info, plain, on, onUse, onClose, accent, variants = [], onVaria
   </div>;
 }
 
-export default function LookPicker({ current, onPick, plain = [], accent = "#5b4fe0", testPrefix = "look", hideClassic = false, hub = false }: { current: string; onPick: (id: string) => void; plain?: PlainTheme[]; accent?: string; testPrefix?: string; hideClassic?: boolean;
-  /** For WorkHub and To Do: previews show the hub's Tasks screen in each look, and the Task screen designs are offered. */ hub?: boolean }) {
-  const groups = groupedLooks().filter((g) => hub || g.group.id !== "tasks");
+export default function LookPicker({ current, onPick, plain = [], accent = "#5b4fe0", testPrefix = "look", hideClassic = false, hub = false, only }: { current: string; onPick: (id: string) => void; plain?: PlainTheme[]; accent?: string; testPrefix?: string; hideClassic?: boolean;
+  /** For WorkHub and To Do: previews show the hub's Tasks screen in each look, and the Task screen designs are offered. */ hub?: boolean; /** Only these looks are offered (the hubs' theme list, shared/hubLayout.ts SHOWN_THEMES). */ only?: readonly string[] }) {
+  const groups = groupedLooks().filter((g) => hub || g.group.id !== "tasks").map((g) => ({ ...g, items: only ? g.items.filter((l) => only.includes(l.id)) : g.items }));
   const [open, setOpen] = useState<string | null>(null);
   const find = (id: string) => groups.flatMap((g) => g.items).find((l) => l.id === id);
   const openInfo = open ? find(open) : undefined, openPlain = open ? plain.find((p) => p.id === open) : undefined;

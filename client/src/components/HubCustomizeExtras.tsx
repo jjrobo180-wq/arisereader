@@ -3,7 +3,7 @@
 // in WorkHub's and LifeHub's Customize.
 import { useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
-import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
+import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, SHOWN_THEMES, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
@@ -25,7 +25,7 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
     {/* The menu styles are listed with the themes (the owner, Dec 3, 2026): Quiet and its variations, or Classic. */}
     <MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />
     <div className="h-3" aria-hidden />
-    <LookPicker current={quietMenu(layout) ? "" : layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
+    <LookPicker current={quietMenu(layout) ? "" : layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub only={SHOWN_THEMES} plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic" && SHOWN_THEMES.includes(t.id)).map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
   </section>;
 }
 

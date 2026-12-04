@@ -75,12 +75,24 @@ test("a menu style is a theme of its own: never mixed with another theme", async
   const { setTheme, setMenuLook } = await import("../shared/hubLayout");
   assert.equal(cleanLayout({ theme: "x-corkboard" }).theme, "classic", "the quiet default replaces an old theme");
   assert.equal(cleanLayout({ theme: "x-corkboard", menuLook: "finder" }).theme, "classic");
-  assert.equal(cleanLayout({ theme: "x-corkboard", menuLook: "classic" }).theme, "x-corkboard");
-  const themed = setTheme(cleanLayout({}), "x-corkboard" as any);
+  assert.equal(cleanLayout({ theme: "desktop", menuLook: "classic" }).theme, "desktop");
+  const themed = setTheme(cleanLayout({}), "tile" as any);
   assert.equal(themed.menuLook, "classic", "picking a theme brings the Classic menu back");
   const styled = setMenuLook(themed, "ipad");
   assert.deepEqual([styled.menuLook, styled.theme], ["ipad", "classic"]);
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
   assert.match(extras, /MENU_LOOKS\.filter\(\(o\) => o\.id !== "classic"\)/, "no separate Classic menu card: the Classic theme is it");
   assert.match(extras, /<LookPicker current=\{quietMenu\(layout\) \? "" : layout\.theme \|\| "classic"\}/);
+});
+
+test("only the owner's list is offered; anyone on a hidden theme goes back to Quiet", async () => {
+  const { SHOWN_THEMES } = await import("../shared/hubLayout");
+  assert.deepEqual([...SHOWN_THEMES], ["classic", "desktop", "tile", "x-t-board"]);
+  for (const id of ["desktop", "tile", "x-t-board", "classic"]) assert.equal(cleanLayout({ theme: id, menuLook: "classic" }).theme, id, id);
+  const hidden = cleanLayout({ theme: "x-corkboard", menuLook: "classic" });
+  assert.equal(quietMenu(hidden), true);
+  assert.equal(hidden.theme, "classic");
+  const extras = read("client/src/components/HubCustomizeExtras.tsx");
+  assert.match(extras, /hub only=\{SHOWN_THEMES\}/);
+  assert.match(extras, /SHOWN_THEMES\.includes\(t\.id\)\)/);
 });
