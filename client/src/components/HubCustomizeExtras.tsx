@@ -22,6 +22,9 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
     <h3 className="text-sm font-black text-slate-900">Theme</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">A different look for your whole hub. Extreme customization is the whole point — try a few.</p>
     <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {(HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
+    {/* The menu styles are listed with the themes (the owner, Dec 3, 2026): Quiet and its variations, or Classic. */}
+    <MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />
+    <h4 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-slate-500">Colors and styles</h4>
     <LookPicker current={layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
   </section>;
 }
@@ -40,21 +43,51 @@ export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = 
   </section>;
 }
 
-/** The menu style: Quiet (design #19, everyone's default), its variations, or Classic (the menu before it). In the Look
- *  tab of Customize, beside Theme (the owner, Dec 3, 2026). Every hub, and kept in step across hubs. */
+/** The menu style: Quiet (design #19, everyone's default), its variations, or Classic (the menu before it). Listed
+ *  first under Theme in Customize › Look (the owner, Dec 3, 2026). Every hub, and kept in step across hubs. */
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
-  return <section className="mb-5" data-testid="menu-look-picker">
-    <h3 className="text-sm font-black text-slate-900">Menu style</h3>
-    <p className="mb-3 mt-1 text-sm text-slate-500">How the menu looks on a computer, in every hub.</p>
-    <div role="radiogroup" aria-label="Menu style" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      {MENU_LOOKS.map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout({ ...layout, menuLook: o.id })} data-testid={`menu-look-${o.id}`}
-        className={`flex min-h-12 items-start gap-3 rounded-xl border px-3 py-2 text-left text-sm ${on ? "bg-slate-50" : "border-slate-200 bg-white"}`} style={on ? { borderColor: dark } : undefined}>
-        <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${on ? "text-white" : "border-slate-300"}`} style={on ? { background: dark, borderColor: dark } : undefined}>{on && <Check className="h-3 w-3" />}</span>
-        <span><span className="block font-bold text-slate-900">{o.label}{o.id === "quiet" ? " (default)" : ""}</span><span className="block text-xs text-slate-500">{o.detail}</span></span>
+  return <div data-testid="menu-look-picker">
+    <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Menu</h4>
+    <div role="radiogroup" aria-label="Menu style" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {MENU_LOOKS.map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout({ ...layout, menuLook: o.id })} data-testid={`menu-look-${o.id}`} title={o.detail}
+        className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
+        <MenuLookPreview id={o.id} />
+        <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
+        {o.id === "quiet" && <span className="-mt-1 px-0.5 text-[11px] text-slate-500">Default</span>}
       </button>; })}
     </div>
-  </section>;
+  </div>;
+}
+
+/** A small picture of each menu style: its side menu, rows and page. */
+function MenuLookPreview({ id }: { id: string }) {
+  const p: Record<string, { bg: string; side: string; row: string; on: string; page?: string; right?: boolean; rail?: boolean; top?: boolean; lights?: boolean; big?: boolean }> = {
+    quiet: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
+    finder: { bg: "#ffffff", side: "#e8e8ec", row: "#c8c8ce", on: "#0a84ff", lights: true },
+    ipad: { bg: "#ffffff", side: "#f2f2f7", row: "#d1d1d6", on: "#ffffff", big: true },
+    lilac: { bg: "#e7e1fb", side: "#e7e1fb", row: "#c9bff0", on: "#ffffff", page: "#ffffff" },
+    right: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", right: true },
+    rail: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", rail: true },
+    list: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
+    classic: { bg: "#f1f5f9", side: "#ffffff", row: "#a5b4fc", on: "#17162a", top: true },
+  };
+  const c = p[id] ?? p.quiet;
+  const sx = c.right ? 46 : c.rail ? 7 : 0, sw = 18;
+  const rows = [0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={sx + 3} y={(c.big ? 11 : c.lights ? 8 : 6) + i * (id === "list" ? 3.6 : 4) + (i > 2 && id !== "list" ? 2 : 0)} width={sw - 6} height={2.2} rx={1} fill={i === 0 ? c.on : c.row} />);
+  return <svg viewBox="0 0 64 40" className="h-auto w-full rounded-lg border border-slate-200" aria-hidden>
+    <rect width="64" height="40" fill={c.bg} />
+    {c.top && <rect x="0" y="0" width="64" height="5" fill="#ffffff" />}
+    {c.rail && <rect x="0" y="0" width="7" height="40" fill="#e3e3e0" />}
+    <rect x={sx} y={c.top ? 5 : 0} width={sw} height={c.top ? 35 : 40} fill={c.side} />
+    {c.lights && <><circle cx={4} cy={3.5} r={1.1} fill="#ff5f57" /><circle cx={7.5} cy={3.5} r={1.1} fill="#febc2e" /><circle cx={11} cy={3.5} r={1.1} fill="#28c840" /></>}
+    {c.big && <rect x={sx + 3} y={4} width={12} height={3.5} rx={1} fill="#1c1c1e" />}
+    {rows}
+    {c.page ? <rect x={21} y={3} width={40} height={34} rx={3} fill={c.page} /> : null}
+    <rect x={c.right ? 6 : 24} y={c.page ? 8 : 7} width={14} height={3} rx={1} fill="#37352f" />
+    <rect x={c.right ? 6 : 24} y={c.page ? 14 : 13} width={30} height={9} rx={1.5} fill="#33402f" />
+    <rect x={c.right ? 6 : 24} y={c.page ? 25 : 24} width={14} height={6} rx={1.5} fill="#e9e9e7" /><rect x={c.right ? 22 : 40} y={c.page ? 25 : 24} width={14} height={6} rx={1.5} fill="#e9e9e7" />
+  </svg>;
 }
 
 /** A tiny picture of each menu position. */
