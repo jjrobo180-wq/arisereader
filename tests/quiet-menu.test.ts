@@ -126,3 +126,15 @@ test("the Plugin Store in a quiet style: design 9 home, design 1 pages, hub menu
   assert.ok(work.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}') && life.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}'));
   assert.match(css, /\[data-quiet-store\] \{/);
 });
+
+test("each sub-hub has a ⋯ menu (edit, share, move, archive, delete) and can be dragged into order", () => {
+  const sw = read("client/src/components/HubSwitch.tsx");
+  for (const t of ["Edit name and color", "Share", "Move up", "Move down", '"Unarchive" : "Archive"', '"Delete" : "Leave"']) assert.ok(sw.includes(t), t);
+  assert.match(sw, /draggable=\{!archived\}/);
+  assert.match(sw, /onDrop=\{drag && drag !== k\.id \? \(e\) => \{ e\.preventDefault\(\); moveTo\(root, drag, k\.id\);/);
+  const lib = read("client/src/lib/hubSpaces.tsx");
+  assert.match(lib, /setMenu: async \(menu: HubMenuPrefs\)/);
+  assert.match(lib, /"\/api\/app-data\/hub-menu"/);
+  assert.match(lib, /useState<"new" \| "mine" \| "join">\(manage \? "mine" : "new"\)/);
+  assert.ok(css.includes(".quiet-sub-menu"));
+});

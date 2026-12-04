@@ -90,7 +90,7 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   assert.match(sw, /\{topHubs\(spaces\)\.map/);
   // In the top bar's switch sub-hubs aren't listed: they're in a row under the top bar, and the hub they're in stays lit.
   // The quiet side menu (list) lists them under their hub, with an arrow (Dec 3, 2026).
-  assert.match(sw, /const kids = subHubsOf\(spaces, root\), open = isOpen\(root\);/);
+  assert.match(sw, /const all = ordered\(subHubsOf\(spaces, root\)\), open = isOpen\(root\);/);
   assert.match(sw, /if \(!list\) return row;/);
   assert.match(sw, /const on = current === cur \|\| \(!list && inside === hub\)/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="bg-slate-100" \/>/);

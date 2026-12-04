@@ -15,12 +15,18 @@ export const HUBS_OPEN_EVENT = "arise:hubs-open";
 export const hubHash = (id: string) => `#/hub/${id}`;
 
 // ─── The list, shared by the switch and the + screen ─────────────────────────
-type State = { spaces: HubSpace[]; looks: HubLooks; loaded: boolean };
-let state: State = { spaces: [], looks: {}, loaded: false };
+/** How the side menu lists sub-hubs (the owner, Dec 3, 2026): the order they were dragged into and the ones archived. */
+export type HubMenuPrefs = { order: string[]; archived: string[] };
+const cleanMenu = (raw: any): HubMenuPrefs => ({
+  order: Array.isArray(raw?.order) ? raw.order.filter((x: unknown) => typeof x === "string").slice(0, 200) : [],
+  archived: Array.isArray(raw?.archived) ? raw.archived.filter((x: unknown) => typeof x === "string").slice(0, 200) : [],
+});
+type State = { spaces: HubSpace[]; looks: HubLooks; menu: HubMenuPrefs; loaded: boolean };
+let state: State = { spaces: [], looks: {}, menu: { order: [], archived: [] }, loaded: false };
 const subs = new Set<() => void>();
 const set = (next: Partial<State>, uid?: number) => {
   state = { ...state, ...next };
-  if (uid) try { localStorage.setItem(`arise-hubspaces:${uid}`, JSON.stringify({ spaces: state.spaces, looks: state.looks })); } catch { /* fine */ }
+  if (uid) try { localStorage.setItem(`arise-hubspaces:${uid}`, JSON.stringify({ spaces: state.spaces, looks: state.looks, menu: state.menu })); } catch { /* fine */ }
   subs.forEach((f) => f());
 };
 let loading: Promise<void> | null = null;
@@ -38,18 +44,19 @@ export function useHubSpaces() {
   const snap = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => state);
   useEffect(() => {
     if (!uid || !token) return;
-    if (!state.loaded) try { const kept = JSON.parse(localStorage.getItem(`arise-hubspaces:${uid}`) || "null"); if (kept) set({ spaces: (kept.spaces || []).map(cleanHubSpace).filter(Boolean), looks: cleanHubLooks(kept.looks) }); } catch { /* fine */ }
+    if (!state.loaded) try { const kept = JSON.parse(localStorage.getItem(`arise-hubspaces:${uid}`) || "null"); if (kept) set({ spaces: (kept.spaces || []).map(cleanHubSpace).filter(Boolean), menu: cleanMenu(kept.menu), looks: cleanHubLooks(kept.looks) }); } catch { /* fine */ }
     if (!loading) loading = refresh(token, uid).finally(() => { loading = null; });
   }, [uid, token]);
   return { ...snap, api: hubApi(token, uid) };
 }
 async function refresh(token: string | null, uid: number) {
   try {
-    const [list, looks] = await Promise.all([
+    const [list, looks, menu] = await Promise.all([
       call<{ spaces: unknown[] }>(token, "/api/hub-spaces"),
       call<{ data: unknown }>(token, "/api/app-data/hub-looks").catch(() => ({ data: null })),
+      call<{ data: unknown }>(token, "/api/app-data/hub-menu").catch(() => ({ data: null })),
     ]);
-    set({ spaces: list.spaces.map(cleanHubSpace).filter((s): s is HubSpace => !!s), looks: cleanHubLooks(looks.data), loaded: true }, uid);
+    set({ spaces: list.spaces.map(cleanHubSpace).filter((s): s is HubSpace => !!s), looks: cleanHubLooks(looks.data), menu: cleanMenu(menu.data), loaded: true }, uid);
   } catch { set({ loaded: true }); }
 }
 const hubApi = (token: string | null, uid: number) => {
@@ -65,6 +72,11 @@ const hubApi = (token: string | null, uid: number) => {
     removeMember: (id: string, userId: number) => one(call(token, `/api/hub-spaces/${id}/remove`, { method: "POST", body: JSON.stringify({ userId }) })),
     leave: async (id: string) => { await call(token, `/api/hub-spaces/${id}/leave`, { method: "POST" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
     remove: async (id: string) => { await call(token, `/api/hub-spaces/${id}`, { method: "DELETE" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
+    /** The side menu's sub-hub order and archive (kept on the account, every device). */
+    setMenu: async (menu: HubMenuPrefs) => {
+      set({ menu: cleanMenu(menu) }, uid);
+      await call(token, "/api/app-data/hub-menu", { method: "PUT", body: JSON.stringify({ data: state.menu }) });
+    },
     /** WorkHub, LifeHub or FamilyHub with your own name and colour. */
     setLook: async (hub: BuiltInHub, look: { name: string; color: string } | null) => {
       const looks = { ...state.looks }; if (look) looks[hub] = look; else delete looks[hub];
@@ -100,18 +112,18 @@ function SwitchRow({ on, onChange, title, sub, testId }: { on: boolean; onChange
   </button>;
 }
 
-export function HubsSheet({ onClose, say, startInside = false }: { onClose: () => void; say?: (m: string) => void; startInside?: boolean }) {
+export function HubsSheet({ onClose, say, startInside = false, manage }: { onClose: () => void; say?: (m: string) => void; startInside?: boolean; /** Open on "Your hubs" with this one's Manage open (the menu's ⋯ › Edit or Share). */ manage?: string }) {
   const { spaces, looks, api } = useHubSpaces();
   const { user } = useAuth();
   const uid = Number(user?.id || 0);
   const here = source;
-  const [tab, setTab] = useState<"new" | "mine" | "join">("new");
+  const [tab, setTab] = useState<"new" | "mine" | "join">(manage ? "mine" : "new");
   const [name, setName] = useState(""); const [color, setColor] = useState<string>(HUB_COLORS[1]);
   const [inside, setInside] = useState(startInside);
   const [base, setBase] = useState<HubBase>(here?.base ?? "work");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(""); const [err, setErr] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(manage ?? null);
   const toast = (m: string) => { say?.(m); };
   const run = async (k: string, fn: () => Promise<unknown>) => { setBusy(k); setErr(""); try { await fn(); } catch (e: any) { setErr(e.message); } finally { setBusy(""); } };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
@@ -294,12 +306,13 @@ let hostClaimed = 0;
 export function HubsSheetHost({ say }: { say?: (m: string) => void }): ReactNode {
   const [open, setOpen] = useState(false);
   const [inside, setInside] = useState(false);
+  const [manage, setManage] = useState<string | undefined>();
   useEffect(() => {
     if (hostClaimed) return;
     const me = ++hostClaimed;
-    const o = (e: Event) => { setInside(!!(e as CustomEvent).detail?.inside); setOpen(true); };
+    const o = (e: Event) => { const d = (e as CustomEvent).detail; setInside(!!d?.inside); setManage(typeof d?.manage === "string" ? d.manage : undefined); setOpen(true); };
     window.addEventListener(HUBS_OPEN_EVENT, o);
     return () => { window.removeEventListener(HUBS_OPEN_EVENT, o); if (hostClaimed === me) hostClaimed = 0; };
   }, []);
-  return open ? <HubsSheet onClose={() => setOpen(false)} say={say} startInside={inside} /> : null;
+  return open ? <HubsSheet onClose={() => setOpen(false)} say={say} startInside={inside} manage={manage} /> : null;
 }

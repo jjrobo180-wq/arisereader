@@ -22,7 +22,9 @@ export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub" | `#/h
 export const DUO_SWITCH_MESSAGE = "arise-duo-switch-hub";
 export type DuoSwitchMessage = { type: typeof DUO_SWITCH_MESSAGE; hub: "workhub" | "lifehub" | "familyhub" };
 import HubMark from "@/components/HubMark";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import type { HubSpace } from "@shared/hubSpaces";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 
@@ -31,7 +33,9 @@ export type HubSwitchCurrent = "hub" | "todo" | "family" | `space:${string}`;
 
 export default function HubSwitch({ current, night, list = false }: { current: HubSwitchCurrent; night?: boolean; /** One row per hub, for the quiet side menu on a computer. */ list?: boolean }) {
   // Your names and colours for the three hubs, your own hubs, and their sub-hubs (Dec 2, 2026: lib/hubSpaces.tsx).
-  const { spaces, looks } = useHubSpaces();
+  const { spaces, looks, menu, api } = useHubSpaces();
+  const { user } = useAuth();
+  const me = Number(user?.id || 0);
   // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
   const item = (on: boolean) => list ? `quiet-row${on ? " quiet-on" : ""}` : `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${night
     ? on ? "" : "hover:bg-white/10"
@@ -50,23 +54,73 @@ export default function HubSwitch({ current, night, list = false }: { current: H
   const [shut, setShut] = useState<string[]>([]);
   const isOpen = (root: string) => opened.includes(root) || (root === hereRoot && !shut.includes(root));
   const toggle = (root: string) => { if (isOpen(root)) { setOpened((x) => x.filter((y) => y !== root)); setShut((x) => [...x, root]); } else { setShut((x) => x.filter((y) => y !== root)); setOpened((x) => [...x, root]); } };
-  const withSubs = (root: string, name: string, row: ReactNode): ReactNode => {
+  // Each sub-hub has a ⋯ menu (edit, share, move, archive, delete) and can be dragged into a new order (the owner,
+  // Dec 3, 2026). The order and the archive are kept on the account (lib/hubSpaces.tsx setMenu).
+  const [drag, setDrag] = useState<string | null>(null);
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [showArchived, setShowArchived] = useState<string[]>([]);
+  const ordered = (kids: HubSpace[]) => { const at = (id: string) => { const i = menu.order.indexOf(id); return i < 0 ? 1e6 : i; }; return [...kids].sort((a, b) => at(a.id) - at(b.id)); };
+  const saveOrder = (ids: string[]) => { void api.setMenu({ ...menu, order: [...ids, ...menu.order.filter((x) => !ids.includes(x))] }).catch(() => {}); };
+  const moveTo = (root: string, from: string, to: string) => {
+    const ids = ordered(subHubsOf(spaces, root)).map((k) => k.id).filter((x) => x !== from);
+    ids.splice(Math.max(0, ids.indexOf(to)), 0, from);
+    saveOrder(ids);
+  };
+  const moveBy = (root: string, id: string, by: -1 | 1) => {
+    const ids = ordered(subHubsOf(spaces, root)).filter((k) => !menu.archived.includes(k.id)).map((k) => k.id);
+    const i = ids.indexOf(id), j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    saveOrder(ids);
+  };
+  const archive = (id: string, on: boolean) => { setMenuFor(null); void api.setMenu({ ...menu, archived: on ? [...menu.archived.filter((x) => x !== id), id] : menu.archived.filter((x) => x !== id) }).catch(() => {}); };
+  const manage = (id: string) => { setMenuFor(null); window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { manage: id } })); };
+  const removeSub = async (k: HubSpace, parentHref: string) => {
+    setMenuFor(null);
+    const owner = k.ownerId === me;
+    if (!window.confirm(owner ? `Delete ${k.name}? Everything in it is deleted for everyone in it.` : `Leave ${k.name}? You can join again with its code.`)) return;
+    try { if (owner) await api.remove(k.id); else await api.leave(k.id); if (openId === k.id) window.location.replace(parentHref); }
+    catch (e) { window.alert((e as Error)?.message || "That didn't work. Try again."); }
+  };
+  const subRow = (root: string, k: HubSpace, parentHref: string, archived: boolean) => <div key={k.id} className="quiet-sub-item" data-dragging={drag === k.id ? "true" : undefined}
+    draggable={!archived} onDragStart={(e) => { setDrag(k.id); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDrag(null)}
+    onDragOver={drag && drag !== k.id ? (e) => e.preventDefault() : undefined} onDrop={drag && drag !== k.id ? (e) => { e.preventDefault(); moveTo(root, drag, k.id); setDrag(null); } : undefined}>
+    <a href={hubHash(k.id)} onClick={(e) => switchHub(hubHash(k.id) as `#/hub/${string}`, e)} aria-current={openId === k.id ? "page" : undefined} className="quiet-row quiet-sub" title={`${k.name} (a sub-hub)`} data-testid={`sub-hub-${k.id}`}>
+      <span aria-hidden className="quiet-sub-dot" style={{ background: k.color }} /><span className="truncate">{k.name}</span></a>
+    <button type="button" onClick={() => setMenuFor(menuFor === k.id ? null : k.id)} aria-haspopup="menu" aria-expanded={menuFor === k.id} aria-label={`${k.name} options`} title="Options" className="quiet-sub-more" data-testid={`sub-hub-more-${k.id}`}><MoreHorizontal className="h-4 w-4" /></button>
+    {menuFor === k.id && <>
+      <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-[70] cursor-default" onClick={() => setMenuFor(null)} />
+      <div role="menu" aria-label={`${k.name} options`} className="quiet-sub-menu" data-testid={`sub-hub-menu-${k.id}`}>
+        <button type="button" role="menuitem" onClick={() => manage(k.id)}>Edit name and color</button>
+        <button type="button" role="menuitem" onClick={() => manage(k.id)}>Share</button>
+        {!archived && <><button type="button" role="menuitem" onClick={() => { setMenuFor(null); moveBy(root, k.id, -1); }}>Move up</button>
+        <button type="button" role="menuitem" onClick={() => { setMenuFor(null); moveBy(root, k.id, 1); }}>Move down</button></>}
+        <button type="button" role="menuitem" onClick={() => archive(k.id, !archived)} data-testid={`sub-hub-archive-${k.id}`}>{archived ? "Unarchive" : "Archive"}</button>
+        <button type="button" role="menuitem" className="quiet-danger" onClick={() => void removeSub(k, parentHref)}>{k.ownerId === me ? "Delete" : "Leave"}</button>
+      </div>
+    </>}
+  </div>;
+  const withSubs = (root: string, name: string, row: ReactNode, parentHref: string = hubHash(root)): ReactNode => {
     if (!list) return row;
-    const kids = subHubsOf(spaces, root), open = isOpen(root);
+    const all = ordered(subHubsOf(spaces, root)), open = isOpen(root);
+    const kids = all.filter((k) => !menu.archived.includes(k.id)), gone = all.filter((k) => menu.archived.includes(k.id));
+    const seeGone = showArchived.includes(root);
     return <div key={`g-${root}`} className="quiet-hub" data-testid={`hub-group-${root}`}>
       <div className="quiet-hub-row">{row}
-        {(kids.length > 0 || root === hereRoot) && <button type="button" onClick={() => toggle(root)} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${name}'s sub-hubs`} title={`${name}'s sub-hubs`} className="quiet-hub-toggle" data-testid={`hub-subs-${root}`}>
+        {(all.length > 0 || root === hereRoot) && <button type="button" onClick={() => toggle(root)} aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${name}'s sub-hubs`} title={`${name}'s sub-hubs`} className="quiet-hub-toggle" data-testid={`hub-subs-${root}`}>
           <ChevronRight className={`h-3.5 w-3.5 transition ${open ? "rotate-90" : ""}`} /></button>}
       </div>
-      {open && kids.map((k) => <a key={k.id} href={hubHash(k.id)} onClick={(e) => switchHub(hubHash(k.id) as `#/hub/${string}`, e)} aria-current={openId === k.id ? "page" : undefined} className="quiet-row quiet-sub" title={`${k.name} (a sub-hub of ${name})`} data-testid={`sub-hub-${k.id}`}>
-        <span aria-hidden className="quiet-sub-dot" style={{ background: k.color }} /><span className="truncate">{k.name}</span></a>)}
+      {open && kids.map((k) => subRow(root, k, parentHref, false))}
+      {open && gone.length > 0 && <button type="button" onClick={() => setShowArchived((x) => (seeGone ? x.filter((y) => y !== root) : [...x, root]))} aria-expanded={seeGone} className="quiet-row quiet-sub quiet-archived-toggle" data-testid={`sub-hub-archived-${root}`}>
+        <span>{seeGone ? "Hide archived" : `Archived (${gone.length})`}</span></button>}
+      {open && seeGone && gone.map((k) => subRow(root, k, parentHref, true))}
       {open && root === hereRoot && <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } }))} className="quiet-row quiet-sub" data-testid="sub-hub-add"><Plus className="h-3.5 w-3.5" /><span>New sub-hub</span></button>}
     </div>;
   };
   const builtIn = (hub: "work" | "life" | "family", cur: HubSwitchCurrent, href: "#/workhub" | "#/lifehub" | "#/familyhub", tone: "work" | "life" | "family", testId?: string) => {
     const on = current === cur || (!list && inside === hub), look = looks[hub];
-    return withSubs(hub, builtInName(looks, hub), <a href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
-      <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>{builtInName(looks, hub)}</span></a>);
+    return withSubs(hub, builtInName(looks, hub), <a key={hub} href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
+      <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>{builtInName(looks, hub)}</span></a>, href);
   };
   const own = (id: string, name: string, color: string, sub = false) => {
     const on = openId === id || (!list && inside === id);
