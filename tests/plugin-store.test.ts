@@ -286,3 +286,18 @@ test("the gallery's look (Dec 2, 2026): a tile for each group, shelves that page
   assert.match(s, /data-testid="plugin-shelf-pages"/, "columns of three rows that scroll sideways");
   assert.match(s, /\{t === "all" \? "Discover" : t === "premium" \? "Premium" : "Mini"\}/, "short tab names: nothing truncated");
 });
+
+test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones keep the Plugin of the day card", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  // Title, tabs and search share one row on a computer; on a phone they stack as before.
+  assert.match(s, /data-testid="plugin-store-toprow"/);
+  assert.match(s, /lg:order-3 lg:ml-auto lg:w-\[340px\]/, "search on the right of the row");
+  // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
+  assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
+  assert.match(s, /<section aria-labelledby="ps-spotlight" className="lg:hidden">/);
+  for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
+  assert.doesNotMatch(s, /Top this week|New this week/);
+  // One-tap adds use the same add as every other button (the hub can refuse it on the free plan).
+  assert.match(s, /on \? setOpenId\(q\.id\) : toggle\(q, true\)/);
+});
