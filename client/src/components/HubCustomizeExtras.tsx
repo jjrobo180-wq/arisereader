@@ -22,10 +22,8 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
     <h3 className="text-sm font-black text-slate-900">Theme</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">A different look for your whole hub. Extreme customization is the whole point — try a few.</p>
     <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {quietMenu(layout) ? MENU_LOOKS.find((m) => m.id === (layout.menuLook ?? "quiet"))?.label : (HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
-    {/* The menu styles are listed with the themes (the owner, Dec 3, 2026): Quiet and its variations, or Classic. */}
+    {/* One list, one pick (the owner, Dec 3, 2026): the menu styles, then the older themes, all as the same cards. */}
     <MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />
-    <div className="h-3" aria-hidden />
-    <LookPicker current={quietMenu(layout) ? "" : layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub only={SHOWN_THEMES} plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic" && SHOWN_THEMES.includes(t.id)).map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
   </section>;
 }
 
@@ -48,15 +46,43 @@ export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = 
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
   return <div data-testid="menu-look-picker">
-    <div role="radiogroup" aria-label="Themes with the new menu" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setMenuLook(layout, o.id))} data-testid={`menu-look-${o.id}`} title={o.detail}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
         <MenuLookPreview id={o.id} />
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
         {o.id === "quiet" && <span className="-mt-1 px-0.5 text-[11px] text-slate-500">Default</span>}
       </button>; })}
+      {OLDER_THEMES.map((o) => { const t = HUB_THEMES.find((x) => x.id === o.id); if (!t) return null; const on = now === "classic" && (layout.theme || "classic") === o.id;
+        return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, o.id as HubThemeId))} data-testid={`hub-theme-${o.id}`} title={t.tagline}
+        className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
+        <ThemePreview colors={themeColors(t)} />
+        <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
+      </button>; })}
     </div>
   </div>;
+}
+
+/** The older themes still offered (shared/hubLayout.ts SHOWN_THEMES), with the names the theme list has always shown. */
+const OLDER_THEMES: { id: string; label: string }[] = [
+  { id: "classic", label: "Original" }, { id: "desktop", label: "Desktop" }, { id: "tile", label: "Tile" }, { id: "x-t-board", label: "Board Columns" },
+];
+type ThemeColors = { bg: string; card: string; ink: string; accent: string; line: string };
+const themeColors = (t: (typeof HUB_THEMES)[number]): ThemeColors => t.look
+  ? { bg: t.look.bg, card: t.look.card, ink: t.look.ink, accent: t.look.accent, line: t.look.line }
+  : (() => { const c = plainColors(t); return { bg: c.bg, card: c.card, ink: c.ink, accent: c.accent, line: c.line }; })();
+/** The same small picture as the menu styles' (MenuLookPreview), in a theme's own colors: its top bar, menu and page. */
+function ThemePreview({ colors: c }: { colors: ThemeColors }) {
+  return <svg viewBox="0 0 64 40" className="h-auto w-full rounded-lg border border-slate-200" aria-hidden>
+    <rect width="64" height="40" fill={c.bg} />
+    <rect x="0" y="0" width="64" height="5" fill={c.card} /><rect x="3" y="1.5" width="8" height="2" rx="1" fill={c.ink} />
+    <rect x="0" y="5" width="18" height="35" fill={c.card} />
+    {[0, 1, 2, 3, 4, 5].map((i) => <rect key={i} x={3} y={9 + i * 4.5} width={3} height={3} rx={0.8} fill={i === 0 ? c.ink : c.accent} />)}
+    {[0, 1, 2, 3, 4, 5].map((i) => <rect key={`l${i}`} x={7.5} y={9.6 + i * 4.5} width={8} height={1.8} rx={0.9} fill={c.line} />)}
+    <rect x={24} y={9} width={14} height={3} rx={1} fill={c.ink} />
+    <rect x={24} y={15} width={34} height={9} rx={1.5} fill="#33402f" />
+    <rect x={24} y={26} width={16} height={6} rx={1.5} fill={c.card} stroke={c.line} strokeWidth={0.5} /><rect x={42} y={26} width={16} height={6} rx={1.5} fill={c.card} stroke={c.line} strokeWidth={0.5} />
+  </svg>;
 }
 
 /** A small picture of each menu style: its side menu, rows and page. */

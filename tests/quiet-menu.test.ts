@@ -28,7 +28,9 @@ test("Customize has the Menu style choice in every hub, and it carries across hu
   // Listed under Theme (Customize › Look), first, in every hub: ThemePicker draws them.
   const theme = extras.slice(extras.indexOf("export function ThemePicker"), extras.indexOf("export function DeskSidePicker"));
   assert.match(theme, /<MenuLookPicker layout=\{layout\} setLayout=\{setLayout\} dark=\{dark\} \/>/);
-  assert.ok(theme.indexOf("<MenuLookPicker") < theme.indexOf("<LookPicker"), "menu styles come first");
+  // One grid of the same cards: the older themes are drawn there too, not by the big look picker.
+  assert.ok(!theme.includes("<LookPicker"), "no separate picker for the older themes");
+  assert.match(extras, /<ThemePreview colors=\{themeColors\(t\)\} \/>/);
   assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook"\]/);
 });
 
@@ -82,7 +84,7 @@ test("a menu style is a theme of its own: never mixed with another theme", async
   assert.deepEqual([styled.menuLook, styled.theme], ["ipad", "classic"]);
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
   assert.match(extras, /MENU_LOOKS\.filter\(\(o\) => o\.id !== "classic"\)/, "no separate Classic menu card: the Classic theme is it");
-  assert.match(extras, /<LookPicker current=\{quietMenu\(layout\) \? "" : layout\.theme \|\| "classic"\}/);
+  assert.match(extras, /const on = now === "classic" && \(layout\.theme \|\| "classic"\) === o\.id;/);
 });
 
 test("only the owner's list is offered; anyone on a hidden theme goes back to Quiet", async () => {
@@ -93,6 +95,5 @@ test("only the owner's list is offered; anyone on a hidden theme goes back to Qu
   assert.equal(quietMenu(hidden), true);
   assert.equal(hidden.theme, "classic");
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
-  assert.match(extras, /hub only=\{SHOWN_THEMES\}/);
-  assert.match(extras, /SHOWN_THEMES\.includes\(t\.id\)\)/);
+  assert.match(extras, /\{ id: "classic", label: "Original" \}, \{ id: "desktop", label: "Desktop" \}, \{ id: "tile", label: "Tile" \}, \{ id: "x-t-board", label: "Board Columns" \}/);
 });
