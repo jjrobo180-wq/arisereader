@@ -7,6 +7,7 @@
 //  - leaving the page, switching apps or signing out saves first;
 //  - a phone or computer left open picks up newer work done elsewhere (and if both changed,
 //    the teacher is asked which copy to keep, so nothing is written over silently).
+import { openWithTimeLimit } from "@/lib/openWithTimeLimit";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { API_BASE } from "@/lib/queryClient";
 import { HubSaver, type SaveView } from "@/lib/hubSaver";
@@ -206,7 +207,10 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
       return () => { cancelled = true; leave(); markHubOpen(MEM, userId, false); };
     }
     setLoaded(false);
-    fetch(wsUrl, { headers: authHeaders(token), cache: "no-store" })
+    // A request the phone never hears back from (a weak signal, the server restarting) used to leave "Opening your
+    // Arise WorkHub…" up for good (Dec 4, 2026): each try now gives up after 12 seconds and is tried again, twice,
+    // before the page says it couldn't load (with Try again).
+    openWithTimeLimit(wsUrl, { headers: authHeaders(token), cache: "no-store" }, live)
       .then(async (r) => {
         const data = await r.json().catch(() => null);
         if (r.status === 402 && data?.code === HUB_REQUIRED) return { needsPlan: true } as const;
