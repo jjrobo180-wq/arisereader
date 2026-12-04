@@ -105,3 +105,12 @@ test("the menu says Hubs, and each hub's sub-hubs open under it", () => {
   assert.ok(sw.includes('data-testid={`hub-subs-${root}`}') && sw.includes('className="quiet-row quiet-sub"'));
   assert.ok(css.includes(".quiet-hub-toggle"));
 });
+
+test("the Inbox panel opens beside the side menu and matches the quiet styles", () => {
+  const bell = read("client/src/components/NotificationBell.tsx");
+  assert.match(bell, /if \(label && rect && !mobile\) \{/);
+  assert.match(bell, /left: Math\.round\(rect\.right \+ 10\)/);
+  const skins = read("client/src/components/notifSkins.ts");
+  assert.match(skins, /if \(quietLookNow\(\)\) return "quiet";/);
+  assert.match(read("client/src/components/notifSkins.css"), /\.hub-notif\[data-skin="quiet"\] \{/);
+});

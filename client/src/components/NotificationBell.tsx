@@ -9,7 +9,7 @@ import { useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { onNotificationsRefresh, relativeTime, sessionToken } from "@/lib/notifications";
-import { notifSkin, notifWords } from "@/components/notifSkins";
+import { notifSkin, notifWords, quietLookNow } from "@/components/notifSkins";
 import "@/components/notifSkins.css";
 import { CONNECT_INVITE_URL, type FeedCategory, type FeedItem, type FeedResponse } from "@shared/notifications";
 import { addDismissals, cleanKeys, dismissedKeys, isLocalKey, parseDismissals, type Dismissal } from "@shared/notificationDismiss";
@@ -125,7 +125,7 @@ export function NotificationBell({
     return () => window.removeEventListener("storage", onStorage);
   }, [cache]);
   const [actionError, setActionError] = useState("");
-  const [position, setPosition] = useState<{ top: number; right: number; mobile: boolean }>({ top: 64, right: 16, mobile: true });
+  const [position, setPosition] = useState<{ top: number; right: number; left?: number; mobile: boolean }>({ top: 64, right: 16, mobile: true });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const sequence = useRef(0);
@@ -210,8 +210,13 @@ export function NotificationBell({
   const place = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
     const mobile = window.innerWidth < 640;
+    // In the quiet side menu (label) the bell is on the left edge: the panel opens beside the menu, not under it.
+    if (label && rect && !mobile) {
+      setPosition({ top: Math.max(8, Math.min(Math.round(rect.top), window.innerHeight - 660)), right: 0, left: Math.round(rect.right + 10), mobile });
+      return;
+    }
     setPosition({ top: Math.round((rect?.bottom ?? 56) + 8), right: Math.max(8, Math.round(window.innerWidth - (rect?.right ?? window.innerWidth - 16))), mobile });
-  }, []);
+  }, [label]);
   useLayoutEffect(() => {
     if (!open) return;
     place();
@@ -355,9 +360,10 @@ export function NotificationBell({
       ref={panelRef}
       role="dialog"
       aria-label="Notifications"
-      style={position.mobile ? { top: position.top, left: 8, right: 8 } : { top: position.top, right: position.right, width: 420 }}
+      style={position.mobile ? { top: position.top, left: 8, right: 8 } : position.left !== undefined ? { top: position.top, left: position.left, width: 420 } : { top: position.top, right: position.right, width: 420 }}
       className="hub-notif fixed z-[10000] flex max-h-[min(78vh,640px)] flex-col overflow-hidden"
       data-skin={skin || "plain"}
+      data-quiet-look={skin === "quiet" ? quietLookNow() : undefined}
     >
       <div className="nf-head flex shrink-0 items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">

@@ -61,8 +61,16 @@ const WORDS: Record<string, Partial<NotifWords>> = {
 };
 
 /** The hub theme showing right now, as a skin name for the panel ("" = the plain dark panel). */
+/** The quiet menu style on show (Quiet, Mac Finder, iPad…), from the hub page (pages/TeacherHub.tsx, AriseTodo.tsx). */
+export function quietLookNow(): string {
+  if (typeof document === "undefined") return "";
+  return document.querySelector<HTMLElement>("[data-quiet-look]")?.dataset.quietLook || "";
+}
+
 export function notifSkin(): string {
   if (typeof document === "undefined") return "";
+  // The quiet menu styles (the owner, Dec 3, 2026): the panel matches them, white and plain like the side menu.
+  if (quietLookNow()) return "quiet";
   const d = document.documentElement.dataset;
   const theme = d.hubLook || d.hubTheme || "";
   if (theme && theme !== "classic") return theme;

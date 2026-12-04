@@ -178,3 +178,21 @@
 
 /* The bell's count in each look's own accent (it was the same pink everywhere). */
 html[data-hub-look] [data-testid="notification-bell"] > span { background: var(--an-violet); color: var(--an-on-accent); --tw-ring-color: var(--an-bg); border-radius: max(var(--an-radius), 4px); }
+
+
+/* ── The quiet menu styles (Quiet, Mac Finder, iPad, Lilac panel…; the owner, Dec 3, 2026): white and plain like the
+   side menu, thin gray lines, Inter, soft gray icons. Mac Finder and iPad use the Apple font and blue. ── */
+.hub-notif[data-skin="quiet"] {
+  --nf-bg: #ffffff; --nf-head: #ffffff; --nf-ink: #37352f; --nf-muted: #6b6a66; --nf-line: #e9e9e7; --nf-hover: #f7f7f5;
+  --nf-accent: #37352f; --nf-chip: #f1f1ef; --nf-chip-ink: #37352f; --nf-alert: #fdebec; --nf-alert-ink: #c4554d;
+  --nf-sec: rgba(255,255,255,.96); --nf-dot-needs: #d9730d; --nf-dot-upd: #0f7b6c;
+  --nf-radius: 10px; --nf-chip-radius: 6px; --nf-font: "Inter", system-ui, sans-serif; --nf-title-font: "Inter", system-ui, sans-serif;
+  --nf-shadow: 0 12px 32px rgba(15,15,15,.12), 0 0 0 1px rgba(15,15,15,.04); --nf-border: 1px solid #e9e9e7;
+}
+.hub-notif[data-skin="quiet"] .nf-h, .hub-notif[data-skin="quiet"] .nf-title { font-weight: 600 !important; }
+.hub-notif[data-skin="quiet"] :is(.font-black, .font-extrabold) { font-weight: 600 !important; }
+.hub-notif[data-skin="quiet"][data-quiet-look="finder"], .hub-notif[data-skin="quiet"][data-quiet-look="ipad"] {
+  --nf-font: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --nf-title-font: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  --nf-accent: #0a84ff; --nf-chip: #eef4ff; --nf-chip-ink: #0a84ff; --nf-dot-needs: #ff9f0a; --nf-dot-upd: #0a84ff; --nf-radius: 12px;
+}
+.hub-notif[data-skin="quiet"][data-quiet-look="lilac"] { --nf-ink: #2a1f5a; --nf-muted: #5d5385; --nf-line: #ece7fb; --nf-hover: #f5f2fe; --nf-chip: #efeafd; --nf-chip-ink: #5b4bc4; --nf-accent: #5b4bc4; --nf-radius: 14px; }
