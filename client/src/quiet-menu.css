@@ -381,7 +381,11 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-phone-look="finder"] main, [data-phone-look="ipad"] main { font-family: var(--quiet-apple); }
 [data-phone-look="ipad"] { background: #f2f2f7 !important; }
 [data-phone-look="lilac"] { background: #e7e1fb !important; }
-[data-phone-look="lilac"] main { margin: 10px; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; }
+/* Lilac on a phone (the owner, Dec 4, 2026: "a huge layout fix"): the page is a white panel with room inside it, on
+   lilac reaching the top and bottom of the screen; nothing in it reaches the panel's edge or spills past it. */
+html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { background: #e7e1fb !important; }
+[data-phone-look="lilac"] main { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; overflow-x: clip; }
+[data-phone-look="lilac"] main > * { max-width: 100%; }
 .plm-railstrip { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
 .plm-railstrip > a { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #f1f0ec; font: 700 13px "Inter", system-ui, sans-serif; text-decoration: none; }
 .plm-railstrip-crumb { font-size: 13px; color: #6b6a66; }
@@ -416,3 +420,5 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 /* The Plugin Store on a phone (prototype 3, Dec 4, 2026: data-phone-store): the bottom bar and its menus stay on top. */
 body:has([data-phone-store]) .plm { z-index: 82; }
 body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
+/* LifeHub's page has no padding around it on a phone, so its Lilac panel keeps its own 10px from the screen's edges. */
+[data-phone-hub="life"][data-phone-look="lilac"] main { margin: 6px 10px 0 !important; }
