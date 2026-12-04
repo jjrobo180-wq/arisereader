@@ -154,3 +154,10 @@ test("quiet store: no sub-hub tabs in the header; sub-hubs sit in the hubs strip
   assert.match(store, /\{h === subRoot && subKids\.map\(\(k\) => \{ const on = subOpenId === k\.id;/);
   assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(hubHash(k.id))}"));
 });
+
+test("the quiet store keeps its look after a hub or sub-hub switch (the look is watched, not read once)", () => {
+  const src = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.match(src, /new MutationObserver\(check\)/);
+  assert.match(src, /attributeFilter: \["data-quiet-look"\]/);
+  assert.doesNotMatch(src, /const quietLook = useMemo\(/);
+});

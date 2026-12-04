@@ -629,7 +629,17 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // and a grid of cards). Two ways out to the hub, switched in the header and kept on this device: "menu" keeps the
   // hub's own side menu beside the store (its categories move into the page as chips), "strip" is a narrow strip with
   // Home and the hubs, then the store's categories.
-  const quietLook = useMemo(() => (typeof document === "undefined" ? "" : document.querySelector<HTMLElement>("[data-quiet-look]")?.dataset.quietLook || ""), []);
+  // Watched, not read once: after a hub or sub-hub switch the page reloads and the store reopens before the hub has
+  // loaded its layout, so the look shows up a moment later.
+  const readQuietLook = () => (typeof document === "undefined" ? "" : document.querySelector<HTMLElement>("[data-quiet-look]")?.dataset.quietLook || "");
+  const [quietLook, setQuietLook] = useState(readQuietLook);
+  useEffect(() => {
+    const check = () => setQuietLook(readQuietLook());
+    check();
+    const watch = new MutationObserver(check);
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-quiet-look"], childList: true });
+    return () => watch.disconnect();
+  }, []);
   const quietStore = wide && !!quietLook;
   const [qNav, setQNavState] = useState<"menu" | "strip">(() => { try { return localStorage.getItem(QUIET_NAV_KEY) === "strip" ? "strip" : "menu"; } catch { return "menu"; } });
   const setQNav = (v: "menu" | "strip") => { setQNavState(v); try { localStorage.setItem(QUIET_NAV_KEY, v); } catch { /* this visit only */ } };
@@ -641,7 +651,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [quietStore, qNav]);
+  }, [quietStore, qNav, quietLook]);
   /** In the sidebar layout: show everything, only what isn't added yet, or only what's added; and A–Z or the store's order. */
   const [sbShow, setSbShow] = useState<"all" | "new" | "added">("all");
   const [sbAz, setSbAz] = useState(false);
