@@ -3,7 +3,7 @@
 // in WorkHub's and LifeHub's Customize.
 import { useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
-import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, quietMenu, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
+import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
@@ -21,11 +21,11 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
   return <section>
     <h3 className="text-sm font-black text-slate-900">Theme</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">A different look for your whole hub. Extreme customization is the whole point — try a few.</p>
-    <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {(HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
+    <p className="mb-3 text-sm font-bold" style={{ color: "#7c5cff" }} data-testid="hub-theme-now">Using now: {quietMenu(layout) ? MENU_LOOKS.find((m) => m.id === (layout.menuLook ?? "quiet"))?.label : (HUB_THEMES.find((t) => t.id === (layout.theme || "classic")) ?? HUB_THEMES[0]).name}</p>
     {/* The menu styles are listed with the themes (the owner, Dec 3, 2026): Quiet and its variations, or Classic. */}
     <MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />
-    <h4 className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-slate-500">Colors and styles</h4>
-    <LookPicker current={layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
+    <div className="h-3" aria-hidden />
+    <LookPicker current={quietMenu(layout) ? "" : layout.theme || "classic"} onPick={(id) => setLayout(setTheme(layout, id as HubThemeId))} testPrefix="hub-theme" hub plain={HUB_THEMES.filter((t) => !t.look && t.id !== "classic").map((t) => ({ id: t.id, name: t.name, blurb: t.tagline, swatch: t.swatch, colors: plainColors(t), ...(t.id === "feed" ? { preview: (small: boolean) => <FeedThemePreview small={small} /> } : {}) }))} accent="#7c5cff" />
   </section>;
 }
 
@@ -48,9 +48,8 @@ export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = 
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
   return <div data-testid="menu-look-picker">
-    <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Menu</h4>
-    <div role="radiogroup" aria-label="Menu style" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {MENU_LOOKS.map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout({ ...layout, menuLook: o.id })} data-testid={`menu-look-${o.id}`} title={o.detail}
+    <div role="radiogroup" aria-label="Themes with the new menu" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setMenuLook(layout, o.id))} data-testid={`menu-look-${o.id}`} title={o.detail}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
         <MenuLookPreview id={o.id} />
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>

@@ -78,6 +78,8 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   if (!sameBothHubs()) return layout;
   const out: any = { ...layout };
   for (const k of LOOK_PARTS) if (typeof local[k] === "string" && (k in out || k === "menuLook")) out[k] = local[k];
+  // A menu style and another theme never mix (shared/hubLayout.ts): a quiet style keeps Classic's colors.
+  if (out.menuLook !== "classic") out.theme = "classic";
   return out;
 }
 /** A layout about to be saved, stamped when its look changed (theme, menu) so it wins on every device; remembered here too. */

@@ -228,11 +228,14 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const homeSize: Partial<Record<Id, HomeSize>> = {};
   if (r.homeSize && typeof r.homeSize === "object") for (const [k, v] of Object.entries(r.homeSize)) if (isPart(k) && HOME_SIZES.some((z) => z.id === v)) homeSize[k] = v as HomeSize;
   const deskSide: DeskSide = DESK_SIDES.some((s) => s.id === r.deskSide) ? r.deskSide : "left";
-  const theme: HubThemeId = isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
+  const menuLookRaw: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
+  // A menu style is a theme of its own and never mixes with another (the owner, Dec 3, 2026): while a quiet style is on
+  // (everyone's default), the colors are Classic's; picking any other theme turns the menu back to Classic.
+  const theme: HubThemeId = menuLookRaw !== "classic" ? DEFAULT_HUB_THEME : isHubThemeId(r.theme) ? r.theme : DEFAULT_HUB_THEME;
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
-  const menuLook: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
+  const menuLook = menuLookRaw;
   return { ...(menuLook ? { menuLook } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
@@ -262,4 +265,7 @@ export const sizeOf = (layout: AnyLayout, id: string): HomeSize => layout.homeSi
 export const resizeSection = <L extends AnyLayout>(layout: L, id: string, size: HomeSize): L => ({ ...layout, homeSize: { ...layout.homeSize, [id]: size } });
 
 /** The layout with a new visual theme chosen (see shared/appThemes.ts). */
-export const setTheme = <L extends AnyLayout>(layout: L, theme: HubThemeId): L => ({ ...layout, theme });
+/** Picks a theme. The menu styles are themes too, and only one is ever on: a color theme brings back the Classic menu. */
+export const setTheme = <L extends AnyLayout>(layout: L, theme: HubThemeId): L => ({ ...layout, theme, menuLook: "classic" });
+/** Picks a menu style (Quiet, Mac Finder…), which replaces whatever theme was on. */
+export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook): L => ({ ...layout, theme: DEFAULT_HUB_THEME, menuLook });

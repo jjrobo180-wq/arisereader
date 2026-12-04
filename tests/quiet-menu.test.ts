@@ -70,3 +70,17 @@ test("quiet styles show the hub a little smaller, and Home's widgets go quiet to
   assert.match(css, /height: calc\(100vh \/ 0\.9\)/);
   assert.match(css, /\[data-quiet-page\] main :is\(section, article, div\)\[class\*="shadow"\] \{ box-shadow: none !important; \}/);
 });
+
+test("a menu style is a theme of its own: never mixed with another theme", async () => {
+  const { setTheme, setMenuLook } = await import("../shared/hubLayout");
+  assert.equal(cleanLayout({ theme: "x-corkboard" }).theme, "classic", "the quiet default replaces an old theme");
+  assert.equal(cleanLayout({ theme: "x-corkboard", menuLook: "finder" }).theme, "classic");
+  assert.equal(cleanLayout({ theme: "x-corkboard", menuLook: "classic" }).theme, "x-corkboard");
+  const themed = setTheme(cleanLayout({}), "x-corkboard" as any);
+  assert.equal(themed.menuLook, "classic", "picking a theme brings the Classic menu back");
+  const styled = setMenuLook(themed, "ipad");
+  assert.deepEqual([styled.menuLook, styled.theme], ["ipad", "classic"]);
+  const extras = read("client/src/components/HubCustomizeExtras.tsx");
+  assert.match(extras, /MENU_LOOKS\.filter\(\(o\) => o\.id !== "classic"\)/, "no separate Classic menu card: the Classic theme is it");
+  assert.match(extras, /<LookPicker current=\{quietMenu\(layout\) \? "" : layout\.theme \|\| "classic"\}/);
+});
