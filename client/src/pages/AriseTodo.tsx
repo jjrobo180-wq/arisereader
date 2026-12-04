@@ -192,7 +192,7 @@ import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMe
 import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
-import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, MenuLookPicker, ThemePicker } from "@/components/HubCustomizeExtras";
 import { foldMenu } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
 import { hubThemeOf } from "@shared/appThemes";
@@ -1849,6 +1849,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold ring-1 ${picked ? "bg-[#292446] text-white ring-[#292446]" : "bg-white text-slate-600 ring-slate-200"}`}>{icon}{label}</button>; })}
             </div>
           </CustomizeGroup>
+          <MenuLookPicker layout={layout} setLayout={setLayout} />
           <ThemePicker layout={layout} setLayout={setLayout} />
         </> },
         { id: "duo", label: "Split screen", icon: <Columns2 />, content: <div data-testid="life-duo-choice"><DuoControls canWork={user.role === "teacher" || !!user.isAdmin} onClose={() => { setCustomizing(false); setCustomizeTab(undefined); }} /></div> },

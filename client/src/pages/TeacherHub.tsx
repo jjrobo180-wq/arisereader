@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, MenuLookPicker, ThemePicker } from "@/components/HubCustomizeExtras";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
@@ -2013,6 +2013,7 @@ function TeacherHubPage() {
                   </label>
                 </div>
                 </CustomizeGroup>
+                <MenuLookPicker layout={layout} setLayout={setLayout} dark="#020617" />
                 <ThemePicker layout={layout} setLayout={setLayout} dark="#020617" />
               </> },
               { id: "tabs", label: "Tabs", icon: <ListChecks />, content: <CustomizeGroup title="Tabs" help="Hide anything you do not use. Hiding a tab does not delete its records. To reorder the menu, drag an item in it (or use its arrows on hover).">

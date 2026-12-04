@@ -25,7 +25,10 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
 
 test("Customize has the Menu style choice in every hub, and it carries across hubs", () => {
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
-  assert.match(extras, /<MenuLookPicker layout=\{layout\} setLayout=\{setLayout\} dark=\{dark\} \/>/);
+  // In the Look tab, right above Theme, in every hub (not under "Menu on a computer" any more).
+  assert.ok(!extras.includes("<MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} />"));
+  assert.match(work, /<MenuLookPicker layout=\{layout\} setLayout=\{setLayout\} dark="#020617" \/>\n\s*<ThemePicker/);
+  assert.match(life, /<MenuLookPicker layout=\{layout\} setLayout=\{setLayout\} \/>\n\s*<ThemePicker/);
   assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook"\]/);
 });
 

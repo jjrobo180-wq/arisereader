@@ -27,7 +27,7 @@ export function ThemePicker<L extends AnyLayout>({ layout, setLayout, dark = "#2
 }
 
 export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
-  return <><MenuLookPicker layout={layout} setLayout={setLayout} dark={dark} /><section>
+  return <section>
     <h3 className="text-sm font-black text-slate-900">Menu on a computer</h3>
     <p className="mb-3 mt-1 text-sm text-slate-500">Where the menu sits on a bigger screen.</p>
     <div role="radiogroup" aria-label="Menu on a computer" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -37,10 +37,11 @@ export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = 
         <span><span className="block font-bold text-slate-900">{o.label}</span><span className="block text-xs text-slate-500">{o.detail}</span></span>
       </button>; })}
     </div>
-  </section></>;
+  </section>;
 }
 
-/** Quiet (design #19, everyone's default) or Classic (the menu before it). Every hub, and kept in step across hubs. */
+/** The menu style: Quiet (design #19, everyone's default), its variations, or Classic (the menu before it). In the Look
+ *  tab of Customize, beside Theme (the owner, Dec 3, 2026). Every hub, and kept in step across hubs. */
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
   return <section className="mb-5" data-testid="menu-look-picker">
