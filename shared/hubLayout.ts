@@ -274,3 +274,28 @@ export const resizeSection = <L extends AnyLayout>(layout: L, id: string, size: 
 export const setTheme = <L extends AnyLayout>(layout: L, theme: HubThemeId): L => ({ ...layout, theme, menuLook: "classic" });
 /** Picks a menu style (Quiet, Mac Finder…), which replaces whatever theme was on. */
 export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook): L => ({ ...layout, theme: DEFAULT_HUB_THEME, menuLook });
+
+// ─── The phone's look (the owner, Dec 3, 2026: "build each of those exactly") ─────────────────────────────────────
+// The six phone prototypes (canvas "Quiet themes on phone"), each the phone side of a computer menu style, with the
+// floating bottom bar kept. What differs is how the menus open: Quiet slides its menu up as a sheet, Mac Finder slides
+// a sidebar in from the left, iPad opens a half sheet that pulls up to full, Lilac slides the page aside to show the
+// menu behind it, Spaces rail opens a drawer with the hubs strip, and Night (night mode on) fills the screen.
+export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "night";
+/** The phone look for a menu style and night mode: Classic and the older themes keep the phone as it was (null). */
+export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
+  if (menuLook === "classic") return null;
+  if (night) return "night";
+  if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail") return menuLook;
+  return "quiet"; // Quiet, Menu on the right and Simple list
+}
+/** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", night: "#7968e5" };
+/** The swatches in Night's You sheet and what picking each one sets. */
+export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "night"; label: string }[] = [
+  { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "night", label: "Night" },
+];
+/** Menu items A–Z (the iPad sheet pulled up to full), matched against a search. */
+export function phoneMenuAZ<T extends { label: string }>(items: readonly T[], query = ""): T[] {
+  const q = query.trim().toLowerCase();
+  return items.filter((i) => !q || i.label.toLowerCase().includes(q)).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+}

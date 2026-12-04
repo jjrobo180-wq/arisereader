@@ -197,6 +197,9 @@ import { onAskFinished, openAsk, startTaskAsk, useAriseAsks } from "@/lib/ariseA
 import { isAskId, parseTaskAsk } from "@shared/ariseAsks";
 import { inDuoPane, useAriseDuo } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
+import { PhoneLookMenu, PhoneRailStrip, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
+import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
+import { arrangeDrawer, phoneLookOf, setMenuLook } from "@shared/hubLayout";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
 import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import SameBothHubs from "@/components/SameBothHubs";
@@ -959,6 +962,7 @@ function TeacherHubPage() {
   /** The app drawer: no menu on screen, just a button that opens every section as app icons. */
   /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default. Inside a split-screen pane the app drawer stands in. */
   const tabBar = side === "tabs" && !inDuoPane();
+  const [lookMenu, setLookMenu] = usePhoneLookMenu();
   const drawerMenu = side === "drawer" || side === "tabs";
   const menuOpen = (layout.menuClose === "always" && !inDuoPane()) || rail;
   const canHide = layout.menuClose !== "always";
@@ -1435,12 +1439,32 @@ function TeacherHubPage() {
               paused={workVacation ? { note: workVacation, onResume: () => setWorkspace((w) => ({ ...w, notify: { ...cleanHubNotify(w.notify), vacation: { on: false, until: "" } } })) } : undefined}
               triggerClassName={triggerClassName} />;
   const workBell = bellFor("relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-slate-700 transition hover:bg-slate-50");
+  // Every app in the drawer (and in the phone look's menu), in one list, so they can all be arranged.
+  const workDrawerItems: DrawerItem[] = [
+                      ...((user.role === "teacher" || !!user.isAdmin) ? LEARNING_APPS.map((a) => { const Icon = a.icon; const has = learningAccess[a.id]; return { id: `learning-${a.id}`, label: a.label, icon: <Icon />, background: `linear-gradient(135deg, ${a.color}, ${a.color}cc)`,
+                        corner: !has ? <span className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-[9px] font-bold shadow" style={{ color: a.color }}>Add</span> : undefined, onClick: () => openLearning(a.id, has) }; }) : []),
+                      { id: "store", label: "Plugin Store", icon: <ShoppingBag />, background: "var(--hub-accent, #5b3be0)", fixed: true, onClick: () => setStore(true) },
+                      ...menu.map((m) => ({ id: m.id, label: groupLabel(m.id, visible), icon: GROUP_ICON[m.id], active: group.id === m.id, fixed: m.id === "home",
+                        corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
+                      ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
+                      ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
+                      ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
+                      ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
+                      ...myOfficeApps.map((a) => ({ id: `office-app-${a.id}`, label: a.name, icon: <OfficeAppIcon icon={a.icon} />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = a.target.href; } })),
+                      ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, background: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
+                      ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, background: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
+                    ];
+  // The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): the bottom bar's menus opened the way the computer's
+  // menu style does on a phone, with the same items as the app drawer. Classic and the older themes keep the phone as it was.
+  const phoneLook = tabBar && !osOn && !wideScreen ? phoneLookOf(layout.menuLook, night) : null;
+  const phoneLookItems: PhoneMenuItem[] = arrangeDrawer(workDrawerItems, layout.drawerOrder ?? [], layout.drawerHidden ?? [])
+    .map((d) => ({ id: d.id, label: d.label, icon: d.icon, active: !!d.active, badge: d.badge, color: typeof d.background === "string" && d.background.startsWith("#") ? d.background : undefined, onClick: d.onClick }));
   return (
     <HubTasksContext.Provider value={tasksBridge}><PrivacyLockProvider lock={workspace.lock ?? null} setLock={(lock) => setWorkspace((p) => ({ ...p, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><HubLinkProvider workspace={workspace} openLink={openLink} token={token} addDriveFile={(f) => setWorkspace((w) => ({ ...w, drive: addDriveFile(cleanDriveFiles((w as any).drive), f) } as Workspace))} readDocument={(student) => {
       const sid = student ? workspace.students.find((x) => x.name === student)?.id : undefined;
       setAdding({ start: "file", preload: { text: student ? `These are ${student}'s documents (IEP, goal pages, progress reports). Pull out ${student}'s IEP goals with the baseline, target, unit and dates, any progress-monitoring or meeting dates as reminders or meetings, and anything else worth keeping.` : READ_DOC_ASK }, links: sid ? [{ kind: "student", id: sid }] : [] });
     }}><WidgetLinksProvider page={workLinks} open={() => openKit("link-page")}>
-    <div ref={hubRootRef} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
+    <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "work" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
       <UpgradeHost hub="work" />
       {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}
@@ -1556,20 +1580,7 @@ function TeacherHubPage() {
                   {(() => {
                     // Every app in the drawer, in one list, so they can all be arranged: the learning apps, the Plugin Store,
                     // the hub's sections, then every app added from the App Store (components/family-hub/AppDrawerGrid.tsx).
-                    const drawerItems: DrawerItem[] = [
-                      ...((user.role === "teacher" || !!user.isAdmin) ? LEARNING_APPS.map((a) => { const Icon = a.icon; const has = learningAccess[a.id]; return { id: `learning-${a.id}`, label: a.label, icon: <Icon />, background: `linear-gradient(135deg, ${a.color}, ${a.color}cc)`,
-                        corner: !has ? <span className="absolute -right-1 -top-1 rounded-full bg-white px-1.5 text-[9px] font-bold shadow" style={{ color: a.color }}>Add</span> : undefined, onClick: () => openLearning(a.id, has) }; }) : []),
-                      { id: "store", label: "Plugin Store", icon: <ShoppingBag />, background: "var(--hub-accent, #5b3be0)", fixed: true, onClick: () => setStore(true) },
-                      ...menu.map((m) => ({ id: m.id, label: groupLabel(m.id, visible), icon: GROUP_ICON[m.id], active: group.id === m.id, fixed: m.id === "home",
-                        corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
-                      ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
-                      ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
-                      ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
-                      ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
-                      ...myOfficeApps.map((a) => ({ id: `office-app-${a.id}`, label: a.name, icon: <OfficeAppIcon icon={a.icon} />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = a.target.href; } })),
-                      ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, background: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
-                      ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, background: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
-                    ];
+                    const drawerItems = workDrawerItems;
                     return <AppDrawerGrid items={drawerItems} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })}
                       order={layout.drawerOrder} hidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })}
                       open={apps} onClose={() => setApps(false)} query={appsQuery} gridFolder={hubGridFolder} setGridFolder={setHubGridFolder}
@@ -1886,6 +1897,7 @@ function TeacherHubPage() {
         </aside>
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
+          {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} crumb={`${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {quiet && <div className="quiet-page-head" data-testid="quiet-page-head">
             <div className="quiet-crumbs"><span className="truncate">{space?.name ?? "Work"} / {groupLabel(group.id, visible)}</span><span className="flex-1" />
@@ -2388,9 +2400,16 @@ function TeacherHubPage() {
         home={group.id === "home"} tasks={tab === "tasks"} addOpen={addMenu} onAdd={() => setAddMenu((v) => !v)}
         onHome={() => { setAddMenu(false); goGroup("home"); }}
         onTasks={() => { setAddMenu(false); if (visible.tasks !== false) goTab("tasks"); else { setStoreOpenApp("work-tasks"); setStore(true); } }}
-        youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) setAddMenu(false); }}
+        youOpen={youOpen} setYouOpen={(open) => { setYouOpen(open); if (open) { setAddMenu(false); setLookMenu(false); } }}
         you={moreGroups.flatMap((g) => g.items)} groups={moreGroups}
+        look={phoneLook} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}
+        lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
+        onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems}
+        hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
+        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
+        page={{ crumb: `${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`, title: groupLabel(group.id, visible) }} />}
       {quickEvent && <AddEventModal onClose={() => setQuickEvent(false)} onAdd={(items) => { setWorkspace((p) => addQuickItems(p, items, id)); if (items.task) reminderAdded(items); }} />}
       {homeTask === NEW_TASK && <TaskModal task={null} startTitle={homeQuick} today={TODAY()} lists={cleanTaskLists(workspace.taskLists)}
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}

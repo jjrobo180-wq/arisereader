@@ -1,0 +1,197 @@
+// The phone's menu in each look (shared/hubLayout.ts PhoneLook): the six phone prototypes the owner had built exactly
+// on Dec 3, 2026 (canvas "Quiet themes on phone"), each the phone side of a computer menu style. The bottom bar
+// (PhoneTabBar) stays; its Plugins button opens this, which is the same menu as the computer's quiet side menu (the
+// hub, Search, Ask AI, Inbox, the hubs and every plugin), opened the look's own way:
+//   Quiet   the menu slides up as a sheet (drag it down to close)
+//   Finder  a Mac Finder sidebar slides in from the left (swipe left to close)
+//   iPad    a half sheet with the hubs and favourites, pulled up to full height with search and every plugin A–Z
+//   Lilac   the page slides right and shrinks, showing the lilac menu behind it (tap the page to close)
+//   Rail    a drawer with the hubs strip beside the menu; tapping another hub opens that hub with its menu open
+//   Night   the menu fills the screen with search on top, the bar still showing
+// Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { Search, Sparkles } from "lucide-react";
+import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
+import { openAi } from "@/lib/duoLinks";
+import { lockPageScroll } from "@/lib/scrollLock";
+import { builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
+import { subHubsOf, topHubs } from "@shared/hubSpaces";
+import { phoneMenuAZ, type PhoneLook } from "@shared/hubLayout";
+import type { PhoneMenuItem } from "./PhoneMenu";
+
+const REOPEN = "arise-phone-menu-reopen";
+
+/** Whether the look's menu is open. Opening another hub from the rail's strip opens that hub with its menu open. */
+export function usePhoneLookMenu() {
+  const take = () => { try { if (sessionStorage.getItem(REOPEN)) { sessionStorage.removeItem(REOPEN); return true; } } catch { /* not kept */ } return false; };
+  const [open, setOpen] = useState(take);
+  useEffect(() => { const f = () => { if (take()) setOpen(true); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
+  return [open, setOpen] as const;
+}
+
+const HUB_COLORS: Record<"work" | "life" | "family", string> = { work: "#4b3fc8", life: "#0f766e", family: "#c2338a" };
+type HubChip = { id: string; name: string; href: string; color: string; on: boolean; subs: { id: string; color: string }[] };
+
+/** The hubs (WorkHub, LifeHub, FamilyHub and your own), for the iPad and Night chips and the rail on the page. */
+export function useHubChips(current: HubSwitchCurrent): HubChip[] {
+  const { spaces, looks, menu } = useHubSpaces();
+  const openId = current.startsWith("space:") ? current.slice(6) : "";
+  const inside = spaces.find((s) => s.id === openId)?.parent ?? null;
+  const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, color: k.color }));
+  const built: ["work" | "life" | "family", HubSwitchCurrent, string][] = [["work", "hub", "#/workhub"], ["life", "todo", "#/lifehub"], ["family", "family", "#/familyhub"]];
+  return [
+    ...built.map(([hub, cur, href]) => ({ id: hub, name: builtInName(looks, hub), href, color: looks[hub]?.color || HUB_COLORS[hub], on: current === cur || inside === hub, subs: subs(hub) })),
+    ...topHubs(spaces).map((s) => ({ id: s.id, name: s.name, href: hubHash(s.id), color: s.color, on: openId === s.id || inside === s.id, subs: subs(s.id) })),
+  ];
+}
+const go = (href: string, e?: MouseEvent) => switchHub(href as "#/workhub", e);
+
+/** Spaces rail on a phone: a thin row of hub icons at the top of the page, so switching hubs is one tap. */
+export function PhoneRailStrip({ current, crumb, className = "" }: { current: HubSwitchCurrent; crumb: string; className?: string }) {
+  const hubs = useHubChips(current);
+  return <div className={`plm-railstrip ${className}`} data-testid="phone-rail-strip">
+    {hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} title={h.name} aria-label={h.name} aria-current={h.on ? "page" : undefined}
+      style={h.on ? { background: h.color, color: "#fff" } : { color: h.color }} data-testid={`phone-rail-${h.id}`}>{h.name.slice(0, 1).toUpperCase()}</a>)}
+    <span className="flex-1" /><span className="plm-railstrip-crumb">{crumb}</span>
+  </div>;
+}
+
+const DOTS = ["#4b3fc8", "#0f766e", "#c2338a", "#2563eb", "#dc2626", "#b45309", "#0d9488", "#7c3aed", "#ea580c", "#0284c7"];
+const dot = (item: PhoneMenuItem, i: number) => item.color || DOTS[i % DOTS.length];
+
+/** Drag a sheet down to close it (and up to pull it to full), or swipe a drawer back to the left. */
+function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left?: () => void }) {
+  const at = useRef<{ x: number; y: number } | null>(null);
+  return {
+    onTouchStart: (e: TouchEvent) => { at.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; },
+    onTouchEnd: (e: TouchEvent) => {
+      const s = at.current; at.current = null; if (!s) return;
+      const dx = e.changedTouches[0].clientX - s.x, dy = e.changedTouches[0].clientY - s.y;
+      if (left && dx < -60 && Math.abs(dx) > Math.abs(dy)) left();
+      else if (down && dy > 70 && Math.abs(dy) > Math.abs(dx)) down();
+      else if (up && dy < -40 && Math.abs(dy) > Math.abs(dx)) up();
+    },
+  };
+}
+
+export function PhoneLookMenu({ look, open, onClose, items, hubName, owner, current, canSwitch, onSearch, inbox, page }: {
+  look: PhoneLook; open: boolean; onClose: () => void;
+  /** The hub's menu: Home and every plugin, the same list as the app drawer. */ items: PhoneMenuItem[];
+  hubName: string; /** The person's first name ("Jermaine's WorkHub"). */ owner: string;
+  current: HubSwitchCurrent; /** Whether this person has more than one hub to switch between. */ canSwitch: boolean;
+  onSearch: () => void; /** The Inbox row (the notification bell, drawn with the class given). */ inbox: (className: string) => ReactNode;
+  /** What the page shows ("Work / Home", "Home"), for Lilac's page beside the menu. */ page: { crumb: string; title: string };
+}) {
+  const [full, setFull] = useState(false);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const unlock = lockPageScroll();
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("keydown", esc); unlock(); setFull(false); setQuery(""); };
+  }, [open, onClose]);
+  const sheet = useSwipe({ down: () => (full ? setFull(false) : onClose()), up: () => setFull(true) });
+  const drawer = useSwipe({ left: onClose });
+  const hubs = useHubChips(current);
+  if (!open) return null;
+
+  const pick = (item: PhoneMenuItem) => { onClose(); item.onClick(); };
+  const search = () => { onClose(); onSearch(); };
+  const home = items.find((i) => i.id === "home");
+  const plugins = items.filter((i) => i.id !== "home");
+  const row = (item: PhoneMenuItem, i: number, cls = "quiet-row") => <button key={item.id} type="button" className={cls} aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+    <span aria-hidden style={{ background: dot(item, i) }} /><span className="truncate">{item.label}</span>{!!item.badge && <span className="plm-badge">{item.badge}</span>}
+  </button>;
+  const ws = <div className="quiet-ws"><span className="quiet-ws-mark" aria-hidden>{hubName.slice(0, 1).toUpperCase()}</span><span className="truncate">{owner && <span className="quiet-ws-owner">{owner}’s </span>}{hubName}</span></div>;
+  const searchRow = <button type="button" onClick={search} className="quiet-row plm-search" data-testid="phone-look-search"><Search className="h-4 w-4 shrink-0" />Search</button>;
+  const aiRow = <button type="button" onClick={() => { onClose(); openAi(); }} className="quiet-row" data-testid="phone-look-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>;
+  const hubList = canSwitch && <><div className="quiet-label quiet-spaces-label">Hubs</div><HubSwitch current={current} list /></>;
+  const label = (text: string) => <div className="quiet-label">{text}</div>;
+  const testId = `phone-look-${look}`;
+
+  if (look === "quiet") return <div className="plm plm-quiet" data-quiet-look="quiet" data-testid={testId}>
+    <div className="plm-dim" onClick={onClose} aria-hidden />
+    <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
+      <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
+      {ws}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {items.map((item, i) => row(item, i))}
+    </aside>
+  </div>;
+
+  if (look === "finder") return <div className="plm plm-finder" data-quiet-look="finder" data-testid={testId}>
+    <div className="plm-dim" onClick={onClose} aria-hidden />
+    <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}>
+      {searchRow}{label("Favorites")}
+      {home && row(home, 0)}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {plugins.map((item, i) => row(item, i + 1))}
+    </aside>
+  </div>;
+
+  if (look === "ipad") {
+    const list = phoneMenuAZ(plugins, query);
+    return <div className={`plm plm-ipad ${full ? "plm-full" : ""}`} data-quiet-look="ipad" data-testid={testId}>
+      <div className="plm-dim" onClick={onClose} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" data-testid={full ? "phone-look-ipad-full" : "phone-look-ipad-half"}>
+        <div {...sheet}>
+          <button type="button" className="plm-grabzone" onClick={() => setFull((v) => !v)} aria-label={full ? "Make the menu smaller" : "Show every plugin"} data-testid="phone-look-ipad-pull"><span className="plm-grab" /></button>
+          <div className="plm-ipad-head"><h2>{hubName}</h2>{full && <button type="button" onClick={onClose} className="plm-done">Done</button>}</div>
+        </div>
+        {!full && <>
+          {canSwitch && <div className="plm-chips">{hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} aria-current={h.on ? "page" : undefined}>{h.name}</a>)}</div>}
+          {home && <button type="button" className="plm-irow" aria-current={home.active ? "page" : undefined} onClick={() => pick(home)} data-testid="phone-look-item-home">{home.label}</button>}
+          {inbox("plm-irow")}
+          {plugins.slice(0, 3).map((item) => <button key={item.id} type="button" className="plm-irow" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>)}
+        </>}
+        {full && <>
+          <label className="plm-isearch"><Search className="h-4 w-4 shrink-0" aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plugins" aria-label="Search plugins" data-testid="phone-look-ipad-search" /></label>
+          <p className="plm-ilabel">ALL PLUGINS</p>
+          {list.map((item) => <button key={item.id} type="button" className="plm-irow plm-irow-tile" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+            <span aria-hidden style={{ background: dot(item, plugins.indexOf(item)) }} />{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>)}
+          {list.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
+        </>}
+      </div>
+    </div>;
+  }
+
+  if (look === "lilac") return <div className="plm plm-lilac" data-quiet-look="lilac" data-testid={testId}>
+    <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
+      <p className="plm-lilac-title">{hubName}</p>
+      {home && row(home, 0)}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {plugins.map((item, i) => row(item, i + 1))}
+    </aside>
+    <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page">
+      <span className="plm-lilac-crumb">{page.crumb}</span><span className="plm-lilac-h1">{page.title}</span>
+    </button>
+  </div>;
+
+  if (look === "rail") return <div className="plm plm-rail" data-quiet-look="rail" data-testid={testId}>
+    <div className="plm-dim" onClick={onClose} aria-hidden />
+    {/* Tapping another hub in the strip opens that hub with this menu open (usePhoneLookMenu). */}
+    <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}
+      onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a[href^='#/']"); if (a && a.closest("nav[aria-label='Switch app']") && a.getAttribute("aria-current") !== "page") try { sessionStorage.setItem(REOPEN, "1"); } catch { /* not kept */ } }}>
+      <p className="plm-rail-title">{hubName}</p>
+      {home && row(home, 0)}{searchRow}{inbox("quiet-row")}{aiRow}{canSwitch ? <HubSwitch current={current} list /> : null}{label("Plugins")}
+      {plugins.map((item, i) => row(item, i + 1))}
+    </aside>
+  </div>;
+
+  // Night
+  const found = phoneMenuAZ(plugins, query);
+  return <div className="plm plm-night" data-testid={testId}>
+    <div role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
+      <label className="plm-nsearch"><Search className="h-4 w-4 shrink-0" aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${hubName}`} aria-label={`Search ${hubName}`} data-testid="phone-look-night-search" /></label>
+      {canSwitch && <div className="plm-nchips">{hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} aria-current={h.on ? "page" : undefined} style={h.on ? { background: h.color } : undefined}>{h.name}</a>)}</div>}
+      {!query && <>
+        <p className="plm-nlabel">Go to</p>
+        {home && <button type="button" className="plm-nrow" aria-current={home.active ? "page" : undefined} onClick={() => pick(home)} data-testid="phone-look-item-home">{home.label}</button>}
+        {inbox("plm-nrow")}
+        <button type="button" className="plm-nrow" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">Ask AI</button>
+        <button type="button" className="plm-nrow" onClick={search} data-testid="phone-look-search">Search everything</button>
+      </>}
+      <p className="plm-nlabel">Plugins</p>
+      {(query ? found : plugins).map((item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot"))}
+      {query && found.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
+    </div>
+  </div>;
+}
