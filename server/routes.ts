@@ -150,6 +150,8 @@ import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
+import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
+import { askBestJson } from "./bestModel";
 import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
 import { registerRecoveryRoutes } from "./recoveryReferrals";
 import { registerHubFormRoutes } from "./hubForms";
@@ -2136,7 +2138,62 @@ export async function registerRoutes(
   // Tells the site owner when the database is missing something the Hub needs (and what to paste to fix it).
   registerHubSetupRoutes(app, authMiddleware, { gate: hubGate });
   // Arise WorkHub: work emails forwarded to a teacher's private address land in their Hub, flagged and on the to-do list.
+  // Arise Mail (shared/ariseMail.ts): everyone's own Arise address, in every hub. Mail to it comes in through the
+  // same receiving webhook as the Hub's forwarding addresses; mail from it goes out through Resend.
+  const resendRoutes = (path: string, apiKey?: string) => {
+    const routes: { name: string; url: string; headers: Record<string, string> }[] = [];
+    if (apiKey) routes.push({ name: "setup key", url: `https://api.resend.com${path}`, headers: { Authorization: `Bearer ${apiKey}` } });
+    if (RESEND_API_KEY && RESEND_API_KEY !== apiKey) routes.push({ name: "site key", url: `https://api.resend.com${path}`, headers: { Authorization: `Bearer ${RESEND_API_KEY}` } });
+    if (PROXY_URL && PROXY_TOKEN) routes.push({ name: "proxy", url: `${PROXY_URL}${path}`, headers: { "x-api-key": PROXY_TOKEN } });
+    return routes;
+  };
+  const resendGet = async (path: string, apiKey?: string) => {
+    const reasons: string[] = [];
+    for (const route of resendRoutes(path, apiKey)) {
+      try {
+        const response = await fetch(route.url, { headers: route.headers, signal: AbortSignal.timeout(15000) });
+        if (response.ok) return await response.json();
+        reasons.push(`${route.name} ${response.status} ${(await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 120)}`);
+      } catch (error: any) { reasons.push(`${route.name} ${error?.message || "failed"}`); }
+    }
+    throw new Error(reasons.join("; ") || "no Resend API key on the site");
+  };
+  const inboxApiKey = async () => { try { return String(JSON.parse((await storage.getSetting("hub_inbox_config")) || "{}")?.apiKey || "") || undefined; } catch { return undefined; } };
+  const mailDeps: MailDeps = {
+    store: supabaseMailStore(getAdminSupabase),
+    getSetting: (key) => storage.getSetting(key),
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
+    inboxDomain: async () => { try { return String(JSON.parse((await storage.getSetting("hub_inbox_config")) || "{}")?.domain || ""); } catch { return ""; } },
+    fetchReceived: (emailId, apiKey) => resendGet(`/emails/receiving/${encodeURIComponent(emailId)}`, apiKey),
+    fetchAttachment: async (emailId, fileId, apiKey) => {
+      const j: any = await resendGet(`/emails/receiving/${encodeURIComponent(emailId)}/attachments/${encodeURIComponent(fileId)}`, apiKey ?? await inboxApiKey());
+      return { url: String(j?.download_url || ""), type: j?.content_type, name: j?.filename };
+    },
+    send: async (mail: OutgoingMail) => {
+      const body = JSON.stringify({ from: mail.from, to: mail.to, ...(mail.cc.length ? { cc: mail.cc } : {}), ...(mail.bcc.length ? { bcc: mail.bcc } : {}), subject: mail.subject, html: mail.html, text: mail.text,
+        ...(mail.replyTo ? { reply_to: mail.replyTo } : {}), headers: mail.headers, ...(mail.attachments.length ? { attachments: mail.attachments.map((a) => ({ filename: a.filename, content: a.content, content_type: a.contentType })) } : {}) });
+      let last = "";
+      for (const route of resendRoutes("/emails")) {
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          try {
+            const r = await fetch(route.url, { method: "POST", headers: { ...route.headers, "Content-Type": "application/json", "Idempotency-Key": randomUUID() }, body, signal: AbortSignal.timeout(30000) });
+            if (r.ok) return { sent: true };
+            last = `${route.name} ${r.status} ${(await r.text().catch(() => "")).slice(0, 300)}`;
+            if (r.status !== 429 && r.status < 500) break;
+          } catch (e: any) { last = `${route.name} ${e?.message || "failed"}`; }
+        }
+      }
+      console.error(`[arise-mail] not sent: ${last}`);
+      return { sent: false, error: last };
+    },
+    me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
+    notify: (id, m) => notifyUser(id, { title: m.title, body: m.body, url: "#/lifehub?go=pro&app=mail", tag: "arise-mail" }, "todo"),
+    ai: (system, content) => askBestJson({ system, content, maxTokens: 1500, temperature: 0.4, timeoutMs: 45_000, label: "arise-mail", effort: "low" }),
+    now: () => Date.now(),
+  };
+  registerAriseMailRoutes(app, authMiddleware, { ...mailDeps, sweep: true });
   registerHubInboxRoutes(app, authMiddleware, {
+    mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
     gate: hubGate,
     getSetting: (key) => storage.getSetting(key),
     saveSetting: (key, value) => storage.upsertSetting(key, value),

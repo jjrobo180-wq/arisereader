@@ -26,6 +26,8 @@ export type HubInboxDeps = {
   accountEmail(teacherId: number): Promise<string | null>;
   now(): number;
   random?(n: number): Uint8Array;
+  /** Arise Mail (server/ariseMail.ts): an email to an Arise address. null when it isn't for one. Throws when the email can't be fetched. */
+  mail?(data: any, emailId: string, apiKey?: string): Promise<{ kept: number } | null>;
 };
 
 const DOMAIN = /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/;
@@ -113,7 +115,13 @@ export async function receiveWebhook(deps: HubInboxDeps, headers: Record<string,
   const recipients = [...(Array.isArray(data.to) ? data.to : [data.to]), ...(Array.isArray(data.received_for) ? data.received_for : [])];
   const tokens = await readTokens(deps);
   const teachers = Array.from(new Set(recipients.map((r) => tokenFor(r, config.domain)).filter((t): t is string => !!t).map((t) => tokens[t]).filter((id): id is number => !!id)));
-  if (!teachers.length) return { status: 200, kept: 0, note: "not a hub address" };
+  // Arise Mail addresses come through the same receiving setup.
+  let mailKept = 0;
+  if (deps.mail) {
+    try { mailKept = (await deps.mail(data, emailId, config.apiKey))?.kept ?? 0; }
+    catch (error: any) { return { status: 502, kept: 0, note: `could not fetch the email: ${String(error?.message || "").slice(0, 300)}` }; }
+  }
+  if (!teachers.length) return { status: 200, kept: mailKept, note: mailKept ? "kept" : "not a hub address" };
 
   const from = addressOf(data.from);
   let mail: ReceivedEmail | null = null;
@@ -141,7 +149,7 @@ export async function receiveWebhook(deps: HubInboxDeps, headers: Record<string,
     await deps.saveSetting(inboxItemsKey(teacherId), JSON.stringify(readInbox(JSON.stringify([item, ...list]))));
     kept++;
   }
-  return { status: 200, kept, note: kept ? "kept" : "sender not accepted" };
+  return { status: 200, kept: kept + mailKept, note: kept || mailKept ? "kept" : "sender not accepted" };
 }
 
 // ─── Routes ────────────────────────────────────────────────────────────────

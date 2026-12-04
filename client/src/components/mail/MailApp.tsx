@@ -1,0 +1,975 @@
+// Arise Mail (Dec 4, 2026): an email plugin in LifeHub, FamilyHub and WorkHub (#/pro?app=mail, shared/ariseMail.ts).
+// Pick your own Arise address; forward your other email accounts to it and they all land in one inbox, marked by
+// account. Folders, labels, stars, pins, snooze, conversations, search with from: / has:attachment / older_than:,
+// reply, reply all, forward, files, signature, templates, send later, undo send, auto-reply, rules, blocked senders,
+// unsubscribe, keyboard shortcuts, Arise Intelligence summaries and replies, and Clean up for deleting in bulk
+// (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
+  ListOrdered, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
+  Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
+} from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import {
+  CATEGORY_NAME, FOLDER_NAME, LABEL_COLORS, MAIL_LIMITS, cleanLocal, escapeHtml, forwardSubject, guideFor, inView, isSnoozed, matches, parseQuery, replyAllTo,
+  replySubject, senderGroups, sizeLabel, splitAddresses, textToHtml, threads, type MailCategory, type MailFile, type MailFolder, type MailLabel, type MailMessage,
+  type MailRule, type MailSettings, type MailSummary, type MailView,
+} from "@shared/ariseMail";
+import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
+import "./mail.css";
+
+// ─── Small helpers ─────────────────────────────────────────────────────────
+
+const shortWhen = (iso: string) => {
+  const d = new Date(iso), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return d.toLocaleDateString(undefined, { month: "numeric", day: "numeric", year: "2-digit" });
+};
+const longWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const initial = (s: string) => (s.trim()[0] || "?").toUpperCase();
+const hueOf = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+/** When "snooze until" and "send later" choices land. */
+function laterChoices(now = new Date()): { label: string; at: Date }[] {
+  const at = (days: number, h: number) => { const d = new Date(now); d.setDate(d.getDate() + days); d.setHours(h, 0, 0, 0); return d; };
+  const out: { label: string; at: Date }[] = [];
+  if (now.getHours() < 17) out.push({ label: "Later today", at: at(0, 18) });
+  out.push({ label: "Tomorrow morning", at: at(1, 8) });
+  const toSat = (6 - now.getDay() + 7) % 7 || 7;
+  out.push({ label: "This weekend", at: at(toSat, 9) });
+  const toMon = (8 - now.getDay()) % 7 || 7;
+  out.push({ label: "Next week", at: at(toMon, 8) });
+  return out;
+}
+const whenLabel = (d: Date) => d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+function Avatar({ name, email, size = 32 }: { name: string; email: string; size?: number }) {
+  const h = hueOf(email || name);
+  return <span className="am-avatar" style={{ width: size, height: size, background: `hsl(${h} 55% 92%)`, color: `hsl(${h} 45% 32%)`, fontSize: size * 0.42 }} aria-hidden>{initial(name || email)}</span>;
+}
+
+/** A small menu that opens under a button. */
+function MenuButton({ label, icon, children, title, className = "am-icon-btn", testid }: { label?: string; icon: ReactNode; children: (close: () => void) => ReactNode; title: string; className?: string; testid?: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return <div className="am-menu-wrap" ref={ref}>
+    <button type="button" className={className} onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" title={title} aria-label={title} data-testid={testid}>{icon}{label && <span>{label}</span>}</button>
+    {open && <div className="am-menu" role="menu">{children(() => setOpen(false))}</div>}
+  </div>;
+}
+
+function LaterMenu({ onPick, close, pickLabel }: { onPick: (d: Date) => void; close: () => void; pickLabel: string }) {
+  const [custom, setCustom] = useState("");
+  return <>
+    {laterChoices().map((c) => <button key={c.label} type="button" role="menuitem" onClick={() => { onPick(c.at); close(); }}><span>{c.label}</span><span className="am-faint">{whenLabel(c.at)}</span></button>)}
+    <div className="am-menu-pick">
+      <label className="am-faint" htmlFor="am-later">{pickLabel}</label>
+      <input id="am-later" type="datetime-local" value={custom} onChange={(e) => setCustom(e.target.value)} className="am-input" />
+      <button type="button" className="am-btn am-btn-primary" disabled={!custom || Date.parse(custom) <= Date.now()} onClick={() => { onPick(new Date(custom)); close(); }}>Save</button>
+    </div>
+  </>;
+}
+
+// ─── The app ───────────────────────────────────────────────────────────────
+
+type Panel = "mail" | "cleanup" | "settings" | "accounts";
+type Toast = { text: string; undo?: () => void; id: number };
+type ComposeState = { key: string; id?: string; to: string; cc: string; bcc: string; showCc: boolean; subject: string; html: string; replyOf?: string; forwardOf?: string; newFiles: File[]; kept: MailFile[]; min?: boolean };
+
+export default function MailApp() {
+  const { token } = useAuth();
+  const api = useMemo(() => mailApi(token), [token]);
+  const [home, setHome] = useState<MailHome | null>(null);
+  const [problem, setProblem] = useState("");
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try { setHome(await api.home()); setProblem(""); } catch (e: any) { setProblem(e?.message || "Couldn't open Arise Mail."); } finally { setLoading(false); }
+  }, [api]);
+  useEffect(() => { void load(); }, [load]);
+  // New mail shows up by itself.
+  useEffect(() => {
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, 45_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+
+  if (loading && !home) return <div className="amail amail-center" data-testid="arise-mail"><Loader2 className="am-spin" size={22} /><p>Opening Arise Mail…</p></div>;
+  if (!home) return <div className="amail amail-center" data-testid="arise-mail"><p>{problem}</p><button type="button" className="am-btn" onClick={() => void load()}>Try again</button></div>;
+  if (!home.address) return <MailSetup home={home} api={api} onDone={() => void load()} />;
+  return <MailMain home={home} setHome={setHome} api={api} reload={load} />;
+}
+
+// ─── Picking an address ────────────────────────────────────────────────────
+
+function MailSetup({ home, api, onDone }: { home: MailHome; api: MailApi; onDone: () => void }) {
+  const first = cleanLocal(home.settings.name || home.accountEmail.split("@")[0] || "");
+  const [local, setLocal] = useState(first);
+  const [check, setCheck] = useState<{ free: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const l = cleanLocal(local);
+    if (!l || !home.ready) { setCheck(null); return; }
+    const t = window.setTimeout(() => { api.check(l).then((r) => setCheck({ free: r.free, message: r.message })).catch(() => setCheck(null)); }, 350);
+    return () => window.clearTimeout(t);
+  }, [local, api, home.ready]);
+  const claim = async () => {
+    setBusy(true); setErr("");
+    try { await api.claim(cleanLocal(local)); onDone(); } catch (e: any) { setErr(e?.message || "That didn't work."); } finally { setBusy(false); }
+  };
+  return <div className="amail amail-setup" data-testid="arise-mail">
+    <div className="am-setup-card">
+      <span className="am-setup-mark"><Mail size={26} /></span>
+      <h2>Get your Arise address</h2>
+      <p className="am-muted">One inbox for everything. Pick your address, then forward your Gmail, Outlook, iCloud, Yahoo or school email to it and every email lands here.</p>
+      {home.ready ? <>
+        <div className="am-address-field">
+          <input value={local} onChange={(e) => setLocal(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && check?.free) void claim(); }} aria-label="Your address name" placeholder="yourname" autoFocus className="am-input" data-testid="mail-local" />
+          <span className="am-at">@{home.domain}</span>
+        </div>
+        <p className={`am-check ${check?.free ? "am-ok" : "am-bad"}`} aria-live="polite">{cleanLocal(local) && check ? (check.free ? `${cleanLocal(local)}@${home.domain} is free` : check.message) : ""}</p>
+        {err && <p className="am-bad">{err}</p>}
+        <button type="button" className="am-btn am-btn-primary am-btn-wide" disabled={busy || !check?.free} onClick={() => void claim()} data-testid="mail-claim">{busy ? <Loader2 className="am-spin" size={16} /> : <Check size={16} />}Get this address</button>
+      </> : <p className="am-note">Arise Mail isn't set up on the site yet.{home.admin ? " As the admin, set the mail domain below." : " Check back soon."}</p>}
+      {home.admin && <AdminSetup api={api} onSaved={onDone} />}
+    </div>
+  </div>;
+}
+
+function AdminSetup({ api, onSaved }: { api: MailApi; onSaved: () => void }) {
+  const [domain, setDomain] = useState("");
+  const [inbox, setInbox] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { api.adminGet().then((r) => { setDomain(r.domain); setInbox(r.inboxDomain); }).catch(() => undefined); }, [api]);
+  return <details className="am-admin">
+    <summary>Site setup (admin)</summary>
+    <p className="am-muted">Arise addresses use this domain{inbox ? `, or the Hub's receiving domain (${inbox}) when it's empty` : ""}. Add it in Resend as a receiving and sending domain; mail comes in through the same webhook as Hub Emails.</p>
+    <div className="am-hstack">
+      <input className="am-input" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="mail.arisetodo.com" aria-label="Mail domain" />
+      <button type="button" className="am-btn" onClick={() => api.adminSet(domain).then((r) => { setMsg(r.message); onSaved(); }).catch((e) => setMsg(e.message))}>Save</button>
+    </div>
+    {msg && <p className="am-faint">{msg}</p>}
+  </details>;
+}
+
+// ─── The mailbox ───────────────────────────────────────────────────────────
+
+const NAV_FOLDERS: { id: MailView["folder"]; icon: ReactNode }[] = [
+  { id: "inbox", icon: <Inbox size={16} /> }, { id: "starred", icon: <Star size={16} /> }, { id: "snoozed", icon: <AlarmClock size={16} /> },
+  { id: "sent", icon: <Send size={16} /> }, { id: "drafts", icon: <FileText size={16} /> }, { id: "scheduled", icon: <Clock size={16} /> },
+  { id: "archive", icon: <Archive size={16} /> }, { id: "spam", icon: <ShieldAlert size={16} /> }, { id: "trash", icon: <Trash2 size={16} /> }, { id: "all", icon: <Mail size={16} /> },
+];
+const viewName = (v: MailView, labels: MailLabel[]) => v.label ? labels.find((l) => l.id === v.label)?.name ?? "Label" : v.folder === "starred" ? "Starred" : v.folder === "snoozed" ? "Snoozed" : v.folder === "all" ? "All mail" : v.folder === "unread" ? "Unread" : FOLDER_NAME[v.folder as MailFolder];
+
+function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f: (h: MailHome | null) => MailHome | null) => void; api: MailApi; reload: (quiet?: boolean) => Promise<void> }) {
+  const { list, settings } = home;
+  const address = home.address!;
+  const mine = useMemo(() => [address, ...settings.accounts, home.accountEmail].filter(Boolean).map((x) => x.toLowerCase()), [address, settings.accounts, home.accountEmail]);
+  const [panel, setPanel] = useState<Panel>("mail");
+  const [view, setView] = useState<MailView>({ folder: "inbox", category: settings.tabs ? "primary" : undefined });
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [allMatching, setAllMatching] = useState(false);
+  const [openThread, setOpenThread] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(0);
+  const [compose, setCompose] = useState<ComposeState | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const say = useCallback((text: string, undo?: () => void) => { const id = Date.now(); setToast({ text, undo, id }); window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 8000 : 4000); }, []);
+
+  // What the list shows: the view, the inbox tab, then the search.
+  const q = useMemo(() => parseQuery(query), [query]);
+  const searching = query.trim().length > 0;
+  const shown = useMemo(() => {
+    const base = searching ? list.filter((s) => (q.in.length || s.folder !== "trash" && s.folder !== "spam") && (!view.account || s.account === view.account || (view.account === "arise" && !s.account))) : inView(list, view);
+    const found = searching ? base.filter((s) => matches(s, q, settings.labels)).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)) : base;
+    return found;
+  }, [list, view, q, searching, settings.labels]);
+  const rows = useMemo(() => threads(shown), [shown]);
+  const rowIds = useMemo(() => rows.flatMap((r) => r.ids), [rows]);
+  useEffect(() => { setSelected(new Set()); setAllMatching(false); setCursor(0); }, [view, query, panel]);
+
+  const unread = useMemo(() => {
+    const n: Record<string, number> = {};
+    for (const s of list) {
+      if (s.read) continue;
+      if (s.folder === "inbox" && !isSnoozed(s)) n.inbox = (n.inbox || 0) + 1;
+      if (s.folder === "spam") n.spam = (n.spam || 0) + 1;
+      for (const l of s.labels) n[`l:${l}`] = (n[`l:${l}`] || 0) + 1;
+      if (s.account) n[`a:${s.account}`] = (n[`a:${s.account}`] || 0) + 1;
+    }
+    n.drafts = list.filter((s) => s.folder === "drafts").length;
+    n.scheduled = list.filter((s) => s.folder === "scheduled").length;
+    return n;
+  }, [list]);
+  const tabUnread = useMemo(() => {
+    const n: Partial<Record<MailCategory, number>> = {};
+    for (const s of list) if (s.folder === "inbox" && !s.read && !isSnoozed(s)) n[s.category] = (n[s.category] || 0) + 1;
+    return n;
+  }, [list]);
+
+  // Changes show at once; the server follows.
+  const patchLocal = (ids: string[], change: MailChange | "delete") => setHome((h) => {
+    if (!h) return h;
+    const set = new Set(ids);
+    if (change === "delete") return { ...h, list: h.list.filter((s) => !set.has(s.id)) };
+    return { ...h, list: h.list.map((s) => {
+      if (!set.has(s.id)) return s;
+      const n: MailSummary = { ...s };
+      if (typeof change.read === "boolean") n.read = change.read;
+      if (typeof change.starred === "boolean") n.starred = change.starred;
+      if (typeof change.pinned === "boolean") n.pinned = change.pinned || undefined;
+      if (change.folder) {
+        let f = change.folder;
+        if ((s.folder === "trash" || s.folder === "spam") && f === "inbox" && s.was && s.was !== "inbox" && s.was !== "spam") f = s.was;
+        if (!((s.folder === "drafts" || s.folder === "scheduled") && f !== "trash") && !(s.folder === "sent" && (f === "inbox" || f === "spam"))) {
+          if ((f === "trash" || f === "spam") && s.folder !== "trash" && s.folder !== "spam") n.was = s.folder;
+          n.folder = f;
+        }
+      }
+      if (change.addLabels) n.labels = Array.from(new Set([...n.labels, ...change.addLabels]));
+      if (change.removeLabels) n.labels = n.labels.filter((l) => !change.removeLabels!.includes(l));
+      if (change.snoozeUntil === null) delete n.snoozeUntil; else if (change.snoozeUntil) { n.snoozeUntil = change.snoozeUntil; if (n.folder === "archive") n.folder = "inbox"; }
+      if (change.category) n.category = change.category;
+      return n;
+    }) };
+  });
+  const change = useCallback(async (ids: string[], c: MailChange, words?: string, undo?: MailChange) => {
+    if (!ids.length) return;
+    const before = new Map(list.filter((s) => ids.includes(s.id)).map((s) => [s.id, s]));
+    patchLocal(ids, c);
+    try {
+      await api.update(ids, c);
+      if (words) say(words, undo ? () => {
+        setHome((h) => (h ? { ...h, list: h.list.map((s) => before.get(s.id) ?? s) } : h));
+        // Each email goes back the way it was.
+        const groups = new Map<string, string[]>();
+        for (const [id, s] of before) { const k = JSON.stringify({ folder: s.folder, read: s.read, starred: s.starred }); groups.set(k, [...(groups.get(k) ?? []), id]); }
+        void Promise.all(Array.from(groups, ([k, g]) => { const b = JSON.parse(k); return api.update(g, { folder: b.folder === "drafts" || b.folder === "scheduled" || b.folder === "sent" ? undefined : b.folder, read: b.read, starred: b.starred }); })).then(() => reload(true));
+      } : undefined);
+    } catch (e: any) { say(e?.message || "That didn't work."); void reload(true); }
+  }, [api, list, reload, say, setHome]);
+  const removeForever = useCallback(async (ids: string[]) => {
+    if (!ids.length) return;
+    patchLocal(ids, "delete");
+    try { await api.remove(ids); say(`${ids.length === 1 ? "Email" : `${ids.length.toLocaleString()} emails`} deleted for good`); } catch (e: any) { say(e?.message); void reload(true); }
+  }, [api, reload, say]);
+
+  const moveWords = (n: number, where: string) => `${n === 1 ? "Conversation" : `${n.toLocaleString()} emails`} ${where}`;
+  const trash = (ids: string[]) => void change(ids, { folder: "trash" }, moveWords(ids.length, "moved to Trash"), {});
+  const archive = (ids: string[]) => void change(ids, { folder: "archive" }, moveWords(ids.length, "archived"), {});
+  const spam = (ids: string[]) => void change(ids, { folder: "spam" }, moveWords(ids.length, "marked as spam"), {});
+  const restore = (ids: string[]) => void change(ids, { folder: "inbox" }, moveWords(ids.length, "moved back"));
+
+  // The ones a bulk action works on: every selected conversation, or everything the view or search finds.
+  const target = allMatching ? rowIds : rows.filter((r) => selected.has(r.top.thread)).flatMap((r) => r.ids);
+  const inFolder = searching ? "" : view.folder;
+
+  const openRow = (thread: string) => { setOpenThread(thread); setPanel("mail"); };
+  const threadMails = useMemo(() => (openThread ? list.filter((s) => s.thread === openThread && (s.folder !== "trash" || view.folder === "trash" || searching)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []), [openThread, list, view.folder, searching]);
+  useEffect(() => { if (openThread && !threadMails.length) setOpenThread(null); }, [openThread, threadMails.length]);
+
+  const startCompose = useCallback((c: Partial<ComposeState> = {}) => {
+    setCompose({ key: rid(), to: "", cc: "", bcc: "", showCc: false, subject: "", html: settings.signature ? `<br><br><div class="am-sig">--<br>${settings.signature}</div>` : "", newFiles: [], kept: [], ...c });
+  }, [settings.signature]);
+  const openDraft = async (id: string) => {
+    try {
+      const { message: m } = await api.open(id);
+      setCompose({ key: rid(), id: m.id, to: m.to.join(", "), cc: m.cc.join(", "), bcc: m.bcc.join(", "), showCc: !!(m.cc.length || m.bcc.length), subject: m.subject, html: m.html, newFiles: [], kept: m.fileList,
+        replyOf: undefined, forwardOf: undefined });
+      if (m.folder === "scheduled") { await api.unschedule(m.id); void reload(true); say("Scheduled send canceled: it's a draft again"); }
+    } catch (e: any) { say(e?.message); }
+  };
+
+  // Keyboard shortcuts, like the popular email apps.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (typing(e.target) || e.metaKey || e.ctrlKey || e.altKey || compose && !compose.min) return;
+      const row = rows[cursor];
+      const ids = openThread ? threadMails.map((s) => s.id) : target.length ? target : row ? row.ids : [];
+      const k = e.key;
+      if (k === "c") { e.preventDefault(); startCompose(); }
+      else if (k === "/") { e.preventDefault(); searchRef.current?.focus(); }
+      else if (k === "j" || k === "ArrowDown" && !openThread) { e.preventDefault(); setCursor((c) => Math.min(rows.length - 1, c + 1)); if (openThread && rows[cursor + 1]) setOpenThread(rows[cursor + 1].top.thread); }
+      else if (k === "k" || k === "ArrowUp" && !openThread) { e.preventDefault(); setCursor((c) => Math.max(0, c - 1)); if (openThread && rows[cursor - 1]) setOpenThread(rows[cursor - 1].top.thread); }
+      else if ((k === "o" || k === "Enter") && row && !openThread) openRow(row.top.thread);
+      else if (k === "u" || k === "Escape") setOpenThread(null);
+      else if (k === "e" && ids.length) { archive(ids); setOpenThread(null); }
+      else if (k === "#" && ids.length) { trash(ids); setOpenThread(null); }
+      else if (k === "!" && ids.length) spam(ids);
+      else if (k === "s" && ids.length) void change(ids, { starred: !list.find((s) => s.id === ids[0])?.starred });
+      else if (k === "x" && row && !openThread) setSelected((s) => { const n = new Set(s); n.has(row.top.thread) ? n.delete(row.top.thread) : n.add(row.top.thread); return n; });
+      else if (k === "I" && ids.length) void change(ids, { read: true });
+      else if (k === "U" && ids.length) void change(ids, { read: false });
+      else if (k === "r" || k === "a" || k === "f") { const last = threadMails[threadMails.length - 1]; if (last) void respond(k === "r" ? "reply" : k === "a" ? "all" : "forward", last.id); }
+      else return;
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  });
+
+  const respond = async (how: "reply" | "all" | "forward", id: string, text?: string) => {
+    try {
+      const { message: m } = await api.open(id);
+      const when = new Date(m.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      const sig = settings.signature ? `<br><div class="am-sig">--<br>${settings.signature}</div>` : "";
+      const lead = text ? `<div>${textToHtml(text)}</div>` : "<br>";
+      if (how === "forward") {
+        startCompose({ subject: forwardSubject(m.subject), forwardOf: m.id, kept: m.fileList.filter((f) => !f.inline),
+          html: `${lead}${sig}<br><div>---------- Forwarded message ---------<br>From: ${escapeHtml(m.from.name)} &lt;${escapeHtml(m.from.email)}&gt;<br>Date: ${escapeHtml(when)}<br>Subject: ${escapeHtml(m.subject)}<br>To: ${escapeHtml(m.to.join(", "))}</div><br>${m.html || textToHtml(m.text)}` });
+        return;
+      }
+      const sentByMe = mine.includes(m.from.email);
+      const people = how === "all" ? replyAllTo(m, mine) : { to: sentByMe ? m.to : (m.replyTo.length ? m.replyTo : [m.from.email]), cc: [] };
+      startCompose({ to: people.to.join(", "), cc: people.cc.join(", "), showCc: people.cc.length > 0, subject: replySubject(m.subject), replyOf: m.id,
+        html: `${lead}${sig}<br><div>On ${escapeHtml(when)}, ${escapeHtml(m.from.name || m.from.email)} &lt;${escapeHtml(m.from.email)}&gt; wrote:</div><blockquote class="am-quote">${m.html || textToHtml(m.text)}</blockquote>` });
+    } catch (e: any) { say(e?.message); }
+  };
+
+  const confirmMail = list.find((s) => s.confirmCode && s.folder === "inbox" && Date.parse(s.at) > Date.now() - 2 * 864e5);
+  const accounts = settings.accounts;
+  const goView = (v: MailView) => { setView(v); setQuery(""); setPanel("mail"); setOpenThread(null); setNavOpen(false); };
+  const saveSettings = async (next: MailSettings, words = "Saved") => {
+    setHome((h) => (h ? { ...h, settings: next } : h));
+    try { const r = await api.settings(next); setHome((h) => (h ? { ...h, settings: r.settings } : h)); say(words); } catch (e: any) { say(e?.message); void reload(true); }
+  };
+
+  const nav = <nav className={`am-nav ${navOpen ? "am-nav-open" : ""}`} aria-label="Mail folders">
+    <button type="button" className="am-compose-btn" onClick={() => { startCompose(); setNavOpen(false); }} data-testid="mail-compose"><PenSquare size={16} />Compose</button>
+    <div className="am-nav-list">
+      {NAV_FOLDERS.map((f) => {
+        const on = panel === "mail" && !searching && !view.label && !view.account && view.folder === f.id;
+        const n = f.id === "inbox" ? unread.inbox : f.id === "drafts" ? unread.drafts : f.id === "scheduled" ? unread.scheduled : f.id === "spam" ? unread.spam : 0;
+        if (f.id === "scheduled" && !n && !on) return null;
+        return <button key={f.id} type="button" className="am-nav-row" aria-current={on ? "page" : undefined} onClick={() => goView({ folder: f.id, category: f.id === "inbox" && settings.tabs ? "primary" : undefined })} data-testid={`mail-nav-${f.id}`}>
+          {f.icon}<span>{viewName({ folder: f.id }, [])}</span>{n ? <em>{n.toLocaleString()}</em> : null}
+        </button>;
+      })}
+    </div>
+    <p className="am-nav-label">Labels <button type="button" className="am-nav-add" onClick={() => { const name = window.prompt("New label"); if (name?.trim()) void saveSettings({ ...settings, labels: [...settings.labels, { id: rid(), name: name.trim().slice(0, 40), color: LABEL_COLORS[settings.labels.length % LABEL_COLORS.length] }] }, "Label added"); }} aria-label="New label" title="New label"><Plus size={14} /></button></p>
+    <div className="am-nav-list">
+      {settings.labels.map((l) => <button key={l.id} type="button" className="am-nav-row" aria-current={panel === "mail" && view.label === l.id ? "page" : undefined} onClick={() => goView({ folder: "all", label: l.id })}>
+        <span className="am-dot" style={{ background: l.color }} /><span>{l.name}</span>{unread[`l:${l.id}`] ? <em>{unread[`l:${l.id}`]}</em> : null}
+      </button>)}
+      {!settings.labels.length && <p className="am-nav-empty">No labels yet</p>}
+    </div>
+    <p className="am-nav-label">Accounts</p>
+    <div className="am-nav-list">
+      <button type="button" className="am-nav-row" aria-current={panel === "mail" && view.account === "arise" ? "page" : undefined} onClick={() => goView({ folder: "inbox", account: "arise" })} title={address}><AtSign size={16} /><span>{address.split("@")[0]}</span></button>
+      {accounts.map((a) => <button key={a} type="button" className="am-nav-row" aria-current={panel === "mail" && view.account === a ? "page" : undefined} onClick={() => goView({ folder: "inbox", account: a })} title={a}><Mail size={16} /><span>{a}</span>{unread[`a:${a}`] ? <em>{unread[`a:${a}`]}</em> : null}</button>)}
+      <button type="button" className="am-nav-row am-nav-soft" aria-current={panel === "accounts" ? "page" : undefined} onClick={() => { setPanel("accounts"); setNavOpen(false); }} data-testid="mail-nav-accounts"><Plus size={16} /><span>Add an email account</span></button>
+    </div>
+    <p className="am-nav-label">Tools</p>
+    <div className="am-nav-list">
+      <button type="button" className="am-nav-row" aria-current={panel === "cleanup" ? "page" : undefined} onClick={() => { setPanel("cleanup"); setNavOpen(false); }} data-testid="mail-nav-cleanup"><Wand2 size={16} /><span>Clean up</span></button>
+      <button type="button" className="am-nav-row" aria-current={panel === "settings" ? "page" : undefined} onClick={() => { setPanel("settings"); setNavOpen(false); }} data-testid="mail-nav-settings"><Settings size={16} /><span>Settings</span></button>
+    </div>
+  </nav>;
+
+  const allChecked = rows.length > 0 && (allMatching || rows.every((r) => selected.has(r.top.thread)));
+  const someChecked = selected.size > 0 || allMatching;
+  const count = allMatching ? rowIds.length : target.length;
+  const bulk = <div className="am-bulk" role="toolbar" aria-label="Selected emails">
+    <span className="am-bulk-count">{allMatching ? `All ${rows.length.toLocaleString()}` : selected.size.toLocaleString()} selected</span>
+    {inFolder === "trash" || inFolder === "spam" ? <>
+      <button type="button" className="am-tool" onClick={() => restore(target)}><Undo2 size={15} />{inFolder === "spam" ? "Not spam" : "Restore"}</button>
+      <button type="button" className="am-tool am-danger" onClick={() => { if (window.confirm(`Delete ${count.toLocaleString()} email${count === 1 ? "" : "s"} for good? This can't be undone.`)) void removeForever(target); }} data-testid="mail-bulk-forever"><Trash2 size={15} />Delete forever</button>
+    </> : <>
+      {inFolder !== "archive" && <button type="button" className="am-tool" onClick={() => archive(target)} title="Archive (e)"><Archive size={15} />Archive</button>}
+      <button type="button" className="am-tool am-danger" onClick={() => trash(target)} title="Delete (#)" data-testid="mail-bulk-delete"><Trash2 size={15} />Delete</button>
+      <button type="button" className="am-tool" onClick={() => void change(target, { read: true })} title="Mark read (Shift+I)"><MailOpen size={15} />Read</button>
+      <button type="button" className="am-tool" onClick={() => void change(target, { read: false })} title="Mark unread (Shift+U)"><Mail size={15} />Unread</button>
+      <MenuButton title="Snooze" icon={<AlarmClock size={15} />} label="Snooze" className="am-tool">{(close) => <LaterMenu close={close} pickLabel="Snooze until" onPick={(d) => void change(target, { snoozeUntil: d.toISOString() }, `Snoozed until ${whenLabel(d)}`)} />}</MenuButton>
+      <MenuButton title="Label" icon={<Tag size={15} />} label="Label" className="am-tool">{(close) => <>{settings.labels.map((l) => <button key={l.id} type="button" role="menuitem" onClick={() => { void change(target, { addLabels: [l.id] }, `Labeled ${l.name}`); close(); }}><span className="am-dot" style={{ background: l.color }} />{l.name}</button>)}{!settings.labels.length && <p className="am-faint am-pad">Make a label in the menu first.</p>}</>}</MenuButton>
+      <MenuButton title="More" icon={<MoreHorizontal size={15} />} className="am-tool">{(close) => <>
+        <button type="button" role="menuitem" onClick={() => { void change(target, { starred: true }, "Starred"); close(); }}><Star size={15} />Star</button>
+        <button type="button" role="menuitem" onClick={() => { void change(target, { starred: false }); close(); }}><Star size={15} />Remove star</button>
+        {view.folder === "inbox" && settings.tabs && (["primary", "updates", "promotions"] as MailCategory[]).filter((c) => c !== view.category).map((c) => <button key={c} type="button" role="menuitem" onClick={() => { void change(target, { category: c }, `Moved to ${CATEGORY_NAME[c]}`); close(); }}><Inbox size={15} />Move to {CATEGORY_NAME[c]}</button>)}
+        {inFolder !== "inbox" && <button type="button" role="menuitem" onClick={() => { void change(target, { folder: "inbox" }, "Moved to Inbox"); close(); }}><Inbox size={15} />Move to Inbox</button>}
+        <button type="button" role="menuitem" onClick={() => { spam(target); close(); }}><ShieldAlert size={15} />Report spam</button>
+      </>}</MenuButton>
+    </>}
+    <button type="button" className="am-icon-btn" onClick={() => { setSelected(new Set()); setAllMatching(false); }} aria-label="Clear selection" title="Clear selection"><X size={16} /></button>
+  </div>;
+
+  const list_ = <section className={`am-list ${openThread ? "am-hide-phone" : ""}`} aria-label={viewName(view, settings.labels)}>
+    <div className="am-list-top">
+      <button type="button" className="am-icon-btn am-phone-only" onClick={() => setNavOpen(true)} aria-label="Folders"><List size={18} /></button>
+      <label className="am-search">
+        <Search size={15} />
+        <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search mail`} aria-label="Search mail" data-testid="mail-search" />
+        {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>}
+      </label>
+      <button type="button" className="am-icon-btn" onClick={() => void reload(true).then(() => say("Up to date"))} aria-label="Refresh" title="Refresh"><RefreshCw size={16} /></button>
+    </div>
+    {!searching && view.folder === "inbox" && settings.tabs && !view.account && <div className="am-tabs" role="tablist">
+      {(["primary", "updates", "promotions"] as MailCategory[]).map((c) => <button key={c} type="button" role="tab" aria-selected={view.category === c} onClick={() => setView({ ...view, category: c })} data-testid={`mail-tab-${c}`}>
+        {CATEGORY_NAME[c]}{tabUnread[c] ? <em>{tabUnread[c]}</em> : null}
+      </button>)}
+    </div>}
+    {confirmMail && !searching && <div className="am-banner" data-testid="mail-confirm-code">
+      <Check size={16} /><span>Your Gmail forwarding code: <b>{confirmMail.confirmCode}</b></span>
+      <button type="button" className="am-btn" onClick={() => { void navigator.clipboard?.writeText(confirmMail.confirmCode || ""); say("Code copied"); }}><Copy size={14} />Copy</button>
+    </div>}
+    <div className="am-list-head">
+      <input type="checkbox" checked={allChecked} ref={(el) => { if (el) el.indeterminate = someChecked && !allChecked; }} onChange={() => { if (allChecked) { setSelected(new Set()); setAllMatching(false); } else setSelected(new Set(rows.map((r) => r.top.thread))); }} aria-label="Select all" data-testid="mail-select-all" />
+      {someChecked ? bulk : <div className="am-list-title">
+        <h2>{searching ? "Search results" : viewName(view, settings.labels)}{view.account && view.account !== "arise" ? <small>{view.account}</small> : null}</h2>
+        <span className="am-faint">{shown.length.toLocaleString()}</span>
+        {!searching && (view.folder === "trash" || view.folder === "spam") && shown.length > 0 && <button type="button" className="am-link" onClick={() => { if (window.confirm(`Delete everything in ${FOLDER_NAME[view.folder as MailFolder]} for good?`)) { const ids = list.filter((s) => s.folder === view.folder).map((s) => s.id); patchLocal(ids, "delete"); void api.empty(view.folder as "trash" | "spam").then(() => say(`${FOLDER_NAME[view.folder as MailFolder]} emptied`)); } }} data-testid="mail-empty">Empty {FOLDER_NAME[view.folder as MailFolder]} now</button>}
+      </div>}
+    </div>
+    {someChecked && !allMatching && allChecked && rows.length > 0 && <p className="am-select-all">All {rows.length} conversations on screen are selected. <button type="button" className="am-link" onClick={() => setAllMatching(true)}>Select all {rowIds.length.toLocaleString()} emails {searching ? "this search finds" : `in ${viewName(view, settings.labels)}`}</button></p>}
+    {(view.folder === "trash" || view.folder === "spam") && !searching && <p className="am-hint">Emails in {FOLDER_NAME[view.folder as MailFolder]} are deleted for good after {MAIL_LIMITS.trashDays} days.</p>}
+    <ul className="am-rows" data-testid="mail-rows">
+      {rows.map((r, i) => {
+        const s = r.top;
+        const sel = allMatching || selected.has(s.thread);
+        const who = s.folder === "sent" || s.folder === "drafts" || s.folder === "scheduled" ? `To: ${s.to.join(", ") || "(no one yet)"}` : r.people.length > 1 ? r.people.slice(0, 3).join(", ") : s.from.name || s.from.email;
+        return <li key={s.thread} className={`am-row ${r.unread ? "am-unread" : ""} ${sel ? "am-selected" : ""} ${openThread === s.thread ? "am-current" : ""} ${cursor === i ? "am-cursor" : ""}`} data-testid="mail-row">
+          <input type="checkbox" checked={sel} onChange={() => { setAllMatching(false); setSelected((x) => { const n = new Set(x); n.has(s.thread) ? n.delete(s.thread) : n.add(s.thread); return n; }); }} aria-label={`Select ${s.subject}`} />
+          <button type="button" className={`am-star ${s.starred ? "am-on" : ""}`} onClick={() => void change(r.ids.slice(0, 1), { starred: !s.starred })} aria-label={s.starred ? "Remove star" : "Star"} aria-pressed={s.starred}><Star size={16} /></button>
+          <button type="button" className="am-row-main" onClick={() => { setCursor(i); if (s.folder === "drafts" || s.folder === "scheduled") void openDraft(s.id); else openRow(s.thread); }}>
+            <span className="am-row-who">{who}{r.count > 1 && <span className="am-count">{r.count}</span>}</span>
+            <span className="am-row-what">
+              {s.pinned && <Pin size={13} className="am-pin" aria-label="Pinned" />}
+              {s.labels.map((l) => { const lb = settings.labels.find((x) => x.id === l); return lb ? <span key={l} className="am-chip" style={{ background: `${lb.color}22`, color: lb.color }}>{lb.name}</span> : null; })}
+              {s.account && !view.account && <span className="am-chip am-chip-acct" title={`Sent to ${s.account}`}>{s.account.split("@")[0]}</span>}
+              <b>{s.subject || "(no subject)"}</b><span className="am-snippet"> — {s.snippet}</span>
+            </span>
+            <span className="am-row-when">
+              {s.files > 0 && <Paperclip size={13} aria-label="Has files" />}
+              {s.folder === "scheduled" && s.sendAt ? <span className="am-sched">{shortWhen(s.sendAt)}</span> : isSnoozed(s) ? <span className="am-sched"><AlarmClock size={12} />{shortWhen(s.snoozeUntil!)}</span> : shortWhen(s.at)}
+            </span>
+          </button>
+          <span className="am-row-quick">
+            {s.folder !== "trash" && s.folder !== "archive" && s.folder !== "drafts" && <button type="button" onClick={() => archive(r.ids)} aria-label="Archive" title="Archive"><Archive size={15} /></button>}
+            <button type="button" onClick={() => (s.folder === "trash" ? (window.confirm("Delete for good?") && void removeForever(r.ids)) : trash(r.ids))} aria-label="Delete" title="Delete"><Trash2 size={15} /></button>
+            <button type="button" onClick={() => void change(r.ids, { read: r.unread })} aria-label={r.unread ? "Mark read" : "Mark unread"} title={r.unread ? "Mark read" : "Mark unread"}>{r.unread ? <MailOpen size={15} /> : <Mail size={15} />}</button>
+          </span>
+        </li>;
+      })}
+    </ul>
+    {!rows.length && <div className="am-empty">
+      {searching ? <><Search size={26} /><p>Nothing matches. Try fewer words, or search with from:, subject:, has:attachment, is:unread, older_than:30d.</p></>
+        : view.folder === "inbox" ? <><Inbox size={26} /><p>{list.length ? "You're all caught up." : <>Nothing here yet. Mail sent to <b>{address}</b> lands here.</>}</p>{!accounts.length && <button type="button" className="am-btn" onClick={() => setPanel("accounts")}><Plus size={15} />Bring in your other email</button>}</>
+        : <><Mail size={26} /><p>Nothing in {viewName(view, settings.labels)}.</p></>}
+    </div>}
+  </section>;
+
+  return <div className="amail" data-testid="arise-mail">
+    {navOpen && <button type="button" className="am-scrim" aria-label="Close folders" onClick={() => setNavOpen(false)} />}
+    {nav}
+    {panel === "mail" && <>
+      {list_}
+      <section className={`am-reader ${openThread ? "" : "am-hide-phone"}`} aria-label="Email">
+        {openThread && threadMails.length ? <MailThread key={openThread} mails={threadMails} api={api} settings={settings} mine={mine} address={address}
+          onBack={() => setOpenThread(null)} change={change} trash={(ids) => { trash(ids); setOpenThread(null); }} archive={(ids) => { archive(ids); setOpenThread(null); }} spam={(ids) => { spam(ids); setOpenThread(null); }}
+          respond={respond} saveSettings={saveSettings} say={say} removeForever={(ids) => { void removeForever(ids); setOpenThread(null); }} />
+          : <div className="am-reader-empty"><Mail size={30} /><p>{rows.length ? "Pick an email to read it" : ""}</p><p className="am-faint">Press c to write, / to search, j and k to move.</p></div>}
+      </section>
+    </>}
+    {panel === "cleanup" && <CleanUp list={list} settings={settings} api={api} change={change} removeForever={removeForever} saveSettings={saveSettings} say={say} onOpenSender={(email) => { setPanel("mail"); setView({ folder: "all" }); setQuery(`from:${email}`); }} />}
+    {panel === "settings" && <MailSettingsPanel home={home} api={api} save={saveSettings} reload={reload} />}
+    {panel === "accounts" && <Accounts address={address} settings={settings} list={list} save={saveSettings} say={say} />}
+    {compose && <Compose key={compose.key} start={compose} api={api} settings={settings} list={list} address={address}
+      onClose={(saved) => { setCompose(null); if (saved) void reload(true); }} onMin={(min) => setCompose((c) => (c ? { ...c, min } : c))} say={say} reload={reload} reopen={(c) => setCompose({ ...c, key: rid() })} />}
+    {toast && <div className="am-toast" role="status" data-testid="mail-toast"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); setToast(null); }} data-testid="mail-undo">Undo</button>}<button type="button" onClick={() => setToast(null)} aria-label="Close"><X size={14} /></button></div>}
+  </div>;
+}
+
+// ─── One conversation ──────────────────────────────────────────────────────
+
+function MailThread({ mails, api, settings, mine, address, onBack, change, trash, archive, spam, respond, saveSettings, say, removeForever }: {
+  mails: MailSummary[]; api: MailApi; settings: MailSettings; mine: string[]; address: string; onBack: () => void;
+  change: (ids: string[], c: MailChange, words?: string, undo?: MailChange) => Promise<void>; trash: (ids: string[]) => void; archive: (ids: string[]) => void; spam: (ids: string[]) => void;
+  respond: (how: "reply" | "all" | "forward", id: string, text?: string) => Promise<void>; saveSettings: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void; removeForever: (ids: string[]) => void;
+}) {
+  const ids = mails.map((m) => m.id);
+  const last = mails[mails.length - 1];
+  const top = mails[0];
+  const [full, setFull] = useState<Record<string, MailMessage>>({});
+  const [open, setOpen] = useState<Set<string>>(() => new Set([last.id, ...mails.filter((m) => !m.read).map((m) => m.id)]));
+  const [ai, setAi] = useState<{ busy?: "sum" | "reply"; summary?: MailAiSummary; replies?: { label: string; text: string }[]; err?: string }>({});
+  useEffect(() => {
+    let live = true;
+    for (const id of open) if (!full[id]) api.open(id).then((r) => { if (live) setFull((f) => ({ ...f, [id]: r.message })); }).catch((e) => say(e.message));
+    return () => { live = false; };
+  }, [open, api]); // eslint-disable-line react-hooks/exhaustive-deps
+  const starred = mails.some((m) => m.starred);
+  const pinned = mails.some((m) => m.pinned);
+  const inTrash = top.folder === "trash" || top.folder === "spam";
+  const from = mails.find((m) => !mine.includes(m.from.email))?.from;
+  const unsub = mails.find((m) => m.unsub);
+  const block = () => {
+    if (!from || !window.confirm(`Block ${from.email}? Their mail won't reach you any more, and this conversation goes to Trash.`)) return;
+    void saveSettings({ ...settings, blocked: Array.from(new Set([...settings.blocked, from.email])) }, `${from.email} blocked`);
+    trash(ids);
+  };
+  const doUnsub = async () => {
+    if (!unsub) return;
+    try {
+      const r = await api.unsubscribe(unsub.id);
+      if (r.open) window.open(r.open, "_blank", "noopener");
+      say(r.done ? "Unsubscribed" : "The unsubscribe page is open");
+    } catch (e: any) { say(e.message); }
+  };
+  const summarize = async () => { setAi({ busy: "sum" }); try { setAi({ summary: (await api.summarize(last.id)).summary }); } catch (e: any) { setAi({ err: e.message }); } };
+  const suggest = async () => { setAi((a) => ({ ...a, busy: "reply" })); try { const r = await api.replies(last.id); setAi((a) => ({ ...a, busy: undefined, replies: r.replies })); } catch (e: any) { setAi((a) => ({ ...a, busy: undefined, err: e.message })); } };
+
+  return <article className="am-thread" data-testid="mail-thread">
+    <div className="am-thread-bar" role="toolbar" aria-label="Conversation">
+      <button type="button" className="am-icon-btn" onClick={onBack} aria-label="Back to the list" title="Back (u)"><ArrowLeft size={17} /></button>
+      {inTrash ? <>
+        <button type="button" className="am-tool" onClick={() => void change(ids, { folder: "inbox" }, "Moved back")}><Undo2 size={15} />{top.folder === "spam" ? "Not spam" : "Restore"}</button>
+        <button type="button" className="am-tool am-danger" onClick={() => window.confirm("Delete for good?") && removeForever(ids)}><Trash2 size={15} />Delete forever</button>
+      </> : <>
+        {top.folder !== "archive" && <button type="button" className="am-icon-btn" onClick={() => archive(ids)} aria-label="Archive" title="Archive (e)"><Archive size={17} /></button>}
+        <button type="button" className="am-icon-btn" onClick={() => spam(ids)} aria-label="Report spam" title="Report spam (!)"><ShieldAlert size={17} /></button>
+        <button type="button" className="am-icon-btn" onClick={() => trash(ids)} aria-label="Delete" title="Delete (#)" data-testid="mail-thread-delete"><Trash2 size={17} /></button>
+        <button type="button" className="am-icon-btn" onClick={() => { void change(ids, { read: false }); onBack(); }} aria-label="Mark unread" title="Mark unread"><Mail size={17} /></button>
+        <MenuButton title="Snooze" icon={<AlarmClock size={17} />}>{(close) => <LaterMenu close={close} pickLabel="Snooze until" onPick={(d) => { void change(ids, { snoozeUntil: d.toISOString() }, `Snoozed until ${whenLabel(d)}`); onBack(); }} />}</MenuButton>
+        <MenuButton title="Label" icon={<Tag size={17} />}>{(close) => <>{settings.labels.map((l) => { const has = mails.every((m) => m.labels.includes(l.id)); return <button key={l.id} type="button" role="menuitemcheckbox" aria-checked={has} onClick={() => { void change(ids, has ? { removeLabels: [l.id] } : { addLabels: [l.id] }); close(); }}><span className="am-dot" style={{ background: l.color }} />{l.name}{has && <Check size={14} />}</button>; })}{!settings.labels.length && <p className="am-faint am-pad">Make a label in the menu first.</p>}</>}</MenuButton>
+      </>}
+      <span className="am-grow" />
+      <button type="button" className={`am-icon-btn ${pinned ? "am-on" : ""}`} onClick={() => void change(ids, { pinned: !pinned }, pinned ? "Unpinned" : "Pinned to the top of your inbox")} aria-pressed={pinned} aria-label={pinned ? "Unpin" : "Pin to top"} title={pinned ? "Unpin" : "Pin to the top"}><Pin size={17} /></button>
+      <button type="button" className={`am-icon-btn am-star ${starred ? "am-on" : ""}`} onClick={() => void change(ids, { starred: !starred })} aria-pressed={starred} aria-label={starred ? "Remove star" : "Star"} title="Star (s)"><Star size={17} /></button>
+      <MenuButton title="More" icon={<MoreHorizontal size={17} />}>{(close) => <>
+        {unsub && <button type="button" role="menuitem" onClick={() => { void doUnsub(); close(); }}><X size={15} />Unsubscribe</button>}
+        {from && <button type="button" role="menuitem" onClick={() => { block(); close(); }}><Ban size={15} />Block {from.email}</button>}
+        {from && <button type="button" role="menuitem" onClick={() => { void saveSettings({ ...settings, rules: [...settings.rules, { id: rid(), field: "from", contains: from.email, action: "archive" }] }, "From now on, their mail skips the inbox"); close(); }}><Archive size={15} />Always archive mail like this</button>}
+        <button type="button" role="menuitem" onClick={() => { window.print(); close(); }}><FileText size={15} />Print</button>
+      </>}</MenuButton>
+    </div>
+    <h1 className="am-subject">{top.subject || "(no subject)"}{mails.flatMap((m) => m.labels).filter((v, i, a) => a.indexOf(v) === i).map((l) => { const lb = settings.labels.find((x) => x.id === l); return lb ? <span key={l} className="am-chip" style={{ background: `${lb.color}22`, color: lb.color }}>{lb.name}</span> : null; })}</h1>
+    {top.confirmCode && <div className="am-banner"><Check size={16} /><span>Gmail forwarding code: <b>{top.confirmCode}</b>. Type it in Gmail's Forwarding settings to finish.</span></div>}
+    {unsub && !inTrash && <p className="am-unsub-line">This is from a mailing list. <button type="button" className="am-link" onClick={() => void doUnsub()} data-testid="mail-unsubscribe">Unsubscribe</button></p>}
+    <div className="am-ai">
+      {!ai.summary && <button type="button" className="am-ai-btn" onClick={() => void summarize()} disabled={!!ai.busy} data-testid="mail-ai-summary">{ai.busy === "sum" ? <Loader2 className="am-spin" size={14} /> : <Sparkles size={14} />}Summarize</button>}
+      {ai.summary && <div className="am-ai-card"><p><Sparkles size={14} /> <b>{ai.summary.gist}</b></p>
+        {ai.summary.points.length > 0 && <ul>{ai.summary.points.map((p) => <li key={p}>{p}</li>)}</ul>}
+        {ai.summary.dates.length > 0 && <p className="am-faint">Dates: {ai.summary.dates.join(" · ")}</p>}
+        {ai.summary.todo.length > 0 && <p className="am-faint">To do: {ai.summary.todo.join(" · ")}</p>}
+      </div>}
+      {ai.err && <p className="am-bad">{ai.err}</p>}
+    </div>
+    {mails.map((m) => {
+      const isOpen = open.has(m.id);
+      const f = full[m.id];
+      return <section key={m.id} className={`am-msg ${isOpen ? "am-msg-open" : ""}`}>
+        <button type="button" className="am-msg-head" onClick={() => setOpen((o) => { const n = new Set(o); n.has(m.id) && m.id !== last.id ? n.delete(m.id) : n.add(m.id); return n; })} aria-expanded={isOpen}>
+          <Avatar name={m.from.name} email={m.from.email} size={36} />
+          <span className="am-msg-who"><b>{m.from.name || m.from.email}</b>{m.from.name && <span className="am-faint"> &lt;{m.from.email}&gt;</span>}
+            {isOpen ? <span className="am-msg-to">to {[...m.to, ...m.cc].map((t) => (mine.includes(t) ? "me" : t)).join(", ") || "me"}{m.account ? ` · via ${m.account}` : ""}</span> : <span className="am-msg-to">{m.snippet}</span>}
+          </span>
+          <span className="am-faint am-msg-when">{longWhen(m.at)}</span>
+        </button>
+        {isOpen && (f ? <>
+          <MailBody message={f} api={api} settings={settings} saveSettings={saveSettings} />
+          {f.fileList.filter((x) => !x.inline).length > 0 && <div className="am-files">{f.fileList.filter((x) => !x.inline).map((x) => <button key={x.id} type="button" className="am-file" onClick={() => void api.file(f.id, x.id).then((b) => { const url = URL.createObjectURL(b); const a = document.createElement("a"); a.href = url; a.download = x.name; a.target = "_blank"; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 60000); }).catch((e) => say(e.message))}>
+            <FileIcon size={18} /><span><b>{x.name}</b><span className="am-faint">{sizeLabel(x.size)}</span></span><Download size={15} />
+          </button>)}</div>}
+          {f.confirmLink && <p><a className="am-link" href={f.confirmLink} target="_blank" rel="noreferrer noopener">Open Google's confirmation link</a></p>}
+        </> : <p className="am-faint am-pad"><Loader2 className="am-spin" size={14} /> Opening…</p>)}
+      </section>;
+    })}
+    {!inTrash && last.folder !== "drafts" && <div className="am-reply-bar">
+      <button type="button" className="am-btn" onClick={() => void respond("reply", last.id)} data-testid="mail-reply"><Reply size={15} />Reply</button>
+      {last.to.length + last.cc.length > 1 && <button type="button" className="am-btn" onClick={() => void respond("all", last.id)}><ReplyAll size={15} />Reply all</button>}
+      <button type="button" className="am-btn" onClick={() => void respond("forward", last.id)} data-testid="mail-forward"><Forward size={15} />Forward</button>
+      {!mine.includes(last.from.email) && <button type="button" className="am-ai-btn" onClick={() => void suggest()} disabled={!!ai.busy} data-testid="mail-ai-replies">{ai.busy === "reply" ? <Loader2 className="am-spin" size={14} /> : <Sparkles size={14} />}Suggest replies</button>}
+    </div>}
+    {ai.replies && ai.replies.length > 0 && <div className="am-smart">
+      {ai.replies.map((r) => <button key={r.label + r.text.slice(0, 20)} type="button" className="am-smart-reply" onClick={() => void respond("reply", last.id, r.text)}><b>{r.label}</b><span>{r.text}</span></button>)}
+    </div>}
+    <p className="am-faint am-pad">Your address: {address}</p>
+  </article>;
+}
+
+/** An email's own HTML, in a frame where it can't run anything; remote pictures wait until you allow them. */
+function MailBody({ message, api, settings, saveSettings }: { message: MailMessage; api: MailApi; settings: MailSettings; saveSettings: (s: MailSettings, w?: string) => Promise<void> }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [inline, setInline] = useState<Record<string, string>>({});
+  const [allow, setAllow] = useState(settings.loadImages || settings.imageSenders.includes(message.from.email));
+  const html = message.html || `<pre style="white-space:pre-wrap;font:inherit">${escapeHtml(message.text)}</pre>`;
+  const remote = /<img[^>]+src=["']?https?:/i.test(html) || /url\(\s*['"]?https?:/i.test(html);
+  // Pictures sent inside the email ("cid:") need the sign-in, so they are fetched here.
+  useEffect(() => {
+    let live = true;
+    const urls: string[] = [];
+    const want = message.fileList.filter((f) => f.cid && html.includes(`cid:${f.cid}`));
+    void Promise.all(want.map(async (f) => { try { const u = URL.createObjectURL(await api.file(message.id, f.id)); urls.push(u); return [f.cid!, u] as const; } catch { return null; } }))
+      .then((pairs) => { if (live) setInline(Object.fromEntries(pairs.filter((p): p is readonly [string, string] => !!p))); });
+    return () => { live = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
+  }, [message.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const doc = useMemo(() => {
+    const body = html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => inline[cid] || all);
+    const csp = `default-src 'none'; img-src data: blob:${allow ? " https: http:" : ""}; style-src 'unsafe-inline'${allow ? " https:" : ""}; font-src data:${allow ? " https:" : ""}; media-src data: blob:`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
+  }, [html, inline, allow]);
+  const fit = () => { const f = ref.current; const d = f?.contentDocument; if (f && d?.body) f.style.height = `${Math.min(20000, Math.max(60, d.documentElement.scrollHeight + 4))}px`; };
+  useEffect(() => { const t = window.setTimeout(fit, 400); return () => window.clearTimeout(t); }, [doc]);
+  return <div className="am-body">
+    {remote && !allow && <p className="am-pics">Pictures in this email are hidden to protect your privacy. <button type="button" className="am-link" onClick={() => setAllow(true)}>Show pictures</button> · <button type="button" className="am-link" onClick={() => { setAllow(true); void saveSettings({ ...settings, imageSenders: [...settings.imageSenders, message.from.email] }, `Pictures from ${message.from.email} will always show`); }}>Always show from this sender</button></p>}
+    <iframe ref={ref} title={message.subject || "Email"} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={fit} className="am-frame" />
+  </div>;
+}
+
+// ─── Writing ───────────────────────────────────────────────────────────────
+
+function Compose({ start, api, settings, list, address, onClose, onMin, say, reload, reopen }: {
+  start: ComposeState; api: MailApi; settings: MailSettings; list: MailSummary[]; address: string;
+  onClose: (saved: boolean) => void; onMin: (min: boolean) => void; say: (t: string, undo?: () => void) => void; reload: (q?: boolean) => Promise<void>; reopen: (c: ComposeState) => void;
+}) {
+  const [c, setC] = useState<ComposeState>(start);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [savedAt, setSavedAt] = useState("");
+  const [suggest, setSuggest] = useState<{ field: "to" | "cc" | "bcc"; items: string[] } | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dirty = useRef(false);
+  const idRef = useRef<string | undefined>(start.id);
+  useEffect(() => { if (body.current) body.current.innerHTML = start.html; }, [start.html]);
+  const contacts = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const s of list) {
+      if (s.folder === "spam" || /no-?reply|notifications?@|mailer-daemon/i.test(s.from.email)) continue;
+      if (s.folder === "sent") for (const t of [...s.to, ...s.cc]) n.set(t, (n.get(t) || 0) + 3);
+      else n.set(s.from.email, (n.get(s.from.email) || 0) + 1);
+    }
+    n.delete(address);
+    return Array.from(n.entries()).sort((a, b) => b[1] - a[1]).map(([e]) => e);
+  }, [list, address]);
+  const set = (p: Partial<ComposeState>) => { dirty.current = true; setC((x) => ({ ...x, ...p })); };
+  const draft = (): MailDraft => ({ id: idRef.current, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html: body.current?.innerHTML ?? c.html, replyOf: c.replyOf, forwardOf: c.forwardOf, keep: c.kept.map((f) => f.id) });
+  const withFiles = async (d: MailDraft): Promise<MailDraft> => ({ ...d, files: await Promise.all(c.newFiles.map(async (f) => ({ name: f.name, type: f.type || "application/octet-stream", data: await fileData(f) }))) });
+  // Saved as a draft a moment after each change.
+  const save = useCallback(async () => {
+    if (!dirty.current) return;
+    dirty.current = false;
+    try {
+      const r = await api.draft(await withFiles(draft()));
+      idRef.current = r.message.id;
+      setC((x) => ({ ...x, id: r.message.id, newFiles: [], kept: r.message.fileList }));
+      setSavedAt(new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }));
+    } catch (e: any) { dirty.current = true; setErr(e.message); }
+  }, [api, c]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const t = window.setTimeout(() => void save(), 2500); return () => window.clearTimeout(t); }, [c, save]);
+
+  const bad = splitAddresses(c.to).length + splitAddresses(c.cc).length + splitAddresses(c.bcc).length === 0;
+  const totalSize = c.kept.reduce((n, f) => n + f.size, 0) + c.newFiles.reduce((n, f) => n + f.size, 0);
+  const send = async (at?: Date) => {
+    if (bad) { setErr("Add who it's to."); return; }
+    if (totalSize > MAIL_LIMITS.sendBytes) { setErr("Files together can be up to 15 MB."); return; }
+    if (!c.subject.trim() && !window.confirm("Send without a subject?")) return;
+    setBusy(true); setErr("");
+    let d: MailDraft;
+    try { d = await withFiles(draft()); } catch { setBusy(false); setErr("A file couldn't be read."); return; }
+    if (at) {
+      try { const r = await api.send({ ...d, sendAt: at.toISOString() }); onClose(false); say(`Scheduled for ${whenLabel(at)}`); void reload(true); void r; } catch (e: any) { setErr(e.message); setBusy(false); }
+      return;
+    }
+    // Undo send: it waits a few seconds before it goes.
+    const snapshot: ComposeState = { ...c, html: d.html, id: idRef.current };
+    onClose(false);
+    let undone = false;
+    const go = async () => {
+      if (undone) return;
+      try { await api.send(d); say("Sent"); void reload(true); } catch (e: any) { say(e.message || "That didn't send."); reopen({ ...snapshot, id: (e as MailError).body?.id || snapshot.id }); void reload(true); }
+    };
+    if (settings.undoSeconds > 0) {
+      const t = window.setTimeout(() => void go(), settings.undoSeconds * 1000);
+      say("Sending…", () => { undone = true; window.clearTimeout(t); reopen(snapshot); });
+    } else void go();
+  };
+  const exec = (cmd: string, arg?: string) => { body.current?.focus(); document.execCommand(cmd, false, arg); dirty.current = true; setC((x) => ({ ...x })); };
+  const onAddr = (field: "to" | "cc" | "bcc", v: string) => {
+    set({ [field]: v } as Partial<ComposeState>);
+    const lastPart = v.split(/[,;]/).pop()!.trim().toLowerCase();
+    setSuggest(lastPart.length >= 1 ? { field, items: contacts.filter((x) => x.includes(lastPart) && !v.toLowerCase().includes(`${x},`)).slice(0, 6) } : null);
+  };
+  const pick = (field: "to" | "cc" | "bcc", email: string) => {
+    const parts = c[field].split(/[,;]/); parts.pop();
+    set({ [field]: [...parts.map((p) => p.trim()).filter(Boolean), email].join(", ") + ", " } as Partial<ComposeState>);
+    setSuggest(null);
+  };
+  const discard = async () => {
+    if (idRef.current) { try { await api.remove([idRef.current]); } catch { /* it stays in Drafts */ } }
+    onClose(true); say("Draft discarded");
+  };
+  const addrField = (field: "to" | "cc" | "bcc", label: string) => <div className="am-field">
+    <label htmlFor={`am-${field}-${c.key}`}>{label}</label>
+    <input id={`am-${field}-${c.key}`} value={c[field]} onChange={(e) => onAddr(field, e.target.value)} onBlur={() => window.setTimeout(() => setSuggest(null), 150)} autoComplete="off" spellCheck={false} data-testid={`mail-compose-${field}`} autoFocus={field === "to" && !c.to} />
+    {field === "to" && !c.showCc && <button type="button" className="am-link" onClick={() => set({ showCc: true })}>Cc Bcc</button>}
+    {suggest?.field === field && suggest.items.length > 0 && <div className="am-suggest" role="listbox">{suggest.items.map((x) => <button key={x} type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pick(field, x); }}><Avatar name="" email={x} size={22} />{x}</button>)}</div>}
+  </div>;
+
+  if (c.min) return <div className="am-compose am-compose-min"><button type="button" onClick={() => onMin(false)}>{c.subject || "New message"}</button><button type="button" onClick={() => { void save(); onClose(true); }} aria-label="Close"><X size={15} /></button></div>;
+  return <div className="am-compose" role="dialog" aria-label="New message" data-testid="mail-compose-box">
+    <div className="am-compose-head">
+      <b>{c.replyOf ? "Reply" : c.forwardOf ? "Forward" : "New message"}</b>
+      <span className="am-faint">{savedAt ? `Draft saved ${savedAt}` : ""}</span>
+      <span className="am-grow" />
+      <button type="button" className="am-icon-btn am-hide-phone" onClick={() => onMin(true)} aria-label="Minimize" title="Minimize"><ChevronDown size={16} /></button>
+      <button type="button" className="am-icon-btn" onClick={() => { void save(); onClose(true); }} aria-label="Save and close" title="Save and close"><X size={16} /></button>
+    </div>
+    <div className="am-field am-from"><label>From</label><span>{settings.name ? `${settings.name} <${address}>` : address}</span></div>
+    {addrField("to", "To")}
+    {c.showCc && addrField("cc", "Cc")}
+    {c.showCc && addrField("bcc", "Bcc")}
+    <div className="am-field"><label htmlFor={`am-subj-${c.key}`}>Subject</label><input id={`am-subj-${c.key}`} value={c.subject} onChange={(e) => set({ subject: e.target.value })} data-testid="mail-compose-subject" /></div>
+    <div className="am-editor" ref={body} contentEditable suppressContentEditableWarning onInput={() => { dirty.current = true; setC((x) => ({ ...x })); }} role="textbox" aria-multiline="true" aria-label="Message" data-testid="mail-compose-body" />
+    {(c.kept.length > 0 || c.newFiles.length > 0) && <div className="am-attach">
+      {c.kept.map((f) => <span key={f.id} className="am-attach-chip"><Paperclip size={13} />{f.name}<em>{sizeLabel(f.size)}</em><button type="button" onClick={() => set({ kept: c.kept.filter((x) => x.id !== f.id) })} aria-label={`Remove ${f.name}`}><X size={13} /></button></span>)}
+      {c.newFiles.map((f, i) => <span key={`${f.name}${i}`} className="am-attach-chip"><Paperclip size={13} />{f.name}<em>{sizeLabel(f.size)}</em><button type="button" onClick={() => set({ newFiles: c.newFiles.filter((_, j) => j !== i) })} aria-label={`Remove ${f.name}`}><X size={13} /></button></span>)}
+      {totalSize > MAIL_LIMITS.sendBytes && <span className="am-bad">Over 15 MB</span>}
+    </div>}
+    {err && <p className="am-bad am-pad">{err}</p>}
+    <div className="am-compose-foot">
+      <div className="am-send-group">
+        <button type="button" className="am-btn am-btn-primary" onClick={() => void send()} disabled={busy} data-testid="mail-send">{busy ? <Loader2 className="am-spin" size={15} /> : <Send size={15} />}Send</button>
+        <MenuButton title="Send later" icon={<Clock size={15} />} className="am-btn am-btn-primary am-send-later" testid="mail-send-later">{(close) => <LaterMenu close={close} pickLabel="Send at" onPick={(d) => void send(d)} />}</MenuButton>
+      </div>
+      <div className="am-format" role="toolbar" aria-label="Formatting">
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("bold")} aria-label="Bold" title="Bold"><Bold size={15} /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("italic")} aria-label="Italic" title="Italic"><Italic size={15} /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("underline")} aria-label="Underline" title="Underline"><Underline size={15} /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("insertUnorderedList")} aria-label="Bulleted list" title="Bulleted list"><List size={15} /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => exec("insertOrderedList")} aria-label="Numbered list" title="Numbered list"><ListOrdered size={15} /></button>
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { const u = window.prompt("Link to (https://…)"); if (u && /^(https?:|mailto:)/i.test(u.trim())) exec("createLink", u.trim()); }} aria-label="Link" title="Link"><Link2 size={15} /></button>
+        <button type="button" onClick={() => fileInput.current?.click()} aria-label="Attach files" title="Attach files" data-testid="mail-attach"><Paperclip size={15} /></button>
+        <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const fs = Array.from(e.target.files || []); if (fs.length) set({ newFiles: [...c.newFiles, ...fs] }); e.target.value = ""; }} />
+        {settings.templates.length > 0 && <MenuButton title="Templates" icon={<FileText size={15} />} className="am-fmt-menu">{(close) => <>{settings.templates.map((t) => <button key={t.id} type="button" role="menuitem" onClick={() => { if (body.current) body.current.innerHTML = t.html + body.current.innerHTML; if (!c.subject && t.subject) set({ subject: t.subject }); dirty.current = true; close(); }}>{t.name}</button>)}</>}</MenuButton>}
+      </div>
+      <span className="am-grow" />
+      <button type="button" className="am-icon-btn" onClick={() => void discard()} aria-label="Discard draft" title="Discard draft" data-testid="mail-discard"><Trash2 size={16} /></button>
+    </div>
+  </div>;
+}
+
+// ─── Clean up: deleting in bulk ────────────────────────────────────────────
+
+function CleanUp({ list, settings, api, change, removeForever, saveSettings, say, onOpenSender }: {
+  list: MailSummary[]; settings: MailSettings; api: MailApi; change: (ids: string[], c: MailChange, words?: string, undo?: MailChange) => Promise<void>; removeForever: (ids: string[]) => Promise<void>;
+  saveSettings: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void; onOpenSender: (email: string) => void;
+}) {
+  const groups = useMemo(() => senderGroups(list), [list]);
+  const [filter, setFilter] = useState("");
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState("");
+  const live = list.filter((s) => s.folder !== "trash" && s.folder !== "spam");
+  const day = 864e5, now = Date.now();
+  const quick: { id: string; label: string; ids: string[]; forever?: boolean }[] = [
+    { id: "promotions", label: "Every email in Promotions", ids: live.filter((s) => s.folder === "inbox" && s.category === "promotions").map((s) => s.id) },
+    { id: "updates30", label: "Updates older than 30 days", ids: live.filter((s) => s.category === "updates" && Date.parse(s.at) < now - 30 * day && (s.folder === "inbox" || s.folder === "archive")).map((s) => s.id) },
+    { id: "read1y", label: "Read emails older than a year", ids: live.filter((s) => s.read && !s.starred && (s.folder === "inbox" || s.folder === "archive") && Date.parse(s.at) < now - 365 * day).map((s) => s.id) },
+    { id: "lists", label: "Every mailing-list email", ids: live.filter((s) => s.unsub && (s.folder === "inbox" || s.folder === "archive")).map((s) => s.id) },
+    { id: "big", label: "Emails over 5 MB", ids: live.filter((s) => s.size > 5 * 1048576 && s.folder !== "drafts").map((s) => s.id) },
+    { id: "trash", label: "Empty Trash for good", ids: list.filter((s) => s.folder === "trash").map((s) => s.id), forever: true },
+    { id: "spam", label: "Empty Spam for good", ids: list.filter((s) => s.folder === "spam").map((s) => s.id), forever: true },
+  ];
+  const shown = groups.filter((g) => !filter || `${g.name} ${g.email}`.toLowerCase().includes(filter.toLowerCase()));
+  const pickedIds = groups.filter((g) => picked.has(g.email)).flatMap((g) => g.ids);
+  const run = async (key: string, fn: () => Promise<unknown>) => { setBusy(key); try { await fn(); } finally { setBusy(""); } };
+  const total = list.reduce((n, s) => n + s.size, 0);
+  return <section className="am-panel" aria-label="Clean up" data-testid="mail-cleanup">
+    <h2><Wand2 size={18} />Clean up</h2>
+    <div className="am-stats">
+      <span><b>{list.length.toLocaleString()}</b> emails</span>
+      <span><b>{list.filter((s) => !s.read && s.folder === "inbox").length.toLocaleString()}</b> unread in Inbox</span>
+      <span><b>{sizeLabel(total)}</b> used</span>
+      <span><b>{groups.length.toLocaleString()}</b> senders</span>
+    </div>
+    <h3>Quick clean</h3>
+    <div className="am-quick">
+      {quick.map((q) => <div key={q.id} className="am-quick-row">
+        <span>{q.label}</span><span className="am-faint">{q.ids.length.toLocaleString()}</span>
+        <button type="button" className="am-btn am-danger" disabled={!q.ids.length || !!busy} data-testid={`mail-quick-${q.id}`} onClick={() => {
+          if (!window.confirm(q.forever ? `Delete ${q.ids.length.toLocaleString()} emails for good? This can't be undone.` : `Move ${q.ids.length.toLocaleString()} emails to Trash?`)) return;
+          void run(q.id, () => (q.forever ? removeForever(q.ids) : change(q.ids, { folder: "trash" }, `${q.ids.length.toLocaleString()} emails moved to Trash`, {})));
+        }}>{busy === q.id ? <Loader2 className="am-spin" size={14} /> : <Trash2 size={14} />}{q.forever ? "Delete" : "Move to Trash"}</button>
+      </div>)}
+    </div>
+    <h3>By sender <span className="am-faint">most mail first</span></h3>
+    <div className="am-hstack">
+      <label className="am-search"><Search size={15} /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a sender" aria-label="Find a sender" /></label>
+    </div>
+    {picked.size > 0 && <div className="am-bulk am-bulk-panel">
+      <span className="am-bulk-count">{picked.size} sender{picked.size === 1 ? "" : "s"} · {pickedIds.length.toLocaleString()} emails</span>
+      <button type="button" className="am-tool am-danger" data-testid="mail-senders-delete" onClick={() => { if (window.confirm(`Move all ${pickedIds.length.toLocaleString()} emails from ${picked.size} sender${picked.size === 1 ? "" : "s"} to Trash?`)) { void change(pickedIds, { folder: "trash" }, `${pickedIds.length.toLocaleString()} emails moved to Trash`, {}); setPicked(new Set()); } }}><Trash2 size={15} />Delete all</button>
+      <button type="button" className="am-tool" onClick={() => { void change(pickedIds, { folder: "archive" }, `${pickedIds.length.toLocaleString()} emails archived`, {}); setPicked(new Set()); }}><Archive size={15} />Archive all</button>
+      <button type="button" className="am-tool" onClick={() => { void change(pickedIds, { read: true }, "Marked read"); }}><MailOpen size={15} />Mark read</button>
+      <button type="button" className="am-tool" onClick={() => { const emails = Array.from(picked); if (!window.confirm(`Block ${emails.length} sender${emails.length === 1 ? "" : "s"} and move their mail to Trash?`)) return; void saveSettings({ ...settings, blocked: Array.from(new Set([...settings.blocked, ...emails])) }, "Blocked"); void change(pickedIds, { folder: "trash" }); setPicked(new Set()); }}><Ban size={15} />Block</button>
+      <button type="button" className="am-icon-btn" onClick={() => setPicked(new Set())} aria-label="Clear"><X size={15} /></button>
+    </div>}
+    <table className="am-senders">
+      <thead><tr><th><input type="checkbox" aria-label="Select every sender shown" checked={shown.length > 0 && shown.every((g) => picked.has(g.email))} onChange={(e) => setPicked(e.target.checked ? new Set(shown.map((g) => g.email)) : new Set())} /></th><th>Sender</th><th>Emails</th><th className="am-hide-phone">Unread</th><th className="am-hide-phone">Size</th><th className="am-hide-phone">Latest</th><th /></tr></thead>
+      <tbody>
+        {shown.slice(0, 300).map((g) => <tr key={g.email}>
+          <td><input type="checkbox" checked={picked.has(g.email)} onChange={() => setPicked((p) => { const n = new Set(p); n.has(g.email) ? n.delete(g.email) : n.add(g.email); return n; })} aria-label={`Select ${g.email}`} /></td>
+          <td><button type="button" className="am-sender" onClick={() => onOpenSender(g.email)}><Avatar name={g.name} email={g.email} size={26} /><span><b>{g.name || g.email}</b><span className="am-faint">{g.email}</span></span></button></td>
+          <td>{g.count.toLocaleString()}</td><td className="am-hide-phone">{g.unread.toLocaleString()}</td><td className="am-hide-phone">{sizeLabel(g.size)}</td><td className="am-hide-phone">{shortWhen(g.newest)}</td>
+          <td className="am-sender-acts">
+            <button type="button" className="am-tool am-danger" onClick={() => { if (window.confirm(`Move all ${g.count} emails from ${g.email} to Trash?`)) void change(g.ids, { folder: "trash" }, `${g.count} emails from ${g.name || g.email} moved to Trash`, {}); }} data-testid="mail-sender-delete"><Trash2 size={14} />Delete all</button>
+            {g.unsub && <button type="button" className="am-tool" onClick={() => { const one = list.find((s) => s.from.email === g.email && s.unsub); if (one) void api.unsubscribe(one.id).then((r) => { if (r.open) window.open(r.open, "_blank", "noopener"); say(r.done ? `Unsubscribed from ${g.name || g.email}` : "The unsubscribe page is open"); }).catch((e) => say(e.message)); }}><X size={14} />Unsubscribe</button>}
+          </td>
+        </tr>)}
+      </tbody>
+    </table>
+    {!groups.length && <p className="am-empty">No mail to clean up yet.</p>}
+  </section>;
+}
+
+// ─── Bringing other accounts in ────────────────────────────────────────────
+
+function Accounts({ address, settings, list, save, say }: { address: string; settings: MailSettings; list: MailSummary[]; save: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void }) {
+  const [adding, setAdding] = useState("");
+  const [guide, setGuide] = useState<string>(settings.accounts[0] || "");
+  const add = () => {
+    const [email] = splitAddresses(adding);
+    if (!email) { say("Type an email address, like you@gmail.com."); return; }
+    if (email === address) return;
+    void save({ ...settings, accounts: Array.from(new Set([...settings.accounts, email])) }, `${email} added`);
+    setGuide(email); setAdding("");
+  };
+  const g = guide ? guideFor(guide) : null;
+  return <section className="am-panel" aria-label="Email accounts" data-testid="mail-accounts">
+    <h2><Users size={18} />Your email accounts</h2>
+    <p className="am-muted">Forward your other email to your Arise address and it all lands in one inbox. Each email shows which account it came to, and you can look at one account at a time from the menu.</p>
+    <div className="am-address-card">
+      <AtSign size={18} /><span><span className="am-faint">Your Arise address</span><b>{address}</b></span>
+      <button type="button" className="am-btn" onClick={() => { void navigator.clipboard?.writeText(address); say("Address copied"); }}><Copy size={14} />Copy</button>
+    </div>
+    <h3>Accounts that forward here</h3>
+    <ul className="am-acct-list">
+      {settings.accounts.map((a) => {
+        const n = list.filter((s) => s.account === a).length;
+        return <li key={a}>
+          <Mail size={16} /><span><b>{a}</b><span className="am-faint">{n ? `${n.toLocaleString()} emails arrived` : "No mail from it yet: finish its forwarding steps"} · {guideFor(a).name}</span></span>
+          <button type="button" className="am-btn" onClick={() => setGuide(a)}>Steps</button>
+          <button type="button" className="am-icon-btn" onClick={() => void save({ ...settings, accounts: settings.accounts.filter((x) => x !== a) }, `${a} removed`)} aria-label={`Remove ${a}`}><X size={15} /></button>
+        </li>;
+      })}
+      {!settings.accounts.length && <li className="am-faint">None yet.</li>}
+    </ul>
+    <div className="am-hstack">
+      <input className="am-input" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} placeholder="you@gmail.com" aria-label="Another email address of yours" data-testid="mail-add-account" />
+      <button type="button" className="am-btn am-btn-primary" onClick={add}><Plus size={15} />Add account</button>
+    </div>
+    {g && <div className="am-guide" data-testid="mail-guide">
+      <h3>Forward {guide} here: {g.name}</h3>
+      <ol>{g.steps.map((s) => <li key={s}>{s.replace("your Arise address", address)}</li>)}</ol>
+      <p className="am-faint">Mail sent before you turn forwarding on stays in that account. From then on, new mail arrives here within a minute.</p>
+    </div>}
+  </section>;
+}
+
+// ─── Settings ──────────────────────────────────────────────────────────────
+
+const RULE_ACTIONS: { id: MailRule["action"]; label: string }[] = [
+  { id: "label", label: "Add the label" }, { id: "archive", label: "Skip the inbox (archive)" }, { id: "read", label: "Mark as read" }, { id: "star", label: "Star it" },
+  { id: "category", label: "Move to tab" }, { id: "trash", label: "Delete it" }, { id: "spam", label: "Send to Spam" },
+];
+
+function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: MailApi; save: (s: MailSettings, w?: string) => Promise<void>; reload: (q?: boolean) => Promise<void> }) {
+  const s = home.settings;
+  const [draft, setDraft] = useState<MailSettings>(s);
+  useEffect(() => setDraft(s), [s]);
+  const [rule, setRule] = useState<MailRule>({ id: "", field: "from", contains: "", action: "archive" });
+  const [block, setBlock] = useState("");
+  const [tpl, setTpl] = useState({ name: "", subject: "", body: "" });
+  const [newAddr, setNewAddr] = useState("");
+  const [addrMsg, setAddrMsg] = useState("");
+  const changed = JSON.stringify(draft) !== JSON.stringify(s);
+  const set = (p: Partial<MailSettings>) => setDraft((d) => ({ ...d, ...p }));
+  return <section className="am-panel" aria-label="Mail settings" data-testid="mail-settings">
+    <h2><Settings size={18} />Settings</h2>
+    <div className="am-set-group">
+      <h3>You</h3>
+      <label className="am-set"><span>Your name on mail you send</span><input className="am-input" value={draft.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label className="am-set"><span>Signature</span><textarea className="am-input" rows={3} value={draft.signature.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")} onChange={(e) => set({ signature: textToHtml(e.target.value) })} placeholder={"Jay Robinson\n(555) 123-4567"} /></label>
+      <div className="am-set"><span>Your address</span><b>{home.address}</b></div>
+      <div className="am-hstack">
+        <input className="am-input" value={newAddr} onChange={(e) => setNewAddr(e.target.value)} placeholder="new address name" aria-label="New address name" />
+        <button type="button" className="am-btn" onClick={() => { if (!window.confirm(`Change your address to ${cleanLocal(newAddr)}@${home.domain}? Mail sent to ${home.address} will stop arriving.`)) return; api.claim(newAddr).then((r) => { setAddrMsg(`You're now ${r.address}`); void reload(true); }).catch((e) => setAddrMsg(e.message)); }} disabled={!cleanLocal(newAddr)}>Change address</button>
+      </div>
+      {addrMsg && <p className="am-faint">{addrMsg}</p>}
+    </div>
+    <div className="am-set-group">
+      <h3>Inbox</h3>
+      <label className="am-check-row"><input type="checkbox" checked={draft.tabs} onChange={(e) => set({ tabs: e.target.checked })} />Split the inbox into Primary, Updates and Promotions</label>
+      <label className="am-check-row"><input type="checkbox" checked={draft.loadImages} onChange={(e) => set({ loadImages: e.target.checked })} />Always show pictures in emails (otherwise you're asked, to block trackers)</label>
+      <label className="am-set"><span>Undo send</span><select className="am-input" value={draft.undoSeconds} onChange={(e) => set({ undoSeconds: Number(e.target.value) })}>{[0, 5, 10, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n} seconds` : "Off"}</option>)}</select></label>
+    </div>
+    <div className="am-set-group">
+      <h3>Auto-reply</h3>
+      <label className="am-check-row"><input type="checkbox" checked={draft.vacation.on} onChange={(e) => set({ vacation: { ...draft.vacation, on: e.target.checked } })} data-testid="mail-vacation" />Answer new mail for me while I'm away</label>
+      {draft.vacation.on && <>
+        <label className="am-set"><span>Subject</span><input className="am-input" value={draft.vacation.subject} onChange={(e) => set({ vacation: { ...draft.vacation, subject: e.target.value } })} /></label>
+        <label className="am-set"><span>Message</span><textarea className="am-input" rows={3} value={draft.vacation.message} onChange={(e) => set({ vacation: { ...draft.vacation, message: e.target.value } })} /></label>
+        <label className="am-set"><span>Until (optional)</span><input className="am-input" type="date" value={draft.vacation.until?.slice(0, 10) || ""} onChange={(e) => set({ vacation: { ...draft.vacation, until: e.target.value ? new Date(`${e.target.value}T23:59:00`).toISOString() : undefined } })} /></label>
+        <p className="am-faint">Each person gets it once every 4 days. Mailing lists and no-reply senders never get it.</p>
+      </>}
+    </div>
+    {changed && <div className="am-save-bar"><button type="button" className="am-btn am-btn-primary" onClick={() => void save(draft)} data-testid="mail-settings-save"><Check size={15} />Save changes</button><button type="button" className="am-btn" onClick={() => setDraft(s)}>Cancel</button></div>}
+    <div className="am-set-group">
+      <h3>Labels</h3>
+      <ul className="am-plain-list">{s.labels.map((l) => <li key={l.id}><span className="am-dot" style={{ background: l.color }} /><span>{l.name}</span>
+        <select className="am-input am-mini" value={l.color} onChange={(e) => void save({ ...s, labels: s.labels.map((x) => (x.id === l.id ? { ...x, color: e.target.value } : x)) })} aria-label={`${l.name} color`}>{LABEL_COLORS.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+        <button type="button" className="am-link" onClick={() => { const n = window.prompt("Rename label", l.name); if (n?.trim()) void save({ ...s, labels: s.labels.map((x) => (x.id === l.id ? { ...x, name: n.trim() } : x)) }); }}>Rename</button>
+        <button type="button" className="am-icon-btn" onClick={() => void save({ ...s, labels: s.labels.filter((x) => x.id !== l.id), rules: s.rules.filter((r) => r.label !== l.id) }, "Label removed")} aria-label={`Remove ${l.name}`}><X size={14} /></button></li>)}
+        {!s.labels.length && <li className="am-faint">Add labels from the + in the menu.</li>}</ul>
+    </div>
+    <div className="am-set-group">
+      <h3>Rules <span className="am-faint">sort new mail as it arrives</span></h3>
+      <ul className="am-plain-list">{s.rules.map((r) => <li key={r.id}><span>If <b>{r.field === "any" ? "anything" : r.field}</b> has “{r.contains}”: {RULE_ACTIONS.find((a) => a.id === r.action)?.label}{r.action === "label" ? ` ${s.labels.find((l) => l.id === r.label)?.name ?? ""}` : r.action === "category" && r.category ? ` ${CATEGORY_NAME[r.category]}` : ""}</span>
+        <button type="button" className="am-icon-btn" onClick={() => void save({ ...s, rules: s.rules.filter((x) => x.id !== r.id) }, "Rule removed")} aria-label="Remove rule"><X size={14} /></button></li>)}</ul>
+      <div className="am-rule">
+        <span>If</span>
+        <select className="am-input am-mini" value={rule.field} onChange={(e) => setRule({ ...rule, field: e.target.value as MailRule["field"] })} aria-label="Where to look"><option value="from">From</option><option value="to">To</option><option value="subject">Subject</option><option value="any">Anything</option></select>
+        <span>has</span>
+        <input className="am-input" value={rule.contains} onChange={(e) => setRule({ ...rule, contains: e.target.value })} placeholder="school.org" aria-label="Has these words" />
+        <select className="am-input am-mini" value={rule.action} onChange={(e) => setRule({ ...rule, action: e.target.value as MailRule["action"] })} aria-label="Then">{RULE_ACTIONS.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}</select>
+        {rule.action === "label" && <select className="am-input am-mini" value={rule.label || ""} onChange={(e) => setRule({ ...rule, label: e.target.value })} aria-label="Label"><option value="">Pick a label</option>{s.labels.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>}
+        {rule.action === "category" && <select className="am-input am-mini" value={rule.category || ""} onChange={(e) => setRule({ ...rule, category: e.target.value as MailCategory })} aria-label="Tab"><option value="">Pick a tab</option>{(["primary", "updates", "promotions"] as MailCategory[]).map((c) => <option key={c} value={c}>{CATEGORY_NAME[c]}</option>)}</select>}
+        <button type="button" className="am-btn" disabled={!rule.contains.trim() || (rule.action === "label" && !rule.label) || (rule.action === "category" && !rule.category)} onClick={() => { void save({ ...s, rules: [...s.rules, { ...rule, id: rid(), contains: rule.contains.trim() }] }, "Rule added"); setRule({ id: "", field: "from", contains: "", action: "archive" }); }}><Plus size={14} />Add rule</button>
+      </div>
+    </div>
+    <div className="am-set-group">
+      <h3>Blocked senders</h3>
+      <ul className="am-plain-list">{s.blocked.map((b) => <li key={b}><Ban size={14} /><span>{b}</span><button type="button" className="am-link" onClick={() => void save({ ...s, blocked: s.blocked.filter((x) => x !== b) }, `${b} unblocked`)}>Unblock</button></li>)}
+        {!s.blocked.length && <li className="am-faint">Nobody is blocked.</li>}</ul>
+      <div className="am-hstack"><input className="am-input" value={block} onChange={(e) => setBlock(e.target.value)} placeholder="name@site.com or @site.com" aria-label="Block an address or a whole site" />
+        <button type="button" className="am-btn" onClick={() => { const v = block.trim().toLowerCase(); if (!v) return; void save({ ...s, blocked: [...s.blocked, v] }, `${v} blocked`); setBlock(""); }}>Block</button></div>
+    </div>
+    <div className="am-set-group">
+      <h3>Templates <span className="am-faint">emails you send often</span></h3>
+      <ul className="am-plain-list">{s.templates.map((t) => <li key={t.id}><FileText size={14} /><span>{t.name}</span><button type="button" className="am-icon-btn" onClick={() => void save({ ...s, templates: s.templates.filter((x) => x.id !== t.id) }, "Template removed")} aria-label={`Remove ${t.name}`}><X size={14} /></button></li>)}</ul>
+      <div className="am-tpl">
+        <input className="am-input" value={tpl.name} onChange={(e) => setTpl({ ...tpl, name: e.target.value })} placeholder="Template name" aria-label="Template name" />
+        <input className="am-input" value={tpl.subject} onChange={(e) => setTpl({ ...tpl, subject: e.target.value })} placeholder="Subject (optional)" aria-label="Template subject" />
+        <textarea className="am-input" rows={3} value={tpl.body} onChange={(e) => setTpl({ ...tpl, body: e.target.value })} placeholder="The email" aria-label="Template text" />
+        <button type="button" className="am-btn" disabled={!tpl.name.trim() || !tpl.body.trim()} onClick={() => { void save({ ...s, templates: [...s.templates, { id: rid(), name: tpl.name.trim(), subject: tpl.subject, html: textToHtml(tpl.body) }] }, "Template saved"); setTpl({ name: "", subject: "", body: "" }); }}><Plus size={14} />Save template</button>
+      </div>
+    </div>
+    <div className="am-set-group">
+      <h3>Keyboard shortcuts</h3>
+      <dl className="am-keys">{[["c", "Write an email"], ["/", "Search"], ["j / k", "Next / previous"], ["o or Enter", "Open"], ["u", "Back to the list"], ["e", "Archive"], ["#", "Delete"], ["!", "Report spam"], ["s", "Star"], ["x", "Select"], ["r / a / f", "Reply / reply all / forward"], ["Shift+I / Shift+U", "Read / unread"]].map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}</dl>
+    </div>
+    {home.admin && <AdminSetup api={api} onSaved={() => void reload(true)} />}
+  </section>;
+}

@@ -277,6 +277,10 @@ app.use("/api/talk/backup", express.json({ limit: "8mb" }));
 // and a sender's draft carries their own. Before the global JSON parser, which stops at 100 KB.
 app.use(/^\/api\/sign\//, express.json({ limit: "3mb" }));
 app.use("/api/talk/ai/photo", express.json({ limit: "4mb" }));
+// Arise Mail: an email with its files (up to 15 MB, a third more as base64), and settings with templates and a signature.
+// The sign-in is checked first, so a stranger can't make the server read 22 MB just to turn them away.
+app.use(/^\/api\/mail\/(send|draft)$/, (req, res, next) => { authMiddleware(req, res, next).catch(next); }, express.json({ limit: "22mb" }));
+app.use("/api/mail/settings", express.json({ limit: "2mb" }));
 app.use("/api/talk/listen", express.raw({ type: "audio/*", limit: "4mb" }));
 app.use("/api/app-data", express.json({ limit: "2500kb" }));
 app.use("/api/apps/ai", express.json({ limit: "200kb" }));
