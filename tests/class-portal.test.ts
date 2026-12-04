@@ -246,3 +246,63 @@ test("Arise Classroom is in every hub's Plugin Store and opens inside the hub; s
   const app = readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /<Route path="\/class">/);
 });
+
+test("quizzes in Classroom: they grade themselves, answers stay hidden, written answers wait for the teacher, retakes", async () => {
+  const { quizScore } = await import("../shared/classPortal");
+  let c = course();
+  const [ana, bo] = c.students;
+  const questions = [
+    { id: "q1", kind: "choice", prompt: "2 + 2?", choices: ["3", "4", "5"], answer: "4" },
+    { id: "q2", kind: "truefalse", prompt: "The sun is a star.", answer: "True" },
+    { id: "q3", kind: "number", prompt: "Half of 9?", answer: "4.5" },
+    { id: "q4", kind: "short", prompt: "Why do leaves fall?", answer: "Trees save water in winter by dropping them" },
+  ];
+  assert.equal(teacherOp(c, { op: "saveAssignment", assignment: { title: "Q", kinds: ["quiz"], quiz: { questions: [] }, published: true } }, NOW).ok, false, "a posted quiz needs questions");
+  c = must(teacherOp(c, { op: "saveAssignment", assignment: { title: "Check-in quiz", points: 20, kinds: ["quiz", "text"], quiz: { questions: questions.slice(0, 3), attempts: 2, shuffle: true }, published: true } }, NOW)).course;
+  const a = c.assignments[0];
+  assert.deepEqual(a.kinds, ["quiz"]);
+  // The student never gets the answers before turning it in.
+  let v = studentView(c, ana.id, NOW)!.assignments[0];
+  assert.ok(v.quiz!.questions.every((q) => q.answer === ""));
+  assert.equal(studentOp(c, ana.id, { op: "submit", assignmentId: a.id, answers: {} }, NOW).ok, false, "start first");
+  c = must(studentOp(c, ana.id, { op: "startQuiz", assignmentId: a.id }, NOW)).course;
+  c = must(studentOp(c, ana.id, { op: "submit", assignmentId: a.id, answers: { q1: "4", q2: "False", q3: "4 1/2" } }, NOW)).course;
+  let s = c.submissions[a.id][ana.id];
+  assert.deepEqual(s.quiz!.marks, { q1: 1, q2: 0, q3: 1 });
+  assert.equal(s.score, 13.33, "2 of 3 right of 20 points");
+  assert.equal(workStatus(a, s, NOW), "graded");
+  v = studentView(c, ana.id, NOW)!.assignments[0];
+  assert.equal(v.quiz!.questions.find((q) => q.id === "q2")!.answer, "True", "answers show after turning it in");
+  assert.ok(studentView(c, bo.id, NOW)!.assignments[0].quiz!.questions.every((q) => q.answer === ""), "but not to anyone else");
+  assert.equal(studentOp(c, ana.id, { op: "unsubmit", assignmentId: a.id }, NOW).ok, false);
+  // A second try: the old score stays until the new one is in; then no more tries.
+  c = must(studentOp(c, ana.id, { op: "startQuiz", assignmentId: a.id }, NOW)).course;
+  assert.equal(c.submissions[a.id][ana.id].score, 13.33);
+  c = must(studentOp(c, ana.id, { op: "submit", assignmentId: a.id, answers: { q1: "4", q2: "True", q3: "4.5" } }, NOW)).course;
+  assert.equal(c.submissions[a.id][ana.id].score, 20);
+  assert.equal(studentOp(c, ana.id, { op: "startQuiz", assignmentId: a.id }, NOW).ok, false, "two tries only");
+  // A written answer waits for the teacher.
+  c = must(teacherOp(c, { op: "saveAssignment", assignment: { id: a.id, quiz: { questions, attempts: 1, showAnswers: "score" } } }, NOW)).course;
+  c = must(studentOp(c, bo.id, { op: "startQuiz", assignmentId: a.id }, NOW)).course;
+  c = must(studentOp(c, bo.id, { op: "submit", assignmentId: a.id, answers: { q1: "4", q2: "True", q3: "4.5", q4: "Because it gets cold and trees save water" } }, NOW)).course;
+  s = c.submissions[a.id][bo.id];
+  assert.equal(s.score, null);
+  assert.equal(workStatus(a, s, NOW), "submitted", "waits in To grade");
+  assert.deepEqual(studentView(c, bo.id, NOW)!.assignments[0].submission.quiz!.marks, {}, "score-only quizzes don't show right and wrong");
+  c = must(teacherOp(c, { op: "markQuiz", assignmentId: a.id, studentId: bo.id, questionId: "q4", mark: 1 }, NOW)).course;
+  assert.equal(c.submissions[a.id][bo.id].score, 20);
+  assert.equal(quizScore({ points: 10, quiz: { questions: [{ id: "x", kind: "short", prompt: "p", answer: "a" }], shuffle: false, minutes: 0, attempts: 1, showAnswers: "after" } }, { x: 0 }), 0);
+});
+
+test("the quiz builder uses the Arise Quizzes AI maker and its quizzes; students take it in the portal", () => {
+  const b = readFileSync(new URL("../client/src/components/classroom/QuizBuilder.tsx", import.meta.url), "utf8");
+  assert.match(b, /fetch\(`\$\{API_BASE\}\/api\/quizzes\/ai`/);
+  assert.match(b, /quizFromWorksheet\(d\.worksheet\)/);
+  assert.match(b, /Bring in from Arise Quizzes/);
+  const app = readFileSync(new URL("../client/src/components/classroom/ClassroomApp.tsx", import.meta.url), "utf8");
+  assert.match(app, /<QuizBuilder value=\{quiz\}/);
+  assert.match(app, /op: "markQuiz"/);
+  const page = readFileSync(new URL("../client/src/pages/StudentClass.tsx", import.meta.url), "utf8");
+  assert.match(page, /\{a\.quiz \? <QuizPanel a=\{a\} run=\{run\} \/>/);
+  assert.match(page, /op: "startQuiz"/);
+});

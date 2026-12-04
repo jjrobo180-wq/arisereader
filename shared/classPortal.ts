@@ -6,13 +6,16 @@
 // Everything that changes a course goes through teacherOp or studentOp: pure functions, the same rules on the server
 // (server/classPortal.ts) and in the tests. The server keeps one JSON file per course and applies ops one at a time.
 
+import { QUIZ_LIMITS, cleanQuestion, markAnswer, questionsFor, type QuizQ } from "./onlineQuiz";
+
 export const PORTAL_LIMITS = {
   courses: 40, students: 200, assignments: 300, announcements: 200, discussions: 120, posts: 600, criteria: 12, ratings: 6,
   title: 140, text: 20_000, comment: 4_000, name: 80, files: 6, fileBytes: 15 * 1024 * 1024, link: 600,
 } as const;
 
-export type SubmissionKind = "text" | "link" | "file" | "paper";
+export type SubmissionKind = "text" | "link" | "file" | "paper" | "quiz";
 export const SUBMISSION_KINDS: { id: SubmissionKind; label: string; blurb: string }[] = [
+  { id: "quiz", label: "Online quiz", blurb: "Students take it here and it grades itself" },
   { id: "text", label: "Typed answer", blurb: "Students type or paste their work" },
   { id: "file", label: "File upload", blurb: "Photos, PDFs, documents" },
   { id: "link", label: "Link", blurb: "A Google Doc, slides, a video…" },
@@ -25,6 +28,20 @@ export type Rubric = { criteria: RubricCriterion[] };
 
 export type FileRef = { id: string; name: string; type: string; size: number };
 
+/** An assignment that is a quiz (Dec 3, 2026): the same questions and grading as Arise Quizzes (shared/onlineQuiz.ts),
+ *  taken inside the portal, scored into the gradebook. Each question is worth the same share of the points. */
+export type ClassQuiz = {
+  questions: QuizQ[];
+  /** Questions and choices in a different order for each student. */
+  shuffle: boolean;
+  /** A time limit in minutes (0 for none). */
+  minutes: number;
+  /** How many times a student can take it (0 for no limit). The last try counts. */
+  attempts: number;
+  /** After turning it in: "after" shows right and wrong and the right answers; "score" only the score. */
+  showAnswers: "after" | "score";
+};
+
 export type Assignment = {
   id: string; title: string; instructions: string; groupId: string; points: number;
   /** ISO date-time it's due ("" for no due date). */
@@ -34,6 +51,8 @@ export type Assignment = {
   published: boolean;
   allowLate: boolean;
   attachments: FileRef[];
+  /** When it's a quiz (kinds is ["quiz"]). */
+  quiz: ClassQuiz | null;
   createdAt: string;
 };
 
@@ -55,6 +74,9 @@ export type Submission = {
   excused: boolean;
   /** The teacher marked it missing (or took the mark off with false). */
   missing: boolean | null;
+  /** A quiz's answers and marks (1 right, 0 wrong, null for a written answer the teacher reads), when it started, and
+   *  how many times it has been taken. */
+  quiz?: { answers: Record<string, string>; marks: Record<string, 0 | 1 | null>; startedAt: string; tries: number };
 };
 
 export type Student = { id: string; name: string; code: string; addedAt: string; lastSeen: string };
@@ -130,8 +152,25 @@ export function starterRubric(titles: string[], top = 4): Rubric {
   return { criteria: titles.map((t) => ({ id: portalId(), title: t, description: "", ratings: steps.map(([label, f]) => ({ id: portalId(), label, points: Math.round(top * f * 100) / 100, description: "" })) })) };
 }
 
+export function cleanClassQuiz(raw: any): ClassQuiz {
+  const questions = (Array.isArray(raw?.questions) ? raw.questions : []).slice(0, QUIZ_LIMITS.questions).map((q: any, i: number) => cleanQuestion(q, `q${i + 1}`)).filter(Boolean) as QuizQ[];
+  const ids = new Set<string>();
+  for (const [i, q] of questions.entries()) { if (ids.has(q.id)) q.id = `q${i + 1}x${i}`; ids.add(q.id); }
+  return { questions, shuffle: !!raw?.shuffle, minutes: num(raw?.minutes, 0, 240, 0), attempts: Math.round(num(raw?.attempts, 0, 10, 1)), showAnswers: raw?.showAnswers === "score" ? "score" : "after" };
+}
+/** A quiz's score: each question the same share of the points. Null while a written answer waits for the teacher. */
+export function quizScore(a: Pick<Assignment, "points" | "quiz">, marks: Record<string, 0 | 1 | null>): number | null {
+  const qs = a.quiz?.questions ?? [];
+  if (!qs.length) return 0;
+  if (qs.some((q) => marks[q.id] === null)) return null;
+  const right = qs.filter((q) => marks[q.id] === 1).length;
+  return Math.round((right / qs.length) * a.points * 100) / 100;
+}
+
 export function cleanAssignment(raw: any, groups: Group[], prev?: Assignment, now = new Date().toISOString()): Assignment {
-  const kinds = (Array.isArray(raw?.kinds) ? raw.kinds : prev?.kinds ?? ["text"]).filter((k: unknown): k is SubmissionKind => SUBMISSION_KINDS.some((s) => s.id === k));
+  let kinds = (Array.isArray(raw?.kinds) ? raw.kinds : prev?.kinds ?? ["text"]).filter((k: unknown): k is SubmissionKind => SUBMISSION_KINDS.some((s) => s.id === k));
+  // A quiz is taken in the portal: nothing else is turned in with it.
+  if (kinds.includes("quiz")) kinds = ["quiz"];
   const rubric = raw?.rubric === undefined ? prev?.rubric ?? null : cleanRubric(raw.rubric);
   const pts = raw?.points === undefined ? prev?.points ?? 10 : num(raw.points, 0, 10_000, 10);
   return {
@@ -146,6 +185,7 @@ export function cleanAssignment(raw: any, groups: Group[], prev?: Assignment, no
     published: raw?.published === undefined ? prev?.published ?? false : !!raw.published,
     allowLate: raw?.allowLate === undefined ? prev?.allowLate ?? true : !!raw.allowLate,
     attachments: raw?.attachments === undefined ? prev?.attachments ?? [] : cleanFiles(raw.attachments),
+    quiz: kinds.includes("quiz") ? cleanClassQuiz(raw?.quiz === undefined ? prev?.quiz : raw.quiz) : null,
     createdAt: prev?.createdAt ?? now,
   };
 }
@@ -237,7 +277,7 @@ export function studentView(c: Course, sid: string, now: string): StudentView | 
     course: { id: c.id, name: c.name, section: c.section, color: c.color, teacherName: c.teacherName, code: c.code, weighted: c.weighted },
     me: { id: me.id, name: me.name, code: me.code },
     groups: c.groups,
-    assignments: c.assignments.filter((a) => a.published).map((a) => { const s = subOf(c, a.id, sid); return { ...a, status: workStatus(a, s, now), submission: s }; })
+    assignments: c.assignments.filter((a) => a.published).map((a) => { const s = subOf(c, a.id, sid); return { ...a, quiz: quizForStudent(a, s, sid), submission: a.quiz && a.quiz.showAnswers === "score" && s.quiz ? { ...s, quiz: { ...s.quiz, marks: {} } } : s, status: workStatus(a, s, now) }; })
       .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")),
     announcements: [...c.announcements].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at.localeCompare(a.at)),
     // "Post before you see others' posts": until they've posted, only the teacher's posts show.
@@ -248,6 +288,15 @@ export function studentView(c: Course, sid: string, now: string): StudentView | 
     }),
     grade: courseGrade(c, sid, now),
   };
+}
+
+/** A quiz as a student gets it: in their own order, the answers left out until they've turned it in (and only if the
+ *  teacher shows them). */
+export function quizForStudent(a: Assignment, s: Submission, sid: string): ClassQuiz | null {
+  if (!a.quiz) return null;
+  const reveal = a.quiz.showAnswers === "after" && !!s.submittedAt;
+  const order = questionsFor({ code: a.id, shuffle: a.quiz.shuffle, questions: a.quiz.questions }, sid);
+  return { ...a.quiz, questions: order.map((q) => (reveal ? q : ({ ...q, answer: "" }))) };
 }
 
 // ─── Changes ───
@@ -309,6 +358,7 @@ export function teacherOp(c0: Course, op: any, now: string, makeCode: () => stri
       if (op.assignment?.id && !prev) return fail(404, "That assignment is gone.");
       if (!prev && c.assignments.length >= PORTAL_LIMITS.assignments) return fail(400, "This course has the most assignments it can hold.");
       const a = cleanAssignment(op.assignment, c.groups, prev, now);
+      if (a.quiz && a.published && !a.quiz.questions.length) return fail(400, "Add at least one question before posting the quiz.");
       if (prev) c.assignments = c.assignments.map((x) => (x.id === a.id ? a : x)); else c.assignments.push(a);
       return ok(c, now, a);
     }
@@ -330,6 +380,16 @@ export function teacherOp(c0: Course, op: any, now: string, makeCode: () => stri
       if (note) s.comments = [...s.comments, { by: "teacher", name: c.teacherName, body: note, at: now }];
       s.gradedAt = s.score !== null || s.excused ? now : "";
       (c.submissions[a.id] ??= {})[op.studentId] = s;
+      return ok(c, now, s);
+    }
+    case "markQuiz": {
+      // The teacher reads a written answer (or changes a mark) and the score follows.
+      const a = findA(); if (!a?.quiz) return fail(404, "That quiz is gone.");
+      const s = c.submissions[a.id]?.[op.studentId];
+      if (!s?.quiz || !a.quiz.questions.some((q) => q.id === op.questionId)) return fail(404, "That answer isn't here.");
+      s.quiz = { ...s.quiz, marks: { ...s.quiz.marks, [op.questionId]: op.mark === 1 ? 1 : op.mark === 0 ? 0 : null } };
+      s.score = quizScore(a, s.quiz.marks);
+      s.gradedAt = s.score !== null ? now : "";
       return ok(c, now, s);
     }
     case "announce": {
@@ -386,8 +446,33 @@ export function studentOp(c0: Course, sid: string, op: any, now: string): OpResu
   const kind = String(op?.op || "");
   const a = c.assignments.find((x) => x.id === op?.assignmentId && x.published);
   switch (kind) {
+    case "startQuiz": {
+      if (!a?.quiz) return fail(404, "That quiz isn't open.");
+      const s = { ...subOf(c, a.id, sid) };
+      const tries = s.quiz?.tries ?? 0;
+      if (a.quiz.attempts && tries >= a.quiz.attempts) return fail(409, a.quiz.attempts === 1 ? "You've taken this quiz." : `You've taken this quiz ${tries} times, the most allowed.`);
+      if (a.due && now > a.due && !a.allowLate) return fail(409, "This quiz was due, and your teacher isn't taking late work for it.");
+      // The clock starts once: opening it again in the same try doesn't reset it.
+      if (!s.quiz || s.submittedAt) s.quiz = { answers: {}, marks: {}, startedAt: now, tries };
+      // Taking it again: the last score stays in the gradebook until the new try is turned in.
+      if (s.submittedAt) s.submittedAt = "";
+      (c.submissions[a.id] ??= {})[sid] = s;
+      return ok(c, now, s);
+    }
     case "submit": {
       if (!a) return fail(404, "That assignment isn't open.");
+      if (a.quiz) {
+        const s = { ...subOf(c, a.id, sid) };
+        if (!s.quiz?.startedAt) return fail(409, "Start the quiz first.");
+        if (s.submittedAt) return fail(409, "You've turned this quiz in.");
+        const answers: Record<string, string> = {}, marks: Record<string, 0 | 1 | null> = {};
+        for (const q of a.quiz.questions) { answers[q.id] = str(op.answers?.[q.id], 2000); marks[q.id] = markAnswer(q, answers[q.id]); }
+        s.quiz = { ...s.quiz, answers, marks, tries: s.quiz.tries + 1 };
+        s.submittedAt = now; s.attempts = s.quiz.tries; s.missing = null; s.excused = false;
+        s.score = quizScore(a, marks); s.gradedAt = s.score !== null ? now : "";
+        (c.submissions[a.id] ??= {})[sid] = s;
+        return ok(c, now, s);
+      }
       if (a.kinds.every((k) => k === "paper")) return fail(400, "This one is turned in on paper or in class.");
       const s = { ...subOf(c, a.id, sid) };
       if (s.score !== null) return fail(409, "This is already graded. Ask your teacher if you want to turn in something new.");
@@ -406,6 +491,7 @@ export function studentOp(c0: Course, sid: string, op: any, now: string): OpResu
     }
     case "unsubmit": {
       if (!a) return fail(404, "That assignment isn't open.");
+      if (a.quiz) return fail(409, "A quiz can't be taken back.");
       const s = c.submissions[a.id]?.[sid];
       if (!s?.submittedAt) return fail(409, "Nothing is turned in.");
       if (s.score !== null) return fail(409, "It's graded already.");

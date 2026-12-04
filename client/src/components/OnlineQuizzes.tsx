@@ -34,7 +34,7 @@ export function useKatexCss() {
 export const MathText = ({ text, className = "" }: { text: string; className?: string }) => <span className={className} dangerouslySetInnerHTML={{ __html: mathHtml(text) }} />;
 
 const fileBase64 = (file: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(new Error("read failed")); r.readAsDataURL(file); });
-async function shrinkPhoto(file: File): Promise<string> {
+export async function shrinkPhoto(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img: HTMLImageElement = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("bad image")); i.src = url; });
@@ -127,7 +127,7 @@ export default function OnlineQuizzes({ token, variant = "classic" }: { token: s
 }
 
 /** What the AI is asked to make: every choice a dropdown (the owner, Dec 1, 2026). */
-type MakeOpts = { count: number; types: QuizKind[]; choices: number; difficulty: string; grade: string; subject: string; language: string; reading: "none" | "short" | "long"; starters: boolean; simpler: boolean };
+export type MakeOpts = { count: number; types: QuizKind[]; choices: number; difficulty: string; grade: string; subject: string; language: string; reading: "none" | "short" | "long"; starters: boolean; simpler: boolean };
 const DIFFICULTY = [["mixed", "Mixed: easy to hard"], ["easy", "Easy"], ["on grade level", "On grade level"], ["challenging", "Challenging"]] as const;
 const GRADES_PICK = [["", "Any grade"], ["K", "Kindergarten"], ...Array.from({ length: 12 }, (_, i) => [String(i + 1), `Grade ${i + 1}`] as const), ["college", "College"], ["adult", "Adult"]] as const;
 const LANGS = ["English", "Spanish", "French", "Portuguese", "Haitian Creole", "Arabic", "Chinese", "Vietnamese", "Russian", "Somali", "Tagalog", "Korean"] as const;

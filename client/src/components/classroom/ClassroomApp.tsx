@@ -14,6 +14,9 @@ import {
 } from "@shared/classPortal";
 import { agoText, dueText, teacherApi, type CourseSummary } from "@/lib/classApi";
 import { Comments, FileChip, RichText, RubricEditor, RubricTable, StatusPill, initials } from "./parts";
+import QuizBuilder from "./QuizBuilder";
+import { MathText, useKatexCss } from "@/components/OnlineQuizzes";
+import type { ClassQuiz } from "@shared/classPortal";
 
 const BTN = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition disabled:opacity-50";
 const PRIMARY = `${BTN} bg-slate-950 text-white hover:bg-slate-800`;
@@ -213,7 +216,7 @@ function AssignmentsTab({ c, run, onGrade, onEdit, now }: { c: Course; run: Run;
             <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${a.published ? "bg-violet-50 text-violet-700" : "bg-slate-100 text-slate-400"}`}><ClipboardList size={18} /></span>
             <button type="button" onClick={() => onGrade(a.id)} className="min-w-0 flex-1 text-left">
               <p className="truncate font-semibold">{a.title}{!a.published && <span className="ml-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-500">Draft</span>}</p>
-              <p className="text-xs text-slate-500">{a.due ? `Due ${dueText(a.due)}` : "No due date"} · {a.points} pts{a.rubric ? " · rubric" : ""} · {turned}/{c.students.length} turned in</p>
+              <p className="text-xs text-slate-500">{a.due ? `Due ${dueText(a.due)}` : "No due date"} · {a.points} pts{a.quiz ? ` · quiz, ${a.quiz.questions.length} questions` : a.rubric ? " · rubric" : ""} · {turned}/{c.students.length} turned in</p>
             </button>
             {waiting > 0 && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">{waiting} to grade</span>}
             <button type="button" onClick={() => run({ op: "saveAssignment", assignment: { id: a.id, published: !a.published } }, a.published ? "Hidden from students." : "Posted to students.")} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label={a.published ? "Unpublish" : "Publish"} title={a.published ? "Posted. Tap to hide it." : "Draft. Tap to post it."}>{a.published ? <Eye size={16} /> : <EyeOff size={16} />}</button>
@@ -236,8 +239,11 @@ function AssignmentEditor({ c, a, api, say, onSave, onCancel, onDelete }: { c: C
   const [rubric, setRubric] = useState<Rubric | null>(a?.rubric ?? null);
   const [files, setFiles] = useState<FileRef[]>(a?.attachments ?? []);
   const [uploading, setUploading] = useState(false);
-  const body = (published: boolean) => ({ ...(a ? { id: a.id } : {}), title, instructions, groupId, points: Number(points) || 0, due: fromLocal(due), kinds, allowLate, rubric, attachments: files, published });
-  const toggle = (k: SubmissionKind) => setKinds((ks) => (k === "paper" ? ["paper"] : ks.includes(k) ? ks.filter((x) => x !== k) : [...ks.filter((x) => x !== "paper"), k]));
+  const [quiz, setQuiz] = useState<ClassQuiz>(a?.quiz ?? { questions: [], shuffle: false, minutes: 0, attempts: 1, showAnswers: "after" });
+  const isQuiz = kinds.includes("quiz");
+  const body = (published: boolean) => ({ ...(a ? { id: a.id } : {}), title, instructions, groupId, points: Number(points) || 0, due: fromLocal(due), kinds, allowLate, rubric: isQuiz ? null : rubric, attachments: files, published, ...(isQuiz ? { quiz } : {}) });
+  // A quiz or on paper stands alone; the others go together.
+  const toggle = (k: SubmissionKind) => setKinds((ks) => (k === "paper" || k === "quiz" ? [k] : ks.includes(k) ? ks.filter((x) => x !== k) : [...ks.filter((x) => x !== "paper" && x !== "quiz"), k]));
   return <div className="space-y-4">
     <div className="flex items-center gap-2"><button type="button" onClick={onCancel} className={`${SECOND} px-3`} aria-label="Back"><ArrowLeft size={16} /></button><h2 className="flex-1 text-xl font-semibold">{a ? "Edit assignment" : "New assignment"}</h2>{onDelete && <button type="button" onClick={onDelete} className={`${SECOND} text-rose-600`}><Trash2 size={15} /> Delete</button>}</div>
     <div className={CARD}>
@@ -255,18 +261,19 @@ function AssignmentEditor({ c, a, api, say, onSave, onCancel, onDelete }: { c: C
       <label className="block text-sm font-semibold">Group<select value={groupId} onChange={(e) => setGroupId(e.target.value)} className={`${INPUT} mt-1`}>{c.groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
       <div className="sm:col-span-3">
         <p className="text-sm font-semibold">How students turn it in</p>
-        <div className="mt-1 grid gap-2 sm:grid-cols-4">{SUBMISSION_KINDS.map((k) => <button key={k.id} type="button" aria-pressed={kinds.includes(k.id)} onClick={() => toggle(k.id)} className={`rounded-xl p-3 text-left text-sm ring-1 ${kinds.includes(k.id) ? "bg-violet-50 ring-violet-400" : "bg-white ring-slate-200"}`}><span className="flex items-center gap-1.5 font-semibold">{kinds.includes(k.id) && <Check size={14} className="text-violet-700" />}{k.label}</span><span className="text-xs text-slate-500">{k.blurb}</span></button>)}</div>
+        <div className="mt-1 grid gap-2 sm:grid-cols-5">{SUBMISSION_KINDS.map((k) => <button key={k.id} type="button" aria-pressed={kinds.includes(k.id)} onClick={() => toggle(k.id)} className={`rounded-xl p-3 text-left text-sm ring-1 ${kinds.includes(k.id) ? "bg-violet-50 ring-violet-400" : "bg-white ring-slate-200"}`}><span className="flex items-center gap-1.5 font-semibold">{kinds.includes(k.id) && <Check size={14} className="text-violet-700" />}{k.label}</span><span className="text-xs text-slate-500">{k.blurb}</span></button>)}</div>
       </div>
       <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} /> Take late work (marked late)</label>
     </div>
-    <div className={CARD}>
+    {isQuiz && <div className={CARD}><p className="mb-3 font-semibold">Quiz questions</p><QuizBuilder value={quiz} onChange={setQuiz} points={Number(points) || 0} /></div>}
+    {!isQuiz && <div className={CARD}>
       <div className="flex flex-wrap items-center gap-2"><p className="flex-1 font-semibold">Rubric</p>
         {!rubric && <button type="button" className={SECOND} onClick={() => setRubric(starterRubric(["Content", "Organization", "Conventions"], Math.max(1, Math.round((Number(points) || 12) / 3))))}>Start from a 3-part rubric</button>}
         {rubric && rubricMax(rubric) !== Number(points) && <button type="button" className={SECOND} onClick={() => setPoints(String(rubricMax(rubric)))}>Use the rubric total ({rubricMax(rubric)}) as points</button>}
       </div>
       <p className="mb-3 mt-0.5 text-sm text-slate-500">Students see it before they start. In the SpeedGrader, tap a rating in each row and the score adds itself up.</p>
       <RubricEditor value={rubric} onChange={setRubric} />
-    </div>
+    </div>}
     <div className="flex flex-wrap justify-end gap-2 pb-6">
       <button type="button" className={SECOND} onClick={onCancel}>Cancel</button>
       <button type="button" className={SECOND} disabled={!title.trim()} onClick={() => onSave(body(false))}>Save as draft</button>
@@ -317,12 +324,13 @@ function SpeedGrader({ c, a, run, openFile, onBack, onEdit }: { c: Course; a: As
             <StatusPill status={workStatus(a, sub, now)} />
             <button type="button" onClick={() => go(1)} className="rounded-lg p-2 hover:bg-slate-100" aria-label="Next student"><ChevronRight size={18} /></button>
           </div>
-          {sub.submittedAt ? <div className="mt-3 space-y-3">
+          {a.quiz && sub.quiz && (sub.submittedAt || sub.score !== null) ? <QuizAnswers a={a} sub={sub} onMark={(qid, mark) => run({ op: "markQuiz", assignmentId: a.id, studentId: s.id, questionId: qid, mark })} />
+          : sub.submittedAt ? <div className="mt-3 space-y-3">
             <p className="text-xs text-slate-500">Turned in {new Date(sub.submittedAt).toLocaleString()}{sub.attempts > 1 ? ` · try ${sub.attempts}` : ""}</p>
             {sub.text && <RichText text={sub.text} className="rounded-2xl bg-slate-50 p-4 text-[15px] leading-7 text-slate-800" />}
             {sub.link && <a href={sub.link} target="_blank" rel="noreferrer noopener" className="block truncate rounded-xl bg-slate-50 px-3 py-2 text-sm font-medium text-violet-700 underline">{sub.link}</a>}
             {sub.files.length > 0 && <div className="flex flex-wrap gap-2">{sub.files.map((f) => <FileChip key={f.id} file={f} open={openFile} />)}</div>}
-          </div> : <p className="mt-3 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">{a.kinds.every((k) => k === "paper") ? "Turned in on paper or in class. Grade it here." : "Nothing turned in yet."}</p>}
+          </div> : <p className="mt-3 rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">{a.kinds.every((k) => k === "paper") ? "Turned in on paper or in class. Grade it here." : a.quiz && sub.quiz?.startedAt ? "Taking the quiz now." : "Nothing turned in yet."}</p>}
         </div>
         {a.rubric && <div className={CARD}><p className="mb-2 font-semibold">Rubric</p><RubricTable rubric={a.rubric} chosen={chosen} onPick={(cid, rid) => { const next = { ...chosen, [cid]: chosen[cid] === rid ? "" : rid }; setChosen(next); const sc = rubricScore(a.rubric, next); if (sc !== null) setScore(String(sc)); }} /></div>}
         <div className={CARD}>
@@ -341,6 +349,30 @@ function SpeedGrader({ c, a, run, openFile, onBack, onEdit }: { c: Course; a: As
         </div>
       </section>}
     </div>
+  </div>;
+}
+
+/** A student's quiz, question by question: what they answered, right or wrong, the right answer. A written answer the
+ *  quiz couldn't check waits for a Right or Wrong here; any mark can be changed. */
+function QuizAnswers({ a, sub, onMark }: { a: Assignment; sub: ReturnType<typeof subOf>; onMark: (questionId: string, mark: 0 | 1) => void }) {
+  useKatexCss();
+  const marks = sub.quiz?.marks ?? {};
+  const right = a.quiz!.questions.filter((q) => marks[q.id] === 1).length;
+  const waiting = a.quiz!.questions.filter((q) => marks[q.id] === null).length;
+  return <div className="mt-3 space-y-2" data-testid="quiz-answers">
+    <p className="text-sm text-slate-500">{right} of {a.quiz!.questions.length} right{waiting ? ` · ${waiting} written ${waiting === 1 ? "answer waits" : "answers wait"} for you` : ""}{sub.quiz!.tries > 1 ? ` · try ${sub.quiz!.tries}` : ""}{sub.submittedAt ? ` · turned in ${new Date(sub.submittedAt).toLocaleString()}` : ""}</p>
+    {a.quiz!.questions.map((q, i) => {
+      const m = marks[q.id];
+      return <div key={q.id} className={`rounded-2xl p-3 ring-1 ${m === 1 ? "bg-emerald-50/60 ring-emerald-200" : m === 0 ? "bg-rose-50/60 ring-rose-200" : "bg-amber-50 ring-amber-300"}`}>
+        <p className="text-sm font-semibold text-slate-900">{i + 1}. <MathText text={q.prompt} /></p>
+        <p className="mt-1 text-sm"><span className="text-slate-500">Answered:</span> <b><MathText text={sub.quiz!.answers[q.id] || "(blank)"} /></b></p>
+        {m !== 1 && q.answer && <p className="text-sm text-slate-600"><span className="text-slate-500">Right answer:</span> <MathText text={q.answer} /></p>}
+        <div className="mt-2 flex gap-1.5">
+          <button type="button" onClick={() => onMark(q.id, 1)} aria-pressed={m === 1} className={`inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${m === 1 ? "bg-emerald-600 text-white" : "bg-white ring-1 ring-slate-200"}`}><Check size={12} /> Right</button>
+          <button type="button" onClick={() => onMark(q.id, 0)} aria-pressed={m === 0} className={`inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${m === 0 ? "bg-rose-600 text-white" : "bg-white ring-1 ring-slate-200"}`}><X size={12} /> Wrong</button>
+        </div>
+      </div>;
+    })}
   </div>;
 }
 
