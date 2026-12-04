@@ -1,8 +1,8 @@
 // "Tables" in LifeHub, FamilyHub and WorkHub: the tables you made from Templates (shared/hubTemplates.ts), and
 // the templates to start a new one. The hub keeps the list (family.tables or workspace.tables) and saves it.
 import { useMemo, useState } from "react";
-import { ChevronRight, Plus, Search, X } from "lucide-react";
-import { blankTable, cleanTables, computeTable, showValue, tableFromTemplate, type HubTemplateDef, type TableDoc } from "@shared/hubTemplates";
+import { BadgeCheck, ChevronRight, Plus, Search, X } from "lucide-react";
+import { blankTable, cleanTables, computeTable, showCell, showValue, tableFromTemplate, type HubTemplateDef, type TableDoc } from "@shared/hubTemplates";
 import TableView from "./TableView";
 import { TemplateIcon, forHub, useTemplateCatalog } from "./templateCatalog";
 
@@ -14,7 +14,7 @@ export function TemplateCards({ hub, onUse, query = "", tone = "hub", limit }: {
   const [open, setOpen] = useState<HubTemplateDef | null>(null);
   const q = query.trim().toLowerCase();
   const shown = (q ? list.filter((t) => `${t.name} ${t.tagline} ${t.category} ${t.columns.map((c) => c.name).join(" ")}`.toLowerCase().includes(q)) : list).slice(0, limit ?? 999);
-  const cats = limit ? [""] : [...new Set(shown.map((t) => t.category))];
+  const cats = limit ? [""] : [...new Set(shown.map((t) => t.category))].sort((a, b) => shelfRank(hub, a) - shelfRank(hub, b));
   const store = tone === "store";
   const text = store ? "text-[var(--s-text)]" : "text-slate-900", sub = store ? "text-[var(--s-sub)]" : "text-slate-500";
   const cardCls = store ? "bg-[var(--s-surface)] ring-1 ring-[var(--s-line)]" : "bg-white ring-1 ring-slate-200";
@@ -26,12 +26,27 @@ export function TemplateCards({ hub, onUse, query = "", tone = "hub", limit }: {
         <button type="button" onClick={() => setOpen(t)} className={`flex h-full w-full items-start gap-3 rounded-2xl p-3.5 text-left transition hover:shadow-md ${cardCls}`} data-testid="template-card">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[0.9rem] text-white" style={{ background: t.color }}><TemplateIcon name={t.icon} className="h-6 w-6" /></span>
           <span className="min-w-0 flex-1"><span className={`block truncate text-[16px] font-bold ${text}`}>{t.name}</span><span className={`block text-[13.5px] leading-snug ${sub}`}>{t.tagline}</span>
-            <span className="mt-1.5 flex flex-wrap gap-1">{t.views.map((v) => <span key={v.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${store ? "bg-[var(--s-raised)] text-[var(--s-sub)]" : "bg-slate-100 text-slate-600"}`}>{v.name}</span>)}</span></span>
+            <span className="mt-1.5 flex flex-wrap items-center gap-1">{t.by && <MadeBy by={t.by} store={store} />}{t.views.map((v) => <span key={v.id} className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ${store ? "bg-[var(--s-raised)] text-[var(--s-sub)]" : "bg-slate-100 text-slate-600"}`}>{v.name}</span>)}</span></span>
         </button>
       </li>)}</ul>
     </section>)}
     {open && <TemplatePreview t={open} onClose={() => setOpen(null)} onUse={() => { onUse(open); setOpen(null); }} />}
   </div>;
+}
+
+/** The gallery's shelves in a sensible order for each hub: work first in WorkHub, home life first elsewhere. Unknown shelves go last. */
+const SHELF_ORDER: Record<TablesHub, string[]> = {
+  life: ["Personal", "Money & home", "Health & fitness", "Everyday", "Kitchen", "Fun & hobbies", "Travel & events", "Family", "School", "Work & planning", "Business & career", "Teaching"],
+  family: ["Family", "Money & home", "Kitchen", "Travel & events", "Fun & hobbies", "School", "Personal", "Health & fitness", "Everyday", "Work & planning", "Business & career", "Teaching"],
+  work: ["Work & planning", "Business & career", "Teaching", "School", "Personal", "Everyday", "Money & home", "Health & fitness", "Travel & events", "Fun & hobbies", "Family", "Kitchen"],
+};
+const shelfRank = (hub: TablesHub, c: string) => { const i = SHELF_ORDER[hub].indexOf(c); return i < 0 ? 99 : i; };
+
+/** "Made by Arise" (or by whoever made it): a small badge on a template's card. */
+function MadeBy({ by, store }: { by: string; store: boolean }) {
+  return <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold ${store ? "bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]" : "bg-violet-50 text-violet-700"}`} data-testid="template-card-made-by">
+    <BadgeCheck className="h-3 w-3" aria-hidden />Made by {by}
+  </span>;
 }
 
 /** A template before you use it: what it's for, its columns and totals, and a few of its rows. */
@@ -42,7 +57,8 @@ function TemplatePreview({ t, onClose, onUse }: { t: HubTemplateDef; onClose: ()
     <div role="dialog" aria-modal="true" aria-label={t.name} onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" data-testid="template-preview">
       <div className="relative flex items-end gap-3 p-5 pb-4 text-white" style={{ background: `linear-gradient(135deg, ${t.color}, ${t.color}cc)` }}>
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20"><TemplateIcon name={t.icon} className="h-7 w-7" /></span>
-        <div className="min-w-0"><p className="text-[12px] font-bold uppercase tracking-[.14em] text-white/80">Template · {t.category}</p><h3 className="text-[24px] font-extrabold leading-tight" style={{ color: "#fff" }}>{t.name}</h3></div>
+        <div className="min-w-0"><p className="text-[12px] font-bold uppercase tracking-[.14em] text-white/80">Template · {t.category}</p><h3 className="text-[24px] font-extrabold leading-tight" style={{ color: "#fff" }}>{t.name}</h3>
+          {t.by && <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[12px] font-bold text-white" data-testid="template-made-by"><BadgeCheck className="h-3.5 w-3.5" aria-hidden />Made by {t.by}</p>}</div>
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/20"><X className="h-5 w-5" /></button>
       </div>
       <div className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -50,7 +66,7 @@ function TemplatePreview({ t, onClose, onUse }: { t: HubTemplateDef; onClose: ()
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left text-[13px]"><thead className="bg-slate-50"><tr>{cols.map((c) => <th key={c.id} className="whitespace-nowrap px-2.5 py-1.5 font-bold text-slate-500">{c.type === "formula" ? "ƒ " : ""}{c.name}</th>)}</tr></thead>
             <tbody>{t.rows.slice(0, 4).map((r, i) => <tr key={r.id} className="border-t border-slate-100">{cols.map((c) => <td key={c.id} className="whitespace-nowrap px-2.5 py-1.5 text-slate-700">
-              {c.type === "formula" ? showValue(k.cell(i, c.id), c.format === "bar" ? "percent" : c.format) : c.type === "checkbox" ? (r.cells[c.id] ? "✓" : "") : String(r.cells[c.id] ?? "")}</td>)}</tr>)}</tbody></table>
+              {c.type === "formula" ? showValue(k.cell(i, c.id), c.format === "bar" ? "percent" : c.format, c.decimals) : c.type === "checkbox" ? (r.cells[c.id] ? "✓" : "") : showCell(c, r.cells[c.id] ?? null)}</td>)}</tr>)}</tbody></table>
         </div>
         {t.summaries.length > 0 && <p className="text-[14px] text-slate-600"><b className="text-slate-800">Totals:</b> {t.summaries.map((s) => s.label).join(" · ")}</p>}
         <p className="text-[14px] text-slate-600"><b className="text-slate-800">Views:</b> {t.views.map((v) => v.name).join(" · ")}</p>

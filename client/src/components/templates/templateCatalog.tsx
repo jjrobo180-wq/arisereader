@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import {
   BookOpen, CalendarDays, CheckCircle2, ClipboardList, Coffee, Dumbbell, GraduationCap, Heart, Home, Columns3, LayoutGrid, ListChecks, Map as MapIcon, Music, Package,
-  PiggyBank, Plane, Receipt, ShoppingCart, Sparkles, Star, Table, Target, Trophy, Users, UtensilsCrossed, Wallet, Briefcase, Car, Gift, Baby, Leaf, Lightbulb, type LucideIcon,
+  PiggyBank, Plane, Receipt, ShoppingCart, Sparkles, Star, Table, Target, Trophy, Users, UtensilsCrossed, Wallet, Briefcase, Car, Gift, Baby, Leaf, Lightbulb, TrendingUp, TrendingDown, type LucideIcon,
 } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { cleanTemplateDefs, type HubTemplateDef } from "@shared/hubTemplates";
@@ -12,7 +12,7 @@ import { STARTER_TEMPLATES } from "@shared/hubTemplatesStarter";
 /** The icons a template can name. A name the app doesn't know shows a table. */
 export const TEMPLATE_ICONS: Record<string, LucideIcon> = {
   BookOpen, CalendarDays, CheckCircle2, ClipboardList, Coffee, Dumbbell, GraduationCap, Heart, Home, Columns3, LayoutGrid, ListChecks, Map: MapIcon, Music, Package,
-  PiggyBank, Plane, Receipt, ShoppingCart, Sparkles, Star, Table, Target, Trophy, Users, UtensilsCrossed, Wallet, Briefcase, Car, Gift, Baby, Leaf, Lightbulb,
+  PiggyBank, Plane, Receipt, ShoppingCart, Sparkles, Star, Table, Target, Trophy, Users, UtensilsCrossed, Wallet, Briefcase, Car, Gift, Baby, Leaf, Lightbulb, TrendingUp, TrendingDown,
 };
 export const TemplateIcon = ({ name, className = "h-5 w-5" }: { name: string; className?: string }) => { const I = TEMPLATE_ICONS[name] ?? Table; return <I className={className} aria-hidden />; };
 

@@ -44,6 +44,8 @@ export type HubTemplateDef = {
   summaries: TSummary[];
   /** Raised when the template is changed on the server. Copies already made keep their own version. */
   version: number;
+  /** Who made it. "Arise" for the gallery's own (the starters and any the admin adds); the gallery shows "Made by Arise". */
+  by?: string;
 };
 
 /** Your own copy of a template. */
@@ -151,6 +153,7 @@ export function cleanTemplateDef(raw: unknown): HubTemplateDef | null {
     color: color(r.color), category: s(r.category, 40) || "Everyday", hubs: hubs.length ? hubs : ["life", "family", "work"],
     columns, rows: cleanRows(r.rows, columns), views: cleanViews(r.views, columns), summaries: cleanSummaries(r.summaries),
     version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1,
+    ...(s(r.by, 40).trim() ? { by: s(r.by, 40).trim() } : {}),
   };
 }
 export const cleanTemplateDefs = (raw: unknown): HubTemplateDef[] => {

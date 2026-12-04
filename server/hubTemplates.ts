@@ -46,7 +46,8 @@ export function registerHubTemplateRoutes(app: Express, auth: RequestHandler, de
     if (!deps.isAdmin(req.user)) return res.status(403).json({ message: "Only the admin can change templates." });
     const st = await load();
     const old = catalogOf({ ...st, hidden: [] }).find((t) => t.id === req.params.id);
-    const t = cleanTemplateDef({ ...req.body, id: req.params.id, version: (old?.version ?? 0) + 1 });
+    // The admin is Arise: what the admin adds shows "Made by Arise" in the gallery.
+    const t = cleanTemplateDef({ ...req.body, id: req.params.id, version: (old?.version ?? 0) + 1, by: "Arise" });
     if (!t) return res.status(400).json({ message: "A template needs a name and at least one column." });
     if (!old && st.added.length >= TEMPLATE_LIMITS.templates) return res.status(400).json({ message: "That's as many templates as the gallery holds." });
     const next: Stored = { added: [...st.added.filter((x) => x.id !== t.id), t], hidden: st.hidden.filter((x) => x !== t.id) };

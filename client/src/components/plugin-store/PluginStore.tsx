@@ -160,7 +160,7 @@ export type PluginStoreProps = {
 
 function Tile({ p, size = "md" }: { p: Plugin; size?: "md" | "lg" | "xl" }) {
   const Icon = ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle;
-  const box = size === "xl" ? "h-20 w-20 rounded-[1.35rem]" : size === "lg" ? "h-16 w-16 rounded-[1.1rem]" : "h-14 w-14 rounded-[0.95rem]";
+  const box = size === "xl" ? "h-20 w-20 rounded-[1.35rem]" : size === "lg" ? "h-16 w-16 rounded-[1.1rem]" : "h-14 w-14 rounded-[0.95rem] lg:h-11 lg:w-11 lg:rounded-[0.8rem]";
   return <span
     className={`relative flex shrink-0 items-center justify-center text-white ${box}`}
     style={{
@@ -169,7 +169,7 @@ function Tile({ p, size = "md" }: { p: Plugin; size?: "md" | "lg" | "xl" }) {
     }}
     aria-hidden
   >
-    <Icon className={`relative ${size === "xl" ? "h-10 w-10" : size === "lg" ? "h-8 w-8" : "h-7 w-7"}`} strokeWidth={1.9} />
+    <Icon className={`relative ${size === "xl" ? "h-10 w-10" : size === "lg" ? "h-8 w-8" : "h-7 w-7 lg:h-[22px] lg:w-[22px]"}`} strokeWidth={1.9} />
   </span>;
 }
 
@@ -490,7 +490,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch border-b border-[var(--s-line)] py-1.5 group-last/li:border-transparent">
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[16px] font-semibold leading-tight text-[var(--s-text)]">{p.name}</span>
+              <span className="truncate text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]">{p.name}</span>
               {p.tier === "premium" && tier === "all" && !browsing && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]" data-testid="plugin-premium-badge">Premium</span>}
               {p.recommendedFor && <span title={`Recommended for Arise ${HUB_NAME[p.recommendedFor]}`} className="shrink-0 rounded-md bg-[var(--s-raised)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-faint)]">{HUB_NAME[p.recommendedFor]}</span>}
             </span>
@@ -560,7 +560,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** A tier's heading: its name, how many, one line on what's in it, and See all. */
   const tierHead = (t: PluginTier, more: boolean) => <div className="flex items-end justify-between gap-3" data-testid={`plugin-tier-${t}`}>
     <div className="min-w-0">
-      <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">{TIER_NAME[t]}<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{t === "premium" ? premiumCount : miniCount}</span></h2>
+      <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)] lg:text-[21px]">{TIER_NAME[t]}<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{t === "premium" ? premiumCount : miniCount}</span></h2>
       <p className="mt-0.5 text-sm text-[var(--s-sub)]">{TIER_BLURB[t]}</p>
     </div>
     {more && <button type="button" onClick={() => pickTier(t)} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button>}
@@ -578,10 +578,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const look = SHELF_LOOK[s] ?? { color: pal.accent, icon: Puzzle };
     const Icon = look.icon;
     return <button key={s} type="button" onClick={() => { setTier("mini"); setView("discover"); setCategory(s); }}
-      className={`group relative flex min-h-[7.25rem] w-full flex-col justify-between overflow-hidden rounded-[1.35rem] p-3.5 text-left text-white shadow-[0_10px_24px_-16px_rgba(0,0,0,.55)] transition-transform active:scale-[.98] ${ring}`}
+      className={`group relative flex min-h-[7.25rem] w-full flex-col lg:min-h-[5.75rem] justify-between overflow-hidden rounded-[1.35rem] p-3.5 text-left text-white shadow-[0_10px_24px_-16px_rgba(0,0,0,.55)] transition-transform active:scale-[.98] ${ring}`}
       style={{ background: `linear-gradient(150deg, ${mix(look.color, "#ffffff", 0.14)}, ${look.color} 55%, ${mix(look.color, "#000000", 0.28)})` }} data-testid="plugin-category-tile">
       <Icon className="pointer-events-none absolute -right-3 -top-3 h-20 w-20 text-white/15" strokeWidth={1.6} aria-hidden />
-      <span className="relative block text-[16px] font-extrabold leading-tight">{s}</span>
+      <span className="relative block text-[16px] font-extrabold leading-tight lg:text-[15px]">{s}</span>
       <span className="relative flex items-end justify-between gap-2">
         <span className="text-[12.5px] font-semibold text-white/80">{inShelf.length} plugins</span>
         <span className="flex -space-x-2">{inShelf.slice(0, 3).map((p) => { const I = ICONS[p.icon] ?? KIT_ICONS[p.icon] ?? Puzzle; return <span key={p.id} className="grid h-7 w-7 place-items-center rounded-[0.6rem] text-white ring-2 ring-white/40" style={{ background: p.color }}><I className="h-4 w-4" /></span>; })}</span>
@@ -597,7 +597,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>;
   };
   const chip = (on: boolean) => `inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
-  const heading = "text-[22px] font-bold leading-tight tracking-[-.01em] text-[var(--s-text)]";
+  const heading = "text-[22px] font-bold leading-tight tracking-[-.01em] text-[var(--s-text)] lg:text-[19px]";
 
   // ── "Today", the computer's home (prototype 1, Dec 3, 2026) ─────────────────
   /** Today's two other picks and the list of picks: featured plugins other than the Plugin of the day, the Premium ones first. */
@@ -616,54 +616,54 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const todayHero = (p: Plugin) => {
     const deep = mix(p.color, "#000000", 0.62), glow = mix(p.color, "#ffffff", 0.35);
     return <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-      className={`relative flex min-h-[22rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[1.75rem] p-9 text-left text-white ${ring}`} style={{ background: deep }} data-testid="today-hero">
-      <span className="pointer-events-none absolute -right-16 -top-16 h-[22rem] w-[22rem] rounded-full opacity-25" style={{ background: glow }} aria-hidden />
-      <span className="pointer-events-none absolute right-16 top-16" aria-hidden><Tile p={p} size="xl" /></span>
-      <span className="relative text-[13px] font-extrabold uppercase tracking-[.16em]" style={{ color: mix(p.color, "#ffffff", 0.6) }}>Plugin of the day</span>
+      className={`relative flex min-h-[16.5rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[1.5rem] p-7 text-left text-white ${ring}`} style={{ background: deep }} data-testid="today-hero">
+      <span className="pointer-events-none absolute -right-14 -top-14 h-[17rem] w-[17rem] rounded-full opacity-25" style={{ background: glow }} aria-hidden />
+      <span className="pointer-events-none absolute right-12 top-11" aria-hidden><Tile p={p} size="lg" /></span>
+      <span className="relative text-[12px] font-extrabold uppercase tracking-[.16em]" style={{ color: mix(p.color, "#ffffff", 0.6) }}>Plugin of the day</span>
       <span className="relative max-w-[34rem]">
-        <span className="block pr-28 text-[48px] font-extrabold leading-none tracking-[-.02em]">{p.name}</span>
-        <span className="mt-3 line-clamp-3 text-[18px] leading-snug text-white/85">{p.description || p.tagline}</span>
-        <span className="mt-6 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
+        <span className="block pr-24 text-[36px] font-extrabold leading-none tracking-[-.02em]">{p.name}</span>
+        <span className="mt-2.5 line-clamp-2 text-[15.5px] leading-snug text-white/85">{p.description || p.tagline}</span>
+        <span className="mt-5 flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
           {action(p, true, true)}
-          <button type="button" onClick={() => setOpenId(p.id)} className={`inline-flex min-h-12 items-center rounded-full border border-white/35 px-5 text-[15px] font-semibold text-white hover:bg-white/10 ${ring}`}>See inside</button>
+          <button type="button" onClick={() => setOpenId(p.id)} className={`inline-flex min-h-11 items-center rounded-full border border-white/35 px-5 text-[14px] font-semibold text-white hover:bg-white/10 ${ring}`}>See inside</button>
         </span>
       </span>
     </div>;
   };
   /** One of the two picks beside the Plugin of the day. */
   const todayStory = (p: Plugin) => <div key={p.id} role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-    className={`flex min-h-0 cursor-pointer items-end gap-4 rounded-[1.4rem] p-6 text-left text-white ${ring}`} style={{ background: mix(p.color, "#000000", 0.28) }} data-testid="today-story">
+    className={`flex min-h-0 cursor-pointer items-end gap-4 rounded-[1.25rem] p-5 text-left text-white ${ring}`} style={{ background: mix(p.color, "#000000", 0.28) }} data-testid="today-story">
     <span className="min-w-0 flex-1">
-      <span className="block text-[12px] font-extrabold uppercase tracking-[.14em]" style={{ color: mix(p.color, "#ffffff", 0.65) }}>{p.tier === "premium" ? "Premium app" : "Picked by Arise"}{p.shelf ? ` · ${p.shelf}` : ""}</span>
-      <span className="mt-1.5 block truncate text-[26px] font-extrabold leading-tight">{p.name}</span>
-      <span className="mt-0.5 line-clamp-2 text-[15px] text-white/85">{p.tagline}</span>
+      <span className="block text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: mix(p.color, "#ffffff", 0.65) }}>{p.tier === "premium" ? "Premium app" : "Picked by Arise"}{p.shelf ? ` · ${p.shelf}` : ""}</span>
+      <span className="mt-1 block truncate text-[21px] font-extrabold leading-tight">{p.name}</span>
+      <span className="mt-0.5 line-clamp-2 text-[14px] text-white/85">{p.tagline}</span>
     </span>
-    <span className="rounded-[1.25rem] bg-white/15 p-1"><Tile p={p} size="lg" /></span>
+    <span className="rounded-[1rem] bg-white/15 p-1"><Tile p={p} /></span>
   </div>;
   const todaySection = (p: Plugin) => {
     const [a, b, ...rest] = todayPicks;
-    return <section aria-labelledby="ps-today" className="space-y-6" data-testid="plugin-today">
+    return <section aria-labelledby="ps-today" className="space-y-5" data-testid="plugin-today">
       <div className="flex items-baseline gap-4">
-        <p className="text-[14px] font-bold uppercase tracking-[.12em] text-[var(--s-faint)]">{todayLabel}</p>
-        <h2 id="ps-today" className="text-[40px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Today</h2>
+        <p className="text-[12.5px] font-bold uppercase tracking-[.12em] text-[var(--s-faint)]">{todayLabel}</p>
+        <h2 id="ps-today" className="text-[30px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Today</h2>
       </div>
-      <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-5">
+      <div className="grid grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-4">
         {todayHero(p)}
-        {a && <div className="grid grid-rows-2 gap-5">{todayStory(a)}{b ? todayStory(b) : null}</div>}
+        {a && <div className="grid grid-rows-2 gap-4">{todayStory(a)}{b ? todayStory(b) : null}</div>}
       </div>
-      <div className="grid grid-cols-[minmax(0,1fr)_22rem] gap-5">
+      <div className="grid grid-cols-[minmax(0,1fr)_20rem] gap-4">
         {rest.length > 0 && <div className="rounded-[1.4rem] border border-[var(--s-line)] bg-[var(--s-surface)] px-6 py-5" data-testid="today-picks">
-          <h3 className="text-[22px] font-bold text-[var(--s-text)]">Picked by Arise</h3>
+          <h3 className="text-[18px] font-bold text-[var(--s-text)]">Picked by Arise</h3>
           <ul className="mt-1 grid grid-cols-2 gap-x-8">{rest.slice(0, 6).map(row)}</ul>
         </div>}
         {quickAdds.length > 0 && <div className="rounded-[1.4rem] border border-[var(--s-line)] bg-[var(--s-surface)] px-6 py-5" data-testid="today-quick">
-          <h3 className="text-[22px] font-bold text-[var(--s-text)]">One-tap adds</h3>
+          <h3 className="text-[18px] font-bold text-[var(--s-text)]">One-tap adds</h3>
           <p className="mt-0.5 text-[14px] text-[var(--s-sub)]">Small things people add first. Tap one to add it.</p>
           <div className="mt-3 flex flex-wrap gap-2">{quickAdds.map((q) => {
             const on = isInstalled(q), Icon = ICONS[q.icon] ?? KIT_ICONS[q.icon] ?? Puzzle;
             return <button key={q.id} type="button" onClick={() => (on ? setOpenId(q.id) : toggle(q, true))} aria-label={on ? `${q.name} is added. Open details` : `Add ${q.name}`}
-              className={`inline-flex h-10 items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 text-[14px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)] hover:bg-[var(--s-line)]"}`} data-testid={`today-quick-${q.id}`}>
-              <span className="grid h-7 w-7 place-items-center rounded-full text-white" style={{ background: q.color }}>{on ? <Check className="h-4 w-4" strokeWidth={3} /> : <Icon className="h-4 w-4" />}</span>{q.name}
+              className={`inline-flex h-9 items-center gap-2 rounded-full py-1 pl-1.5 pr-3 text-[13.5px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)] hover:bg-[var(--s-line)]"}`} data-testid={`today-quick-${q.id}`}>
+              <span className="grid h-6 w-6 place-items-center rounded-full text-white" style={{ background: q.color }}>{on ? <Check className="h-4 w-4" strokeWidth={3} /> : <Icon className="h-4 w-4" />}</span>{q.name}
             </button>;
           })}</div>
         </div>}
@@ -676,69 +676,70 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" style={vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className="shrink-0 border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 pt-[var(--sat,env(safe-area-inset-top,0px))] backdrop-blur-xl">
-      <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:max-w-[1280px] lg:px-12">
+      <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
         {/* Back to the hub, top left like every iPhone screen, always below the clock (pt above uses --sat). */}
-        <div className="flex h-14 items-center gap-2">
+        <div className="flex h-14 items-center gap-2 lg:contents">
           <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`}
-            className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
+            className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold lg:order-1 lg:h-9 lg:shrink-0 lg:text-[15px] text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
             <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden /><span className="truncate">{familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
           </button>
-          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5">
+          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] lg:ml-auto">
             {(["work", "life", "family"] as const).map((h) => <button key={h} type="button" onClick={h === here ? undefined : () => switchHub(h)} aria-current={h === here ? "page" : undefined} aria-label={h === "family" ? "FamilyHub" : HUB_NAME[h]} data-testid={`plugin-store-hub-${h}`}
               className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${ring} ${h === here ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`}>
               <HubMark tone={h} className="h-4 w-4 shrink-0" />{h === "family" ? "Family" : h === "work" ? "Work" : "Life"}
             </button>)}
           </nav>}
         </div>
-        {subKids.length > 0 && <div className="mb-2" data-testid="plugin-store-subhubs">
-          <nav aria-label="Add plugins to" className="flex min-w-0 items-end gap-5 overflow-x-auto border-b border-[var(--s-line)] [scrollbar-width:none]">
+        {subKids.length > 0 && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">
+          <nav aria-label="Add plugins to" title={`Plugins you add go into ${inSpace ? inSpace.name : `all of ${subRootName}`}`} className="flex min-w-0 items-end gap-5 overflow-x-auto border-b border-[var(--s-line)] [scrollbar-width:none] lg:gap-4 lg:border-b-0">
             {[{ id: subRoot, name: "All", href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => {
               const on = t.id === subOpenId;
               return <button key={t.id} type="button" onClick={on ? undefined : () => openStoreIn(t.href)} aria-current={on ? "page" : undefined} aria-label={t.color ? t.name : `All of ${subRootName}`} data-testid={`plugin-store-subhub-${t.id}`}
-                className={`inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition-colors ${ring} ${on ? "border-[var(--s-accent)] font-extrabold text-[var(--s-text)]" : "border-transparent font-semibold text-[var(--s-sub)] hover:text-[var(--s-text)]"}`}>
+                className={`inline-flex h-10 shrink-0 items-center gap-1.5 border-b-[3px] px-0.5 text-[14px] transition-colors lg:h-8 lg:text-[13px] ${ring} ${on ? "border-[var(--s-accent)] font-extrabold text-[var(--s-text)]" : "border-transparent font-semibold text-[var(--s-sub)] hover:text-[var(--s-text)]"}`}>
                 {t.color && <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: t.color }} />}{t.name}
               </button>;
             })}
           </nav>
-          <p className="pt-2 text-[12.5px] font-medium text-[var(--s-faint)]">Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
+          <p className="pt-2 text-[12.5px] font-medium text-[var(--s-faint)] lg:hidden">Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
         </div>}
         {/* On a computer the title, the tabs and search share one row (the "Today" design, prototype 1, Dec 3, 2026). */}
-        <div className="lg:flex lg:items-center lg:gap-6 lg:pb-3" data-testid="plugin-store-toprow">
-        <div className="flex items-end justify-between gap-3 pb-3 lg:shrink-0 lg:pb-0">
-          <h1 className="text-[32px] font-bold leading-none tracking-[-.02em] text-[var(--s-text)] sm:text-[36px] lg:text-[28px]">{STORE_NAME}</h1>
+        <div className="lg:contents" data-testid="plugin-store-toprow">
+        <div className="flex items-end justify-between gap-3 pb-3 lg:order-2 lg:shrink-0 lg:pb-0">
+          <h1 className="text-[32px] font-bold leading-none tracking-[-.02em] text-[var(--s-text)] sm:text-[36px] lg:text-[22px]">{STORE_NAME}</h1>
           <span className="pb-1 text-right text-[13px] font-medium leading-tight text-[var(--s-faint)] lg:hidden" data-testid="store-app-count">{premiumCount} premium · {miniCount.toLocaleString()} mini</span>
         </div>
-        <label className="relative block pb-3 lg:order-3 lg:ml-auto lg:w-[340px] lg:shrink-0 lg:pb-0">
+        <label className="relative block pb-3 lg:order-4 lg:ml-auto lg:min-w-[170px] lg:max-w-[320px] lg:flex-1 lg:pb-0">
           <span className="sr-only">Search apps</span>
-          <Search className="pointer-events-none absolute left-3 top-[1.1rem] h-[18px] w-[18px] text-[var(--s-faint)]" />
+          <Search className="pointer-events-none absolute left-3 top-[1.1rem] h-[18px] w-[18px] text-[var(--s-faint)] lg:top-[0.6rem]" />
           {/* 16px text, so an iPhone doesn't zoom the page when the box is tapped. */}
           <input value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
             placeholder={tier === "all" ? `Search ${live.length.toLocaleString()} apps and plugins` : `Search ${tier === "premium" ? premiumCount : miniCount} ${TIER_NAME[tier].toLowerCase()}`}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-            className={`h-11 w-full rounded-xl border-0 bg-[var(--s-raised)] pl-10 pr-11 text-base text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`}
+            className={`h-11 w-full rounded-xl border-0 bg-[var(--s-raised)] pl-10 pr-11 text-base lg:h-9 lg:rounded-full lg:text-[14px] text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`}
             data-testid="plugin-search" />
-          {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
+          {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 lg:top-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className="flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-2 lg:min-w-0 lg:rounded-full" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+        <div className="flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
-            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:rounded-full lg:px-4 lg:text-[15px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
           </button>)}
           {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setConnOn(false); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
-            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:rounded-full lg:px-4 lg:text-[15px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
             Templates
           </button>}
           {connections.length > 0 && <button type="button" onClick={() => { setConnOn(true); setTplOn(false); setCategory(null); setView("discover"); }} aria-pressed={connOn}
-            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:rounded-full lg:px-4 lg:text-[15px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections" aria-label="Connections">
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections" aria-label="Connections">
             <span className="sm:hidden">Connect</span><span className="hidden sm:inline">Connections</span>
           </button>}
         </div>
         </div>
+        <div aria-hidden className="hidden lg:order-[6] lg:block lg:h-0 lg:basis-full" />
         {/* The chips scroll sideways; they start on the same edge as the title. */}
-        {connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
-        : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
-        : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Show" data-testid="plugin-chips">
+        {connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
+        : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
+        : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden lg:order-[7] lg:py-0" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
           {templates.length > 0 && <button type="button" onClick={() => { setView("templates"); setCategory(null); }} aria-pressed={view === "templates"} className={chip(view === "templates")} data-testid="plugin-store-templates">Packs</button>}
           <button type="button" onClick={() => { setView("installed"); setCategory(null); }} aria-pressed={view === "installed"} className={chip(view === "installed")} data-testid="plugin-store-added">Added · {installedCount}</button>
@@ -749,8 +750,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </header>
 
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
-      <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-7">
-        <div className="space-y-9">
+      <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5">
+        <div className="space-y-9 lg:space-y-7">
           {connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
           : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more
@@ -767,7 +768,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {/* How the gallery is grouped, at a glance: a tile for each group. */}
           {view === "discover" && browsing && tier === "all" && <section aria-labelledby="ps-cats" data-testid="plugin-categories">
             <h2 id="ps-cats" className={`mb-3 ${heading}`}>Browse by category</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{shelvesOf("mini").map(categoryTile)}</div>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{shelvesOf("mini").map(categoryTile)}</div>
           </section>}
 
           {/* Marketplace: plugins others make (and the way to make and sell your own). */}
@@ -810,7 +811,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             </section>
             {onUseTemplate && <section className="space-y-3" aria-label="Templates" data-testid="plugin-tier-templates">
               <div className="flex items-end justify-between gap-3"><div className="min-w-0">
-                <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Templates<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{tplCatalog.length}</span></h2>
+                <h2 className="text-[26px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)] lg:text-[21px]">Templates<span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{tplCatalog.length}</span></h2>
                 <p className="mt-0.5 text-sm text-[var(--s-sub)]">Tables with formulas, like Notion: budgets, trackers and planners that do the math.</p></div>
                 <button type="button" onClick={() => { setTplOn(true); setCategory(null); }} className={`-mr-2 inline-flex h-9 shrink-0 items-center rounded-full px-2 text-[15px] font-medium text-[var(--s-accent-text)] ${ring}`}>See all</button></div>
               <TemplateCards hub={tplHub} tone="store" limit={4} onUse={onUseTemplate} />

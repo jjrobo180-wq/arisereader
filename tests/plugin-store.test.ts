@@ -291,7 +291,15 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
   // Title, tabs and search share one row on a computer; on a phone they stack as before.
   assert.match(s, /data-testid="plugin-store-toprow"/);
-  assert.match(s, /lg:order-3 lg:ml-auto lg:w-\[340px\]/, "search on the right of the row");
+  // One compact bar (the owner, Dec 3: "the top banner part is thicker" than the prototype): back, title, tabs and
+  // search on one line, then a thin line with Home / Packs / Added, the hub switch and sub-hubs. No separate rows.
+  assert.match(s, /lg:flex lg:max-w-\[1280px\] lg:flex-wrap lg:items-center/);
+  assert.match(s, /<div className="flex h-14 items-center gap-2 lg:contents">/);
+  assert.match(s, /<div className="lg:contents" data-testid="plugin-store-toprow">/);
+  assert.match(s, /lg:order-4 lg:ml-auto lg:min-w-\[170px\] lg:max-w-\[320px\] lg:flex-1/, "search on the right of the first line");
+  assert.match(s, /Plugins you add go into[^]*?lg:hidden|lg:hidden">Plugins you add go into/, "the sub-hub note hides on a computer");
+  // Smaller on a computer: plugin icons 44px, headings scaled down.
+  assert.match(s, /h-14 w-14 rounded-\[0\.95rem\] lg:h-11 lg:w-11/);
   // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
   assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
   assert.match(s, /<section aria-labelledby="ps-spotlight" className="lg:hidden">/);

@@ -1,6 +1,7 @@
 // The templates the gallery starts with (shared/hubTemplates.ts). More are added on the server
 // (server/hubTemplates.ts) without an app update; one there with the same id replaces the one here.
 import type { HubTemplateDef, TCol, TOption } from "./hubTemplates";
+import { ARISE_TEMPLATES } from "./hubTemplatesArise";
 
 const opt = (...xs: [string, string][]): TOption[] => xs.map(([name, color]) => ({ name, color }));
 const col = (id: string, name: string, type: TCol["type"], extra: Partial<TCol> = {}): TCol => ({ id, name, type, ...extra });
@@ -9,7 +10,7 @@ const row = (cells: Record<string, string | number | boolean>) => ({ id: `r${++n
 /** A date this many days from Dec 1, 2026, for sample rows. */
 const day = (d: number) => { const t = new Date(Date.UTC(2026, 11, 1 + d)); return t.toISOString().slice(0, 10); };
 
-export const STARTER_TEMPLATES: HubTemplateDef[] = [
+const FIRST_TEMPLATES: HubTemplateDef[] = [
   {
     id: "monthly-budget", name: "Monthly Budget", tagline: "What you planned, what you spent, what's left", icon: "Wallet", color: "#16a34a", category: "Money & home", hubs: ["life", "family"], version: 1,
     description: "Plan each category for the month and type what you spend. What's left works itself out, line by line and in total, and the board splits needs, wants and savings.",
@@ -118,3 +119,6 @@ export const STARTER_TEMPLATES: HubTemplateDef[] = [
     summaries: [{ id: "s1", label: "Earned", formula: "=SUM([Earned])", format: "money" }, { id: "s2", label: "Left to do", formula: "=COUNTIF([Done],FALSE)" }],
   },
 ];
+
+/** Every template in the gallery to start with, all made by Arise: the first ten and the 55 added Dec 3, 2026 (shared/hubTemplatesArise.ts). */
+export const STARTER_TEMPLATES: HubTemplateDef[] = [...FIRST_TEMPLATES.map((t) => ({ ...t, by: "Arise" })), ...ARISE_TEMPLATES];
