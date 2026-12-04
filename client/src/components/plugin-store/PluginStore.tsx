@@ -16,6 +16,7 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
+import { LayoutGrid, PanelLeft } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
   Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronLeft,
@@ -64,6 +65,9 @@ export const ICONS: Record<string, LucideIcon> = {
 
 /** The store's name, as people see it everywhere. */
 export const STORE_NAME = "Plugin Store";
+/** How the store looks on a computer: "today" (prototype 1) or "sidebar" (prototype 2). Kept on the device. */
+export type StoreLayout = "today" | "sidebar";
+export const LAYOUT_KEY = "arise-store-layout";
 
 /**
  * Scrolls to a connection's setup box once the hub has drawn it (the tab or section opens first),
@@ -599,6 +603,26 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const chip = (on: boolean) => `inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
   const heading = "text-[22px] font-bold leading-tight tracking-[-.01em] text-[var(--s-text)] lg:text-[19px]";
 
+  // ── Two ways to see the store on a computer (Dec 3, 2026) ──────────────────────
+  // "Today" (prototype 1): the magazine-style home. "Sidebar" (prototype 2): shelves listed down the left, plugins as a
+  // grid of cards on the right. A switch in the header flips between them; the choice is kept on this device.
+  // Phones always get the phone layout.
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(min-width: 1024px)");
+    if (!mq) return;
+    const on = () => setWide(mq.matches);
+    mq.addEventListener?.("change", on);
+    return () => mq.removeEventListener?.("change", on);
+  }, []);
+  const [layout, setLayoutState] = useState<StoreLayout>(() => { try { return localStorage.getItem(LAYOUT_KEY) === "sidebar" ? "sidebar" : "today"; } catch { return "today"; } });
+  const setLayout = (l: StoreLayout) => { setLayoutState(l); try { localStorage.setItem(LAYOUT_KEY, l); } catch { /* this visit only */ } };
+  const sidebarOn = wide && layout === "sidebar";
+  /** In the sidebar layout: show everything, only what isn't added yet, or only what's added; and A–Z or the store's order. */
+  const [sbShow, setSbShow] = useState<"all" | "new" | "added">("all");
+  const [sbAz, setSbAz] = useState(false);
+  useEffect(() => { setSbShow("all"); }, [category, tier, view, tplOn, connOn]);
+
   // ── "Today", the computer's home (prototype 1, Dec 3, 2026) ─────────────────
   /** Today's two other picks and the list of picks: featured plugins other than the Plugin of the day, the Premium ones first. */
   const todayPicks = useMemo(() => {
@@ -671,6 +695,78 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </section>;
   };
 
+  // ── The sidebar layout (prototype 2, Dec 3, 2026) ──────────────────────────────
+  /** One plugin as a card in the grid: icon and button on top, then its name and one line about it. */
+  const gridCard = (p: Plugin) => <li key={p.id} className="min-w-0">
+    <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
+      className={`flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)] ${ring}`} data-testid={`plugin-card-${p.id}`}>
+      <span className="flex items-start justify-between gap-2"><Tile p={p} /><span onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5"><span className="truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]">{p.name}</span>
+          {p.tier === "premium" && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Premium</span>}</span>
+        <span className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
+      </span>
+    </div>
+  </li>;
+  /** Where the left list goes when one of its rows is clicked. */
+  const goSide = (to: { tier?: "all" | PluginTier; category?: string | null; view?: typeof view; tpl?: boolean; conn?: boolean }) => {
+    setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setQuery("");
+  };
+  const sideSel = connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
+  const sideItem = (key: string, label: string, count: number | null, go: () => void) => {
+    const on = !query.trim() && sideSel === key;
+    return <li key={key}><button type="button" onClick={go} aria-current={on ? "page" : undefined}
+      className={`flex w-full items-center justify-between gap-2 rounded-[0.7rem] px-3 py-2 text-left text-[14.5px] transition-colors ${ring} ${on ? "bg-[var(--s-accent-soft)] font-bold text-[var(--s-accent-text)]" : "font-medium text-[var(--s-text)] hover:bg-[var(--s-raised)]"}`} data-testid={`store-side-${key}`}>
+      <span className="truncate">{label}</span>{count !== null && <span className="shrink-0 text-[12.5px] font-semibold opacity-70">{count}</span>}
+    </button></li>;
+  };
+  const sidebarView = () => {
+    const q = query.trim();
+    const featured = [...(spotlight ? [spotlight] : []), ...todayPicks].filter((p, i, a) => a.indexOf(p) === i);
+    const base: Plugin[] = q ? shown : sideSel === "premium" ? premiumList : sideSel === "discover" ? featured : shown;
+    let list = sbShow === "new" ? base.filter((p) => !isInstalled(p)) : sbShow === "added" ? base.filter((p) => isInstalled(p)) : base;
+    if (sbAz) list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+    const title = q ? "Results" : sideSel === "discover" ? "Picked by Arise" : sideSel === "premium" ? TIER_NAME.premium : sideSel === "mini" ? TIER_NAME.mini : sideSel === "added" ? `Added to your ${HUB_NAME[hub]}` : sideSel === "tpl" ? "Templates" : sideSel === "conn" ? "Connections" : sideSel === "packs" ? "Packs" : sideSel === "creators" ? "Marketplace" : category ?? "";
+    const eyebrow = q ? `“${q}”` : sideSel.startsWith("shelf:") ? TIER_NAME.mini : sideSel === "discover" ? "Discover" : STORE_NAME;
+    const pill = (on: boolean) => `inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
+    const gridKind = !["tpl", "conn", "packs", "creators"].includes(sideSel) || !!q;
+    return <div className="flex items-start gap-8" data-testid="store-sidebar-layout">
+      <aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections">
+        <ul className="space-y-0.5">
+          {sideItem("discover", "Discover", null, () => goSide({}))}
+          {sideItem("premium", TIER_NAME.premium, premiumCount, () => goSide({ tier: "premium" }))}
+          {onUseTemplate && sideItem("tpl", "Templates", tplCatalog.length, () => goSide({ tpl: true }))}
+          {templates.length > 0 && sideItem("packs", "Packs", templates.length, () => goSide({ view: "templates" }))}
+          {connections.length > 0 && sideItem("conn", "Connections", connections.length, () => goSide({ conn: true }))}
+        </ul>
+        <div>
+          <p className="mb-1.5 px-3 text-[11.5px] font-extrabold uppercase tracking-[.12em] text-[var(--s-faint)]">{TIER_NAME.mini}</p>
+          <ul className="space-y-0.5">{shelvesOf("mini").map((sh) => sideItem(`shelf:${sh}`, sh, live.filter((p) => p.tier === "mini" && p.shelf === sh).length, () => goSide({ tier: "mini", category: sh })))}</ul>
+        </div>
+        <ul>{sideItem("added", `Added to ${HUB_NAME[hub]}`, installedCount, () => goSide({ view: "installed" }))}</ul>
+      </aside>
+      <div className="min-w-0 flex-1 space-y-5 pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0"><p className="text-[13px] font-semibold text-[var(--s-faint)]">{eyebrow}</p>
+            <h2 className="text-[30px] font-extrabold leading-tight tracking-[-.02em] text-[var(--s-text)]" data-testid="store-sidebar-title">{title}</h2></div>
+          {gridKind && <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
+            <button type="button" onClick={() => setSbShow("all")} aria-pressed={sbShow === "all"} className={pill(sbShow === "all")}>All {base.length}</button>
+            <button type="button" onClick={() => setSbShow("new")} aria-pressed={sbShow === "new"} className={pill(sbShow === "new")}>Not added</button>
+            <button type="button" onClick={() => setSbShow("added")} aria-pressed={sbShow === "added"} className={pill(sbShow === "added")}>Added</button>
+            <button type="button" onClick={() => setSbAz((v) => !v)} aria-pressed={sbAz} className={pill(sbAz)}>A–Z</button>
+          </div>}
+        </div>
+        {q || gridKind
+          ? (list.length ? <ul className="grid grid-cols-3 gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
+            : <p className="rounded-[1.2rem] bg-[var(--s-surface)] p-10 text-center text-[15px] font-semibold text-[var(--s-sub)] ring-1 ring-[var(--s-line)]">{sideSel === "added" && !q ? "Nothing added here yet." : "Nothing matches that."}</p>)
+          : sideSel === "tpl" && onUseTemplate ? <TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} />
+          : sideSel === "conn" ? rows(connections)
+          : sideSel === "packs" ? <ul className="grid grid-cols-2 gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
+          : null}
+      </div>
+    </div>;
+  };
+
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" style={vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
@@ -683,7 +779,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold lg:order-1 lg:h-9 lg:shrink-0 lg:text-[15px] text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
             <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden /><span className="truncate">{familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
           </button>
-          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] lg:ml-auto">
+          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
             {(["work", "life", "family"] as const).map((h) => <button key={h} type="button" onClick={h === here ? undefined : () => switchHub(h)} aria-current={h === here ? "page" : undefined} aria-label={h === "family" ? "FamilyHub" : HUB_NAME[h]} data-testid={`plugin-store-hub-${h}`}
               className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${ring} ${h === here ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`}>
               <HubMark tone={h} className="h-4 w-4 shrink-0" />{h === "family" ? "Family" : h === "work" ? "Work" : "Life"}
@@ -720,7 +816,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 lg:top-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
         {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
-        <div className="flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5" role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
+        <div className={`flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5 ${sidebarOn ? "lg:hidden" : ""}`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
             className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
@@ -735,9 +831,16 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </button>}
         </div>
         </div>
-        <div aria-hidden className="hidden lg:order-[6] lg:block lg:h-0 lg:basis-full" />
+        {/* Today or Sidebar: the two ways to see the store on a computer. */}
+        {wide && <div role="group" aria-label="Store layout" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[5] lg:inline-flex" data-testid="store-layout-switch">
+          {(["today", "sidebar"] as const).map((l) => <button key={l} type="button" onClick={() => setLayout(l)} aria-pressed={layout === l} title={l === "today" ? "Today: the magazine-style home" : "Sidebar: shelves on the left, a grid of plugins"}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${ring} ${layout === l ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`store-layout-${l}`}>
+            {l === "today" ? <LayoutGrid className="h-4 w-4" aria-hidden /> : <PanelLeft className="h-4 w-4" aria-hidden />}{l === "today" ? "Today" : "Sidebar"}
+          </button>)}
+        </div>}
+        <div aria-hidden className={`hidden lg:order-[6] lg:h-0 lg:basis-full ${sidebarOn ? "" : "lg:block"}`} />
         {/* The chips scroll sideways; they start on the same edge as the title. */}
-        {connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
+        {sidebarOn ? null : connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
         : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden lg:order-[7] lg:py-0" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
@@ -751,7 +854,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5">
-        <div className="space-y-9 lg:space-y-7">
+        {sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
           {connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
           : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more
@@ -849,7 +952,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
                 </div>}
           </section>}
           </>}
-        </div>
+        </div>}
       </div>
     </main>
 

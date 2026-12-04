@@ -309,3 +309,23 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // One-tap adds use the same add as every other button (the hub can refuse it on the free plan).
   assert.match(s, /on \? setOpenId\(q\.id\) : toggle\(q, true\)/);
 });
+
+test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switched from the header and remembered (Dec 3, 2026)", () => {
+  const s = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(s, /export type StoreLayout = "today" \| "sidebar";/);
+  assert.match(s, /data-testid="store-layout-switch"/);
+  assert.match(s, /data-testid=\{`store-layout-\$\{l\}`\}/);
+  // Kept on this device, read safely (a private window throws).
+  assert.match(s, /try \{ return localStorage\.getItem\(LAYOUT_KEY\) === "sidebar" \? "sidebar" : "today"; \} catch \{ return "today"; \}/);
+  assert.match(s, /try \{ localStorage\.setItem\(LAYOUT_KEY, l\); \} catch/);
+  // Only on a computer: phones always get the phone layout.
+  assert.match(s, /const sidebarOn = wide && layout === "sidebar";/);
+  assert.match(s, /matchMedia\?\.\("\(min-width: 1024px\)"\)/);
+  // The sidebar replaces the tabs and chips; the content area is the sidebar view.
+  assert.match(s, /\{sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
+  assert.match(s, /lg:p-0\.5 \$\{sidebarOn \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/);
+  for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
+  assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
+  // Cards use the same Add / Added button as everywhere else.
+  assert.match(s, /<Tile p=\{p\} \/><span onClick=\{\(e\) => e\.stopPropagation\(\)\}>\{action\(p\)\}<\/span>/);
+});
