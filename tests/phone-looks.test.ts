@@ -1,0 +1,52 @@
+// The phone looks (Dec 3, 2026): each computer menu style has its phone side, the bottom bar kept.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { PHONE_ACCENT, PHONE_LOOK_SWATCHES, phoneLookOf, phoneMenuAZ } from "../shared/hubLayout";
+
+test("each menu style has its phone look; Classic keeps the phone as it was", () => {
+  assert.equal(phoneLookOf(undefined, false), "quiet");
+  assert.equal(phoneLookOf("quiet", false), "quiet");
+  assert.equal(phoneLookOf("finder", false), "finder");
+  assert.equal(phoneLookOf("ipad", false), "ipad");
+  assert.equal(phoneLookOf("lilac", false), "lilac");
+  assert.equal(phoneLookOf("rail", false), "rail");
+  assert.equal(phoneLookOf("right", false), "quiet");
+  assert.equal(phoneLookOf("list", false), "quiet");
+  assert.equal(phoneLookOf("classic", false), null);
+  assert.equal(phoneLookOf("classic", true), null);
+});
+
+test("night mode is the Night look in every quiet style", () => {
+  for (const look of ["quiet", "finder", "ipad", "lilac", "rail"] as const) assert.equal(phoneLookOf(look, true), "night");
+});
+
+test("Finder and iPad use Apple's blue for the + button", () => {
+  assert.equal(PHONE_ACCENT.finder, "#0a84ff");
+  assert.equal(PHONE_ACCENT.ipad, "#007aff");
+  assert.equal(PHONE_ACCENT.quiet, "#7968e5");
+  assert.deepEqual(PHONE_LOOK_SWATCHES.map((s) => s.id), ["quiet", "finder", "lilac", "night"]);
+});
+
+test("the iPad sheet lists plugins A–Z and searches them", () => {
+  const items = [{ label: "Tasks" }, { label: "arise Classroom" }, { label: "Calendar" }];
+  assert.deepEqual(phoneMenuAZ(items).map((i) => i.label), ["arise Classroom", "Calendar", "Tasks"]);
+  assert.deepEqual(phoneMenuAZ(items, " cal ").map((i) => i.label), ["Calendar"]);
+  assert.deepEqual(phoneMenuAZ(items, "zzz"), []);
+});
+
+test("every hub opens its look's menu from the bottom bar", () => {
+  for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(page, "utf8");
+    assert.match(src, /<PhoneLookMenu look=\{phoneLook\}/, page);
+    assert.match(src, /look=\{phoneLook\} pluginsOpen=\{lookMenu\}/, page);
+    assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
+    assert.match(src, /phoneLook === "rail" && <PhoneRailStrip/, page);
+  }
+  const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  for (const look of ["quiet", "finder", "ipad", "lilac", "rail"]) assert.match(menu, new RegExp(`look === "${look}"`));
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.match(bar, /look && onPlugins \? onPlugins\(\)/);
+  assert.match(bar, /look === "finder" &&/);
+  assert.match(bar, /look === "night" &&/);
+});

@@ -4,6 +4,7 @@
 import { useEffect, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
+import { PHONE_ACCENT, PHONE_LOOK_SWATCHES, type PhoneLook } from "@shared/hubLayout";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
@@ -12,7 +13,7 @@ export const OPEN_AI_EVENT = "arise-ai-open";
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, pluginsOpen = false, onPlugins, lookNow, onPickLook }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -25,6 +26,11 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** Sits a little higher, e.g. while something else is pinned to the bottom. */ raise?: boolean;
   /** LifeHub (Arise To Do, purple, sidebar from lg) or WorkHub (teal, sidebar from md). */ hub?: "life" | "work";
   /** Shows the Arise Intelligence tab (in every hub; a hub without it adds it when it's tapped). */ ai?: boolean;
+  /** The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): Plugins opens that look's menu (PhoneLookMenu)
+   *  instead of the app drawer, the + takes the look's color, and Mac Finder and Night have their own You menus. */
+  look?: PhoneLook | null; pluginsOpen?: boolean; onPlugins?: () => void;
+  /** Night's You sheet picks the look: which one is on, and picking another. */
+  lookNow?: "quiet" | "finder" | "lilac" | "night" | "other"; onPickLook?: (id: "quiet" | "finder" | "lilac" | "night") => void;
 }) {
   const work = hub === "work";
   const id = (x: string) => `${work ? "hub" : "life"}-${x}`;
@@ -39,20 +45,45 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   return <>
     <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
-      className={`fixed inset-x-3 z-[45] mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#1d1a33] px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      data-phone-bar={look ?? undefined}
+      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${look === "night" ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={onHome} aria-current={home ? "page" : undefined} className={tab(home)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
       <button type="button" onClick={onTasks} aria-current={tasks ? "page" : undefined} className={tab(tasks)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
-        className={`mx-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#7968e5] text-white shadow-md transition active:scale-90`}>
+        className={`mx-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
+        style={look ? (addOpen ? { background: "#ffffff", color: "#1d1a33" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>
         <Plus className={`h-6 w-6 transition-transform ${addOpen ? "rotate-45" : ""}`} />
       </button>
-      <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_APPS_EVENT))} className={tab(false)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
+      <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
+        className={`${tab(pluginsOpen)} ${pluginsOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
       {ai && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
-      <button type="button" onClick={() => setYouOpen(true)} aria-haspopup="dialog" aria-expanded={youOpen} className={tab(youOpen)} data-testid={id("tab-you")}>
+      <button type="button" onClick={() => setYouOpen(look ? !youOpen : true)} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You
       </button>
     </nav>
-    {youOpen && <div className={`fixed inset-0 z-[490] ${phoneOnly}`} data-testid={id("you-sheet")}>
+    {youOpen && look === "finder" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
+      <div className="absolute inset-0" onClick={() => setYouOpen(false)} aria-hidden />
+      <div role="menu" aria-label="You" className="plm-you-finder" data-testid="phone-you-finder">
+        <div className="plm-you-head"><span className="plm-you-avatar">{initial}</span><span className="min-w-0"><span className="block truncate font-semibold">{name || "You"}</span><span className="block text-xs text-[#6e6e73]">{status ?? "Account and settings"}</span></span></div>
+        {(groups ?? [{ title: "", items: you }]).map((g, gi) => <div key={g.title || gi} className="plm-you-group">
+          {g.items.map((item) => <button key={item.id} type="button" role="menuitem" onClick={() => { setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)} className={item.danger ? "plm-you-danger" : ""}>{item.label}</button>)}
+        </div>)}
+      </div>
+    </div>}
+    {youOpen && look === "night" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
+      <div className="absolute inset-0 bg-black/45" onClick={() => setYouOpen(false)} aria-hidden />
+      <div role="dialog" aria-modal="true" aria-label="You" className="plm-you-night" data-testid="phone-you-night">
+        <div className="plm-you-grab" aria-hidden />
+        <div className="plm-you-head"><span className="plm-you-avatar">{initial}</span><span className="min-w-0"><span className="block truncate text-base font-semibold">{name || "You"}</span><span className="block text-[13px] text-[#9b9a97]">{status ?? "Account and settings"}</span></span></div>
+        {onPickLook && <><p className="plm-you-label">Look</p>
+          <div role="radiogroup" aria-label="Look" className="plm-you-looks">{PHONE_LOOK_SWATCHES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={lookNow === s.id} data-look={s.id} onClick={() => { if (lookNow !== s.id) onPickLook(s.id); }} data-testid={`phone-you-look-${s.id}`}>{s.label}</button>)}</div></>}
+        {(groups ?? [{ title: "Settings", items: you }]).map((g, gi) => <div key={g.title || gi}>
+          {g.title && <p className="plm-you-label">{g.title}</p>}
+          {g.items.map((item) => <button key={item.id} type="button" onClick={() => { setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)} className={`plm-you-row ${item.danger ? "plm-you-danger" : ""}`}>{item.label}</button>)}
+        </div>)}
+      </div>
+    </div>}
+    {youOpen && look !== "finder" && look !== "night" && <div className={`fixed inset-0 z-[490] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0 bg-slate-950/35" onClick={() => setYouOpen(false)} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="You" className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl">
         <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
