@@ -264,3 +264,4 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a):hover { background-color: var(--qn-hover) !important; }
 /* The same in day: plain buttons beside "Work / Home". */
 [data-quiet-page] .quiet-crumbs.quiet-crumbs :is(button, a) { border-color: transparent !important; box-shadow: none !important; }
+[data-quiet-store][data-quiet-night] [data-testid^="quiet-store-subhub-"][aria-current="page"] { --tw-ring-color: #e3e3e1; --tw-ring-offset-color: #252525; }

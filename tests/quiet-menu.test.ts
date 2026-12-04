@@ -147,3 +147,10 @@ test("dark mode for every quiet style: hub, store and Inbox", () => {
   assert.ok(read("client/src/components/plugin-store/PluginStore.tsx").includes('data-quiet-night={quietStore && night ? "" : undefined}'));
   assert.ok(read("client/src/components/notifSkins.css").includes('.hub-notif[data-skin="quiet"][data-quiet-night]'));
 });
+
+test("quiet store: no sub-hub tabs in the header; sub-hubs sit in the hubs strip under their hub", () => {
+  const store = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.ok(store.includes('{subKids.length > 0 && !quietStore && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">'));
+  assert.match(store, /\{h === subRoot && subKids\.map\(\(k\) => \{ const on = subOpenId === k\.id;/);
+  assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(hubHash(k.id))}"));
+});

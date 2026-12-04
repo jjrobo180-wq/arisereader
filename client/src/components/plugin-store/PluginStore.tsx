@@ -9,7 +9,7 @@
 import { isNativeApp } from "@/lib/nativeApp";
 import { inAppBack } from "@/lib/inAppBack";
 import "./pluginStore.css";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
@@ -852,8 +852,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <button type="button" onClick={() => (onHome ? onHome() : close())} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} data-testid="quiet-store-home-button"
         className={`flex w-12 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[10px] font-semibold text-[#37352f] hover:bg-[#e3e3e0] ${ring}`}><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
       <span className="my-1 h-px w-8 bg-[#dcdcd8]" aria-hidden />
-      {hubs.map(([h, href, letter, name]) => <button key={h} type="button" onClick={h === here ? () => (onHome ? onHome() : close()) : () => window.location.replace(href)} aria-current={h === here ? "page" : undefined} aria-label={name} title={name}
-        className={`grid h-10 w-10 place-items-center rounded-[10px] text-[14px] font-bold ${ring} ${h === here ? "bg-[#37352f] text-[#f7f7f5]" : "text-[#6b6a66] hover:bg-[#e3e3e0]"}`}>{letter}</button>)}
+      {hubs.map(([h, href, letter, name]) => <Fragment key={h}>
+        <button type="button" onClick={h === here ? () => (onHome ? onHome() : close()) : () => window.location.replace(href)} aria-current={h === here && !inSpace ? "page" : undefined} aria-label={name} title={name}
+          className={`grid h-10 w-10 place-items-center rounded-[10px] text-[14px] font-bold ${ring} ${h === here && !inSpace ? "bg-[#37352f] text-[#f7f7f5]" : h === here ? "bg-[#e3e3e0] text-[#37352f]" : "text-[#6b6a66] hover:bg-[#e3e3e0]"}`}>{letter}</button>
+        {/* The hub's sub-hubs, under it (the owner, Dec 3, 2026): picking one keeps the store open, adding plugins there. */}
+        {h === subRoot && subKids.map((k) => { const on = subOpenId === k.id;
+          return <button key={k.id} type="button" onClick={on ? undefined : () => openStoreIn(hubHash(k.id))} aria-current={on ? "page" : undefined} aria-label={`${k.name}, a sub-hub of ${name}`} title={`${k.name} (plugins you add go here)`} data-testid={`quiet-store-subhub-${k.id}`}
+            className={`grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold text-white ${ring} ${on ? "ring-2 ring-[#37352f] ring-offset-2 ring-offset-[#efefed]" : "opacity-80 hover:opacity-100"}`} style={{ background: k.color }}>{k.name.slice(0, 1).toUpperCase()}</button>; })}
+      </Fragment>)}
     </nav>;
   };
 
@@ -878,7 +884,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             </button>)}
           </nav>}
         </div>
-        {subKids.length > 0 && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">
+        {subKids.length > 0 && !quietStore && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">
           <nav aria-label="Add plugins to" title={`Plugins you add go into ${inSpace ? inSpace.name : `all of ${subRootName}`}`} className="flex min-w-0 items-end gap-5 overflow-x-auto border-b border-[var(--s-line)] [scrollbar-width:none] lg:gap-4 lg:border-b-0">
             {[{ id: subRoot, name: "All", href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => {
               const on = t.id === subOpenId;
