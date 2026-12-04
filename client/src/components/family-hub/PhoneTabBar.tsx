@@ -10,6 +10,9 @@ import { PHONE_ACCENT, PHONE_LOOK_SWATCHES, type PhoneLook } from "@shared/hubLa
 export const OPEN_APPS_EVENT = "arise:open-apps";
 /** Opens Arise Intelligence (components/LifeAssistant.tsx listens; the same name as its OPEN_AI). */
 export const OPEN_AI_EVENT = "arise-ai-open";
+/** Closes the Plugin Store (components/plugin-store/PluginStore.tsx listens): on a phone the bar stays over it. */
+export const CLOSE_STORE_EVENT = "arise:close-store";
+const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
@@ -47,8 +50,8 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${look === "night" ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
-      <button type="button" onClick={onHome} aria-current={home ? "page" : undefined} className={tab(home)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
-      <button type="button" onClick={onTasks} aria-current={tasks ? "page" : undefined} className={tab(tasks)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
+      <button type="button" onClick={() => { closeStore(); onHome(); }} aria-current={home ? "page" : undefined} className={tab(home)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
+      <button type="button" onClick={() => { closeStore(); onTasks(); }} aria-current={tasks ? "page" : undefined} className={tab(tasks)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
         className={`mx-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
         style={look ? (addOpen ? { background: "#ffffff", color: "#1d1a33" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>

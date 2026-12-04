@@ -413,3 +413,6 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-phone-look="lilac"] .plm-pagehead .quiet-crumbs { color: #5d5385; }
 [data-phone-look="night"] .plm-pagehead .quiet-title { color: #e9e8ee; }
 [data-phone-look="night"] .plm-pagehead .quiet-crumbs { color: #9b9a97; }
+/* The Plugin Store on a phone (prototype 3, Dec 4, 2026: data-phone-store): the bottom bar and its menus stay on top. */
+body:has([data-phone-store]) .plm { z-index: 82; }
+body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
