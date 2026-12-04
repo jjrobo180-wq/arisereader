@@ -1896,7 +1896,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </> },
       ]} />}
     {/* The same header as WorkHub: the hub on the left, everything you do to it on the right. */}
-    {!quiet && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
+    {!quiet && !phoneLook && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
         <button type="button" onClick={() => setSection("home")} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label={`${hubTitle} home`}>
           <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone={familySpace ? "family" : "life"} accent={custom ? customSpace!.color : hubLooks[familySpace ? "family" : "life"]?.color || undefined} className="h-full w-full" /></span>
@@ -1924,7 +1924,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>}
     {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-    {!quiet && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />}
+    {!quiet && !phoneLook && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />}
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
@@ -2024,7 +2024,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
         {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} crumb={`${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`} />}
-        {quiet && <div className="quiet-page-head" data-testid="quiet-page-head">
+        {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           <div className="quiet-crumbs"><span className="truncate">{custom ? customSpace!.name : familySpace ? "Family" : "Life"} / {shown === "home" ? "Home" : quietLabel(shown)}</span><span className="flex-1" />
             <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
             <LockButton /><FocusButton />
@@ -2033,6 +2033,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
           </div>
           {shown === "home" && <h2 className="quiet-title">Home</h2>}
+            {!quiet && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-transparent" tabsOnly />}
         </div>}
         <div className="mx-auto max-w-[1250px]">
 

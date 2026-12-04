@@ -50,3 +50,14 @@ test("every hub opens its look's menu from the bottom bar", () => {
   assert.match(bar, /look === "finder" &&/);
   assert.match(bar, /look === "night" &&/);
 });
+
+test("a phone look drops the phone header and the You're-in line: just the crumbs, the title and the sub-hub tabs", () => {
+  for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(page, "utf8");
+    assert.match(src, /\{!quiet && !phoneLook && <header/, page);
+    assert.match(src, /\{!quiet && !phoneLook && <HubBanner/, page);
+    assert.match(src, /\{\(quiet \|\| phoneLook\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
+    assert.match(src, /\{!quiet && <HubBanner [^>]*tabsOnly \/>\}/, page);
+  }
+  assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs > :not\(:first-child\) \{ display: none; \}/);
+});

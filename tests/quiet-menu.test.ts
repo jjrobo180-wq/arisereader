@@ -42,7 +42,7 @@ test("the stylesheet and its font load with the app", () => {
 test("WorkHub: wide screen, sidebar menu, not Classic", () => {
   assert.match(work, /const quiet = wideScreen && deskSidebar && !deskCompact && !osOn && quietMenu\(layout\);/);
   assert.match(work, /data-quiet-menu=\{quiet \? "work" : undefined\}/);
-  assert.match(work, /\{!quiet && <header/);
+  assert.match(work, /\{!quiet && !phoneLook && <header/); // and no phone header in a phone look (tests/phone-looks.test.ts)
   assert.match(work, /rows\.sort\(\(a, b\) => a\.label\.localeCompare\(b\.label/);
   for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head", "quiet-admin"]) assert.ok(work.includes(`data-testid="${id}"`), id);
 });
@@ -50,8 +50,8 @@ test("WorkHub: wide screen, sidebar menu, not Classic", () => {
 test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
   assert.match(life, /const quiet = wideLife && \(dsk === "left" \|\| dsk === "right"\) && !osOn && quietMenu\(layout\)/);
   assert.match(life, /data-quiet-menu=\{quiet \? "life" : undefined\}/);
-  assert.match(life, /\{!quiet && <header/);
-  assert.match(life, /\{!quiet && <HubBanner/);
+  assert.match(life, /\{!quiet && !phoneLook && <header/);
+  assert.match(life, /\{!quiet && !phoneLook && <HubBanner/);
   assert.match(life, /renderSectionItems\(quiet \? \["home", \.\.\.lifeMenuKeys/);
   for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
   assert.match(life, /bellFor\("quiet-row", "Inbox"\)/);
