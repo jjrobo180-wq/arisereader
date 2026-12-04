@@ -119,7 +119,7 @@ export function registerAriseSignRoutes(app: Express, authMiddleware: RequestHan
       : `${esc(e.senderName)} sent you <b>${esc(e.title)}</b> to ${r.role === "cc" ? "look over" : "review and sign"}.${e.message ? `<br><br><i>${esc(e.message).replace(/\n/g, "<br>")}</i>` : ""}`;
     const button = kind === "voided" ? "" : `<p style="margin:26px 0"><a href="${url}" style="background:#4b2a8a;color:#fff;padding:13px 22px;border-radius:10px;text-decoration:none;font-weight:700;display:inline-block">${kind === "completed" ? "View the signed document" : kind === "declined" ? "Open the document" : "Review and sign"}</a></p>`;
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#111827"><p style="font-size:13px;color:#6b7280;margin:0 0 6px">Arise Sign</p><h2 style="margin:0 0 14px;font-size:20px">${esc(head)}</h2><p style="font-size:15px;line-height:1.55">${lead}</p>${button}<p style="font-size:12px;color:#6b7280;line-height:1.5">This link is just for you${r.email ? ` (${esc(r.email)})` : ""}, so please don't forward this email. ${e.expiresAt && kind !== "completed" ? `It can be signed until ${new Date(e.expiresAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}.` : ""}</p></div>`;
-    const res = await deps.sendEmail(r.email, head, html, { replyTo: isEmail(e.senderEmail) ? e.senderEmail : undefined, fromName: `${e.senderName} via Arise Sign` }).catch(() => ({ sent: false }));
+    const res = await deps.sendEmail(r.email, head, html, { replyTo: isEmail(e.senderEmail) ? e.senderEmail : undefined, fromName: e.senderName }).catch(() => ({ sent: false }));
     return res.sent;
   };
   /** Emails everyone whose turn it is and hasn't been sent their link yet. */

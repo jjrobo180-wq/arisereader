@@ -197,7 +197,7 @@ export function buildMime(m: { fromName: string; fromEmail: string; to: string; 
   ].join("\r\n");
 }
 
-export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string };
+export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string; /** The app the email is about ("Arise To Do"), for its footer. */ brand?: string };
 export type MailboxSendResult = { sent: boolean; error?: string; reconnect?: boolean };
 
 export function createMailboxService(deps: { store: MailboxStore; config: MailboxConfig; appUrl: string; key: Buffer; fetch?: Fetch; now?: () => number }) {
@@ -255,7 +255,7 @@ export function createMailboxService(deps: { store: MailboxStore; config: Mailbo
         if (!row) return { sent: false, error: "No mailbox is connected", reconnect: true };
         const cfg = deps.config[row.provider];
         if (!cfg) return { sent: false, error: "That mailbox type is not set up on the site" };
-        const html = emailDocument(message.subject, message.html, deps.appUrl);
+        const html = emailDocument(message.subject, message.html, deps.appUrl, message.brand || "");
         let token: string;
         try { token = await pass(row, cfg); } catch (error: any) {
           if (error instanceof MailboxError && error.reconnect) await deps.store.flag(teacherId, true).catch(() => {});
