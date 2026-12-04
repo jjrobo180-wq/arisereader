@@ -140,3 +140,17 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 [data-quiet-page] { zoom: 0.9; }
 [data-quiet-page] aside[data-quiet-menu] { height: calc(100vh / 0.9) !important; max-height: none !important; }
 [data-quiet-page] aside[data-quiet-menu="work"] > div { height: calc(100vh / 0.9) !important; }
+
+/* ── Hubs and their sub-hubs in the quiet menu (the owner, Dec 3, 2026): each hub's sub-hubs open under it with its
+   arrow, indented, instead of tabs on the page. ── */
+.quiet-hub-row { display: flex; align-items: center; gap: 2px; }
+.quiet-hub-row > a { flex: 1; min-width: 0; }
+.quiet-hub-toggle { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: #6b6a66; cursor: pointer; }
+.quiet-hub-toggle:hover { background: #ebebea; }
+aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
+.quiet-sub-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+/* Spaces rail: the hubs stay a strip of icons; the open hub's sub-hubs show under it as small colored dots. */
+[data-quiet-look="rail"] .quiet-hub-toggle, [data-quiet-look="rail"] [data-testid="sub-hub-add"] { display: none; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-hub-row { justify-content: center; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row.quiet-sub { width: 40px !important; min-height: 28px !important; padding: 0 !important; justify-content: center !important; }
+[data-quiet-look="rail"] .quiet-sub-dot { display: block !important; width: 10px; height: 10px; }

@@ -1988,7 +1988,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
           {!osCore && bellFor("quiet-row", "Inbox")}
-          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label quiet-spaces-label">Spaces</div>
+          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label quiet-spaces-label">Hubs</div>
           <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} list /></>}
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
@@ -2017,7 +2017,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
           </div>
-          {shown === "home" && <><h2 className="quiet-title">Home</h2><HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="" tabsOnly /></>}
+          {shown === "home" && <h2 className="quiet-title">Home</h2>}
         </div>}
         <div className="mx-auto max-w-[1250px]">
 

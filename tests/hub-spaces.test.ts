@@ -88,12 +88,15 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   const sw = read("client/src/components/HubSwitch.tsx");
   assert.match(sw, /data-testid="hub-switch-add"/);
   assert.match(sw, /\{topHubs\(spaces\)\.map/);
-  // Sub-hubs aren't in the switch: they're in a row under the top bar, and the hub they're in stays lit.
-  assert.ok(!sw.includes("subHubsOf"));
-  assert.match(sw, /const on = current === cur \|\| inside === hub/);
+  // In the top bar's switch sub-hubs aren't listed: they're in a row under the top bar, and the hub they're in stays lit.
+  // The quiet side menu (list) lists them under their hub, with an arrow (Dec 3, 2026).
+  assert.match(sw, /const kids = subHubsOf\(spaces, root\), open = isOpen\(root\);/);
+  assert.match(sw, /if \(!list\) return row;/);
+  assert.match(sw, /const on = current === cur \|\| \(!list && inside === hub\)/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="bg-slate-100" \/>/);
-  // The quiet side menu (design #19) has no top bar: the banner's tabs go under the page title instead.
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="" tabsOnly \/>/);
+  // The quiet side menu has no top bar and no tabs on the page: sub-hubs are in the menu under their hub.
+  assert.ok(!read("client/src/pages/TeacherHub.tsx").includes("tabsOnly"));
+  assert.ok(!read("client/src/pages/AriseTodo.tsx").includes("tabsOnly"));
   assert.match(read("client/src/pages/AriseTodo.tsx"), /<HubBanner hub=\{custom \? customSpace! : familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /\{parentName \? `, a sub-hub of \$\{parentName\}` : shared\}/);

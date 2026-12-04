@@ -97,3 +97,11 @@ test("only the owner's list is offered; anyone on a hidden theme goes back to Qu
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
   assert.match(extras, /\{ id: "classic", label: "Original" \}, \{ id: "desktop", label: "Desktop" \}, \{ id: "tile", label: "Tile" \}, \{ id: "x-t-board", label: "Board Columns" \}/);
 });
+
+test("the menu says Hubs, and each hub's sub-hubs open under it", () => {
+  for (const page of [work, life]) assert.ok(page.includes('<div className="quiet-label quiet-spaces-label">Hubs</div>'));
+  const sw = read("client/src/components/HubSwitch.tsx");
+  assert.ok(sw.includes("<span>New hub</span>") && !sw.includes("New space"));
+  assert.ok(sw.includes('data-testid={`hub-subs-${root}`}') && sw.includes('className="quiet-row quiet-sub"'));
+  assert.ok(css.includes(".quiet-hub-toggle"));
+});

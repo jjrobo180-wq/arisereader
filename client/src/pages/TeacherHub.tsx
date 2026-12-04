@@ -1594,7 +1594,7 @@ function TeacherHubPage() {
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => startAdding({})} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
               {!osCore && bellFor("quiet-row", "Inbox")}
-              <div className="quiet-label quiet-spaces-label">Spaces</div>
+              <div className="quiet-label quiet-spaces-label">Hubs</div>
               <HubSwitch current={space ? `space:${space.id}` : "hub"} list />
               <div className="quiet-label">{space?.name ?? "Work"}</div>
             </div>}
@@ -1895,7 +1895,7 @@ function TeacherHubPage() {
                   : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
-            {tab === "overview" && <><h2 className="quiet-title">Home</h2><HubBanner hub={space ?? "work"} night={night} barBg="" tabsOnly /></>}
+            {tab === "overview" && <h2 className="quiet-title">Home</h2>}
           </div>}
           {/* Vacation mode (shared/hubNotify.ts): a quiet note while WorkHub's notifications are paused. */}
           {(() => { const v = cleanHubNotify(workspace.notify).vacation; const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
