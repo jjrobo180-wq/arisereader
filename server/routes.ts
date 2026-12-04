@@ -1803,7 +1803,7 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
-    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, options) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
+    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
   });
   // Plugins people make and sell in the Plugin Store (server/creatorStore.ts): credits, the review queue, payouts.
   registerCreatorRoutes(app, authMiddleware, {
@@ -1880,7 +1880,7 @@ export async function registerRoutes(
     // Students under 13 only come through a teacher or a parent: a student account needs one.
     studentAllowed: async (u) => !!u.teacherId || (await getStudentParentIds(Number(u.id))).length > 0,
     push: (userId, message) => notifyUser(userId, message),
-    email: async (to, subject, html) => (await sendEmail(to, subject, html)).sent,
+    email: async (to, subject, html) => (await sendEmail(to, subject, html, { brand: "Arise To Do" })).sent,
     life: createSupabaseLifeStore(() => getAdminSupabase()),
     work: createSupabaseWorkspaceStore(),
     makeQuiz: async (user, q) => {
@@ -2058,7 +2058,7 @@ export async function registerRoutes(
       const { data } = await getAdminSupabase().from("users").select("id").ilike("email", email).limit(1).maybeSingle();
       if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared Kitchen with you`, body: "Tap to open it and accept.", url: "/#/pro?hub=life", tag: "sharing" }); return; }
       const site = APP_URL.replace(/\/$/, "");
-      await sendEmail(email, `${ownerName} shared an app with you on Arise To Do`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Do.</p><p>Download Arise To Do, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${site}">Get Arise To Do</a></p>`);
+      await sendEmail(email, `${ownerName} shared an app with you on Arise To Do`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Do.</p><p>Download Arise To Do, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${site}">Get Arise To Do</a></p>`, { brand: "Arise To Do" });
     },
     // Accountability turned on for a linked person: the two share an Accountability space (server/accountability.ts).
     lifeWorkspace: {
@@ -2173,12 +2173,13 @@ export async function registerRoutes(
   const textConfig = textConfigFromEnv();
   // Arise Sign (shared/ariseSign.ts): documents to sign, sent from any hub; signers use a private link, no account.
   registerAriseSignRoutes(app, authMiddleware, raw, {
-    store: supabaseSignStore(getAdminSupabase), sendEmail,
+    // Arise Sign is part of Arise To Do: its emails say so ("Ms. Kay via Arise To Do", Arise To Do's footer).
+    store: supabaseSignStore(getAdminSupabase), sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }),
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
     me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
   });
   registerMeetingPollRoutes(app, authMiddleware, {
-    gate: hubGate, sendEmail, appUrl: APP_URL, mailbox,
+    gate: hubGate, sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }), appUrl: APP_URL, mailbox,
     teacher: {
       contact: async (id) => { const u: any = await storage.getUser(id); const email = String(u?.email || "").trim(); return email ? { email, name: String(u?.displayName || u?.username || "") } : null; },
       notify: (id, message) => notifyUser(id, message),
