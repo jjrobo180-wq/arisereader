@@ -3,48 +3,45 @@
    everything: the workspace name, Search, Ask AI, Inbox, Spaces, Home and every plugin A–Z, then Settings.
    The page gets a "Work / Home" line, a big title and the sub-hub tabs. Colors and sizes are the prototype's:
    panel #f7f7f5, ink #37352f, muted #6b6a66, rows 32px at 14px Inter, a 10px colored dot per plugin.
-   LifeHub and FamilyHub (pages/AriseTodo.tsx) still use the lighter "lg" version at the bottom of this file. */
+   Every hub has it: WorkHub (data-quiet-menu="work") and LifeHub, FamilyHub and every hub of your own (pages/AriseTodo.tsx,
+   "life"). It is everyone's default; Customize › Menu style › Classic brings the old menu back (shared/hubLayout.ts menuLook). */
 
 [data-quiet-page] { background: #ffffff !important; }
 
-@media (min-width: 768px) {
-  aside[data-quiet-menu="md"] { font-family: "Inter", system-ui, sans-serif; }
-  aside[data-quiet-menu="md"] > div {
-    background: #f7f7f5 !important; border: 0 !important; padding: 12px 8px 24px !important; gap: 1px !important;
-  }
-  /* Every row: plugins, Home, Search, Ask AI, Inbox, spaces, Admin, Plugin Store. */
-  aside[data-quiet-menu="md"] [data-hub-nav],
-  aside[data-quiet-menu="md"] [data-hub-store],
-  aside[data-quiet-menu="md"] .quiet-row {
-    display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
-    gap: 12px !important; width: 100%; min-height: 32px !important; padding: 4px 10px !important; box-sizing: border-box;
-    border: 0 !important; border-radius: 6px !important; background: transparent !important; box-shadow: none !important;
-    font: 400 14px/1.3 "Inter", system-ui, sans-serif !important; color: #37352f !important; text-align: left !important; cursor: pointer;
-  }
-  aside[data-quiet-menu="md"] [data-hub-nav]:hover,
-  aside[data-quiet-menu="md"] [data-hub-store]:hover,
-  aside[data-quiet-menu="md"] .quiet-row:hover { background: #ebebea !important; }
-  aside[data-quiet-menu="md"] [data-hub-nav][aria-current="page"],
-  aside[data-quiet-menu="md"] .quiet-row[aria-current="page"] { background: #ebebea !important; color: #37352f !important; font-weight: 600 !important; }
-  aside[data-quiet-menu="md"] [data-hub-nav] > span,
-  aside[data-quiet-menu="md"] [data-hub-store] > span { font-size: 14px !important; line-height: 1.3 !important; }
-  /* A plugin's colored tile becomes the prototype's 10px dot, in the same color. */
-  aside[data-quiet-menu="md"] [data-hub-nav] > span:first-child:not(.truncate):not([class*="md:hidden"]),
-  aside[data-quiet-menu="md"] [data-hub-store] > span:first-child {
-    width: 10px !important; height: 10px !important; min-width: 10px; margin: 0 5px !important; padding: 0 !important;
-    border-radius: 50% !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; overflow: hidden;
-  }
-  aside[data-quiet-menu="md"] [data-hub-nav] > span:first-child > *,
-  aside[data-quiet-menu="md"] [data-hub-store] > span:first-child > * { display: none !important; }
-  aside[data-quiet-menu="md"] [data-hub-nav] > svg { width: 16px; height: 16px; margin: 0 2px; }
-  /* Icons on Search, Ask AI, Inbox, Admin and the spaces. */
-  aside[data-quiet-menu="md"] .quiet-row > svg { width: 16px !important; height: 16px !important; color: #37352f; flex: none; margin: 0 2px; }
-  aside[data-quiet-menu="md"] nav[aria-label="Switch app"] .quiet-row > svg,
-  aside[data-quiet-menu="md"] nav[aria-label="Switch app"] .quiet-row > span.grid { width: 10px !important; height: 10px !important; border-radius: 3px; margin: 0 5px; font-size: 0 !important; }
-  /* The hover tools beside a row stay out of the way. */
-  aside[data-quiet-menu="md"] .group\/navitem { border-radius: 6px !important; }
-  aside[data-quiet-menu="md"] .group\/navitem > span button { height: 14px !important; }
+/* Only drawn when the quiet menu is on (the page sets data-quiet-menu on a wide screen, the menu as a sidebar). */
+aside[data-quiet-menu] { font-family: "Inter", system-ui, sans-serif; background: #f7f7f5 !important; border: 0 !important; }
+aside[data-quiet-menu="work"] > div { background: #f7f7f5 !important; border: 0 !important; padding: 12px 8px 24px !important; gap: 1px !important; }
+aside[data-quiet-menu="life"] { padding: 12px 8px 24px !important; gap: 1px; }
+aside[data-quiet-menu="life"] > nav { padding: 0 !important; display: flex !important; flex-direction: column; gap: 1px; }
+aside[data-quiet-menu="life"] > div:not(.quiet-label) { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+/* Every row: plugins, Home, Search, Ask AI, Inbox, spaces, Admin, Plugin Store. */
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) {
+  display: flex !important; flex-direction: row !important; align-items: center !important; justify-content: flex-start !important;
+  gap: 12px !important; width: 100%; min-height: 32px !important; padding: 4px 10px !important; box-sizing: border-box;
+  border: 0 !important; border-radius: 6px !important; background: transparent !important; box-shadow: none !important;
+  font: 400 14px/1.3 "Inter", system-ui, sans-serif !important; color: #37352f !important; text-align: left !important; cursor: pointer;
 }
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]):hover,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #ebebea !important; }
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"])[aria-current="page"],
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"])[aria-current="page"] { background: #ebebea !important; color: #37352f !important; font-weight: 600 !important; }
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span { font-size: 14px !important; line-height: 1.3 !important; }
+/* A plugin's colored tile becomes the prototype's 10px dot, in the same color. */
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span:first-child:not(.truncate):not(.whitespace-nowrap):not([class*='md:hidden']),
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span:first-child:not(.truncate):not(.whitespace-nowrap):not([class*='md:hidden']) {
+  width: 10px !important; height: 10px !important; min-width: 10px; margin: 0 5px !important; padding: 0 !important;
+  border-radius: 50% !important; box-shadow: none !important; --tw-ring-shadow: 0 0 #0000 !important; overflow: hidden; font-size: 0 !important;
+}
+aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]) > span:first-child:not(.truncate):not(.whitespace-nowrap) > *,
+aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) > span:first-child:not(.truncate):not(.whitespace-nowrap) > * { display: none !important; }
+aside[data-quiet-menu] .quiet-row > svg, aside[data-quiet-menu] [data-hub-nav] > svg, aside[data-quiet-menu="life"] nav button > svg:first-child { width: 16px !important; height: 16px !important; color: #37352f; flex: none; margin: 0 2px; }
+aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > svg,
+aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span.grid { width: 10px !important; height: 10px !important; border-radius: 3px; margin: 0 5px; font-size: 0 !important; }
+aside[data-quiet-menu] .group\/navitem { border-radius: 6px !important; }
+aside[data-quiet-menu] .group\/navitem > span button { height: 14px !important; }
+aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #6b6a66; }
 
 .quiet-top { display: flex; flex-direction: column; gap: 1px; }
 .quiet-ws { display: flex; align-items: center; gap: 8px; padding: 6px 10px 12px; font: 600 14px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
@@ -59,17 +56,3 @@
 .quiet-crumbs > button:hover, .quiet-crumbs > div > button:hover { background: #ebebea !important; }
 .quiet-crumbs > .rounded-full.bg-slate-100 { background: transparent !important; padding: 0 4px !important; font-size: 14px !important; color: #6b6a66 !important; }
 .quiet-title { margin: 24px 0 14px; font: 700 40px/1.15 "Inter", system-ui, sans-serif; color: #37352f; letter-spacing: -0.01em; }
-
-/* LifeHub and FamilyHub: the lighter first pass (gray panel, smaller rows), until they get the full design too. */
-@media (min-width: 1024px) {
-  aside[data-quiet-menu="lg"] { background: #f7f7f5 !important; border-color: transparent !important; }
-  aside[data-quiet-menu="lg"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) {
-    min-height: 34px !important; padding-top: 4px !important; padding-bottom: 4px !important; gap: 10px !important;
-    border-radius: 6px !important; font-size: 14px !important; font-weight: 500 !important; color: #37352f !important; background: transparent;
-  }
-  aside[data-quiet-menu="lg"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #ebebea !important; }
-  aside[data-quiet-menu="lg"] nav [aria-current="page"] { background: #e6e6e3 !important; color: #37352f !important; font-weight: 600 !important; }
-  aside[data-quiet-menu="lg"] [data-menu-tile] { width: 20px !important; height: 20px !important; border-radius: 5px !important; box-shadow: none !important; }
-  aside[data-quiet-menu="lg"] [data-menu-tile] svg { width: 12px !important; height: 12px !important; }
-  aside[data-quiet-menu="lg"] .uppercase.tracking-wide { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #6b6a66; }
-}

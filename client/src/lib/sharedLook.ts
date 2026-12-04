@@ -9,7 +9,7 @@ const NIGHT_KEY = "arise-night";
 const LOOK_KEY = "arise-shared-look";
 const OLD_NIGHT = { life: "arise-todo-night", work: "arise-hub-night" } as const;
 export type Hub = keyof typeof OLD_NIGHT;
-const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose"] as const;
+const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose", "menuLook"] as const;
 type Look = Partial<Record<(typeof LOOK_PARTS)[number], string>> & { at?: string; night?: boolean };
 export const SHARED_LOOK_EVENT = "arise:shared-look";
 
@@ -77,7 +77,7 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   }
   if (!sameBothHubs()) return layout;
   const out: any = { ...layout };
-  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && k in out) out[k] = local[k];
+  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && (k in out || k === "menuLook")) out[k] = local[k];
   return out;
 }
 /** A layout about to be saved, stamped when its look changed (theme, menu) so it wins on every device; remembered here too. */

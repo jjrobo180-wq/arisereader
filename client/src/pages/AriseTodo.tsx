@@ -201,6 +201,9 @@ import { HubSearch, HubSearchButton, type HubSearchEntry } from "@/components/Hu
 import { STORE_KIND } from "@shared/hubSearch";
 import { DailyBrief, useMorningBrief } from "@/components/DailyBrief";
 import { NotificationBell } from "@/components/NotificationBell";
+import { useMinWidth } from "@/lib/useMinWidth";
+import { quietMenu } from "@shared/hubLayout";
+import { Search as QuietSearch, Sparkles as QuietSparkles, ChevronDown as QuietDown } from "lucide-react";
 import { lifeAlerts } from "@shared/lifeAlerts";
 import { buildLifeBrief } from "@shared/dailyBrief";
 import { LifeAssistant, type AssistantApp } from "@/components/LifeAssistant";
@@ -1083,7 +1086,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The menu on a computer (Customize). Tasks keeps the full sidebar so its lists stay at hand. The Tile theme
   // keeps it too, as WorkHub does: the start screen's tiles sit beside the menu (it was hidden, so LifeHub had none).
   const dsk = osOn ? "drawer" : shown === "tasks" ? "left" : layout.deskSide;
-  const deskAside = dsk === "drawer" ? "lg:hidden"
+  // Design #19, the quiet side menu, in LifeHub, FamilyHub and every hub of your own (the owner, Dec 3, 2026; Classic
+  // in Customize brings the old menu back): on a computer the top bar goes and the sidebar holds everything.
+  const wideLife = useMinWidth(1024);
+  const quiet = wideLife && (dsk === "left" || dsk === "right") && !osOn && quietMenu(layout) && duo.mode !== "book";
+  const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[260px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
+    : dsk === "drawer" ? "lg:hidden"
     : dsk === "top" ? "lg:sticky lg:top-16 lg:z-30 lg:block lg:w-full"
     : dsk === "compact" ? "lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
     : `lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 xl:w-72 ${dsk === "right" ? "lg:border-l" : "lg:border-r"}`;
@@ -1662,8 +1670,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   };
   /** The computer's side menu: sections and plugins in one list (lifeOrder), folders holding built-in apps.
    *  A key starting "x:" is a plugin (lifeExtraRow). */
-  const renderSectionItems = (ids: string[]) => <>
-    {foldMenu(ids.filter((id) => id !== "reader").map((id) => ({ id })), lifeFolders).filter((entry) => entry.kind === "item" || entry.items.length > 0 || entry.folder.items.length === 0).flatMap((entry) => {
+  /** A menu entry's name, for the quiet menu's A–Z order. */
+  const quietLabel = (k: string) => k.startsWith("x:") ? lifeExtras.get(k)?.label ?? k : groupLabel(k as FamilySection, sections, SECTION_INFO[k as FamilySection]?.label ?? k);
+  /** `flat`: folders opened out (the quiet menu lists every app A–Z). */
+  const renderSectionItems = (ids: string[], flat = false) => <>
+    {foldMenu(ids.filter((id) => id !== "reader").map((id) => ({ id })), flat ? [] : lifeFolders).filter((entry) => entry.kind === "item" || entry.items.length > 0 || entry.folder.items.length === 0).flatMap((entry) => {
             if (entry.kind === "item") return [entry.item.id];
             const f = entry.folder, here = entry.items.some((x) => x.id === shown), open = openFolders.includes(f.id) || here;
             return [<button key={`folder-${f.id}`} type="button" onClick={() => setOpenFolders((x) => (x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id]))} aria-expanded={open} data-testid={`life-folder-${f.id}`}
@@ -1765,12 +1776,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     };
   };
   // The bell: in the header, or in the themed top bar beside the Work/Life switch.
-  const lifeBell = <NotificationBell
+  const bellFor = (triggerClassName: string, label?: string) => <NotificationBell label={label}
             extraItems={lifeAlerts(family, calendarTasks, currentDay, Date.now(), pillsDue)}
             onNavigate={(type) => { if (type.startsWith("life:")) setSection(type.slice(5) as FamilySection); else navigate(user.isAdmin ? "/admin" : "/profile"); }}
             onSettings={() => setSection("notifications")}
-            triggerClassName={`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`} />;
-  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} style={hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
+            triggerClassName={triggerClassName} />;
+  const lifeBell = bellFor(`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`);
+  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-quiet-page={quiet ? "" : undefined} style={hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
     <UpgradeHost hub="life" />
@@ -1877,7 +1889,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </> },
       ]} />}
     {/* The same header as WorkHub: the hub on the left, everything you do to it on the right. */}
-    <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
+    {!quiet && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} h-[4.5rem] bg-[#f6f7fc] transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && headerHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-testid="life-header" data-duo-chrome="" data-header-hidden={!osCore && headerHidden ? "true" : undefined}>
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-6">
         <button type="button" onClick={() => setSection("home")} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label={`${hubTitle} home`}>
           <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone={familySpace ? "family" : "life"} accent={custom ? customSpace!.color : hubLooks[familySpace ? "family" : "life"]?.color || undefined} className="h-full w-full" /></span>
@@ -1903,9 +1915,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           </div>
         </div>
       </div>
-    </header>
+    </header>}
     {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-    <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />
+    {!quiet && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />}
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
@@ -1967,13 +1979,26 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 lg:hidden inline-flex h-14 items-center gap-1.5 rounded-full bg-[#292446] pl-4 pr-5 text-sm font-extrabold text-white shadow-xl transition active:scale-90"><ArrowLeft className="h-5 w-5" /> Start</button>}
     {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
-      <aside className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={dsk === "left" || dsk === "right" ? "lg" : undefined}>
+      <aside className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined}>
+        {quiet && <div className="quiet-top" data-testid="quiet-top">
+          <button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
+            <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
+            <span className="truncate">{(user.displayName || "").split(" ")[0]}’s {hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
+          </button>
+          <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
+          <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
+          {!osCore && bellFor("quiet-row", "Inbox")}
+          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label">Spaces</div>
+          <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} list /></>}
+          <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
+        </div>}
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
-          {renderSectionItems(lifeMenuKeys)}
+          {renderSectionItems(quiet ? ["home", ...lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" }))] : lifeMenuKeys, quiet)}
 
         </nav>
+        {quiet && <div className="quiet-label">Settings</div>}
         <div className={`hidden px-3 pt-2 duo-book:block ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}><button type="button" onClick={() => setStore(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-slate-300 px-4 text-sm font-bold text-slate-500 transition hover:border-violet-300 hover:bg-violet-50 hover:text-[#5f4dc8]" data-testid="lifehub-plugin-store"><MenuTile id="app-store" color="#6a55dc"><ShoppingBag /></MenuTile>Plugin Store</button></div>
-        <div className={`mt-auto hidden px-5 pb-7 pt-6 ${dsk === "left" || dsk === "right" ? "lg:block" : ""}`}>
+        <div className={`mt-auto hidden px-5 pb-7 pt-6 ${(dsk === "left" || dsk === "right") && !quiet ? "lg:block" : ""}`}>
           <div className="rounded-2xl bg-[#f4f1ff] p-4">
             <div className="mb-2 inline-flex rounded-xl bg-white p-2 text-[#715fe3]"><Heart size={18} /></div>
             <p className="text-sm font-extrabold text-[#2d2555]">A calmer day starts here.</p>
@@ -1983,7 +2008,17 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         </div>
       </aside>
 
-      <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
+      <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
+        {quiet && <div className="quiet-page-head" data-testid="quiet-page-head">
+          <div className="quiet-crumbs"><span className="truncate">{custom ? customSpace!.name : familySpace ? "Family" : "Life"} / {shown === "home" ? "Home" : quietLabel(shown)}</span><span className="flex-1" />
+            <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
+            <LockButton /><FocusButton />
+            <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
+              buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"
+              status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
+          </div>
+          {shown === "home" && <><h2 className="quiet-title">Home</h2><HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="" tabsOnly /></>}
+        </div>}
         <div className="mx-auto max-w-[1250px]">
 
           <div className={osCore ? "los-alerts" : "contents"}>

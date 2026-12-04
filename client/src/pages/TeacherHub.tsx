@@ -238,6 +238,8 @@ import { addQuickItems, quickAddedMessage, type QuickItems } from "@shared/hubQu
 import { addEmailToTasks, arrangeEmails, emailCounts, emailTask, toggleEmailFlag, type EmailFilter } from "@shared/hubEmails";
 import PinBanners, { PinButton } from "@/components/teacher-hub/HubPins";
 import HubSwitch from "@/components/HubSwitch";
+import { useMinWidth } from "@/lib/useMinWidth";
+import { quietMenu } from "@shared/hubLayout";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
 import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
@@ -974,10 +976,10 @@ function TeacherHubPage() {
   // On a computer the sidebar sits like LifeHub's: full height, flush to the edge, white with a hairline,
   // and the page beside it gets LifeHub's roomy padding. The top bar and app drawer keep the centred page.
   const deskSidebar = !deskDrawer && !deskTop;
-  // Design #19, the quiet side menu (the owner, Dec 3, 2026): on a computer with the sidebar, the top bar goes away and
+  // Design #19, the quiet side menu (the owner, Dec 3, 2026; everyone's default, Classic in Customize brings the old one back): on a computer with the sidebar, the top bar goes away and
   // the sidebar holds everything (Search, Ask AI, Inbox, Spaces, every plugin A–Z, Settings). quiet-menu.css has its look.
   const wideScreen = useMinWidth(768);
-  const quiet = wideScreen && deskSidebar && !deskCompact && !osOn;
+  const quiet = wideScreen && deskSidebar && !deskCompact && !osOn && quietMenu(layout);
   const deskGrid = quiet ? "md:grid-cols-[260px_minmax(0,1fr)]" : deskDrawer || deskTop ? "md:grid-cols-[minmax(0,1fr)]" : deskCompact ? "md:grid-cols-[76px_minmax(0,1fr)]" : desk === "right" ? "md:grid-cols-[minmax(0,1fr)_240px] lg:grid-cols-[minmax(0,1fr)_256px] xl:grid-cols-[minmax(0,1fr)_288px]" : "md:grid-cols-[240px_minmax(0,1fr)] lg:grid-cols-[256px_minmax(0,1fr)] xl:grid-cols-[288px_minmax(0,1fr)]";
   const deskAside = quiet ? "md:top-0 md:h-screen md:self-start" : deskDrawer ? "md:hidden" : deskTop ? "md:top-[65px] md:h-auto md:self-auto" : `md:top-[65px] md:h-[calc(100vh_-_65px_-_var(--hub-banner-left,0px))] md:self-start ${desk === "right" ? "md:order-2" : ""}`;
   const deskList = deskTop ? "md:h-auto md:flex-row md:items-center md:gap-1 md:overflow-x-auto md:rounded-2xl md:border md:border-slate-200 md:bg-white md:p-1.5 md:shadow-sm" : `md:h-full md:flex-col md:gap-0.5 md:overflow-y-auto md:rounded-none md:border-0 md:bg-white md:px-3 md:pb-3 md:pt-6 ${desk === "right" ? "md:border-l" : "md:border-r"} md:border-[#e4e6f0]`;
@@ -1577,7 +1579,7 @@ function TeacherHubPage() {
             </div>
           </div>
         )}
-        <aside data-tour="hub-menu" data-duo-chrome="" data-quiet-menu={quiet ? "md" : undefined} className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
+        <aside data-tour="hub-menu" data-duo-chrome="" data-quiet-menu={quiet ? "work" : undefined} className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
           <div className={`flex ${listPhone} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${deskList}`}>
             {canHide && <button type="button" onClick={() => setRail(false)} aria-label="Hide menu" className={`flex min-h-11 ${across ? "min-w-11 px-2" : "w-full"} shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-semibold text-slate-500 hover:bg-slate-100 md:hidden`} data-testid="hub-rail-hide">{side === "top" ? <ChevronUp className="h-5 w-5" /> : side === "bottom" ? <ChevronDown className="h-5 w-5" /> : side === "right" ? <RailShow className="h-5 w-5" /> : <RailHide className="h-5 w-5" />}Hide</button>}
             {!quiet && <div className={`hidden px-3 py-3 ${deskTop || deskCompact ? "" : "md:block"}`}>
@@ -3134,19 +3136,4 @@ function Emails({ workspace, setWorkspace, remove, toast, onViewTasks, openId }:
       </Card>
     </>
   );
-}
-
-/** Whether the window is at least this wide (the quiet side menu is for computers and iPads only). */
-function useMinWidth(px: number): boolean {
-  const query = `(min-width: ${px}px)`;
-  const [on, setOn] = useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(query).matches);
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const m = window.matchMedia(query);
-    const change = () => setOn(m.matches);
-    change();
-    m.addEventListener?.("change", change);
-    return () => m.removeEventListener?.("change", change);
-  }, [query]);
-  return on;
 }

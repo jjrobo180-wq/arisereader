@@ -1,36 +1,53 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { cleanLayout, quietMenu, MENU_LOOKS } from "../shared/hubLayout";
 
-// Design #19, the quiet side menu (the owner, Dec 3, 2026): on a computer WorkHub drops its top bar and the
-// sidebar holds Search, Ask AI, Inbox, Spaces, Home and every plugin A–Z, then Settings.
+// Design #19, the quiet side menu (the owner, Dec 3, 2026): every hub (WorkHub, LifeHub, FamilyHub and every hub of
+// your own), everyone's default, old and new accounts; the menu before it stays as the Classic menu style.
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-const hub = read("client/src/pages/TeacherHub.tsx");
+const work = read("client/src/pages/TeacherHub.tsx");
+const life = read("client/src/pages/AriseTodo.tsx");
 const css = read("client/src/quiet-menu.css");
 
-test("the quiet menu stylesheet and its font load with the app", () => {
+test("quiet is everyone's default, and Classic is kept when picked", () => {
+  assert.equal(quietMenu(cleanLayout({})), true, "a new account");
+  assert.equal(quietMenu(cleanLayout({ deskSide: "left", theme: "classic" })), true, "an old account that never picked");
+  assert.equal(quietMenu(cleanLayout({ menuLook: "classic" })), false);
+  assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
+  assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "classic"]);
+});
+
+test("Customize has the Menu style choice in every hub, and it carries across hubs", () => {
+  const extras = read("client/src/components/HubCustomizeExtras.tsx");
+  assert.match(extras, /<MenuLookPicker layout=\{layout\} setLayout=\{setLayout\} dark=\{dark\} \/>/);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook"\]/);
+});
+
+test("the stylesheet and its font load with the app", () => {
   assert.match(read("client/src/main.tsx"), /import "\.\/quiet-menu\.css";/);
   assert.match(read("client/index.html"), /family=Inter:/);
 });
 
-test("WorkHub turns it on only on a wide screen with the sidebar menu", () => {
-  assert.match(hub, /const quiet = wideScreen && deskSidebar && !deskCompact && !osOn;/);
-  assert.match(hub, /data-quiet-menu=\{quiet \? "md" : undefined\}/);
+test("WorkHub: wide screen, sidebar menu, not Classic", () => {
+  assert.match(work, /const quiet = wideScreen && deskSidebar && !deskCompact && !osOn && quietMenu\(layout\);/);
+  assert.match(work, /data-quiet-menu=\{quiet \? "work" : undefined\}/);
+  assert.match(work, /\{!quiet && <header/);
+  assert.match(work, /rows\.sort\(\(a, b\) => a\.label\.localeCompare\(b\.label/);
+  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head", "quiet-admin"]) assert.ok(work.includes(`data-testid="${id}"`), id);
 });
 
-test("in the quiet layout the top bar and banner give way to the sidebar and the page head", () => {
-  assert.match(hub, /\{!quiet && <header/);
-  assert.match(hub, /\{!quiet && <HubBanner/);
-  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head", "quiet-admin"]) assert.ok(hub.includes(`data-testid="${id}"`), id);
-  assert.match(hub, /bellFor\("quiet-row", "Inbox"\)/);
-  assert.match(hub, /<HubSwitch current=\{space \? `space:\$\{space\.id\}` : "hub"\} list \/>/);
-});
-
-test("plugins are listed A–Z after Home in the quiet layout", () => {
-  assert.match(hub, /rows\.sort\(\(a, b\) => a\.label\.localeCompare\(b\.label/);
+test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
+  assert.match(life, /const quiet = wideLife && \(dsk === "left" \|\| dsk === "right"\) && !osOn && quietMenu\(layout\)/);
+  assert.match(life, /data-quiet-menu=\{quiet \? "life" : undefined\}/);
+  assert.match(life, /\{!quiet && <header/);
+  assert.match(life, /\{!quiet && <HubBanner/);
+  assert.match(life, /renderSectionItems\(quiet \? \["home", \.\.\.lifeMenuKeys/);
+  for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
+  assert.match(life, /bellFor\("quiet-row", "Inbox"\)/);
 });
 
 test("the prototype's colors and sizes", () => {
   for (const v of ["#f7f7f5", "#37352f", "#6b6a66", "#ebebea", "min-height: 32px", "font: 700 40px/1.15"]) assert.ok(css.includes(v), v);
-  assert.match(css, /aside\[data-quiet-menu="lg"\]/);
 });

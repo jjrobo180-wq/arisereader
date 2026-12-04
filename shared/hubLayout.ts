@@ -156,7 +156,18 @@ export type AnyLayout = {
   shortcut?: HubShortcut;
   /** 2 once the floating tab bar became the phone default (see cleanAnyLayout). */
   menuV?: 2;
+  /** The computer menu's style (Dec 3, 2026): "quiet" (design #19, the default for everyone) or "classic" (the menu
+   *  before it, with the top bar). Not set means quiet. */
+  menuLook?: MenuLook;
 };
+
+export type MenuLook = "quiet" | "classic";
+export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
+  { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
+  { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
+];
+/** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
+export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => layout.menuLook !== "classic";
 
 /** A pinned app on Home is kept in `home`/`homeHidden`/`homeSize` under this id, so it never collides
  *  with a built-in part's id (which never has a colon) and can be told apart from one at a glance. */
@@ -213,7 +224,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
-  return { menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  const menuLook: MenuLook | null = r.menuLook === "classic" || r.menuLook === "quiet" ? r.menuLook : null;
+  return { ...(menuLook ? { menuLook } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
 
