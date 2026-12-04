@@ -13,6 +13,7 @@ import "./login-mobile-fix.css";
 import "./keyboard-inset.css";
 import "./reader-app.css";
 import "./todo-app.css";
+import "./quiet-menu.css";
 import { watchKeyboard } from "./lib/keyboardInset";
 import { applyDeviceBottomInset, applyDeviceTopInset, applyTabletInsets, drawsEdgeToEdge } from "./lib/deviceInsets";
 import { startReaderNative } from "./lib/readerNative";

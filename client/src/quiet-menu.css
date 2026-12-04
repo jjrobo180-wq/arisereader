@@ -1,0 +1,31 @@
+/* The quiet side menu on a computer: design #19 from the menu prototypes, picked by the owner on Dec 3, 2026.
+   A soft gray panel with no hairline, smaller text, low rows, small plugin tiles and a light gray "you are here".
+   Every hub gets it (WorkHub: pages/TeacherHub.tsx at md and up; LifeHub and FamilyHub: pages/AriseTodo.tsx at lg
+   and up), only when the menu is a sidebar (left or right), never the top bar, icons-only rail or app drawer.
+   Plugin tiles keep their colors (components/MenuTile.tsx); they are only smaller here. */
+
+@media (min-width: 768px) {
+  aside[data-quiet-menu="md"] > div { background: #f7f7f5 !important; border-color: transparent !important; }
+  aside[data-quiet-menu="md"] [data-hub-nav] {
+    min-height: 34px !important; padding-top: 4px !important; padding-bottom: 4px !important; gap: 10px !important;
+    border-radius: 6px !important; font-size: 14px !important; font-weight: 500 !important; color: #37352f !important;
+  }
+  aside[data-quiet-menu="md"] [data-hub-nav]:hover { background: #ebebea !important; }
+  aside[data-quiet-menu="md"] [data-hub-nav][aria-current="page"] { background: #e6e6e3 !important; color: #37352f !important; font-weight: 600 !important; }
+  aside[data-quiet-menu="md"] [data-hub-nav] > span:first-child { width: 20px !important; height: 20px !important; border-radius: 5px !important; box-shadow: none !important; }
+  aside[data-quiet-menu="md"] [data-hub-nav] > span:first-child svg { width: 12px !important; height: 12px !important; }
+  aside[data-quiet-menu="md"] .uppercase.tracking-wide { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #6b6a66; }
+}
+
+@media (min-width: 1024px) {
+  aside[data-quiet-menu="lg"] { background: #f7f7f5 !important; border-color: transparent !important; }
+  aside[data-quiet-menu="lg"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) {
+    min-height: 34px !important; padding-top: 4px !important; padding-bottom: 4px !important; gap: 10px !important;
+    border-radius: 6px !important; font-size: 14px !important; font-weight: 500 !important; color: #37352f !important; background: transparent;
+  }
+  aside[data-quiet-menu="lg"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]):hover { background: #ebebea !important; }
+  aside[data-quiet-menu="lg"] nav [aria-current="page"] { background: #e6e6e3 !important; color: #37352f !important; font-weight: 600 !important; }
+  aside[data-quiet-menu="lg"] [data-menu-tile] { width: 20px !important; height: 20px !important; border-radius: 5px !important; box-shadow: none !important; }
+  aside[data-quiet-menu="lg"] [data-menu-tile] svg { width: 12px !important; height: 12px !important; }
+  aside[data-quiet-menu="lg"] .uppercase.tracking-wide { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; color: #6b6a66; }
+}
