@@ -1885,6 +1885,7 @@ function TeacherHubPage() {
         </aside>
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
+          {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {quiet && <div className="quiet-page-head" data-testid="quiet-page-head">
             <div className="quiet-crumbs"><span className="truncate">{space?.name ?? "Work"} / {groupLabel(group.id, visible)}</span><span className="flex-1" />
               <SaveBadge view={view} /><LockButton /><FocusButton />
@@ -2307,7 +2308,6 @@ function TeacherHubPage() {
           {tab === "email" && <ForwardingCard token={token} isAdmin={!!user?.isAdmin} />}
           {tab === "email" && <Emails workspace={workspace} setWorkspace={setWorkspace} remove={remove} toast={(text, actions) => { toasts.show(text, actions); }} onViewTasks={() => setTab("tasks")} openId={openEmailId} />}
           </LockedApp>}
-          {quiet && tab === "overview" && <GetTodoApp />}
         </main>
       </div>
       <FocusExit hub={"WorkHub"} />
