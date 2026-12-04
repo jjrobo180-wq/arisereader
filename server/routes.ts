@@ -150,6 +150,7 @@ import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
+import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
 import { registerRecoveryRoutes } from "./recoveryReferrals";
 import { registerHubFormRoutes } from "./hubForms";
 import { registerAriseSocialRoutes, type ConnectInvite, type SocialUser } from "./ariseSocial";
@@ -2171,6 +2172,12 @@ export async function registerRoutes(
     console.warn("[mailbox] connecting a teacher's own mailbox is off:", error?.message);
   }
   const textConfig = textConfigFromEnv();
+  // Arise Classroom (shared/classPortal.ts): a Canvas-style student work portal. Students sign in with the class code
+  // and their own code; no account.
+  registerClassPortalRoutes(app, authMiddleware, raw as any, {
+    store: supabasePortalStore(getAdminSupabase),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "").slice(0, 80); },
+  });
   // Arise Sign (shared/ariseSign.ts): documents to sign, sent from any hub; signers use a private link, no account.
   registerAriseSignRoutes(app, authMiddleware, raw, {
     // Arise Sign is part of Arise To Do: its emails say so ("Ms. Kay via Arise To Do", Arise To Do's footer).

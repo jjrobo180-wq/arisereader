@@ -159,6 +159,7 @@ const PremiumStudio = lazyPage(() => import("./pages/PremiumStudio"));
 const ProApps = lazyPage(() => import("./pages/ProApps"));
 const ParaTeamOpenInHub = lazyPage(() => import("./pages/ParaTeam").then((m) => ({ default: m.ParaTeamOpenInHub })));
 const SignPage = lazyPage(() => import("./pages/SignPage"));
+const StudentClass = lazyPage(() => import("./pages/StudentClass"));
 const JoinParaTeam = lazyPage(() => import("./pages/ParaTeam").then((m) => ({ default: m.JoinParaTeam })));
 // Arise Reader for teachers and parents, on its own page outside both hubs (pages/AriseReader.tsx).
 const AriseReader = lazyPage(() => import("./pages/AriseReader"));
@@ -737,6 +738,13 @@ function AppRoutes() {
         {user ? (eyeGazerApp ? <Redirect to={user.role === "parent" ? "/eye-gaze-parent" : "/eye-gaze-home"} replace /> : isHubAccount(user) ? <Redirect to={hubPathFor(user)} replace /> : isEyeGazeStudent ? <StudentSetupGate><Redirect to="/eye-gaze-home" replace /></StudentSetupGate> : <StudentSetupGate><Redirect to="/library" replace /></StudentSetupGate>) : <Redirect to="/parent-signup" replace />}
       </Route>
       {/* Arise Sign (pages/SignPage.tsx): the page a signer opens from their email. No account needed. */}
+      {/* Arise Classroom (pages/StudentClass.tsx): students sign in with the class code and their own code. No account. */}
+      <Route path="/class">
+        <StudentClass />
+      </Route>
+      <Route path="/class/:code">
+        <StudentClass />
+      </Route>
       <Route path="/sign/:token">
         <SignPage />
       </Route>
