@@ -61,3 +61,8 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs > :not\(:first-child\) \{ display: none; \}/);
 });
+
+test("a phone look never recolors a page's own headers (the Tasks page's purple top washed out in Lilac)", () => {
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.doesNotMatch(css, /\[data-phone-look[^\]]*\]\s+header\b/);
+});

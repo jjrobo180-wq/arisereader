@@ -380,9 +380,7 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-phone-look]:is([data-phone-look="quiet"], [data-phone-look="rail"], [data-phone-look="lilac"]) main { font-family: "Inter", system-ui, sans-serif; }
 [data-phone-look="finder"] main, [data-phone-look="ipad"] main { font-family: var(--quiet-apple); }
 [data-phone-look="ipad"] { background: #f2f2f7 !important; }
-[data-phone-look="ipad"] header { background: #f2f2f7 !important; }
 [data-phone-look="lilac"] { background: #e7e1fb !important; }
-[data-phone-look="lilac"] header { background: #e7e1fb !important; }
 [data-phone-look="lilac"] main { margin: 10px; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; }
 .plm-railstrip { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
 .plm-railstrip > a { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #f1f0ec; font: 700 13px "Inter", system-ui, sans-serif; text-decoration: none; }
