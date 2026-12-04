@@ -161,9 +161,17 @@ export type AnyLayout = {
   menuLook?: MenuLook;
 };
 
-export type MenuLook = "quiet" | "classic";
+// The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
+// is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
+export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "list" | "classic";
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
+  { id: "finder", label: "Mac Finder", detail: "Like a Mac's Finder: window buttons, small rows and a blue highlight." },
+  { id: "ipad", label: "iPad", detail: "A big hub title at the top of the menu and roomy rows, like the iPad." },
+  { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
+  { id: "right", label: "Menu on the right", detail: "The quiet menu, on the right side of the screen." },
+  { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
+  { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
@@ -224,7 +232,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const shortcut = cleanShortcut(r.shortcut);
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
-  const menuLook: MenuLook | null = r.menuLook === "classic" || r.menuLook === "quiet" ? r.menuLook : null;
+  const menuLook: MenuLook | null = MENU_LOOKS.some((m) => m.id === r.menuLook) ? r.menuLook : null;
   return { ...(menuLook ? { menuLook } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }

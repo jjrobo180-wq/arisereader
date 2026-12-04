@@ -56,3 +56,87 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 .quiet-crumbs > button:hover, .quiet-crumbs > div > button:hover { background: #ebebea !important; }
 .quiet-crumbs > .rounded-full.bg-slate-100 { background: transparent !important; padding: 0 4px !important; font-size: 14px !important; color: #6b6a66 !important; }
 .quiet-title { margin: 24px 0 14px; font: 700 40px/1.15 "Inter", system-ui, sans-serif; color: #37352f; letter-spacing: -0.01em; }
+
+
+/* ── The other quiet styles (Customize › Menu style), on the page root as data-quiet-look ─────────────────── */
+:root { --quiet-apple: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+
+/* Mac Finder (Q11): window buttons, 28px rows at 13px, a blue selection, a frosted gray panel. */
+[data-quiet-look="finder"] aside[data-quiet-menu] { font-family: var(--quiet-apple); background: #e8e8ec !important; border-right: 1px solid #d9d9de !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu="work"] > div { background: #e8e8ec !important; }
+[data-quiet-look="finder"] .quiet-top::before { content: ""; display: block; width: 12px; height: 12px; margin: 6px 12px 14px; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+[data-quiet-look="finder"] .quiet-ws { display: none; }
+[data-quiet-look="finder"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="finder"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 28px !important; font: 400 13px/1.3 var(--quiet-apple) !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #0a84ff !important; color: #ffffff !important; }
+[data-quiet-look="finder"] aside[data-quiet-menu] [aria-current="page"] svg { color: #ffffff !important; }
+[data-quiet-look="finder"] .quiet-label { font: 700 11px/1.3 var(--quiet-apple); color: #6e6e73; }
+[data-quiet-look="finder"] .quiet-page-head { font-family: var(--quiet-apple); }
+[data-quiet-look="finder"] .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 10px; }
+
+/* iPad (Q15): the hub's name as a big title, roomy 40px rows, a white selected row with blue text. */
+[data-quiet-look="ipad"] aside[data-quiet-menu] { font-family: var(--quiet-apple); background: #f2f2f7 !important; }
+[data-quiet-look="ipad"] aside[data-quiet-menu="work"] > div { background: #f2f2f7 !important; }
+[data-quiet-look="ipad"] .quiet-ws { font: 700 32px/1.15 var(--quiet-apple); letter-spacing: -0.02em; padding: 10px 12px 14px; }
+[data-quiet-look="ipad"] .quiet-ws-mark, [data-quiet-look="ipad"] .quiet-ws-owner, [data-quiet-look="ipad"] .quiet-ws > svg { display: none; }
+[data-quiet-look="ipad"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="ipad"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 40px !important; border-radius: 10px !important; font: 400 15px/1.3 var(--quiet-apple) !important; }
+[data-quiet-look="ipad"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; color: #007aff !important; box-shadow: 0 1px 3px rgba(0,0,0,.08) !important; }
+[data-quiet-look="ipad"] .quiet-label { font: 700 11px/1.3 var(--quiet-apple); color: #6e6e73; }
+[data-quiet-look="ipad"] .quiet-title { font-family: var(--quiet-apple); font-size: 34px; }
+@media (min-width: 768px) { [data-quiet-look="ipad"] [data-duo-grid] { grid-template-columns: 290px minmax(0, 1fr) !important; } }
+[data-quiet-look="ipad"] aside[data-quiet-menu="life"] { width: 290px !important; }
+
+/* Lilac panel (Q16): soft lilac all round, the page as a floating white panel. */
+[data-quiet-look="lilac"] { background: #e7e1fb !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: #2a1f5a !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: rgba(255,255,255,.5) !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; box-shadow: 0 1px 4px rgba(42,31,90,.12) !important; }
+[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] .quiet-crumbs { color: #5d5385; }
+[data-quiet-look="lilac"] .quiet-main { max-width: none; margin: 14px 14px 14px 0; background: #ffffff; border-radius: 18px; box-shadow: 0 10px 40px rgba(42,31,90,.08); padding: 20px 48px 112px !important; }
+[data-quiet-look="lilac"] .quiet-title, [data-quiet-look="lilac"] .quiet-ws { color: #2a1f5a; }
+
+/* Menu on the right (Q18). */
+@media (min-width: 768px) {
+  [data-quiet-look="right"] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) 260px !important; }
+  [data-quiet-look="right"] aside[data-quiet-menu="work"] { order: 2; }
+}
+[data-quiet-look="right"] aside[data-quiet-menu="life"] { order: 2; }
+
+/* Spaces rail (Q19): the spaces as a narrow strip of icons on the menu's outer edge. */
+[data-quiet-look="rail"] aside[data-quiet-menu] { position: sticky; padding-left: 60px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu="work"] > div { position: static !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { position: absolute; top: 0; bottom: 0; left: 0; width: 60px; padding: 14px 0; box-sizing: border-box; align-items: center; gap: 6px !important; background: #efefed; border-right: 1px solid #e9e9e7; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row { width: 40px !important; min-height: 40px !important; padding: 0 !important; justify-content: center !important; font-size: 0 !important; border-radius: 10px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > :is(svg, span.grid) { width: 18px !important; height: 18px !important; margin: 0 !important; font-size: 10px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span:not(.grid) { display: none; }
+[data-quiet-look="rail"] .quiet-spaces-label { display: none; }
+@media (min-width: 768px) { [data-quiet-look="rail"] [data-duo-grid] { grid-template-columns: 300px minmax(0, 1fr) !important; } }
+[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: 300px !important; }
+
+/* Simple list (Q05): no section headings, a little space instead; 30px rows. */
+[data-quiet-look="list"] .quiet-label { font-size: 0; padding: 7px 0; }
+[data-quiet-look="list"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-look="list"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 30px !important; }
+
+/* ── Home's widgets, quiet too (the owner, Dec 3, 2026): in every quiet style, the cards on Home and the rest of the
+   page drop their shadows and heavy rounding for thin gray lines, Inter and softer weights. Classic keeps its own. ── */
+[data-quiet-page] main { font-family: "Inter", system-ui, sans-serif; color: #37352f; }
+[data-quiet-look="finder"] main, [data-quiet-look="ipad"] main { font-family: var(--quiet-apple); }
+[data-quiet-page] main :is(section, article, div)[class*="shadow"] { box-shadow: none !important; }
+[data-quiet-page] main :is(section, article, div):is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-[1.5"], [class*="rounded-[2"], [class*="rounded-[28"], [class*="rounded-[32"]) { border-radius: 10px !important; }
+[data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #e9e9e7 !important; }
+[data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: #e9e9e7 !important; }
+[data-quiet-page] main :is(h1, h2, h3, h4):not(.quiet-title) { font-family: inherit; letter-spacing: -0.01em; }
+[data-quiet-page] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
+[data-quiet-page] main p.uppercase, [data-quiet-page] main span.uppercase { letter-spacing: .06em !important; color: #6b6a66 !important; }
+[data-quiet-page] main [class*="text-[#7869d7]"], [data-quiet-page] main [class*="text-[#7866e1]"] { color: #6b6a66 !important; }
+[data-quiet-page] main [class*="text-[#232139]"] { color: #37352f !important; }
+
+/* ── A little smaller (the owner, Dec 3, 2026): every quiet style shows the hub at 90%. The side menu's height is set
+   back to the full window, as the zoom shrinks 100vh with everything else. ── */
+[data-quiet-page] { zoom: 0.9; }
+[data-quiet-page] aside[data-quiet-menu] { height: calc(100vh / 0.9) !important; max-height: none !important; }
+[data-quiet-page] aside[data-quiet-menu="work"] > div { height: calc(100vh / 0.9) !important; }

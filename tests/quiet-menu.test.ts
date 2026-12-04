@@ -16,7 +16,11 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "classic" })), false);
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "classic"]);
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "finder", "ipad", "lilac", "right", "rail", "list", "classic"]);
+  for (const id of ["finder", "ipad", "lilac", "right", "rail", "list"]) {
+    assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
+    assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
+  }
 });
 
 test("Customize has the Menu style choice in every hub, and it carries across hubs", () => {
@@ -50,4 +54,16 @@ test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
 
 test("the prototype's colors and sizes", () => {
   for (const v of ["#f7f7f5", "#37352f", "#6b6a66", "#ebebea", "min-height: 32px", "font: 700 40px/1.15"]) assert.ok(css.includes(v), v);
+});
+
+test("each extra style has its look, in every hub", () => {
+  for (const id of ["finder", "ipad", "lilac", "right", "rail", "list"]) assert.ok(css.includes(`[data-quiet-look="${id}"]`), id);
+  assert.match(work, /data-quiet-look=\{quiet \? layout\.menuLook \?\? "quiet" : undefined\}/);
+  assert.match(life, /data-quiet-look=\{quiet \? layout\.menuLook \?\? "quiet" : undefined\}/);
+});
+
+test("quiet styles show the hub a little smaller, and Home's widgets go quiet too", () => {
+  assert.match(css, /\[data-quiet-page\] \{ zoom: 0\.9; \}/);
+  assert.match(css, /height: calc\(100vh \/ 0\.9\)/);
+  assert.match(css, /\[data-quiet-page\] main :is\(section, article, div\)\[class\*="shadow"\] \{ box-shadow: none !important; \}/);
 });

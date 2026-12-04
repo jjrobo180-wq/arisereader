@@ -1782,7 +1782,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             onSettings={() => setSection("notifications")}
             triggerClassName={triggerClassName} />;
   const lifeBell = bellFor(`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`);
-  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-quiet-page={quiet ? "" : undefined} style={hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
+  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} style={hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
     <UpgradeHost hub="life" />
@@ -1983,12 +1983,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         {quiet && <div className="quiet-top" data-testid="quiet-top">
           <button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
             <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
-            <span className="truncate">{(user.displayName || "").split(" ")[0]}’s {hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
           </button>
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
           {!osCore && bellFor("quiet-row", "Inbox")}
-          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label">Spaces</div>
+          {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label quiet-spaces-label">Spaces</div>
           <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} list /></>}
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
