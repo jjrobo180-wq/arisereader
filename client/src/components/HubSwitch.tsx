@@ -29,14 +29,14 @@ import { topHubs } from "@shared/hubSpaces";
 /** Which hub is showing: WorkHub ("hub"), LifeHub ("todo"), FamilyHub ("family") or one of your own ("space:<id>"). */
 export type HubSwitchCurrent = "hub" | "todo" | "family" | `space:${string}`;
 
-export default function HubSwitch({ current, night }: { current: HubSwitchCurrent; night?: boolean }) {
+export default function HubSwitch({ current, night, list = false }: { current: HubSwitchCurrent; night?: boolean; /** One row per hub, for the quiet side menu on a computer. */ list?: boolean }) {
   // Your names and colours for the three hubs, your own hubs, and their sub-hubs (Dec 2, 2026: lib/hubSpaces.tsx).
   const { spaces, looks } = useHubSpaces();
   // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
-  const item = (on: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${night
+  const item = (on: boolean) => list ? `quiet-row${on ? " quiet-on" : ""}` : `inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold transition sm:px-3 ${night
     ? on ? "" : "hover:bg-white/10"
     : on ? "bg-slate-900 text-white" : "text-slate-500 hover:text-slate-900"}`;
-  const style = (on: boolean): CSSProperties | undefined => night ? (on ? { background: "#e2e8f0", color: "#0f172a" } : { color: "#cbd5e1" }) : undefined;
+  const style = (on: boolean): CSSProperties | undefined => list ? undefined : night ? (on ? { background: "#e2e8f0", color: "#0f172a" } : { color: "#cbd5e1" }) : undefined;
   const openId = current.startsWith("space:") ? current.slice(6) : "";
   const openSpace = spaces.find((x) => x.id === openId);
   // Sub-hubs aren't in the switch (Dec 2, 2026): they're tabs in the banner under the top bar (HubBanner). In a
@@ -45,22 +45,22 @@ export default function HubSwitch({ current, night }: { current: HubSwitchCurren
   const builtIn = (hub: "work" | "life" | "family", cur: HubSwitchCurrent, href: "#/workhub" | "#/lifehub" | "#/familyhub", tone: "work" | "life" | "family", testId?: string) => {
     const on = current === cur || inside === hub, look = looks[hub];
     return <a href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
-      <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className="hidden sm:inline">{builtInName(looks, hub)}</span></a>;
+      <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>{builtInName(looks, hub)}</span></a>;
   };
   const own = (id: string, name: string, color: string, sub = false) => {
     const on = openId === id || inside === id;
     return <a key={id} href={hubHash(id)} onClick={(e) => switchHub(hubHash(id) as `#/hub/${string}`, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={sub ? `${name} (a sub-hub)` : name} data-testid={`hub-switch-${id}`}>
       <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: color }}>{name.slice(0, 1).toUpperCase()}</span>
-      <span className={sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>;
+      <span className={list ? "truncate" : sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>;
   };
-  return <nav aria-label="Switch app" className={`inline-flex max-w-[calc(100vw-9rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ring-1 [scrollbar-width:none] ${night ? "" : "bg-slate-100 ring-slate-200"}`}
-    style={night ? ({ background: "#1e293b", "--tw-ring-color": "#334155" } as CSSProperties) : undefined} data-testid="hub-todo-switch">
+  return <nav aria-label="Switch app" className={list ? "flex flex-col gap-px" : `inline-flex max-w-[calc(100vw-9rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ring-1 [scrollbar-width:none] ${night ? "" : "bg-slate-100 ring-slate-200"}`}
+    style={night && !list ? ({ background: "#1e293b", "--tw-ring-color": "#334155" } as CSSProperties) : undefined} data-testid={list ? "hub-todo-switch-list" : "hub-todo-switch"}>
     {builtIn("work", "hub", "#/workhub", "work")}
     {builtIn("life", "todo", "#/lifehub", "life")}
     {builtIn("family", "family", "#/familyhub", "family", "hub-switch-family")}
     {topHubs(spaces).map((x) => own(x.id, x.name, x.color))}
     <button type="button" onClick={() => window.dispatchEvent(new Event(HUBS_OPEN_EVENT))} aria-label="New hub, or manage hubs" title="New hub, or manage hubs"
-      className={`inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg ${night ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-white hover:text-slate-900"}`} data-testid="hub-switch-add"><Plus className="h-4 w-4" /></button>
+      className={list ? "quiet-row" : `inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg ${night ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-white hover:text-slate-900"}`} data-testid="hub-switch-add"><Plus className="h-4 w-4" />{list && <span>New space</span>}</button>
     <HubsSheetHost />
   </nav>;
 }

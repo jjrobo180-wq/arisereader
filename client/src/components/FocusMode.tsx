@@ -14,7 +14,7 @@ export function FocusButton({ className = "" }: { className?: string }) {
 /** The open section's name: the hub menu marks it (aria-current), even while the menu is hidden. */
 function openSectionName(): string {
   // The side menu first (the top bar's hub switch marks the hub, not the section).
-  const el = document.querySelector<HTMLElement>('aside[data-duo-chrome] [aria-current="page"]')
+  const el = document.querySelector<HTMLElement>('aside[data-duo-chrome] [aria-current="page"]:not(nav[aria-label="Switch app"] *)')
     || [...document.querySelectorAll<HTMLElement>('[data-duo-chrome] [aria-current="page"]')].find((e) => !e.closest("header"));
   if (!el) return "";
   const label = el.getAttribute("title") || el.querySelector<HTMLElement>(".truncate")?.textContent || el.textContent || "";

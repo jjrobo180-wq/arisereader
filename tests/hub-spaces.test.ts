@@ -92,6 +92,8 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   assert.ok(!sw.includes("subHubsOf"));
   assert.match(sw, /const on = current === cur \|\| inside === hub/);
   assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="bg-slate-100" \/>/);
+  // The quiet side menu (design #19) has no top bar: the banner's tabs go under the page title instead.
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="" tabsOnly \/>/);
   assert.match(read("client/src/pages/AriseTodo.tsx"), /<HubBanner hub=\{custom \? customSpace! : familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /\{parentName \? `, a sub-hub of \$\{parentName\}` : shared\}/);

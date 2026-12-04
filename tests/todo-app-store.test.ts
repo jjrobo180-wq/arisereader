@@ -31,5 +31,7 @@ test("the card in every hub, never inside the app itself", () => {
   const links = read("client/src/lib/appLinks.ts");
   assert.ok(links.includes("if (isNativeApp()) return;") && links.includes('return isNativeApp() ? "" : url;'));
   assert.ok(read("client/src/pages/AriseTodo.tsx").includes('{shown === "home" && <GetTodoApp className="mb-4" />}'), "LifeHub and FamilyHub");
-  assert.ok(read("client/src/pages/TeacherHub.tsx").includes('{tab === "overview" && <GetTodoApp className="mb-4" />}'), "WorkHub");
+  assert.ok(read("client/src/pages/TeacherHub.tsx").includes('{tab === "overview" && !quiet && <GetTodoApp className="mb-4" />}'), "WorkHub");
+  // In the quiet side-menu layout (design #19) the card sits under Home's widgets, as in the prototype.
+  assert.ok(read("client/src/pages/TeacherHub.tsx").includes('{quiet && tab === "overview" && <GetTodoApp />}'), "WorkHub, quiet");
 });

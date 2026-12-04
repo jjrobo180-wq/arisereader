@@ -258,7 +258,7 @@ export function useBannerRoom(ref: RefObject<HTMLElement | null>) {
  *  (`barBg`), so it blends into the bar in day and night and every theme; a hub's colour is only on its icon.
  *  On a computer (lg and up) it's one row (the owner picked prototype 1, Dec 3, 2026): "You're in …", a thin line,
  *  then the sub-hub tabs and their +. Phones keep two rows. */
-export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | HubSpace; night?: boolean; barBg: string }) {
+export function HubBanner({ hub, night = false, barBg, tabsOnly = false }: { hub: BuiltInHub | HubSpace; night?: boolean; barBg: string; /** Only the sub-hub tabs (All, There, +), under the page title in the quiet side-menu layout. */ tabsOnly?: boolean }) {
   const { spaces, looks } = useHubSpaces();
   const ref = useRef<HTMLDivElement>(null);
   useBannerRoom(ref);
@@ -274,6 +274,7 @@ export function HubBanner({ hub, night = false, barBg }: { hub: BuiltInHub | Hub
   const rootHref = space ? (parentHref || hubHash(space.id)) : builtInHref(hub as BuiltInHub);
   const tabs = subHubsOf(spaces, root).length > 0;
   const ink = night ? { text: "#cbd5e1", strong: "#ffffff", line: "rgba(255,255,255,.07)", chip: "rgba(255,255,255,.1)" } : { text: "#475569", strong: "#0f172a", line: "rgba(15,23,42,.07)", chip: "rgba(15,23,42,.06)" };
+  if (tabsOnly) return tabs ? <div data-testid="hub-banner-tabs"><SubHubTabs root={root} rootName={rootName} rootHref={rootHref} openId={space ? space.id : root} night={night} /></div> : null;
   const shared = space && space.members.length > 1 ? `, shared with ${space.members.length - 1} ${space.members.length === 2 ? "person" : "people"}` : "";
   return <div className={`${barBg} px-4`} style={{ borderTop: `1px solid ${ink.line}`, borderBottom: `1px solid ${ink.line}` }} data-duo-chrome="" data-testid="hub-banner" ref={ref}>
     <div className="lg:flex lg:items-center lg:gap-4" data-testid="hub-banner-row">

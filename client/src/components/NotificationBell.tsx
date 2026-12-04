@@ -69,6 +69,7 @@ export function NotificationBell({
   triggerClassName,
   onSettings,
   paused,
+  label,
 }: {
   refreshKey?: number;
   onNavigate?: (type: ActionableType, id: number) => void;
@@ -77,6 +78,8 @@ export function NotificationBell({
   extraItems?: FeedItem[];
   /** Replaces the bell button's look, for a header that has its own style. */
   triggerClassName?: string;
+  /** A word beside the bell ("Inbox", in the quiet side menu), with the count at the end of the row instead of a badge. */
+  label?: string;
   /** Adds a "Notification settings" row at the bottom of the dropdown. */
   onSettings?: () => void;
   /** Vacation mode (shared/hubNotify.ts): no badge and nothing listed while it's on, only a note with a way back
@@ -434,8 +437,10 @@ export function NotificationBell({
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className={triggerClassName ? "h-[17px] w-[17px]" : "h-5 w-5 text-foreground"} />
-        {badge > 0 && (
+        <Bell className={label ? "h-4 w-4 shrink-0" : triggerClassName ? "h-[17px] w-[17px]" : "h-5 w-5 text-foreground"} />
+        {label && <span className="truncate">{label}</span>}
+        {label && badge > 0 && <span className="ml-auto text-[12px] font-normal text-[#6b6a66]">{badge > 99 ? "99+" : badge}</span>}
+        {!label && badge > 0 && (
           <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[10px] font-black leading-none text-white ring-2 ring-background">
             {badge > 99 ? "99+" : badge}
           </span>
