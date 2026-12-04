@@ -1505,7 +1505,7 @@ function TeacherHubPage() {
         onUseTemplate={(t) => { const copy = tableFromTemplate(t); setWorkspace((p) => ({ ...p, tables: [copy, ...cleanTables((p as any).tables)] } as Workspace)); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); toasts.show(`${t.name} added. It's yours to change.`, []); }}
       />}
       {/* Blends into the page (no white bar or line), and slides away as you scroll down on a phone. */}
-      {!quiet && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} bg-slate-100 py-1 transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && workHeaderHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-duo-chrome="" data-header-hidden={!osCore && workHeaderHidden ? "true" : undefined}>
+      {!quiet && !phoneLook && <header className={`${osCore ? "los-ghost" : "sticky top-0 z-40"} bg-slate-100 py-1 transition-transform duration-300 ease-out motion-reduce:transition-none ${!osCore && workHeaderHidden ? "-translate-y-full lg:translate-y-0" : "translate-y-0"}`} data-duo-chrome="" data-header-hidden={!osCore && workHeaderHidden ? "true" : undefined}>
         <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
           <a href="#/workhub" onClick={(e) => { e.preventDefault(); setTab("overview"); }} className="flex min-w-0 items-center gap-2 rounded-xl" aria-label="WorkHub home" title="WorkHub home">
             <span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="work" accent={space ? space.color : hubLooks.work?.color || undefined} className="h-full w-full" /></span>
@@ -1544,7 +1544,7 @@ function TeacherHubPage() {
         </div>
       </header>}
       {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-      {!quiet && <HubBanner hub={space ?? "work"} night={night} barBg="bg-slate-100" />}
+      {!quiet && !phoneLook && <HubBanner hub={space ?? "work"} night={night} barBg="bg-slate-100" />}
 
       <div data-duo-grid="" className={`mx-auto grid grid-cols-[minmax(0,1fr)] gap-3 py-3 transition-[padding] duration-200 sm:gap-4 sm:py-4 ${pagePad} ${deskGrid} ${deskSidebar ? "md:!gap-0 md:!px-0 md:!py-0" : "max-w-[1500px] md:px-6"}`}>
         {!menuOpen && !drawerMenu && <button type="button" onClick={() => setRail(true)} aria-label="Show menu" data-testid="hub-rail-show" data-duo-chrome=""
@@ -1899,7 +1899,7 @@ function TeacherHubPage() {
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
           {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} crumb={`${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
-          {quiet && <div className="quiet-page-head" data-testid="quiet-page-head">
+          {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             <div className="quiet-crumbs"><span className="truncate">{space?.name ?? "Work"} / {groupLabel(group.id, visible)}</span><span className="flex-1" />
               <SaveBadge view={view} /><LockButton /><FocusButton />
               <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
@@ -1909,6 +1909,7 @@ function TeacherHubPage() {
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
             {tab === "overview" && <h2 className="quiet-title">Home</h2>}
+            {!quiet && <HubBanner hub={space ?? "work"} night={night} barBg="bg-transparent" tabsOnly />}
           </div>}
           {/* Vacation mode (shared/hubNotify.ts): a quiet note while WorkHub's notifications are paused. */}
           {(() => { const v = cleanHubNotify(workspace.notify).vacation; const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

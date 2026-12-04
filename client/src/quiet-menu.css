@@ -401,3 +401,17 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
+/* The page's top on a phone in a phone look (the owner, Dec 4, 2026: "the new themes don't need most of this"): no
+   header bar (logo, hub switch, people, search, bell) and no "You're in WorkHub" line, as in the prototypes. Hubs,
+   search and the inbox are in the Plugins menu, settings in You. Just "Work / Home", the title and the sub-hub tabs. */
+.plm-pagehead { padding: 6px 4px 4px; }
+.plm-pagehead .quiet-crumbs > :not(:first-child) { display: none; }
+.plm-pagehead .quiet-crumbs { min-height: 0; }
+.plm-pagehead .quiet-title { margin: 12px 0 10px; font-size: 32px; }
+[data-phone-look="finder"] .plm-pagehead .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 8px; }
+[data-phone-look="ipad"] .plm-pagehead .quiet-title { font: 700 34px/1.15 var(--quiet-apple); letter-spacing: -0.02em; }
+[data-phone-look="ipad"] .plm-pagehead .quiet-crumbs { display: none; }
+[data-phone-look="lilac"] .plm-pagehead :is(.quiet-crumbs, .quiet-title) { color: #2a1f5a; }
+[data-phone-look="lilac"] .plm-pagehead .quiet-crumbs { color: #5d5385; }
+[data-phone-look="night"] .plm-pagehead .quiet-title { color: #e9e8ee; }
+[data-phone-look="night"] .plm-pagehead .quiet-crumbs { color: #9b9a97; }
