@@ -18,6 +18,7 @@ import { builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook } from "@shared/hubLayout";
 import type { PhoneMenuItem } from "./PhoneMenu";
+import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 
 const REOPEN = "arise-phone-menu-reopen";
 
@@ -96,7 +97,7 @@ export function PhoneLookMenu({ look, open, onClose, items, hubName, owner, curr
   const hubs = useHubChips(current);
   if (!open) return null;
 
-  const pick = (item: PhoneMenuItem) => { onClose(); item.onClick(); };
+  const pick = (item: PhoneMenuItem) => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
   const search = () => { onClose(); onSearch(); };
   const home = items.find((i) => i.id === "home");
   const plugins = items.filter((i) => i.id !== "home");

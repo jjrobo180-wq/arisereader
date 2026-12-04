@@ -66,3 +66,18 @@ test("a phone look never recolors a page's own headers (the Tasks page's purple 
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.doesNotMatch(css, /\[data-phone-look[^\]]*\]\s+header\b/);
 });
+
+test("the Plugin Store on a phone is prototype 3: the hubs strip, Today, chips, and the bar kept on top", () => {
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.match(store, /const phoneStore = !wide && !!phoneLook;/);
+  assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/);
+  assert.match(store, /const qNav = phoneStore \? "strip" : qNavPicked;/);
+  assert.match(store, /if \(phoneStore\) return <div className="space-y-5[^"]*" data-testid="phone-store-body">\{quietChips\(\)\}\{body\}<\/div>;/);
+  assert.match(store, /phoneStore \? \(\) => openStoreIn\(href\)/);
+  assert.match(store, /data-testid="phone-store-where">Adding to/);
+  assert.match(store, /window\.addEventListener\(CLOSE_STORE_EVENT, f\)/);
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /body:has\(\[data-phone-store\]\) \[data-phone-bar\] \{ z-index: 83 !important; \}/);
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.match(bar, /onClick=\{\(\) => \{ closeStore\(\); onHome\(\); \}\}/);
+});

@@ -117,7 +117,7 @@ test("the Inbox panel opens beside the side menu and matches the quiet styles", 
 
 test("the Plugin Store in a quiet style: design 9 home, design 1 pages, hub menu or hubs strip", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.match(store, /const quietStore = wide && !!quietLook;/);
+  assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/); // on a phone too, in a phone look (tests/phone-looks.test.ts)
   assert.match(store, /const body = !query\.trim\(\) && sideSel === "discover" \? quietHome\(\) : sidebarView\("main"\);/);
   assert.ok(store.includes('data-testid="quiet-store-nav-switch"') && store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
   assert.match(store, /export const QUIET_NAV_KEY = "arise-store-quiet-nav";/);
@@ -158,6 +158,6 @@ test("quiet store: no sub-hub tabs in the header; sub-hubs sit in the hubs strip
 test("the quiet store keeps its look after a hub or sub-hub switch (the look is watched, not read once)", () => {
   const src = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.match(src, /new MutationObserver\(check\)/);
-  assert.match(src, /attributeFilter: \["data-quiet-look"\]/);
+  assert.match(src, /attributeFilter: \["data-quiet-look", "data-phone-look"\]/);
   assert.doesNotMatch(src, /const quietLook = useMemo\(/);
 });
