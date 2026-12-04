@@ -185,3 +185,82 @@ aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
 .quiet-sub-menu > .quiet-danger { color: #c4554d; }
 aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !important; font-size: 13px !important; }
 [data-quiet-look="rail"] .quiet-sub-more, [data-quiet-look="rail"] .quiet-archived-toggle { display: none !important; }
+
+/* ══ Night (dark mode) for every quiet style (the owner, Dec 3, 2026) ═══════════════════════════════════════════
+   The page root carries data-quiet-night with the style (data-quiet-look). Each style has its own dark colors:
+   Quiet, Menu on the right, Spaces rail and Simple list a neutral charcoal; Mac Finder macOS dark with its blue;
+   iPad true black with grouped gray; Lilac panel a deep violet. These win over the hubs' blue night colors. */
+[data-quiet-night][data-quiet-look] {
+  --qn-page: #191919; --qn-side: #202020; --qn-card: #202020; --qn-raised: #2c2c2c; --qn-text: #e3e3e1; --qn-muted: #9b9a97; --qn-line: #2f2f2f;
+  --qn-hover: #2c2c2c; --qn-active: #2f2f2f; --qn-active-text: #ffffff; --qn-rail: #252525; --qn-hero: #2c2c2c; color-scheme: dark;
+}
+[data-quiet-night][data-quiet-look="finder"] { --qn-page: #1e1e1e; --qn-side: #2b2b2e; --qn-card: #262628; --qn-raised: #323235; --qn-text: #f5f5f7; --qn-muted: #a1a1a6; --qn-line: #3a3a3c; --qn-hover: rgba(255,255,255,.06); --qn-active: #0a84ff; --qn-active-text: #ffffff; --qn-hero: #2b2b2e; }
+[data-quiet-night][data-quiet-look="ipad"] { --qn-page: #000000; --qn-side: #1c1c1e; --qn-card: #1c1c1e; --qn-raised: #2c2c2e; --qn-text: #ffffff; --qn-muted: #8e8e93; --qn-line: #38383a; --qn-hover: #2c2c2e; --qn-active: #2c2c2e; --qn-active-text: #0a84ff; --qn-hero: #1c1c1e; }
+[data-quiet-night][data-quiet-look="lilac"] { --qn-page: #221d3a; --qn-side: #17132a; --qn-card: #2a2446; --qn-raised: #332c55; --qn-text: #ece8ff; --qn-muted: #a9a1d0; --qn-line: #3a3260; --qn-hover: rgba(255,255,255,.06); --qn-active: #332c55; --qn-active-text: #ffffff; --qn-hero: #2f2852; }
+
+/* The page and the side menu. */
+[data-quiet-night][data-quiet-look][data-quiet-page] { background: var(--qn-page) !important; color: var(--qn-text); }
+[data-quiet-night][data-quiet-look="lilac"][data-quiet-page] { background: var(--qn-side) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu], [data-quiet-night][data-quiet-look] aside[data-quiet-menu="work"] > div { background: var(--qn-side) !important; border-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: var(--qn-active) !important; color: var(--qn-active-text) !important; box-shadow: none !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is(.quiet-row, [data-hub-nav]) > svg, [data-quiet-night][data-quiet-look] aside[data-quiet-menu] nav button > svg:first-child { color: currentColor !important; }
+[data-quiet-night][data-quiet-look] :is(.quiet-label, .quiet-crumbs, .quiet-hub-toggle, .quiet-sub-more) { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] :is(.quiet-ws, .quiet-title, .quiet-page-head) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] .quiet-ws-mark { background: var(--qn-text); color: var(--qn-page); }
+[data-quiet-night][data-quiet-look] :is(.quiet-hub-toggle, .quiet-sub-more):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu { background: var(--qn-raised); border-color: var(--qn-line); box-shadow: 0 12px 32px rgba(0,0,0,.5); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > button { color: var(--qn-text); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > button:hover { background: var(--qn-hover); }
+[data-quiet-night][data-quiet-look] .quiet-sub-menu > .quiet-danger { color: #ff8a80; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > :is(button, div > button) { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > :is(button, div > button):hover { background: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look] .quiet-crumbs > .rounded-full.bg-slate-100 { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look="finder"] .quiet-top::before { box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+/* Spaces rail and Lilac panel. */
+[data-quiet-night][data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { background: var(--qn-rail); border-color: var(--qn-line); }
+[data-quiet-night][data-quiet-look="lilac"] .quiet-main { background: var(--qn-page); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+/* Home's widgets and the rest of the page: cards, lines and words in the style's dark colors. */
+[data-quiet-night][data-quiet-look][data-quiet-page] main { color: var(--qn-text); }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"], [class*="bg-[#e"]):not([data-light-island] *) { background-color: var(--qn-card) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(h1, h2, h3, h4, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#232139]"], [class*="text-[#1"], [class*="text-[#2"], [class*="text-[#3"]):not([data-light-island] *) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-4"], p.uppercase, span.uppercase):not([data-light-island] *) { color: var(--qn-muted) !important; }
+
+/* The Plugin Store at night. */
+[data-quiet-store][data-quiet-night] {
+  --s-bg: #191919 !important; --s-surface: #202020 !important; --s-raised: #2c2c2c !important; --s-line: #2f2f2f !important;
+  --s-text: #e3e3e1 !important; --s-sub: #9b9a97 !important; --s-faint: #8a8984 !important;
+  --s-chip-on: #e3e3e1 !important; --s-chip-on-text: #191919 !important; --s-accent: #e3e3e1 !important; --s-on-accent: #191919 !important;
+  --s-accent-soft: #2c2c2c !important; --s-accent-text: #e3e3e1 !important; color-scheme: dark;
+}
+[data-quiet-store="finder"][data-quiet-night] { --s-bg: #1e1e1e !important; --s-surface: #262628 !important; --s-raised: #323235 !important; --s-line: #3a3a3c !important; --s-text: #f5f5f7 !important; --s-sub: #a1a1a6 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
+[data-quiet-store="ipad"][data-quiet-night] { --s-bg: #000000 !important; --s-surface: #1c1c1e !important; --s-raised: #2c2c2e !important; --s-line: #38383a !important; --s-text: #ffffff !important; --s-sub: #8e8e93 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
+[data-quiet-store="lilac"][data-quiet-night] { --s-bg: #221d3a !important; --s-surface: #2a2446 !important; --s-raised: #332c55 !important; --s-line: #3a3260 !important; --s-text: #ece8ff !important; --s-sub: #a9a1d0 !important; --s-accent: #b9adff !important; --s-on-accent: #17132a !important; --s-accent-text: #c9bfff !important; --s-accent-soft: #332c55 !important; --s-chip-on: #ece8ff !important; --s-chip-on-text: #17132a !important; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] { background: #252525; border-color: #2f2f2f; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button { color: #9b9a97; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button:hover { background: #2f2f2f; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button[aria-current="page"] { background: #e3e3e1; color: #191919; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button[data-testid="quiet-store-home-button"] { color: #e3e3e1; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button { background: var(--s-raised); color: var(--s-text); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button[aria-pressed="true"] { background: var(--s-chip-on); color: var(--s-chip-on-text); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-hero"] { background: #2c2c2c; box-shadow: inset 0 0 0 1px #3a3a3a; }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] { background: var(--s-raised); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] button { color: var(--s-sub); }
+[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] button[aria-pressed="true"] { background: var(--s-surface); color: var(--s-text); }
+/* The App Store card at night: a dark card in the style's colors (it's a light island in the classic night look). */
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] { background: var(--qn-card) !important; border-color: var(--qn-line) !important; box-shadow: none !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] :is(h2, p, span) { color: var(--qn-text) !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] p.uppercase { color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] button { color: var(--qn-muted) !important; }
+/* The buttons beside "Work / Home" stay plain at night: no boxes. */
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a, [class*="rounded-full"], [class*="bg-"], [class*="border"]) { background: transparent !important; background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a):hover { background-color: var(--qn-hover) !important; }
+/* The same in day: plain buttons beside "Work / Home". */
+[data-quiet-page] .quiet-crumbs.quiet-crumbs :is(button, a) { border-color: transparent !important; box-shadow: none !important; }

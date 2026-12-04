@@ -364,6 +364,7 @@ export function NotificationBell({
       className="hub-notif fixed z-[10000] flex max-h-[min(78vh,640px)] flex-col overflow-hidden"
       data-skin={skin || "plain"}
       data-quiet-look={skin === "quiet" ? quietLookNow() : undefined}
+      data-quiet-night={skin === "quiet" && typeof document !== "undefined" && document.querySelector("[data-quiet-night]") ? "" : undefined}
     >
       <div className="nf-head flex shrink-0 items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">

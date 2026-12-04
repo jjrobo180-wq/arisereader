@@ -859,7 +859,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
-  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? quietLook : undefined}
+  return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? quietLook : undefined} data-quiet-night={quietStore && night ? "" : undefined}
     style={quietStore ? { ...vars, ...(qNav === "menu" && hubMenuRight ? { left: hubMenuRight } : {}), ...(qNav === "strip" ? { paddingLeft: 64 } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {quietStore && qNav === "strip" && quietStrip()}
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}

@@ -138,3 +138,12 @@ test("each sub-hub has a ⋯ menu (edit, share, move, archive, delete) and can b
   assert.match(lib, /useState<"new" \| "mine" \| "join">\(manage \? "mine" : "new"\)/);
   assert.ok(css.includes(".quiet-sub-menu"));
 });
+
+test("dark mode for every quiet style: hub, store and Inbox", () => {
+  for (const page of [work, life]) assert.ok(page.includes('data-quiet-night={quiet && night ? "" : undefined}'));
+  for (const id of ["finder", "ipad", "lilac"]) assert.ok(css.includes(`[data-quiet-night][data-quiet-look="${id}"] { --qn-page:`), id);
+  assert.match(css, /\[data-quiet-night\]\[data-quiet-look\] \{\n  --qn-page: #191919;/);
+  assert.ok(css.includes('[data-quiet-store][data-quiet-night] {') && css.includes('[data-quiet-store="lilac"][data-quiet-night]'));
+  assert.ok(read("client/src/components/plugin-store/PluginStore.tsx").includes('data-quiet-night={quietStore && night ? "" : undefined}'));
+  assert.ok(read("client/src/components/notifSkins.css").includes('.hub-notif[data-skin="quiet"][data-quiet-night]'));
+});
