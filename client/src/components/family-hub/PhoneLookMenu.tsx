@@ -75,8 +75,10 @@ function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left
   };
 }
 
-export function PhoneLookMenu({ look, open, onClose, items, hubName, owner, current, canSwitch, onSearch, inbox, page }: {
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, page }: {
   look: PhoneLook; open: boolean; onClose: () => void;
+  /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
+  /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
   /** The hub's menu: Home and every plugin, the same list as the app drawer. */ items: PhoneMenuItem[];
   hubName: string; /** The person's first name ("Jermaine's WorkHub"). */ owner: string;
   current: HubSwitchCurrent; /** Whether this person has more than one hub to switch between. */ canSwitch: boolean;
@@ -97,7 +99,7 @@ export function PhoneLookMenu({ look, open, onClose, items, hubName, owner, curr
   const hubs = useHubChips(current);
   if (!open) return null;
 
-  const pick = (item: PhoneMenuItem) => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
+  const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
   const search = () => { onClose(); onSearch(); };
   const home = items.find((i) => i.id === "home");
   const plugins = items.filter((i) => i.id !== "home");
@@ -130,7 +132,7 @@ export function PhoneLookMenu({ look, open, onClose, items, hubName, owner, curr
   </div>;
 
   if (look === "ipad") {
-    const list = phoneMenuAZ(plugins, query);
+    const list = byUse && !query.trim() ? plugins : phoneMenuAZ(plugins, query);
     return <div className={`plm plm-ipad ${full ? "plm-full" : ""}`} data-quiet-look="ipad" data-testid={testId}>
       <div className="plm-dim" onClick={onClose} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" data-testid={full ? "phone-look-ipad-full" : "phone-look-ipad-half"}>

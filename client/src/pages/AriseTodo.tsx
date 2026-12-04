@@ -192,7 +192,8 @@ import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMe
 import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitInstalledOn, fitTrackersOn, homeFitTracker, partForAction, setFitInstalled, splitCombinedFit, trackerForPart } from "@shared/fitGroups";
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
-import { DeskSidePicker, FolderEditor, ThemePicker } from "@/components/HubCustomizeExtras";
+import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
+import { noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import { foldMenu } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
 import { hubThemeOf } from "@shared/appThemes";
@@ -213,7 +214,7 @@ import { HOME_SIZES, MENU_CLOSES, MENU_SIDES, moveSection, pinId, resizeSection,
 import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout";
 import HubSwitch from "@/components/HubSwitch";
 import { PhoneLookMenu, PhoneRailStrip, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
-import { phoneLookOf, setMenuLook } from "@shared/hubLayout";
+import { phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
 import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
@@ -1095,6 +1096,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // menu style does on a phone. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideLife ? phoneLookOf(layout.menuLook, night) : null;
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
+  // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device: each
+  // section opened, from the menu or anywhere else, counts.
+  const useHub = custom ? customSpace!.id : familySpace ? "family" : "life";
+  const byUse = !!layout.menuSort && layout.menuSort !== "set";
+  const menuUse = useMenuUse(useHub, byUse);
+  useEffect(() => { if (shown !== "home") noteMenuOpen(useHub, groupLabel(shown, sections, SECTION_INFO[shown]?.label ?? shown)); }, [shown, useHub]); // eslint-disable-line react-hooks/exhaustive-deps
   const quiet = wideLife && (dsk === "left" || dsk === "right") && !osOn && quietMenu(layout) && duo.mode !== "book";
   const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[260px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
     : dsk === "drawer" ? "lg:hidden"
@@ -1877,6 +1884,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               </div>}
           </CustomizeGroup>
           <DeskSidePicker layout={layout} setLayout={setLayout} />
+          <MenuSortPicker layout={layout} setLayout={setLayout} />
           <FolderEditor layout={layout} setLayout={setLayout} makeId={makeId} items={sections.filter((x) => x !== "home").map((x) => ({ id: x, label: SECTION_INFO[x].label }))} />
         </> },
         { id: "more", label: "Plan & more", icon: <Sparkles />, content: <>
@@ -1983,7 +1991,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
       status={sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
-    {phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneItems} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
+    {phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
       page={{ crumb: `${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`, title: shown === "home" ? "Home" : quietLabel(shown) }} />}
@@ -2007,7 +2015,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
-          {renderSectionItems(quiet ? ["home", ...lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" }))] : lifeMenuKeys, quiet)}
+          {renderSectionItems(quiet ? ["home", ...sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort)] : lifeMenuKeys, quiet)}
 
         </nav>
         {quiet && <div className="quiet-label">Settings</div>}

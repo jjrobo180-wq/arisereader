@@ -3,7 +3,7 @@
 // in WorkHub's and LifeHub's Customize.
 import { useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
-import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, SHOWN_THEMES, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
+import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
@@ -43,6 +43,22 @@ export function DeskSidePicker<L extends AnyLayout>({ layout, setLayout, dark = 
 
 /** The menu style: Quiet (design #19, everyone's default), its variations, or Classic (the menu before it). Listed
  *  first under Theme in Customize › Look (the owner, Dec 3, 2026). Every hub, and kept in step across hubs. */
+/** The menu's plugins A–Z (or your order), most recent first, or most used first (the owner, Dec 4, 2026). */
+export function MenuSortPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
+  const now = layout.menuSort ?? "set";
+  return <section>
+    <h3 className="text-sm font-black text-slate-900">Order of plugins in the menu</h3>
+    <p className="mb-3 mt-1 text-sm text-slate-500">On a computer and a phone. What you open is counted on each device.</p>
+    <div role="radiogroup" aria-label="Order of plugins in the menu" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+      {MENU_SORTS.map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} data-testid={`menu-sort-${o.id}`}
+        onClick={() => { const { menuSort: _, ...rest } = layout; setLayout((o.id === "set" ? rest : { ...rest, menuSort: o.id }) as L); }}
+        className={`min-h-12 rounded-xl border px-3 py-2 text-left text-sm ${on ? "bg-slate-50" : "border-slate-200 bg-white"}`} style={on ? { borderColor: dark } : undefined}>
+        <span className="block font-bold text-slate-900">{o.label}</span><span className="block text-xs text-slate-500">{o.detail}</span>
+      </button>; })}
+    </div>
+  </section>;
+}
+
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
   return <div data-testid="menu-look-picker">
