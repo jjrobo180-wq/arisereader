@@ -540,7 +540,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     </button>}
     {/* Always solid: some looks make white panels see-through, and the to-dos behind showed through the chat. In night
         mode it's a dark island (index.css), light otherwise, whatever the theme. */}
-    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="ari-sheet-backdrop fixed inset-0 kb-sheet z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="fixed inset-0 kb-sheet ari-sheet-backdrop z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
       <section role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat"
         className="ari-sheet flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(720px,90vh)] sm:w-[440px] sm:rounded-3xl sm:border sm:border-slate-200">
         <header className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-[max(0.75rem,var(--sat,env(safe-area-inset-top,0px)))]">

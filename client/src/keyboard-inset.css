@@ -27,3 +27,13 @@ html.kb-open .kb-sheet [data-sheet-pad] {
 .ari-sheet-backdrop { animation: ari-sheet-fade .34s ease both; }
 @media (min-width: 640px) { .ari-sheet { animation-name: ari-sheet-pop; animation-duration: .22s; } }
 @media (prefers-reduced-motion: reduce) { .ari-sheet, .ari-sheet-backdrop { animation: none; } }
+
+/* iPhone app (lib/keyboardInset.ts): sheets always have a set height, so they can slide up with the
+   keyboard as it comes up instead of jumping after it (Dec 5, 2026). */
+html.kb-lift .kb-sheet {
+  top: var(--kb-top, 0px);
+  bottom: auto;
+  height: var(--kb-height, 100%);
+  transition: height .3s cubic-bezier(.2, .8, .2, 1);
+}
+@media (prefers-reduced-motion: reduce) { html.kb-lift .kb-sheet { transition: none; } }
