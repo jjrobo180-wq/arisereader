@@ -121,7 +121,12 @@ export type LifeTaskShape = {
   priority: "low" | "normal" | "high"; repeat: "none" | "daily" | "weekly" | "monthly"; done: boolean; createdAt: string; completedAt?: string; archived?: boolean;
   /** Repeats only on these weekdays ("Days:1,3,5", see shared/hubTasks.ts); `repeat` is then "weekly". */
   repeatDays?: string;
+  /** The Tasks designs' steps, Doing, box and card color (shared/taskDesigns.ts), kept both ways. */
+  steps?: Task["steps"]; status?: Task["status"]; quad?: Task["quad"]; color?: string;
 };
+const designFields = (t: Pick<Task, "steps" | "status" | "quad" | "color">) => ({
+  ...(t.steps?.length ? { steps: t.steps } : {}), ...(t.status ? { status: t.status } : {}), ...(t.quad ? { quad: t.quad } : {}), ...(t.color ? { color: t.color } : {}),
+});
 const RECUR_OUT: Record<LifeTaskShape["repeat"], string> = { none: "", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 const RECUR_IN: Record<string, LifeTaskShape["repeat"]> = { Daily: "daily", Weekly: "weekly", Monthly: "monthly" };
 
@@ -129,11 +134,13 @@ export function lifeTasksToWork(tasks: LifeTaskShape[]): Task[] {
   return tasks.map((t): Task => ({
     id: t.id, title: t.title, dueDate: t.due || "", ...(t.time ? { dueTime: t.time } : {}), recurring: t.repeatDays || (RECUR_OUT[t.repeat] ?? ""), done: t.done,
     ...(t.priority === "high" ? { priority: "high" as const } : {}), ...(t.listId ? { listId: t.listId } : {}), ...(t.archived ? { archived: true } : {}),
-    ...(t.notes ? { notes: t.notes } : {}), ...(t.done && t.completedAt ? { doneAt: t.completedAt } : {}),
+    ...(t.notes ? { notes: t.notes } : {}), ...(t.done && t.completedAt ? { doneAt: t.completedAt } : {}), ...designFields(t),
+    ...(t.assignee?.trim() ? { student: t.assignee.trim() } : {}),
   }));
 }
 
-/** LifeHub's to-dos after the WorkHub Tasks screen changed its list: the family member, creation time and low priority stay. */
+/** LifeHub's to-dos after the WorkHub Tasks screen changed its list: creation time and low priority stay; the family
+ *  member is the Tasks screen's `student` (design 10 groups by it). */
 export function lifeTasksFromWork(prev: LifeTaskShape[], next: Task[], firstList: string, now: string): LifeTaskShape[] {
   const old = new Map(prev.map((t) => [t.id, t]));
   return next.map((t): LifeTaskShape => {
@@ -142,8 +149,9 @@ export function lifeTasksFromWork(prev: LifeTaskShape[], next: Task[], firstList
     const repeat = onDays ? "weekly" : RECUR_IN[t.recurring] ?? (t.recurring ? (was?.repeat && was.repeat !== "none" ? was.repeat : "monthly") : "none");
     const priority: LifeTaskShape["priority"] = t.priority === "high" ? "high" : was && was.priority === "low" ? "low" : "normal";
     return {
-      id: t.id, title: t.title, notes: t.notes || "", listId: t.listId || was?.listId || firstList, assignee: was?.assignee ?? "", due: t.dueDate || "", time: t.dueTime || "",
+      id: t.id, title: t.title, notes: t.notes || "", listId: t.listId || was?.listId || firstList, assignee: (t.student || "").slice(0, 100), due: t.dueDate || "", time: t.dueTime || "",
       priority, repeat, ...(onDays ? { repeatDays: onDays } : {}), done: t.done, createdAt: was?.createdAt ?? now, ...(t.done ? { completedAt: t.doneAt || was?.completedAt || now } : {}), ...(t.archived ? { archived: true } : {}),
+      ...designFields(t),
     };
   });
 }

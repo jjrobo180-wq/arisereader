@@ -354,6 +354,8 @@ html body [data-light-island] [class*="text-[#1"], html body [data-light-island]
 html body [data-light-island] [class*="text-[#5"], html body [data-light-island] [class*="text-[#6"], html body [data-light-island] [class*="text-[#7"], html body [data-light-island] .text-slate-500, html body [data-light-island] .text-slate-600 { color: #5d5a6b !important; }
 html body [data-light-island] h1, html body [data-light-island] h2, html body [data-light-island] h3 { color: #111018 !important; }
 html body [data-light-island] .text-white { color: #ffffff !important; }
+/* The Tasks designs (TaskDesigns.tsx) are islands with their own ink: their headings keep it. */
+html body [data-light-island][data-task-design] :is(h1, h2, h3) { color: inherit !important; }
 /* Dark island: Arise Intelligence's chat in night mode (Nov 30, 2026). Its own dark colors, set as strongly as the
    light island's, so no theme makes it see-through or leaves dark words on dark. */
 html body [data-dark-island] { color-scheme: dark; }

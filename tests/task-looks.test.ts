@@ -60,12 +60,12 @@ test("Notes and tiles use the lists' own colors, light enough to read on", () =>
 test("the switcher is at the top of Tasks; LifeHub starts on List, WorkHub on the Original", () => {
   const page = readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
   // Today is the standard look for every account, old and new (Nov 23, 2026): new keys, one default.
-  assert.match(page, /useSavedChoice<TaskLook>\(plain \? "life-tasks-look-v2" : "hub-tasks-look-v2", "today", TASK_LOOKS\)/);
+  assert.match(page, /useSavedChoice<AnyLook>\(plain \? "life-tasks-look-v2" : "hub-tasks-look-v2", "today", ALL_LOOKS\)/);
   // One "Customize" button opens the looks in a menu (not a row of buttons), beside each look's own buttons.
   assert.match(page, /\{!looked && <div className="flex justify-end">\{lookMenu\(\)\}<\/div>\}/);
   assert.match(page, /empty=\{emptyText\} customize=\{lookMenu\} daily=\{daily\} \/>/);
   // The daily check-in card (components/daily/Rise.tsx) sits above the look.
-  assert.match(page, /looked \? <>\s*\{daily && riseCard && \(view === "all" \|\| view === "today"\) && !search\.trim\(\) && <RiseCard d=\{daily\} \/>\}\s*<TaskLookView look=/);
+  assert.match(page, /looked \? <>\s*\{daily && riseCard && \(view === "all" \|\| view === "today"\) && !search\.trim\(\) && <RiseCard d=\{daily\} \/>\}\s*\{design \? <TaskDesignView [\s\S]*?\/> :\s*<TaskLookView look=/);
   // The edit pop-up is shared by every look.
   assert.equal(page.match(/<TaskModal /g)?.length, 1);
   const looks = readFileSync("client/src/components/teacher-hub/TaskLooks.tsx", "utf8");

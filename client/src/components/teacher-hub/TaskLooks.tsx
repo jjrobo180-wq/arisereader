@@ -8,6 +8,7 @@ import { friendlyDate, dueState } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { TASK_SORTS, type TaskSort, type TaskView } from "@shared/hubTasks";
 import { TASK_LOOKS, TASK_LOOK_INFO, boardColumns, dayGroups, listTiles, noteTilt, textOn, tint, todayProgress, type TaskLook } from "@shared/taskLooks";
+import { TASK_DESIGNS, TASK_DESIGN_INFO, type TaskDesign } from "@shared/taskDesigns";
 import { CheckinRow, DailySettingsButton } from "@/components/daily/DailyCheckins";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
 import type { Checkin } from "@shared/dailyCheckins";
@@ -20,7 +21,10 @@ const LOOK_ICON: Record<TaskLook, ReactNode> = {
 /** "Customize": one small button that opens the looks in a menu, so the page stays uncluttered. The menu is
  *  placed in the page's themed wrapper (so dark mode still applies), not inside the button's box, and kept fully on screen: never past either edge, never
  *  under the tab bar, and it scrolls when the screen is short. */
-export function LookMenu({ look, setLook, dark = false }: { look: TaskLook; setLook: (l: TaskLook) => void; dark?: boolean }) {
+/** A look, or one of the 15 new designs (shared/taskDesigns.ts). */
+export type AnyLook = TaskLook | TaskDesign;
+const THEME_DOT: Record<string, string> = { quiet: "#37352f", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", night: "#191919" };
+export function LookMenu({ look, setLook, dark = false }: { look: AnyLook; setLook: (l: AnyLook) => void; dark?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxH: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -62,6 +66,15 @@ export function LookMenu({ look, setLook, dark = false }: { look: TaskLook; setL
               <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${look === l ? "bg-[#6e5ae0] text-white" : "bg-slate-100 text-slate-600"}`}>{LOOK_ICON[l]}</span>
               <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{TASK_LOOK_INFO[l].name}</span><span className="block text-[12px] leading-snug text-slate-500">{TASK_LOOK_INFO[l].blurb}</span></span>
               {look === l && <Check className="h-4 w-4 shrink-0 text-[#6e5ae0]" />}
+            </button>
+          ))}
+          <p className="mt-1 border-t border-slate-100 px-3 pb-1 pt-3 text-[12px] font-extrabold uppercase tracking-[.12em] text-slate-500">New designs</p>
+          {TASK_DESIGNS.map((d) => (
+            <button key={d} type="button" role="menuitemradio" aria-checked={look === d} onClick={() => { setLook(d); setOpen(false); }} data-testid={`task-look-${d}`}
+              className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left ${look === d ? "bg-[#f4f2ff]" : "hover:bg-slate-50"}`}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[13px] font-bold text-white" style={{ background: look === d ? "#6e5ae0" : THEME_DOT[TASK_DESIGN_INFO[d].theme], boxShadow: TASK_DESIGN_INFO[d].theme === "night" ? "inset 0 0 0 1px #444" : undefined }}>{TASK_DESIGN_INFO[d].n}</span>
+              <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{TASK_DESIGN_INFO[d].name}</span><span className="block text-[12px] leading-snug text-slate-500">{TASK_DESIGN_INFO[d].blurb}</span></span>
+              {look === d && <Check className="h-4 w-4 shrink-0 text-[#6e5ae0]" />}
             </button>
           ))}
         </div>, (box.current?.closest(".hub-look, .hub-night") as HTMLElement | null) ?? document.body)}
