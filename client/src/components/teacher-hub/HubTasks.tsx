@@ -17,7 +17,9 @@ import { AriseAsks } from "@/components/teacher-hub/AriseAsks";
 import { openAsk, startTaskAsk } from "@/lib/ariseAsks";
 import { parseTaskAsk, type AriseAsk } from "@shared/ariseAsks";
 import { TASK_LOOKS, type TaskLook } from "@shared/taskLooks";
-import { LookMenu, TaskLookView } from "@/components/teacher-hub/TaskLooks";
+import { LookMenu, TaskLookView, type AnyLook } from "@/components/teacher-hub/TaskLooks";
+import { TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
+import { TASK_DESIGNS, type TaskDesign } from "@shared/taskDesigns";
 import { DailySection } from "@/components/daily/DailyCheckins";
 import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
@@ -100,6 +102,14 @@ function DueChip({ date, time, today }: { date: string; time?: string; today: st
   return <span className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${DUE_STYLE[state]}`}>{state === "overdue" ? "Overdue · " : ""}{friendlyDate(date, today)}{time ? ` · ${clock12(time)}` : ""}</span>;
 }
 
+const ALL_LOOKS: readonly AnyLook[] = [...TASK_LOOKS, ...TASK_DESIGNS];
+/** A to-do with some fields changed; a field set to undefined is taken off (no Doing, no box, no color…). */
+export function patchTask(t: Task, fields: Partial<Task>): Task {
+  const out = { ...t, ...fields } as Record<string, unknown>;
+  for (const [key, v] of Object.entries(fields)) if (v === undefined) delete out[key];
+  return out as Task;
+}
+
 export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls, plain = false, arise, extra, daily, riseCard = false }: SectionProps & {
   /** The Daily Check-in plugin is added (off until someone adds it, Nov 30, 2026): its card shows at the top of Today. */
   riseCard?: boolean;
@@ -131,7 +141,9 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   // How the page looks (components/teacher-hub/TaskLooks.tsx), switched from Customize. Every hub starts on
   // the Today look, the standard since Nov 23, 2026; the "-v2" keys moved every account, old and new, onto
   // it once (the earlier keys held List and Original). A look picked after that is remembered on this device.
-  const [look, setLook] = useSavedChoice<TaskLook>(plain ? "life-tasks-look-v2" : "hub-tasks-look-v2", "today", TASK_LOOKS);
+  // The 15 new designs (TaskDesigns.tsx) are picked from the same menu and remembered the same way.
+  const [look, setLook] = useSavedChoice<AnyLook>(plain ? "life-tasks-look-v2" : "hub-tasks-look-v2", "today", ALL_LOOKS);
+  const design = (TASK_DESIGNS as readonly string[]).includes(look) ? (look as TaskDesign) : null;
   const [search, setSearch] = useState("");
   // A widget tap on one to-do (lib/taskFocus.ts): show the view and list it's in, then scroll to it and light it up.
   const tasksNow = useRef(workspace.tasks); tasksNow.current = workspace.tasks;
@@ -233,6 +245,14 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   const emptyText = search ? "No matching tasks. Try another search." : view === "today" ? "No tasks due today or overdue. Enjoy the breathing room." : view === "upcoming" ? "Nothing scheduled ahead yet." : view === "completed" ? "Finished tasks will appear here." : view === "archived" ? "Nothing archived." : "A fresh start. Add your first to-do above.";
   const quickPlaceholder = arise ? "Add a to-do, or type @arise" : `Add a to-do${listId !== "all" ? ` to ${listName}` : ""}`;
   const looked = look !== "classic";
+  /** What a design can change, through the hub's own saving (setWorkspace), in every hub. */
+  const designActs: DesignProps["act"] = {
+    patch: (id, fields) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === id ? patchTask(t, fields) : t)) })),
+    create: (fields) => { const id = makeId(); setWorkspace((p) => ({ ...p, tasks: [...p.tasks, patchTask({ id, title: "", dueDate: "", recurring: "", done: false }, fields)] })); return id; },
+    remove: (id) => remove("tasks", id),
+    archive: (id) => { const t = workspace.tasks.find((x) => x.id === id); if (t) archive(t, true); },
+    addList: (name) => { const list = { id: makeId(), name: name.slice(0, 60), color: TASK_LIST_COLORS[lists.length % TASK_LIST_COLORS.length] }; setWorkspace((p) => ({ ...p, taskLists: [...cleanTaskLists(p.taskLists), list] })); return list.id; },
+  };
   // "Customize" (TaskLooks.tsx): the looks in one pop-up menu, beside each look's own buttons.
   const lookMenu = (dark = false) => <LookMenu look={look} setLook={(l) => { setLook(l); setAiTab(false); openAsk(null); }} dark={dark} />;
   return (
@@ -241,16 +261,19 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     {looked && aiTab && arise ? <AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} onBack={() => { setAiTab(false); openAsk(null); }} />
     : looked ? <>
       {daily && riseCard && (view === "all" || view === "today") && !search.trim() && <RiseCard d={daily} />}
+      {design ? <TaskDesignView p={{ design, tasks: workspace.tasks, lists, today, listId, setList: setListPick, listName, view, setView, views, search, setSearch, toggle, edit: (id) => setEditing({ id }),
+        act: designActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
+        customize: lookMenu, hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} /> :
       <TaskLookView look={look as Exclude<TaskLook, "classic">} tasks={workspace.tasks} shown={shown} lists={lists} today={today} view={view} setView={setView} views={views}
         listId={listId} setList={setListPick} listName={listName} toggle={toggle} edit={(id) => setEditing({ id })}
         add={(lid) => { if (lid !== undefined) setListPick(lid || "all"); setEditing({ id: null }); }}
         quick={quick} setQuick={setQuick} onQuickAdd={quickAdd} quickPlaceholder={quickPlaceholder}
         newAsks={newAsks} onArise={arise ? () => { setAiTab(true); openAsk(null); } : undefined}
-        search={search} setSearch={setSearch} sort={sort} setSort={setSort} empty={emptyText} customize={lookMenu} daily={daily} />
-      {arise && parseTaskAsk(quick) && <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="arise-hint"><Sparkles className="h-3.5 w-3.5" />Arise's AI will make this and send you a notification when it's ready.</p>}
+        search={search} setSearch={setSearch} sort={sort} setSort={setSort} empty={emptyText} customize={lookMenu} daily={daily} />}
+      {!design && arise && parseTaskAsk(quick) && <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="arise-hint"><Sparkles className="h-3.5 w-3.5" />Arise's AI will make this and send you a notification when it's ready.</p>}
       {daily && look !== "today" && (view === "all" || view === "today") && <DailySection d={daily} dark={look === "tiles"} />}
       {extra && (view === "all" || view === "today") && <div>{extra}</div>}
-      {(view === "all" || view === "today") && !search.trim() && <RecentlyDone tasks={workspace.tasks} onUndo={(taskId) => setWorkspace((p) => ({ ...p, tasks: undoTask(p.tasks, taskId, Date.now()) }))} />}
+      {!design && (view === "all" || view === "today") && !search.trim() && <RecentlyDone tasks={workspace.tasks} onUndo={(taskId) => setWorkspace((p) => ({ ...p, tasks: undoTask(p.tasks, taskId, Date.now()) }))} />}
     </> :
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
       {/* Views and lists: a column on a computer, two scrolling rows on a phone. */}

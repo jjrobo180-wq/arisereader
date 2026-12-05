@@ -55,7 +55,7 @@ test("WorkHub's menu is one list: Move up / Move down and the arrows cross from 
 test("LifeHub's computer menu is one list too: plugins have arrows, and the order is saved with the family", () => {
   const page = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
   assert.match(page, /const lifeOrder = orderMenu\(lifeNatural, family\.menuOrder\);/);
-  assert.match(page, /\{renderSectionItems\(quiet \? \["home", \.\.\.lifeMenuKeys\.filter\(\(k\) => k !== "home"\)\.sort\(.*\] : lifeMenuKeys, quiet\)\}/);
+  assert.match(page, /\{renderSectionItems\(quiet \? \["home", \.\.\.sortByUse\(lifeMenuKeys\.filter\(\(k\) => k !== "home"\)\.sort\(.*\)\] : lifeMenuKeys, quiet\)\}/);
   assert.match(page, /if \(raw\.startsWith\("x:"\)\) return lifeExtraRow\(raw\);/);
   assert.match(page, /\{x\.body\}\{lifeArrows\(key, x\.label\)\}/);
   assert.doesNotMatch(page, /data-testid="lifehub-my-apps"/, "no separate My plugins list");

@@ -37,7 +37,12 @@ export function validateWorkspace(input: unknown): input is Record<string, any> 
       || !["none", "daily", "weekly", "monthly"].includes(row.repeat)
       || typeof row.done !== "boolean"
       || typeof row.createdAt !== "string" || row.createdAt.length > 40
-      || (row.completedAt !== undefined && (typeof row.completedAt !== "string" || row.completedAt.length > 40))) return false;
+      || (row.completedAt !== undefined && (typeof row.completedAt !== "string" || row.completedAt.length > 40))
+      // The Tasks designs' fields (shared/taskDesigns.ts): steps, Doing, the box, a card color.
+      || (row.steps !== undefined && (!Array.isArray(row.steps) || row.steps.length > 50 || row.steps.some((s: any) => !s || typeof s !== "object" || typeof s.id !== "string" || s.id.length > 40 || typeof s.title !== "string" || s.title.length > 200 || typeof s.done !== "boolean")))
+      || (row.status !== undefined && row.status !== "doing")
+      || (row.quad !== undefined && !["now", "plan", "hand", "later"].includes(row.quad))
+      || (row.color !== undefined && (typeof row.color !== "string" || !/^#[0-9a-f]{6}$/i.test(row.color)))) return false;
     taskIds.add(row.id);
   }
   return true;

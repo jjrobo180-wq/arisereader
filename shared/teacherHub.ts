@@ -68,6 +68,12 @@ export type Task = { id: string; /** Things it is linked to (shared/hubLinks.ts)
   doneAt?: string;
   /** For a repeating to-do that just moved on to its next time: where it was, so that can be undone for a day. */
   rolled?: { dueDate: string; lastDone?: string; at: string };
+  /** The Tasks designs (shared/taskDesigns.ts, Dec 5, 2026): smaller steps to check off, being worked on now
+   *  ("doing": the Doing column), the box it was put in (the four-box design), and its own card color. */
+  steps?: { id: string; title: string; done: boolean }[];
+  status?: "doing";
+  quad?: "now" | "plan" | "hand" | "later";
+  color?: string;
 };
 export type NoteItem = { id: string; /** Things it is linked to (shared/hubLinks.ts). */ links?: import("./hubLinks").HubLink[]; /** Needs the hub passcode to open (shared/privacyLock.ts). */ locked?: boolean; /** "" for a note that is not about one student (a staff meeting, a training). */ student: string; type: string; body: string; date: string; /** Formatted version from the note editor (shared/richNote.ts); body stays the plain text. */ html?: string; /** What the note is called, if it was given a name ("Staff meeting, Oct 7"). */ title?: string;
   /** More students the note is about (a group check-in, a meeting about several students). `student` stays the first. */
