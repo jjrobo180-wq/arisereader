@@ -213,11 +213,11 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
       const [bank, cfg] = await Promise.all([readBank(deps, u), plaidConfig(deps)]);
       const stale = bank.items.filter((i) => !i.reconnect && (!i.lastSync || Date.parse(i.lastSync) < deps.now() - 3600e3));
       for (const i of stale) void syncItem(deps, u, i.id);
-      if (bank.pending.length) void finishLinks(deps, u);
+      if (bank.pending.length) void finishLinks(deps, u); // Plaid's page lasts 30 minutes; after that the app stops saying it's waiting
       const today = new Date(deps.now()).toISOString().slice(0, 10);
       res.set("Cache-Control", "no-store").json({
         ready: !!cfg, sandbox: cfg?.env === "sandbox", admin: !!req.user?.isAdmin, items: bank.items.map(view), tx: bank.tx.slice(0, 3000),
-        subscriptions: findSubscriptions(bank.tx, today), feedHubs: bank.feedHubs, waiting: bank.pending.length > 0, syncing: stale.length > 0,
+        subscriptions: findSubscriptions(bank.tx, today), feedHubs: bank.feedHubs, waiting: bank.pending.some((p) => Date.parse(p.at) > deps.now() - 35 * 60_000), syncing: stale.length > 0,
       });
     } catch (e) { fail(res, e); }
   });
