@@ -151,6 +151,7 @@ import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
+import { bankKey, registerBankRoutes } from "./plaidBank";
 import { accountFor, accountKey, finishMicrosoft, registerMailAccountRoutes, sendFromAccount, type AccountDeps } from "./mailAccounts";
 import { askBestJson } from "./bestModel";
 import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
@@ -2201,6 +2202,11 @@ export async function registerRoutes(
     registerMailAccountRoutes(app, authMiddleware, { ...acc, sweep: true });
   } catch (error: any) { console.error("[arise-mail] accounts are off:", error?.message); }
   registerAriseMailRoutes(app, authMiddleware, { ...mailDeps, sweep: true });
+  // Arise Bank (shared/bankFeed.ts): bank and card accounts through Plaid, in every hub.
+  try {
+    registerBankRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-bank"), key: bankKey(), appUrl: APP_URL,
+      getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now(), sweep: true });
+  } catch (error: any) { console.error("[arise-bank] off:", error?.message); }
   registerHubInboxRoutes(app, authMiddleware, {
     mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
     gate: hubGate,

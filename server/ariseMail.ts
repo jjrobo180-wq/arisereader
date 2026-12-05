@@ -40,15 +40,15 @@ export function memoryMailStore(): MailStore & { files: Map<string, { data: Buff
   };
 }
 
-export function supabaseMailStore(getDb: () => any): MailStore {
+export function supabaseMailStore(getDb: () => any, bucketName = MAIL_BUCKET): MailStore {
   let ready: Promise<void> | null = null;
   const bucket = () => {
-    ready ??= Promise.resolve(getDb().storage.createBucket?.(MAIL_BUCKET, { public: false, fileSizeLimit: "30MB" }))
-      .then((r: any) => { if (r?.error && !/already exists|duplicate/i.test(r.error.message || "")) console.error("[arise-mail] bucket:", r.error.message); })
-      .catch((e: any) => console.error("[arise-mail] bucket check:", e?.message));
+    ready ??= Promise.resolve(getDb().storage.createBucket?.(bucketName, { public: false, fileSizeLimit: "30MB" }))
+      .then((r: any) => { if (r?.error && !/already exists|duplicate/i.test(r.error.message || "")) console.error(`[${bucketName}] bucket:`, r.error.message); })
+      .catch((e: any) => console.error(`[${bucketName}] bucket check:`, e?.message));
     return ready;
   };
-  const from = async () => { await bucket(); return getDb().storage.from(MAIL_BUCKET); };
+  const from = async () => { await bucket(); return getDb().storage.from(bucketName); };
   const read = async (p: string) => {
     const { data, error } = await (await from()).download(p);
     if (error || !data) { if (error && !/not found|404|object not found/i.test(String(error.message || error))) throw error; return null; }

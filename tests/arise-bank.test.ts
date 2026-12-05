@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { feedBudget, findSubscriptions, isSpending, merchantKey, monthly, isBill, type BankTx } from "../shared/bankFeed";
+import { emptyFamily } from "../shared/familyHub";
+import { memoryMailStore } from "../server/ariseMail";
+import { feedFor, finishLinks, startLink, syncItem, type BankDeps } from "../server/plaidBank";
+
+const tx = (o: Partial<BankTx>): BankTx => ({ id: Math.random().toString(36).slice(2), accountId: "acc1", amount: 10, date: "2026-11-01", name: "Thing", merchant: "", category: "GENERAL_MERCHANDISE", detailed: "", pending: false, currency: "USD", ...o });
+
+test("what counts as spending: no transfers, card payments, pay, rent or pending charges", () => {
+  assert.equal(isSpending(tx({})), true);
+  assert.equal(isSpending(tx({ amount: -50 })), false, "money in");
+  assert.equal(isSpending(tx({ pending: true })), false);
+  for (const c of ["TRANSFER_OUT", "LOAN_PAYMENTS", "INCOME", "RENT_AND_UTILITIES"]) assert.equal(isSpending(tx({ category: c })), false, c);
+});
+
+test("Budget & bills gets each bank charge once, in a category it already has or a new one", () => {
+  const f = emptyFamily();
+  const a = tx({ id: "g1", amount: 84.12, detailed: "FOOD_AND_DRINK_GROCERIES", category: "FOOD_AND_DRINK", merchant: "Kroger" });
+  const b = tx({ id: "d1", amount: 22, category: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_RESTAURANT", merchant: "Chipotle" });
+  const c = tx({ id: "s1", amount: 40, category: "GENERAL_MERCHANDISE", merchant: "Target" });
+  const t = tx({ id: "t1", amount: 500, category: "TRANSFER_OUT" });
+  const r = feedBudget(f, [a, b, c, t]);
+  assert.deepEqual(r.added, ["g1", "d1", "s1"]);
+  const byId = Object.fromEntries(r.family.expenses.map((e) => [e.id, e]));
+  assert.equal(byId["bank-g1"].categoryId, "b-groceries");
+  assert.equal(byId["bank-d1"].categoryId, "b-dining");
+  assert.equal(byId["bank-s1"].categoryId, "b-bank-shopping");
+  assert.ok(r.family.budget.some((x) => x.id === "b-bank-shopping" && x.name === "Shopping"));
+  assert.equal(byId["bank-g1"].note, "Kroger");
+  const again = feedBudget(r.family, [a, b]);
+  assert.equal(again.family, r.family, "nothing twice");
+});
+
+test("subscriptions: repeating charges of about the same amount, not groceries; stopped ones drop off", () => {
+  const months = ["2026-08-14", "2026-09-14", "2026-10-14", "2026-11-14"];
+  const list = [
+    ...months.map((d) => tx({ date: d, amount: 15.49, merchant: "Netflix", name: "NETFLIX.COM 866-579", category: "ENTERTAINMENT" })),
+    ...months.map((d) => tx({ date: d, amount: 80 + Math.random() * 40, merchant: "Kroger", detailed: "FOOD_AND_DRINK_GROCERIES", category: "FOOD_AND_DRINK" })),
+    ...["2026-03-02", "2026-04-02", "2026-05-02"].map((d) => tx({ date: d, amount: 9.99, merchant: "Old Gym", category: "PERSONAL_CARE" })),
+    tx({ date: "2025-12-01", amount: 99, merchant: "Amazon Prime", category: "GENERAL_SERVICES" }), tx({ date: "2026-11-30", amount: 99, merchant: "Amazon Prime", category: "GENERAL_SERVICES" }),
+    ...["2026-11-01", "2026-11-03", "2026-11-20"].map((d) => tx({ date: d, amount: 30, merchant: "Shell", category: "TRANSPORTATION" })),
+  ];
+  const subs = findSubscriptions(list, "2026-12-05");
+  assert.deepEqual(subs.map((s) => s.name).sort(), ["Amazon Prime", "Netflix"]);
+  const n = subs.find((s) => s.name === "Netflix")!;
+  assert.equal(n.frequency, "monthly");
+  assert.equal(n.next, "2026-12-14");
+  assert.equal(n.dueDay, 14);
+  assert.equal(Math.round(monthly(subs.find((s) => s.name === "Amazon Prime")!) * 100) / 100, 8.25);
+  assert.equal(merchantKey({ merchant: "", name: "NETFLIX.COM 866-579-7172 CA" }), "netflix");
+  assert.equal(isBill(n, [{ name: "Netflix" }]), true);
+});
+
+function plaidDeps() {
+  const calls: string[] = [];
+  const store = memoryMailStore();
+  let synced = false;
+  const responses: Record<string, (b: any) => any> = {
+    "/link/token/create": (b) => ({ link_token: "link-sandbox-1", hosted_link_url: `https://hosted.plaid.com/link/x?redirect=${encodeURIComponent(b.hosted_link?.completion_redirect_uri || "")}` }),
+    "/link/token/get": () => ({ link_sessions: [{ finished_at: "2026-12-05T10:00:00Z", results: { item_add_results: [{ public_token: "public-1", institution: { name: "First Platypus Bank" } }] } }] }),
+    "/item/public_token/exchange": () => ({ access_token: "access-sandbox-secret", item_id: "item1" }),
+    "/accounts/get": () => ({ accounts: [{ account_id: "acc1", name: "Plaid Checking", mask: "0000", type: "depository", subtype: "checking", balances: { current: 110, available: 100, iso_currency_code: "USD" } }, { account_id: "acc2", name: "Plaid Credit Card", mask: "3333", type: "credit", subtype: "credit card", balances: { current: 410, limit: 2000 } }] }),
+    "/transactions/sync": () => { const first = !synced; synced = true; return first ? { added: [
+      { transaction_id: "t1", account_id: "acc1", amount: 12.5, date: "2026-12-01", name: "Starbucks", merchant_name: "Starbucks", pending: false, personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE" } },
+      { transaction_id: "t2", account_id: "acc1", amount: -1500, date: "2026-12-01", name: "Payroll", pending: false, personal_finance_category: { primary: "INCOME" } },
+    ], modified: [], removed: [], next_cursor: "c1", has_more: false } : { added: [], modified: [], removed: [{ transaction_id: "t1" }], next_cursor: "c2", has_more: false }; },
+  };
+  const deps: BankDeps = {
+    store, key: Buffer.alloc(32, 3), appUrl: "https://arisetodo.com", getSetting: async () => null, saveSetting: async () => undefined, now: () => Date.parse("2026-12-05T12:00:00Z"),
+    env: { PLAID_CLIENT_ID: "abc123abc123", PLAID_SECRET: "secret123secret123", PLAID_ENV: "sandbox" },
+    fetch: (async (url: string, init: any) => { const route = new URL(url).pathname; calls.push(route); const body = JSON.parse(init.body); assert.equal(init.headers["PLAID-SECRET"], "secret123secret123"); return new Response(JSON.stringify(responses[route](body)), { status: 200 }); }) as any,
+  };
+  return { deps, calls, store };
+}
+
+test("connecting a bank: Plaid's hosted page, then the connection is picked up, balances and transactions come in, tokens kept encrypted", async () => {
+  const { deps, calls, store } = plaidDeps();
+  const { url } = await startLink(deps, 1, {});
+  assert.match(url, /^https:\/\/hosted\.plaid\.com/);
+  assert.match(decodeURIComponent(url), /arisetodo\.com\/bank-done\.html/, "on the web, Plaid sends people to the page that says to close it");
+  assert.ok(!decodeURIComponent((await startLink(deps, 1, { app: true })).url).includes("bank-done"), "the iPhone app: no page to send them to");
+  assert.equal((await finishLinks(deps, 1)).added, 1);
+  const bank: any = await store.getJson("u/1/bank.json");
+  assert.equal(bank.items[0].institution, "First Platypus Bank");
+  assert.equal(bank.items[0].accounts.length, 2);
+  assert.ok(!JSON.stringify(bank).includes("access-sandbox-secret"), "the access token is never kept as plain text");
+  assert.deepEqual(bank.tx.map((t: any) => t.id).sort(), ["t1", "t2"]);
+  // The budget feed: only spending, only for hubs that have it on (LifeHub to start).
+  assert.deepEqual((await feedFor(deps, 1, "life")).tx.map((t) => t.id), ["t1"]);
+  assert.equal((await feedFor(deps, 1, "family")).on, false);
+  // A transaction the bank removes goes.
+  await syncItem(deps, 1, "item1");
+  assert.deepEqual(((await store.getJson("u/1/bank.json")) as any).tx.map((t: any) => t.id), ["t2"]);
+  assert.ok(calls.includes("/link/token/create") && calls.includes("/transactions/sync"));
+});
+
+test("Arise Bank is a Premium plugin in every hub, opened inside the hub, with Plaid's page opened outside the app", async () => {
+  const { officeAppPlugin, pluginTier } = await import("../shared/pluginStore");
+  for (const hub of ["work", "life"] as const) {
+    const p = officeAppPlugin(hub, `${hub}-bank`);
+    assert.equal(p?.name, "Arise Bank");
+    assert.equal(pluginTier(p!), "premium");
+  }
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /id === "bank"/);
+  const app = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
+  assert.match(app, /openOutside\(url\)/);
+  assert.doesNotMatch(app, /cdn\.plaid\.com|link-initialize/, "no Plaid script loaded into the app (no remote code)");
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily\)/);
+});

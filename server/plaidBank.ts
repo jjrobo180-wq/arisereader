@@ -1,0 +1,305 @@
+// Arise Bank (shared/bankFeed.ts): connecting bank and card accounts through Plaid, in every hub.
+//
+// People connect through Plaid's hosted page (Hosted Link), opened in the browser, so the iPhone app never loads
+// code from the internet (App Store rule, see CLAUDE.md). When they finish, Plaid sends them back (on the web) or
+// they come back to the app, and the server picks the connection up with /link/token/get, then exchanges it.
+// Balances come from /accounts/get and transactions from /transactions/sync (the newest 8,000 are kept).
+//
+// Kept in a private Supabase Storage bucket ("arise-bank"): u/<id>/bank.json holds the person's connections (the
+// Plaid access tokens only encrypted), accounts, transactions, which hubs' Budget & bills it fills, and which charges
+// each hub already got. The Plaid keys come from PLAID_CLIENT_ID / PLAID_SECRET / PLAID_ENV, or the admin's setup.
+import crypto from "node:crypto";
+import type { Express, RequestHandler } from "express";
+import { BANK_LIMITS, cleanTx, findSubscriptions, isSpending, type BankAccount, type BankItemView, type BankTx } from "../shared/bankFeed";
+import { serial, type MailStore } from "./ariseMail";
+import { decryptSecret, encryptSecret } from "./teacherMailbox";
+
+export const BANK_BUCKET = "arise-bank";
+export const PLAID_KEY = "plaid_config";
+export type PlaidEnv = "sandbox" | "production";
+export type PlaidConfig = { clientId: string; secret: string; env: PlaidEnv };
+
+type Item = { id: string; institution: string; token: string; cursor: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean };
+type Bank = { items: Item[]; tx: BankTx[]; feedHubs: string[]; fed: Record<string, string[]>; pending: { token: string; at: string; update?: string }[] };
+
+export type BankDeps = {
+  store: MailStore;
+  key: Buffer;
+  appUrl: string;
+  getSetting(key: string): Promise<string | null | undefined>;
+  saveSetting(key: string, value: string): Promise<unknown>;
+  env?: Record<string, string | undefined>;
+  fetch?: typeof fetch;
+  now(): number;
+};
+
+const path = (u: number) => `u/${u}/bank.json`;
+const USERS = "bank-users.json";
+const base = (env: PlaidEnv) => (env === "production" ? "https://production.plaid.com" : "https://sandbox.plaid.com");
+
+export async function plaidConfig(deps: BankDeps): Promise<PlaidConfig | null> {
+  const env = deps.env ?? process.env;
+  if (env.PLAID_CLIENT_ID && env.PLAID_SECRET) return { clientId: env.PLAID_CLIENT_ID, secret: env.PLAID_SECRET, env: env.PLAID_ENV === "production" ? "production" : "sandbox" };
+  try {
+    const j = JSON.parse((await deps.getSetting(PLAID_KEY)) || "null");
+    if (j?.clientId && j?.secret) return { clientId: String(j.clientId), secret: decryptSecret(String(j.secret), deps.key), env: j.env === "production" ? "production" : "sandbox" };
+  } catch { /* not set up */ }
+  return null;
+}
+
+class PlaidError extends Error { constructor(message: string, public code = "", public reconnect = false) { super(message); } }
+
+async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, body: Record<string, unknown>): Promise<T> {
+  const res = await (deps.fetch ?? fetch)(`${base(cfg.env)}${route}`, {
+    method: "POST", headers: { "Content-Type": "application/json", "PLAID-CLIENT-ID": cfg.clientId, "PLAID-SECRET": cfg.secret, "Plaid-Version": "2020-09-14" },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+  });
+  const j: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = String(j.error_code || "");
+    const reconnect = /ITEM_LOGIN_REQUIRED|PENDING_EXPIRATION|ACCESS_NOT_GRANTED|USER_PERMISSION_REVOKED|NO_ACCOUNTS/.test(code);
+    throw new PlaidError(reconnect ? "Your bank asks you to log in again." : String(j.display_message || j.error_message || `Plaid said ${res.status}`).slice(0, 300), code, reconnect);
+  }
+  return j as T;
+}
+
+async function readBank(deps: BankDeps, u: number): Promise<Bank> {
+  const b = await deps.store.getJson<Bank>(path(u));
+  return { items: Array.isArray(b?.items) ? b!.items : [], tx: Array.isArray(b?.tx) ? b!.tx : [], feedHubs: Array.isArray(b?.feedHubs) ? b!.feedHubs : ["life"], fed: b?.fed && typeof b.fed === "object" ? b.fed : {}, pending: Array.isArray(b?.pending) ? b!.pending : [] };
+}
+async function writeBank(deps: BankDeps, u: number, bank: Bank) {
+  bank.tx = bank.tx.sort((a, b) => b.date.localeCompare(a.date)).slice(0, BANK_LIMITS.tx);
+  for (const h of Object.keys(bank.fed)) bank.fed[h] = bank.fed[h].slice(-BANK_LIMITS.fed);
+  bank.pending = bank.pending.filter((p) => Date.parse(p.at) > deps.now() - 6 * 3600e3);
+  await deps.store.putJson(path(u), bank);
+  await serial("bank-users", async () => {
+    const users = new Set((await deps.store.getJson<number[]>(USERS)) ?? []);
+    if (bank.items.length) users.add(u); else users.delete(u);
+    await deps.store.putJson(USERS, Array.from(users));
+  });
+}
+const change = <T,>(deps: BankDeps, u: number, fn: (b: Bank) => T | Promise<T>) => serial(`bank${u}`, async () => { const b = await readBank(deps, u); const r = await fn(b); await writeBank(deps, u, b); return r; });
+
+const view = (i: Item): BankItemView => ({ id: i.id, institution: i.institution, accounts: i.accounts, added: i.added, ...(i.lastSync ? { lastSync: i.lastSync } : {}), ...(i.error ? { error: i.error } : {}), ...(i.reconnect ? { reconnect: true } : {}) });
+
+const accountOf = (itemId: string, a: any): BankAccount => ({
+  id: String(a.account_id), itemId, name: String(a.name || a.official_name || "Account").slice(0, 80), mask: String(a.mask || "").slice(0, 8), type: String(a.type || ""), subtype: String(a.subtype || ""),
+  current: typeof a.balances?.current === "number" ? a.balances.current : null, available: typeof a.balances?.available === "number" ? a.balances.available : null,
+  limit: typeof a.balances?.limit === "number" ? a.balances.limit : null, currency: String(a.balances?.iso_currency_code || "USD"),
+});
+
+/** Starts connecting a bank: Plaid's hosted page to open. `update` reconnects one that asks to log in again. */
+export async function startLink(deps: BankDeps, u: number, opts: { app?: boolean; update?: string } = {}): Promise<{ url: string }> {
+  const cfg = await plaidConfig(deps);
+  if (!cfg) throw new PlaidError("Bank connections aren't set up on the site yet.");
+  const bank = await readBank(deps, u);
+  const item = opts.update ? bank.items.find((i) => i.id === opts.update) : null;
+  if (opts.update && !item) throw new PlaidError("That bank isn't connected.");
+  if (!item && bank.items.length >= BANK_LIMITS.items) throw new PlaidError(`You can connect up to ${BANK_LIMITS.items} banks.`);
+  const back = `${deps.appUrl.replace(/\/+$/, "")}/bank-done.html`;
+  const r = await plaid<{ link_token: string; hosted_link_url?: string }>(deps, cfg, "/link/token/create", {
+    client_name: "Arise", user: { client_user_id: String(u) }, country_codes: ["US"], language: "en",
+    ...(item ? { access_token: decryptSecret(item.token, deps.key) } : { products: ["transactions"], transactions: { days_requested: 180 } }),
+    hosted_link: { ...(opts.app ? {} : { completion_redirect_uri: back }), url_lifetime_seconds: 1800 },
+  });
+  if (!r.hosted_link_url) throw new PlaidError("Plaid didn't give a page to connect on. Try again.");
+  await change(deps, u, (b) => { b.pending = b.pending.filter((p) => p.token !== r.link_token); b.pending.push({ token: r.link_token, at: new Date(deps.now()).toISOString(), ...(item ? { update: item.id } : {}) }); });
+  return { url: r.hosted_link_url };
+}
+
+/** Picks up connections finished on Plaid's page, and brings their accounts and transactions in. */
+export async function finishLinks(deps: BankDeps, u: number): Promise<{ added: number }> {
+  const cfg = await plaidConfig(deps);
+  if (!cfg) return { added: 0 };
+  const bank = await readBank(deps, u);
+  let added = 0;
+  for (const p of bank.pending) {
+    const got = await plaid<any>(deps, cfg, "/link/token/get", { link_token: p.token }).catch(() => null);
+    const sessions: any[] = got?.link_sessions ?? [];
+    const done = sessions.some((s) => s.finished_at);
+    const tokens: { token: string; institution: string }[] = [];
+    for (const s of sessions) {
+      for (const r of s.results?.item_add_results ?? []) if (r.public_token) tokens.push({ token: r.public_token, institution: String(r.institution?.name || "") });
+      if (!s.results?.item_add_results?.length && s.on_success?.public_token) tokens.push({ token: s.on_success.public_token, institution: String(s.on_success.metadata?.institution?.name || "Bank") });
+    }
+    if (p.update && done) {
+      await change(deps, u, (b) => { const i = b.items.find((x) => x.id === p.update); if (i) { delete i.reconnect; delete i.error; } b.pending = b.pending.filter((x) => x.token !== p.token); });
+      void syncItem(deps, u, p.update);
+      continue;
+    }
+    for (const t of tokens) {
+      const ex = await plaid<{ access_token: string; item_id: string }>(deps, cfg, "/item/public_token/exchange", { public_token: t.token }).catch(() => null);
+      if (!ex) continue;
+      let institution = t.institution;
+      if (!institution || institution === "Bank") {
+        const it = await plaid<any>(deps, cfg, "/item/get", { access_token: ex.access_token }).catch(() => null);
+        const inst = it?.item?.institution_id ? await plaid<any>(deps, cfg, "/institutions/get_by_id", { institution_id: it.item.institution_id, country_codes: ["US"] }).catch(() => null) : null;
+        institution = String(inst?.institution?.name || institution || "Bank");
+      }
+      const item: Item = { id: ex.item_id, institution: institution.slice(0, 80), token: encryptSecret(ex.access_token, deps.key), cursor: "", accounts: [], added: new Date(deps.now()).toISOString() };
+      const fresh = await change(deps, u, (b) => { if (b.items.some((i) => i.id === item.id)) return false; b.items.push(item); return true; });
+      if (!fresh) continue;
+      added++;
+      await syncItem(deps, u, item.id).catch(() => undefined);
+    }
+    if (done) await change(deps, u, (b) => { b.pending = b.pending.filter((x) => x.token !== p.token); });
+  }
+  return { added };
+}
+
+/** Fresh balances and new transactions for one connection. */
+export async function syncItem(deps: BankDeps, u: number, id: string): Promise<{ error?: string }> {
+  return serial(`banksync${u}:${id}`, async () => {
+    const cfg = await plaidConfig(deps);
+    const item = (await readBank(deps, u)).items.find((i) => i.id === id);
+    if (!cfg || !item) return { error: "That bank isn't connected." };
+    const token = decryptSecret(item.token, deps.key);
+    try {
+      const acc = await plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
+      let cursor = item.cursor;
+      const added: BankTx[] = [], removed = new Set<string>();
+      for (let page = 0; page < 20; page++) {
+        const r = await plaid<any>(deps, cfg, "/transactions/sync", { access_token: token, cursor: cursor || undefined, count: 500 });
+        for (const t of [...(r.added ?? []), ...(r.modified ?? [])]) { const c = cleanTx(t); if (c) added.push(c); }
+        for (const t of r.removed ?? []) if (t?.transaction_id) removed.add(String(t.transaction_id));
+        cursor = r.next_cursor || cursor;
+        if (!r.has_more) break;
+      }
+      await change(deps, u, (b) => {
+        const i = b.items.find((x) => x.id === id);
+        if (!i) return;
+        i.accounts = (acc.accounts ?? []).map((a: any) => accountOf(id, a));
+        i.cursor = cursor; i.lastSync = new Date(deps.now()).toISOString(); delete i.error; delete i.reconnect;
+        const fresh = new Set(added.map((t) => t.id));
+        b.tx = [...added, ...b.tx.filter((t) => !fresh.has(t.id) && !removed.has(t.id))];
+      });
+      return {};
+    } catch (e: any) {
+      await change(deps, u, (b) => { const i = b.items.find((x) => x.id === id); if (i) { i.error = String(e?.message || "Couldn't reach your bank."); if (e?.reconnect) i.reconnect = true; } });
+      return { error: String(e?.message || "Couldn't reach your bank.") };
+    }
+  });
+}
+
+export async function syncAllBanks(deps: BankDeps): Promise<void> {
+  for (const u of (await deps.store.getJson<number[]>(USERS)) ?? []) {
+    for (const i of (await readBank(deps, u)).items) if (!i.reconnect) await syncItem(deps, u, i.id).catch(() => undefined);
+  }
+}
+
+/** Spending a hub's Budget & bills hasn't had yet (from the last 90 days), when the person fills that hub. */
+export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[] }> {
+  const bank = await readBank(deps, u);
+  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [] };
+  const fed = new Set(bank.fed[hub] ?? []);
+  const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);
+  return { on: true, tx: bank.tx.filter((t) => isSpending(t) && t.date >= since && !fed.has(t.id)) };
+}
+
+const hubId = (v: unknown) => (/^(life|family|custom:[\w-]{1,60})$/.test(String(v ?? "")) ? String(v) : "");
+
+export function registerBankRoutes(app: Express, auth: RequestHandler, deps: BankDeps & { sweep?: boolean }): void {
+  const who = (req: any, res: any) => {
+    const u = Number(req.user?.id);
+    if (!Number.isSafeInteger(u) || u <= 0 || req.adminPreview) { res.status(403).json({ message: "Sign in to your own account to connect a bank." }); return 0; }
+    return u;
+  };
+  const fail = (res: any, e: any) => { const m = e instanceof PlaidError ? e.message : "That didn't work. Try again."; if (!(e instanceof PlaidError)) console.error("[arise-bank]", e?.message); res.status(e instanceof PlaidError ? 400 : 500).json({ message: m }); };
+
+  /** Everything the Bank app shows. Banks not checked for an hour are checked in the background. */
+  app.get("/api/bank", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    try {
+      const [bank, cfg] = await Promise.all([readBank(deps, u), plaidConfig(deps)]);
+      const stale = bank.items.filter((i) => !i.reconnect && (!i.lastSync || Date.parse(i.lastSync) < deps.now() - 3600e3));
+      for (const i of stale) void syncItem(deps, u, i.id);
+      if (bank.pending.length) void finishLinks(deps, u);
+      const today = new Date(deps.now()).toISOString().slice(0, 10);
+      res.set("Cache-Control", "no-store").json({
+        ready: !!cfg, sandbox: cfg?.env === "sandbox", admin: !!req.user?.isAdmin, items: bank.items.map(view), tx: bank.tx.slice(0, 3000),
+        subscriptions: findSubscriptions(bank.tx, today), feedHubs: bank.feedHubs, waiting: bank.pending.length > 0, syncing: stale.length > 0,
+      });
+    } catch (e) { fail(res, e); }
+  });
+  app.post("/api/bank/link", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    try { res.json(await startLink(deps, u, { app: req.body?.app === true, update: typeof req.body?.update === "string" ? req.body.update : undefined })); } catch (e) { fail(res, e); }
+  });
+  app.post("/api/bank/finish", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    try { res.json(await finishLinks(deps, u)); } catch (e) { fail(res, e); }
+  });
+  app.post("/api/bank/items/:id/sync", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const r = await syncItem(deps, u, String(req.params.id));
+    res.status(r.error ? 502 : 200).json(r.error ? { message: r.error } : { ok: true });
+  });
+  app.delete("/api/bank/items/:id", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    try {
+      const id = String(req.params.id);
+      const cfg = await plaidConfig(deps);
+      const item = (await readBank(deps, u)).items.find((i) => i.id === id);
+      if (item && cfg) await plaid(deps, cfg, "/item/remove", { access_token: decryptSecret(item.token, deps.key) }).catch(() => undefined);
+      await change(deps, u, (b) => { const accts = new Set(item?.accounts.map((a) => a.id)); b.items = b.items.filter((i) => i.id !== id); b.tx = b.tx.filter((t) => !accts.has(t.accountId)); });
+      res.json({ ok: true });
+    } catch (e) { fail(res, e); }
+  });
+  /** Which hubs' Budget & bills get bank spending. */
+  app.put("/api/bank/feed-hubs", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const hubs = Array.from(new Set((Array.isArray(req.body?.hubs) ? req.body.hubs : []).map(hubId).filter(Boolean))).slice(0, 30) as string[];
+    await change(deps, u, (b) => { b.feedHubs = hubs; });
+    res.json({ feedHubs: hubs });
+  });
+  app.get("/api/bank/feed", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const hub = hubId(req.query.hub);
+    if (!hub) return res.status(400).json({ message: "Which hub?" });
+    try { res.set("Cache-Control", "no-store").json(await feedFor(deps, u, hub)); } catch (e) { fail(res, e); }
+  });
+  /** The hub took these charges (or already had them): they aren't sent again, even if deleted there later. */
+  app.post("/api/bank/fed", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const hub = hubId(req.body?.hub);
+    const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(String).filter((x: string) => x.length <= 80).slice(0, 5000);
+    if (!hub) return res.status(400).json({ message: "Which hub?" });
+    await change(deps, u, (b) => { b.fed[hub] = Array.from(new Set([...(b.fed[hub] ?? []), ...ids])); });
+    res.json({ ok: true });
+  });
+
+  // The admin's Plaid keys (environment variables win when they're set).
+  app.get("/api/admin/plaid", auth, async (req: any, res) => {
+    if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required." });
+    const env = deps.env ?? process.env;
+    try { const cfg = await plaidConfig(deps); res.json({ set: !!cfg, env: cfg?.env ?? "sandbox", fromEnv: !!(env.PLAID_CLIENT_ID && env.PLAID_SECRET), clientId: cfg ? `${cfg.clientId.slice(0, 6)}…` : "" }); } catch (e) { fail(res, e); }
+  });
+  app.put("/api/admin/plaid", auth, async (req: any, res) => {
+    if (!req.user?.isAdmin) return res.status(403).json({ message: "Admin access required." });
+    const clientId = String(req.body?.clientId || "").trim(), secret = String(req.body?.secret || "").trim();
+    const env: PlaidEnv = req.body?.env === "production" ? "production" : "sandbox";
+    if (!/^[a-z0-9]{10,64}$/i.test(clientId) || !/^[a-z0-9]{10,80}$/i.test(secret)) return res.status(400).json({ message: "Paste the client ID and the secret from Plaid's Keys page (they're letters and numbers)." });
+    const cfg = { clientId, secret, env };
+    try { await plaid(deps, cfg, "/institutions/get", { count: 1, offset: 0, country_codes: ["US"] }); }
+    catch (e: any) { return res.status(400).json({ message: `Plaid didn't accept those keys${env === "production" ? " for Production" : " for Sandbox"}: ${e?.message || ""}`.trim() }); }
+    await deps.saveSetting(PLAID_KEY, JSON.stringify({ clientId, secret: encryptSecret(secret, deps.key), env }));
+    res.json({ ok: true, message: "Saved. Bank connections are on." });
+  });
+
+  if (deps.sweep) {
+    let running = false;
+    const timer = setInterval(() => {
+      if (running) return;
+      running = true;
+      void syncAllBanks(deps).catch((e) => console.error("[arise-bank] sync:", e?.message)).finally(() => { running = false; });
+    }, 6 * 3600e3);
+    timer.unref?.();
+  }
+}
+
+/** The key that protects Plaid access tokens and the admin's Plaid secret. */
+export function bankKey(env: Record<string, string | undefined> = process.env): Buffer {
+  const source = env.MAILBOX_ENCRYPTION_KEY || env.SUPABASE_SERVICE_ROLE_KEY || "";
+  if (!source) throw new Error("No secret available to protect bank connections");
+  return Buffer.from(crypto.hkdfSync("sha256", source, "arise-bank", "plaid-tokens-v1", 32));
+}

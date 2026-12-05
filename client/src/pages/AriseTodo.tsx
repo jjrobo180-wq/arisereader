@@ -7,6 +7,7 @@ import AllAccessPopup from "@/components/AllAccessPopup";
 import ShareNews from "@/components/family-hub/ShareNews";
 import { Redirect, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
+import { BankBridgeContext, useBankFeed } from "@/lib/bankBridge";
 import { useTodoCloud } from "@/lib/useTodoCloud";
 import { smartDate, smartLabel } from "@shared/smartDate";
 import { REMINDERS_CONNECTED, appleRemindersAvailable, appleRemindersOn, readAppleReminders, rememberReminders, seenReminders, setAppleReminderDone, type PhoneReminder } from "@/lib/nativeAppleReminders";
@@ -922,6 +923,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   ];
 
   const family = data.family;
+  // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
+  useBankFeed(space, token, setFamily);
+  const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,
+    addBill: (b: Omit<Family["bills"][number], "id" | "paid">) => setFamily((f) => ({ ...f, bills: [...f.bills, { ...b, id: uid(), paid: [] }] })) }), [space, hubTitle, family.bills, setFamily]);
   // Open hubs automatically (lib/hubAutoOpen.ts): this device keeps a copy of LifeHub's rules for every hub.
   useEffect(() => { if (!familySpace && user) saveHubOpenCopy(user.id, family.hubOpen); }, [familySpace, user?.id, family.hubOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const members = family.members;
@@ -2106,7 +2111,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(id) => setKitOpen(id ? `tables:${id}` : null)} asApp /></SuperBoundary>
           </div>}
           {kitOpen?.startsWith("pro:") && <div className="mt-2" data-testid="lifehub-pro-app">
-            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><ProAppInHub id={kitOpen.slice(4)} /></Suspense></SuperBoundary>
+            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><BankBridgeContext.Provider value={bankBridge}><ProAppInHub id={kitOpen.slice(4)} /></BankBridgeContext.Provider></Suspense></SuperBoundary>
           </div>}
           {kitOpen && kitDef(kitOpen) && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
