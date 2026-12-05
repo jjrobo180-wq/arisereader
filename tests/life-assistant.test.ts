@@ -494,3 +494,13 @@ test("\"where is it\" opens the file instead of a canned \"I didn't change anyth
   assert.match(src, /asksForFile \? \{ type: "open_file"/);
   assert.match(src, /if \(!hit && !name\)/);
 });
+
+// Opening Ari on a phone: the chat slides up, and the keyboard waits for a tap on the box (Dec 5, 2026).
+test("Ari's chat slides up on a phone and doesn't pop the keyboard on open", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("client/src/components/LifeAssistant.tsx", "utf8");
+  assert.match(src, /matchMedia\("\(pointer: coarse\)"\)/);
+  assert.match(src, /else if \(!phone \|\| d\?\.text\?\.trim\(\)\) box\.current\?\.focus\(\)/);
+  assert.match(src, /className="ari-sheet flex/);
+  assert.match(readFileSync("client/src/keyboard-inset.css", "utf8"), /\.ari-sheet \{ animation: ari-sheet-up/);
+});

@@ -18,3 +18,12 @@ html.kb-open .kb-sheet [data-keyboard-top] + * {
 html.kb-open .kb-sheet [data-sheet-pad] {
   padding-bottom: 12px !important;
 }
+
+/* Ari's chat slides up smoothly when it opens instead of appearing all at once (Dec 5, 2026). */
+@keyframes ari-sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes ari-sheet-pop { from { transform: translateY(14px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ari-sheet-fade { from { background-color: transparent; } }
+.ari-sheet { animation: ari-sheet-up .34s cubic-bezier(.22, .9, .25, 1) both; will-change: transform; }
+.ari-sheet-backdrop { animation: ari-sheet-fade .34s ease both; }
+@media (min-width: 640px) { .ari-sheet { animation-name: ari-sheet-pop; animation-duration: .22s; } }
+@media (prefers-reduced-motion: reduce) { .ari-sheet, .ari-sheet-backdrop { animation: none; } }
