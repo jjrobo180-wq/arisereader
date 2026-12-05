@@ -1,6 +1,6 @@
 // Tasks designs 11–15 (shared/taskDesigns.ts), built from their prototypes: 11 Finder split, 12 Night focus, 13 Quiet
 // bells, 14 Night compact, 15 Lilac notes. Each works on a phone and a computer.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { addDays, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { parseBells, nextBell } from "@shared/widgets";
@@ -290,7 +290,11 @@ export function Bells({ p }: { p: DesignProps }) {
 type CStatus = "open" | "all" | "done";
 type CDue = "any" | "late" | "today" | "week";
 export function Compact({ p }: { p: DesignProps }) {
-  const k = TOKENS.night;
+  // Dark in night mode, light in day mode (Dec 5, 2026).
+  const k = p.night ? TOKENS.night : { ...TOKENS.quiet, accent: "#5e4fd6", late: "#d1453b" };
+  const c = p.night
+    ? { text: "#e3e3e1", title: "#ffffff", line: "#2a2a2a", row: "#232323", band: "#1f1f1f", sel: "#232336", faint: "#77767a", chip: "#333", chipOn: "#ffffff", todo: "#555", doing: "#ffd166", high: "#ff8a80", done: "#7968e5", newInk: "#191919" }
+    : { text: "#37352f", title: "#1f1f1f", line: "#ececeb", row: "#f0f0ee", band: "#f7f7f5", sel: "#f1efff", faint: "#9b9a97", chip: "#dedede", chipOn: "#5e4fd6", todo: "#b4b4b0", doing: "#d99a00", high: "#d1453b", done: "#5e4fd6", newInk: "#ffffff" };
   const [status, setStatus] = useState<CStatus>("open");
   const [hiOnly, setHiOnly] = useState(false);
   const [due, setDue] = useState<CDue>("any");
@@ -322,9 +326,9 @@ export function Compact({ p }: { p: DesignProps }) {
     "mod+k": () => { setFind((f) => f ?? ""); setTimeout(() => findRef.current?.focus(), 0); }, "/": () => { setFind((f) => f ?? ""); setTimeout(() => findRef.current?.focus(), 0); },
   });
   const icon = (t: Task) => { const s = statusOf(t); return <button type="button" onClick={(e) => { e.stopPropagation(); cycle(t); }} aria-label={`${s === "todo" ? "Start" : s === "doing" ? "Finish" : "Reopen"}: ${t.title}`} className="inline-flex h-8 w-6 items-center justify-center"
-    style={{ color: s === "done" ? "#7968e5" : s === "doing" ? "#ffd166" : t.priority === "high" ? "#ff8a80" : "#555" }}>{s === "done" ? "✓" : s === "doing" ? "◐" : t.priority === "high" ? "!!" : "○"}</button>; };
+    style={{ color: s === "done" ? c.done : s === "doing" ? c.doing : t.priority === "high" ? c.high : c.todo }}>{s === "done" ? "✓" : s === "doing" ? "◐" : t.priority === "high" ? "!!" : "○"}</button>; };
   const dueTxt = (t: Task) => (t.dueDate ? (t.dueDate === p.today ? "Today" : isLate(t, p.today) ? md(t.dueDate) : t.dueDate <= addDays(p.today, 6) ? wd(t.dueDate) : md(t.dueDate)) : "");
-  const chip = (label: string, on: boolean, run: () => void) => <button type="button" onClick={run} aria-pressed={on} className="min-h-8 shrink-0 rounded-md border px-2.5 text-[12px] lg:text-[13px]" style={{ borderColor: on ? k.accent : "#333", color: on ? "#fff" : k.ink }}>{label}</button>;
+  const chip = (label: string, on: boolean, run: () => void) => <button type="button" onClick={run} aria-pressed={on} className="min-h-8 shrink-0 rounded-md border px-2.5 text-[12px] lg:text-[13px]" style={{ borderColor: on ? k.accent : c.chip, color: on ? c.chipOn : k.ink }}>{label}</button>;
   const cycleList = () => { const ids = ["all", ...p.lists.map((l) => l.id)]; p.setList(ids[(ids.indexOf(p.listId) + 1) % ids.length]); };
   const filters = <>
     {chip(status === "open" ? (typeof window !== "undefined" && window.innerWidth < 1024 ? "Open" : "Status: open") : `Status: ${status}`, status !== "open", () => setStatus(status === "open" ? "all" : status === "all" ? "done" : "open"))}
@@ -332,30 +336,30 @@ export function Compact({ p }: { p: DesignProps }) {
     {chip(p.listId === "all" ? "List" : `List: ${p.listName}`, p.listId !== "all", cycleList)}
     {chip(due === "any" ? "Due" : `Due: ${due === "week" ? "this week" : due}`, due !== "any", () => setDue(due === "any" ? "late" : due === "late" ? "today" : due === "today" ? "week" : "any"))}</>;
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
-  return <div className="overflow-hidden rounded-[20px]" style={{ background: k.bg, color: "#e3e3e1", fontFamily: k.font, colorScheme: "dark" }} data-testid="design-compact">
-    <div className="flex items-center gap-2 px-4 pb-2.5 pt-5 lg:border-b lg:px-[18px] lg:py-3" style={{ borderColor: "#2a2a2a" }}>
-      <b className="flex-1 text-[28px] text-white lg:text-[14px]">Tasks</b>
+  return <div className="overflow-hidden rounded-[20px]" style={{ "--cmp-faint": c.faint, background: k.bg, color: c.text, fontFamily: k.font, colorScheme: p.night ? "dark" : "light" } as CSSProperties} data-testid="design-compact" data-compact-night={p.night ? "1" : "0"}>
+    <div className="flex items-center gap-2 px-4 pb-2.5 pt-5 lg:border-b lg:px-[18px] lg:py-3" style={{ borderColor: c.line }}>
+      <b className="flex-1 text-[28px] lg:text-[14px]" style={{ color: c.title }}>Tasks</b>
       <span className="hidden items-center gap-2 lg:inline-flex">{filters}
-        <button type="button" onClick={() => (addRef.current?.querySelector("input") as HTMLInputElement | null)?.focus()} className="min-h-8 rounded-md px-2.5 text-[13px] font-semibold" style={{ background: k.accent, color: "#191919" }}>New · C</button></span>
+        <button type="button" onClick={() => (addRef.current?.querySelector("input") as HTMLInputElement | null)?.focus()} className="min-h-8 rounded-md px-2.5 text-[13px] font-semibold" style={{ background: k.accent, color: c.newInk }}>New · C</button></span>
       <DesignTools p={p} k={k} />
     </div>
     <div className="flex gap-1.5 overflow-x-auto px-4 pb-2.5 [scrollbar-width:none] lg:hidden">{filters}</div>
-    {find !== null && <div className="flex items-center gap-2 border-b px-4 py-2 lg:px-[18px]" style={{ borderColor: "#2a2a2a" }}><input ref={findRef} value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setFind(null); if (e.key === "Enter" && flat[0]) { setSel(flat[0].id); (e.target as HTMLInputElement).blur(); } }} placeholder="Find a to-do or T-number…" aria-label="Find" className="min-h-9 flex-1 bg-transparent text-[14px] outline-none" /><button type="button" onClick={() => setFind(null)} className="min-h-9 text-[13px]" style={{ color: k.muted }}>Close</button></div>}
-    <div ref={addRef}><AddRow p={p} k={k} placeholder="New to-do… (C)" className="border-b px-4 lg:px-[18px]" style={{ borderColor: "#232323" }} inputClass="min-h-10 text-[13px] placeholder:text-[color:#77767a]" /></div>
+    {find !== null && <div className="flex items-center gap-2 border-b px-4 py-2 lg:px-[18px]" style={{ borderColor: c.line }}><input ref={findRef} value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setFind(null); if (e.key === "Enter" && flat[0]) { setSel(flat[0].id); (e.target as HTMLInputElement).blur(); } }} placeholder="Find a to-do or T-number…" aria-label="Find" className="min-h-9 flex-1 bg-transparent text-[14px] outline-none" /><button type="button" onClick={() => setFind(null)} className="min-h-9 text-[13px]" style={{ color: k.muted }}>Close</button></div>}
+    <div ref={addRef}><AddRow p={p} k={k} placeholder="New to-do… (C)" className="border-b px-4 lg:px-[18px]" style={{ borderColor: c.row }} inputClass="min-h-10 text-[13px] placeholder:text-[color:var(--cmp-faint)]" /></div>
     <div className="text-[14px] lg:text-[13px]">{groups.map((g) => g.tasks.length > 0 && <section key={g.name} aria-label={g.name}>
-      <p className="m-0 px-4 py-[7px] text-[12px] font-semibold lg:px-[18px] lg:py-2 lg:text-[13px]" style={{ background: "#1f1f1f", color: k.muted }}>{g.name} · {g.tasks.length}</p>
+      <p className="m-0 px-4 py-[7px] text-[12px] font-semibold lg:px-[18px] lg:py-2 lg:text-[13px]" style={{ background: c.band, color: k.muted }}>{g.name} · {g.tasks.length}</p>
       {g.tasks.map((t) => { const on = t.id === sel; const list = p.lists.find((l) => l.id === t.listId); return <div key={t.id} data-compact-row={t.id} onClick={() => setSel(t.id)} onDoubleClick={() => setDetail(t.id)}
         className="grid cursor-default grid-cols-[26px_minmax(0,1fr)_auto] items-center gap-x-2 border-b px-4 py-1 lg:h-9 lg:grid-cols-[26px_50px_minmax(0,1fr)_100px_90px_28px] lg:px-[18px] lg:py-0"
-        style={{ borderColor: "#232323", background: on ? "#232336" : undefined, boxShadow: on ? `inset 2px 0 0 ${k.accent}` : undefined }} data-testid="task-row" data-task-id={t.id}>
-        {icon(t)}<span className="hidden lg:inline" style={{ color: "#77767a" }}>{shortId(t.id)}</span>
-        <button type="button" onClick={(e) => { e.stopPropagation(); setSel(t.id); if (window.innerWidth < 1024) setDetail(t.id); }} className="min-h-9 truncate text-left" style={t.done ? { color: "#77767a", textDecoration: "line-through" } : undefined}>{t.title}</button>
+        style={{ borderColor: c.row, background: on ? c.sel : undefined, boxShadow: on ? `inset 2px 0 0 ${k.accent}` : undefined }} data-testid="task-row" data-task-id={t.id}>
+        {icon(t)}<span className="hidden lg:inline" style={{ color: c.faint }}>{shortId(t.id)}</span>
+        <button type="button" onClick={(e) => { e.stopPropagation(); setSel(t.id); if (window.innerWidth < 1024) setDetail(t.id); }} className="min-h-9 truncate text-left" style={t.done ? { color: c.faint, textDecoration: "line-through" } : undefined}>{t.title}</button>
         <span className="hidden truncate lg:inline" style={{ color: k.muted }}>{list?.name || ""}</span>
         <span className="text-[12px] lg:text-[13px]" style={{ color: isLate(t, p.today) ? k.late : k.muted }}>{dueTxt(t)}</span>
-        <span className="hidden lg:inline">{t.student && <span title={t.student} className="grid h-5 w-5 place-items-center rounded-full text-[10px] text-white" style={{ background: "#7968e5" }}>{t.student.slice(0, 1).toUpperCase()}</span>}</span>
+        <span className="hidden lg:inline">{t.student && <span title={t.student} className="grid h-5 w-5 place-items-center rounded-full text-[10px] text-white" style={{ background: c.done }}>{t.student.slice(0, 1).toUpperCase()}</span>}</span>
       </div>; })}</section>)}
       {!flat.length && <p className="px-4 py-10 text-center" style={{ color: k.muted }}>{find ? "Nothing matches." : p.empty}</p>}
     </div>
-    <p className="m-0 hidden gap-[18px] border-t px-[18px] py-2.5 text-[13px] lg:flex" style={{ borderColor: "#2a2a2a", color: "#77767a" }}><span>↑↓ move</span><span>D done</span><span>S start</span><span>T tomorrow</span><span>E edit</span><span>⌘K find anything</span></p>
+    <p className="m-0 hidden gap-[18px] border-t px-[18px] py-2.5 text-[13px] lg:flex" style={{ borderColor: c.line, color: c.faint }}><span>↑↓ move</span><span>D done</span><span>S start</span><span>T tomorrow</span><span>E edit</span><span>⌘K find anything</span></p>
     <Sheet open={!!det} onClose={() => setDetail(null)} k={k} label="To-do">{det && <DetailBody p={p} task={det} k={k} onDone={() => setDetail(null)} actions="quiet" />}</Sheet>
   </div>;
 }

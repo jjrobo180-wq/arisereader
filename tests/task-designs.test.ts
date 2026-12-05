@@ -169,3 +169,12 @@ test("check-ins join the to-dos of today in the designs", async () => {
   assert.match(hub, /checkinTasks\(daily\.items, today\)/);
   assert.doesNotMatch(hub.slice(hub.indexOf("<DesignTail"), hub.indexOf("</DesignTail>")), /DailySection/);
 });
+
+// Compact follows the app: light in day mode, dark in night mode (Dec 5, 2026); the others keep their own surface.
+test("Compact is light in day mode and dark in night mode", async () => {
+  const { designTheme } = await import("../shared/taskDesigns");
+  assert.equal(designTheme("compact", false), "quiet");
+  assert.equal(designTheme("compact", true), "night");
+  assert.equal(designTheme("nightAgenda", false), "night");
+  assert.equal(designTheme("lilacBoard", true), "lilac");
+});

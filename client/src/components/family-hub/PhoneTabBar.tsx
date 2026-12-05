@@ -50,15 +50,15 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${look === "night" ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
-      <button type="button" onClick={() => { closeStore(); onHome(); }} aria-current={home ? "page" : undefined} className={tab(home)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
-      <button type="button" onClick={() => { closeStore(); onTasks(); }} aria-current={tasks ? "page" : undefined} className={tab(tasks)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
+      <button type="button" onClick={() => { closeStore(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
+      <button type="button" onClick={() => { closeStore(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
         className={`mx-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
         style={look ? (addOpen ? { background: "#ffffff", color: "#1d1a33" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>
         <Plus className={`h-6 w-6 transition-transform ${addOpen ? "rotate-45" : ""}`} />
       </button>
       <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
-        className={`${tab(pluginsOpen)} ${pluginsOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
+        className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
       {ai && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => setYouOpen(look ? !youOpen : true)} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You

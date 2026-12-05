@@ -362,7 +362,7 @@ export function Caseload({ p }: { p: DesignProps }) {
       </div>
       {/* Phone */}
       <div className="lg:hidden">
-        <div className="-mx-4 mt-3.5 flex gap-3.5 overflow-x-auto px-4 pb-1 text-center text-[12px] [scrollbar-width:none]">
+        <div className="-mx-4 mt-2 flex gap-3.5 overflow-x-auto px-4 pb-1 pt-1.5 text-center text-[12px] [scrollbar-width:none]">
           <button type="button" onClick={() => setPick("*")} aria-pressed={pick === "*"} className="shrink-0"><span className="mx-auto grid h-[50px] w-[50px] place-items-center rounded-full text-[15px] font-bold" style={{ background: k.raised, boxShadow: pick === "*" ? `0 0 0 3px #fff, 0 0 0 5px ${k.ink}` : undefined }}>All</span><span className="mt-1 block">{total}</span></button>
           {g.students.map((s) => <button key={s.name} type="button" data-drop={s.name} onClick={() => setPick(s.name)} aria-pressed={pick === s.name} className="w-[54px] shrink-0">
             <span className="mx-auto block w-fit rounded-full" style={{ boxShadow: pick === s.name || drag?.over === s.name ? `0 0 0 3px #fff, 0 0 0 5px ${face(s.name)}` : undefined }}>{avatar(s.name, 50)}</span>

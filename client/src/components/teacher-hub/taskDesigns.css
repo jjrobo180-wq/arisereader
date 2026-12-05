@@ -41,3 +41,7 @@
 :is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(p, span, [class*="text-slate-5"], [class*="text-slate-6"], [class*="text-[#5"], [class*="text-[#6"]) { color: #9b9a97; }
 :is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) [class*="shadow"] { box-shadow: none !important; }
 html[data-td-dark] main [data-plugin-anchor] { background-color: #202020 !important; border-color: #2c2c2c !important; color: #e9e8ee; box-shadow: none !important; }
+
+/* In a dark design the boxes you type in take the design's own look, not the app's night-mode box (Dec 5, 2026). */
+html body [data-task-design][data-td-theme="night"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+html body [data-task-design][data-td-theme="night"] :is(input, textarea)::placeholder { color: #77767a !important; -webkit-text-fill-color: #77767a !important; }

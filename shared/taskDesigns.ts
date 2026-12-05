@@ -30,9 +30,13 @@ export const TASK_DESIGN_INFO: Record<TaskDesign, { n: number; name: string; blu
   split: { n: 11, name: "Finder split", blurb: "The list beside the open to-do, like Mail", theme: "finder" },
   focus: { n: 12, name: "Night focus", blurb: "One to-do at a time with a timer", theme: "night" },
   bells: { n: 13, name: "Quiet bells", blurb: "To-dos by class period", theme: "quiet" },
-  compact: { n: 14, name: "Night compact", blurb: "Thin rows, filters and keys", theme: "night" },
+  compact: { n: 14, name: "Compact", blurb: "Thin rows, filters and keys; light or dark with the app", theme: "night" },
   cards: { n: 15, name: "Lilac notes", blurb: "To-dos as colored cards in a grid", theme: "lilac" },
 };
+/** The surface a design is drawn on now: Compact follows the app, light in day mode and dark in night mode
+ *  (Dec 5, 2026); the others keep their own. */
+export const designTheme = (d: TaskDesign, night: boolean): DesignTheme => (d === "compact" ? (night ? "night" : "quiet") : TASK_DESIGN_INFO[d].theme);
+
 
 type T = Pick<Task, "id" | "title" | "dueDate" | "done"> & Partial<Pick<Task, "dueTime" | "listId" | "archived" | "doneAt" | "priority" | "student" | "steps" | "status" | "quad" | "color">>;
 const open = <X extends T>(xs: readonly X[]) => xs.filter((t) => !t.archived && !t.done);

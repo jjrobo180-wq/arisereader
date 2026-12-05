@@ -141,7 +141,7 @@ import { saveHubOpenCopy } from "@/lib/hubAutoOpen";
 import { usePluginDots } from "@/lib/pluginDots";
 import { HubTasksContext, type HubTasksBridge } from "@/lib/hubTasksBridge";
 import { attachDoc } from "@shared/googleConnect";
-import { EmailForwardCard, useEmailInbox } from "@/components/family-hub/EmailForward";
+import { useEmailInbox } from "@/components/family-hub/EmailForward";
 import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import type { Forecast } from "@shared/lifePlugins";
 import { publishWidgets } from "@/lib/widgets";
@@ -2132,7 +2132,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <Suspense fallback={<div className="grid min-h-[40vh] grid-cols-1 place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}>
               <LifeTasksScreen data={data} setData={setData} makeId={makeId} say={setMessage} view={view} setView={setView} list={selectedList} setList={setSelectedList} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: data.family.members.map((m) => m.name).filter(Boolean) }} daily={lifeDaily} riseCard={isOn("checkin" as FamilySection, family)} />
             </Suspense>
-            <div className="mt-5 max-w-xl"><EmailForwardCard token={token} /></div>
           </>}
           </LockedApp>
         </div>

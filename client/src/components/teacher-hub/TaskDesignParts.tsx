@@ -41,6 +41,8 @@ export type DesignProps = {
   /** A message at the bottom, with Undo and the like. */
   toast: (text: string, actions?: { label: string; run: () => void }[]) => void;
   empty: string;
+  /** The app is in night mode (Compact follows it). */
+  night: boolean;
 };
 
 // ─── Each prototype's colors and type ────────────────────────────────────────

@@ -43,3 +43,10 @@ test("the tab bar has Home, Tasks, Add, Apps and You, and You holds the account 
   assert.match(work, /tabBar \? "max-md:hidden" : ""\} inline-flex h-14/);
   assert.match(work, /addEventListener\(OPEN_APPS_EVENT/);
 });
+
+// With Plugins open, Plugins lights up like the other tabs (no oval behind it) and Home or Tasks no longer does (Dec 5, 2026).
+test("Plugins lights up like the other tabs, alone", () => {
+  const src = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.ok(!src.includes('pluginsOpen ? "bg-white/[.14]"'));
+  assert.ok(src.includes("className={tab(home && !pluginsOpen)}") && src.includes("className={tab(tasks && !pluginsOpen)}"));
+});
