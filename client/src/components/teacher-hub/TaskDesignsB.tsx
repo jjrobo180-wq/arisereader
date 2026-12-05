@@ -50,7 +50,7 @@ export function QuietDay({ p }: { p: DesignProps }) {
   const tabBtn = (v: typeof tab, label: string) => <button key={v} type="button" onClick={() => setTab(v)} aria-pressed={tab === v} className="min-h-8 rounded-md px-3 text-[13px]" style={tab === v ? { background: k.accent, color: "#fff" } : { background: k.raised, color: k.ink }}>{label}</button>;
   return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-10 lg:pt-7" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-quietDay">
     <div className="mx-auto max-w-[640px]">
-      <div className="flex items-center gap-2"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
+      <div className="td-tools-row flex items-center gap-2"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
       <div className="mb-1 mt-2.5 flex flex-wrap items-end gap-2 lg:mt-3.5 lg:gap-3">
         <h2 className="m-0 flex-1 text-[32px] font-bold tracking-[-0.02em] lg:text-[40px]">{tab === "today" ? "Today" : tab === "upcoming" ? "Upcoming" : "Someday"}</h2>
         {(["today", "upcoming", "someday"] as const).filter((v) => v !== tab).map((v) => tabBtn(v, v === "today" ? "Today" : v === "upcoming" ? "Upcoming" : "Someday"))}
@@ -214,7 +214,7 @@ export function QuietTable({ p }: { p: DesignProps }) {
     </div>;
   })();
   return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-10 lg:pt-[26px]" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-table">
-    <div className="flex items-center gap-2"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
+    <div className="td-tools-row flex items-center gap-2"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
     <h2 className="m-0 mb-2.5 mt-2.5 text-[32px] font-bold tracking-[-0.02em] lg:mb-0 lg:mt-3 lg:text-[40px]">Tasks</h2>
     {tabs}
     <div className="mb-2 flex gap-1.5 text-[13px] lg:hidden">
@@ -340,7 +340,7 @@ export function Caseload({ p }: { p: DesignProps }) {
   const picked = pick === "*" ? null : pick === "-" ? { name: `Not about one ${who.toLowerCase()}`, tasks: g.none } : g.students.find((s) => s.name === pick) || null;
   return <div className="rounded-[26px] p-2.5 lg:p-3.5" style={{ background: k.bg, fontFamily: k.font, color: k.ink }} data-testid="design-caseload">
     <div className="rounded-[22px] bg-white px-4 pb-5 pt-[18px] shadow-[0_10px_40px_rgba(42,31,90,.10)] lg:px-7 lg:pt-6">
-      <div className="mb-1 flex items-center gap-2 lg:hidden"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
+      <div className="td-tools-row mb-1 flex items-center gap-2 lg:hidden"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="min-w-0 flex-1"><h2 className="m-0 mt-1.5 text-[30px] font-bold lg:text-[32px]">{title}</h2></div>
         <span className="hidden gap-2 lg:inline-flex">{(["list", "by"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-full px-3 text-[13px]" style={mode === m ? { background: k.ink, color: "#fff" } : { background: k.raised }}>{m === "list" ? "List" : p.hubKey === "work" ? "By student" : "By person"}</button>)}</span>

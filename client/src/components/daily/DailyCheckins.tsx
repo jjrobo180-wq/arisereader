@@ -335,3 +335,16 @@ export function DailySettingsButton({ d, open, setOpen, dark = false }: { d: Dai
     {open && <DailySettingsSheet d={d} onClose={() => setOpen(false)} />}
   </>;
 }
+
+/** The Tasks designs show check-ins as rows of the to-do list (Dec 5, 2026): tapping one opens it here to log it,
+ *  with Add and Check-ins (the settings) at the top, since the separate "Your day" box is gone there. */
+export function CheckinSheet({ d, id, onClose }: { d: DailyApi; id: string; onClose: () => void }) {
+  const [settings, setSettings] = useState(false);
+  const c = d.items.find((x) => x.id === id);
+  if (!c) return null;
+  return <NativeSheet title={c.title} onClose={onClose} cancelLabel="" doneLabel="Done" testId="checkin-sheet">
+    <div className="flex items-center gap-2 pb-2"><span className="text-[13px] font-bold text-slate-500">{d.shared ? "The family's day" : "Your day"} · {d.done} of {d.total}</span>
+      <DailySettingsButton d={d} open={settings} setOpen={setSettings} /></div>
+    <ul className="overflow-hidden rounded-2xl bg-white dark:bg-white/5"><CheckinRow c={c} d={d} open={c.id} setOpen={(o) => { if (!o) onClose(); }} /></ul>
+  </NativeSheet>;
+}

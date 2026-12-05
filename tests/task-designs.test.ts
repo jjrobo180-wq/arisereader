@@ -154,3 +154,18 @@ test("on a phone the designs fill the screen and the sections below match", asyn
   assert.match(css, /html\[data-td-dark\] main \[data-plugin-anchor\] \{ background-color: #202020/);
   for (const f of ["A", "B", "C"]) assert.doesNotMatch(readFileSync(`client/src/components/teacher-hub/TaskDesigns${f}.tsx`, "utf8"), /\/ Tasks<\/p>/);
 });
+
+// The day's check-ins are rows of the same list in every design, not a box of their own (Dec 5, 2026).
+test("check-ins join the to-dos of today in the designs", async () => {
+  const { checkinTasks, isCheckinTask, checkinIdOf } = await import("../shared/checkinTasks");
+  const rows = checkinTasks([{ id: "sleep", kind: "sleep", source: "cooked", title: "Log last night's sleep", detail: "Not logged yet", time: "07:00", done: false } as any,
+    { id: "water", kind: "water", source: "cooked", title: "Water", detail: "0 of 2,500 ml", time: "", done: true } as any], "2026-12-05");
+  assert.deepEqual(rows.map((t) => [t.id, t.dueDate, t.dueTime, t.done]), [["checkin:sleep", "2026-12-05", "07:00", false], ["checkin:water", "2026-12-05", undefined, true]]);
+  assert.equal(rows[0].notes, "Not logged yet");
+  assert.ok(isCheckinTask(rows[1].id) && !isCheckinTask("t1"));
+  assert.equal(checkinIdOf(rows[0].id), "sleep");
+  const { readFileSync } = await import("node:fs");
+  const hub = readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
+  assert.match(hub, /checkinTasks\(daily\.items, today\)/);
+  assert.doesNotMatch(hub.slice(hub.indexOf("<DesignTail"), hub.indexOf("</DesignTail>")), /DailySection/);
+});

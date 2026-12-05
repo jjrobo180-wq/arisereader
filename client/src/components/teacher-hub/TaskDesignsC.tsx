@@ -249,7 +249,7 @@ export function Bells({ p }: { p: DesignProps }) {
   const nextIdx = !isToday ? 0 : at >= 0 ? at + 1 : periods.findIndex((x) => x.start > mins);
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
   return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-9 lg:pt-[26px]" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-bells">
-    <div className="flex items-center gap-2"><span className="flex-1" /><button type="button" onClick={() => setEditing((v) => !v)} className="min-h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Bells</button><DesignTools p={p} k={k} /></div>
+    <div className="td-tools-row flex items-center gap-2"><span className="flex-1" /><button type="button" onClick={() => setEditing((v) => !v)} className="min-h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Bells</button><DesignTools p={p} k={k} /></div>
     <div className="mb-3 mt-2.5 flex items-end gap-3 lg:mb-[18px] lg:mt-3"><h2 className="m-0 flex-1 text-[32px] font-bold tracking-[-0.02em] lg:text-[40px]">By bell</h2><span className="hidden text-[14px] lg:inline" style={{ color: k.muted }}>{dayName} · {status}</span></div>
     {setupPanel}
     {!periods.length ? <p className="py-8 text-center text-[14px]" style={{ color: k.muted }}>Add at least two bell times with “Bells”.</p> : <>

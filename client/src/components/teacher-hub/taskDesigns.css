@@ -17,6 +17,16 @@
   [data-task-design="lilacBoard"] > * > div:first-child { border-radius: 18px !important; }
 
   .task-design-tail { zoom: 0.86; }
+  /* Less empty space at the top (Dec 5, 2026): no line or band under the clock, the crumb close to the top, the design close under it. */
+  html[data-td-page] body aside.w-full.border-b { background: var(--td-page) !important; border-color: transparent !important; }
+  html[data-td-page] main { padding-top: 6px !important; }
+  html[data-td-page] main .quiet-page-head .quiet-crumbs { min-height: 34px; }
+  html[data-td-page] main .quiet-page-head { padding-top: 0 !important; margin-bottom: 0 !important; }
+  html[data-td-page] main .quiet-page-head + * { margin-top: 0 !important; }
+  html[data-td-page] main > .mx-auto > :empty { margin: 0 !important; }
+  [data-task-design] > * { padding-top: 4px !important; position: relative; }
+  /* A row that holds only Customize and Arise moves up beside "Life / Tasks" instead of taking a line of its own. */
+  [data-task-design] .td-tools-row { position: absolute; top: -44px; right: 14px; margin: 0 !important; z-index: 2; }
   .task-design-tail > * + * { margin-top: 12px; }
 }
 

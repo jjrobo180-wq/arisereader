@@ -21,7 +21,8 @@ import { LookMenu, TaskLookView, type AnyLook } from "@/components/teacher-hub/T
 import { DesignTail, TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
 import { TASK_DESIGN_INFO } from "@shared/taskDesigns";
 import { TASK_DESIGNS, type TaskDesign } from "@shared/taskDesigns";
-import { DailySection } from "@/components/daily/DailyCheckins";
+import { CheckinSheet, DailySection } from "@/components/daily/DailyCheckins";
+import { checkinIdOf, checkinTasks, isCheckinTask } from "@shared/checkinTasks";
 import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
 
@@ -254,6 +255,12 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     archive: (id) => { const t = workspace.tasks.find((x) => x.id === id); if (t) archive(t, true); },
     addList: (name) => { const list = { id: makeId(), name: name.slice(0, 60), color: TASK_LIST_COLORS[lists.length % TASK_LIST_COLORS.length] }; setWorkspace((p) => ({ ...p, taskLists: [...cleanTaskLists(p.taskLists), list] })); return list.id; },
   };
+  // Check-in rows in the designs are not to-dos: changing, deleting or tucking one away does nothing to it.
+  const [checkinOpen, setCheckinOpen] = useState<string | null>(null);
+  const checkinSafeActs: typeof designActs = { ...designActs,
+    patch: (id, fields) => { if (!isCheckinTask(id)) designActs.patch(id, fields); },
+    remove: (id) => { if (!isCheckinTask(id)) designActs.remove(id); },
+    archive: (id) => { if (!isCheckinTask(id)) designActs.archive(id); } };
   // "Customize" (TaskLooks.tsx): the looks in one pop-up menu, beside each look's own buttons.
   const lookMenu = (dark = false) => <LookMenu look={look} setLook={(l) => { setLook(l); setAiTab(false); openAsk(null); }} dark={dark} />;
   return (
@@ -262,8 +269,10 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     {looked && aiTab && arise ? <AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} onBack={() => { setAiTab(false); openAsk(null); }} />
     : looked ? <>
       {daily && riseCard && (view === "all" || view === "today") && !search.trim() && <RiseCard d={daily} />}
-      {design ? <TaskDesignView p={{ design, tasks: workspace.tasks, lists, today, listId, setList: setListPick, listName, view, setView, views, search, setSearch, toggle, edit: (id) => setEditing({ id }),
-        act: designActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
+      {design ? <TaskDesignView p={{ design, tasks: daily?.settings.on ? [...workspace.tasks, ...checkinTasks(daily.items, today)] : workspace.tasks, lists, today, listId, setList: setListPick, listName, view, setView, views, search, setSearch,
+        toggle: (t) => { if (!isCheckinTask(t.id)) return toggle(t); const c = daily?.items.find((x) => x.id === checkinIdOf(t.id)); if (c && daily!.toggle(c) === "open") setCheckinOpen(c.id); },
+        edit: (id) => (isCheckinTask(id) ? setCheckinOpen(checkinIdOf(id)) : setEditing({ id })),
+        act: checkinSafeActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
         customize: lookMenu, hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} /> :
       <TaskLookView look={look as Exclude<TaskLook, "classic">} tasks={workspace.tasks} shown={shown} lists={lists} today={today} view={view} setView={setView} views={views}
         listId={listId} setList={setListPick} listName={listName} toggle={toggle} edit={(id) => setEditing({ id })}
@@ -272,8 +281,8 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
         newAsks={newAsks} onArise={arise ? () => { setAiTab(true); openAsk(null); } : undefined}
         search={search} setSearch={setSearch} sort={sort} setSort={setSort} empty={emptyText} customize={lookMenu} daily={daily} />}
       {!design && arise && parseTaskAsk(quick) && <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="arise-hint"><Sparkles className="h-3.5 w-3.5" />Arise's AI will make this and send you a notification when it's ready.</p>}
-      {design ? (view === "all" || view === "today") && (daily || extra) && <DesignTail design={design}>
-        {daily && <DailySection d={daily} dark={TASK_DESIGN_INFO[design].theme === "night"} />}
+      {design && daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
+      {design ? (view === "all" || view === "today") && extra && <DesignTail design={design}>
         {extra && <div>{extra}</div>}
       </DesignTail> : <>
         {daily && look !== "today" && (view === "all" || view === "today") && <DailySection d={daily} dark={look === "tiles"} />}

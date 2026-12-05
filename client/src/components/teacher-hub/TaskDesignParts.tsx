@@ -2,6 +2,7 @@
 // the add row (it reads "tomorrow 3pm !high"), the to-do's detail (a sheet on a phone, a panel on a computer) with
 // its steps and notes, dragging (a mouse, or a finger after a short hold), menus that open on a long press or a
 // right click, and keys.
+import { isCheckinTask } from "@shared/checkinTasks";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, Plus, Sparkles, Trash2, X } from "lucide-react";
@@ -149,6 +150,10 @@ export function DetailBody({ p, task, k, onDone, actions = "quiet" }: { p: Desig
   const [notes, setNotes] = useState(task.notes || "");
   const [step, setStep] = useState("");
   useEffect(() => { setTitle(task.title); setNotes(task.notes || ""); }, [task.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A check-in row (shared/checkinTasks.ts) opens its own log instead of a to-do's details.
+  const checkin = isCheckinTask(task.id);
+  useEffect(() => { if (checkin) { onDone?.(); p.edit(task.id); } }, [checkin, task.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (checkin) return null;
   const late = isLate(task, p.today);
   const list = p.lists.find((l) => l.id === task.listId);
   const steps = task.steps || [];
