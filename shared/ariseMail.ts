@@ -70,6 +70,8 @@ export type MailSummary = {
   movedAt?: string;
   /** The folder it was in before Trash or Spam, to go back to. */
   was?: MailFolder;
+  /** Sent (or to be sent) from this logged-in account (its id), not the Arise address. */
+  via?: string;
 };
 
 /** One email in full. */
@@ -506,3 +508,31 @@ export const FORWARD_GUIDES: { id: string; name: string; match: RegExp; steps: s
   ] },
 ];
 export const guideFor = (email: string) => FORWARD_GUIDES.find((g) => g.match.test(email)) ?? FORWARD_GUIDES[FORWARD_GUIDES.length - 1];
+
+
+// ─── Logging in to other accounts (server/mailAccounts.ts) ─────────────────
+// Gmail, iCloud, Yahoo, AOL, Zoho, Fastmail and most school or work email log in with the address and an
+// "app password" (a password the email service makes just for one app). Outlook, Hotmail and Microsoft 365 log in
+// with Microsoft's own sign-in screen. Mail comes in every few minutes; replies go out from that account.
+
+export type MailServer = { host: string; port: number };
+export type MailPreset = { id: string; name: string; match: RegExp; imap: MailServer; smtp: MailServer; appPasswordUrl?: string; steps: string[] };
+export const MAIL_PRESETS: MailPreset[] = [
+  { id: "gmail", name: "Gmail", match: /@(gmail|googlemail)\.com$/i, imap: { host: "imap.gmail.com", port: 993 }, smtp: { host: "smtp.gmail.com", port: 465 }, appPasswordUrl: "https://myaccount.google.com/apppasswords",
+    steps: ["Turn on 2-Step Verification for your Google account, if it isn't on already.", "Open Google's App passwords page (the button below), type Arise Mail as the name and click Create.", "Copy the 16-letter password Google shows and paste it here."] },
+  { id: "icloud", name: "iCloud Mail", match: /@(icloud|me|mac)\.com$/i, imap: { host: "imap.mail.me.com", port: 993 }, smtp: { host: "smtp.mail.me.com", port: 587 }, appPasswordUrl: "https://account.apple.com/account/manage",
+    steps: ["Open your Apple Account page (the button below) and sign in.", "Go to Sign-In and Security, then App-Specific Passwords, and make one called Arise Mail.", "Copy the password Apple shows and paste it here."] },
+  { id: "yahoo", name: "Yahoo Mail", match: /@(yahoo|ymail|rocketmail)\.[a-z.]+$/i, imap: { host: "imap.mail.yahoo.com", port: 993 }, smtp: { host: "smtp.mail.yahoo.com", port: 465 }, appPasswordUrl: "https://login.yahoo.com/account/security",
+    steps: ["Open Yahoo's Account security page (the button below).", "Click Generate app password, type Arise Mail and click Generate.", "Copy the password Yahoo shows and paste it here."] },
+  { id: "aol", name: "AOL Mail", match: /@(aol|aim)\.com$/i, imap: { host: "imap.aol.com", port: 993 }, smtp: { host: "smtp.aol.com", port: 465 }, appPasswordUrl: "https://login.aol.com/account/security",
+    steps: ["Open AOL's Account security page (the button below).", "Click Generate app password, type Arise Mail and click Generate.", "Copy the password and paste it here."] },
+  { id: "zoho", name: "Zoho Mail", match: /@zoho(mail)?\.[a-z.]+$/i, imap: { host: "imap.zoho.com", port: 993 }, smtp: { host: "smtp.zoho.com", port: 465 }, appPasswordUrl: "https://accounts.zoho.com/home#security/app_password",
+    steps: ["In Zoho Mail settings, make sure IMAP access is on.", "Make an app password in your Zoho account's Security page (the button below).", "Paste it here."] },
+  { id: "fastmail", name: "Fastmail", match: /@(fastmail\.[a-z]+|fastmail\.fm)$/i, imap: { host: "imap.fastmail.com", port: 993 }, smtp: { host: "smtp.fastmail.com", port: 465 }, appPasswordUrl: "https://app.fastmail.com/settings/security/devicekeys",
+    steps: ["In Fastmail, go to Settings, Privacy & Security, then App passwords.", "Make a new one for Mail (IMAP/SMTP) and paste it here."] },
+];
+export const MICROSOFT_MAIL = /@(outlook|hotmail|live|msn|passport)\.[a-z.]+$/i;
+export const presetFor = (email: string) => MAIL_PRESETS.find((p) => p.match.test(email)) ?? null;
+
+/** What the app shows about an account the person logged in to (never its password). */
+export type MailAccountView = { id: string; kind: "imap" | "microsoft"; email: string; name: string; added: string; lastSync?: string; error?: string; reconnect?: boolean; canSend: boolean };

@@ -151,6 +151,7 @@ import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
+import { accountFor, accountKey, finishMicrosoft, registerMailAccountRoutes, sendFromAccount, type AccountDeps } from "./mailAccounts";
 import { askBestJson } from "./bestModel";
 import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
 import { registerRecoveryRoutes } from "./recoveryReferrals";
@@ -2191,6 +2192,14 @@ export async function registerRoutes(
     ai: (system, content) => askBestJson({ system, content, maxTokens: 1500, temperature: 0.4, timeoutMs: 45_000, label: "arise-mail", effort: "low" }),
     now: () => Date.now(),
   };
+  // Logging in to Gmail, iCloud, Yahoo, Outlook and others (server/mailAccounts.ts), so their mail comes in too.
+  let mailAccounts: AccountDeps | undefined;
+  try {
+    mailAccounts = { mail: mailDeps, key: accountKey(), microsoft: configFromEnv().microsoft, appUrl: APP_URL };
+    const acc = mailAccounts;
+    mailDeps.accounts = { find: (u, id) => accountFor(acc, u, id), send: (u, id, m) => sendFromAccount(acc, u, id, m) };
+    registerMailAccountRoutes(app, authMiddleware, { ...acc, sweep: true });
+  } catch (error: any) { console.error("[arise-mail] accounts are off:", error?.message); }
   registerAriseMailRoutes(app, authMiddleware, { ...mailDeps, sweep: true });
   registerHubInboxRoutes(app, authMiddleware, {
     mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
@@ -2224,7 +2233,7 @@ export async function registerRoutes(
   let mailbox: ReturnType<typeof createMailboxService> | undefined;
   try {
     mailbox = createMailboxService({ store: createSupabaseMailboxStore(), config: configFromEnv(), appUrl: APP_URL, key: secretKey() });
-    registerMailboxRoutes(app, authMiddleware, { gate: hubGate, service: mailbox, appUrl: APP_URL });
+    registerMailboxRoutes(app, authMiddleware, { gate: hubGate, service: mailbox, appUrl: APP_URL, ...(mailAccounts ? { ariseMail: (state: string, code: string) => finishMicrosoft(mailAccounts!, state, code) } : {}) });
   } catch (error: any) {
     console.warn("[mailbox] connecting a teacher's own mailbox is off:", error?.message);
   }

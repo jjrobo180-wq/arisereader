@@ -1,9 +1,9 @@
 // Arise Mail's calls to the server (server/ariseMail.ts).
 import { API_BASE } from "@/lib/queryClient";
-import type { MailCategory, MailFolder, MailMessage, MailSettings, MailSummary } from "@shared/ariseMail";
+import type { MailAccountView, MailCategory, MailFolder, MailMessage, MailSettings, MailSummary } from "@shared/ariseMail";
 
 export type MailHome = { ready: boolean; domain: string; address: string | null; settings: MailSettings; list: MailSummary[]; accountEmail: string; admin: boolean };
-export type MailDraft = { id?: string; to: string; cc: string; bcc: string; subject: string; html: string; replyOf?: string; forwardOf?: string; files?: { name: string; type: string; data: string }[]; keep?: string[]; sendAt?: string };
+export type MailDraft = { id?: string; via?: string; to: string; cc: string; bcc: string; subject: string; html: string; replyOf?: string; forwardOf?: string; files?: { name: string; type: string; data: string }[]; keep?: string[]; sendAt?: string };
 export type MailChange = { read?: boolean; starred?: boolean; pinned?: boolean; folder?: MailFolder; addLabels?: string[]; removeLabels?: string[]; snoozeUntil?: string | null; category?: MailCategory };
 export type MailAiSummary = { gist: string; points: string[]; dates: string[]; todo: string[] };
 
@@ -43,6 +43,12 @@ export function mailApi(token: string | null) {
     summarize: (id: string) => post<{ summary: MailAiSummary }>("/api/mail/ai", { id, kind: "summary" }),
     replies: (id: string) => post<{ replies: { label: string; text: string }[] }>("/api/mail/ai", { id, kind: "reply" }),
     unsubscribe: (id: string) => post<{ done?: boolean; open?: string }>("/api/mail/unsubscribe", { id }),
+    accounts: () => call<{ accounts: MailAccountView[]; microsoft: boolean }>("/api/mail/accounts"),
+    addAccount: (b: { email: string; password: string; imapHost?: string; imapPort?: number; smtpHost?: string; smtpPort?: number; user?: string }) => post<{ account: MailAccountView }>("/api/mail/accounts/imap", b),
+    microsoft: () => post<{ url: string }>("/api/mail/accounts/microsoft", {}),
+    syncAccount: (id: string) => post<{ kept: number }>(`/api/mail/accounts/${encodeURIComponent(id)}/sync`, {}),
+    newPassword: (id: string, password: string) => post<{ ok: true }>(`/api/mail/accounts/${encodeURIComponent(id)}/password`, { password }),
+    removeAccount: (id: string) => call<{ ok: true }>(`/api/mail/accounts/${encodeURIComponent(id)}`, { method: "DELETE" }),
     adminGet: () => call<{ domain: string; inboxDomain: string }>("/api/admin/arise-mail"),
     adminSet: (domain: string) => post<{ domain: string; message: string }>("/api/admin/arise-mail", { domain }, "PUT"),
     /** One file of an email, as a blob (it needs the sign-in, so a plain link can't fetch it). */

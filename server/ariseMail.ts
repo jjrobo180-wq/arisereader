@@ -91,6 +91,11 @@ export type MailDeps = {
   send(mail: OutgoingMail): Promise<{ sent: boolean; error?: string }>;
   me(userId: number): Promise<{ name: string; email: string } | null>;
   notify?(userId: number, message: { title: string; body: string }): Promise<unknown>;
+  /** Accounts the person logged in to (server/mailAccounts.ts): mail can go out from them. */
+  accounts?: {
+    find(userId: number, id: string): Promise<{ email: string; name: string; canSend: boolean } | null>;
+    send(userId: number, id: string, mail: OutgoingMail): Promise<{ sent: boolean; error?: string }>;
+  };
   /** The AI, asked for a JSON answer. */
   ai?(system: string, content: string): Promise<string>;
   fetch?: typeof fetch;
@@ -179,62 +184,98 @@ export async function receiveMail(deps: MailDeps, data: any, emailId: string, ap
   return { kept };
 }
 
+/** An email arriving from anywhere: the Arise address (through the email service) or an account the person logged in to. */
+export type IncomingMail = {
+  id: string;
+  from: unknown; to: unknown; cc: unknown; replyTo?: unknown;
+  subject: unknown; html?: unknown; text?: unknown; headers?: Record<string, unknown> | null;
+  messageId?: string; inReplyTo?: string; references?: string[];
+  /** Files: received through the email service (fetched from there when opened), or with their bytes (kept here). */
+  files: (MailFile & { data?: Buffer })[];
+  receivedId?: string;
+  /** When it was sent (mail brought in from another account keeps its own date). */
+  at?: string;
+  /** The account it belongs to (an account the person logged in to). */
+  account?: string;
+  read?: boolean;
+  /** Brought in with the first sync of an account: no notification and no auto-reply. */
+  quiet?: boolean;
+  dmarcFail?: boolean;
+};
+
 async function keepReceived(deps: MailDeps, u: number, full: any, emailId: string, domain: string): Promise<boolean> {
-  const settings = await readSettings(deps, u);
-  return serial(`u${u}`, async () => {
-    const box = await readBox(deps, u);
-    const id = `r${emailId.replace(/[^\w-]/g, "").slice(0, 60)}`;
-    if (box.list.some((s) => s.id === id)) return false;
-    const me = `${box.local}@${domain}`;
-    const from = parsePerson(full.from);
-    const to = splitAddresses(full.to), cc = splitAddresses(full.cc);
-    const headers = full.headers && typeof full.headers === "object" ? full.headers : {};
-    const html = String(full.html || "").slice(0, MAIL_LIMITS.html);
-    const text = String(full.text || "").slice(0, MAIL_LIMITS.text) || htmlToText(html).slice(0, MAIL_LIMITS.text);
-    const subject = String(full.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 500) || "(no subject)";
-    const messageId = String(full.message_id || headerOf(headers, "message-id") || "").trim().slice(0, 300);
-    const inReplyTo = msgIds(headerOf(headers, "in-reply-to"))[0] || "";
-    const references = msgIds(headerOf(headers, "references")).slice(-30);
-    const fileList: MailFile[] = (Array.isArray(full.attachments) ? full.attachments : []).slice(0, 100).map((a: any) => ({
+  const headers = full.headers && typeof full.headers === "object" ? full.headers : {};
+  return storeIncoming(deps, u, {
+    id: `r${emailId.replace(/[^\w-]/g, "").slice(0, 60)}`, from: full.from, to: full.to, cc: full.cc, replyTo: full.reply_to, subject: full.subject, html: full.html, text: full.text, headers,
+    messageId: String(full.message_id || headerOf(headers, "message-id") || "").trim().slice(0, 300),
+    inReplyTo: msgIds(headerOf(headers, "in-reply-to"))[0] || "", references: msgIds(headerOf(headers, "references")).slice(-30),
+    files: (Array.isArray(full.attachments) ? full.attachments : []).slice(0, 100).map((a: any) => ({
       id: String(a?.id || "").slice(0, 100), name: String(a?.filename || "file").slice(0, 200), type: String(a?.content_type || "application/octet-stream").slice(0, 100),
       size: Number(a?.size) || 0, ...(a?.content_id && String(a?.content_disposition || "inline").toLowerCase() !== "attachment" ? { inline: true, cid: String(a.content_id).replace(/[<>]/g, "") } : {}),
-    })).filter((f: MailFile) => f.id);
+    })).filter((f: MailFile) => f.id),
+    receivedId: emailId, dmarcFail: String(full.authentication?.dmarc || "").toLowerCase() === "fail",
+  }, domain);
+}
+
+/** Keeps one incoming email for a person: rules, blocked senders, Gmail's code, the auto-reply and the notification. */
+export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, domain?: string): Promise<boolean> {
+  const settings = await readSettings(deps, u);
+  domain ??= await mailDomain(deps);
+  return serial(`u${u}`, async () => {
+    const box = await readBox(deps, u);
+    const id = m.id;
+    if (box.list.some((s) => s.id === id)) return false;
+    const me = `${box.local}@${domain}`;
+    const from = parsePerson(m.from);
+    const to = splitAddresses(m.to), cc = splitAddresses(m.cc);
+    const headers = m.headers && typeof m.headers === "object" ? m.headers : {};
+    const html = String(m.html || "").slice(0, MAIL_LIMITS.html);
+    const text = String(m.text || "").slice(0, MAIL_LIMITS.text) || htmlToText(html).slice(0, MAIL_LIMITS.text);
+    const subject = String(m.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 500) || "(no subject)";
+    const messageId = String(m.messageId || "").slice(0, 300);
+    const inReplyTo = m.inReplyTo || "";
+    const references = (m.references || []).slice(-30);
+    const fileList: MailFile[] = m.files.map(({ data: _d, ...f }) => f);
     // Forwarded in from another account: it was sent to that account, not to the Arise address.
     const toMe = [...to, ...cc].includes(me);
-    const account = toMe ? undefined : ([...to, ...cc].find((a) => settings.accounts.includes(a)) || [...to, ...cc].find((a) => !a.endsWith(`@${domain}`)) || undefined);
+    const account = m.account || (toMe ? undefined : ([...to, ...cc].find((a) => settings.accounts.includes(a)) || [...to, ...cc].find((a) => !a.endsWith(`@${domain}`)) || undefined));
     const unsub = unsubscribeOf(headers);
     const confirm = gmailConfirmation(from.email, subject, text);
-    const at = iso(deps);
-    const dmarcFail = String(full.authentication?.dmarc || "").toLowerCase() === "fail";
+    const now = iso(deps);
+    const at = m.at && !isNaN(Date.parse(m.at)) && Date.parse(m.at) <= deps.now() + 60000 ? new Date(m.at).toISOString() : now;
+    const dmarcFail = !!m.dmarcFail;
     const thread = threadOf({ messageId, inReplyTo, references, subject }, new Map(Object.entries(box.mids)));
     const summary: MailSummary = {
-      id, thread, folder: dmarcFail ? "spam" : "inbox", from, to, cc, subject, snippet: snippetOf(text), at, read: false, starred: false, labels: [],
+      id, thread, folder: dmarcFail ? "spam" : "inbox", from, to, cc, subject, snippet: snippetOf(text), at, read: !!m.read, starred: false, labels: [],
       ...(account ? { account } : {}), files: fileList.filter((f) => !f.inline).length,
       category: confirm ? "primary" : categorize({ from, subject, text, headers, unsub: unsub.unsub }), ...unsub,
       size: html.length + text.length + fileList.reduce((n, f) => n + f.size, 0),
-      ...(confirm?.code ? { confirmCode: confirm.code } : {}), ...(dmarcFail ? { movedAt: at } : {}),
+      ...(confirm?.code ? { confirmCode: confirm.code } : {}), ...(dmarcFail ? { movedAt: now } : {}),
     };
     const ruled = applyRules(summary, settings);
     if (ruled === "blocked") return false;
-    if ((ruled.folder === "trash" || ruled.folder === "spam") && !ruled.movedAt) ruled.movedAt = at;
+    if ((ruled.folder === "trash" || ruled.folder === "spam") && !ruled.movedAt) ruled.movedAt = now;
+    for (const f of m.files) if (f.data) await deps.store.putFile(filePath(u, id, f.id), f.data, f.type);
     const message: MailMessage = {
-      ...ruled, html, text, bcc: [], replyTo: splitAddresses(full.reply_to), messageId, inReplyTo, references, fileList, receivedId: emailId,
+      ...ruled, html, text, bcc: [], replyTo: splitAddresses(m.replyTo), messageId, inReplyTo, references, fileList, ...(m.receivedId ? { receivedId: m.receivedId } : {}),
       ...(confirm?.link ? { confirmLink: confirm.link } : {}),
     };
     await deps.store.putJson(msgPath(u, id), message);
-    box.list.unshift(ruled);
+    // Newest first in the list, wherever its own date puts it.
+    const pos = box.list.findIndex((s) => Date.parse(s.at) <= Date.parse(at));
+    if (pos < 0) box.list.push(ruled); else box.list.splice(pos, 0, ruled);
     if (messageId) box.mids[messageId] = thread;
     // The auto-reply: once per sender every 4 days, to real people writing to the main inbox.
     let away: { to: string; subject: string; html: string } | null = null;
     const v = settings.vacation;
-    if (v.on && (!v.until || Date.parse(v.until) > deps.now()) && ruled.folder === "inbox" && ruled.category === "primary" && from.email && from.email !== me
+    if (!m.quiet && v.on && (!v.until || Date.parse(v.until) > deps.now()) && ruled.folder === "inbox" && ruled.category === "primary" && from.email && from.email !== me && !m.account
       && !/no-?reply|do-?not-?reply|mailer-daemon|postmaster|bounce/i.test(from.email) && !headerOf(headers, "auto-submitted").match(/auto/i)) {
       box.away ??= {};
       const last = Date.parse(box.away[from.email] || "");
-      if (!(last > deps.now() - 4 * 864e5)) { box.away[from.email] = at; away = { to: from.email, subject: v.subject || `Re: ${subject}`, html: textToHtml(v.message) }; }
+      if (!(last > deps.now() - 4 * 864e5)) { box.away[from.email] = now; away = { to: from.email, subject: v.subject || `Re: ${subject}`, html: textToHtml(v.message) }; }
     }
     await writeBox(deps, u, box);
-    if (ruled.folder === "inbox" && deps.notify) void deps.notify(u, { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) }).catch(() => undefined);
+    if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify) void deps.notify(u, { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) }).catch(() => undefined);
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;
       void deps.send({ from: `"${name.replace(/["\\]/g, "")}" <${me}>`, to: [away.to], cc: [], bcc: [], subject: away.subject, html: away.html, text: htmlToText(away.html),
@@ -256,6 +297,8 @@ export type DraftInput = {
   files?: unknown;
   /** Files already on the draft (or on the forwarded email) to keep. */
   keep?: unknown;
+  /** Send from an account the person logged in to (its id) instead of the Arise address. */
+  via?: unknown;
   sendAt?: unknown;
 };
 
@@ -298,11 +341,13 @@ export async function saveDraft(deps: MailDeps, u: number, input: DraftInput, fo
   const subject = String(input.subject ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 500);
   const sendAt = typeof input.sendAt === "string" && !isNaN(Date.parse(input.sendAt)) && Date.parse(input.sendAt) > deps.now() ? new Date(input.sendAt).toISOString() : undefined;
   const settings = await readSettings(deps, u);
-  const me = `${box0.local}@${domain}`;
+  const via = typeof input.via === "string" && input.via && deps.accounts ? await deps.accounts.find(u, input.via) : null;
+  if (typeof input.via === "string" && input.via && !via) return { ok: false, message: "That account isn't connected any more.", status: 409 };
+  const me = via ? via.email : `${box0.local}@${domain}`;
   const references = replyOf ? [...replyOf.references, ...(replyOf.messageId ? [replyOf.messageId] : [])].slice(-30) : [];
   const message: Stored = {
     id, thread: replyOf?.thread || forwardOf?.thread || subjectThread(subject), folder: sendAt && folder === "scheduled" ? "scheduled" : folder,
-    from: { name: settings.name || (await deps.me(u))?.name || box0.local, email: me }, to, cc, subject, snippet: snippetOf(text), at: iso(deps), read: true, starred: old?.starred ?? false,
+    from: { name: settings.name || (await deps.me(u))?.name || box0.local, email: me }, ...(via ? { via: String(input.via) } : {}), to, cc, subject, snippet: snippetOf(text), at: iso(deps), read: true, starred: old?.starred ?? false,
     labels: old?.labels ?? [], files: fileList.length, category: "primary", size: html.length + total, ...(sendAt ? { sendAt } : {}),
     html, text, bcc, replyTo: [], messageId: old?.messageId || `<${randomUUID()}@${domain}>`, inReplyTo: replyOf?.messageId || "", references, fileList,
     ...(Object.keys(fileFrom).length ? { fileFrom } : {}),
@@ -340,8 +385,9 @@ export async function sendDraft(deps: MailDeps, u: number, id: string): Promise<
   const headers: Record<string, string> = { "Message-ID": m.messageId };
   if (m.inReplyTo) headers["In-Reply-To"] = m.inReplyTo;
   if (m.references.length) headers.References = m.references.join(" ");
-  const r = await deps.send({ from: `"${name}" <${m.from.email}>`, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject || "(no subject)", html: m.html || "<p></p>", text: m.text, headers, attachments });
-  if (!r.sent) return { ok: false, message: "That didn't send. Try again in a moment.", status: 502 };
+  const out: OutgoingMail = { from: `"${name}" <${m.from.email}>`, to: m.to, cc: m.cc, bcc: m.bcc, subject: m.subject || "(no subject)", html: m.html || "<p></p>", text: m.text, headers, attachments };
+  const r = m.via ? (deps.accounts ? await deps.accounts.send(u, m.via, out) : { sent: false, error: "That account isn't connected any more." }) : await deps.send(out);
+  if (!r.sent) return { ok: false, message: m.via ? `That didn't send from ${m.from.email}: ${r.error || "try again in a moment"}.` : "That didn't send. Try again in a moment.", status: 502 };
   const at = iso(deps);
   const sent: Stored = { ...m, folder: "sent", at, sendAt: undefined };
   delete (sent as any).sendAt;

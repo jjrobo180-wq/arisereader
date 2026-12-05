@@ -207,3 +207,50 @@ test("Arise Mail is a Premium plugin that opens inside every hub, and has its ow
   const hub = readFileSync("server/hubInbox.ts", "utf8");
   assert.match(hub, /deps\.mail\(data, emailId, config\.apiKey\)/, "Arise addresses come in through the receiving webhook");
 });
+
+test("logging in to another account: wrong password refused, password kept encrypted, newest mail brought in quietly, new mail later notifies", async () => {
+  const { addImapAccount, syncAccount, sendFromAccount, readMailState, signMailState, publicHost } = await import("../server/mailAccounts");
+  const d = deps();
+  await claimAddress(d, 1, "jay");
+  const raw = (uid: number, subject: string) => Buffer.from(`From: Ann Lee <ann@school.org>\r\nTo: jay@gmail.com\r\nSubject: ${subject}\r\nMessage-ID: <m${uid}@school.org>\r\nDate: Thu, 03 Dec 2026 10:00:00 +0000\r\nContent-Type: text/plain\r\n\r\nHello ${uid}\r\n`);
+  const server = { uids: [5, 6], validity: "77" };
+  const smtpSent: any[] = [];
+  const acc = {
+    mail: d, key: Buffer.alloc(32, 7), appUrl: "https://arisetodo.com", checkHost: async () => null,
+    imap: (cfg: any) => ({
+      async connect() { if (cfg.pass !== "abcdabcdabcdabcd") throw Object.assign(new Error("Invalid credentials"), { responseText: "AUTHENTICATIONFAILED" }); },
+      async logout() {}, async openInbox() { return { uidValidity: server.validity, exists: server.uids.length, uidNext: Math.max(...server.uids) + 1 }; },
+      async *fetch(range: string, byUid: boolean) { const from = byUid ? Number(range.split(":")[0]) : 0; for (const uid of server.uids) if (!byUid || uid >= from) yield { uid, seen: uid === 5, source: raw(uid, `Note ${uid}`) }; },
+    }),
+    smtp: async (_cfg: any, m: any) => { smtpSent.push(m); }, smtpCheck: async () => undefined,
+  };
+  const bad = await addImapAccount(acc, 1, { email: "jay@gmail.com", password: "wrong" });
+  assert.equal(bad.ok, false);
+  assert.match(bad.ok ? "" : bad.message, /app password/);
+  const good = await addImapAccount(acc, 1, { email: "Jay@Gmail.com", password: "abcd abcd abcd abcd" });
+  assert.ok(good.ok);
+  await new Promise((r) => setTimeout(r, 30));
+  const stored: any = await d.store.getJson("u/1/accounts.json");
+  assert.equal(stored[0].email, "jay@gmail.com");
+  assert.ok(!JSON.stringify(stored).includes("abcdabcdabcdabcd"), "the password is never kept as plain text");
+  let box: any = await d.store.getJson("u/1/box.json");
+  assert.equal(box.list.length, 2);
+  assert.ok(box.list.every((s: any) => s.account === "jay@gmail.com"));
+  assert.equal(box.list.find((s: any) => s.subject === "Note 5").read, true, "already-read mail stays read");
+  assert.equal(d.notes.length, 0, "the first sync doesn't ring for old mail");
+  server.uids.push(9);
+  assert.equal((await syncAccount(acc, 1, stored[0].id)).kept, 1);
+  box = await d.store.getJson("u/1/box.json");
+  assert.equal(box.list.length, 3);
+  assert.deepEqual(d.notes, ["Ann Lee"]);
+  // Replying from that account goes out through its own server.
+  const r = await sendFromAccount(acc, 1, stored[0].id, { from: '"Jay" <jay@in.arisetodo.com>', to: ["ann@school.org"], cc: [], bcc: [], subject: "Re: Note 9", html: "<p>Hi</p>", text: "Hi", headers: { "Message-ID": "<x@y>" }, attachments: [] });
+  assert.deepEqual(r, { sent: true });
+  assert.equal(smtpSent[0].from, '"Jay" <jay@gmail.com>');
+  // Microsoft's return trip is signed and expires; private servers are refused.
+  const st = signMailState(1, acc.key, 1000);
+  assert.equal(readMailState(st, acc.key, 2000), 1);
+  assert.equal(readMailState(st, acc.key, 1000 + 16 * 60_000), null);
+  assert.equal(readMailState(st.replace(/.$/, "x"), acc.key, 2000), null);
+  assert.match(String(await publicHost("localhost")), /doesn't look right|public internet|Couldn't find/);
+});

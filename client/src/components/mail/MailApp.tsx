@@ -13,7 +13,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import {
   CATEGORY_NAME, FOLDER_NAME, LABEL_COLORS, MAIL_LIMITS, cleanLocal, escapeHtml, forwardSubject, guideFor, inView, isSnoozed, matches, parseQuery, replyAllTo,
-  replySubject, senderGroups, sizeLabel, splitAddresses, textToHtml, threads, type MailCategory, type MailFile, type MailFolder, type MailLabel, type MailMessage,
+  replySubject, senderGroups, sizeLabel, splitAddresses, textToHtml, threads, MICROSOFT_MAIL, presetFor, type MailAccountView, type MailCategory, type MailFile, type MailFolder, type MailLabel, type MailMessage,
   type MailRule, type MailSettings, type MailSummary, type MailView,
 } from "@shared/ariseMail";
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
@@ -85,7 +85,7 @@ function LaterMenu({ onPick, close, pickLabel }: { onPick: (d: Date) => void; cl
 
 type Panel = "mail" | "cleanup" | "settings" | "accounts";
 type Toast = { text: string; undo?: () => void; id: number };
-type ComposeState = { key: string; id?: string; to: string; cc: string; bcc: string; showCc: boolean; subject: string; html: string; replyOf?: string; forwardOf?: string; newFiles: File[]; kept: MailFile[]; min?: boolean };
+type ComposeState = { key: string; id?: string; via?: string; to: string; cc: string; bcc: string; showCc: boolean; subject: string; html: string; replyOf?: string; forwardOf?: string; newFiles: File[]; kept: MailFile[]; min?: boolean };
 
 export default function MailApp() {
   const { token } = useAuth();
@@ -175,7 +175,12 @@ const viewName = (v: MailView, labels: MailLabel[]) => v.label ? labels.find((l)
 function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f: (h: MailHome | null) => MailHome | null) => void; api: MailApi; reload: (quiet?: boolean) => Promise<void> }) {
   const { list, settings } = home;
   const address = home.address!;
-  const mine = useMemo(() => [address, ...settings.accounts, home.accountEmail].filter(Boolean).map((x) => x.toLowerCase()), [address, settings.accounts, home.accountEmail]);
+  // Accounts the person logged in to (Gmail, iCloud, Outlook…): their mail comes in, and mail can go out from them.
+  const [logins, setLogins] = useState<MailAccountView[]>([]);
+  const [msReady, setMsReady] = useState(false);
+  const loadLogins = useCallback(() => api.accounts().then((r) => { setLogins(Array.isArray(r.accounts) ? r.accounts : []); setMsReady(!!r.microsoft); }).catch(() => undefined), [api]);
+  useEffect(() => { void loadLogins(); const t = window.setInterval(() => { if (document.visibilityState === "visible") void loadLogins(); }, 60_000); return () => window.clearInterval(t); }, [loadLogins]);
+  const mine = useMemo(() => [address, ...settings.accounts, ...logins.map((l) => l.email), home.accountEmail].filter(Boolean).map((x) => x.toLowerCase()), [address, settings.accounts, logins, home.accountEmail]);
   const [panel, setPanel] = useState<Panel>("mail");
   const [view, setView] = useState<MailView>({ folder: "inbox", category: settings.tabs ? "primary" : undefined });
   const [query, setQuery] = useState("");
@@ -189,6 +194,16 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const searchRef = useRef<HTMLInputElement>(null);
 
   const say = useCallback((text: string, undo?: () => void) => { const id = Date.now(); setToast({ text, undo, id }); window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 8000 : 4000); }, []);
+  // Back from Microsoft's sign-in screen.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const r = q.get("mailaccount");
+    if (!r) return;
+    say(r === "connected" ? "Outlook is connected. Your mail is on its way in." : r === "cancelled" ? "Microsoft sign-in was canceled." : "Microsoft sign-in didn't finish. Try again.");
+    if (r === "connected") { setPanel("accounts"); void loadLogins(); window.setTimeout(() => void reload(true), 8000); }
+    q.delete("mailaccount");
+    window.history.replaceState(null, "", `${window.location.pathname}${q.toString() ? `?${q}` : ""}${window.location.hash}`);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // What the list shows: the view, the inbox tab, then the search.
   const q = useMemo(() => parseQuery(query), [query]);
@@ -288,7 +303,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const openDraft = async (id: string) => {
     try {
       const { message: m } = await api.open(id);
-      setCompose({ key: rid(), id: m.id, to: m.to.join(", "), cc: m.cc.join(", "), bcc: m.bcc.join(", "), showCc: !!(m.cc.length || m.bcc.length), subject: m.subject, html: m.html, newFiles: [], kept: m.fileList,
+      setCompose({ key: rid(), id: m.id, via: m.via, to: m.to.join(", "), cc: m.cc.join(", "), bcc: m.bcc.join(", "), showCc: !!(m.cc.length || m.bcc.length), subject: m.subject, html: m.html, newFiles: [], kept: m.fileList,
         replyOf: undefined, forwardOf: undefined });
       if (m.folder === "scheduled") { await api.unschedule(m.id); void reload(true); say("Scheduled send canceled: it's a draft again"); }
     } catch (e: any) { say(e?.message); }
@@ -328,13 +343,14 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
       const sig = settings.signature ? `<br><div class="am-sig">--<br>${settings.signature}</div>` : "";
       const lead = text ? `<div>${textToHtml(text)}</div>` : "<br>";
       if (how === "forward") {
-        startCompose({ subject: forwardSubject(m.subject), forwardOf: m.id, kept: m.fileList.filter((f) => !f.inline),
+        startCompose({ via: logins.find((l) => l.canSend && !l.reconnect && l.email === m.account)?.id, subject: forwardSubject(m.subject), forwardOf: m.id, kept: m.fileList.filter((f) => !f.inline),
           html: `${lead}${sig}<br><div>---------- Forwarded message ---------<br>From: ${escapeHtml(m.from.name)} &lt;${escapeHtml(m.from.email)}&gt;<br>Date: ${escapeHtml(when)}<br>Subject: ${escapeHtml(m.subject)}<br>To: ${escapeHtml(m.to.join(", "))}</div><br>${m.html || textToHtml(m.text)}` });
         return;
       }
+      const via = logins.find((l) => l.canSend && !l.reconnect && (l.email === m.account || m.to.includes(l.email) || m.cc.includes(l.email)))?.id;
       const sentByMe = mine.includes(m.from.email);
       const people = how === "all" ? replyAllTo(m, mine) : { to: sentByMe ? m.to : (m.replyTo.length ? m.replyTo : [m.from.email]), cc: [] };
-      startCompose({ to: people.to.join(", "), cc: people.cc.join(", "), showCc: people.cc.length > 0, subject: replySubject(m.subject), replyOf: m.id,
+      startCompose({ via, to: people.to.join(", "), cc: people.cc.join(", "), showCc: people.cc.length > 0, subject: replySubject(m.subject), replyOf: m.id,
         html: `${lead}${sig}<br><div>On ${escapeHtml(when)}, ${escapeHtml(m.from.name || m.from.email)} &lt;${escapeHtml(m.from.email)}&gt; wrote:</div><blockquote class="am-quote">${m.html || textToHtml(m.text)}</blockquote>` });
     } catch (e: any) { say(e?.message); }
   };
@@ -369,7 +385,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     <p className="am-nav-label">Accounts</p>
     <div className="am-nav-list">
       <button type="button" className="am-nav-row" aria-current={panel === "mail" && view.account === "arise" ? "page" : undefined} onClick={() => goView({ folder: "inbox", account: "arise" })} title={address}><AtSign size={16} /><span>{address.split("@")[0]}</span></button>
-      {accounts.map((a) => <button key={a} type="button" className="am-nav-row" aria-current={panel === "mail" && view.account === a ? "page" : undefined} onClick={() => goView({ folder: "inbox", account: a })} title={a}><Mail size={16} /><span>{a}</span>{unread[`a:${a}`] ? <em>{unread[`a:${a}`]}</em> : null}</button>)}
+      {Array.from(new Set([...logins.map((l) => l.email), ...accounts])).map((a) => { const l = logins.find((x) => x.email === a); return <button key={a} type="button" className="am-nav-row" aria-current={panel === "mail" && view.account === a ? "page" : undefined} onClick={() => goView({ folder: "inbox", account: a })} title={l?.error || a}><Mail size={16} /><span>{a}</span>{l?.reconnect ? <em className="am-warn" aria-label="Needs you to log in again">!</em> : unread[`a:${a}`] ? <em>{unread[`a:${a}`]}</em> : null}</button>; })}
       <button type="button" className="am-nav-row am-nav-soft" aria-current={panel === "accounts" ? "page" : undefined} onClick={() => { setPanel("accounts"); setNavOpen(false); }} data-testid="mail-nav-accounts"><Plus size={16} /><span>Add an email account</span></button>
     </div>
     <p className="am-nav-label">Tools</p>
@@ -465,7 +481,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     </ul>
     {!rows.length && <div className="am-empty">
       {searching ? <><Search size={26} /><p>Nothing matches. Try fewer words, or search with from:, subject:, has:attachment, is:unread, older_than:30d.</p></>
-        : view.folder === "inbox" ? <><Inbox size={26} /><p>{list.length ? "You're all caught up." : <>Nothing here yet. Mail sent to <b>{address}</b> lands here.</>}</p>{!accounts.length && <button type="button" className="am-btn" onClick={() => setPanel("accounts")}><Plus size={15} />Bring in your other email</button>}</>
+        : view.folder === "inbox" ? <><Inbox size={26} /><p>{list.length ? "You're all caught up." : <>Nothing here yet. Mail sent to <b>{address}</b> lands here.</>}</p>{!accounts.length && !logins.length && <button type="button" className="am-btn" onClick={() => setPanel("accounts")}><Plus size={15} />Bring in your other email</button>}</>
         : <><Mail size={26} /><p>Nothing in {viewName(view, settings.labels)}.</p></>}
     </div>}
   </section>;
@@ -484,8 +500,8 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     </>}
     {panel === "cleanup" && <CleanUp list={list} settings={settings} api={api} change={change} removeForever={removeForever} saveSettings={saveSettings} say={say} onOpenSender={(email) => { setPanel("mail"); setView({ folder: "all" }); setQuery(`from:${email}`); }} />}
     {panel === "settings" && <MailSettingsPanel home={home} api={api} save={saveSettings} reload={reload} />}
-    {panel === "accounts" && <Accounts address={address} settings={settings} list={list} save={saveSettings} say={say} />}
-    {compose && <Compose key={compose.key} start={compose} api={api} settings={settings} list={list} address={address}
+    {panel === "accounts" && <Accounts address={address} settings={settings} list={list} save={saveSettings} say={say} api={api} logins={logins} msReady={msReady} reloadLogins={loadLogins} reload={reload} />}
+    {compose && <Compose key={compose.key} start={compose} api={api} settings={settings} list={list} address={address} logins={logins}
       onClose={(saved) => { setCompose(null); if (saved) void reload(true); }} onMin={(min) => setCompose((c) => (c ? { ...c, min } : c))} say={say} reload={reload} reopen={(c) => setCompose({ ...c, key: rid() })} />}
     {toast && <div className="am-toast" role="status" data-testid="mail-toast"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); setToast(null); }} data-testid="mail-undo">Undo</button>}<button type="button" onClick={() => setToast(null)} aria-label="Close"><X size={14} /></button></div>}
   </div>;
@@ -630,8 +646,8 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
 
 // ─── Writing ───────────────────────────────────────────────────────────────
 
-function Compose({ start, api, settings, list, address, onClose, onMin, say, reload, reopen }: {
-  start: ComposeState; api: MailApi; settings: MailSettings; list: MailSummary[]; address: string;
+function Compose({ start, api, settings, list, address, logins, onClose, onMin, say, reload, reopen }: {
+  start: ComposeState; api: MailApi; settings: MailSettings; list: MailSummary[]; address: string; logins: MailAccountView[];
   onClose: (saved: boolean) => void; onMin: (min: boolean) => void; say: (t: string, undo?: () => void) => void; reload: (q?: boolean) => Promise<void>; reopen: (c: ComposeState) => void;
 }) {
   const [c, setC] = useState<ComposeState>(start);
@@ -655,7 +671,7 @@ function Compose({ start, api, settings, list, address, onClose, onMin, say, rel
     return Array.from(n.entries()).sort((a, b) => b[1] - a[1]).map(([e]) => e);
   }, [list, address]);
   const set = (p: Partial<ComposeState>) => { dirty.current = true; setC((x) => ({ ...x, ...p })); };
-  const draft = (): MailDraft => ({ id: idRef.current, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html: body.current?.innerHTML ?? c.html, replyOf: c.replyOf, forwardOf: c.forwardOf, keep: c.kept.map((f) => f.id) });
+  const draft = (): MailDraft => ({ id: idRef.current, ...(c.via ? { via: c.via } : {}), to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html: body.current?.innerHTML ?? c.html, replyOf: c.replyOf, forwardOf: c.forwardOf, keep: c.kept.map((f) => f.id) });
   const withFiles = async (d: MailDraft): Promise<MailDraft> => ({ ...d, files: await Promise.all(c.newFiles.map(async (f) => ({ name: f.name, type: f.type || "application/octet-stream", data: await fileData(f) }))) });
   // Saved as a draft a moment after each change.
   const save = useCallback(async () => {
@@ -727,7 +743,12 @@ function Compose({ start, api, settings, list, address, onClose, onMin, say, rel
       <button type="button" className="am-icon-btn am-hide-phone" onClick={() => onMin(true)} aria-label="Minimize" title="Minimize"><ChevronDown size={16} /></button>
       <button type="button" className="am-icon-btn" onClick={() => { void save(); onClose(true); }} aria-label="Save and close" title="Save and close"><X size={16} /></button>
     </div>
-    <div className="am-field am-from"><label>From</label><span>{settings.name ? `${settings.name} <${address}>` : address}</span></div>
+    {logins.some((l) => l.canSend && !l.reconnect) ? <div className="am-field am-from"><label htmlFor={`am-from-${c.key}`}>From</label>
+      <select id={`am-from-${c.key}`} value={c.via || ""} onChange={(e) => set({ via: e.target.value || undefined })} data-testid="mail-compose-from">
+        <option value="">{settings.name ? `${settings.name} <${address}>` : address}</option>
+        {logins.filter((l) => l.canSend && !l.reconnect).map((l) => <option key={l.id} value={l.id}>{settings.name ? `${settings.name} <${l.email}>` : l.email}</option>)}
+      </select></div>
+      : <div className="am-field am-from"><label>From</label><span>{settings.name ? `${settings.name} <${address}>` : address}</span></div>}
     {addrField("to", "To")}
     {c.showCc && addrField("cc", "Cc")}
     {c.showCc && addrField("bcc", "Bcc")}
@@ -836,25 +857,86 @@ function CleanUp({ list, settings, api, change, removeForever, saveSettings, say
 
 // ─── Bringing other accounts in ────────────────────────────────────────────
 
-function Accounts({ address, settings, list, save, say }: { address: string; settings: MailSettings; list: MailSummary[]; save: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void }) {
+function Accounts({ address, settings, list, save, say, api, logins, msReady, reloadLogins, reload }: {
+  address: string; settings: MailSettings; list: MailSummary[]; save: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void;
+  api: MailApi; logins: MailAccountView[]; msReady: boolean; reloadLogins: () => Promise<unknown>; reload: (q?: boolean) => Promise<void>;
+}) {
   const [adding, setAdding] = useState("");
   const [guide, setGuide] = useState<string>(settings.accounts[0] || "");
+  // Logging in
+  const [email, setEmail] = useState("");
+  const [pass, setPass] = useState("");
+  const [imapHost, setImapHost] = useState("");
+  const [smtpHost, setSmtpHost] = useState("");
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const typed = splitAddresses(email)[0] || "";
+  const preset = typed ? presetFor(typed) : null;
+  const isMs = !!typed && MICROSOFT_MAIL.test(typed);
+  const login = async () => {
+    setBusy("login"); setErr("");
+    try {
+      await api.addAccount({ email: typed, password: pass, ...(preset ? {} : { imapHost, smtpHost }) });
+      setEmail(""); setPass(""); setImapHost(""); setSmtpHost("");
+      say(`${typed} is connected. Your newest emails are coming in now.`);
+      void reloadLogins(); window.setTimeout(() => void reload(true), 6000); window.setTimeout(() => void reloadLogins(), 9000);
+    } catch (e: any) { setErr(e.message); } finally { setBusy(""); }
+  };
+  const microsoft = async () => { setBusy("ms"); setErr(""); try { window.location.href = (await api.microsoft()).url; } catch (e: any) { setErr(e.message); setBusy(""); } };
   const add = () => {
-    const [email] = splitAddresses(adding);
-    if (!email) { say("Type an email address, like you@gmail.com."); return; }
-    if (email === address) return;
-    void save({ ...settings, accounts: Array.from(new Set([...settings.accounts, email])) }, `${email} added`);
-    setGuide(email); setAdding("");
+    const [e] = splitAddresses(adding);
+    if (!e) { say("Type an email address, like you@gmail.com."); return; }
+    if (e === address) return;
+    void save({ ...settings, accounts: Array.from(new Set([...settings.accounts, e])) }, `${e} added`);
+    setGuide(e); setAdding("");
   };
   const g = guide ? guideFor(guide) : null;
   return <section className="am-panel" aria-label="Email accounts" data-testid="mail-accounts">
     <h2><Users size={18} />Your email accounts</h2>
-    <p className="am-muted">Forward your other email to your Arise address and it all lands in one inbox. Each email shows which account it came to, and you can look at one account at a time from the menu.</p>
+    <p className="am-muted">Log in to the email you already have (Gmail, Outlook, iCloud, Yahoo, school or work) and it comes into Arise Mail by itself, every few minutes. You can answer from that address too.</p>
     <div className="am-address-card">
       <AtSign size={18} /><span><span className="am-faint">Your Arise address</span><b>{address}</b></span>
       <button type="button" className="am-btn" onClick={() => { void navigator.clipboard?.writeText(address); say("Address copied"); }}><Copy size={14} />Copy</button>
     </div>
-    <h3>Accounts that forward here</h3>
+
+    <h3>Accounts you're logged in to</h3>
+    <ul className="am-acct-list" data-testid="mail-logins">
+      {logins.map((l) => <li key={l.id}>
+        <Mail size={16} /><span><b>{l.email}</b><span className={l.error ? "am-bad" : "am-faint"}>{l.error || (l.lastSync ? `Checked ${shortWhen(l.lastSync)} · ${((n) => `${n.toLocaleString()} email${n === 1 ? "" : "s"}`)(list.filter((s) => s.account === l.email).length)}` : "Bringing your mail in…")}{!l.canSend && !l.error ? " · Can't send from it yet" : ""}</span></span>
+        {l.reconnect && l.kind === "microsoft" && <button type="button" className="am-btn am-btn-primary" onClick={() => void microsoft()}>Log in again</button>}
+        {l.reconnect && l.kind === "imap" && <button type="button" className="am-btn am-btn-primary" onClick={() => { const p = window.prompt(`New app password for ${l.email}`); if (p) api.newPassword(l.id, p).then(() => { say("Fixed. Mail is coming in again."); void reloadLogins(); }).catch((e) => say(e.message)); }}>Fix password</button>}
+        {!l.reconnect && <button type="button" className="am-btn" disabled={busy === l.id} onClick={() => { setBusy(l.id); api.syncAccount(l.id).then((r) => { say(r.kept ? `${r.kept} new email${r.kept === 1 ? "" : "s"}` : "No new mail"); void reload(true); }).catch((e) => say(e.message)).finally(() => { setBusy(""); void reloadLogins(); }); }}>{busy === l.id ? <Loader2 className="am-spin" size={14} /> : <RefreshCw size={14} />}Check now</button>}
+        <button type="button" className="am-icon-btn" onClick={() => { if (window.confirm(`Log out of ${l.email}? Its emails already here stay; new ones stop coming in.`)) api.removeAccount(l.id).then(() => { say(`${l.email} logged out`); void reloadLogins(); }).catch((e) => say(e.message)); }} aria-label={`Log out of ${l.email}`} title="Log out"><X size={15} /></button>
+      </li>)}
+      {!logins.length && <li className="am-faint">None yet.</li>}
+    </ul>
+
+    <div className="am-login" data-testid="mail-login">
+      <label className="am-set"><span>Email address</span><input className="am-input" value={email} onChange={(e) => { setEmail(e.target.value); setErr(""); }} placeholder="you@gmail.com" autoComplete="off" spellCheck={false} data-testid="mail-login-email" /></label>
+      {isMs ? <>
+        <p className="am-muted">Outlook, Hotmail and Microsoft 365 log in with Microsoft. You'll come right back here.</p>
+        <button type="button" className="am-btn am-btn-primary" onClick={() => void microsoft()} disabled={!msReady || busy === "ms"} data-testid="mail-login-microsoft">{busy === "ms" ? <Loader2 className="am-spin" size={15} /> : <Mail size={15} />}Log in with Microsoft</button>
+        {!msReady && <p className="am-faint">Log in with Microsoft isn't set up on the site yet. Forward your Outlook mail instead (below) for now.</p>}
+      </> : typed ? <>
+        {preset && <div className="am-guide am-guide-tight">
+          <h3>{preset.name} needs an app password</h3>
+          <p className="am-faint">It's a separate password just for Arise Mail. Your normal password stays private, and you can delete this one any time.</p>
+          <ol>{preset.steps.map((x) => <li key={x}>{x}</li>)}</ol>
+          {preset.appPasswordUrl && <a className="am-btn" href={preset.appPasswordUrl} target="_blank" rel="noreferrer noopener">Get an app password</a>}
+        </div>}
+        {!preset && <>
+          <p className="am-faint">Find these in your email's help pages (search for "IMAP settings"). Many school and work accounts use their own.</p>
+          <label className="am-set"><span>IMAP server</span><input className="am-input" value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.school.org" /></label>
+          <label className="am-set"><span>SMTP server (to send)</span><input className="am-input" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.school.org" /></label>
+        </>}
+        <label className="am-set"><span>{preset ? "App password" : "Password or app password"}</span><input className="am-input" type="password" value={pass} onChange={(e) => setPass(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && pass) void login(); }} autoComplete="new-password" data-testid="mail-login-password" /></label>
+        <button type="button" className="am-btn am-btn-primary" onClick={() => void login()} disabled={!pass || busy === "login" || (!preset && !imapHost)} data-testid="mail-login-go">{busy === "login" ? <Loader2 className="am-spin" size={15} /> : <Check size={15} />}Log in</button>
+      </> : <p className="am-faint">Type the address to see how it logs in.</p>}
+      {err && <p className="am-bad">{err}</p>}
+    </div>
+
+    <h3>Or forward instead</h3>
+    <p className="am-muted">Forwarding works for any email, even ones that can't log in here: everything sent there is copied to your Arise address.</p>
     <ul className="am-acct-list">
       {settings.accounts.map((a) => {
         const n = list.filter((s) => s.account === a).length;
@@ -864,15 +946,14 @@ function Accounts({ address, settings, list, save, say }: { address: string; set
           <button type="button" className="am-icon-btn" onClick={() => void save({ ...settings, accounts: settings.accounts.filter((x) => x !== a) }, `${a} removed`)} aria-label={`Remove ${a}`}><X size={15} /></button>
         </li>;
       })}
-      {!settings.accounts.length && <li className="am-faint">None yet.</li>}
     </ul>
     <div className="am-hstack">
-      <input className="am-input" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} placeholder="you@gmail.com" aria-label="Another email address of yours" data-testid="mail-add-account" />
-      <button type="button" className="am-btn am-btn-primary" onClick={add}><Plus size={15} />Add account</button>
+      <input className="am-input" value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} placeholder="you@school.org" aria-label="An email address of yours to forward from" data-testid="mail-add-account" />
+      <button type="button" className="am-btn" onClick={add}><Plus size={15} />Add forwarding</button>
     </div>
     {g && <div className="am-guide" data-testid="mail-guide">
       <h3>Forward {guide} here: {g.name}</h3>
-      <ol>{g.steps.map((s) => <li key={s}>{s.replace("your Arise address", address)}</li>)}</ol>
+      <ol>{g.steps.map((x) => <li key={x}>{x.replace("your Arise address", address)}</li>)}</ol>
       <p className="am-faint">Mail sent before you turn forwarding on stays in that account. From then on, new mail arrives here within a minute.</p>
     </div>}
   </section>;
