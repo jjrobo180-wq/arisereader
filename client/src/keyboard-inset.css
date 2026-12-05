@@ -28,12 +28,9 @@ html.kb-open .kb-sheet [data-sheet-pad] {
 @media (min-width: 640px) { .ari-sheet { animation-name: ari-sheet-pop; animation-duration: .22s; } }
 @media (prefers-reduced-motion: reduce) { .ari-sheet, .ari-sheet-backdrop { animation: none; } }
 
-/* iPhone app (lib/keyboardInset.ts): sheets always have a set height, so they can slide up with the
-   keyboard as it comes up instead of jumping after it (Dec 5, 2026). */
-html.kb-lift .kb-sheet {
-  top: var(--kb-top, 0px);
-  bottom: auto;
-  height: var(--kb-height, 100%);
-  transition: height .3s cubic-bezier(.2, .8, .2, 1);
-}
-@media (prefers-reduced-motion: reduce) { html.kb-lift .kb-sheet { transition: none; } }
+/* iPhone app (lib/keyboardInset.ts): a sheet keeps its full size and background while the keyboard comes up; what's
+   inside it rises with the keyboard (padding under it the keyboard's height), so nothing jumps (Dec 5, 2026). */
+html.kb-lift .kb-sheet > * { transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1); }
+html.kb-lift-on .kb-sheet > * { padding-bottom: var(--kb-lift, 0px) !important; }
+html.kb-lift-snap .kb-sheet > * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { html.kb-lift .kb-sheet > * { transition: none; } }

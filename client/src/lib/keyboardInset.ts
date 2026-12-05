@@ -15,7 +15,7 @@ const OPEN = "kb-open";
  *  native keyboard plugin waits for its animation), so a sheet sat behind the keyboard and then jumped up.
  *  There the keyboard's "will show" (with its height) lifts the sheets right away, sliding with the keyboard
  *  (keyboard-inset.css, html.kb-lift), and the later resize changes nothing on screen (Dec 5, 2026). */
-const LIFT = "kb-lift";
+const LIFT = "kb-lift", LIFT_ON = "kb-lift-on", SNAP = "kb-lift-snap";
 let watching = false;
 
 /** Whether the focused element brings up the keyboard. */
@@ -82,24 +82,31 @@ export function watchKeyboard(): void {
   };
 
   if (isNativeApp()) {
+    // The sheet keeps its full size and its background (no page showing under it); what's inside it rises by the
+    // keyboard's height, sliding with the keyboard. When the app's page is made shorter a moment later, the rise
+    // drops by exactly as much, in the same frame, so nothing on screen moves (Dec 5, 2026).
     root.classList.add(LIFT);
+    let kh = 0, startH = 0;
+    const setLift = (px: number, snap: boolean) => {
+      if (snap) root.classList.add(SNAP);
+      root.style.setProperty("--kb-lift", `${Math.max(0, Math.round(px))}px`);
+      if (snap) requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove(SNAP)));
+    };
     void nativeListen("Keyboard", "keyboardWillShow", (info: { keyboardHeight?: number }) => {
-      const kh = Number(info?.keyboardHeight) || 0;
-      if (kh < 120 || !typing()) return;
-      lifted = true;
-      root.style.setProperty("--kb-top", "0px");
-      root.style.setProperty("--kb-height", `${Math.round(window.innerHeight - kh)}px`);
-      height = window.innerHeight - kh;
-      if (!open) { root.classList.add(OPEN); open = true; }
-      reveal();
+      const h = Number(info?.keyboardHeight) || 0;
+      if (h < 120 || !typing()) return;
+      if (!lifted) startH = window.innerHeight;
+      kh = h; lifted = true;
+      root.classList.add(LIFT_ON);
+      setLift(kh - (startH - window.innerHeight), false);
+      window.setTimeout(() => revealInSheet(document.activeElement), 320);
     });
+    window.addEventListener("resize", () => { if (lifted) setLift(kh - (startH - window.innerHeight), true); });
     void nativeListen("Keyboard", "keyboardWillHide", () => {
       if (!lifted) return;
-      lifted = false;
-      root.classList.remove(OPEN);
-      root.style.removeProperty("--kb-top");
-      root.style.removeProperty("--kb-height");
-      open = false;
+      lifted = false; kh = 0;
+      root.classList.remove(LIFT_ON);
+      root.style.removeProperty("--kb-lift");
     });
   }
 
