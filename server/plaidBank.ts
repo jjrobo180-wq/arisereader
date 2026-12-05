@@ -3,7 +3,7 @@
 // People connect through Plaid's hosted page (Hosted Link), opened in the browser, so the iPhone app never loads
 // code from the internet (App Store rule, see CLAUDE.md). When they finish, Plaid sends them back (on the web) or
 // they come back to the app, and the server picks the connection up with /link/token/get, then exchanges it.
-// Balances come from /accounts/get and transactions from /transactions/sync (the newest 8,000 are kept).
+// Balances come from /accounts/get (a refresh tap: /accounts/balance/get, straight from the bank) and transactions from /transactions/sync (the newest 8,000 are kept).
 //
 // Kept in a private Supabase Storage bucket ("arise-bank"): u/<id>/bank.json holds the person's connections (the
 // Plaid access tokens only encrypted), accounts, transactions, which hubs' Budget & bills it fills, and which charges
@@ -148,14 +148,18 @@ export async function finishLinks(deps: BankDeps, u: number): Promise<{ added: n
 }
 
 /** Fresh balances and new transactions for one connection. */
-export async function syncItem(deps: BankDeps, u: number, id: string): Promise<{ error?: string }> {
+/** `live`: a tap on refresh asks the bank itself for today's balances (/accounts/balance/get); the hourly check
+ *  takes Plaid's saved ones (/accounts/get), which can be a day old (Dec 5, 2026). */
+export async function syncItem(deps: BankDeps, u: number, id: string, opts: { live?: boolean } = {}): Promise<{ error?: string }> {
   return serial(`banksync${u}:${id}`, async () => {
     const cfg = await plaidConfig(deps);
     const item = (await readBank(deps, u)).items.find((i) => i.id === id);
     if (!cfg || !item) return { error: "That bank isn't connected." };
     const token = decryptSecret(item.token, deps.key);
     try {
-      const acc = await plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
+      const acc = opts.live
+        ? await plaid<any>(deps, cfg, "/accounts/balance/get", { access_token: token }).catch(() => plaid<any>(deps, cfg, "/accounts/get", { access_token: token }))
+        : await plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
       let cursor = item.cursor;
       const added: BankTx[] = [], removed = new Set<string>();
       for (let page = 0; page < 20; page++) {
@@ -231,7 +235,7 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
   });
   app.post("/api/bank/items/:id/sync", auth, async (req: any, res) => {
     const u = who(req, res); if (!u) return;
-    const r = await syncItem(deps, u, String(req.params.id));
+    const r = await syncItem(deps, u, String(req.params.id), { live: true });
     res.status(r.error ? 502 : 200).json(r.error ? { message: r.error } : { ok: true });
   });
   app.delete("/api/bank/items/:id", auth, async (req: any, res) => {

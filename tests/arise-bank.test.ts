@@ -109,3 +109,22 @@ test("Arise Bank is a Premium plugin in every hub, opened inside the hub, with P
   assert.doesNotMatch(app, /cdn\.plaid\.com|link-initialize/, "no Plaid script loaded into the app (no remote code)");
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily\)/);
 });
+
+// Refresh asks the bank for today's balances; the hourly check keeps Plaid's saved ones. A card below zero is a
+// credit, not money owed (Dec 5, 2026).
+test("a refresh tap gets live balances, and a card below zero shows as a credit", async () => {
+  const { deps, calls, store } = plaidDeps();
+  await startLink(deps, 1, {}); await finishLinks(deps, 1);
+  calls.length = 0;
+  await syncItem(deps, 1, "item1");
+  assert.ok(!calls.includes("/accounts/balance/get"), "the background check doesn't ask the bank live");
+  calls.length = 0;
+  assert.deepEqual(await syncItem(deps, 1, "item1", { live: true }), {});
+  assert.equal(calls[0], "/accounts/balance/get");
+  assert.ok(calls.includes("/accounts/get"), "if the live check fails, Plaid's saved balances still come in");
+  assert.equal(((await store.getJson("u/1/bank.json")) as any).items[0].accounts.length, 2);
+  const ui = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
+  assert.match(ui, /Math\.max\(0, a\.current \?\? 0\)/);
+  assert.match(ui, /\(a\.current \?\? 0\) < 0 \? "credit"/);
+  assert.match(readFileSync("server/plaidBank.ts", "utf8"), /syncItem\(deps, u, String\(req\.params\.id\), \{ live: true \}\)/);
+});

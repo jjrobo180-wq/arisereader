@@ -86,7 +86,8 @@ export default function BankApp() {
 
   const accounts = home.items.flatMap((i) => i.accounts.map((a) => ({ ...a, institution: i.institution })));
   const cash = accounts.filter((a) => a.type === "depository").reduce((n, a) => n + (a.available ?? a.current ?? 0), 0);
-  const owed = accounts.filter((a) => a.type === "credit" || a.type === "loan").reduce((n, a) => n + (a.current ?? 0), 0);
+  // A card or loan below zero is money the bank owes you (a credit), not a debt (Dec 5, 2026).
+  const owed = accounts.filter((a) => a.type === "credit" || a.type === "loan").reduce((n, a) => n + Math.max(0, a.current ?? 0), 0);
   const month = new Date().toISOString().slice(0, 7);
   const spent = home.tx.filter((t) => t.date.startsWith(month) && t.amount > 0 && !t.pending && !["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS", "INCOME"].includes(t.category));
   const byCat = Object.entries(spent.reduce<Record<string, number>>((m, t) => { m[t.category] = (m[t.category] || 0) + t.amount; return m; }, {})).sort((a, b) => b[1] - a[1]);
@@ -127,8 +128,8 @@ export default function BankApp() {
             {home.items.map((i) => i.accounts.map((a) => <li key={a.id}>
               <span className="ab-acct-icon">{a.type === "credit" ? <CreditCard size={17} /> : a.type === "loan" ? <Building2 size={17} /> : <Wallet size={17} />}</span>
               <span className="ab-acct-name"><b>{a.name}{a.mask ? ` ••${a.mask}` : ""}</b><span className="ab-faint">{i.institution} · {a.subtype || a.type}</span></span>
-              <span className="ab-acct-bal"><b className={a.type === "credit" || a.type === "loan" ? "" : (a.available ?? a.current ?? 0) < 0 ? "ab-red" : ""}>{a.current === null ? "—" : usd(a.type === "depository" ? (a.available ?? a.current) : a.current, a.currency)}</b>
-                <span className="ab-faint">{a.type === "credit" ? (a.limit ? `of ${usd(a.limit)} limit` : "owed") : a.type === "loan" ? "owed" : a.available !== null && a.available !== a.current ? `${usd(a.current ?? 0)} with pending` : "available"}</span></span>
+              <span className="ab-acct-bal"><b className={a.type === "credit" || a.type === "loan" ? "" : (a.available ?? a.current ?? 0) < 0 ? "ab-red" : ""}>{a.current === null ? "—" : usd(a.type === "depository" ? (a.available ?? a.current) : Math.abs(a.current), a.currency)}</b>
+                <span className="ab-faint">{(a.type === "credit" || a.type === "loan") && (a.current ?? 0) < 0 ? "credit" : a.type === "credit" ? (a.limit ? `of ${usd(a.limit)} limit` : "owed") : a.type === "loan" ? "owed" : a.available !== null && a.available !== a.current ? `${usd(a.current ?? 0)} with pending` : "available"}</span></span>
             </li>))}
           </ul>
           {home.items.filter((i) => i.reconnect || i.error).map((i) => <p key={i.id} className="ab-note ab-bad"><AlertCircle size={15} /><span>{i.institution}: {i.error || "needs you to log in again."} {i.reconnect && <button type="button" className="ab-link" onClick={() => void connect(i.id)}>Log in again</button>}</span></p>)}
