@@ -214,7 +214,7 @@ import { setTheme } from "@shared/hubLayout";
 import { HOME_SIZES, MENU_CLOSES, MENU_SIDES, moveSection, pinId, resizeSection, showSection, sizeOf } from "@shared/hubLayout";
 import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout";
 import HubSwitch from "@/components/HubSwitch";
-import { PhoneLookMenu, PhoneRailStrip, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
+import { PhoneLookMenu, PhoneRailStrip, PhoneSideRail, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
 import { phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
@@ -1996,7 +1996,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
       status={sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
-    {phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
+    {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
       page={{ crumb: `${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`, title: shown === "home" ? "Home" : quietLabel(shown) }} />}
@@ -2036,6 +2036,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </aside>
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
+        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "square"} night={night} />}
         {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} crumb={`${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`} />}
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           <div className="quiet-crumbs"><span className="truncate">{custom ? customSpace!.name : familySpace ? "Family" : "Life"} / {shown === "home" ? "Home" : quietLabel(shown)}</span><span className="flex-1" />

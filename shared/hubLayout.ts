@@ -162,6 +162,8 @@ export type AnyLayout = {
   /** The menu's plugins in order of use (the owner, Dec 4, 2026): "recent" (last opened first) or "used" (opened
    *  most first), then the rest as usual. Not set: as usual (A–Z in the quiet menus, your order in Classic). */
   menuSort?: MenuSort;
+  /** How Side hubs shows each hub on a phone (the owner, Dec 5, 2026): a letter in a square or a circle, or its name. */
+  sideMark?: SideMark;
 };
 
 export type MenuSort = "set" | "recent" | "used";
@@ -195,7 +197,7 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
-export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "list" | "classic";
+export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "classic";
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
   { id: "finder", label: "Mac Finder", detail: "Like a Mac's Finder: window buttons, small rows and a blue highlight." },
@@ -203,9 +205,14 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
   { id: "right", label: "Menu on the right", detail: "The quiet menu, on the right side of the screen." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
+  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in squares or circles, or their names. On a computer, the Quiet menu." },
   { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
+/** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
+export type SideMark = "square" | "circle" | "words";
+export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "square", label: "Square" }, { id: "circle", label: "Circle" }, { id: "words", label: "Words" }];
+export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark): L => ({ ...layout, sideMark });
 /** The only themes people can pick besides the menu styles (the owner, Dec 3, 2026): Classic (shown as Original),
  *  Desktop, Tile and Board Columns. Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
 export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile", "x-t-board"];
@@ -274,7 +281,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
   const menuLook = menuLookRaw;
   const menuSort: MenuSort | null = r.menuSort === "recent" || r.menuSort === "used" ? r.menuSort : null;
-  return { ...(menuLook ? { menuLook } : {}), ...(menuSort ? { menuSort } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
+  return { ...(menuLook ? { menuLook } : {}), ...(menuSort ? { menuSort } : {}), ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
 
@@ -313,16 +321,17 @@ export const setMenuLook = <L extends AnyLayout>(layout: L, menuLook: MenuLook):
 // floating bottom bar kept. What differs is how the menus open: Quiet slides its menu up as a sheet, Mac Finder slides
 // a sidebar in from the left, iPad opens a half sheet that pulls up to full, Lilac slides the page aside to show the
 // menu behind it, Spaces rail opens a drawer with the hubs strip, and Night (night mode on) fills the screen.
-export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "night";
+export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" | "night";
 /** The phone look for a menu style and night mode: Classic and the older themes keep the phone as it was (null). */
 export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
   if (menuLook === "classic") return null;
+  if (menuLook === "side") return "side"; // its own night colors; its menu opens Night's way at night
   if (night) return "night";
   if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail") return menuLook;
   return "quiet"; // Quiet, Menu on the right and Simple list
 }
 /** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
-export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", night: "#7968e5" };
+export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", night: "#7968e5" };
 /** The swatches in Night's You sheet and what picking each one sets. */
 export const PHONE_LOOK_SWATCHES: { id: "quiet" | "finder" | "lilac" | "night"; label: string }[] = [
   { id: "quiet", label: "Quiet" }, { id: "finder", label: "Finder" }, { id: "lilac", label: "Lilac" }, { id: "night", label: "Night" },

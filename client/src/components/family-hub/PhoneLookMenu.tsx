@@ -9,14 +9,14 @@
 //   Rail    a drawer with the hubs strip beside the menu; tapping another hub opens that hub with its menu open
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Search, Sparkles } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
+import { Plus, Search, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
-import { builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
+import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
-import { phoneMenuAZ, type PhoneLook } from "@shared/hubLayout";
+import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 
@@ -31,14 +31,14 @@ export function usePhoneLookMenu() {
 }
 
 const HUB_COLORS: Record<"work" | "life" | "family", string> = { work: "#4b3fc8", life: "#0f766e", family: "#c2338a" };
-type HubChip = { id: string; name: string; href: string; color: string; on: boolean; subs: { id: string; color: string }[] };
+type HubChip = { id: string; name: string; href: string; color: string; on: boolean; subs: { id: string; name: string; href: string; color: string; on: boolean }[] };
 
 /** The hubs (WorkHub, LifeHub, FamilyHub and your own), for the iPad and Night chips and the rail on the page. */
 export function useHubChips(current: HubSwitchCurrent): HubChip[] {
   const { spaces, looks, menu } = useHubSpaces();
   const openId = current.startsWith("space:") ? current.slice(6) : "";
   const inside = spaces.find((s) => s.id === openId)?.parent ?? null;
-  const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, color: k.color }));
+  const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color, on: openId === k.id }));
   const built: ["work" | "life" | "family", HubSwitchCurrent, string][] = [["work", "hub", "#/workhub"], ["life", "todo", "#/lifehub"], ["family", "family", "#/familyhub"]];
   return [
     ...built.map(([hub, cur, href]) => ({ id: hub, name: builtInName(looks, hub), href, color: looks[hub]?.color || HUB_COLORS[hub], on: current === cur || inside === hub, subs: subs(hub) })),
@@ -55,6 +55,33 @@ export function PhoneRailStrip({ current, crumb, className = "" }: { current: Hu
       style={h.on ? { background: h.color, color: "#fff" } : { color: h.color }} data-testid={`phone-rail-${h.id}`}>{h.name.slice(0, 1).toUpperCase()}</a>)}
     <span className="flex-1" /><span className="plm-railstrip-crumb">{crumb}</span>
   </div>;
+}
+
+/** Dark letters on a light hub color, white on a dark one, so the letter can always be read. */
+const inkOn = (hex: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return "#ffffff"; const n = parseInt(m[1], 16);
+  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#1d1a33" : "#ffffff"; };
+
+/** Side hubs (the owner, Dec 5, 2026; prototypes 11, 12 and 14): the hubs always down the left side of a phone, each a
+ *  letter in a square or a circle, or its name, with its sub-hubs under it and + to add one. One tap opens a hub. */
+export function PhoneSideRail({ current, mark, night = false }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean }) {
+  const hubs = useHubChips(current);
+  const add = (inside: boolean, label: string) => <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside } }))}
+    aria-label={label} title={label} className="plm-side-add" data-testid={inside ? "side-sub-add" : "side-hub-add"}><Plus className="h-[18px] w-[18px]" /></button>;
+  const item = (h: { id: string; name: string; href: string; color: string; on: boolean }, sub: boolean) =>
+    <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} aria-label={h.name} title={h.name} aria-current={h.on ? "page" : undefined}
+      className={`plm-side-item${sub ? " plm-side-sub" : ""}`} style={{ "--hub": h.color, "--hub-ink": inkOn(h.color) } as CSSProperties} data-testid={`side-hub-${h.id}`}>
+      {mark === "words" ? <><span className="plm-side-dot" aria-hidden /><span className="plm-side-name">{h.name}</span></> : <span className="plm-side-mark" aria-hidden>{h.name.trim().slice(0, 1).toUpperCase()}</span>}
+    </a>;
+  return <nav aria-label="Hubs" className={`plm-side plm-side-${mark}`} data-night={night ? "" : undefined} data-testid="phone-side-rail">
+    {hubs.map((h) => <Fragment key={h.id}>
+      {item(h, false)}
+      {h.subs.map((k) => item(k, true))}
+      {h.on && add(true, `New sub-hub in ${h.name}`)}
+    </Fragment>)}
+    {add(false, "New hub, or manage hubs")}
+    <HubsSheetHost />
+  </nav>;
 }
 
 const DOTS = ["#4b3fc8", "#0f766e", "#c2338a", "#2563eb", "#dc2626", "#b45309", "#0d9488", "#7c3aed", "#ea580c", "#0284c7"];

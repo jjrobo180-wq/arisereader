@@ -45,3 +45,7 @@ html[data-td-dark] main [data-plugin-anchor] { background-color: #202020 !import
 /* In a dark design the boxes you type in take the design's own look, not the app's night-mode box (Dec 5, 2026). */
 html body [data-task-design][data-td-theme="night"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) { background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 html body [data-task-design][data-td-theme="night"] :is(input, textarea)::placeholder { color: #77767a !important; -webkit-text-fill-color: #77767a !important; }
+/* Beside Side hubs' strip a design fills the rest of the screen, not the space under the strip (Dec 5, 2026). */
+@media (max-width: 1023px) {
+  [data-phone-look="side"] [data-task-design] { margin-left: -12px; margin-right: -12px; width: auto; max-width: none; }
+}

@@ -198,7 +198,7 @@ import { onAskFinished, openAsk, startTaskAsk, useAriseAsks } from "@/lib/ariseA
 import { isAskId, parseTaskAsk } from "@shared/ariseAsks";
 import { inDuoPane, useAriseDuo } from "@/lib/useAriseDuo";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
-import { PhoneLookMenu, PhoneRailStrip, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
+import { PhoneLookMenu, PhoneRailStrip, PhoneSideRail, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
@@ -1903,6 +1903,7 @@ function TeacherHubPage() {
         </aside>
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
+          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "square"} night={night} />}
           {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} crumb={`${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
@@ -2414,7 +2415,7 @@ function TeacherHubPage() {
         lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
         onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
-      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
+      {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
         onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
         page={{ crumb: `${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`, title: groupLabel(group.id, visible) }} />}

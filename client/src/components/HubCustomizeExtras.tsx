@@ -3,7 +3,7 @@
 // in WorkHub's and LifeHub's Customize.
 import { useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
-import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, quietMenu, setMenuLook, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
+import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, SIDE_MARKS, quietMenu, setMenuLook, setSideMark, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
@@ -76,6 +76,17 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
       </button>; })}
     </div>
+    {/* Side hubs: how each hub shows down the side of the phone (Dec 5, 2026). */}
+    {now === "side" && <div className="mt-3" data-testid="side-mark-picker">
+      <p className="mb-1.5 text-xs font-bold text-slate-500">Hubs down the side show as</p>
+      <div role="radiogroup" aria-label="Hubs down the side show as" className="flex gap-2">
+        {SIDE_MARKS.map((m) => { const on = (layout.sideMark ?? "square") === m.id; return <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setSideMark(layout, m.id))}
+          className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${on ? "ring-2" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+          style={on ? { borderColor: dark, color: dark, ["--tw-ring-color" as any]: dark } : undefined} data-testid={`side-mark-${m.id}`}>
+          {m.id === "words" ? <span aria-hidden className="text-[10px] font-semibold">Life</span> : <span aria-hidden className={`grid h-5 w-5 place-items-center text-[11px] font-black text-white ${m.id === "circle" ? "rounded-full" : "rounded-[6px]"}`} style={{ background: "#7c5cf0" }}>L</span>}
+          {m.label}</button>; })}
+      </div>
+    </div>}
   </div>;
 }
 
@@ -110,6 +121,7 @@ function MenuLookPreview({ id }: { id: string }) {
     lilac: { bg: "#e7e1fb", side: "#e7e1fb", row: "#c9bff0", on: "#ffffff", page: "#ffffff" },
     right: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", right: true },
     rail: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", rail: true },
+    side: { bg: "#ffffff", side: "#ecebe9", row: "#d6d5d1", on: "#e6e6e3", rail: true },
     list: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
     classic: { bg: "#f1f5f9", side: "#ffffff", row: "#a5b4fc", on: "#17162a", top: true },
   };

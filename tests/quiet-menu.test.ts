@@ -16,8 +16,8 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "classic" })), false);
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "finder", "ipad", "lilac", "right", "rail", "list", "classic"]);
-  for (const id of ["finder", "ipad", "lilac", "right", "rail", "list"]) {
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "finder", "ipad", "lilac", "right", "rail", "side", "list", "classic"]);
+  for (const id of ["finder", "ipad", "lilac", "right", "rail", "side", "list"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
   }
@@ -31,7 +31,7 @@ test("Customize has the Menu style choice in every hub, and it carries across hu
   // One grid of the same cards: the older themes are drawn there too, not by the big look picker.
   assert.ok(!theme.includes("<LookPicker"), "no separate picker for the older themes");
   assert.match(extras, /<ThemePreview colors=\{themeColors\(t\)\} \/>/);
-  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook"\]/);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook", "sideMark"\]/);
 });
 
 test("the stylesheet and its font load with the app", () => {

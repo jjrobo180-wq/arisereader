@@ -38,7 +38,7 @@ test("the iPad sheet lists plugins A–Z and searches them", () => {
 test("every hub opens its look's menu from the bottom bar", () => {
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
-    assert.match(src, /<PhoneLookMenu look=\{phoneLook\}/, page);
+    assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
     assert.match(src, /look=\{phoneLook\} pluginsOpen=\{lookMenu\}/, page);
     assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
     assert.match(src, /phoneLook === "rail" && <PhoneRailStrip/, page);

@@ -1,0 +1,30 @@
+// Side hubs (the owner, Dec 5, 2026; prototypes 11, 12 and 14): on a phone the hubs are always down the left side, as a
+// letter in a square or a circle, or as their names, in every hub; on a computer it is the Quiet menu.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { MENU_LOOKS, SIDE_MARKS, cleanLayout, phoneLookOf, setSideMark } from "../shared/hubLayout";
+
+test("Side hubs is a style with a Square, Circle or Words choice that is kept", () => {
+  assert.ok(MENU_LOOKS.some((m) => m.id === "side"));
+  assert.deepEqual(SIDE_MARKS.map((m) => m.id), ["square", "circle", "words"]);
+  assert.equal(phoneLookOf("side", false), "side");
+  assert.equal(phoneLookOf("side", true), "side", "night keeps the strip, in its dark colors");
+  const kept = cleanLayout({ ...setSideMark(cleanLayout({ menuLook: "side" } as any), "words") } as any);
+  assert.equal(kept.menuLook, "side");
+  assert.equal(kept.sideMark, "words");
+  assert.equal((cleanLayout({ menuLook: "side", sideMark: "hexagon" } as any) as any).sideMark, undefined);
+});
+
+test("every hub draws the strip, and its menu opens Quiet's way (Night's at night)", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.match(s, /phoneLook === "side" && <PhoneSideRail [^>]*mark=\{layout\.sideMark \?\? "square"\} night=\{night\}/, f);
+    assert.match(s, /look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, f);
+  }
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.plm-side-circle \.plm-side-mark \{ border-radius: 50%; \}/);
+  assert.match(css, /\[data-phone-look="side"\] main \{ padding-left: 76px !important; \}/);
+  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /now === "side" && <div className="mt-3" data-testid="side-mark-picker">/);
+  assert.match(readFileSync("client/src/lib/sharedLook.ts", "utf8"), /"menuLook", "sideMark"\]/);
+});

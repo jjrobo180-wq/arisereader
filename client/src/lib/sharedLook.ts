@@ -10,7 +10,7 @@ const NIGHT_KEY = "arise-night";
 const LOOK_KEY = "arise-shared-look";
 const OLD_NIGHT = { life: "arise-todo-night", work: "arise-hub-night" } as const;
 export type Hub = keyof typeof OLD_NIGHT;
-const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose", "menuLook"] as const;
+const LOOK_PARTS = ["theme", "menuSide", "deskSide", "menuClose", "menuLook", "sideMark"] as const;
 type Look = Partial<Record<(typeof LOOK_PARTS)[number], string>> & { at?: string; night?: boolean };
 export const SHARED_LOOK_EVENT = "arise:shared-look";
 
@@ -78,7 +78,7 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   }
   if (!sameBothHubs()) return layout;
   const out: any = { ...layout };
-  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && (k in out || k === "menuLook")) out[k] = local[k];
+  for (const k of LOOK_PARTS) if (typeof local[k] === "string" && (k in out || k === "menuLook" || k === "sideMark")) out[k] = local[k];
   // A menu style and another theme never mix (shared/hubLayout.ts): a quiet style keeps Classic's colors. A hidden
   // theme remembered on this device goes back to the default (Quiet), like one saved on the account.
   if (out.menuLook === "classic" && typeof out.theme === "string" && !SHOWN_THEMES.includes(out.theme)) out.menuLook = "quiet";
