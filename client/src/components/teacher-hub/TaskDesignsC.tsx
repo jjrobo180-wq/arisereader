@@ -14,7 +14,6 @@ const hm = (t: Task) => (t.dueTime ? clock12(t.dueTime).replace(/ ?[AP]M$/, "") 
 const wd = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short" });
 const md = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const wmd = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-const hubWord = (p: DesignProps) => (p.hubKey === "work" ? "Work" : p.hubKey === "family" ? "Family" : "Life");
 const read = <X,>(key: string, fallback: X): X => { try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as X) : fallback; } catch { return fallback; } };
 const write = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } };
 const daysLate = (iso: string, today: string) => Math.round((new Date(`${today}T12:00:00`).getTime() - new Date(`${iso}T12:00:00`).getTime()) / 86_400_000);
@@ -170,7 +169,7 @@ export function Focus({ p }: { p: DesignProps }) {
     <button type="button" onClick={startPause} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }} data-testid="focus-start">{running ? "Pause" : started && leftNow > 0 ? "Resume" : started ? "Again" : "Start"}</button>
     <button type="button" onClick={later} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }}>Later</button></div>;
   const allToday = base.length + doneToday.length;
-  const head = <div className="flex items-center gap-2 text-[13px]" style={{ color: k.muted }}><span className="hidden flex-1 lg:inline">{hubWord(p)} / Tasks / Focus</span><span className="flex-1 lg:hidden">{cur ? `Focus · ${doneToday.length + 1} of ${allToday}` : "Focus"}</span>
+  const head = <div className="flex items-center gap-2 text-[13px]" style={{ color: k.muted }}><span className="hidden flex-1 lg:inline">Focus</span><span className="flex-1 lg:hidden">{cur ? `Focus · ${doneToday.length + 1} of ${allToday}` : "Focus"}</span>
     <span className="hidden gap-2 lg:inline-flex">{(["list", "focus"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-md px-3 capitalize" style={mode === m ? { background: "#e9e8ee", color: "#191919", fontWeight: 600 } : { background: k.raised, color: k.ink }}>{m}</button>)}</span>
     <button type="button" onClick={() => setMode(mode === "focus" ? "list" : "focus")} className="min-h-10 text-[14px] font-semibold lg:hidden" style={{ color: k.accent }}>{mode === "focus" ? "List" : "Focus"}</button><DesignTools p={p} k={k} /></div>;
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
@@ -250,7 +249,7 @@ export function Bells({ p }: { p: DesignProps }) {
   const nextIdx = !isToday ? 0 : at >= 0 ? at + 1 : periods.findIndex((x) => x.start > mins);
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
   return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-9 lg:pt-[26px]" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-bells">
-    <div className="flex items-center gap-2"><p className="m-0 flex-1 text-[13px]" style={{ color: k.muted }}>{hubWord(p)} / Tasks</p><button type="button" onClick={() => setEditing((v) => !v)} className="min-h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Bells</button><DesignTools p={p} k={k} /></div>
+    <div className="flex items-center gap-2"><span className="flex-1" /><button type="button" onClick={() => setEditing((v) => !v)} className="min-h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Bells</button><DesignTools p={p} k={k} /></div>
     <div className="mb-3 mt-2.5 flex items-end gap-3 lg:mb-[18px] lg:mt-3"><h2 className="m-0 flex-1 text-[32px] font-bold tracking-[-0.02em] lg:text-[40px]">By bell</h2><span className="hidden text-[14px] lg:inline" style={{ color: k.muted }}>{dayName} · {status}</span></div>
     {setupPanel}
     {!periods.length ? <p className="py-8 text-center text-[14px]" style={{ color: k.muted }}>Add at least two bell times with “Bells”.</p> : <>

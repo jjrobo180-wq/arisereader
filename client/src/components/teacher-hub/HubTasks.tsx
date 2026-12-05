@@ -18,7 +18,8 @@ import { openAsk, startTaskAsk } from "@/lib/ariseAsks";
 import { parseTaskAsk, type AriseAsk } from "@shared/ariseAsks";
 import { TASK_LOOKS, type TaskLook } from "@shared/taskLooks";
 import { LookMenu, TaskLookView, type AnyLook } from "@/components/teacher-hub/TaskLooks";
-import { TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
+import { DesignTail, TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
+import { TASK_DESIGN_INFO } from "@shared/taskDesigns";
 import { TASK_DESIGNS, type TaskDesign } from "@shared/taskDesigns";
 import { DailySection } from "@/components/daily/DailyCheckins";
 import { RiseCard } from "@/components/daily/Rise";
@@ -271,8 +272,13 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
         newAsks={newAsks} onArise={arise ? () => { setAiTab(true); openAsk(null); } : undefined}
         search={search} setSearch={setSearch} sort={sort} setSort={setSort} empty={emptyText} customize={lookMenu} daily={daily} />}
       {!design && arise && parseTaskAsk(quick) && <p className="flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="arise-hint"><Sparkles className="h-3.5 w-3.5" />Arise's AI will make this and send you a notification when it's ready.</p>}
-      {daily && look !== "today" && (view === "all" || view === "today") && <DailySection d={daily} dark={look === "tiles"} />}
-      {extra && (view === "all" || view === "today") && <div>{extra}</div>}
+      {design ? (view === "all" || view === "today") && (daily || extra) && <DesignTail design={design}>
+        {daily && <DailySection d={daily} dark={TASK_DESIGN_INFO[design].theme === "night"} />}
+        {extra && <div>{extra}</div>}
+      </DesignTail> : <>
+        {daily && look !== "today" && (view === "all" || view === "today") && <DailySection d={daily} dark={look === "tiles"} />}
+        {extra && (view === "all" || view === "today") && <div>{extra}</div>}
+      </>}
       {!design && (view === "all" || view === "today") && !search.trim() && <RecentlyDone tasks={workspace.tasks} onUndo={(taskId) => setWorkspace((p) => ({ ...p, tasks: undoTask(p.tasks, taskId, Date.now()) }))} />}
     </> :
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)]">

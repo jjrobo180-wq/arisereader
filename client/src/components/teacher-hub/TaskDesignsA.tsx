@@ -1,7 +1,7 @@
 // Tasks designs 1–5 in the new themes (shared/taskDesigns.ts), built from their prototypes: 1 Quiet list, 2 Today
 // ring, 3 Mac Finder, 4 Lilac board, 5 Night agenda. Each works on a phone and a computer.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { AlarmClock, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Inbox, List as ListIcon, Search } from "lucide-react";
 import { addDays, dueState, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { dayGroups } from "@shared/taskLooks";
@@ -154,9 +154,10 @@ export function FinderLists({ p }: { p: DesignProps }) {
   const tod = undone.filter((t) => t.dueDate === p.today).sort(byDue);
   const up = undone.filter((t) => t.dueDate > p.today).sort(byDue);
   const shown = page ?? "today";
-  const tiles: { id: FPage; name: string; n: number; color: string }[] = [
-    { id: "today", name: "Today", n: tod.length + late.length, color: "#0a84ff" }, { id: "late", name: "Late", n: late.length, color: "#d70015" },
-    { id: "upcoming", name: "Upcoming", n: up.length, color: "#ff9f0a" }, { id: "all", name: "All", n: undone.length, color: "#6e6e73" },
+  // Each tile's own symbol in its color, like Reminders on a Mac (plain dots read as unfinished, Dec 5, 2026).
+  const tiles: { id: FPage; name: string; n: number; color: string; Icon: typeof Search }[] = [
+    { id: "today", name: "Today", n: tod.length + late.length, color: "#0a84ff", Icon: CalendarDays }, { id: "late", name: "Late", n: late.length, color: "#ff3b30", Icon: AlarmClock },
+    { id: "upcoming", name: "Upcoming", n: up.length, color: "#ff9500", Icon: CalendarClock }, { id: "all", name: "All", n: undone.length, color: "#5e5ce6", Icon: Inbox },
   ];
   const titleOf = (id: FPage) => tiles.find((t) => t.id === id)?.name || p.lists.find((l) => l.id === id)?.name || "Tasks";
   const sections = (id: FPage): { title: string; color: string; tasks: Task[] }[] => {
@@ -189,12 +190,12 @@ export function FinderLists({ p }: { p: DesignProps }) {
     <label className="mb-3.5 flex items-center gap-2 rounded-[10px] px-3 text-[15px]" style={{ background: "#e3e3e8", color: "#8e8e93" }}><Search className="h-4 w-4" aria-hidden="true" />
       <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (e.target.value) setPage((x) => x ?? "all"); }} placeholder="Search" aria-label="Search to-dos" className="min-h-[38px] flex-1 bg-transparent outline-none" style={{ color: k.ink }} /></label>
     <div className="grid grid-cols-2 gap-2.5">{tiles.map((t) => <button key={t.id} type="button" onClick={() => { setPage(t.id); setQ(""); }} aria-pressed={shown === t.id && !!page}
-      className="rounded-[12px] bg-white p-3 text-left" style={shown === t.id ? { boxShadow: `inset 0 0 0 2px ${t.color}` } : undefined} data-testid={`finder-tile-${t.id}`}>
-      <span className="flex justify-between"><span className="h-7 w-7 rounded-full" style={{ background: t.color }} /><b className="text-[22px]">{t.n}</b></span>
-      <span className="mt-2 block text-[14px] font-semibold" style={{ color: k.muted }}>{t.name}</span></button>)}</div>
+      className="rounded-[12px] bg-white p-3 text-left shadow-[0_1px_2px_rgba(0,0,0,.04)]" style={shown === t.id && page ? { boxShadow: `inset 0 0 0 2px ${t.color}` } : undefined} data-testid={`finder-tile-${t.id}`}>
+      <span className="flex items-start justify-between"><span className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white" style={{ background: t.color }}><t.Icon className="h-[17px] w-[17px]" strokeWidth={2.2} /></span><b className="text-[24px] font-bold leading-none tracking-[-0.01em]">{t.n}</b></span>
+      <span className="mt-2.5 block text-[14px] font-semibold" style={{ color: k.muted }}>{t.name}</span></button>)}</div>
     <p className="mb-1.5 mt-5 px-1 text-[13px] font-bold" style={{ color: k.muted }}>MY LISTS</p>
     <ul className="overflow-hidden rounded-[12px] bg-white">{p.lists.map((l) => <li key={l.id}><button type="button" onClick={() => { setPage(l.id); setQ(""); }} className="flex w-full items-center gap-3 border-b px-3.5 py-3 text-left text-[16px]" style={{ borderColor: k.line, background: shown === l.id ? "#eef5ff" : undefined }}>
-      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: l.color }} /><span className="flex-1">{l.name}</span><span style={{ color: "#8e8e93" }}>{undone.filter((t) => t.listId === l.id).length} ›</span></button></li>)}
+      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white" style={{ background: l.color }}><ListIcon className="h-[15px] w-[15px]" strokeWidth={2.4} /></span><span className="flex-1">{l.name}</span><span style={{ color: "#8e8e93" }}>{undone.filter((t) => t.listId === l.id).length} ›</span></button></li>)}
       {!p.lists.length && <li className="px-3.5 py-3 text-[15px]" style={{ color: k.muted }}>No lists yet</li>}</ul>
     {newList === null ? <button type="button" onClick={() => setNewList("")} className="mt-3 min-h-10 px-1 text-[15px]" style={{ color: k.accent }}>+ New list</button>
       : <form onSubmit={(e) => { e.preventDefault(); if (newList.trim()) { const id = p.act.addList(newList.trim()); setPage(id); } setNewList(null); }} className="mt-3 flex gap-2"><input autoFocus value={newList} onChange={(e) => setNewList(e.target.value)} onBlur={() => !newList.trim() && setNewList(null)} placeholder="List name" aria-label="New list name" className="min-h-10 flex-1 rounded-[10px] bg-white px-3 text-[15px] outline-none" /><button type="submit" className="rounded-[10px] px-3 text-[15px] font-semibold text-white" style={{ background: k.accent }}>Add</button></form>}

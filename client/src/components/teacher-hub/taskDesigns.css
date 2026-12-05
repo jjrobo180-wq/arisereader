@@ -1,0 +1,33 @@
+/* The 15 Tasks designs (TaskDesigns.tsx) on a phone (the owner, Dec 5, 2026: "it needs a full screen, zoomed out,
+   and the sections below must match the top"). On a computer nothing here applies.
+   - The design reaches both edges of the screen, with no rounded box around it.
+   - The whole page takes the design's background, so the top of the page and the sections under the design carry on.
+   - Everything in it is drawn a little smaller, like the hub at 90% on a computer. */
+@media (max-width: 1023px) {
+  html[data-td-page] body,
+  html[data-td-page] #root,
+  html[data-td-page] .min-h-screen,
+  html[data-td-page] main { background: var(--td-page) !important; }
+  html[data-td-page] main .quiet-page-head, html[data-td-page] main .quiet-page-head * { color: var(--td-muted) !important; }
+
+  [data-task-design] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); width: 100vw; max-width: 100vw; }
+  [data-task-design] > * { zoom: 0.86; border-radius: 0 !important; box-shadow: none !important; }
+  /* Lilac board: its white page sits on lilac with a little lilac showing, not a box inside a box inside a box. */
+  [data-task-design="lilacBoard"] > * { padding-left: 8px !important; padding-right: 8px !important; }
+  [data-task-design="lilacBoard"] > * > div:first-child { border-radius: 18px !important; }
+
+  .task-design-tail { zoom: 0.86; }
+  .task-design-tail > * + * { margin-top: 12px; }
+}
+
+/* The sections under a design (daily check-ins and the like) use the design's accent for their links and buttons,
+   not the hub's purple, on a phone and a computer. */
+.task-design-tail :is([class*="text-violet"], [class*="text-indigo"], [class*="text-[#5b4"], [class*="text-[#6d5"], [class*="text-[#7c3"]) { color: var(--td-accent) !important; }
+
+/* Under a night design the cards are dark too (a white card under a dark page glared, Dec 5, 2026). */
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(.bg-white, [class*="bg-white/"], .bg-slate-50, [class*="bg-[#f"]) { background-color: #202020 !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is([class*="border-"], [class*="ring-"]) { border-color: #2c2c2c !important; --tw-ring-color: #2c2c2c !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(h1, h2, h3, h4, b, strong, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#1"], [class*="text-[#2"]) { color: #e9e8ee !important; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) :is(p, span, [class*="text-slate-5"], [class*="text-slate-6"], [class*="text-[#5"], [class*="text-[#6"]) { color: #9b9a97; }
+:is(.task-design-tail[data-td-theme="night"], html[data-td-dark] main [data-plugin-anchor]) [class*="shadow"] { box-shadow: none !important; }
+html[data-td-dark] main [data-plugin-anchor] { background-color: #202020 !important; border-color: #2c2c2c !important; color: #e9e8ee; box-shadow: none !important; }

@@ -403,6 +403,15 @@ html body [data-light-island] .border-slate-200, html body [data-light-island] .
 html body [data-light-island] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), html body [data-light-island] textarea, html body [data-light-island] select {
   background-color: #ffffff !important; color: #111018 !important; -webkit-text-fill-color: #111018 !important; border-color: #cbd5e1 !important; }
 html body [data-light-island] input::placeholder, html body [data-light-island] textarea::placeholder { color: #6b7280 !important; -webkit-text-fill-color: #6b7280 !important; opacity: 1; }
+/* The Tasks designs (TaskDesigns.tsx) are light islands with their own look: their text boxes keep their own
+   background (a white box inside a grey search bar looked broken on a phone, Dec 5, 2026) and their lines keep the
+   design's own color. */
+html body [data-light-island][data-task-design] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([class*="bg-"]),
+html body [data-light-island][data-task-design] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]).bg-transparent,
+html body [data-light-island][data-task-design] textarea:not([class*="bg-"]), html body [data-light-island][data-task-design] textarea.bg-transparent,
+html body [data-light-island][data-task-design] select:not([class*="bg-"]), html body [data-light-island][data-task-design] select.bg-transparent { background-color: transparent !important; border-color: transparent !important; -webkit-appearance: none; appearance: none; }
+html body [data-light-island][data-task-design] input::placeholder { color: #8e8e93 !important; -webkit-text-fill-color: #8e8e93 !important; }
+html body [data-light-island][data-task-design] :is(.border-t, .border-b, .border-slate-200, .border-slate-300) { border-color: var(--td-line) !important; }
 
 /* 2. Every dark theme and night mode: fixed dark text becomes the theme's text color, and fixed light
       backgrounds become its card color, so a word is never dark-on-dark (or light-on-light). */

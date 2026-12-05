@@ -143,3 +143,14 @@ test("every design is a choice in Customize, in every hub, and each has its view
   // The default stays the Today look until the owner picks one.
   assert.match(hub, /"today", ALL_LOOKS\)/);
 });
+
+// On a phone every design runs edge to edge on one surface, a bit smaller, with no second "Life / Tasks" (Dec 5, 2026).
+test("on a phone the designs fill the screen and the sections below match", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8");
+  assert.match(css, /\[data-task-design\] \{ margin-left: calc\(50% - 50vw\)/);
+  assert.match(css, /zoom: 0\.86/);
+  assert.match(css, /html\[data-td-page\] main \{ background: var\(--td-page\)|html\[data-td-page\] main[^{]*\{ background: var\(--td-page\)/);
+  assert.match(css, /html\[data-td-dark\] main \[data-plugin-anchor\] \{ background-color: #202020/);
+  for (const f of ["A", "B", "C"]) assert.doesNotMatch(readFileSync(`client/src/components/teacher-hub/TaskDesigns${f}.tsx`, "utf8"), /\/ Tasks<\/p>/);
+});
