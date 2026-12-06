@@ -1,0 +1,67 @@
+import { useEffect, type RefObject } from "react";
+
+/** An app that fills the hub's whole page area (Arise Mail, Arise Messenger's looks), so it blends into the page
+ *  instead of sitting in a box.
+ *
+ *  On a computer (`desktop` px wide or more) the app sits fixed from the hub's side menu (or the screen's left edge,
+ *  with the menu hidden: components/HubMenuToggle.tsx) to the right edge, from under any top bar to the bottom:
+ *  `--<prefix>-left` and `--<prefix>-top`.
+ *
+ *  On a phone the app stays in the page, so the hub's own line at the top (the hub name, ··· and the side strip of the
+ *  side look) keeps its spacing, and the app runs from there out to the screen's edges (or the side strip) and down to
+ *  the bottom of the screen, behind the floating tab bar: `--<prefix>-ml`, `--<prefix>-mr` (how far past the page's
+ *  padding to reach the edges), `--<prefix>-h` (its height) and `--<prefix>-pb` (room for the tab bar).
+ *
+ *  `attr` marks <html> while the app is open, for the CSS of each app (mail.css, messengerLooks.css). */
+export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, prefix, desktop }: { attr: string; prefix: string; desktop: number }) {
+  useEffect(() => {
+    const el = root.current;
+    const html = document.documentElement;
+    const main = el?.closest<HTMLElement>("main[data-tour]");
+    if (!on || !el || !main) return;
+    html.setAttribute(attr, "");
+    const names = ["left", "top", "ml", "mr", "h", "pb"].map((n) => `--${prefix}-${n}`);
+    const put = (name: string, px: number) => html.style.setProperty(`--${prefix}-${name}`, `${Math.max(0, Math.round(px))}px`);
+    const shown = (e: HTMLElement | null) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none" ? r : null; };
+    const fit = () => {
+      // A hub look can draw the page a little smaller (CSS zoom on the page): sizes are set in the page's own size.
+      const zoom = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
+      if (window.innerWidth >= desktop) {
+        const side = shown(document.querySelector<HTMLElement>("[data-hub-side]"));
+        // A bar across the top of the page (a hub look with a top bar) stays above it.
+        const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { if (el.contains(h)) return false; const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
+        put("left", (side ? side.right : 0) / z);
+        put("top", (bar ? bar.getBoundingClientRect().bottom : 0) / z);
+        return;
+      }
+      // The space the page gives it: its parent's inside (past any padding); its own top (the hub's line can sit above it).
+      const parent = el.parentElement ?? el;
+      const box = parent.getBoundingClientRect();
+      const pcs = getComputedStyle(parent);
+      const inLeft = box.left + (parseFloat(pcs.paddingLeft) || 0) * z, inRight = box.right - (parseFloat(pcs.paddingRight) || 0) * z;
+      const strip = shown(document.querySelector<HTMLElement>(".plm-side"));
+      const tabs = shown(document.querySelector<HTMLElement>('nav[data-testid$="tab-bar"]'));
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      put("ml", (inLeft - (strip ? strip.right : 0)) / z);
+      put("mr", (window.innerWidth - inRight) / z);
+      put("h", (window.innerHeight - top) / z);
+      put("pb", (tabs ? window.innerHeight - tabs.top + 8 : 0) / z);
+    };
+    fit();
+    const raf = requestAnimationFrame(fit);
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
+    const side = document.querySelector("[data-hub-side]");
+    if (watch && side) watch.observe(side);
+    if (watch) watch.observe(main);
+    const seen = new MutationObserver(() => fit());
+    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
+    const later = window.setTimeout(fit, 600);
+    window.addEventListener("resize", fit);
+    return () => {
+      cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
+      html.removeAttribute(attr);
+      for (const n of names) html.style.removeProperty(n);
+    };
+  }, [root, on, attr, prefix, desktop]);
+}

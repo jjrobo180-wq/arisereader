@@ -32,13 +32,22 @@
 /* The prototype layout (every look but Original): the "Arise Messenger: 10 prototypes" canvas, piece by piece. */
 /* The whole page, like Arise Mail: fixed from the hub's side menu to the edges on a computer, edge to edge on a phone. */
 html[data-msg-full] main[data-tour] > .quiet-page-head { display: none !important; }
-html[data-msg-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
 html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-pro-app"]) { margin: 0 !important; }
 [data-msg-look]:not([data-msg-look="original"]) { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
 @media (min-width: 1024px) {
+  html[data-msg-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
   html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { position: fixed; z-index: 25; top: var(--amsg-top, 0px); bottom: 0; left: var(--amsg-left, 0px); right: 0; height: auto !important; min-height: 0 !important; }
 }
 @media (max-width: 1023px) { [data-msg-look]:not([data-msg-look="original"]) { height: calc(100dvh - 9.5rem - env(safe-area-inset-bottom)) !important; min-height: 420px !important; } }
+/* A phone (lib/hubFill.ts): the hub's line at the top keeps its spacing; the Messenger runs from under it out to the
+   screen's edges (or the side strip) and down to the bottom, with room for the tab bar. */
+@media (max-width: 1023px) {
+  html[data-msg-full] main[data-tour] { padding-bottom: 0 !important; }
+  /* The page around it may not be a full screen tall as well (the hub's line sits above it): nothing to scroll. */
+  html[data-msg-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
+  html[data-msg-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
+  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { margin-left: calc(var(--amsg-ml, 0px) * -1) !important; margin-right: calc(var(--amsg-mr, 0px) * -1) !important; height: var(--amsg-h, calc(100dvh - 9.5rem - env(safe-area-inset-bottom))) !important; min-height: 320px !important; padding-bottom: var(--amsg-pb, 0px) !important; }
+}
 /* No rail: its Activity, Chats, Teams and Saved are the pills under the search. */
 [data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] { display: none !important; }
 /* The chat list: 340px, "Messages" 22px, a chip search, pills, 44px pictures. */

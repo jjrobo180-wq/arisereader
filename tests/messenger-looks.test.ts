@@ -43,7 +43,7 @@ test("the Messenger page has the Look button and paints itself from the look", (
 
 test("every look but Original is the prototype's layout: the whole page, no rail, pills, a catch-up bar (Dec 6, 2026)", () => {
   const ui = read("client/src/components/TeamChat.tsx");
-  for (const part of ['const proto = look !== "original"', "useHubFill(rootRef, proto && !!state)", 'className="tc-pills"', 'data-testid="tc-catchup-bar"', "data-tc-composer", '{proto ? "Messages" :']) assert.ok(ui.includes(part), part);
+  for (const part of ['const proto = look !== "original"', 'useHubFill(rootRef, proto && !!state, { attr: "data-msg-full", prefix: "amsg", desktop: 1024 })', 'className="tc-pills"', 'data-testid="tc-catchup-bar"', "data-tc-composer", '{proto ? "Messages" :']) assert.ok(ui.includes(part), part);
   assert.ok(ui.indexOf("const [state, setState]") < ui.indexOf("useHubFill(rootRef"), "the fill hook runs after the state it reads");
   const css = read("client/src/messengerLooks.css");
   const P = '[data-msg-look]:not([data-msg-look="original"])';

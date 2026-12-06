@@ -5,6 +5,7 @@
 // unsubscribe, keyboard shortcuts, Arise Intelligence summaries and replies, and Clean up for deleting in bulk
 // (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useHubFill } from "@/lib/hubFill";
 import {
   AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
   ListOrdered, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
@@ -21,39 +22,8 @@ import {
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
 import "./mail.css";
 
-/** Inside a hub, Arise Mail fills the whole page area (the owner, Dec 5, 2026): on a computer it sits fixed from the
- *  hub's side menu (or the screen's left edge, with the menu hidden: components/HubMenuToggle.tsx) to the right edge,
- *  top to bottom, so it blends into the page instead of sitting in a box. On a phone it runs in the page as before. */
-function useHubFill(root: React.RefObject<HTMLDivElement>) {
-  useEffect(() => {
-    const el = root.current;
-    const html = document.documentElement;
-    if (!el || !el.closest("main[data-tour]")) return;
-    html.setAttribute("data-mail-full", "");
-    const fit = () => {
-      const side = document.querySelector<HTMLElement>("[data-hub-side]");
-      const r = side?.getBoundingClientRect();
-      const left = r && r.width > 0 && getComputedStyle(side!).display !== "none" ? Math.max(0, r.right) : 0;
-      // A bar across the top of the page (a hub look with a top bar) stays above it.
-      const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
-      // A hub look can draw the page a little smaller (CSS zoom on the page): positions are set in the page's own size.
-      const zoom = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
-      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
-      html.style.setProperty("--amail-left", `${Math.round(left / z)}px`);
-      html.style.setProperty("--amail-top", `${Math.round((bar ? bar.getBoundingClientRect().bottom : 0) / z)}px`);
-    };
-    fit();
-    const raf = requestAnimationFrame(fit);
-    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
-    const side = document.querySelector("[data-hub-side]");
-    if (watch && side) watch.observe(side);
-    const seen = new MutationObserver(() => fit());
-    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
-    const later = window.setTimeout(fit, 600);
-    window.addEventListener("resize", fit);
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit); html.removeAttribute("data-mail-full"); html.style.removeProperty("--amail-left"); html.style.removeProperty("--amail-top"); };
-  }, [root]);
-}
+/** Inside a hub, Arise Mail fills the whole page area (lib/hubFill.ts): on a computer from the hub's side menu to the
+ *  edges, on a phone from the hub's top line to the screen's edges and bottom. */
 
 // ─── Small helpers ─────────────────────────────────────────────────────────
 
@@ -245,7 +215,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const [navOpen, setNavOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  useHubFill(rootRef);
+  useHubFill(rootRef, true, { attr: "data-mail-full", prefix: "amail", desktop: 900 });
 
   const say = useCallback((text: string, undo?: () => void) => { const id = Date.now(); setToast({ text, undo, id }); window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 8000 : 4000); }, []);
   // Back from Microsoft's sign-in screen.

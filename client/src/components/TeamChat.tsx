@@ -3,6 +3,7 @@
 // (Chat, Files, Notes, To-dos). Threads, pinned messages, people and "Catch me up" open in a panel on the right.
 // On a phone it's one column at a time.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useHubFill } from "@/lib/hubFill";
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, AtSign, BarChart3, Bell, BellOff, Bold, Bookmark, BookmarkCheck, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight,
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
@@ -81,37 +82,6 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
   </div>;
 }
 
-/** A prototype look fills the whole page area like Arise Mail (components/mail/MailApp.tsx useHubFill): on a
- *  computer it sits fixed from the hub's side menu to the right edge, top to bottom; on a phone it runs edge to edge. */
-function useHubFill(root: RefObject<HTMLDivElement>, on: boolean) {
-  useEffect(() => {
-    const el = root.current;
-    const html = document.documentElement;
-    if (!on || !el || !el.closest("main[data-tour]")) return;
-    html.setAttribute("data-msg-full", "");
-    const fit = () => {
-      const side = document.querySelector<HTMLElement>("[data-hub-side]");
-      const r = side?.getBoundingClientRect();
-      const left = r && r.width > 0 && getComputedStyle(side!).display !== "none" ? Math.max(0, r.right) : 0;
-      const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { if (el.contains(h)) return false; const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
-      const zoom = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
-      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
-      html.style.setProperty("--amsg-left", `${Math.round(left / z)}px`);
-      html.style.setProperty("--amsg-top", `${Math.round((bar ? bar.getBoundingClientRect().bottom : 0) / z)}px`);
-    };
-    fit();
-    const raf = requestAnimationFrame(fit);
-    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
-    const side = document.querySelector("[data-hub-side]");
-    if (watch && side) watch.observe(side);
-    const seen = new MutationObserver(() => fit());
-    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
-    const later = window.setTimeout(fit, 600);
-    window.addEventListener("resize", fit);
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit); html.removeAttribute("data-msg-full"); html.style.removeProperty("--amsg-left"); html.style.removeProperty("--amsg-top"); };
-  }, [root, on]);
-}
-
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {
   // The look (shared/messengerLooks.ts), picked with the Look button and kept on this device.
   const [look, setLookState] = useState<MessengerLook>(() => { try { const v = localStorage.getItem(MESSENGER_LOOK_KEY); return isMessengerLook(v) ? v : DEFAULT_MESSENGER_LOOK; } catch { return DEFAULT_MESSENGER_LOOK; } });
@@ -128,7 +98,8 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   // A prototype look (anything but Original) is the prototype's layout: no rail, filter pills, the whole page.
   const proto = look !== "original";
   const rootRef = useRef<HTMLDivElement>(null);
-  useHubFill(rootRef, proto && !!state);
+  // A prototype look fills the whole page area like Arise Mail (lib/hubFill.ts).
+  useHubFill(rootRef, proto && !!state, { attr: "data-msg-full", prefix: "amsg", desktop: 1024 });
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<View>(hub === "family" ? "teams" : "chat");
   const [open, setOpen] = useState<string | null>(null);

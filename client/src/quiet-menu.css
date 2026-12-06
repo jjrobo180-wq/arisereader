@@ -468,8 +468,6 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 /* The page sits beside the strip. */
 @media (max-width: 1023px) {
   [data-phone-look="side"] main { padding-left: 76px !important; }
-  /* Arise Mail sits right against the strip. */
-  html[data-mail-full]:not([data-hub-menu-hidden]) [data-phone-look="side"] main[data-tour] { padding-left: 64px !important; }
 }
 
 /* Closing (components/family-hub/PhoneLookMenu.tsx, Dec 5, 2026): each look leaves the way it came in. */

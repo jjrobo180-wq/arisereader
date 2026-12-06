@@ -158,7 +158,9 @@ test("the phone store names the hub once", () => {
 test("the hub menu hides from its own button and Arise Mail blends into the space", () => {
   const mail = readFileSync("client/src/components/mail/MailApp.tsx", "utf8");
   assert.ok(!/mail-hub-menu/.test(mail), "no menu button inside Mail");
-  assert.match(mail, /html\.style\.setProperty\("--amail-left"/);
+  assert.match(mail, /useHubFill\(rootRef, true, \{ attr: "data-mail-full", prefix: "amail", desktop: 900 \}\)/);
+  const fill = readFileSync("client/src/lib/hubFill.ts", "utf8");
+  assert.match(fill, /put\("left", /);
   const toggle = readFileSync("client/src/components/HubMenuToggle.tsx", "utf8");
   assert.match(toggle, /HUB_MENU_KEY = "hub-menu"/);
   assert.match(toggle, /useSavedChoice<"shown" \| "hidden">\(HUB_MENU_KEY/);
@@ -214,4 +216,26 @@ test("Mail, Bank and the Notes apps follow WorkHub's night mode too, and the app
   const idx = readFileSync("client/src/index.css", "utf8");
   assert.match(idx, /html\[data-hub-night="1"\] body \[data-testid="get-todo-app"\] \{ background:/);
   assert.match(idx, /html\[data-hub-night="1"\] body \[data-light-island\] :is\(\[data-testid="guide-tip"\]/);
+});
+
+// The owner (Dec 6, 2026, a Messenger screenshot): on a phone the hub's line ("Life ⌄ ···") ran into the screen's edges
+// and the app sat in a box with white bands. One shared fill (lib/hubFill.ts) for Mail and the Messenger's looks: the
+// page keeps its side padding on a phone, the app reaches past it to the edges (or the side strip) and down to the
+// bottom behind the tab bar, and the page has nothing left to scroll.
+test("on a phone Mail and Messenger fill to the edges and the bottom, and the hub's line keeps its spacing", () => {
+  const fill = readFileSync("client/src/lib/hubFill.ts", "utf8");
+  for (const n of ['put("ml"', 'put("mr"', 'put("h"', 'put("pb"']) assert.ok(fill.includes(n), n);
+  assert.match(fill, /const top = el\.getBoundingClientRect\(\)\.top \+ window\.scrollY;/);
+  assert.match(fill, /querySelector<HTMLElement>\("\.plm-side"\)/);
+  assert.ok(!/function useHubFill/.test(readFileSync("client/src/components/TeamChat.tsx", "utf8")), "one shared hook");
+  assert.ok(!/function useHubFill/.test(readFileSync("client/src/components/mail/MailApp.tsx", "utf8")), "one shared hook");
+  for (const [f, attr, pre] of [["client/src/components/mail/mail.css", "data-mail-full", "amail"], ["client/src/messengerLooks.css", "data-msg-full", "amsg"]] as const) {
+    const css = readFileSync(f, "utf8");
+    // The side padding is taken away on a computer only.
+    const zero = css.indexOf(`html[${attr}] main[data-tour] { padding-left: 0 !important;`);
+    assert.ok(zero > 0 && css.lastIndexOf("@media (min-width:", zero) > css.lastIndexOf("@media (max-width:", zero), f);
+    assert.ok(css.includes(`margin-left: calc(var(--${pre}-ml, 0px) * -1)`), f);
+    assert.ok(css.includes(`padding-bottom: var(--${pre}-pb, 0px)`), f);
+    assert.ok(css.includes(`html[${attr}] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }`), f);
+  }
 });

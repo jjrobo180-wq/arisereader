@@ -356,9 +356,17 @@
    reads as the app's sidebar. On a phone it runs in the page with no margins. */
 html[data-mail-full] main[data-tour] > .quiet-page-head { display: none !important; }
 html[data-mail-full] .amail { border: 0; border-radius: 0; box-shadow: none; }
-html[data-mail-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
 html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-pro-app"]) { margin: 0 !important; }
+/* A phone (lib/hubFill.ts): the hub's line at the top keeps its spacing; Mail runs from under it out to the screen's
+   edges (or the side strip) and down to the bottom, with room for the tab bar. */
+@media (max-width: 899px) {
+  html[data-mail-full] main[data-tour] { padding-bottom: 0 !important; }
+  html[data-mail-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
+  html[data-mail-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
+  html[data-mail-full] .amail { margin-left: calc(var(--amail-ml, 0px) * -1); margin-right: calc(var(--amail-mr, 0px) * -1); min-height: var(--amail-h, calc(100vh - 160px)); padding-bottom: var(--amail-pb, 0px); }
+}
 @media (min-width: 900px) {
+  html[data-mail-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
   html[data-mail-full] .amail { position: fixed; z-index: 25; top: var(--amail-top, 0px); bottom: 0; left: var(--amail-left, 0px); right: 0; height: auto; min-height: 0; transition: left .2s ease; }
   html[data-mail-full] .amail .am-nav { background: #f7f7f5; border-right: 1px solid #ececea; padding-top: 14px; }
   [data-quiet-night] .amail .am-nav, .todo-night .amail .am-nav, .hub-night .amail .am-nav { background: var(--m-side) !important; border-right-color: var(--m-line); }
