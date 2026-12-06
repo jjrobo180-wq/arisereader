@@ -4,12 +4,14 @@
 // reply, reply all, forward, files, signature, templates, send later, undo send, auto-reply, rules, blocked senders,
 // unsubscribe, keyboard shortcuts, Arise Intelligence summaries and replies, and Clean up for deleting in bulk
 // (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
   ListOrdered, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
-  Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
+  Palette, Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
 } from "lucide-react";
+import { DEFAULT_MAIL_LOOK, MAIL_LOOKS, MAIL_LOOK_KEY, isMailLook, mailLookVars, type MailLook } from "@shared/mailLooks";
+import { MESSENGER_LOOKS } from "@shared/messengerLooks";
 import { useAuth } from "@/context/AuthContext";
 import {
   CATEGORY_NAME, FOLDER_NAME, LABEL_COLORS, MAIL_LIMITS, cleanLocal, escapeHtml, forwardSubject, guideFor, inView, isSnoozed, matches, parseQuery, replyAllTo,
@@ -123,6 +125,11 @@ type ComposeState = { key: string; id?: string; via?: string; to: string; cc: st
 
 export default function MailApp() {
   const { token } = useAuth();
+  // The look (shared/mailLooks.ts), picked under Look in the side menu and kept on this device.
+  const [look, setLookState] = useState<MailLook>(() => { try { const v = localStorage.getItem(MAIL_LOOK_KEY); return isMailLook(v) ? v : DEFAULT_MAIL_LOOK; } catch { return DEFAULT_MAIL_LOOK; } });
+  const setLook = (l: MailLook) => { setLookState(l); try { localStorage.setItem(MAIL_LOOK_KEY, l); } catch { /* this visit only */ } };
+  const [looksOpen, setLooksOpen] = useState(false);
+  const lookAttrs = look === "auto" ? {} : { "data-mail-look": look, style: mailLookVars(look) as CSSProperties };
   const api = useMemo(() => mailApi(token), [token]);
   const [home, setHome] = useState<MailHome | null>(null);
   const [problem, setProblem] = useState("");
@@ -138,8 +145,8 @@ export default function MailApp() {
     return () => window.clearInterval(t);
   }, [load]);
 
-  if (loading && !home) return <div className="amail amail-center" data-testid="arise-mail"><Loader2 className="am-spin" size={22} /><p>Opening Arise Mail…</p></div>;
-  if (!home) return <div className="amail amail-center" data-testid="arise-mail"><p>{problem}</p><button type="button" className="am-btn" onClick={() => void load()}>Try again</button></div>;
+  if (loading && !home) return <div className="amail amail-center" data-testid="arise-mail" {...lookAttrs}><Loader2 className="am-spin" size={22} /><p>Opening Arise Mail…</p></div>;
+  if (!home) return <div className="amail amail-center" data-testid="arise-mail" {...lookAttrs}><p>{problem}</p><button type="button" className="am-btn" onClick={() => void load()}>Try again</button></div>;
   if (!home.address) return <MailSetup home={home} api={api} onDone={() => void load()} />;
   return <MailMain home={home} setHome={setHome} api={api} reload={load} />;
 }
@@ -162,7 +169,7 @@ function MailSetup({ home, api, onDone }: { home: MailHome; api: MailApi; onDone
     setBusy(true); setErr("");
     try { await api.claim(cleanLocal(local)); onDone(); } catch (e: any) { setErr(e?.message || "That didn't work."); } finally { setBusy(false); }
   };
-  return <div className="amail amail-setup" data-testid="arise-mail">
+  return <div className="amail amail-setup" data-testid="arise-mail" {...lookAttrs}>
     <div className="am-setup-card">
       <span className="am-setup-mark"><Mail size={26} /></span>
       <h2>Get your Arise address</h2>
@@ -428,6 +435,13 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     <div className="am-nav-list">
       <button type="button" className="am-nav-row" aria-current={panel === "cleanup" ? "page" : undefined} onClick={() => { setPanel("cleanup"); setNavOpen(false); }} data-testid="mail-nav-cleanup"><Wand2 size={16} /><span>Clean up</span></button>
       <button type="button" className="am-nav-row" aria-current={panel === "settings" ? "page" : undefined} onClick={() => { setPanel("settings"); setNavOpen(false); }} data-testid="mail-nav-settings"><Settings size={16} /><span>Settings</span></button>
+      <button type="button" className="am-nav-row" aria-expanded={looksOpen} onClick={() => setLooksOpen((o) => !o)} data-testid="mail-nav-look"><Palette size={16} /><span>Look</span><em>{MAIL_LOOKS.find((l) => l.id === look)?.label}</em></button>
+      {looksOpen && <div className="am-look-list" role="group" aria-label="Mail look">
+        {MAIL_LOOKS.map((l) => { const c = MESSENGER_LOOKS.find((x) => x.id === l.id)?.colors; return <button key={l.id} type="button" className="am-nav-row" aria-pressed={look === l.id} title={l.detail} onClick={() => setLook(l.id)} data-testid={`mail-look-${l.id}`}>
+          <span className="am-look-swatch" style={{ background: c ? c.card : "linear-gradient(135deg,#fff 50%,#191919 50%)" }} aria-hidden><i style={{ background: c ? (c.rail === "transparent" ? c.page : c.rail) : "transparent" }} /><b style={{ background: c ? c.accent : "#2383e2" }} /></span>
+          <span>{l.label}</span>{look === l.id && <Check size={15} />}
+        </button>; })}
+      </div>}
     </div>
   </nav>;
 
@@ -522,7 +536,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     </div>}
   </section>;
 
-  return <div ref={rootRef} className="amail" data-testid="arise-mail">
+  return <div ref={rootRef} className="amail" data-testid="arise-mail" {...lookAttrs}>
     {navOpen && <button type="button" className="am-scrim" aria-label="Close folders" onClick={() => setNavOpen(false)} />}
     {nav}
     {panel === "mail" && <>
