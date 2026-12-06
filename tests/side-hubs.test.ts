@@ -49,3 +49,7 @@ test("no Square; Circle and Words have the Home button too; the choices are just
   const pick = readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8");
   assert.ok(!/>Life<\/span>/.test(pick));
 });
+
+test("the side styles are named for what they look like (Dec 5, 2026)", () => {
+  assert.deepEqual(SIDE_MARKS.map((m) => m.label), ["Colored circles", "Names", "Plain letters"]);
+});
