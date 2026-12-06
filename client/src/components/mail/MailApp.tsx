@@ -123,13 +123,21 @@ type Panel = "mail" | "cleanup" | "settings" | "accounts";
 type Toast = { text: string; undo?: () => void; id: number };
 type ComposeState = { key: string; id?: string; via?: string; to: string; cc: string; bcc: string; showCc: boolean; subject: string; html: string; replyOf?: string; forwardOf?: string; newFiles: File[]; kept: MailFile[]; min?: boolean };
 
+/** The look (shared/mailLooks.ts), picked under Look in the side menu and kept on this device. Every Mail screen
+ *  (loading, setup, the mailbox) reads it, and a pick tells the others. */
+const MAIL_LOOK_EVENT = "arise-mail-look";
+function useMailLook() {
+  const read = (): MailLook => { try { const v = localStorage.getItem(MAIL_LOOK_KEY); return isMailLook(v) ? v : DEFAULT_MAIL_LOOK; } catch { return DEFAULT_MAIL_LOOK; } };
+  const [look, setLookState] = useState<MailLook>(read);
+  useEffect(() => { const on = () => setLookState(read()); window.addEventListener(MAIL_LOOK_EVENT, on); return () => window.removeEventListener(MAIL_LOOK_EVENT, on); }, []);
+  const setLook = (l: MailLook) => { setLookState(l); try { localStorage.setItem(MAIL_LOOK_KEY, l); } catch { /* this visit only */ } window.dispatchEvent(new Event(MAIL_LOOK_EVENT)); };
+  const lookAttrs = look === "auto" ? {} : { "data-mail-look": look, style: mailLookVars(look) as CSSProperties };
+  return { look, setLook, lookAttrs };
+}
+
 export default function MailApp() {
   const { token } = useAuth();
-  // The look (shared/mailLooks.ts), picked under Look in the side menu and kept on this device.
-  const [look, setLookState] = useState<MailLook>(() => { try { const v = localStorage.getItem(MAIL_LOOK_KEY); return isMailLook(v) ? v : DEFAULT_MAIL_LOOK; } catch { return DEFAULT_MAIL_LOOK; } });
-  const setLook = (l: MailLook) => { setLookState(l); try { localStorage.setItem(MAIL_LOOK_KEY, l); } catch { /* this visit only */ } };
-  const [looksOpen, setLooksOpen] = useState(false);
-  const lookAttrs = look === "auto" ? {} : { "data-mail-look": look, style: mailLookVars(look) as CSSProperties };
+  const { lookAttrs } = useMailLook();
   const api = useMemo(() => mailApi(token), [token]);
   const [home, setHome] = useState<MailHome | null>(null);
   const [problem, setProblem] = useState("");
@@ -154,6 +162,7 @@ export default function MailApp() {
 // ─── Picking an address ────────────────────────────────────────────────────
 
 function MailSetup({ home, api, onDone }: { home: MailHome; api: MailApi; onDone: () => void }) {
+  const { lookAttrs } = useMailLook();
   const first = cleanLocal(home.settings.name || home.accountEmail.split("@")[0] || "");
   const [local, setLocal] = useState(first);
   const [check, setCheck] = useState<{ free: boolean; message: string } | null>(null);
@@ -214,6 +223,8 @@ const NAV_FOLDERS: { id: MailView["folder"]; icon: ReactNode }[] = [
 const viewName = (v: MailView, labels: MailLabel[]) => v.label ? labels.find((l) => l.id === v.label)?.name ?? "Label" : v.folder === "starred" ? "Starred" : v.folder === "snoozed" ? "Snoozed" : v.folder === "all" ? "All mail" : v.folder === "unread" ? "Unread" : FOLDER_NAME[v.folder as MailFolder];
 
 function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f: (h: MailHome | null) => MailHome | null) => void; api: MailApi; reload: (quiet?: boolean) => Promise<void> }) {
+  const { look, setLook, lookAttrs } = useMailLook();
+  const [looksOpen, setLooksOpen] = useState(false);
   const { list, settings } = home;
   const address = home.address!;
   // Accounts the person logged in to (Gmail, iCloud, Outlook…): their mail comes in, and mail can go out from them.
