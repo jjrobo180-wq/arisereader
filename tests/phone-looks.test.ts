@@ -59,7 +59,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     assert.match(src, /\{\(quiet \|\| phoneLook\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
     assert.match(src, /\{!quiet && <HubBanner [^>]*tabsOnly \/>\}/, page);
   }
-  assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs > :not\(:first-child\) \{ display: none; \}/);
+  assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
 });
 
 test("a phone look never recolors a page's own headers (the Tasks page's purple top washed out in Lilac)", () => {
@@ -118,4 +118,17 @@ test("Lilac slides the real page aside and back, with no stand-in to swap", () =
   assert.match(css, /html\.plm-lilac-on \[data-phone-look="lilac"\] main\[data-tour\] \{ transform: translate\(250px/);
   assert.ok(!/plm-slide-back|plm-slide-aside/.test(css));
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.ok(!/page=\{\{ crumb/.test(readFileSync(f, "utf8")), f);
+});
+
+// "Work / Home" on every page, and a gap above the title (the owner, Dec 5, 2026): both gone, in every hub.
+test("no Hub / Page line on any page, and no gap above the page title on a phone", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /<div className="quiet-crumbs"><span className="flex-1" \/>/, f);
+    assert.ok(!/crumb=\{`/.test(src), `${f}: no crumb in the rail strip`);
+  }
+  assert.ok(!/plm-railstrip-crumb/.test(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8")));
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.plm-pagehead \{ padding: 0 4px 4px; margin-top: 0 !important; \}/);
+  assert.match(css, /\[data-phone-look\] main > \.plm-side \+ \* \{ margin-top: 0 !important; \}/);
 });

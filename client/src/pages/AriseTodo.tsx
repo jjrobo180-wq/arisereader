@@ -2041,9 +2041,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
         {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} />}
-        {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} crumb={`${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`} />}
+        {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />}
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
-          <div className="quiet-crumbs"><span className="truncate">{custom ? customSpace!.name : familySpace ? "Family" : "Life"} / {shown === "home" ? "Home" : quietLabel(shown)}</span><span className="flex-1" />
+          {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
+          <div className="quiet-crumbs"><span className="flex-1" />
             <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
             <LockButton /><FocusButton />
             <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}

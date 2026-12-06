@@ -48,12 +48,12 @@ export function useHubChips(current: HubSwitchCurrent): HubChip[] {
 const go = (href: string, e?: MouseEvent) => switchHub(href as "#/workhub", e);
 
 /** Spaces rail on a phone: a thin row of hub icons at the top of the page, so switching hubs is one tap. */
-export function PhoneRailStrip({ current, crumb, className = "" }: { current: HubSwitchCurrent; crumb: string; className?: string }) {
+export function PhoneRailStrip({ current, className = "" }: { current: HubSwitchCurrent; className?: string }) {
   const hubs = useHubChips(current);
   return <div className={`plm-railstrip ${className}`} data-testid="phone-rail-strip">
     {hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} title={h.name} aria-label={h.name} aria-current={h.on ? "page" : undefined}
       style={h.on ? { background: h.color, color: "#fff" } : { color: h.color }} data-testid={`phone-rail-${h.id}`}>{h.name.slice(0, 1).toUpperCase()}</a>)}
-    <span className="flex-1" /><span className="plm-railstrip-crumb">{crumb}</span>
+    <span className="flex-1" />
   </div>;
 }
 
