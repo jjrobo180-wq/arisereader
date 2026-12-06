@@ -239,3 +239,10 @@ test("on a phone Mail and Messenger fill to the edges and the bottom, and the hu
     assert.ok(css.includes(`html[${attr}] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }`), f);
   }
 });
+
+// The owner (Dec 6, 2026): a white strip above the Messenger's chat list on a computer in WorkHub. Pinned to the window,
+// the app takes no margin from the page's spacing above it.
+test("on a computer Mail and Messenger sit flush at the top, with no margin from the page", () => {
+  assert.match(readFileSync("client/src/messengerLooks.css", "utf8"), /html\[data-msg-full\] \[data-msg-look\]:not\(\[data-msg-look="original"\]\) \{ position: fixed;[^}]*margin: 0 !important; \}/);
+  assert.match(readFileSync("client/src/components/mail/mail.css", "utf8"), /html\[data-mail-full\] \.amail \{ position: fixed;[^}]*margin: 0 !important; \}/);
+});

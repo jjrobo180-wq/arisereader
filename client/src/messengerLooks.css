@@ -36,7 +36,7 @@ html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-p
 [data-msg-look]:not([data-msg-look="original"]) { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
 @media (min-width: 1024px) {
   html[data-msg-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
-  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { position: fixed; z-index: 25; top: var(--amsg-top, 0px); bottom: 0; left: var(--amsg-left, 0px); right: 0; height: auto !important; min-height: 0 !important; }
+  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { position: fixed; z-index: 25; top: var(--amsg-top, 0px); bottom: 0; left: var(--amsg-left, 0px); right: 0; height: auto !important; min-height: 0 !important; margin: 0 !important; } /* no gap from the page's spacing above it (WorkHub) */
 }
 @media (max-width: 1023px) { [data-msg-look]:not([data-msg-look="original"]) { height: calc(100dvh - 9.5rem - env(safe-area-inset-bottom)) !important; min-height: 420px !important; } }
 /* A phone (lib/hubFill.ts): the hub's line at the top keeps its spacing; the Messenger runs from under it out to the
