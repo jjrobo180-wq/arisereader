@@ -37,11 +37,15 @@ test("opening counts by name, any case, and keeps the 150 most recent", () => {
   assert.equal(noteUse(use, "  ", 1), use);
 });
 
-test("the choice is kept with the layout; anything else is the usual order", () => {
+test("the choice is kept with the layout; a hub never set starts on Most used (the owner, Dec 6, 2026)", async () => {
   assert.equal(cleanLayout({ menuSort: "recent" }).menuSort, "recent");
   assert.equal(cleanLayout({ menuSort: "used" }).menuSort, "used");
-  assert.equal(cleanLayout({ menuSort: "set" }).menuSort, undefined);
-  assert.equal(cleanLayout({ menuSort: "random" }).menuSort, undefined);
+  assert.equal(cleanLayout({ menuSort: "set" }).menuSort, "set", "A to Z, once picked, is kept");
+  assert.equal(cleanLayout({ menuSort: "random" }).menuSort, "used");
+  assert.equal(cleanLayout({}).menuSort, "used", "every current and new hub");
+  const { cleanLifeLayout } = await import("../shared/lifeLayout");
+  assert.equal((cleanLifeLayout({} as any) as any).menuSort, "used", "LifeHub, FamilyHub and every hub of your own too");
+  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /onClick=\{\(\) => setLayout\(\{ \.\.\.layout, menuSort: o\.id \}\)\}/, "A to Z is saved as a choice");
 });
 
 test("every hub: picked in Customize, applied to the computer's menu and the phone menu, counted on open", () => {

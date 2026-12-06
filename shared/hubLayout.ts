@@ -167,10 +167,12 @@ export type AnyLayout = {
 };
 
 export type MenuSort = "set" | "recent" | "used";
+/** Where every hub's menu order starts (the owner, Dec 6, 2026). */
+export const DEFAULT_MENU_SORT: MenuSort = "used";
 export const MENU_SORTS: { id: MenuSort; label: string; detail: string }[] = [
   { id: "set", label: "A to Z", detail: "The usual order: A–Z, or the order you set in the Classic menu." },
   { id: "recent", label: "Most recent", detail: "The plugins you opened last come first." },
-  { id: "used", label: "Most used", detail: "The plugins you open most come first." },
+  { id: "used", label: "Most used", detail: "The plugins you open most come first. Every hub starts on this." },
 ];
 /** How often and when each plugin was last opened from this hub's menu, kept on the device (by the plugin's name). */
 export type MenuUse = Record<string, { n: number; at: number }>;
@@ -280,9 +282,11 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const lookAt = typeof r.lookAt === "string" && r.lookAt.length <= 40 && !Number.isNaN(Date.parse(r.lookAt)) ? r.lookAt : "";
   const drawerOrder = cleanIds(r.drawerOrder, 200), drawerHidden = cleanIds(r.drawerHidden, 200), quickAdd = Array.isArray(r.quickAdd) ? cleanIds(r.quickAdd, 24) : null;
   const menuLook = menuLookRaw;
-  const menuSort: MenuSort | null = r.menuSort === "recent" || r.menuSort === "used" ? r.menuSort : null;
+  // Every hub, current and new, starts on Most used for everyone (the owner, Dec 6, 2026); A to Z or Most recent, once
+  // picked, is kept. Each hub keeps its own (it isn't one of the looks shared between hubs, client/src/lib/sharedLook.ts).
+  const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
   const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
-  return { ...(menuLook ? { menuLook } : {}), ...(menuSort ? { menuSort } : {}), ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
+  return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
 }
 
