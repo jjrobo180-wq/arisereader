@@ -13,7 +13,7 @@ import { cleanScheduleRows, schedulePhotoPrompt } from "../shared/hubSchedulePho
 import type { Express, RequestHandler } from "express";
 import {
   HUB_IMPORT, HUB_IMPORT_KINDS, HUB_IMPORT_LIMITS, cleanDate, cleanHubImport, emptyHubImport, hubImportCount, linesToTasks,
-  type HubField, type HubImportItems,
+  type HubField, type HubImportItems, type HubImportKind,
 } from "../shared/teacherHub";
 import { BLOCKS_MAX, BLOCK_NAME_MAX } from "../shared/hubBlocks";
 import { READ_ROWS_MAX, cleanReadRows } from "../shared/hubMinutesBulk";
@@ -102,9 +102,10 @@ function fieldLine(name: string, field: HubField): string {
 }
 
 /** What the AI is told: the lists it may fill, how to write values, and to copy rather than invent. */
-export function hubImportPrompt(today: string, timeZone: string, students: string[]): string {
+/** `only`: one plugin's "Fill with AI" (the owner, Dec 5, 2026): everything goes into that plugin's one list. */
+export function hubImportPrompt(today: string, timeZone: string, students: string[], only?: HubImportKind): string {
   const weekday = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
-  const lists = HUB_IMPORT_KINDS.map((kind) => {
+  const lists = (only ? [only] : HUB_IMPORT_KINDS).map((kind) => {
     const spec = HUB_IMPORT[kind];
     return `- ${kind}: ${spec.label}. ${spec.hint}\n  fields: ${Object.entries(spec.fields).map(([name, field]) => fieldLine(name, field as HubField)).join(", ")}`;
   }).join("\n");
@@ -115,7 +116,7 @@ export function hubImportPrompt(today: string, timeZone: string, students: strin
 
 Today is ${weekday}, ${today}. The teacher's time zone is ${timeZone}.
 
-Sort what you find into these lists. Use only these lists and these fields.
+${only ? `The teacher is filling one list, ${HUB_IMPORT[only].label}. Put everything that belongs in it there, as that list's items, and leave out anything that doesn't fit it.` : "Sort what you find into these lists. Use only these lists and these fields."}
 ${lists}
 
 How to write values:
@@ -228,6 +229,9 @@ export function registerTeacherHubImportRoutes(app: Express, authMiddleware: Req
       if (images.length > HUB_IMPORT_LIMITS.images) return res.status(400).json({ message: `Add up to ${HUB_IMPORT_LIMITS.images} photos at a time.` });
       if (!photosOk(images)) return res.status(400).json({ message: "One of those photos could not be read. Try a screenshot or a JPEG photo." });
       const students = namesFrom(req.body?.students, 400, 80);
+      // One plugin's "Fill with AI": only that plugin's list comes back.
+      const only: HubImportKind | undefined = HUB_IMPORT_KINDS.includes(req.body?.only) ? req.body.only : undefined;
+      const keepOnly = <T extends Record<string, unknown[]>>(items: T): T => (only ? Object.fromEntries(Object.entries(items).map(([k, v]) => [k, k === only ? v : []])) as T : items);
 
       const parts: AiPart[] = [];
       let found = emptyHubImport();
@@ -260,7 +264,7 @@ export function registerTeacherHubImportRoutes(app: Express, authMiddleware: Req
 
       if (!parts.length) {
         if (!hubImportCount(found)) return res.status(400).json({ message: calendarName || file ? "No upcoming events were found in that calendar file." : "Type or paste something, or add a photo or a file." });
-        return res.json({ items: found, usedAI: false, summary: `${found.events.length} ${found.events.length === 1 ? "event" : "events"} from ${calendarName || "your calendar file"}.` });
+        return res.json({ items: keepOnly(found), usedAI: false, summary: `${found.events.length} ${found.events.length === 1 ? "event" : "events"} from ${calendarName || "your calendar file"}.` });
       }
 
       if (!aiConfigured()) {
@@ -276,12 +280,12 @@ export function registerTeacherHubImportRoutes(app: Express, authMiddleware: Req
       if (asks.retryAfter(key) > 0) return res.status(429).json({ message: `You have used AI ${HUB_IMPORT_LIMITS.perDay} times today. You can use it again tomorrow.` });
       asks.fail(key);
 
-      const reply = parseAiReply(await askAI({ system: hubImportPrompt(today, timeZone, students), parts }));
+      const reply = parseAiReply(await askAI({ system: hubImportPrompt(today, timeZone, students, only), parts }));
       if (!reply) return res.status(502).json({ message: "The AI's answer could not be understood. Try again." });
       const items = cleanHubImport(reply.items && typeof reply.items === "object" ? reply.items : reply, today);
       items.events = [...found.events, ...items.events].slice(0, HUB_IMPORT_LIMITS.items);
       const summary = typeof reply.summary === "string" ? reply.summary.replace(/\s+/g, " ").trim().slice(0, 240) : "";
-      return res.json({ items, usedAI: true, summary });
+      return res.json({ items: keepOnly(items), usedAI: true, summary });
     } catch (error: any) {
       if (error instanceof HubFileError || error instanceof HubCalendarError) return res.status(400).json({ message: error.message });
       if (error instanceof HubAiError) return res.status(502).json({ message: error.message });

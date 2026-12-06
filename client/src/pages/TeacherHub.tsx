@@ -97,6 +97,7 @@ import { TemplateIcon } from "@/components/templates/templateCatalog";
 import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
+import { FillWithAiButton } from "@/components/FillWithAi";
 import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
@@ -149,7 +150,7 @@ import { HomeParts, WORK_PARTS, type HomePart } from "@/components/teacher-hub/H
 import { HOME_SECTIONS, MENU_CLOSES, MENU_SIDES, cleanLayout, isPinId, moveSection, pinId, showSection, unpinId, type HomeSection, type HubLayout } from "@shared/hubLayout";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import {
-  HUB_IMPORT, HUB_IMPORT_KINDS, clock12, cleanHubImport, describeHubAdded, mergeHubImport, updateStudent,
+  HUB_IMPORT, HUB_IMPORT_KINDS, clock12, cleanHubImport, describeHubAdded, mergeHubImport, updateStudent, type HubImportKind,
   WORK_ADD_ON_TABS, type AttendanceEntry, type HubImportItems, type HubTab, type Student, type Task, type Workspace,
   HUB_TABS, isTabOn,
   replaceCalendarEvents,
@@ -634,7 +635,7 @@ function TeacherHubPage() {
   useEffect(() => { const f = () => { setNight(readNight("work")); setAutoNight(nightAuto()); setLookTick((x) => x + 1); }; window.addEventListener(SHARED_LOOK_EVENT, f); window.addEventListener("storage", f); return () => { window.removeEventListener(SHARED_LOOK_EVENT, f); window.removeEventListener("storage", f); }; }, []);
   // "Add with AI": the panel that reads pasted text, photos and files into the Hub.
   /** "Add with AI": how it opens, a document handed to it (from Drive or a student's profile), and what everything it adds gets linked to. */
-  const [adding, setAdding] = useState<{ start?: "photo" | "file"; preload?: { file?: File; text?: string; title?: string }; links?: HubLink[] } | null>(null);
+  const [adding, setAdding] = useState<{ start?: "photo" | "file"; preload?: { file?: File; text?: string; title?: string }; links?: HubLink[]; /** One plugin's "Fill with AI". */ only?: HubImportKind } | null>(null);
   const [added, setAdded] = useState<{ words: string; tab: HubTab | null } | null>(null);
   // The tab used last in each group, so tapping the group opens it again.
   const [lastInGroup, setLastInGroup] = useState<Partial<Record<HubGroupId, HubTab>>>({});
@@ -709,7 +710,9 @@ function TeacherHubPage() {
     return prev;
   }), [setWorkspaceRaw]);
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */
-  const startAdding = (x: { start?: any }) => { if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
+  /** The plugin open now, when it can be filled with AI (shared/teacherHub.ts HUB_IMPORT: each list and its screen). */
+  const fillKind: HubImportKind | null = HUB_IMPORT_KINDS.find((k) => k !== "emails" && k !== "tasks" && HUB_IMPORT[k].tab === tab) ?? null; // Tasks has its own, beside Customize
+  const startAdding = (x: { start?: any; only?: HubImportKind; preload?: any; links?: any }) => { if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
   // The teacher's accent, handed to the stylesheet as a pair of custom properties.
   const accent = cleanAccent(workspace.profile.accent) || DEFAULT_ACCENT;
   // Left for pages outside the hub (the Reader page reads it as ACCENT_KEY) so they can match.
@@ -1540,10 +1543,6 @@ function TeacherHubPage() {
             <span className="hidden sm:contents duo:hidden"><SaveBadge view={view} /></span>
             {!osCore && workBell}
 
-            {/* On a phone this lives in the floating add button instead, so the header stays clear. */}
-            <button type="button" onClick={() => startAdding({})} className="hidden min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-3 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 sm:inline-flex sm:px-4 duo:hidden" data-testid="hub-add-with-ai">
-              <WandSparkles className="h-4 w-4" /> <span>Add<span className="hidden sm:inline"> with AI</span></span>
-            </button>
             <LockButton className="hidden sm:inline-flex duo:hidden" />
             <FocusButton className="hidden lg:inline-flex duo:hidden" />
             {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
@@ -1618,7 +1617,7 @@ function TeacherHubPage() {
                 <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{space?.name ?? "WorkHub"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
               </a>
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
-              <button type="button" onClick={() => startAdding({})} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
+              <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
               {!osCore && bellFor("quiet-row", "Inbox")}
               <div className="quiet-label quiet-spaces-label">Hubs</div>
               <HubSwitch current={space ? `space:${space.id}` : "hub"} list />
@@ -1927,6 +1926,9 @@ function TeacherHubPage() {
             {tab === "overview" && <h2 className="quiet-title">Home</h2>}
             {!quiet && <HubBanner hub={space ?? "work"} night={night} barBg="bg-transparent" tabsOnly />}
           </div>}
+          {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
+              file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}
+          {fillKind && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row"><FillWithAiButton onClick={() => startAdding({ only: fillKind })} label={HUB_IMPORT[fillKind].label} /></div>}
           {/* Vacation mode (shared/hubNotify.ts): a quiet note while WorkHub's notifications are paused. */}
           {(() => { const v = cleanHubNotify(workspace.notify).vacation; const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
             if (!v.on || (v.until && v.until < today)) return null;
@@ -2178,17 +2180,8 @@ function TeacherHubPage() {
                   agenda: (
               <HubAgenda workspace={workspace} onOpenCalendar={() => setTab("calendar")} onOpenMeetings={() => setTab("iep")} />
                   ),
-                  add: (
-              <Card title="Add things fast" collapseKey="home-add">
-                <p className="mb-4 text-sm text-slate-600">Skip the typing. AI reads what you give it and sorts it into your Hub, and you check it before anything is saved.</p>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                  <QuickAdd icon={<WandSparkles className="h-5 w-5" />} title="Paste or ask" detail="A list, notes, an email, or “plan my week”" onClick={() => startAdding({})} />
-                  <QuickAdd icon={<ImagePlus className="h-5 w-5" />} title="Photo or screenshot" detail="Reminders, notes or a calendar" onClick={() => startAdding({ start: "photo" })} />
-                  <QuickAdd icon={<Upload className="h-5 w-5" />} title="Upload a file" detail="Excel, Word, PDF or CSV" onClick={() => startAdding({ start: "file" })} />
-                  <QuickAdd icon={<Link2 className="h-5 w-5" />} title="Connect a calendar" detail="Google, Outlook or Apple" onClick={() => setTab("calendar")} />
-                </div>
-              </Card>
-                  ),
+                  // "Add things fast" (Add with AI) is gone (the owner, Dec 5, 2026): each plugin that can be filled has its own Fill with AI.
+                  add: null,
                   calendar: (
               // The same calendar as the Calendar tab (Home still showed the older one).
               <div data-testid="home-calendar"><HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} /></div>
@@ -2389,7 +2382,6 @@ function TeacherHubPage() {
               const own = [
                 // On a phone the AI assistant opens from here, so only one round button sits over the page.
                 ...(window.matchMedia?.("(max-width: 639px)").matches ? [{ key: "chat", label: "Arise Intelligence", detail: "Knows your work, updates WorkHub", icon: <Sparkles className="h-4 w-4" />, go: () => openAi() }] : []),
-                { key: "ai", label: "With AI", detail: "Paste, photo or file", icon: <WandSparkles className="h-4 w-4" />, go: () => startAdding({}) },
                 { key: "event", label: "Event or reminder", detail: "", icon: <Calendar className="h-4 w-4" />, go: () => setQuickEvent(true) },
                 { key: "task", label: "To-do", detail: "", icon: <CheckSquare className="h-4 w-4" />, go: () => setTab("tasks"), tab: "tasks" as HubTab },
                 { key: "student", label: "Student", detail: "", icon: <Users className="h-4 w-4" />, go: () => setTab("caseload"), tab: "caseload" as HubTab },
@@ -2436,7 +2428,7 @@ function TeacherHubPage() {
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}
       {homeTask && workspace.tasks.some((t) => t.id === homeTask) && <TaskModal task={workspace.tasks.find((t) => t.id === homeTask) || null} today={TODAY()}
         onSave={(fields) => { const [y, m, d] = (fields.dueDate || "").split("-").map(Number); if (sendHomeAsk(fields.dueDate && !/\b(by|before|on|due)\b/i.test(fields.title) ? `${fields.title} by ${m}/${d}/${y}` : fields.title, fields.priority, homeTask)) return; setWorkspace((p) => ({ ...p, tasks: saveTask(p.tasks, homeTask, fields, id) })); }} onClose={() => setHomeTask(null)} onDelete={() => remove("tasks", homeTask)} />}
-      {adding && <HubImport token={token} students={workspace.students.map((s) => s.name)} start={adding.start} preload={adding.preload} onAdd={addFound} onClose={() => setAdding(null)} />}
+      {adding && <HubImport token={token} students={workspace.students.map((s) => s.name)} start={adding.start} preload={adding.preload} only={adding.only} onAdd={addFound} onClose={() => setAdding(null)} />}
       {view.kind === "blocked" && view.block === "conflict" && <ConflictDialog onUseNewest={sync.useNewest} onKeepMine={sync.keepMine} onDownload={() => downloadHubCopy(workspace)} />}
       <SnoozeBar />
       {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in WorkHub while the app is open. */}

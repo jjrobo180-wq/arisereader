@@ -19,6 +19,9 @@ import { LookMenu } from "@/components/teacher-hub/TaskLooks";
 import { DesignTail, TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
 import { DEFAULT_TASK_DESIGN, TASK_DESIGNS, type TaskDesign } from "@shared/taskDesigns";
 import { CheckinSheet } from "@/components/daily/DailyCheckins";
+import HubImport from "@/components/teacher-hub/HubImport";
+import { useAuth } from "@/context/AuthContext";
+import { cleanHubImport, mergeHubImport } from "@shared/teacherHub";
 import { checkinIdOf, checkinTasks, isCheckinTask } from "@shared/checkinTasks";
 import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
@@ -197,6 +200,19 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     archive: (id) => { const t = workspace.tasks.find((x) => x.id === id); if (t) archive(t, true); },
     addList: (name) => { const list = { id: makeId(), name: name.slice(0, 60), color: TASK_LIST_COLORS[lists.length % TASK_LIST_COLORS.length] }; setWorkspace((p) => ({ ...p, taskLists: [...cleanTaskLists(p.taskLists), list] })); return list.id; },
   };
+  // Fill with AI (the owner, Dec 5, 2026), in every hub's Tasks: a paste, a photo or a file read into to-dos, checked
+  // before they're added (HubImport, `only: "tasks"`).
+  const { token } = useAuth();
+  const [filling, setFilling] = useState(false);
+  const fillTasks = (items: import("@shared/teacherHub").HubImportItems) => {
+    const safe = cleanHubImport(items, today);
+    const n = safe.tasks.length;
+    // The new to-dos go on the list picked now, if one is.
+    setWorkspace((p) => { const had = new Set(p.tasks.map((t) => t.id)); const next = mergeHubImport(p, safe, makeId, null).workspace;
+      return listId === "all" ? next : { ...next, tasks: next.tasks.map((t) => (had.has(t.id) ? t : { ...t, listId })) }; });
+    setFilling(false);
+    toast(n ? `Added ${n} ${n === 1 ? "to-do" : "to-dos"}.` : "Nothing was added.");
+  };
   // Check-in rows in the designs are not to-dos: changing, deleting or tucking one away does nothing to it.
   const [checkinOpen, setCheckinOpen] = useState<string | null>(null);
   const checkinSafeActs: typeof designActs = { ...designActs,
@@ -214,7 +230,8 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
         toggle: (t) => { if (!isCheckinTask(t.id)) return toggle(t); const c = daily?.items.find((x) => x.id === checkinIdOf(t.id)); if (c && daily!.toggle(c) === "open") setCheckinOpen(c.id); },
         edit: (id) => (isCheckinTask(id) ? setCheckinOpen(checkinIdOf(id)) : setEditing({ id })),
         act: checkinSafeActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
-        customize: lookMenu, hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} />
+        customize: lookMenu, fill: () => setFilling(true), hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} />
+      {filling && <HubImport token={token} students={plain ? [] : workspace.students.map((x) => x.name)} only="tasks" onAdd={fillTasks} onClose={() => setFilling(false)} />}
       {daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
       {(view === "all" || view === "today") && extra && <DesignTail design={design}><div>{extra}</div></DesignTail>}
     </>}

@@ -5,7 +5,7 @@
 import { isCheckinTask } from "@shared/checkinTasks";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Plus, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
 import { friendlyDate, addDays } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { repeatLabel, type TaskView } from "@shared/hubTasks";
@@ -36,6 +36,8 @@ export type DesignProps = {
   quickPlaceholder: string;
   newAsks: number; onArise?: () => void;
   customize: (dark?: boolean) => ReactNode;
+  /** Fill with AI (Dec 5, 2026): a paste, a photo or a file read into to-dos. */
+  fill?: () => void;
   /** Which hub, for things kept on this device (the bell times). */
   hubKey: string;
   /** A message at the bottom, with Undo and the like. */
@@ -77,7 +79,9 @@ export const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDat
 
 /** The design's top-right buttons: Customize (to switch designs) and Arise. */
 export function DesignTools({ p, k }: { p: DesignProps; k: Tokens }) {
-  return <span className="inline-flex shrink-0 items-center gap-2">{p.customize(k.dark)}{p.onArise && <button type="button" onClick={p.onArise} data-testid="task-look-arise"
+  return <span className="inline-flex shrink-0 items-center gap-2">{p.fill && <button type="button" onClick={p.fill} aria-label="Fill with AI" title="Fill with AI: paste, a photo or a file" data-testid="task-fill-ai"
+    className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold text-white" style={{ background: "linear-gradient(135deg, #8b5cf6, #6366f1)" }}>
+    <WandSparkles className="h-4 w-4" /><span className="hidden sm:inline">Fill with AI</span></button>}{p.customize(k.dark)}{p.onArise && <button type="button" onClick={p.onArise} data-testid="task-look-arise"
     className="inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised, color: k.ink }}>
     <Sparkles className="h-4 w-4" />Arise{p.newAsks > 0 && <span className="rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white">{p.newAsks}</span>}</button>}</span>;
 }

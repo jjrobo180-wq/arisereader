@@ -557,7 +557,7 @@ export function CalendarPanel({ workspace, setWorkspace, token, makeId, title = 
             <div data-testid="agenda-today-empty">
               <Empty>{agendaDay !== today ? "Nothing on this day." : earlier > 0 && !showPast ? "Nothing else on today." : "Nothing on today."} Week and Month show what is coming up.</Empty>
             </div>
-          ) : <Empty>Nothing coming up. Tap Add event, connect a calendar, or use Add with AI on a screenshot of your calendar.</Empty>
+          ) : <Empty>Nothing coming up. Tap Add event, connect a calendar, or use Fill with AI on a screenshot of your calendar.</Empty>
         )}
 
         {view === "week" && (

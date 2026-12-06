@@ -1,7 +1,7 @@
-// Arise WorkHub: "Add with AI". The teacher types or pastes something, adds photos
-// or screenshots, or uploads a file. The server reads it and sends back suggested
-// items; the teacher checks them here, fixes anything that is off, and only then
-// are they added to the Hub.
+// "Fill with AI" (the owner, Dec 5, 2026: it replaced the hub-wide "Add with AI"): on a plugin that can be filled,
+// you type or paste something, add photos or screenshots, or upload a file, and the server reads it into that
+// plugin's own list (`only`). You check what it found here, fix anything that's off, and only then is it added.
+// A document handed in (a Drive file, a student's papers) is read the same way, into any list.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { ArrowLeft, Check, Edit3, ImagePlus, Loader2, Upload, WandSparkles, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
@@ -9,7 +9,7 @@ import {
   HUB_IMPORT, HUB_IMPORT_KINDS, HUB_IMPORT_LIMITS, describeHubItem, emptyHubImport, hubImportCount,
   type HubField, type HubImportItem, type HubImportItems, type HubImportKind,
 } from "@shared/teacherHub";
-import { Field, GhostButton, PrimaryButton, Select, TextArea } from "./ui";
+import { Field, GhostButton, Select, TextArea } from "./ui";
 
 type Attachment =
   | { id: string; kind: "image"; name: string; dataUrl: string }
@@ -59,6 +59,22 @@ export async function toBase64(file: File): Promise<string> {
   return btoa(binary);
 }
 
+/** What you could ask each plugin for, shown in its box. */
+const FILL_EXAMPLE: Partial<Record<HubImportKind, string>> = {
+  tasks: "Make a to-do list to get ready for Jordan's IEP meeting on Friday.",
+  events: "Put the school's December dates on my calendar.",
+  meetings: "Add Maya's annual IEP review on the 14th at 3:30.",
+  goals: "Write two reading goals for Isaiah from this progress report.",
+  notes: "Turn these meeting notes into a tidy note.",
+  students: "Add the students on this class list.",
+  lessons: "Plan three reading lessons on main idea.",
+  schedules: "Add this week's schedule from the photo.",
+  parentLogs: "Log the calls in this list.",
+  attendance: "Mark today's attendance from this sheet.",
+  behavior: "Give points from this list.",
+  grades: "Enter the scores from this gradebook photo.",
+};
+
 const newId = () => `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
 type Props = {
@@ -72,9 +88,12 @@ type Props = {
   start?: "photo" | "file";
   /** A document handed in (a Drive file, say) and what to ask about it; read straight away. */
   preload?: { file?: File; text?: string; title?: string };
+  /** The plugin being filled: everything found goes into its list. */
+  only?: HubImportKind;
 };
 
-export default function HubImport({ token, students, onAdd, onClose, start, preload }: Props) {
+export default function HubImport({ token, students, onAdd, onClose, start, preload, only }: Props) {
+  const what = only ? HUB_IMPORT[only].label : "";
   const [text, setText] = useState(preload?.text || "");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
@@ -157,6 +176,7 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
           today: localDay(),
           timeZone: localZone(),
           students,
+          ...(only ? { only } : {}),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -187,47 +207,51 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
   const canRead = !busy && (!!text.trim() || attachments.length > 0);
 
   return (
-    <div className="fixed inset-0 kb-sheet z-[60] flex items-end justify-center bg-slate-950/55 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Add with AI" data-testid="hub-import">
+    <div className="fixed inset-0 kb-sheet z-[60] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={only ? `Fill ${what} with AI` : "Read with AI"} data-testid="hub-import" data-fill={only || undefined}>
       <div
-        className={`flex max-h-[94dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl ${dragging ? "ring-4 ring-teal-400" : ""}`}
+        className={`flex max-h-[94dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[28px] bg-white shadow-[0_-12px_60px_rgba(15,10,40,.25)] sm:rounded-[28px] ${dragging ? "ring-4 ring-violet-400" : ""}`}
         onDragOver={(e) => { e.preventDefault(); if (!found) setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={found ? undefined : onDrop}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-lg font-bold tracking-tight text-slate-950"><WandSparkles className="h-5 w-5 shrink-0 text-teal-600" /> {found ? "Check what was found" : "Add with AI"}</div>
-            <p className="mt-1 text-sm text-slate-600">
+        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-slate-200 sm:hidden" aria-hidden />
+        <div className="flex items-start gap-3 px-5 pb-3 pt-4 sm:px-6 sm:pt-5">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white shadow-[0_6px_18px_rgba(109,74,255,.35)]" style={{ background: "linear-gradient(135deg, #8b5cf6, #6366f1)" }} aria-hidden><WandSparkles className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[19px] font-bold leading-tight tracking-tight text-slate-950">{found ? "Check what was found" : only ? `Fill ${what} with AI` : "Read with AI"}</h2>
+            <p className="mt-1 text-[13.5px] leading-snug text-slate-500">
               {found
                 ? found.summary || (total ? `${total} ${total === 1 ? "thing" : "things"} to add.` : "")
-                : "Paste or type anything, add a photo or screenshot, or upload a file. It gets sorted into your Hub, and you check it before anything is saved."}
+                : only ? `Type, paste, add a photo or upload a file. Everything goes into ${what}, and you check it before it's added.` : "Everything found is sorted where it belongs, and you check it before it's added."}
             </p>
           </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="-m-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 disabled:opacity-40"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="-mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 disabled:opacity-40"><X className="h-[18px] w-[18px]" /></button>
         </div>
 
         {!found && (
           <>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
-              <TextArea
-                ref={textRef}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onPaste={onPaste}
-                maxLength={HUB_IMPORT_LIMITS.textChars}
-                placeholder={"Paste a list, notes, an email or a class roster…\n\nOr ask for something: “Make a to-do list to get ready for Jordan's IEP meeting on Friday.”"}
-                className="min-h-40"
-                aria-label="Type or paste here"
-                data-testid="hub-import-text"
-              />
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button type="button" onClick={() => photoRef.current?.click()} className="flex min-h-14 items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 text-left hover:bg-slate-50">
-                  <ImagePlus className="h-5 w-5 shrink-0 text-teal-600" />
-                  <span><span className="block text-sm font-semibold text-slate-900">Photo or screenshot</span><span className="block text-xs text-slate-500">Reminders, notes, a calendar, a whiteboard</span></span>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-4 sm:px-6">
+              <div className="rounded-[20px] bg-slate-50 p-1 ring-1 ring-slate-200/80 focus-within:bg-white focus-within:ring-2 focus-within:ring-violet-400">
+                <TextArea
+                  ref={textRef}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onPaste={onPaste}
+                  maxLength={HUB_IMPORT_LIMITS.textChars}
+                  placeholder={only ? `Paste or type anything for ${what}: a list, notes, an email…\n\nOr ask: “${FILL_EXAMPLE[only] || "Make a list for next week."}”` : "Paste a list, notes, an email or a class roster…"}
+                  className="min-h-36 !border-0 !bg-transparent !shadow-none !ring-0 text-[15px]"
+                  aria-label="Type or paste here"
+                  data-testid="hub-import-text"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => photoRef.current?.click()} className="flex min-h-[60px] items-center gap-3 rounded-[18px] bg-slate-50 px-3.5 text-left ring-1 ring-slate-200/80 transition hover:bg-violet-50 active:scale-[.99]" data-testid="hub-import-photo-btn">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><ImagePlus className="h-[18px] w-[18px]" /></span>
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">Photo</span><span className="block truncate text-[12px] text-slate-500">or a screenshot</span></span>
                 </button>
-                <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-14 items-center gap-3 rounded-2xl border border-slate-200 px-4 py-3 text-left hover:bg-slate-50">
-                  <Upload className="h-5 w-5 shrink-0 text-teal-600" />
-                  <span><span className="block text-sm font-semibold text-slate-900">Upload a file</span><span className="block text-xs text-slate-500">Excel, Word, PDF, CSV or a calendar file</span></span>
+                <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-[60px] items-center gap-3 rounded-[18px] bg-slate-50 px-3.5 text-left ring-1 ring-slate-200/80 transition hover:bg-violet-50 active:scale-[.99]" data-testid="hub-import-file-btn">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><Upload className="h-[18px] w-[18px]" /></span>
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">File</span><span className="block truncate text-[12px] text-slate-500">Excel, Word, PDF, CSV</span></span>
                 </button>
               </div>
               <input ref={photoRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} data-testid="hub-import-photo" />
@@ -236,34 +260,34 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
               {attachments.length > 0 && (
                 <ul className="flex flex-wrap gap-2" aria-label="Added photos and files">
                   {attachments.map((a) => (
-                    <li key={a.id} className="flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-1 pr-1 text-sm">
+                    <li key={a.id} className="flex max-w-full items-center gap-2 rounded-2xl bg-slate-50 py-1 pl-1 pr-1 text-sm ring-1 ring-slate-200/80">
                       {a.kind === "image"
-                        ? <img src={a.dataUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                        : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-teal-700"><Upload className="h-4 w-4" /></span>}
+                        ? <img src={a.dataUrl} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                        : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-700"><Upload className="h-4 w-4" /></span>}
                       <span className="min-w-0 truncate text-slate-700">{a.name}</span>
-                      <button type="button" aria-label={`Remove ${a.name}`} onClick={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-white hover:text-red-600"><X className="h-4 w-4" /></button>
+                      <button type="button" aria-label={`Remove ${a.name}`} onClick={() => setAttachments((list) => list.filter((x) => x.id !== a.id))} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-white hover:text-red-600"><X className="h-4 w-4" /></button>
                     </li>
                   ))}
                 </ul>
               )}
 
-              {error && <div className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</div>}
-              <p className="text-xs leading-5 text-slate-500">
-                What you add here is sent to an AI service to be read. A.R.I.S.E. does not keep the photo, file or text you send. Leave out anything you are not allowed to share. You can also copy a screenshot and paste it into the box.
+              {error && <div className="rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700" role="alert">{error}</div>}
+              <p className="px-1 text-[11.5px] leading-[1.5] text-slate-400">
+                Sent to an AI service to be read; A.R.I.S.E. doesn't keep it. Leave out anything you're not allowed to share. You can paste a screenshot into the box too.
               </p>
             </div>
-            <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
-              <GhostButton onClick={onClose}>Cancel</GhostButton>
-              <PrimaryButton onClick={() => void read()} disabled={!canRead}>
-                {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Reading…</> : <><WandSparkles className="h-4 w-4" /> Read it</>}
-              </PrimaryButton>
+            <div className="flex items-center gap-2 border-t border-slate-100 px-5 py-3 pb-[max(0.75rem,var(--sab-live))] sm:px-6">
+              <button type="button" onClick={onClose} className="min-h-12 rounded-2xl px-4 text-[15px] font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
+              <button type="button" onClick={() => void read()} disabled={!canRead} className="ml-auto inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(99,102,241,.3)] transition disabled:opacity-40 disabled:shadow-none sm:flex-none" style={{ background: "linear-gradient(135deg, #8b5cf6, #6366f1)" }} data-testid="hub-import-read">
+                {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Reading…</> : <><WandSparkles className="h-4 w-4" /> {only ? "Fill it" : "Read it"}</>}
+              </button>
             </div>
           </>
         )}
 
         {found && (
           <>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-3 sm:px-6">
               {total === 0 && (
                 <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-600">
                   Nothing to add was found. Try a clearer photo, or paste the words instead.
@@ -309,11 +333,11 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
                 </section>
               ))}
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 sm:px-6">
+            <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3 pb-[max(0.75rem,var(--sab-live))] sm:px-6">
               <GhostButton onClick={() => { setFound(null); setError(""); }}><ArrowLeft className="h-4 w-4" /> Back</GhostButton>
-              <PrimaryButton onClick={() => onAdd(chosen)} disabled={chosenCount === 0}>
-                <Check className="h-4 w-4" /> {chosenCount ? `Add ${chosenCount} to my Hub` : "Nothing chosen"}
-              </PrimaryButton>
+              <button type="button" onClick={() => onAdd(chosen)} disabled={chosenCount === 0} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-5 text-[15px] font-semibold text-white shadow-[0_8px_20px_rgba(99,102,241,.3)] disabled:opacity-40 disabled:shadow-none" style={{ background: "linear-gradient(135deg, #8b5cf6, #6366f1)" }} data-testid="hub-import-add">
+                <Check className="h-4 w-4" /> {chosenCount ? (only ? `Add ${chosenCount} to ${what}` : `Add ${chosenCount}`) : "Nothing chosen"}
+              </button>
             </div>
           </>
         )}
