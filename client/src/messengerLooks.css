@@ -29,25 +29,78 @@
 [data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-bubble"].bg-\[\#eef0f6\] { color: var(--m-text) !important; }
 [data-msg-look]:not([data-msg-look="original"]) [data-tc-head] { background: var(--m-card) !important; backdrop-filter: none !important; }
 
-/* Each look's own shape. */
-[data-msg-look="quiet"], [data-msg-look="right"], [data-msg-look="list"], [data-msg-look="night"] { border-radius: 14px !important; box-shadow: none !important; }
+/* The prototype layout (every look but Original): the "Arise Messenger: 10 prototypes" canvas, piece by piece. */
+/* The whole page, like Arise Mail: fixed from the hub's side menu to the edges on a computer, edge to edge on a phone. */
+html[data-msg-full] main[data-tour] > .quiet-page-head { display: none !important; }
+html[data-msg-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
+html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-pro-app"]) { margin: 0 !important; }
+[data-msg-look]:not([data-msg-look="original"]) { border-radius: 0 !important; border: 0 !important; box-shadow: none !important; }
+@media (min-width: 1024px) {
+  html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { position: fixed; z-index: 25; top: var(--amsg-top, 0px); bottom: 0; left: var(--amsg-left, 0px); right: 0; height: auto !important; min-height: 0 !important; }
+}
+@media (max-width: 1023px) { [data-msg-look]:not([data-msg-look="original"]) { height: calc(100dvh - 9.5rem - env(safe-area-inset-bottom)) !important; min-height: 420px !important; } }
+/* No rail: its Activity, Chats, Teams and Saved are the pills under the search. */
+[data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] { display: none !important; }
+/* The chat list: 340px, "Messages" 22px, a chip search, pills, 44px pictures. */
+@media (min-width: 1024px) { [data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] { width: 340px !important; } }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] { background: var(--m-list) !important; border-right: 1px solid var(--m-line) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > div:first-child { padding: 18px 18px 10px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] h2 { font-size: 22px !important; font-weight: 700 !important; letter-spacing: -0.01em !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-new-chat"] { width: 36px !important; height: 36px !important; border-radius: 10px !important; background: var(--m-chip) !important; color: var(--m-text) !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > label { margin: 0 18px 10px !important; height: 36px !important; border-radius: 10px !important; border: 0 !important; background: var(--m-chip) !important; padding: 0 12px !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > label input { font-size: 13.5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills { display: flex; gap: 6px; padding: 0 18px 10px; overflow-x: auto; scrollbar-width: none; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--m-line); background: none; color: var(--m-text); cursor: pointer; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button[aria-pressed="true"] { border-color: var(--m-accent); background: var(--m-accent); color: #ffffff; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pill-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--m-accent); color: #fff; font-size: 11px; font-weight: 700; display: inline-grid; place-items: center; box-sizing: border-box; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-pills button[aria-pressed="true"] .tc-pill-n { background: #ffffff; color: var(--m-accent); }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] > div:last-child { padding: 0 8px 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] [data-testid="tc-chat-row"], [data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl { gap: 12px !important; padding: 10px !important; border-radius: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl.bg-\[\#eeeafe\] { background: var(--m-chip) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl > span:first-child { width: 44px !important; height: 44px !important; font-size: 15px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl .text-\[15px\] { font-size: 14px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl .text-\[13px\] { font-size: 13px !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl :is(.font-semibold.text-\[15px\]) { font-weight: 600 !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] button.rounded-2xl :is(.font-black) { font-weight: 700 !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] .text-\[\#4c3fb8\] { color: var(--m-text) !important; }
+[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] :is(.bg-rose-600, .bg-\[\#6e5ae0\]).rounded-full { background: var(--m-accent) !important; }
+/* The open chat: a 64px header, plain icon buttons, quiet tabs, a catch-up bar, rounded bubbles. */
+[data-msg-look]:not([data-msg-look="original"]) main[data-tc-main] { background: var(--m-card) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] { padding: 0 22px !important; border-bottom: 1px solid var(--m-line) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child { min-height: 64px; gap: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child > span:first-of-type, [data-msg-look]:not([data-msg-look="original"]) [data-tc-head] > div:first-child > span.rounded-full:not([class*="hidden"]) { width: 38px !important; height: 38px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] h1 { font-size: 15.5px !important; font-weight: 700 !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] p { font-size: 12.5px !important; color: var(--m-muted) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] button { color: var(--m-muted) !important; border-radius: 10px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [data-testid="tc-meet"] { font-size: 0 !important; gap: 0 !important; width: 38px; min-height: 38px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [data-testid="tc-meet"] svg { width: 20px; height: 20px; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] { margin: 0 !important; padding: 0 !important; gap: 18px !important; background: none !important; border-radius: 0 !important; display: flex !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] button { flex: none !important; padding: 8px 0 9px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font-size: 13px !important; font-weight: 600 !important; color: var(--m-muted) !important; border-bottom: 2px solid transparent !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] [role="tablist"] button[aria-selected="true"] { color: var(--m-accent-ink) !important; border-bottom-color: var(--m-accent) !important; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-catchup-bar { display: flex; align-items: flex-start; gap: 10px; margin: 14px 22px 0; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--m-accent-soft); color: var(--m-text); font: inherit; font-size: 13px; line-height: 1.45; text-align: left; cursor: pointer; }
+[data-msg-look]:not([data-msg-look="original"]) .tc-catchup-bar svg { color: var(--m-accent); margin-top: 2px; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-messages"] { padding: 12px 22px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-messages"] .my-4 > span { background: none !important; font-size: 12px !important; font-weight: 600 !important; color: var(--m-muted) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-bubble"] { font-size: 14px !important; line-height: 1.45 !important; padding: 9px 13px !important; border-radius: 16px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="mine"] [data-testid="tc-bubble"] { border-bottom-right-radius: 5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="theirs"] [data-testid="tc-bubble"] { border-bottom-left-radius: 5px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-bubble="theirs"] > span:first-child { width: 28px !important; height: 28px !important; font-size: 12px !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-composer] { border-radius: 14px !important; border: 1px solid var(--m-line) !important; box-shadow: none !important; background: var(--m-card) !important; }
+[data-msg-look]:not([data-msg-look="original"]) [data-tc-composer] button.rounded-full.bg-\[\#6e5ae0\] { width: 36px !important; height: 36px !important; border-radius: 10px !important; box-shadow: none !important; }
+[data-msg-look]:not([data-msg-look="original"]) main[data-tc-main] > section > div:last-child:not([data-testid]) { padding: 10px 22px 18px !important; }
+
+/* Each look's own touch. */
 [data-msg-look="right"] { flex-direction: row-reverse !important; }
 [data-msg-look="right"] aside[data-tc-list] { border-right: 0 !important; border-left: 1px solid var(--m-line) !important; }
-[data-msg-look="finder"] { border-radius: 12px !important; }
-[data-msg-look="finder"] nav[data-tc-rail]::before { content: ""; display: block; width: 12px; height: 12px; margin: 2px 40px 10px 0; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
-[data-msg-look="finder"] nav[data-tc-rail] button[aria-pressed="true"] { border-radius: 8px !important; }
-[data-msg-look="ipad"] aside[data-tc-list] h2 { font-size: 32px !important; font-weight: 700 !important; letter-spacing: -0.02em; }
-[data-msg-look="ipad"] aside[data-tc-list] [data-testid="tc-chat-row"] { padding-top: 12px !important; padding-bottom: 12px !important; }
-[data-msg-look="ipad"] nav[data-tc-rail] button[aria-pressed="true"] { box-shadow: 0 1px 3px rgba(0,0,0,.08) !important; }
-:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]):not([data-msg-look="original"]) { background: var(--m-page) !important; border: 0 !important; padding: 10px !important; gap: 10px; }
-:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) aside[data-tc-list] { border-right: 0 !important; }
-:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { background: var(--m-card) !important; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(42,31,90,.12); }
-:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) aside[data-tc-list] [data-testid="tc-chat-row"].bg-\[\#eeeafe\] { box-shadow: 0 1px 4px rgba(42,31,90,.12) !important; }
-[data-msg-look="rail"] nav[data-tc-rail] { width: 68px !important; }
-[data-msg-look="rail"] nav[data-tc-rail] button:not(:first-child) { width: 48px !important; min-height: 48px !important; border-radius: 14px !important; font-size: 0 !important; }
-[data-msg-look="side"] nav[data-tc-rail] button:not(:first-child) { width: 52px !important; min-height: 52px !important; border-radius: 999px !important; font-size: 0 !important; }
-[data-msg-look="list"] nav[data-tc-rail] { width: 60px !important; }
-[data-msg-look="list"] nav[data-tc-rail] button:not(:first-child) { width: 44px !important; min-height: 44px !important; border-radius: 10px !important; font-size: 0 !important; }
+[data-msg-look="finder"] aside[data-tc-list]::before { content: ""; display: block; flex: none; width: 12px; height: 12px; margin: 14px 0 0 18px; border-radius: 50%; background: #ff5f57; box-shadow: 20px 0 #febc2e, 40px 0 #28c840; }
+[data-msg-look="ipad"] aside[data-tc-list] h2 { font-size: 32px !important; letter-spacing: -0.02em !important; }
+[data-msg-look="ipad"] aside[data-tc-list] button.rounded-2xl { padding-top: 12px !important; padding-bottom: 12px !important; }
+:is([data-msg-look="lilac"], [data-msg-look="lilacnight"]):not([data-msg-look="original"]) { background: var(--m-page) !important; }
+@media (min-width: 1024px) {
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { margin: 14px 14px 14px 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(42,31,90,.12); }
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) aside[data-tc-list] { margin: 14px 0 14px 14px; border-radius: 18px 0 0 18px; background: var(--m-card) !important; border-right: 1px solid var(--m-line) !important; }
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { border-radius: 0 18px 18px 0; }
+}
 /* At night, the bits that stay light otherwise. */
 :is([data-msg-look="night"], [data-msg-look="lilacnight"]) :is(.bg-amber-50) { background-color: #3a2f12 !important; }
 :is([data-msg-look="night"], [data-msg-look="lilacnight"]) .ring-amber-200 { --tw-ring-color: #6b5520 !important; }

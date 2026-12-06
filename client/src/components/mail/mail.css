@@ -405,3 +405,5 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
 .amail .am-look-swatch b { position: absolute; right: 3px; bottom: 3px; width: 9px; height: 5px; border-radius: 3px; }
 .amail:is([data-mail-look="night"], [data-mail-look="lilacnight"]) { color-scheme: dark; --m-danger: #ff6b66; --m-ok: #5fbf8a; --m-shadow: 0 12px 36px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
 .amail[data-mail-look="finder"]:not(:is([data-mail-look="night"])) .am-nav { color: var(--m-text); }
+/* Every picked look: the prototypes' filled Compose button. */
+.amail[data-mail-look] .am-compose-btn { background: var(--m-accent); color: #fff; border-radius: 12px; box-shadow: none; font-weight: 700; }

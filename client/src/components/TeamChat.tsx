@@ -2,7 +2,7 @@
 // "Classic Teams" one: a rail (Activity, Chat, Teams, Saved), the list beside it, and the conversation with its tabs
 // (Chat, Files, Notes, To-dos). Threads, pinned messages, people and "Catch me up" open in a panel on the right.
 // On a phone it's one column at a time.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, AtSign, BarChart3, Bell, BellOff, Bold, Bookmark, BookmarkCheck, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight,
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
@@ -81,6 +81,37 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
   </div>;
 }
 
+/** A prototype look fills the whole page area like Arise Mail (components/mail/MailApp.tsx useHubFill): on a
+ *  computer it sits fixed from the hub's side menu to the right edge, top to bottom; on a phone it runs edge to edge. */
+function useHubFill(root: RefObject<HTMLDivElement>, on: boolean) {
+  useEffect(() => {
+    const el = root.current;
+    const html = document.documentElement;
+    if (!on || !el || !el.closest("main[data-tour]")) return;
+    html.setAttribute("data-msg-full", "");
+    const fit = () => {
+      const side = document.querySelector<HTMLElement>("[data-hub-side]");
+      const r = side?.getBoundingClientRect();
+      const left = r && r.width > 0 && getComputedStyle(side!).display !== "none" ? Math.max(0, r.right) : 0;
+      const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { if (el.contains(h)) return false; const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
+      const zoom = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
+      html.style.setProperty("--amsg-left", `${Math.round(left / z)}px`);
+      html.style.setProperty("--amsg-top", `${Math.round((bar ? bar.getBoundingClientRect().bottom : 0) / z)}px`);
+    };
+    fit();
+    const raf = requestAnimationFrame(fit);
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
+    const side = document.querySelector("[data-hub-side]");
+    if (watch && side) watch.observe(side);
+    const seen = new MutationObserver(() => fit());
+    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
+    const later = window.setTimeout(fit, 600);
+    window.addEventListener("resize", fit);
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit); html.removeAttribute("data-msg-full"); html.style.removeProperty("--amsg-left"); html.style.removeProperty("--amsg-top"); };
+  }, [root, on]);
+}
+
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {
   // The look (shared/messengerLooks.ts), picked with the Look button and kept on this device.
   const [look, setLookState] = useState<MessengerLook>(() => { try { const v = localStorage.getItem(MESSENGER_LOOK_KEY); return isMessengerLook(v) ? v : DEFAULT_MESSENGER_LOOK; } catch { return DEFAULT_MESSENGER_LOOK; } });
@@ -94,6 +125,10 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
     return j as T;
   }, [auth]);
   const [state, setState] = useState<State | null>(null);
+  // A prototype look (anything but Original) is the prototype's layout: no rail, filter pills, the whole page.
+  const proto = look !== "original";
+  const rootRef = useRef<HTMLDivElement>(null);
+  useHubFill(rootRef, proto && !!state);
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<View>(hub === "family" ? "teams" : "chat");
   const [open, setOpen] = useState<string | null>(null);
@@ -157,7 +192,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const meDot = state.me.presence === "offline" ? "offline" : state.me.presence === "auto" ? "available" : state.me.presence === "away" ? "away" : state.me.presence;
 
   return (
-    <div className="relative flex h-[calc(100dvh-15rem-env(safe-area-inset-bottom))] min-h-[440px] overflow-hidden rounded-[1.75rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_10px_34px_#17152b0d] lg:h-[calc(100dvh-9.5rem)] lg:min-h-[560px]" data-testid="team-chat" data-msg-look={look} style={lookVars(look) as CSSProperties}>
+    <div className="relative flex h-[calc(100dvh-15rem-env(safe-area-inset-bottom))] min-h-[440px] overflow-hidden rounded-[1.75rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_10px_34px_#17152b0d] lg:h-[calc(100dvh-9.5rem)] lg:min-h-[560px]" data-testid="team-chat" data-msg-look={look} style={lookVars(look) as CSSProperties} ref={rootRef}>
       {/* The rail: Activity, Chat, Teams, Saved. */}
       <nav aria-label="Chat" data-tc-rail className="hidden w-[76px] shrink-0 flex-col items-center gap-1.5 bg-[#f0eefb] py-3 lg:flex">
         <button type="button" onClick={() => setDialog({ kind: "status" })} className="mb-2 rounded-full" aria-label={`Your status: ${PRESENCE_LABEL[state.me.presence]}`} title="Set your status"><Avatar id={state.me.id} name={state.me.name} size={40} dot={meDot} /></button>
@@ -171,7 +206,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
       <aside data-tc-list className={`${open ? "hidden lg:flex" : "flex"} w-full min-w-0 shrink-0 flex-col border-r border-[#e7e8f0] bg-[#fafafd] lg:w-[300px]`}>
         <div className="flex items-center gap-2 px-4 pb-2 pt-4">
           <button type="button" onClick={() => setDialog({ kind: "status" })} className="rounded-full lg:hidden" aria-label="Set your status"><Avatar id={state.me.id} name={state.me.name} size={34} dot={meDot} /></button>
-          <h2 className="flex-1 text-[26px] font-black tracking-tight">{rail.find((r) => r.id === view)?.label}</h2>
+          <h2 className="flex-1 text-[26px] font-black tracking-tight">{proto ? "Messages" : rail.find((r) => r.id === view)?.label}</h2>
           <div className="relative">
             <button type="button" onClick={() => setLookOpen((o) => !o)} className={iconBtn} aria-label="Messenger look" aria-expanded={lookOpen} title="Look" data-testid="tc-look"><Palette className="h-5 w-5" /></button>
             {lookOpen && <div className="absolute left-0 top-11 z-40 w-[280px] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl lg:left-auto lg:right-0" role="menu" aria-label="Messenger look" data-testid="tc-look-menu">
@@ -189,8 +224,14 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
           {(view === "chat") && <button type="button" onClick={() => setDialog({ kind: "newchat" })} className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#6e5ae0] text-white shadow-[0_6px_16px_#6e5ae055] transition hover:bg-[#5b4fe0]" aria-label="New chat" title="New chat" data-testid="tc-new-chat"><Pencil className="h-[18px] w-[18px]" /></button>}
           {view === "teams" && <TeamsMenu onNew={() => setDialog({ kind: "newteam" })} onJoin={() => setDialog({ kind: "join" })} />}
         </div>
+        {/* A prototype look: the rail as filter pills, on every screen size (the prototypes' All / Family / Work / Unread row). */}
+        {proto && <div className="tc-pills" role="group" aria-label="Show">
+          {rail.map((r) => <button key={r.id} type="button" onClick={() => setView(r.id)} aria-pressed={view === r.id} data-testid={`tc-pill-${r.id}`}>
+            {r.id === "chat" ? "All chats" : r.label}{r.n > 0 && <span className="tc-pill-n">{r.n}</span>}
+          </button>)}
+        </div>}
         {/* Phone: the rail as a row. */}
-        <div className="mx-3 mb-3 grid grid-cols-4 gap-1 rounded-2xl bg-[#eef0f6] p-1 lg:hidden" data-testid="tc-phone-rail">
+        <div className={`mx-3 mb-3 grid grid-cols-4 gap-1 rounded-2xl bg-[#eef0f6] p-1 lg:hidden ${proto ? "!hidden" : ""}`} data-testid="tc-phone-rail">
           {rail.map((r) => <button key={r.id} type="button" onClick={() => setView(r.id)} aria-pressed={view === r.id} className={`relative flex items-center justify-center gap-1.5 rounded-xl py-2 text-[12.5px] font-bold transition ${view === r.id ? "bg-white text-[#5b4fe0] shadow-[0_1px_4px_#17152b1f]" : "text-slate-600"}`}>
             <span className="[&>svg]:h-4 [&>svg]:w-4">{r.icon}</span>{r.label}{r.n > 0 && <span className="absolute -right-0.5 -top-1"><Badge n={r.n} /></span>}
           </button>)}
@@ -212,7 +253,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
 
       {/* The conversation. */}
       <main data-tc-main className={`${open ? "flex" : "hidden lg:flex"} min-w-0 flex-1 flex-col`}>
-        {where ? <Conversation key={where.conv} api={api} token={token} autoCall={autoCall === where.conv} callStarted={() => setAutoCall(null)} state={state} where={where} focusMsg={focusMsg} back={() => setOpen(null)} reload={load} say={say}
+        {where ? <Conversation key={where.conv} proto={proto} api={api} token={token} autoCall={autoCall === where.conv} callStarted={() => setAutoCall(null)} state={state} where={where} focusMsg={focusMsg} back={() => setOpen(null)} reload={load} say={say}
           editTeam={() => where.team && setDialog({ kind: "team", id: where.team.id })} editChannel={() => where.team && setDialog({ kind: "channel", teamId: where.team.id, channelId: where.channelId })} />
           : <Welcome hub={hub} newChat={() => setDialog({ kind: "newchat" })} newTeam={() => setDialog({ kind: "newteam" })} join={() => setDialog({ kind: "join" })} />}
       </main>
@@ -332,7 +373,7 @@ type Api = <T>(p: string, m?: string, b?: unknown) => Promise<T>;
 type LiveCall = { id: string; startedAt: string; video: boolean; startedBy: string; people: { id: number; name: string }[] };
 type Loaded = { msgs: Msg[]; seq: number; older: boolean; typing: string[]; seenBy: Record<string, number>; presence: Record<string, string>; status: Record<string, string>; pinned: { id: string; name: string; text: string }[]; at: string; call?: LiveCall | null };
 
-function Conversation({ api, token, autoCall, callStarted, state, where, focusMsg, back, reload, say, editTeam, editChannel }: { api: Api; token: string | null; autoCall: boolean; callStarted: () => void; state: State; where: Where; focusMsg: string | null; back: () => void; reload: () => void; say: (t: string) => void; editTeam: () => void; editChannel: () => void }) {
+function Conversation({ proto = false, api, token, autoCall, callStarted, state, where, focusMsg, back, reload, say, editTeam, editChannel }: { proto?: boolean; api: Api; token: string | null; autoCall: boolean; callStarted: () => void; state: State; where: Where; focusMsg: string | null; back: () => void; reload: () => void; say: (t: string) => void; editTeam: () => void; editChannel: () => void }) {
   const conv = where.conv, me = state.me;
   const enc = encodeURIComponent(conv);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -436,6 +477,9 @@ function Conversation({ api, token, autoCall, callStarted, state, where, focusMs
         <button type="button" onClick={() => meetNow(live.video)} className={`${btn} bg-[#22a06b] text-white hover:bg-[#1c8a5c]`} data-testid="tc-join-call">Join</button>
       </div>}
       {tab === "chat" ? <>
+        {proto && <button type="button" onClick={() => setPanel({ kind: "catchup" })} className="tc-catchup-bar" data-testid="tc-catchup-bar">
+          <Sparkles className="h-4 w-4 shrink-0" aria-hidden /><span><b>Catch up:</b> Arise AI sums up what you missed in this chat.</span>
+        </button>}
         {info?.pinned.length ? <button type="button" onClick={() => setPanel({ kind: "pinned" })} className="flex items-center gap-2 border-b border-amber-100 bg-amber-50 px-5 py-2 text-left text-[13px] text-amber-900" data-testid="tc-pinned-bar">
           <Pin className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1 truncate"><b>{info.pinned[info.pinned.length - 1].name}:</b> {info.pinned[info.pinned.length - 1].text}</span>{info.pinned.length > 1 && <span className="font-bold">{info.pinned.length} pinned</span>}
         </button> : null}
@@ -762,7 +806,7 @@ function Composer({ api, conv, members, me, isChannel, replyTo, quote, clearQuot
       {sugg.map((s) => <button key={s.id} type="button" role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); pickMention(s.name); }} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-2 text-left text-sm font-semibold hover:bg-slate-50">
         {s.id > 0 ? <Avatar id={s.id} name={s.name} size={26} /> : <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-violet-100 text-violet-700"><AtSign className="h-3.5 w-3.5" /></span>}{s.id > 0 ? s.name : `@${s.name} (everyone)`}</button>)}
     </div>}
-    <div className={`rounded-[22px] border-[1.5px] bg-white shadow-[0_2px_10px_#17152b0a] ${important === "urgent" ? "border-rose-400" : important ? "border-rose-200" : "border-slate-200 focus-within:border-violet-400"}`}>
+    <div data-tc-composer className={`rounded-[22px] border-[1.5px] bg-white shadow-[0_2px_10px_#17152b0a] ${important === "urgent" ? "border-rose-400" : important ? "border-rose-200" : "border-slate-200 focus-within:border-violet-400"}`}>
       {(editing || quote) && <div className="flex items-center gap-2 border-b border-slate-100 px-3 py-1.5 text-xs text-slate-600">{editing ? <><Pencil className="h-3.5 w-3.5" />Editing your message</> : <><Quote className="h-3.5 w-3.5" />Replying to <b>{quote!.name}</b>: <span className="min-w-0 flex-1 truncate">{preview(quote!)}</span></>}
         <button type="button" onClick={() => { if (editing) { doneEditing(); setText(""); setSubject(null); } else clearQuote(); }} className="ml-auto" aria-label="Cancel"><X className="h-4 w-4" /></button></div>}
       {important && <p className="flex items-center gap-1.5 px-3 pt-2 text-xs font-black uppercase text-rose-700"><AlertTriangle className="h-3.5 w-3.5" />{important === "urgent" ? "Urgent: everyone is notified, even if they muted this" : "Important"}</p>}

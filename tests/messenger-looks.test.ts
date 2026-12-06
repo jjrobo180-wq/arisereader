@@ -38,5 +38,14 @@ test("the Messenger page has the Look button and paints itself from the look", (
   const ui = read("client/src/components/TeamChat.tsx");
   for (const part of ['data-testid="tc-look"', "data-msg-look={look}", "lookVars(look)", "data-tc-rail", "data-tc-list", "data-tc-main", "data-tc-head", 'import "@/messengerLooks.css"']) assert.ok(ui.includes(part), part);
   const css = read("client/src/messengerLooks.css");
-  for (const l of MESSENGER_LOOKS) if (l.id !== "original" && l.id !== "quiet") assert.ok(css.includes(`data-msg-look="${l.id}"`), `${l.id} has its own shape`);
+  for (const id of ["right", "finder", "ipad", "lilac", "lilacnight", "night"]) assert.ok(css.includes(`data-msg-look="${id}"`), `${id} has its own touch`);
+});
+
+test("every look but Original is the prototype's layout: the whole page, no rail, pills, a catch-up bar (Dec 6, 2026)", () => {
+  const ui = read("client/src/components/TeamChat.tsx");
+  for (const part of ['const proto = look !== "original"', "useHubFill(rootRef, proto && !!state)", 'className="tc-pills"', 'data-testid="tc-catchup-bar"', "data-tc-composer", '{proto ? "Messages" :']) assert.ok(ui.includes(part), part);
+  assert.ok(ui.indexOf("const [state, setState]") < ui.indexOf("useHubFill(rootRef"), "the fill hook runs after the state it reads");
+  const css = read("client/src/messengerLooks.css");
+  const P = '[data-msg-look]:not([data-msg-look="original"])';
+  for (const rule of [`html[data-msg-full] ${P} { position: fixed`, `${P} nav[data-tc-rail] { display: none !important; }`, `${P} aside[data-tc-list] { width: 340px !important; }`, `${P} [data-tc-composer] { border-radius: 14px`]) assert.ok(css.includes(rule), rule);
 });
