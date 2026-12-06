@@ -921,7 +921,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </nav>
           <p className="pt-2 text-[12.5px] font-medium text-[var(--s-faint)] lg:hidden">Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
         </div>}
-        {phoneStore && <p className="mb-3 rounded-[10px] bg-[#f1f1ef] px-3 py-2.5 text-[13px] text-[#37352f]" data-testid="phone-store-where">Adding to <b>{inSpace ? inSpace.name : familySpace ? "FamilyHub" : HUB_NAME[hub]}</b>{inSpace ? `, a sub-hub of ${subRootName}` : ""}</p>}
+        {phoneStore && <p className="mb-3 rounded-[10px] bg-[var(--s-raised)] px-3 py-2.5 text-[13px] text-[var(--s-text)]" data-testid="phone-store-where">Adding to <b>{inSpace ? inSpace.name : familySpace ? "FamilyHub" : HUB_NAME[hub]}</b>{inSpace ? `, a sub-hub of ${subRootName}` : ""}</p>}
         {/* On a computer the title, the tabs and search share one row (the "Today" design, prototype 1, Dec 3, 2026). */}
         <div className="lg:contents" data-testid="plugin-store-toprow">
         <div className="flex items-end justify-between gap-3 pb-3 lg:order-2 lg:shrink-0 lg:pb-0">

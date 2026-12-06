@@ -112,6 +112,12 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         DispatchQueue.main.async { [weak self] in
             guard let webView = self?.bridge?.webView else { call.reject("The app isn't ready."); return }
             webView.isOpaque = false
+            // iOS draws a soft fade under the clock and the Home bar over scrolling pages; on a dark page it showed as a
+            // grey band (the owner, Dec 5, 2026). The strips are the page's own colour, so the fade is turned off.
+            if #available(iOS 26.0, *) {
+                webView.scrollView.topEdgeEffect.isHidden = true
+                webView.scrollView.bottomEdgeEffect.isHidden = true
+            }
             webView.backgroundColor = color
             webView.scrollView.backgroundColor = color
             webView.underPageBackgroundColor = color

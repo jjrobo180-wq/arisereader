@@ -174,3 +174,13 @@ test("Google and Apple Reminders live in Settings, not on Tasks or Home", () => 
   assert.match(hub, /googleApple: \(\) => setLinksOpen\(true\),/);
   assert.match(readFileSync("client/src/components/HubMoreMenu.tsx", "utf8"), /id: "google-apple", label: "Google & Apple Reminders"/);
 });
+
+// Night-mode fixes (the owner, Dec 5, 2026).
+test("night mode: no Look row in You, a plain night search, the store keeps its own colors, tips go dark", () => {
+  assert.ok(!/PHONE_LOOK_SWATCHES\.map/.test(readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8")), "the looks are in Customize only");
+  assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-nsearch input \{[^}]*background: transparent !important;/);
+  assert.match(readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8"), /html\[data-td-page\] \.min-h-screen:not\(\[data-phone-store\] \*\):not\(\[data-quiet-store\] \*\),/);
+  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /bg-\[var\(--s-raised\)\] px-3 py-2\.5 text-\[13px\] text-\[var\(--s-text\)\]" data-testid="phone-store-where"/);
+  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-hub-night="1"\] :is\(\[data-testid="guide-tip"\]/);
+  assert.match(readFileSync("native/arise-widgets/ios/Sources/AriseWidgetsPlugin/AriseWidgetsPlugin.swift", "utf8"), /webView\.scrollView\.topEdgeEffect\.isHidden = true/);
+});

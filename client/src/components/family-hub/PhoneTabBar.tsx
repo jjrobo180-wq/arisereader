@@ -4,7 +4,7 @@
 import { useEffect, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
-import { PHONE_ACCENT, PHONE_LOOK_SWATCHES, type PhoneLook } from "@shared/hubLayout";
+import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
@@ -78,8 +78,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <div role="dialog" aria-modal="true" aria-label="You" className="plm-you-night" data-testid="phone-you-night">
         <div className="plm-you-grab" aria-hidden />
         <div className="plm-you-head"><span className="plm-you-avatar">{initial}</span><span className="min-w-0"><span className="block truncate text-base font-semibold">{name || "You"}</span><span className="block text-[13px] text-[#9b9a97]">{status ?? "Account and settings"}</span></span></div>
-        {onPickLook && <><p className="plm-you-label">Look</p>
-          <div role="radiogroup" aria-label="Look" className="plm-you-looks">{PHONE_LOOK_SWATCHES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={lookNow === s.id} data-look={s.id} onClick={() => { if (lookNow !== s.id) onPickLook(s.id); }} data-testid={`phone-you-look-${s.id}`}>{s.label}</button>)}</div></>}
+        {/* No Look row here (the owner, Dec 5, 2026): the looks are picked in Customize, so it only said it twice. */}
         {(groups ?? [{ title: "Settings", items: you }]).map((g, gi) => <div key={g.title || gi}>
           {g.title && <p className="plm-you-label">{g.title}</p>}
           {g.items.map((item) => <button key={item.id} type="button" onClick={() => { setYouOpen(false); item.onClick(); }} data-testid={id(`you-${item.id}`)} className={`plm-you-row ${item.danger ? "plm-you-danger" : ""}`}>{item.label}</button>)}

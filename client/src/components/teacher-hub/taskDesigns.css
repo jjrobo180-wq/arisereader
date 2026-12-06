@@ -6,7 +6,7 @@
 @media (max-width: 1023px) {
   html[data-td-page] body,
   html[data-td-page] #root,
-  html[data-td-page] .min-h-screen,
+  html[data-td-page] .min-h-screen:not([data-phone-store] *):not([data-quiet-store] *),
   html[data-td-page] main { background: var(--td-page) !important; }
   html[data-td-page] main .quiet-page-head, html[data-td-page] main .quiet-page-head * { color: var(--td-muted) !important; }
 
