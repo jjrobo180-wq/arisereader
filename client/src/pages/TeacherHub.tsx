@@ -560,7 +560,10 @@ function TeacherHubPage() {
   /** Bumped to reopen the notes board on a note a link points at. */
   const [notesKey, setNotesKey] = useState(0);
   // The Arise App Store. It opens straight away when the person switched here from LifeHub's store.
-  const [store, setStore] = useState(() => { try { const on = sessionStorage.getItem(OPEN_STORE_KEY) === "1"; sessionStorage.removeItem(OPEN_STORE_KEY); return on; } catch { return false; } });
+  // The key is cleared after the hub has drawn, not while working out the first draw: a first draw that was set aside
+  // and done again lost it, so picking another hub in the store opened that hub without the store (Dec 5, 2026).
+  const [store, setStore] = useState(() => { try { return sessionStorage.getItem(OPEN_STORE_KEY) === "1"; } catch { return false; } });
+  useEffect(() => { try { sessionStorage.removeItem(OPEN_STORE_KEY); } catch { /* nothing kept */ } }, []);
   /** An app to open the App Store on (search's "In the Plugin Store" results). */
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
   // The "⋯" menu on one app in the side menu (or press and hold it on a phone): which one is open.
@@ -950,7 +953,7 @@ function TeacherHubPage() {
     if (window.scrollX) window.scrollTo({ left: 0, top: window.scrollY });
     return () => { html.style.overflowX = before[0]; body.style.overflowX = before[1]; };
   }, []);
-  useNativeBackdrop(hubRootRef, [night, layout.theme, hubLook.look?.id]);
+  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id]);
   const setLayout = (next: HubLayout) => { const stamped = stampLook(layout, next); setWorkspace((p) => ({ ...p, layout: stamped })); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
   /** A look runs as its own system, everywhere but the Duo's book view and split-screen panes. */
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
@@ -1903,7 +1906,7 @@ function TeacherHubPage() {
         </aside>
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
-          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "square"} night={night} />}
+          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "square"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} />}
           {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} crumb={`${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">

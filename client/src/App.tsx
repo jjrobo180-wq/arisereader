@@ -605,30 +605,48 @@ function AppRoutes() {
   useEffect(() => { if (onReaderDomain) ReaderSubscribe.preload(); }, [onReaderDomain]);
   const hubAdult = isHubAccount(user);
   const hubUserId = hubAdult ? user?.id : undefined;
-  // In the iPhone and iPad apps none of this runs: their code is already on the device, so a preload
-  // saves nothing, and preparing WorkHub's code (about 1 MB) or both hubs' data while someone is tapping
-  // froze the screen for a moment right after the app opened. On the website it waits until the page
-  // is idle, so it never competes with the first taps.
+  // Every hub's code and saved copy are made ready ahead, so switching hubs is instant (the owner, Dec 5, 2026: it took
+  // seconds). On the website it waits until the page is idle. In the iPhone and iPad apps it waits longer and does one
+  // thing at a time, spaced out: preparing all of it at once right after the app opened froze the screen for a moment.
   useEffect(() => {
-    if (!hubAdult || isNativeApp()) return;
-    let code = 0, copy = 0, idle = 0;
+    if (!hubAdult) return;
+    const native = isNativeApp();
+    const timers: number[] = [];
+    let idle = 0, stopped = false;
+    const after = (ms: number, fn: () => void) => { timers.push(window.setTimeout(() => { if (!stopped) fn(); }, ms)); };
     const whenIdle = (fn: () => void) => {
       const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
-      if (ric) idle = ric(fn, { timeout: 4000 }); else code = window.setTimeout(fn, 1200);
+      if (ric) idle = ric(fn, { timeout: 4000 }); else after(1200, fn);
+    };
+    const data = () => {
+      if (!token || !hubUserId) return;
+      void import("@/components/teacher-hub/useHubWorkspace").then((m) => m.prefetchWorkHub(hubUserId, token)).catch(() => {});
+      void import("@/lib/useTodoCloud").then((m) => { void m.prefetchLifeHub(hubUserId, token); void m.prefetchFamilyHub(hubUserId, token); }).catch(() => {});
+      void import("@/pages/FamilyHub").then((m) => m.prefetchFamilyInfo(hubUserId, token)).catch(() => {});
+      // Your own hubs and sub-hubs too (the hubs strip opens them).
+      void fetch(`${API_BASE}/api/hub-spaces`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(async (body) => {
+        const spaces = Array.isArray(body?.spaces) ? (body.spaces as { id?: unknown; base?: unknown }[]).slice(0, 20) : [];
+        const [work, life] = await Promise.all([import("@/components/teacher-hub/useHubWorkspace"), import("@/lib/useTodoCloud")]);
+        for (const x of spaces) {
+          if (stopped || typeof x?.id !== "string") return;
+          await (x.base === "work" ? work.prefetchWorkSpace(hubUserId, token, x.id) : life.prefetchLifeSpace(hubUserId, token, x.id)).catch(() => {});
+        }
+      }).catch(() => {});
     };
     const run = () => {
-      TeacherHub.preload(); AriseTodo.preload(); DuoSplit.preload(); FamilyHub.preload();
-      copy = window.setTimeout(() => whenIdle(() => {
-        if (!token || !hubUserId) return;
-        void import("@/components/teacher-hub/useHubWorkspace").then((m) => m.prefetchWorkHub(hubUserId, token)).catch(() => {});
-        void import("@/lib/useTodoCloud").then((m) => { void m.prefetchLifeHub(hubUserId, token); void m.prefetchFamilyHub(hubUserId, token); }).catch(() => {});
-        void import("@/pages/FamilyHub").then((m) => m.prefetchFamilyInfo(hubUserId, token)).catch(() => {});
-      }), 1500);
+      if (native) {
+        const steps = [() => AriseTodo.preload(), () => TeacherHub.preload(), () => FamilyHub.preload(), data];
+        steps.forEach((step, i) => after(i * 1500, step));
+      } else {
+        TeacherHub.preload(); AriseTodo.preload(); DuoSplit.preload(); FamilyHub.preload();
+        after(1500, () => whenIdle(data));
+      }
     };
-    const later = () => { code = window.setTimeout(() => whenIdle(run), 1500); };
+    const later = () => after(native ? 4000 : 1500, () => (native ? run() : whenIdle(run)));
     if (document.readyState === "complete") later(); else window.addEventListener("load", later, { once: true });
     return () => {
-      window.removeEventListener("load", later); window.clearTimeout(code); window.clearTimeout(copy);
+      stopped = true;
+      window.removeEventListener("load", later); timers.forEach((t) => window.clearTimeout(t));
       const cic = (window as any).cancelIdleCallback as undefined | ((id: number) => void);
       if (idle && cic) cic(idle);
     };

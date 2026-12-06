@@ -74,3 +74,23 @@ test("the A.R.I.S.E. plugins are named Arise now, and a saved shortcut picks up 
   assert.match(LOCAL_SYSTEM, /^You are Ari \(Arise Intelligence\)/);
   assert.match(readFileSync("client/src/components/LifeAssistant.tsx", "utf8"), /I'm Ari 👋/);
 });
+
+// Switching hubs took seconds in the iPhone app (Dec 5, 2026): every hub's code and saved copy, your own hubs' too,
+// are made ready ahead, in the app one thing at a time, spaced out, so the first taps never freeze.
+test("every hub is made ready ahead, in the app too, your own hubs included", () => {
+  const app = read("client/src/App.tsx");
+  assert.ok(!app.includes("if (!hubAdult || isNativeApp()) return;"), "the app no longer skips it");
+  assert.match(app, /const steps = \[\(\) => AriseTodo\.preload\(\), \(\) => TeacherHub\.preload\(\), \(\) => FamilyHub\.preload\(\), data\];/);
+  assert.match(app, /steps\.forEach\(\(step, i\) => after\(i \* 1500, step\)\);/);
+  assert.match(app, /x\.base === "work" \? work\.prefetchWorkSpace\(hubUserId, token, x\.id\) : life\.prefetchLifeSpace\(hubUserId, token, x\.id\)/);
+  assert.match(read("client/src/lib/useTodoCloud.ts"), /export function prefetchLifeSpace\(/);
+  assert.match(read("client/src/components/teacher-hub/useHubWorkspace.ts"), /export function prefetchWorkSpace\(/);
+});
+
+// Leaving Lilac kept its purple behind the clock (Dec 5, 2026): the strip is repainted when the style changes.
+test("the strip behind the clock follows a change of style", () => {
+  const bd = read("client/src/lib/nativeBackdrop.ts");
+  assert.match(bd, /attributeFilter: \["class", "style", "data-phone-look", "data-quiet-look"\]/);
+  assert.match(bd, /html\.style\.backgroundColor = before\[0\]; body\.style\.backgroundColor = before\[1\];\n\s+const hex = solidBackground\(el\);/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(f), /useNativeBackdrop\(hubRootRef, \[night, layout\.theme, layout\.menuLook,/, f);
+});

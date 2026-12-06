@@ -103,6 +103,17 @@ export function prefetchWorkHub(userId: number | undefined, token: string | null
   });
 }
 
+/** One of your own WorkHub-like hubs, fetched ahead so opening it is instant (Dec 5, 2026). */
+export function prefetchWorkSpace(userId: number | undefined, token: string | null, id: string): Promise<void> {
+  return prefetchHub<Workspace>(`space:${id}`, userId, async () => {
+    if (!token || !/^[\w-]{1,80}$/.test(id)) return null;
+    const r = await fetch(`${API_BASE}/api/hub-spaces/${id}/workspace`, { headers: authHeaders(token), cache: "no-store" });
+    if (!r.ok) return null;
+    const data = await r.json().catch(() => null);
+    return { workspace: workspaceFrom(data), updatedAt: typeof data?.updatedAt === "string" ? data.updatedAt : null };
+  });
+}
+
 export function useHubWorkspace({ enabled, token, userId, space }: { enabled: boolean; token: string | null; userId?: number;
   /** One of your own hubs that's like WorkHub (shared/hubSpaces.ts): its own saved copy, kept apart on the phone and in memory. */
   space?: string }): HubSync {

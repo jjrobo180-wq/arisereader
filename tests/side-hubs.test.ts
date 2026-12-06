@@ -7,7 +7,7 @@ import { MENU_LOOKS, SIDE_MARKS, cleanLayout, phoneLookOf, setSideMark } from ".
 
 test("Side hubs is a style with a Square, Circle or Words choice that is kept", () => {
   assert.ok(MENU_LOOKS.some((m) => m.id === "side"));
-  assert.deepEqual(SIDE_MARKS.map((m) => m.id), ["square", "circle", "words"]);
+  assert.deepEqual(SIDE_MARKS.map((m) => m.id), ["square", "circle", "words", "store"]); // store: the Plugin Store's own side menu
   assert.equal(phoneLookOf("side", false), "side");
   assert.equal(phoneLookOf("side", true), "side", "night keeps the strip, in its dark colors");
   const kept = cleanLayout({ ...setSideMark(cleanLayout({ menuLook: "side" } as any), "words") } as any);
@@ -19,12 +19,25 @@ test("Side hubs is a style with a Square, Circle or Words choice that is kept", 
 test("every hub draws the strip, and its menu opens Quiet's way (Night's at night)", () => {
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = readFileSync(f, "utf8");
-    assert.match(s, /phoneLook === "side" && <PhoneSideRail [^>]*mark=\{layout\.sideMark \?\? "square"\} night=\{night\}/, f);
+    assert.match(s, /phoneLook === "side" && <PhoneSideRail [^>]*mark=\{layout\.sideMark \?\? "square"\} night=\{night\} onHome=/, f);
     assert.match(s, /look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, f);
   }
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-side-circle \.plm-side-mark \{ border-radius: 50%; \}/);
   assert.match(css, /\[data-phone-look="side"\] main \{ padding-left: 76px !important; \}/);
-  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /now === "side" && <div className="mt-3" data-testid="side-mark-picker">/);
+  // The choice shows right under the Side hubs card as soon as it is picked.
+  assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /\{o\.id === "side" && on && <div className="col-span-2[^"]*" data-testid="side-mark-picker"/);
   assert.match(readFileSync("client/src/lib/sharedLook.ts", "utf8"), /"menuLook", "sideMark"\]/);
+});
+
+// The Plugin Store's side menu is a Side hubs choice too, and picking another hub in the store opens the store there
+// (Dec 5, 2026: it opened the hub without the store, as the flag was cleared while working out a first draw).
+test("Store style, and the store follows you to the hub you pick in it", () => {
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.plm-side-store \.plm-side-item:not\(\.plm-side-sub\)\[aria-current="page"\] \.plm-side-mark \{ background: #37352f;/);
+  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /mark === "store" && onHome && <><button type="button" onClick=\{onHome\} className="plm-side-home"/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.match(s, /const \[store, setStore\] = useState\(\(\) => \{ try \{ return sessionStorage\.getItem\(OPEN_STORE_KEY\) === "1"; \} catch \{ return false; \} \}\);\n\s+useEffect\(\(\) => \{ try \{ sessionStorage\.removeItem\(OPEN_STORE_KEY\);/, f);
+  }
 });

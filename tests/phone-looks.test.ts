@@ -88,3 +88,14 @@ test("Lilac on a phone: the page is a padded white panel on lilac, nothing reach
   assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: #e7e1fb !important; \}/);
   assert.match(css, /\[data-phone-hub="life"\]\[data-phone-look="lilac"\] main \{ margin: 6px 10px 0 !important; \}/);
 });
+
+// Opening was smooth and closing snapped shut (the owner, Dec 5, 2026): every look leaves the way it came in.
+test("every phone menu animates closing, however it was closed", () => {
+  const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  assert.match(menu, /if \(!shown\) return null;/);
+  assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : 260\);/);
+  assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 6, "all six looks");
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.plm-lilac\.plm-closing \.plm-lilac-page \{ animation: plm-slide-back/);
+  assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
+});

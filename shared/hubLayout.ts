@@ -210,8 +210,10 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
-export type SideMark = "square" | "circle" | "words";
-export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "square", label: "Square" }, { id: "circle", label: "Circle" }, { id: "words", label: "Words" }];
+export type SideMark = "square" | "circle" | "words" | "store";
+// "store": the Plugin Store's own side menu (Home on top, plain letters, sub-hubs as small circles), chosen for the
+// whole app (the owner, Dec 5, 2026).
+export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "square", label: "Square" }, { id: "circle", label: "Circle" }, { id: "words", label: "Words" }, { id: "store", label: "Store" }];
 export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark): L => ({ ...layout, sideMark });
 /** The only themes people can pick besides the menu styles (the owner, Dec 3, 2026): Classic (shown as Original),
  *  Desktop, Tile and Board Columns. Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */

@@ -488,7 +488,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const holdTimer = useRef<number | null>(null);
   const held = useRef(false);
   // The Arise App Store. It opens straight away when the person switched here from WorkHub's store.
-  const [store, setStore] = useState(() => { try { const on = sessionStorage.getItem(OPEN_STORE_KEY) === "1"; sessionStorage.removeItem(OPEN_STORE_KEY); return on; } catch { return false; } });
+  // The key is cleared after the hub has drawn, not while working out the first draw: a first draw that was set aside
+  // and done again lost it, so picking another hub in the store opened that hub without the store (Dec 5, 2026).
+  const [store, setStore] = useState(() => { try { return sessionStorage.getItem(OPEN_STORE_KEY) === "1"; } catch { return false; } });
+  useEffect(() => { try { sessionStorage.removeItem(OPEN_STORE_KEY); } catch { /* nothing kept */ } }, []);
   // Going back to the old parent dashboard address while LifeHub is open lands on the Reader tab.
   useEffect(() => {
     try { if (sessionStorage.getItem("lifehub_tab") === "reader") { sessionStorage.removeItem("lifehub_tab"); setSectionState("reader"); } } catch { /* fine */ }
@@ -1072,7 +1075,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // thin-divider list for Minimalist.
   const hubLook = useHubLook(layout.theme, night);
   const hubRootRef = useRef<HTMLDivElement | null>(null);
-  useNativeBackdrop(hubRootRef, [night, layout.theme, hubLook.look?.id, setupOpen]);
+  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id, setupOpen]);
   const taskLayout = hubThemeOf(layout.theme).homeLayout ?? "cards";
   // The Tile theme is a Windows-Phone start screen: every app is a tile on Home, so there is no menu strip beside it.
   const tileMode = taskLayout === "tiles";
@@ -1701,7 +1704,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </button>, ...(open ? entry.items.map((x) => `nested:${x.id}`) : [])];
           }).map((raw, i) => {
             if (typeof raw !== "string") return raw;
-            if (raw.startsWith("x:")) return lifeExtraRow(raw);
+            // Plugins that open as apps (Arise Bank, Arise Mail…) count toward Most recent and Most used too: only
+            // sections were counted, so the computer's menu stayed A–Z (Dec 5, 2026).
+            if (raw.startsWith("x:")) return <div key={`use-${raw}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, quietLabel(raw))}>{lifeExtraRow(raw)}</div>;
             const nested = raw.startsWith("nested:"), id = (nested ? raw.slice(7) : raw) as FamilySection;
             const Icon = SECTION_ICONS[id];
             const movable = (TOGGLEABLE as readonly FamilySection[]).includes(id);
@@ -2036,7 +2041,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </aside>
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
-        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "square"} night={night} />}
+        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "square"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} />}
         {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} crumb={`${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`} />}
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           <div className="quiet-crumbs"><span className="truncate">{custom ? customSpace!.name : familySpace ? "Family" : "Life"} / {shown === "home" ? "Home" : quietLabel(shown)}</span><span className="flex-1" />
@@ -2121,7 +2126,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
-          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{isSuperApp(shown) ? null : moveButton}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
+          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{isSuperApp(shown) ? null : moveButton}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026). */}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
           {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in the hub while the app is open. */}
           {user && isOn("teamchat", family) && <CallRinger token={token} hub={familySpace ? "family" : "life"} answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness

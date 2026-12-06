@@ -119,7 +119,7 @@ test("a refresh tap gets live balances, and a card below zero shows as a credit"
   await syncItem(deps, 1, "item1");
   assert.ok(!calls.includes("/accounts/balance/get"), "the background check doesn't ask the bank live");
   calls.length = 0;
-  assert.deepEqual(await syncItem(deps, 1, "item1", { live: true }), {});
+  assert.ok((await syncItem(deps, 1, "item1", { live: true })).note, "no live balance here, and it says so");
   assert.equal(calls[0], "/accounts/balance/get");
   assert.ok(calls.includes("/accounts/get"), "if the live check fails, Plaid's saved balances still come in");
   assert.equal(((await store.getJson("u/1/bank.json")) as any).items[0].accounts.length, 2);
@@ -127,4 +127,14 @@ test("a refresh tap gets live balances, and a card below zero shows as a credit"
   assert.match(ui, /Math\.max\(0, a\.current \?\? 0\)/);
   assert.match(ui, /\(a\.current \?\? 0\) < 0 \? "credit"/);
   assert.match(readFileSync("server/plaidBank.ts", "utf8"), /syncItem\(deps, u, String\(req\.params\.id\), \{ live: true \}\)/);
+});
+
+// Refresh said "Up to date" while the balance stayed old (the owner, Dec 5, 2026): when the live balance can't be had,
+// the old one still shows and the app says why.
+test("a refresh that can't get a live balance says so", async () => {
+  const { deps } = plaidDeps();
+  await startLink(deps, 1, {}); await finishLinks(deps, 1);
+  const r = await syncItem(deps, 1, "item1", { live: true });
+  assert.match(String(r.note), /balance Plaid last saved/);
+  assert.match(readFileSync("client/src/components/bank/BankApp.tsx", "utf8"), /say\(notes\.find\(Boolean\) \|\| "Up to date"\)/);
 });

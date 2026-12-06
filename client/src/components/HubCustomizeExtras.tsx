@@ -1,7 +1,7 @@
 // Customize, for both hubs: where the menu sits on a computer, menu folders (group sections into a
 // folder that opens with a tap, like folders of apps on a phone), and the hub's visual theme. Used
 // in WorkHub's and LifeHub's Customize.
-import { useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
 import { DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, SIDE_MARKS, quietMenu, setMenuLook, setSideMark, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
@@ -61,14 +61,26 @@ export function MenuSortPicker<L extends AnyLayout>({ layout, setLayout, dark = 
 
 export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = "#292446" }: { layout: L; setLayout: (l: L) => void; dark?: string }) {
   const now = quietMenu(layout) ? layout.menuLook ?? "quiet" : "classic";
+  const sidePicked = useRef(false);
   return <div data-testid="menu-look-picker">
     <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-      {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setMenuLook(layout, o.id))} data-testid={`menu-look-${o.id}`} title={o.detail}
+      {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <Fragment key={o.id}><button type="button" role="radio" aria-checked={on} onClick={() => { if (o.id === "side") sidePicked.current = true; setLayout(setMenuLook(layout, o.id)); }} data-testid={`menu-look-${o.id}`} title={o.detail}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
         <MenuLookPreview id={o.id} />
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
         {o.id === "quiet" && <span className="-mt-1 px-0.5 text-[11px] text-slate-500">Default</span>}
-      </button>; })}
+      </button>
+        {/* Side hubs asks right away how each hub shows: a letter in a square or a circle, or its name (Dec 5, 2026). */}
+        {o.id === "side" && on && <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:col-span-4" data-testid="side-mark-picker" ref={(el) => { if (el && sidePicked.current) { sidePicked.current = false; el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }}>
+          <p className="mb-1.5 text-xs font-bold text-slate-500">Show each hub down the side as</p>
+          <div role="radiogroup" aria-label="Show each hub down the side as" className="flex gap-2">
+            {SIDE_MARKS.map((m) => { const pick = (layout.sideMark ?? "square") === m.id; return <button key={m.id} type="button" role="radio" aria-checked={pick} onClick={() => setLayout(setSideMark(layout, m.id))}
+              className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${pick ? "ring-2" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+              style={pick ? { borderColor: dark, color: dark, ["--tw-ring-color" as any]: dark } : undefined} data-testid={`side-mark-${m.id}`}>
+              {m.id === "words" ? <span aria-hidden className="text-[10px] font-semibold">Life</span> : <span aria-hidden className={`grid h-5 w-5 place-items-center text-[11px] font-black text-white ${m.id === "circle" ? "rounded-full" : "rounded-[6px]"}`} style={{ background: "#7c5cf0" }}>L</span>}
+              {m.label}</button>; })}
+          </div>
+        </div>}</Fragment>; })}
       {OLDER_THEMES.map((o) => { const t = HUB_THEMES.find((x) => x.id === o.id); if (!t) return null; const on = now === "classic" && (layout.theme || "classic") === o.id;
         return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, o.id as HubThemeId))} data-testid={`hub-theme-${o.id}`} title={t.tagline}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
@@ -76,17 +88,6 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
       </button>; })}
     </div>
-    {/* Side hubs: how each hub shows down the side of the phone (Dec 5, 2026). */}
-    {now === "side" && <div className="mt-3" data-testid="side-mark-picker">
-      <p className="mb-1.5 text-xs font-bold text-slate-500">Hubs down the side show as</p>
-      <div role="radiogroup" aria-label="Hubs down the side show as" className="flex gap-2">
-        {SIDE_MARKS.map((m) => { const on = (layout.sideMark ?? "square") === m.id; return <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setSideMark(layout, m.id))}
-          className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${on ? "ring-2" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
-          style={on ? { borderColor: dark, color: dark, ["--tw-ring-color" as any]: dark } : undefined} data-testid={`side-mark-${m.id}`}>
-          {m.id === "words" ? <span aria-hidden className="text-[10px] font-semibold">Life</span> : <span aria-hidden className={`grid h-5 w-5 place-items-center text-[11px] font-black text-white ${m.id === "circle" ? "rounded-full" : "rounded-[6px]"}`} style={{ background: "#7c5cf0" }}>L</span>}
-          {m.label}</button>; })}
-      </div>
-    </div>}
   </div>;
 }
 

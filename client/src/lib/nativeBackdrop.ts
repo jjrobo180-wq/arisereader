@@ -67,10 +67,15 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
     function apply() {
       const el = ref.current;
       if (!el) return; // still loading: the next tick tries again
-      if (el !== watched) { watch.disconnect(); watch.observe(el, { attributes: true, attributeFilter: ["class", "style"] }); watched = el; }
+      // The phone look and menu style count too: leaving Lilac kept its purple at the top (Dec 5, 2026).
+      if (el !== watched) { watch.disconnect(); watch.observe(el, { attributes: true, attributeFilter: ["class", "style", "data-phone-look", "data-quiet-look"] }); watched = el; }
       // A full-screen light page (the first-run setup) holds the strips itself.
       if (document.querySelector("[data-backdrop-hold]")) return;
+      // Measured without the color this painted last time, or the page would only ever read that color back.
+      const keep = [html.style.backgroundColor, body.style.backgroundColor];
+      html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1];
       const hex = solidBackground(el);
+      html.style.backgroundColor = keep[0]; body.style.backgroundColor = keep[1];
       if (!hex) return;
       if (hex === shown) return;
       shown = hex;

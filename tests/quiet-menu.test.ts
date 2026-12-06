@@ -161,3 +161,11 @@ test("the quiet store keeps its look after a hub or sub-hub switch (the look is 
   assert.match(src, /attributeFilter: \["data-quiet-look", "data-phone-look"\]/);
   assert.doesNotMatch(src, /const quietLook = useMemo\(/);
 });
+
+// LifeHub's computer menu only counted sections, so plugins that open as apps stayed A–Z under Most recent and Most
+// used (the owner, Dec 5, 2026): their opens count too.
+test("opening an app plugin from the computer menu counts toward Most recent and Most used", () => {
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.match(life, /if \(raw\.startsWith\("x:"\)\) return <div key=\{`use-\$\{raw\}`\} className="contents" onClickCapture=\{\(\) => noteMenuOpen\(useHub, quietLabel\(raw\)\)\}>\{lifeExtraRow\(raw\)\}<\/div>;/);
+  assert.match(life, /sortByUse\(lifeMenuKeys\.filter\(\(k\) => k !== "home"\)[^\n]*quietLabel, menuUse, layout\.menuSort\)/);
+});

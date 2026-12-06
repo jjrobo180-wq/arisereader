@@ -451,3 +451,42 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 @media (max-width: 1023px) {
   [data-phone-look="side"] main { padding-left: 76px !important; }
 }
+
+/* Closing (components/family-hub/PhoneLookMenu.tsx, Dec 5, 2026): each look leaves the way it came in. */
+@keyframes plm-down { to { transform: translateY(100%); } }
+@keyframes plm-out-left { to { transform: translateX(-100%); } }
+@keyframes plm-fade-out { to { opacity: 0; } }
+@keyframes plm-slide-back { to { left: 0; top: 0; width: 100vw; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; } }
+.plm.plm-closing { pointer-events: none; }
+.plm-closing .plm-dim { animation: plm-fade-out .24s ease-in forwards; }
+.plm-quiet.plm-closing .plm-panel, .plm-ipad.plm-closing .plm-panel { animation: plm-down .24s cubic-bezier(.4, 0, 1, 1) forwards; }
+.plm-finder.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel, .plm-rail.plm-closing .plm-panel nav[aria-label="Switch app"] { animation: plm-out-left .22s cubic-bezier(.4, 0, 1, 1) forwards; }
+.plm-night.plm-closing { animation: plm-fade-out .2s ease-in forwards; }
+/* Lilac: the page slides back to fill the screen, then the lilac behind it fades. */
+.plm-lilac.plm-closing { animation: plm-fade-out .1s linear .28s forwards; }
+.plm-lilac.plm-closing .plm-panel { animation: plm-fade-out .18s ease-in forwards; }
+.plm-lilac.plm-closing .plm-lilac-page { animation: plm-slide-back .3s cubic-bezier(.3, .7, .2, 1) forwards; }
+
+/* Every page matches the phone looks' zoomed-out, quieter style (the owner, Dec 5, 2026: Goals didn't): a touch
+   smaller, lighter weights, and the page head without the repeated name above the title (the crumb says it). The
+   Tasks designs size themselves (teacher-hub/taskDesigns.css), so they're left alone. */
+@media (max-width: 1023px) {
+  html:not([data-td-page]) [data-phone-look] main > .mx-auto { zoom: .88; }
+  [data-phone-look] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
+  [data-phone-look] main [data-page-head] [data-page-eyebrow] { display: none; }
+  [data-phone-look] main [data-page-head] h1 { font: 700 30px/1.15 "Inter", system-ui, sans-serif !important; letter-spacing: -.01em; }
+  [data-phone-look] main [data-page-head] h1 > span { display: none; }
+  [data-phone-look] main [data-page-head] h1 + p { font-size: 13px; line-height: 1.5; }
+}
+/* Side hubs, Store style: the Plugin Store's side menu for the whole app (Dec 5, 2026). Home on top, then each hub as
+   a plain letter (the one you're in on a dark tile) and its sub-hubs as small circles in their colors. */
+.plm-side-home { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 48px; padding: 6px 0; border: 0; border-radius: 10px; background: none; color: var(--side-ink); font: 600 10px "Inter", system-ui, sans-serif; }
+.plm-side-rule { display: block; width: 32px; height: 1px; margin: 4px 0; background: #dcdcd8; }
+.plm-side[data-night] .plm-side-rule { background: #2c2c2c; }
+.plm-side-store .plm-side-item:not(.plm-side-sub) { min-height: 44px; }
+.plm-side-store .plm-side-item:not(.plm-side-sub) .plm-side-mark { width: 40px; height: 40px; border-radius: 10px; background: transparent; color: var(--side-faint); font: 700 15px/1 "Inter", system-ui, sans-serif; }
+.plm-side-store .plm-side-item:not(.plm-side-sub)[aria-current="page"] .plm-side-mark { background: #37352f; color: #f7f7f5; }
+.plm-side-store[data-night] .plm-side-item:not(.plm-side-sub)[aria-current="page"] .plm-side-mark { background: #e9e8ee; color: #191919; }
+.plm-side-store .plm-side-sub .plm-side-mark { width: 30px; height: 30px; border-radius: 50%; font-size: 12px; opacity: .85; }
+.plm-side-store .plm-side-sub[aria-current="page"] .plm-side-mark { opacity: 1; box-shadow: 0 0 0 2px #ecebe9, 0 0 0 4px #37352f; }
+.plm-side-store[data-night] .plm-side-sub[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px #141414, 0 0 0 4px #e9e8ee; }

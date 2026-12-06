@@ -10,7 +10,7 @@
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Plus, Search, Sparkles } from "lucide-react";
+import { Home as HomeIcon, Plus, Search, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -64,7 +64,8 @@ const inkOn = (hex: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!
 
 /** Side hubs (the owner, Dec 5, 2026; prototypes 11, 12 and 14): the hubs always down the left side of a phone, each a
  *  letter in a square or a circle, or its name, with its sub-hubs under it and + to add one. One tap opens a hub. */
-export function PhoneSideRail({ current, mark, night = false }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean }) {
+export function PhoneSideRail({ current, mark, night = false, onHome }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean;
+  /** Store style's Home button at the top: the hub's Home. */ onHome?: () => void }) {
   const hubs = useHubChips(current);
   const add = (inside: boolean, label: string) => <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside } }))}
     aria-label={label} title={label} className="plm-side-add" data-testid={inside ? "side-sub-add" : "side-hub-add"}><Plus className="h-[18px] w-[18px]" /></button>;
@@ -74,6 +75,8 @@ export function PhoneSideRail({ current, mark, night = false }: { current: HubSw
       {mark === "words" ? <><span className="plm-side-dot" aria-hidden /><span className="plm-side-name">{h.name}</span></> : <span className="plm-side-mark" aria-hidden>{h.name.trim().slice(0, 1).toUpperCase()}</span>}
     </a>;
   return <nav aria-label="Hubs" className={`plm-side plm-side-${mark}`} data-night={night ? "" : undefined} data-testid="phone-side-rail">
+    {mark === "store" && onHome && <><button type="button" onClick={onHome} className="plm-side-home" data-testid="side-home"><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
+      <span className="plm-side-rule" aria-hidden /></>}
     {hubs.map((h) => <Fragment key={h.id}>
       {item(h, false)}
       {h.subs.map((k) => item(k, true))}
@@ -114,6 +117,17 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
 }) {
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
+  // Closing animates too, however it was closed (the page, the bar's Plugins button, a pick): the menu stays drawn
+  // while it slides or fades away, then goes (the owner, Dec 5, 2026: opening was smooth, closing snapped).
+  const [shown, setShown] = useState(open);
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (open) { setShown(true); setClosing(false); return; }
+    if (!shown) return;
+    setClosing(true);
+    const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" ? 380 : 260);
+    return () => window.clearTimeout(t);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -124,7 +138,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const sheet = useSwipe({ down: () => (full ? setFull(false) : onClose()), up: () => setFull(true) });
   const drawer = useSwipe({ left: onClose });
   const hubs = useHubChips(current);
-  if (!open) return null;
+  if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
   const search = () => { onClose(); onSearch(); };
@@ -140,7 +154,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const label = (text: string) => <div className="quiet-label">{text}</div>;
   const testId = `phone-look-${look}`;
 
-  if (look === "quiet") return <div className="plm plm-quiet" data-quiet-look="quiet" data-testid={testId}>
+  if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
@@ -149,7 +163,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </aside>
   </div>;
 
-  if (look === "finder") return <div className="plm plm-finder" data-quiet-look="finder" data-testid={testId}>
+  if (look === "finder") return <div className={`plm plm-finder${closing ? " plm-closing" : ""}`} data-quiet-look="finder" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}>
       {searchRow}{label("Favorites")}
@@ -160,7 +174,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
 
   if (look === "ipad") {
     const list = byUse && !query.trim() ? plugins : phoneMenuAZ(plugins, query);
-    return <div className={`plm plm-ipad ${full ? "plm-full" : ""}`} data-quiet-look="ipad" data-testid={testId}>
+    return <div className={`plm plm-ipad ${full ? "plm-full" : ""}${closing ? " plm-closing" : ""}`} data-quiet-look="ipad" data-testid={testId}>
       <div className="plm-dim" onClick={onClose} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" data-testid={full ? "phone-look-ipad-full" : "phone-look-ipad-half"}>
         <div {...sheet}>
@@ -184,7 +198,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </div>;
   }
 
-  if (look === "lilac") return <div className="plm plm-lilac" data-quiet-look="lilac" data-testid={testId}>
+  if (look === "lilac") return <div className={`plm plm-lilac${closing ? " plm-closing" : ""}`} data-quiet-look="lilac" data-testid={testId}>
     <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
       <p className="plm-lilac-title">{hubName}</p>
       {home && row(home, 0)}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
@@ -195,7 +209,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </button>
   </div>;
 
-  if (look === "rail") return <div className="plm plm-rail" data-quiet-look="rail" data-testid={testId}>
+  if (look === "rail") return <div className={`plm plm-rail${closing ? " plm-closing" : ""}`} data-quiet-look="rail" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     {/* Tapping another hub in the strip opens that hub with this menu open (usePhoneLookMenu). */}
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}
@@ -208,7 +222,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
 
   // Night
   const found = phoneMenuAZ(plugins, query);
-  return <div className="plm plm-night" data-testid={testId}>
+  return <div className={`plm plm-night${closing ? " plm-closing" : ""}`} data-testid={testId}>
     <div role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <label className="plm-nsearch"><Search className="h-4 w-4 shrink-0" aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${hubName}`} aria-label={`Search ${hubName}`} data-testid="phone-look-night-search" /></label>
       {canSwitch && <div className="plm-nchips">{hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} aria-current={h.on ? "page" : undefined} style={h.on ? { background: h.color } : undefined}>{h.name}</a>)}</div>}

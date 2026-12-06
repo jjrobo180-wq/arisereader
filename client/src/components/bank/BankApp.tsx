@@ -32,7 +32,7 @@ function useBankApi() {
       home: () => call<Home>("/api/bank"),
       link: (update?: string) => call<{ url: string }>("/api/bank/link", { method: "POST", body: JSON.stringify({ app: isNativeApp(), ...(update ? { update } : {}) }) }),
       finish: () => call<{ added: number }>("/api/bank/finish", { method: "POST", body: "{}" }),
-      sync: (id: string) => call<{ ok: true }>(`/api/bank/items/${encodeURIComponent(id)}/sync`, { method: "POST", body: "{}" }),
+      sync: (id: string) => call<{ ok: true; note?: string }>(`/api/bank/items/${encodeURIComponent(id)}/sync`, { method: "POST", body: "{}" }),
       remove: (id: string) => call<{ ok: true }>(`/api/bank/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
       feedHubs: (hubs: string[]) => call<{ feedHubs: string[] }>("/api/bank/feed-hubs", { method: "PUT", body: JSON.stringify({ hubs }) }),
       adminGet: () => call<{ set: boolean; env: string; fromEnv: boolean; clientId: string }>("/api/admin/plaid"),
@@ -98,7 +98,7 @@ export default function BankApp() {
     <header className="ab-head">
       <div><h2>Arise Bank</h2><p className="ab-muted">{home.items.length ? `${accounts.length} account${accounts.length === 1 ? "" : "s"} at ${home.items.length} bank${home.items.length === 1 ? "" : "s"}` : "Your bank and card accounts in one place"}</p></div>
       <span className="ab-grow" />
-      {home.items.length > 0 && <button type="button" className="ab-icon" onClick={() => { setBusy("sync"); void Promise.all(home.items.filter((i) => !i.reconnect).map((i) => api.sync(i.id).catch(() => undefined))).then(() => load()).then(() => { window.dispatchEvent(new Event(BANK_UPDATED)); say("Up to date"); }).finally(() => setBusy("")); }} aria-label="Refresh" title="Refresh">{busy === "sync" ? <Loader2 className="ab-spin" size={17} /> : <RefreshCw size={17} />}</button>}
+      {home.items.length > 0 && <button type="button" className="ab-icon" onClick={() => { setBusy("sync"); void Promise.all(home.items.filter((i) => !i.reconnect).map((i) => api.sync(i.id).then((r) => r?.note || "").catch((e) => String(e?.message || "That bank couldn't be reached.")))).then((notes) => load().then(() => notes)).then((notes) => { window.dispatchEvent(new Event(BANK_UPDATED)); say(notes.find(Boolean) || "Up to date"); }).finally(() => setBusy("")); }} aria-label="Refresh" title="Refresh">{busy === "sync" ? <Loader2 className="ab-spin" size={17} /> : <RefreshCw size={17} />}</button>}
       {home.ready && <button type="button" className="ab-btn ab-primary" onClick={() => void connect()} disabled={busy === "connect"} data-testid="bank-connect">{busy === "connect" ? <Loader2 className="ab-spin" size={15} /> : <Plus size={15} />}Connect a bank</button>}
     </header>
     {home.sandbox && <p className="ab-note" data-testid="bank-sandbox"><span>Test mode: banks here are Plaid's pretend ones. Pick any bank and log in with <b>user_good</b> and <b>pass_good</b>. Real banks work once Plaid approves the site for Production.</span></p>}

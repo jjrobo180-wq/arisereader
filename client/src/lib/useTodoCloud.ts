@@ -48,6 +48,21 @@ export function prefetchFamilyHub(userId: number | undefined, token: string | nu
   });
 }
 
+/** One of your own LifeHub-like hubs, fetched ahead the same way, so opening it from the hubs strip is instant
+ *  (Dec 5, 2026). Skipped when this device holds changes to it that never reached the account. */
+export function prefetchLifeSpace(userId: number | undefined, token: string | null, id: string): Promise<void> {
+  return prefetchHub<object>(`space:${id}`, userId, async () => {
+    if (!token || !userId || !/^[\w-]{1,80}$/.test(id)) return null;
+    try { const raw = localStorage.getItem(`arise-hubspace-draft-v1:${userId}:${id}`); if (raw && JSON.parse(raw)?.dirty === true) return null; } catch { return null; }
+    const response = await fetch(`${API_BASE}/api/hub-spaces/${id}/workspace`, { headers: auth(token), cache: "no-store" });
+    if (!response.ok) return null;
+    const body = await response.json().catch(() => null);
+    const remote = body?.workspace;
+    if (!remote || typeof remote !== "object" || Array.isArray(remote)) return null;
+    return { workspace: remote, updatedAt: typeof body?.updatedAt === "string" ? body.updatedAt : null };
+  });
+}
+
 export function useTodoCloud<W extends object>({
   userId, token, blank, isValid, space = "life",
 }: {

@@ -62,8 +62,8 @@ export function Panel({ title, eyebrow, right, children, className = "", collaps
 }
 
 export function PageHead({ eyebrow, title, blurb, action }: { eyebrow: string; title: string; blurb: string; action?: ReactNode }) {
-  return <header className="flex flex-wrap items-start justify-between gap-4">
-    <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]">{eyebrow}</p><h1 className="text-3xl font-black tracking-tight text-[#232139] sm:text-4xl">{title}<span className="text-[#7866e1]">.</span></h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{blurb}</p></div>
+  return <header className="flex flex-wrap items-start justify-between gap-4" data-page-head="">
+    <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]" data-page-eyebrow="">{eyebrow}</p><h1 className="text-3xl font-black tracking-tight text-[#232139] sm:text-4xl">{title}<span className="text-[#7866e1]">.</span></h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{blurb}</p></div>
     {action}
   </header>;
 }

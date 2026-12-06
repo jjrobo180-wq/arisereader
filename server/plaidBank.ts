@@ -150,15 +150,24 @@ export async function finishLinks(deps: BankDeps, u: number): Promise<{ added: n
 /** Fresh balances and new transactions for one connection. */
 /** `live`: a tap on refresh asks the bank itself for today's balances (/accounts/balance/get); the hourly check
  *  takes Plaid's saved ones (/accounts/get), which can be a day old (Dec 5, 2026). */
-export async function syncItem(deps: BankDeps, u: number, id: string, opts: { live?: boolean } = {}): Promise<{ error?: string }> {
+export async function syncItem(deps: BankDeps, u: number, id: string, opts: { live?: boolean } = {}): Promise<{ error?: string; note?: string }> {
   return serial(`banksync${u}:${id}`, async () => {
     const cfg = await plaidConfig(deps);
     const item = (await readBank(deps, u)).items.find((i) => i.id === id);
     if (!cfg || !item) return { error: "That bank isn't connected." };
     const token = decryptSecret(item.token, deps.key);
     try {
+      // A live balance that can't be had (the bank gives none, or Plaid's Balance isn't on for this app) falls back to
+      // Plaid's saved one, and says why instead of quietly showing the old number (Dec 5, 2026).
+      let note: string | undefined;
       const acc = opts.live
-        ? await plaid<any>(deps, cfg, "/accounts/balance/get", { access_token: token }).catch(() => plaid<any>(deps, cfg, "/accounts/get", { access_token: token }))
+        ? await plaid<any>(deps, cfg, "/accounts/balance/get", { access_token: token }).catch((e: any) => {
+          console.warn("[arise-bank] live balance", e?.code, e?.message);
+          note = /PRODUCT|NOT_AUTHORIZED/i.test(`${e?.code || ""} ${e?.message || ""}`)
+            ? "Live balances aren't turned on for Arise Bank in Plaid yet, so this is the balance Plaid last saved."
+            : `Your bank didn't give a live balance just now (${String(e?.message || "no reason given").slice(0, 120)}), so this is the balance Plaid last saved.`;
+          return plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
+        })
         : await plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
       let cursor = item.cursor;
       const added: BankTx[] = [], removed = new Set<string>();
@@ -177,7 +186,7 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
         const fresh = new Set(added.map((t) => t.id));
         b.tx = [...added, ...b.tx.filter((t) => !fresh.has(t.id) && !removed.has(t.id))];
       });
-      return {};
+      return note ? { note } : {};
     } catch (e: any) {
       await change(deps, u, (b) => { const i = b.items.find((x) => x.id === id); if (i) { i.error = String(e?.message || "Couldn't reach your bank."); if (e?.reconnect) i.reconnect = true; } });
       return { error: String(e?.message || "Couldn't reach your bank.") };
@@ -236,7 +245,7 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
   app.post("/api/bank/items/:id/sync", auth, async (req: any, res) => {
     const u = who(req, res); if (!u) return;
     const r = await syncItem(deps, u, String(req.params.id), { live: true });
-    res.status(r.error ? 502 : 200).json(r.error ? { message: r.error } : { ok: true });
+    res.status(r.error ? 502 : 200).json(r.error ? { message: r.error } : { ok: true, ...(r.note ? { note: r.note } : {}) });
   });
   app.delete("/api/bank/items/:id", auth, async (req: any, res) => {
     const u = who(req, res); if (!u) return;

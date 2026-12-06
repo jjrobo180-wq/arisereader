@@ -36,3 +36,11 @@ test("the card in every hub, never inside the app itself", () => {
   const work = read("client/src/pages/TeacherHub.tsx");
   assert.ok(work.includes('{quiet && tab === "overview" && <GetTodoApp className="mb-4" />}\n          {(quiet || phoneLook) && <div className={`quiet-page-head'), "WorkHub, quiet: at the top");
 });
+
+// The "Arise To Do is now an app" card was only on WorkHub's home (and LifeHub's computer looks); every hub's home
+// shows it now (the owner, Dec 5, 2026).
+test("the App Store card is on every hub's home", () => {
+  const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(life, /\{shown === "home" && <GetTodoApp className="mb-4" \/>\}\{shown === "home" && <Recaps /);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{quiet && tab === "overview" && <GetTodoApp className="mb-4" \/>\}/);
+});
