@@ -362,7 +362,10 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
 
   const respond = async (how: "reply" | "all" | "forward", id: string, text?: string) => {
     try {
-      const { message: m } = await api.open(id);
+      const { message: opened } = await api.open(id);
+      // Pictures sent inside the email ("cid:") go into the quote as the pictures themselves, so they show here and
+      // for whoever gets the reply or forward.
+      const m = { ...opened, html: opened.html ? await withCidPictures(opened.html, opened, api) : opened.html };
       const when = new Date(m.at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
       const sig = settings.signature ? `<br><div class="am-sig">--<br>${settings.signature}</div>` : "";
       const lead = text ? `<div>${textToHtml(text)}</div>` : "<br>";
@@ -592,6 +595,9 @@ function MailThread({ mails, api, settings, mine, address, onBack, change, trash
         <MenuButton title="Label" icon={<Tag size={17} />}>{(close) => <>{settings.labels.map((l) => { const has = mails.every((m) => m.labels.includes(l.id)); return <button key={l.id} type="button" role="menuitemcheckbox" aria-checked={has} onClick={() => { void change(ids, has ? { removeLabels: [l.id] } : { addLabels: [l.id] }); close(); }}><span className="am-dot" style={{ background: l.color }} />{l.name}{has && <Check size={14} />}</button>; })}{!settings.labels.length && <p className="am-faint am-pad">Make a label in the menu first.</p>}</>}</MenuButton>
       </>}
       <span className="am-grow" />
+      {/* Reply and Forward at the top too (the owner, Dec 6, 2026), so you don't have to scroll to the end. */}
+      <button type="button" className="am-icon-btn" onClick={() => void respond("reply", last.id)} aria-label="Reply" title="Reply (r)" data-testid="mail-top-reply"><Reply size={17} /></button>
+      <button type="button" className="am-icon-btn" onClick={() => void respond("forward", last.id)} aria-label="Forward" title="Forward (f)" data-testid="mail-top-forward"><Forward size={17} /></button>
       <button type="button" className={`am-icon-btn ${pinned ? "am-on" : ""}`} onClick={() => void change(ids, { pinned: !pinned }, pinned ? "Unpinned" : "Pinned to the top of your inbox")} aria-pressed={pinned} aria-label={pinned ? "Unpin" : "Pin to top"} title={pinned ? "Unpin" : "Pin to the top"}><Pin size={17} /></button>
       <button type="button" className={`am-icon-btn am-star ${starred ? "am-on" : ""}`} onClick={() => void change(ids, { starred: !starred })} aria-pressed={starred} aria-label={starred ? "Remove star" : "Star"} title="Star (s)"><Star size={17} /></button>
       <MenuButton title="More" icon={<MoreHorizontal size={17} />}>{(close) => <>
@@ -646,6 +652,21 @@ function MailThread({ mails, api, settings, mine, address, onBack, change, trash
   </article>;
 }
 
+/** An email's HTML with its "cid:" pictures written in as data: pictures (any that can't be fetched stay as they were). */
+async function withCidPictures(html: string, m: MailMessage, api: MailApi): Promise<string> {
+  const used = cidsIn(html);
+  const files = m.fileList.filter((f) => f.cid && used.has(cidKey(f.cid)));
+  if (!files.length) return html;
+  const asData = (b: Blob) => new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => bad(r.error); r.readAsDataURL(b); });
+  const pairs = await Promise.all(files.map(async (f) => { try { return [cidKey(f.cid!), await asData(await api.file(m.id, f.id))] as const; } catch { return null; } }));
+  const data = Object.fromEntries(pairs.filter((p): p is readonly [string, string] => !!p));
+  return html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => data[cidKey(cid)] || all);
+}
+
+/** A "cid:" picture's name as one key: mailers write the same one as "a@b", "a%40b" or "<A@B>". */
+const cidKey = (cid: string) => { let c = cid.replace(/[<>]/g, "").trim(); try { c = decodeURIComponent(c); } catch { /* as written */ } return c.toLowerCase(); };
+const cidsIn = (html: string) => new Set(Array.from(html.matchAll(/cid:([^"'\s)>]+)/gi), (m) => cidKey(m[1])));
+
 /** An email's own HTML, in a frame where it can't run anything; remote pictures wait until you allow them. */
 function MailBody({ message, api, settings, saveSettings }: { message: MailMessage; api: MailApi; settings: MailSettings; saveSettings: (s: MailSettings, w?: string) => Promise<void> }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -657,13 +678,14 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
   useEffect(() => {
     let live = true;
     const urls: string[] = [];
-    const want = message.fileList.filter((f) => f.cid && html.includes(`cid:${f.cid}`));
-    void Promise.all(want.map(async (f) => { try { const u = URL.createObjectURL(await api.file(message.id, f.id)); urls.push(u); return [f.cid!, u] as const; } catch { return null; } }))
+    const used = cidsIn(html);
+    const want = message.fileList.filter((f) => f.cid && used.has(cidKey(f.cid)));
+    void Promise.all(want.map(async (f) => { try { const u = URL.createObjectURL(await api.file(message.id, f.id)); urls.push(u); return [cidKey(f.cid!), u] as const; } catch { return null; } }))
       .then((pairs) => { if (live) setInline(Object.fromEntries(pairs.filter((p): p is readonly [string, string] => !!p))); });
     return () => { live = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [message.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const doc = useMemo(() => {
-    const body = html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => inline[cid] || all);
+    const body = html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => inline[cidKey(cid)] || all);
     const csp = `default-src 'none'; img-src data: blob:${allow ? " https: http:" : ""}; style-src 'unsafe-inline'${allow ? " https:" : ""}; font-src data:${allow ? " https:" : ""}; media-src data: blob:`;
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
   }, [html, inline, allow]);

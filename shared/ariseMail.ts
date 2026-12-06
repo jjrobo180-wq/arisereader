@@ -536,3 +536,11 @@ export const presetFor = (email: string) => MAIL_PRESETS.find((p) => p.match.tes
 
 /** What the app shows about an account the person logged in to (never its password). */
 export type MailAccountView = { id: string; kind: "imap" | "microsoft"; email: string; name: string; added: string; lastSync?: string; error?: string; reconnect?: boolean; canSend: boolean };
+
+/** Whether an email's HTML shows this Content-ID as a picture ("cid:", written as is or with "@" as "%40"). */
+export const usesCid = (html: unknown, contentId: string): boolean => {
+  if (typeof html !== "string" || !html) return false;
+  const id = contentId.replace(/[<>]/g, "").trim().toLowerCase();
+  const h = html.toLowerCase();
+  return !!id && (h.includes(`cid:${id}`) || h.includes(`cid:${encodeURIComponent(id).toLowerCase()}`));
+};

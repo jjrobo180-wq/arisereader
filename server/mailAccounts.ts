@@ -14,7 +14,7 @@ import type { Express, RequestHandler } from "express";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser";
 import nodemailer from "nodemailer";
-import { MAIL_LIMITS, MICROSOFT_MAIL, isEmail, presetFor, type MailAccountView, type MailFile } from "../shared/ariseMail";
+import { MAIL_LIMITS, MICROSOFT_MAIL, isEmail, presetFor, usesCid, type MailAccountView, type MailFile } from "../shared/ariseMail";
 import { serial, storeIncoming, type IncomingMail, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { decryptSecret, encryptSecret } from "./teacherMailbox";
 
@@ -162,7 +162,8 @@ export async function fromSource(source: Buffer, id: string, account: string, se
     messageId: p.messageId ?? "", inReplyTo: typeof p.inReplyTo === "string" ? p.inReplyTo : "", references: refs.filter(Boolean),
     files: (p.attachments ?? []).slice(0, 50).filter((a) => a.size <= MAX_FILE).map((a) => ({
       id: `f${n++}`, name: (a.filename || "file").slice(0, 200), type: (a.contentType || "application/octet-stream").slice(0, 100), size: a.size,
-      ...(a.contentId && a.contentDisposition !== "attachment" ? { inline: true, cid: a.contentId.replace(/[<>]/g, "") } : {}), data: a.content,
+      // A picture the email shows by its Content-ID keeps it, even when the sender also marked it as an attachment.
+      ...(a.contentId && (a.contentDisposition !== "attachment" || usesCid(p.html, a.contentId)) ? { inline: true, cid: a.contentId.replace(/[<>]/g, "") } : {}), data: a.content,
     })),
     at: p.date ? p.date.toISOString() : undefined, account, read: seen, quiet,
   };

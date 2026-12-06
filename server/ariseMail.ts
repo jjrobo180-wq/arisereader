@@ -13,7 +13,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
   DEFAULT_SETTINGS, MAIL_FOLDERS, MAIL_LIMITS, applyRules, baseSubject, categorize, cleanLocal, cleanSettings, escapeHtml, forwardSubject, gmailConfirmation,
-  headerOf, htmlToText, isEmail, localProblem, parsePerson, snippetOf, splitAddresses, subjectThread, textToHtml, threadOf, trimToLimit, unsubscribeOf,
+  headerOf, htmlToText, isEmail, localProblem, parsePerson, snippetOf, splitAddresses, subjectThread, textToHtml, threadOf, trimToLimit, unsubscribeOf, usesCid,
   type MailCategory, type MailFile, type MailFolder, type MailMessage, type MailSettings, type MailSummary,
 } from "../shared/ariseMail";
 
@@ -211,7 +211,7 @@ async function keepReceived(deps: MailDeps, u: number, full: any, emailId: strin
     inReplyTo: msgIds(headerOf(headers, "in-reply-to"))[0] || "", references: msgIds(headerOf(headers, "references")).slice(-30),
     files: (Array.isArray(full.attachments) ? full.attachments : []).slice(0, 100).map((a: any) => ({
       id: String(a?.id || "").slice(0, 100), name: String(a?.filename || "file").slice(0, 200), type: String(a?.content_type || "application/octet-stream").slice(0, 100),
-      size: Number(a?.size) || 0, ...(a?.content_id && String(a?.content_disposition || "inline").toLowerCase() !== "attachment" ? { inline: true, cid: String(a.content_id).replace(/[<>]/g, "") } : {}),
+      size: Number(a?.size) || 0, ...(a?.content_id && (String(a?.content_disposition || "inline").toLowerCase() !== "attachment" || usesCid(full.html, String(a.content_id))) ? { inline: true, cid: String(a.content_id).replace(/[<>]/g, "") } : {}),
     })).filter((f: MailFile) => f.id),
     receivedId: emailId, dmarcFail: String(full.authentication?.dmarc || "").toLowerCase() === "fail",
   }, domain);
