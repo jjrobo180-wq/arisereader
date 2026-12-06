@@ -153,15 +153,31 @@ test("the phone store names the hub once", () => {
 });
 
 // Arise Mail in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
-test("Arise Mail fills the hub's page and can hide the hub's side menu", () => {
+// The owner (Dec 6, 2026): the button that hides the hub's menu lives on the menu itself, and Mail then fills the space,
+// flush against the menu (or the window edge), with no card edges.
+test("the hub menu hides from its own button and Arise Mail blends into the space", () => {
   const mail = readFileSync("client/src/components/mail/MailApp.tsx", "utf8");
-  assert.match(mail, /useSavedChoice<"shown" \| "hidden">\("arise-mail-hub-menu"/);
-  assert.match(mail, /data-testid="mail-hub-menu"/);
+  assert.ok(!/mail-hub-menu/.test(mail), "no menu button inside Mail");
+  assert.match(mail, /html\.style\.setProperty\("--amail-left"/);
+  const toggle = readFileSync("client/src/components/HubMenuToggle.tsx", "utf8");
+  assert.match(toggle, /HUB_MENU_KEY = "hub-menu"/);
+  assert.match(toggle, /useSavedChoice<"shown" \| "hidden">\(HUB_MENU_KEY/);
+  assert.match(toggle, /data-testid="hub-menu-hide"/);
+  assert.match(toggle, /data-testid="hub-menu-show"/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /<aside[^>]*data-hub-side=""/, f);
+    assert.match(src, /<HubMenuHide onHide=\{hubMenu\.hide\} \/>/, f);
+    assert.match(src, /<HubMenuShow hidden=\{hubMenu\.hidden\} onShow=\{hubMenu\.show\} \/>/, f);
+    assert.match(src, /onHide=\{hubMenu\.hide\} \/>\}/, f + ": the phone side strip has it too");
+  }
+  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /\{onHide && <HubMenuHide onHide=\{onHide\} \/>\}/);
+  const menu = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(menu, /html\[data-hub-menu-hidden\] \[data-hub-side\] \{ display: none !important; \}/);
+  assert.match(menu, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
   const css = readFileSync("client/src/components/mail/mail.css", "utf8");
-  assert.match(css, /html\[data-mail-full\] main\[data-tour\] \{ max-width: none !important;/);
-  assert.match(css, /html\[data-hub-menu-hidden\] \[data-hub-side\] \{ display: none !important; \}/);
-  assert.match(css, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
-  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<aside[^>]*data-hub-side=""/, f);
+  assert.match(css, /html\[data-mail-full\] \.amail \{ border: 0; border-radius: 0; box-shadow: none; \}/);
+  assert.match(css, /left: var\(--amail-left, ?0px\)/);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\[&>\*:not\(\[data-kit-view\]\):not\(\.plm-side\)\]:hidden/);
 });
 

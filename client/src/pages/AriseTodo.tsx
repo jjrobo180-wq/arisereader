@@ -216,6 +216,7 @@ import { LIFE_PARTS, cleanLifeLayout, type LifeLayout } from "@shared/lifeLayout
 import HubSwitch from "@/components/HubSwitch";
 import { PhoneLookMenu, PhoneRailStrip, PhoneSideRail, usePhoneLookMenu } from "@/components/family-hub/PhoneLookMenu";
 import { phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
+import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
 import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
@@ -1105,6 +1106,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // menu style does on a phone. Classic and the older themes keep the phone as it was.
   const phoneLook = tabBar && !osOn && !wideLife ? phoneLookOf(layout.menuLook, night) : null;
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
+  /** The side menu hidden or shown (components/HubMenuToggle.tsx): a button on the menu, kept with the account. */
+  const hubMenu = useHubMenu();
   // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device: each
   // section opened, from the menu or anywhere else, counts.
   const useHub = custom ? customSpace!.id : familySpace ? "family" : "life";
@@ -2017,6 +2020,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
             <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
           </button>
+          <HubMenuHide onHide={hubMenu.hide} />
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
           {!osCore && bellFor("quiet-row", "Inbox")}
@@ -2041,7 +2045,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </aside>
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
-        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} />}
+        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
+        {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {phoneLook === "rail" && <PhoneRailStrip className="lg:hidden" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />}
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}

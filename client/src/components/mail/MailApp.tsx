@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
   ListOrdered, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
-  PanelLeftClose, PanelLeftOpen, Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
+  Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -17,51 +17,40 @@ import {
   type MailRule, type MailSettings, type MailSummary, type MailView,
 } from "@shared/ariseMail";
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
-import { useSavedChoice } from "@/lib/useSavedChoice";
 import "./mail.css";
 
-/** Inside a hub, Arise Mail fills the whole page area (the owner, Dec 5, 2026), and a button hides or shows the hub's
- *  side menu: the sidebar on a computer or iPad, the side strip of hubs on a phone. The choice is kept with the account
- *  (lib/accountPrefs.ts) and only applies while Mail is open. Mail's height is what's left below where it starts. */
+/** Inside a hub, Arise Mail fills the whole page area (the owner, Dec 5, 2026): on a computer it sits fixed from the
+ *  hub's side menu (or the screen's left edge, with the menu hidden: components/HubMenuToggle.tsx) to the right edge,
+ *  top to bottom, so it blends into the page instead of sitting in a box. On a phone it runs in the page as before. */
 function useHubFill(root: React.RefObject<HTMLDivElement>) {
-  const [menu, setMenu] = useSavedChoice<"shown" | "hidden">("arise-mail-hub-menu", "shown", ["shown", "hidden"]);
-  const [inHub, setInHub] = useState(false);
-  const [hasMenu, setHasMenu] = useState(false);
   useEffect(() => {
     const el = root.current;
     const html = document.documentElement;
-    const hub = !!el?.closest("main[data-tour]");
-    setInHub(hub);
-    if (!el || !hub) return;
+    if (!el || !el.closest("main[data-tour]")) return;
     html.setAttribute("data-mail-full", "");
     const fit = () => {
-      // Is there a side menu to hide here (a sidebar, or the phone's side strip), shown or hidden by this button?
-      const side = document.querySelector<HTMLElement>("[data-hub-side], .plm-side");
-      setHasMenu(!!side && (html.hasAttribute("data-hub-menu-hidden") || side.getBoundingClientRect().width > 0));
-      // A hub look can draw the page a little smaller (CSS zoom): the height is set in the page's own size.
-      const box = el.getBoundingClientRect();
-      const zoom = el.offsetHeight ? box.height / el.offsetHeight : 1;
-      const top = Math.max(0, box.top + window.scrollY);
-      html.style.setProperty("--amail-h", `${Math.round(Math.max(420, window.innerHeight - top) / (zoom > 0.3 ? zoom : 1))}px`);
+      const side = document.querySelector<HTMLElement>("[data-hub-side]");
+      const r = side?.getBoundingClientRect();
+      const left = r && r.width > 0 && getComputedStyle(side!).display !== "none" ? Math.max(0, r.right) : 0;
+      // A bar across the top of the page (a hub look with a top bar) stays above it.
+      const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
+      // A hub look can draw the page a little smaller (CSS zoom on the page): positions are set in the page's own size.
+      const zoom = el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
+      html.style.setProperty("--amail-left", `${Math.round(left / z)}px`);
+      html.style.setProperty("--amail-top", `${Math.round((bar ? bar.getBoundingClientRect().bottom : 0) / z)}px`);
     };
     fit();
     const raf = requestAnimationFrame(fit);
-    // The page settles after Mail opens (the page title going, fonts, the hub's bars): measured again whenever it does.
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
-    const main = el.closest("main[data-tour]");
-    if (watch && main) { watch.observe(main); if (main.parentElement) watch.observe(main.parentElement); }
+    const side = document.querySelector("[data-hub-side]");
+    if (watch && side) watch.observe(side);
+    const seen = new MutationObserver(() => fit());
+    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
     const later = window.setTimeout(fit, 600);
     window.addEventListener("resize", fit);
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); window.removeEventListener("resize", fit); html.removeAttribute("data-mail-full"); html.style.removeProperty("--amail-h"); };
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit); html.removeAttribute("data-mail-full"); html.style.removeProperty("--amail-left"); html.style.removeProperty("--amail-top"); };
   }, [root]);
-  useEffect(() => {
-    if (!inHub) return;
-    const html = document.documentElement;
-    if (menu === "hidden") html.setAttribute("data-hub-menu-hidden", ""); else html.removeAttribute("data-hub-menu-hidden");
-    window.dispatchEvent(new Event("resize"));
-    return () => html.removeAttribute("data-hub-menu-hidden");
-  }, [menu, inHub]);
-  return { show: inHub && hasMenu, hidden: menu === "hidden", toggle: () => setMenu(menu === "hidden" ? "shown" : "hidden") };
 }
 
 // ─── Small helpers ─────────────────────────────────────────────────────────
@@ -238,7 +227,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const [navOpen, setNavOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const hubMenu = useHubFill(rootRef);
+  useHubFill(rootRef);
 
   const say = useCallback((text: string, undo?: () => void) => { const id = Date.now(); setToast({ text, undo, id }); window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), undo ? 8000 : 4000); }, []);
   // Back from Microsoft's sign-in screen.
@@ -470,7 +459,6 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
 
   const list_ = <section className={`am-list ${openThread ? "am-hide-phone" : ""}`} aria-label={viewName(view, settings.labels)}>
     <div className="am-list-top">
-      {hubMenu.show && <button type="button" className="am-icon-btn" onClick={hubMenu.toggle} aria-pressed={hubMenu.hidden} aria-label={hubMenu.hidden ? "Show the menu" : "Hide the menu"} title={hubMenu.hidden ? "Show the menu" : "Hide the menu"} data-testid="mail-hub-menu">{hubMenu.hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button>}
       <button type="button" className="am-icon-btn am-phone-only" onClick={() => setNavOpen(true)} aria-label="Folders"><List size={18} /></button>
       <label className="am-search">
         <Search size={15} />

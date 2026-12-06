@@ -9,7 +9,7 @@ export type Pref = { v: string | null; at: number };
 export type Prefs = Record<string, Pref>;
 
 /** The settings that follow the account (the same list as the app's). */
-export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-choice:arise-mail-hub-menu$|arise-guide-v1:|arise-walkthrough-v1:)/;
+export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
 export const PREF_LIMITS = { key: 160, value: 400_000, total: 2_000_000, keys: 400 };
 
 /** A stored or sent set of settings made safe: only listed keys, bounded sizes. */

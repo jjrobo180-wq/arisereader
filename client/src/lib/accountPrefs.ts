@@ -7,7 +7,7 @@ import { API_BASE } from "@/lib/queryClient";
 
 export const PREFS_CHANGED = "arise:prefs-changed";
 /** Which device settings follow the account (the same list as server/accountPrefs.ts). */
-export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-choice:arise-mail-hub-menu$|arise-guide-v1:|arise-walkthrough-v1:)/;
+export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
 const AT = "arise-prefs-at"; // when each setting last changed on this device
 const MAX_VALUE = 400_000;
 

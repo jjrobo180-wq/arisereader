@@ -457,6 +457,8 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 /* The page sits beside the strip. */
 @media (max-width: 1023px) {
   [data-phone-look="side"] main { padding-left: 76px !important; }
+  /* Arise Mail sits right against the strip. */
+  html[data-mail-full]:not([data-hub-menu-hidden]) [data-phone-look="side"] main[data-tour] { padding-left: 64px !important; }
 }
 
 /* Closing (components/family-hub/PhoneLookMenu.tsx, Dec 5, 2026): each look leaves the way it came in. */
@@ -495,3 +497,26 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 .plm-side-store .plm-side-sub .plm-side-mark { width: 30px; height: 30px; border-radius: 50%; font-size: 12px; opacity: .85; }
 .plm-side-store .plm-side-sub[aria-current="page"] .plm-side-mark { opacity: 1; box-shadow: 0 0 0 2px var(--page-bg, #ecebe9), 0 0 0 4px #37352f; }
 .plm-side-store[data-night] .plm-side-sub[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px var(--page-bg, #141414), 0 0 0 4px #e9e8ee; }
+
+/* ─── The hub's side menu, hidden (components/HubMenuToggle.tsx, the owner, Dec 5, 2026) ─────────────────────────
+   A button on the menu hides it; the page takes the whole width; a small button at the top left brings it back. */
+.quiet-top { position: relative; }
+.quiet-top > .quiet-ws { padding-right: 40px; }
+.quiet-top > .hub-menu-hide { position: absolute; right: 2px; top: 1px; }
+@media (min-width: 768px) {
+  html[data-hub-menu-hidden] [data-hub-side] { display: none !important; }
+  html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 1023px) {
+  html[data-hub-menu-hidden] .plm-side { display: none !important; }
+  html[data-hub-menu-hidden] [data-phone-look="side"] main { padding-left: 12px !important; }
+}
+.hub-menu-show { position: fixed; z-index: 46; left: 10px; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px); display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border: 0; border-radius: 9px; background: #f7f7f5; color: #6b6a66; box-shadow: 0 0 0 1px #ececea, 0 2px 8px rgba(0,0,0,.06); cursor: pointer; }
+.hub-menu-show:hover { background: #ebebea; }
+[data-hub-night="1"] .hub-menu-show { background: #252525; color: #b4b3b0; box-shadow: 0 0 0 1px #333; }
+/* On a phone it only shows where there is a side strip to bring back. */
+@media (max-width: 767px) { html:not(:has([data-phone-look="side"])) .hub-menu-show { display: none; } }
+/* Mail, with the menu hidden: its folders start below the show button. */
+html[data-hub-menu-hidden][data-mail-full] .amail .am-nav { padding-top: 54px !important; }
+.plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }

@@ -9,6 +9,7 @@
 //   Rail    a drawer with the hubs strip beside the menu; tapping another hub opens that hub with its menu open
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
+import { HubMenuHide } from "@/components/HubMenuToggle";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { Home as HomeIcon, Plus, Search, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
@@ -64,7 +65,8 @@ const inkOn = (hex: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!
 
 /** Side hubs (the owner, Dec 5, 2026; prototypes 11, 12 and 14): the hubs always down the left side of a phone, each a
  *  letter in a circle, or its name, under a Home button, with its sub-hubs under it and + to add one. One tap opens a hub. */
-export function PhoneSideRail({ current, mark, night = false, onHome }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean;
+export function PhoneSideRail({ current, mark, night = false, onHome, onHide }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean;
+  /** Hides the strip (components/HubMenuToggle.tsx): the button at its bottom. */ onHide?: () => void;
   /** The Home button at the top of every style (Circle and Words too, Dec 5, 2026): the hub's Home. */ onHome?: () => void }) {
   const hubs = useHubChips(current);
   const add = (inside: boolean, label: string) => <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside } }))}
@@ -83,6 +85,7 @@ export function PhoneSideRail({ current, mark, night = false, onHome }: { curren
       {h.on && add(true, `New sub-hub in ${h.name}`)}
     </Fragment>)}
     {add(false, "New hub, or manage hubs")}
+    {onHide && <HubMenuHide onHide={onHide} />}
     <HubsSheetHost />
   </nav>;
 }

@@ -98,6 +98,7 @@ import { cleanTables, tableFromTemplate } from "@shared/hubTemplates";
 import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
 import { FillWithAiButton } from "@/components/FillWithAi";
+import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
 import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
@@ -1026,6 +1027,8 @@ function TeacherHubPage() {
   const [searching, setSearching] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  /** The side menu hidden or shown (components/HubMenuToggle.tsx): a button on the menu, kept with the account. */
+  const hubMenu = useHubMenu();
   /** Google and Apple Reminders, in Settings only (the owner, Dec 5, 2026: not under Tasks or on Home any more). */
   const [linksOpen, setLinksOpen] = useState(false);
   const hubReady = canUseHub && loaded && !loadError && !needsPlan;
@@ -1616,6 +1619,7 @@ function TeacherHubPage() {
                 <span className="quiet-ws-mark" aria-hidden>{(space?.name ?? "WorkHub").slice(0, 1).toUpperCase()}</span>
                 <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{space?.name ?? "WorkHub"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
               </a>
+              <HubMenuHide onHide={hubMenu.hide} />
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
               {!osCore && bellFor("quiet-row", "Inbox")}
@@ -1908,9 +1912,10 @@ function TeacherHubPage() {
             </div>
           </div>
         </aside>
+        {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view]):not(.plm-side)]:hidden" : ""}`}>
-          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} />}
+          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} onHide={hubMenu.hide} />}
           {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
