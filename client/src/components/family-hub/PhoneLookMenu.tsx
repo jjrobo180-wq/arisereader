@@ -105,7 +105,7 @@ function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left
   };
 }
 
-export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, page }: {
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox }: {
   look: PhoneLook; open: boolean; onClose: () => void;
   /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
   /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
@@ -113,7 +113,6 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   hubName: string; /** The person's first name ("Jermaine's WorkHub"). */ owner: string;
   current: HubSwitchCurrent; /** Whether this person has more than one hub to switch between. */ canSwitch: boolean;
   onSearch: () => void; /** The Inbox row (the notification bell, drawn with the class given). */ inbox: (className: string) => ReactNode;
-  /** What the page shows ("Work / Home", "Home"), for Lilac's page beside the menu. */ page: { crumb: string; title: string };
 }) {
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
@@ -128,6 +127,16 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     const t = window.setTimeout(() => { setShown(false); setClosing(false); }, look === "lilac" ? 380 : 260);
     return () => window.clearTimeout(t);
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Lilac moves the real page aside and back (the owner, Dec 5, 2026: a drawing of the page slid instead, and the real
+  // page swapped in at the end, so its title jumped). "lift" holds the page above the lilac while the menu is drawn;
+  // "on" slides it aside while the menu is open, and taking it off slides it back (quiet-menu.css).
+  useEffect(() => {
+    if (look !== "lilac") return;
+    const html = document.documentElement;
+    html.classList.toggle("plm-lilac-lift", shown);
+    html.classList.toggle("plm-lilac-on", open && shown);
+  }, [look, open, shown]);
+  useEffect(() => () => { document.documentElement.classList.remove("plm-lilac-lift", "plm-lilac-on"); }, [look]);
   useEffect(() => {
     if (!open) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
@@ -204,9 +213,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       {home && row(home, 0)}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
       {plugins.map((item, i) => row(item, i + 1))}
     </aside>
-    <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page">
-      <span className="plm-lilac-crumb">{page.crumb}</span><span className="plm-lilac-h1">{page.title}</span>
-    </button>
+    {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
+    <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page" />
   </div>;
 
   if (look === "rail") return <div className={`plm plm-rail${closing ? " plm-closing" : ""}`} data-quiet-look="rail" data-testid={testId}>

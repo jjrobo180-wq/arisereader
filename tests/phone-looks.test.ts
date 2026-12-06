@@ -73,7 +73,7 @@ test("the Plugin Store on a phone is prototype 3: the hubs strip, Today, chips, 
   assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/);
   assert.match(store, /const qNav = phoneStore \? "strip" : qNavPicked;/);
   assert.match(store, /if \(phoneStore\) return <div className="space-y-5[^"]*" data-testid="phone-store-body">\{quietChips\(\)\}\{body\}<\/div>;/);
-  assert.match(store, /phoneStore \? \(\) => openStoreIn\(href\)/);
+  assert.match(store, /onClick=\{h === here && !inSpace \? undefined : \(\) => openStoreIn\(href\)\}/);
   assert.match(store, /data-testid="phone-store-where">Adding to/);
   assert.match(store, /window\.addEventListener\(CLOSE_STORE_EVENT, f\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
@@ -96,6 +96,26 @@ test("every phone menu animates closing, however it was closed", () => {
   assert.match(menu, /setClosing\(true\);\n\s+const t = window\.setTimeout\(\(\) => \{ setShown\(false\); setClosing\(false\); \}, look === "lilac" \? 380 : 260\);/);
   assert.equal((menu.match(/\$\{closing \? " plm-closing" : ""\}/g) ?? []).length, 6, "all six looks");
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /\.plm-lilac\.plm-closing \.plm-lilac-page \{ animation: plm-slide-back/);
   assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
+});
+
+test("in the store, only Home leaves it: a hub's letter opens that hub's store, on a computer too (Dec 5, 2026)", () => {
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  const strip = store.slice(store.indexOf("const quietStrip = () =>"), store.indexOf("// Rendered on the page itself"));
+  assert.equal((strip.match(/onHome \? onHome\(\) : close\(\)/g) || []).length, 1, "only the Home button goes Home");
+  assert.ok(!/window\.location\.replace\(href\)/.test(strip), "no letter opens a hub without its store");
+});
+
+// Lilac's page jumped at the end of closing (the owner, Dec 5, 2026): a drawing of the page slid, then the real page
+// was swapped in. Now the real page itself slides aside and back, so nothing is swapped.
+test("Lilac slides the real page aside and back, with no stand-in to swap", () => {
+  const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  assert.match(menu, /html\.classList\.toggle\("plm-lilac-lift", shown\);/);
+  assert.match(menu, /html\.classList\.toggle\("plm-lilac-on", open && shown\);/);
+  assert.ok(!/plm-lilac-crumb|plm-lilac-h1|page\.title/.test(menu), "no drawing of the page");
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /html\.plm-lilac-lift \[data-phone-look="lilac"\] main\[data-tour\] \{ position: relative; z-index: 61; pointer-events: none; transition: transform/);
+  assert.match(css, /html\.plm-lilac-on \[data-phone-look="lilac"\] main\[data-tour\] \{ transform: translate\(250px/);
+  assert.ok(!/plm-slide-back|plm-slide-aside/.test(css));
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.ok(!/page=\{\{ crumb/.test(readFileSync(f, "utf8")), f);
 });

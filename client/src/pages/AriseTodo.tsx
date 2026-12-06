@@ -2003,8 +2003,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       status={sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
     {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
-      onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")}
-      page={{ crumb: `${custom ? customSpace!.name : familySpace ? "Family" : "Life"} / ${shown === "home" ? "Home" : quietLabel(shown)}`, title: shown === "home" ? "Home" : quietLabel(shown) }} />}
+      onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")} />}
     {briefOpen && <DailyBrief hub="life" brief={buildLifeBrief(family, data.tasks, currentDay, new Date().getHours(), (user.displayName || "").split(" ")[0])} onClose={() => setBriefOpen(false)} onOpen={goSection} />}
     {/* On a computer the menu beside the page has Home, so the Start button is for phones and tablets. */}
     {awayFromStart && <button type="button" onClick={backToStart} aria-label="Back to Start" data-duo-chrome="" data-testid="life-start-back"

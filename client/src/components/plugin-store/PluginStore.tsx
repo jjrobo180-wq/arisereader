@@ -868,7 +868,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       ? <div className="flex items-start gap-8"><aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections" data-testid="quiet-store-sections">{sidebarView("nav")}</aside><div className="min-w-0 flex-1 pb-6">{body}</div></div>
       : <div className="space-y-6 pb-6">{quietChips()}{body}</div>;
   };
-  /** "strip": Home and the hubs, down the far left, to go back out of the store. */
+  /** "strip": Home and the hubs, down the far left. Only Home leaves the store; a hub's letter opens the store for
+   *  that hub, on a phone and on a computer, and the hub already open does nothing (the owner, Dec 5, 2026). */
   const quietStrip = () => {
     const hubs = [["work", "#/workhub", "W", "WorkHub"], ["life", "#/lifehub", "L", "LifeHub"], ["family", "#/familyhub", "F", "FamilyHub"]] as const;
     return <nav aria-label="Hubs" className={`absolute inset-y-0 left-0 flex ${phoneStore ? "w-14" : "w-16"} flex-col items-center gap-1.5 border-r border-[#e9e9e7] bg-[#efefed] py-3.5`} data-testid="quiet-store-strip"
@@ -877,7 +878,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         className={`flex w-12 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[10px] font-semibold text-[#37352f] hover:bg-[#e3e3e0] ${ring}`}><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
       <span className="my-1 h-px w-8 bg-[#dcdcd8]" aria-hidden />
       {hubs.map(([h, href, letter, name]) => <Fragment key={h}>
-        <button type="button" onClick={h === here ? () => (onHome ? onHome() : close()) : phoneStore ? () => openStoreIn(href) : () => window.location.replace(href)} aria-current={h === here && !inSpace ? "page" : undefined} aria-label={name} title={name}
+        <button type="button" onClick={h === here && !inSpace ? undefined : () => openStoreIn(href)} aria-current={h === here && !inSpace ? "page" : undefined} aria-label={name} title={name}
           className={`grid h-10 w-10 place-items-center rounded-[10px] text-[14px] font-bold ${ring} ${h === here && !inSpace ? "bg-[#37352f] text-[#f7f7f5]" : h === here ? "bg-[#e3e3e0] text-[#37352f]" : "text-[#6b6a66] hover:bg-[#e3e3e0]"}`}>{letter}</button>
         {/* The hub's sub-hubs, under it (the owner, Dec 3, 2026): picking one keeps the store open, adding plugins there. */}
         {h === subRoot && subKids.map((k) => { const on = subOpenId === k.id;
