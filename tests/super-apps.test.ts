@@ -56,7 +56,8 @@ test("Plugin Store: each app is a featured Super apps plugin for everyone, and a
   for (const teacher of [false, true]) {
     const life = pluginsFor("life", { teacher });
     // The all-in-one Health & Fitness app (cooked) left the gallery (Nov 29, 2026): each tracker is its own plugin.
-    for (const a of SUPER_APPS.filter((x) => x.id !== "cooked")) {
+    // Arise Notes left it too: Arise Docs replaced it (the owner, Dec 2, 2026; RETIRED_IDS in shared/pluginStore.ts).
+    for (const a of SUPER_APPS.filter((x) => x.id !== "cooked" && x.id !== "arisenotes")) {
       const p = life.find((x) => x.target.kind === "section" && x.target.section === a.id);
       assert.ok(p, `${a.id} is in the gallery`);
       assert.equal(p!.category, "Super apps");

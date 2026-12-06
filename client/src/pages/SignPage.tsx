@@ -152,7 +152,7 @@ export default function SignPage() {
 }
 
 function Decline({ reason, setReason, busy, onCancel, onDecline }: { reason: string; setReason: (v: string) => void; busy: boolean; onCancel: () => void; onDecline: () => void }) {
-  return <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Decline to sign">
+  return <div className="fixed inset-0 kb-sheet z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Decline to sign">
     <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
       <p className="text-lg font-black">Decline to sign?</p>
       <p className="mt-1 text-sm text-slate-500">The sender gets an email, and nobody else can sign this document.</p>

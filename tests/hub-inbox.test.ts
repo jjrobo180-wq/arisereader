@@ -190,7 +190,7 @@ test("the routes: a new address replaces the old, the senders save, taken emails
 
 test("the pieces are connected", () => {
   const hub = read("client/src/pages/TeacherHub.tsx"), routes = read("server/routes.ts"), box = read("client/src/components/teacher-hub/HubInbox.tsx");
-  for (const part of ["useHubInbox(loaded && !loadError && !needsPlan && canUseHub, token, workspace, setWorkspace, id, TODAY,", '{tab === "email" && <ForwardingCard token={token} isAdmin={!!user?.isAdmin} />}']) assert.ok(hub.includes(part), part);
+  for (const part of ["useHubInbox(loaded && !loadError && !needsPlan && canUseHub && !space, token, workspace, setWorkspace, id, TODAY," /* not inside a hub of your own */, '{tab === "email" && <ForwardingCard token={token} isAdmin={!!user?.isAdmin} />}']) assert.ok(hub.includes(part), part);
   for (const part of ["registerHubInboxRoutes(app, authMiddleware, {", "gate: hubGate,", "/emails/receiving/${encodeURIComponent(emailId)}"]) assert.ok(routes.includes(part), part);
   for (const part of ["https://resend.com/emails", "https://resend.com/webhooks", "/api/hub-inbox/webhook", "Get my forwarding address", "Accept forwards from", "INBOX_CHECK_MS"]) assert.ok(box.includes(part), part);
   assert.ok(read("server/index.ts").includes("req.rawBody = buf;"), "the webhook can check the signature on the exact bytes sent");

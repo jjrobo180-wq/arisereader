@@ -99,7 +99,7 @@ export default function SignatureMaker({ kind, name, onDone, onCancel }: { kind:
   const tabBtn = (id: typeof tab, label: string, Icon: typeof Type) => <button type="button" onClick={() => setTab(id)} aria-pressed={tab === id}
     className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold ${tab === id ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}><Icon size={15} />{label}</button>;
 
-  return <div className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={kind === "initials" ? "Your initials" : "Your signature"}>
+  return <div className="fixed inset-0 kb-sheet z-[80] flex items-end justify-center bg-slate-950/50 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={kind === "initials" ? "Your initials" : "Your signature"}>
     <div className="w-full max-w-xl rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl">
       <h2 className="text-lg font-bold text-slate-900">{kind === "initials" ? "Your initials" : "Your signature"}</h2>
       <div className="mt-3 flex gap-1 rounded-xl bg-slate-100 p-1">{tabBtn("type", "Type", Type)}{tabBtn("draw", "Draw", PenLine)}{tabBtn("upload", "Upload", Upload)}</div>

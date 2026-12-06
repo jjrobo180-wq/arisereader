@@ -229,7 +229,8 @@ test("logging in to another account: wrong password refused, password kept encry
   assert.match(bad.ok ? "" : bad.message, /app password/);
   const good = await addImapAccount(acc, 1, { email: "Jay@Gmail.com", password: "abcd abcd abcd abcd" });
   assert.ok(good.ok);
-  await new Promise((r) => setTimeout(r, 30));
+  // The first sync runs in the background: wait for it (a fixed 30 ms was too short on a busy machine).
+  for (let i = 0; i < 200 && (((await d.store.getJson("u/1/box.json")) as any)?.list?.length ?? 0) < 2; i++) await new Promise((r) => setTimeout(r, 10));
   const stored: any = await d.store.getJson("u/1/accounts.json");
   assert.equal(stored[0].email, "jay@gmail.com");
   assert.ok(!JSON.stringify(stored).includes("abcdabcdabcdabcd"), "the password is never kept as plain text");
@@ -251,6 +252,6 @@ test("logging in to another account: wrong password refused, password kept encry
   const st = signMailState(1, acc.key, 1000);
   assert.equal(readMailState(st, acc.key, 2000), 1);
   assert.equal(readMailState(st, acc.key, 1000 + 16 * 60_000), null);
-  assert.equal(readMailState(st.replace(/.$/, "x"), acc.key, 2000), null);
+  assert.equal(readMailState(st.slice(0, -1) + (st.endsWith("x") ? "y" : "x"), acc.key, 2000), null); // a changed last letter (never the same one)
   assert.match(String(await publicHost("localhost")), /doesn't look right|public internet|Couldn't find/);
 });

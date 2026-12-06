@@ -214,8 +214,10 @@ export function readMailState(state: string, key: Buffer, now = Date.now()): num
   if (!state.startsWith(MAIL_STATE_PREFIX)) return null;
   const [body, mac] = state.slice(MAIL_STATE_PREFIX.length).split(".");
   if (!body || !mac) return null;
-  const want = crypto.createHmac("sha256", key).update(body).digest();
-  const got = Buffer.from(mac, "base64url");
+  // Compared as written: base64url decoding ignores a last letter's spare bits, so a changed letter could decode
+  // to the same bytes and pass (Dec 5, 2026).
+  const want = Buffer.from(crypto.createHmac("sha256", key).update(body).digest("base64url"));
+  const got = Buffer.from(mac);
   if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
   try { const d = JSON.parse(Buffer.from(body, "base64url").toString()); return d.e > now && Number.isSafeInteger(d.u) && d.u > 0 ? d.u : null; } catch { return null; }
 }

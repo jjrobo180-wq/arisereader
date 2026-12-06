@@ -53,7 +53,7 @@ function MadeBy({ by, store }: { by: string; store: boolean }) {
 function TemplatePreview({ t, onClose, onUse }: { t: HubTemplateDef; onClose: () => void; onUse: () => void }) {
   const k = useMemo(() => computeTable(t), [t]);
   const cols = t.columns.slice(0, 5);
-  return <div className="fixed inset-0 z-[95] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose} data-light-island>
+  return <div className="fixed inset-0 kb-sheet z-[95] flex items-end justify-center bg-black/50 sm:items-center sm:p-6" onClick={onClose} data-light-island>
     <div role="dialog" aria-modal="true" aria-label={t.name} onClick={(e) => e.stopPropagation()} className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl" data-testid="template-preview">
       <div className="relative flex items-end gap-3 p-5 pb-4 text-white" style={{ background: `linear-gradient(135deg, ${t.color}, ${t.color}cc)` }}>
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/20"><TemplateIcon name={t.icon} className="h-7 w-7" /></span>

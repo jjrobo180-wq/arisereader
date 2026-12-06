@@ -256,6 +256,6 @@ test("Google Docs was the same as Google, so it's gone; connections have their o
   assert.match(store, /const live = useMemo\(\(\) => all\.filter\(\(p\) => !p\.retired && !isConnection\(p\)\), \[all\]\);/);
   assert.match(store, /data-testid="plugin-tier-btn-connections"/);
   assert.match(read("client/src/components/HubMoreMenu.tsx"), /id: "connections", label: "Connections"/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)\)/);
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)\)/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)( && !p\.retired)?\)/); // retired apps are left out too
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /filter\(\(p\): p is Plugin => !!p && !isConnection\(p\)( && !p\.retired)?\)/); // retired apps are left out too
 });

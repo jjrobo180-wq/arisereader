@@ -451,7 +451,7 @@ function Detail({ api, env, onChange, onBack, onCopy, onDelete, say }: {
       {env.docHash && <li className="break-all pt-2 text-xs text-slate-400">SHA-256 of the original: {env.docHash}</li>}
     </ol>}
 
-    {voiding && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Void">
+    {voiding && <div className="fixed inset-0 kb-sheet z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-label="Void">
       <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
         <p className="text-lg font-black">Void this document?</p>
         <p className="mt-1 text-sm text-slate-500">Nobody can sign it after this. Everyone who hasn't signed gets an email saying so.</p>

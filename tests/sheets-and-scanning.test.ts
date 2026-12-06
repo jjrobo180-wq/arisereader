@@ -19,6 +19,8 @@ test("every sheet that sits at the bottom of the screen can move up above the ke
     for (const m of read(f).matchAll(/["`](fixed inset-0 [^"`]*items-end[^"`]*)["`]/g)) {
       // The login screen's sample chooser scrolls as a whole page and has nothing to type in.
       if (f.endsWith("pages/Login.tsx") && m[1].includes("overflow-y-auto")) continue;
+      // The one-time AI question has nothing to type in, and must stay put over the chat (tests/guide-and-setup.test.ts).
+      if (f.endsWith("components/AiConsentSheet.tsx")) continue;
       sheets.push(`${f}: ${m[1].slice(0, 60)}`);
       assert.match(m[1], /\bkb-sheet\b/, `${f} has a bottom sheet without kb-sheet`);
     }
