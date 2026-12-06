@@ -173,6 +173,10 @@ test("the hub menu hides from its own button and Arise Mail blends into the spac
   }
   assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /\{onHide && <HubMenuHide onHide=\{onHide\} \/>\}/);
   const menu = readFileSync("client/src/quiet-menu.css", "utf8");
+  // The rail look's hub strip is placed against the whole menu: the hide button must not make the menu's top a positioned box.
+  assert.ok(!/\.quiet-top \{ position: relative; \}/.test(menu), "the rail strip stays full height");
+  assert.match(menu, /\.quiet-ws-row \{ display: flex;/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<div className="quiet-ws-row">/, f);
   assert.match(menu, /html\[data-hub-menu-hidden\] \[data-hub-side\] \{ display: none !important; \}/);
   assert.match(menu, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
   const css = readFileSync("client/src/components/mail/mail.css", "utf8");

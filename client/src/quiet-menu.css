@@ -511,9 +511,11 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 
 /* ─── The hub's side menu, hidden (components/HubMenuToggle.tsx, the owner, Dec 5, 2026) ─────────────────────────
    A button on the menu hides it; the page takes the whole width; a small button at the top left brings it back. */
-.quiet-top { position: relative; }
-.quiet-top > .quiet-ws { padding-right: 40px; }
-.quiet-top > .hub-menu-hide { position: absolute; right: 2px; top: 1px; }
+/* The hub's name and the hide button share one row, so nothing else in the menu (like the rail look's hub strip)
+   is measured from that row. */
+.quiet-ws-row { display: flex; align-items: flex-start; gap: 2px; }
+.quiet-ws-row > .quiet-ws { flex: 1; min-width: 0; }
+.quiet-ws-row > .hub-menu-hide { flex: none; margin: 1px 2px 0 auto; }
 @media (min-width: 768px) {
   html[data-hub-menu-hidden] [data-hub-side] { display: none !important; }
   html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }

@@ -1615,11 +1615,11 @@ function TeacherHubPage() {
               <p className="truncate text-xs text-slate-500">@{user.username}</p>
             </div>}
             {quiet && <div className="quiet-top" data-testid="quiet-top">
-              <a href="#/workhub" onClick={(e) => { e.preventDefault(); closeApps(); setTab("overview"); }} className="quiet-ws" data-testid="quiet-workspace">
+              <div className="quiet-ws-row"><a href="#/workhub" onClick={(e) => { e.preventDefault(); closeApps(); setTab("overview"); }} className="quiet-ws" data-testid="quiet-workspace">
                 <span className="quiet-ws-mark" aria-hidden>{(space?.name ?? "WorkHub").slice(0, 1).toUpperCase()}</span>
                 <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{space?.name ?? "WorkHub"}</span><ChevronDown className="h-3.5 w-3.5 shrink-0" />
               </a>
-              <HubMenuHide onHide={hubMenu.hide} />
+              <HubMenuHide onHide={hubMenu.hide} /></div>
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
               {!osCore && bellFor("quiet-row", "Inbox")}

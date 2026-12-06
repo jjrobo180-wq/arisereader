@@ -2016,11 +2016,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
       <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
         {quiet && <div className="quiet-top" data-testid="quiet-top">
-          <button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
+          <div className="quiet-ws-row"><button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
             <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
             <span className="truncate"><span className="quiet-ws-owner">{(user.displayName || "").split(" ")[0]}’s </span>{hubTitle}</span><QuietDown className="h-3.5 w-3.5 shrink-0" />
           </button>
-          <HubMenuHide onHide={hubMenu.hide} />
+          <HubMenuHide onHide={hubMenu.hide} /></div>
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
           {!osCore && bellFor("quiet-row", "Inbox")}
