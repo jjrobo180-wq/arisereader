@@ -1,10 +1,10 @@
-// Tasks designs 6–10 (shared/taskDesigns.ts), built from their prototypes: 6 Quiet day, 7 Finder matrix, 8 Quiet
-// table, 9 iPad week, 10 Lilac caseload. Each works on a phone and a computer.
+// Tasks designs 6–10 (shared/taskDesigns.ts), built from their prototypes: 6 Morning, afternoon, evening, 7 Priority
+// boxes, 8 Table, 9 Week planner, 10 By list. Each works on a phone and a computer.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { addDays, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
-import { QUADS, QUAD_INFO, moveToQuad, quadGroups, schoolWeek, statusOf, studentGroups, weekPlan, type Quad, type TaskStatus } from "@shared/taskDesigns";
-import { AddRow, Check2, DesignTools, DetailBody, DragGhost, PopMenu, Sheet, TOKENS, isLate, taskMenu, useDatePick, useDrag, useHoldMenu, whoLabel, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
+import { QUADS, QUAD_INFO, moveToQuad, quadGroups, schoolWeek, statusOf, listGroups, weekPlan, type Quad, type TaskStatus } from "@shared/taskDesigns";
+import { AddRow, Check2, DesignTools, DetailBody, DragGhost, PopMenu, Sheet, TOKENS, isLate, taskMenu, useDatePick, useDrag, useHoldMenu, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
 const inList = (p: DesignProps) => (t: Task) => p.listId === "all" || (t.listId || "") === p.listId;
@@ -20,7 +20,7 @@ function useOpen(p: DesignProps) {
 }
 const Empty = ({ k, children }: { k: Tokens; children: ReactNode }) => <p className="py-8 text-center text-[14px]" style={{ color: k.muted }}>{children}</p>;
 
-// ─── 6 · Quiet day ───────────────────────────────────────────────────────────
+// ─── 6 · Morning, afternoon, evening ──────────────────────────────────────────────
 
 export function QuietDay({ p }: { p: DesignProps }) {
   const k = TOKENS.quiet;
@@ -71,7 +71,7 @@ export function QuietDay({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 7 · Finder matrix ───────────────────────────────────────────────────────
+// ─── 7 · Priority boxes ──────────────────────────────────────────────────────
 
 const QUAD_LOOK: Record<Quad, { bg: string; ink: string }> = { now: { bg: "#fff1f0", ink: "#d70015" }, plan: { bg: "#eef5ff", ink: "#0a62c4" }, hand: { bg: "#fff7e6", ink: "#a05a00" }, later: { bg: "#f2f2f4", ink: "#3a3a3c" } };
 export function Matrix({ p }: { p: DesignProps }) {
@@ -122,7 +122,7 @@ export function Matrix({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 8 · Quiet table ─────────────────────────────────────────────────────────
+// ─── 8 · Table ───────────────────────────────────────────────────────────────
 
 const STATUS_LOOK: Record<TaskStatus, { name: string; bg: string; ink: string }> = { todo: { name: "To do", bg: "#f1f1ef", ink: "#37352f" }, doing: { name: "Doing", bg: "#fdecc8", ink: "#8a5a00" }, done: { name: "Done", bg: "#dbeddb", ink: "#1c3829" } };
 type Filter = "open" | "all" | "done";
@@ -228,7 +228,7 @@ export function QuietTable({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 9 · iPad week ───────────────────────────────────────────────────────────
+// ─── 9 · Week planner ────────────────────────────────────────────────────────
 
 export function IpadWeek({ p }: { p: DesignProps }) {
   const k = TOKENS.ipad;
@@ -299,81 +299,73 @@ export function IpadWeek({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 10 · Lilac caseload ─────────────────────────────────────────────────────
+// ─── 10 · By list (the owner, Dec 5, 2026: to-dos, not students) ─────────────
 
-const FACES = ["#5b4bc4", "#0f766e", "#c2338a", "#b45309", "#2563eb", "#7c3aed", "#be123c", "#15803d"];
 export function Caseload({ p }: { p: DesignProps }) {
   const k = TOKENS.lilac;
   const det = useOpen(p);
-  const who = whoLabel(p);
   const [mode, setMode] = useState<"by" | "list">("by");
   const [pick, setPick] = useState<string>("*");
   const [adding, setAdding] = useState(false);
-  const [newWho, setNewWho] = useState("");
-  const g = studentGroups(p.tasks, p.listId);
-  const total = g.students.reduce((n, s) => n + s.tasks.length, 0) + g.none.length;
-  const face = (name: string) => FACES[Math.abs([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)) % FACES.length];
-  const { drag, grab } = useDrag((id, to) => p.act.patch(id, { student: to === "-" ? undefined : to }));
-  const sub = (xs: Task[]) => { const late = xs.filter((t) => isLate(t, p.today)).length; const hi = xs.find((t) => t.priority === "high" && t.dueDate);
-    const next = xs.find((t) => t.dueDate && t.dueDate >= p.today);
+  const g = listGroups(p.tasks, p.lists, p.listId);
+  const total = g.lists.reduce((n, l) => n + l.tasks.length, 0) + g.none.length;
+  const { drag, grab } = useDrag((id, to) => p.act.patch(id, { listId: to === "-" ? undefined : to }));
+  const sub = (xs: Task[]) => { const late = xs.filter((t) => isLate(t, p.today)).length; const next = xs.find((t) => t.dueDate && t.dueDate >= p.today);
     if (late) return <p className="m-0 text-[12px]" style={{ color: k.late }}>{xs.length} to do · {late} late</p>;
-    if (hi) return <p className="m-0 text-[12px]" style={{ color: k.late }}>{hi.title.length > 26 ? `${hi.title.slice(0, 24)}…` : hi.title} due {hi.dueDate === p.today ? "today" : wd(hi.dueDate)}</p>;
-    return <p className="m-0 text-[12px]" style={{ color: k.muted }}>{xs.length} to do{next ? ` · next due ${next.dueDate === p.today ? "today" : wd(next.dueDate)}` : ""}</p>; };
+    return <p className="m-0 text-[12px]" style={{ color: k.muted }}>{xs.length ? `${xs.length} to do${next ? ` · next due ${next.dueDate === p.today ? "today" : wd(next.dueDate)}` : ""}` : "Nothing to do"}</p>; };
   const row = (t: Task, phone = false) => <li key={t.id} {...grab(t.id, t.title)} className={`mb-1.5 flex items-center gap-2 data-[dragging]:opacity-40 ${phone ? "rounded-[14px] px-3 py-[11px]" : "rounded-[10px] bg-white px-2.5 py-[9px]"}`} style={phone ? { background: k.panel } : undefined} data-testid="task-row" data-task-id={t.id}>
     <Check2 task={t} toggle={p.toggle} k={k} size={phone ? 18 : 16} color={isLate(t, p.today) ? "#e4a3a0" : "#b9aef0"} />
     <button type="button" onClick={() => det.show(t.id)} className="min-w-0 flex-1 text-left text-[14px]">{t.title}</button>
     {t.dueDate && <span className="shrink-0 text-[12px]" style={{ color: isLate(t, p.today) ? k.late : k.muted }}>{t.dueDate === p.today ? hm(t) || "Today" : isLate(t, p.today) ? md(t.dueDate) : wd(t.dueDate)}</span>}</li>;
-  const avatar = (name: string, size: number) => <span aria-hidden="true" className="grid shrink-0 place-items-center rounded-full font-bold text-white" style={{ width: size, height: size, background: face(name), fontSize: size > 40 ? 17 : 15 }}>{name.slice(0, 1).toUpperCase()}</span>;
-  const studentCard = (s: { name: string; tasks: Task[] }) => <section key={s.name} data-drop={s.name} aria-label={s.name} className="rounded-[18px] p-3.5" style={{ background: drag?.over === s.name ? "#ece6fd" : k.panel, outline: drag?.over === s.name ? "2px dashed #b9aef0" : undefined }}>
-    <div className="mb-2.5 flex items-center gap-2.5">{avatar(s.name, 36)}<div className="min-w-0 flex-1"><b className="text-[15px]">{s.name}</b>{sub(s.tasks)}</div></div>
-    <ul>{s.tasks.map((t) => row(t))}</ul>
-    <AddRow p={p} k={k} extra={{ student: s.name }} placeholder={`+ Add for ${s.name}`} className="px-1" inputClass="min-h-8 text-[13px] font-semibold placeholder:text-[color:#5b4bc4]" />
+  const dot = (color: string, size: number) => <span aria-hidden="true" className="shrink-0 rounded-full" style={{ width: size, height: size, background: color }} />;
+  const listCard = (l: { id: string; name: string; color: string; tasks: Task[] }) => <section key={l.id} data-drop={l.id} aria-label={l.name} className="rounded-[18px] p-3.5" style={{ background: drag?.over === l.id ? "#ece6fd" : k.panel, outline: drag?.over === l.id ? "2px dashed #b9aef0" : undefined }}>
+    <div className="mb-2.5 flex items-center gap-2.5">{dot(l.color, 12)}<div className="min-w-0 flex-1"><b className="text-[15px]">{l.name}</b>{sub(l.tasks)}</div></div>
+    <ul>{l.tasks.map((t) => row(t))}</ul>
+    <AddRow p={p} k={k} extra={{ listId: l.id }} placeholder={`+ Add to ${l.name}`} className="px-1" inputClass="min-h-8 text-[13px] font-semibold placeholder:text-[color:#5b4bc4]" />
   </section>;
-  const addForm = <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const title = String(f.get("t") || "").trim(); if (!title) return; const name = newWho.trim();
-    if (!p.submitAsk(title)) p.act.create({ title: title.slice(0, 200), dueDate: "", ...(name ? { student: name.slice(0, 100) } : {}) }); e.currentTarget.reset(); setNewWho(""); setAdding(false); }}
+  const addForm = <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); const name = String(f.get("n") || "").trim(); if (!name) return; p.act.addList(name); e.currentTarget.reset(); setAdding(false); }}
     className="flex flex-wrap gap-2 rounded-[18px] p-3" style={{ background: k.panel }} data-testid="caseload-new">
-    <input name="t" autoFocus placeholder="New to-do" aria-label="New to-do" className="min-h-10 min-w-[180px] flex-[2] rounded-[10px] bg-white px-3 text-[14px] outline-none" />
-    <input value={newWho} onChange={(e) => setNewWho(e.target.value)} list="caseload-names" placeholder={`${who} (optional)`} aria-label={who} className="min-h-10 min-w-[140px] flex-1 rounded-[10px] bg-white px-3 text-[14px] outline-none" />
-    <datalist id="caseload-names">{g.students.map((s) => <option key={s.name} value={s.name} />)}</datalist>
-    <button type="submit" className="min-h-10 rounded-full px-4 text-[13px] font-semibold text-white" style={{ background: k.accent }}>Add</button></form>;
-  const title = mode === "by" ? (p.hubKey === "work" ? "By student" : "By person") : "Tasks";
-  const picked = pick === "*" ? null : pick === "-" ? { name: `Not about one ${who.toLowerCase()}`, tasks: g.none } : g.students.find((s) => s.name === pick) || null;
+    <input name="n" autoFocus maxLength={60} placeholder="New list name" aria-label="New list name" className="min-h-10 min-w-[180px] flex-1 rounded-[10px] bg-white px-3 text-[14px] outline-none" />
+    <button type="submit" className="min-h-10 rounded-full px-4 text-[13px] font-semibold text-white" style={{ background: k.accent }}>Add list</button></form>;
+  const picked = pick === "*" ? null : pick === "-" ? { id: "-", name: "No list", color: "#94a3b8", tasks: g.none } : g.lists.find((l) => l.id === pick) || null;
   return <div className="rounded-[26px] p-2.5 lg:p-3.5" style={{ background: k.bg, fontFamily: k.font, color: k.ink }} data-testid="design-caseload">
     <div className="rounded-[22px] bg-white px-4 pb-5 pt-[18px] shadow-[0_10px_40px_rgba(42,31,90,.10)] lg:px-7 lg:pt-6">
       <div className="td-tools-row mb-1 flex items-center gap-2 lg:hidden"><span className="flex-1" /><DesignTools p={p} k={k} /></div>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1"><h2 className="m-0 mt-1.5 text-[30px] font-bold lg:text-[32px]">{title}</h2></div>
-        <span className="hidden gap-2 lg:inline-flex">{(["list", "by"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-full px-3 text-[13px]" style={mode === m ? { background: k.ink, color: "#fff" } : { background: k.raised }}>{m === "list" ? "List" : p.hubKey === "work" ? "By student" : "By person"}</button>)}</span>
-        <button type="button" onClick={() => setAdding((v) => !v)} className="min-h-8 rounded-full px-3.5 text-[13px] font-semibold text-white" style={{ background: k.accent }}>+ New</button>
+        <div className="min-w-0 flex-1"><h2 className="m-0 mt-1.5 text-[30px] font-bold lg:text-[32px]">{mode === "by" ? "By list" : "Tasks"}</h2></div>
+        <span className="hidden gap-2 lg:inline-flex">{(["list", "by"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-full px-3 text-[13px]" style={mode === m ? { background: k.ink, color: "#fff" } : { background: k.raised }}>{m === "list" ? "All in one" : "By list"}</button>)}</span>
+        <button type="button" onClick={() => setAdding((v) => !v)} className="min-h-8 rounded-full px-3.5 text-[13px] font-semibold text-white" style={{ background: k.accent }}>+ New list</button>
         <span className="hidden lg:inline-flex"><DesignTools p={p} k={k} /></span>
       </div>
       {adding && <div className="mt-3">{addForm}</div>}
       {/* Computer */}
       <div className="mt-3.5 hidden lg:block">
         {mode === "by" ? <>
-          {g.students.length > 0 ? <div className="grid grid-cols-3 items-start gap-3">{g.students.map(studentCard)}</div>
-            : <p className="m-0 rounded-[18px] p-4 text-[14px]" style={{ background: k.panel, color: k.muted }}>No to-dos are about one {who.toLowerCase()} yet. Open a to-do and fill in “{who}”, or add one with + New.</p>}
-          {g.none.length > 0 && <section data-drop="-" aria-label={`Not about one ${who.toLowerCase()}`} className="mt-3 rounded-[18px] p-3.5" style={{ background: drag?.over === "-" ? "#ece6fd" : k.panel }}>
-            <p className="m-0 mb-2 text-[14px] font-bold">Not about one {who.toLowerCase()} · {g.none.length}</p><ul className="grid grid-cols-2 gap-x-1.5">{g.none.map((t) => row(t))}</ul></section>}
-          {g.students.length > 0 && <p className="m-0 mt-2 text-[12px]" style={{ color: k.muted }}>Drag a to-do onto another card to change who it's about.</p>}
-        </> : <ul>{[...g.students.flatMap((s) => s.tasks), ...g.none].sort(byDue).map((t) => <li key={t.id} className="mb-1.5 flex items-center gap-2.5 rounded-[14px] px-3 py-2.5" style={{ background: k.panel }} data-testid="task-row">
+          {g.lists.length > 0 ? <div className="grid grid-cols-3 items-start gap-3">{g.lists.map(listCard)}</div>
+            : <p className="m-0 rounded-[18px] p-4 text-[14px]" style={{ background: k.panel, color: k.muted }}>You have no lists yet. Make one with + New list.</p>}
+          {g.none.length > 0 && <section data-drop="-" aria-label="No list" className="mt-3 rounded-[18px] p-3.5" style={{ background: drag?.over === "-" ? "#ece6fd" : k.panel }}>
+            <p className="m-0 mb-2 text-[14px] font-bold">No list · {g.none.length}</p><ul className="grid grid-cols-2 gap-x-1.5">{g.none.map((t) => row(t))}</ul>
+            <AddRow p={p} k={k} placeholder="+ Add a to-do" className="px-1" inputClass="min-h-8 text-[13px] font-semibold placeholder:text-[color:#5b4bc4]" /></section>}
+          {g.lists.length > 0 && <p className="m-0 mt-2 text-[12px]" style={{ color: k.muted }}>Drag a to-do onto another list to move it.</p>}
+        </> : <ul>{[...g.lists.flatMap((l) => l.tasks), ...g.none].sort(byDue).map((t) => { const l = p.lists.find((x) => x.id === t.listId); return <li key={t.id} className="mb-1.5 flex items-center gap-2.5 rounded-[14px] px-3 py-2.5" style={{ background: k.panel }} data-testid="task-row">
             <Check2 task={t} toggle={p.toggle} k={k} color="#b9aef0" /><button type="button" onClick={() => det.show(t.id)} className="flex-1 text-left text-[14px]">{t.title}</button>
-            {t.student && <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color: k.muted }}>{avatar(t.student, 20)}{t.student}</span>}</li>)}</ul>}
+            {l && <span className="inline-flex items-center gap-1.5 text-[12px]" style={{ color: k.muted }}>{dot(l.color, 8)}{l.name}</span>}</li>; })}</ul>}
+        {!total && g.lists.length > 0 && <Empty k={k}>{p.empty}</Empty>}
       </div>
       {/* Phone */}
       <div className="lg:hidden">
-        <div className="-mx-4 mt-2 flex gap-3.5 overflow-x-auto px-4 pb-1 pt-1.5 text-center text-[12px] [scrollbar-width:none]">
-          <button type="button" onClick={() => setPick("*")} aria-pressed={pick === "*"} className="shrink-0"><span className="mx-auto grid h-[50px] w-[50px] place-items-center rounded-full text-[15px] font-bold" style={{ background: k.raised, boxShadow: pick === "*" ? `0 0 0 3px #fff, 0 0 0 5px ${k.ink}` : undefined }}>All</span><span className="mt-1 block">{total}</span></button>
-          {g.students.map((s) => <button key={s.name} type="button" data-drop={s.name} onClick={() => setPick(s.name)} aria-pressed={pick === s.name} className="w-[54px] shrink-0">
-            <span className="mx-auto block w-fit rounded-full" style={{ boxShadow: pick === s.name || drag?.over === s.name ? `0 0 0 3px #fff, 0 0 0 5px ${face(s.name)}` : undefined }}>{avatar(s.name, 50)}</span>
-            <span className={`mt-1 block truncate ${pick === s.name ? "font-bold" : ""}`}>{s.name}</span></button>)}
-          {g.none.length > 0 && <button type="button" data-drop="-" onClick={() => setPick("-")} aria-pressed={pick === "-"} className="w-[54px] shrink-0"><span className="mx-auto grid h-[50px] w-[50px] place-items-center rounded-full text-[15px] font-bold" style={{ background: k.raised, color: k.muted, boxShadow: pick === "-" ? `0 0 0 3px #fff, 0 0 0 5px ${k.ink}` : undefined }}>—</span><span className="mt-1 block truncate">Others</span></button>}
+        <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 pt-1.5 [scrollbar-width:none]">
+          <button type="button" onClick={() => setPick("*")} aria-pressed={pick === "*"} className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold" style={pick === "*" ? { background: k.ink, color: "#fff" } : { background: k.raised }}>All · {total}</button>
+          {g.lists.map((l) => <button key={l.id} type="button" data-drop={l.id} onClick={() => setPick(l.id)} aria-pressed={pick === l.id} className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"
+            style={pick === l.id || drag?.over === l.id ? { background: k.ink, color: "#fff" } : { background: k.raised }}>{dot(l.color, 8)}<span className="max-w-32 truncate">{l.name}</span> · {l.tasks.length}</button>)}
+          {g.none.length > 0 && <button type="button" data-drop="-" onClick={() => setPick("-")} aria-pressed={pick === "-"} className="flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-[13px] font-semibold" style={pick === "-" ? { background: k.ink, color: "#fff" } : { background: k.raised, color: k.muted }}>No list · {g.none.length}</button>}
         </div>
-        {picked ? <><p className="mb-2 mt-[18px] text-[13px] font-bold">{picked.name} · {picked.tasks.length} to do</p><ul>{picked.tasks.map((t) => row(t, true))}</ul>
-            <AddRow p={p} k={k} extra={pick !== "-" ? { student: pick } : {}} placeholder="+ Add a to-do" className="px-1" inputClass="min-h-10 text-[14px] font-semibold placeholder:text-[color:#5b4bc4]" /></>
-          : <>{g.students.map((s) => <section key={s.name} aria-label={s.name}><p className="mb-2 mt-[18px] text-[13px] font-bold">{s.name} · {s.tasks.length} to do</p><ul>{s.tasks.map((t) => row(t, true))}</ul></section>)}
-            {g.none.length > 0 && <section><p className="mb-2 mt-[18px] text-[13px] font-bold">Not about one {who.toLowerCase()} · {g.none.length}</p><ul>{g.none.map((t) => row(t, true))}</ul></section>}
-            {!total && <Empty k={k}>{p.empty}</Empty>}</>}
+        {picked ? <><p className="mb-2 mt-[18px] flex items-center gap-2 text-[13px] font-bold">{dot(picked.color, 10)}{picked.name} · {picked.tasks.length} to do</p><ul>{picked.tasks.map((t) => row(t, true))}</ul>
+            <AddRow p={p} k={k} extra={pick !== "-" ? { listId: pick } : {}} placeholder="+ Add a to-do" className="px-1" inputClass="min-h-10 text-[14px] font-semibold placeholder:text-[color:#5b4bc4]" /></>
+          : <>{g.lists.map((l) => <section key={l.id} aria-label={l.name}><p className="mb-2 mt-[18px] flex items-center gap-2 text-[13px] font-bold">{dot(l.color, 10)}{l.name} · {l.tasks.length} to do</p><ul>{l.tasks.map((t) => row(t, true))}</ul>
+              <AddRow p={p} k={k} extra={{ listId: l.id }} placeholder={`+ Add to ${l.name}`} className="px-1" inputClass="min-h-10 text-[14px] font-semibold placeholder:text-[color:#5b4bc4]" /></section>)}
+            {g.none.length > 0 && <section><p className="mb-2 mt-[18px] text-[13px] font-bold">No list · {g.none.length}</p><ul>{g.none.map((t) => row(t, true))}</ul></section>}
+            {!g.lists.length && !g.none.length && <><Empty k={k}>{p.empty}</Empty><AddRow p={p} k={k} placeholder="+ Add a to-do" className="px-1" inputClass="min-h-10 text-[14px] font-semibold placeholder:text-[color:#5b4bc4]" /></>}</>}
       </div>
     </div>
     <DragGhost drag={drag} k={k} />

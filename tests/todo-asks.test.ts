@@ -167,10 +167,11 @@ test("Arise's Markdown is shown safely: no tags from the AI get through", async 
 
 test("wired into To Do: @arise in Tasks and the Add sheet, the Arise tab, notifications and the server", () => {
   const tasks = read("client/src/components/teacher-hub/HubTasks.tsx");
-  assert.match(tasks, /if \(sendAsk\(title, listId !== "all" \? \{ listId \} : \{\}\)\) \{ setQuick\(""\); return; \}/);
-  assert.match(tasks, /data-testid="task-view-arise"/);
-  assert.match(tasks, /arise && aiTab \? <AriseAsks/);
-  assert.match(tasks, /ariseAsk=\{askByTask\.get\(task\.id\)\}/);
+  // Each design's add row sends "@arise" on (submitAsk), its Arise button opens the asks.
+  assert.match(tasks, /submitAsk: \(text\) => sendAsk\(text, listId !== "all" \? \{ listId \} : \{\}\)/);
+  assert.match(tasks, /onArise: arise \? \(\) => \{ setAiTab\(true\); openAsk\(null\); \} : undefined/);
+  assert.match(tasks, /aiTab && arise \? <AriseAsks/);
+  assert.match(read("client/src/components/teacher-hub/TaskDesignParts.tsx"), /data-testid="task-look-arise"/);
   const todo = read("client/src/pages/AriseTodo.tsx");
   assert.match(todo, /const started = startTaskAsk\(text, base\.id,/);
   assert.match(todo, /if \(go === "asks"\) \{/);

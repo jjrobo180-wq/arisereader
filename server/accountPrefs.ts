@@ -1,5 +1,5 @@
 // Settings kept with the ACCOUNT instead of on one device (the owner, Dec 5, 2026: "it should be synced per account"):
-// the Tasks design, sorts, views and lists picked, Ari's chats, bell times, the views and choices inside plugins,
+// the Tasks design, views and lists picked, Ari's chats, the views and choices inside plugins,
 // folded sections, the Plugin Store's layout and tips or cards put away. The app sends each one as it changes
 // (client/src/lib/accountPrefs.ts) and every device takes the newest. Only the listed kinds of setting are kept.
 import type { Express, RequestHandler } from "express";
@@ -9,7 +9,7 @@ export type Pref = { v: string | null; at: number };
 export type Prefs = Record<string, Pref>;
 
 /** The settings that follow the account (the same list as the app's). */
-export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|task-bells-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
+export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
 export const PREF_LIMITS = { key: 160, value: 400_000, total: 2_000_000, keys: 400 };
 
 /** A stored or sent set of settings made safe: only listed keys, bounded sizes. */

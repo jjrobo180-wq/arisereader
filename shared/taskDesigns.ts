@@ -1,37 +1,38 @@
-// The Tasks designs in the new themes (the owner, Dec 5, 2026: "add all to website and app as options, then I will
-// choose the one I want as default; build it exactly how you did the prototypes"). Fifteen ways to see the same
-// to-dos, each on a computer and a phone (components/teacher-hub/TaskDesigns*.tsx), picked from Customize on the
-// Tasks page. This file is what they work out, so it can be tested on its own: words typed into the add row that
-// mean a day, a time or "important"; the parts of a day; the four boxes; the week; to-dos by student; class
-// periods from bell times; steps; Doing; and the order Focus goes through.
+// The Tasks designs (the owner, Dec 5, 2026), the only ways Tasks looks, in every hub and sub-hub, on a computer, an
+// iPad and a phone (components/teacher-hub/TaskDesigns*.tsx), picked from Customize on the Tasks page. This file is
+// what they work out, so it can be tested on its own: words typed into the add row that mean a day, a time or
+// "important"; the parts of a day; the four boxes; the week; to-dos by list; steps; Doing; and the order Focus goes
+// through.
 import { addDays, dueState } from "./hubDates";
 import type { Task } from "./teacherHub";
 
-/** The fifteen designs, in the prototypes' order. Each keeps its prototype's theme whatever the hub's look. */
+/** The Tasks designs (the owner, Dec 5, 2026: these fourteen, the older looks and Quiet bells taken away, and each
+ *  named for what it shows). Simple list comes first and is where every account starts. */
 export const TASK_DESIGNS = [
   "quietList", "ring", "finderLists", "lilacBoard", "nightAgenda",
   "quietDay", "matrix", "table", "week", "caseload",
-  "split", "focus", "bells", "compact", "cards",
+  "split", "focus", "compact", "cards",
 ] as const;
 export type TaskDesign = (typeof TASK_DESIGNS)[number];
 export type DesignTheme = "quiet" | "finder" | "ipad" | "lilac" | "night";
+/** Where every account starts, in every hub (and where a design that was taken away goes). */
+export const DEFAULT_TASK_DESIGN: TaskDesign = "quietList";
 
 export const TASK_DESIGN_INFO: Record<TaskDesign, { n: number; name: string; blurb: string; theme: DesignTheme }> = {
-  quietList: { n: 1, name: "Quiet list", blurb: "Grouped rows, a detail sheet, and an add row that reads dates", theme: "quiet" },
-  ring: { n: 2, name: "Today ring", blurb: "A progress ring on top; swipe to finish or move to tomorrow", theme: "quiet" },
-  finderLists: { n: 3, name: "Mac Finder", blurb: "Count tiles and your lists as grouped rows", theme: "finder" },
-  lilacBoard: { n: 4, name: "Lilac board", blurb: "To do, Doing and Done as columns of cards", theme: "lilac" },
-  nightAgenda: { n: 5, name: "Night agenda", blurb: "The week as a strip, today as a timeline", theme: "night" },
-  quietDay: { n: 6, name: "Quiet day", blurb: "Today in Morning, Afternoon and This evening", theme: "quiet" },
-  matrix: { n: 7, name: "Finder matrix", blurb: "Do now, Plan, Hand off and Later", theme: "finder" },
-  table: { n: 8, name: "Quiet table", blurb: "A Notion-style table with a column per detail", theme: "quiet" },
-  week: { n: 9, name: "iPad week", blurb: "Plan the week: a column per school day", theme: "ipad" },
-  caseload: { n: 10, name: "Lilac caseload", blurb: "To-dos grouped by student (or person)", theme: "lilac" },
-  split: { n: 11, name: "Finder split", blurb: "The list beside the open to-do, like Mail", theme: "finder" },
-  focus: { n: 12, name: "Night focus", blurb: "One to-do at a time with a timer", theme: "night" },
-  bells: { n: 13, name: "Quiet bells", blurb: "To-dos by class period", theme: "quiet" },
-  compact: { n: 14, name: "Compact", blurb: "Thin rows, filters and keys; light or dark with the app", theme: "night" },
-  cards: { n: 15, name: "Lilac notes", blurb: "To-dos as colored cards in a grid", theme: "lilac" },
+  quietList: { n: 1, name: "Simple list", blurb: "Your to-dos in groups, with an add row that understands dates", theme: "quiet" },
+  ring: { n: 2, name: "Today's progress", blurb: "A ring of how much of today is done; swipe to finish", theme: "quiet" },
+  finderLists: { n: 3, name: "Lists overview", blurb: "Counts on top, then each of your lists", theme: "finder" },
+  lilacBoard: { n: 4, name: "To do, Doing, Done", blurb: "Three columns of cards to drag across", theme: "lilac" },
+  nightAgenda: { n: 5, name: "Day timeline", blurb: "The week across the top, today hour by hour", theme: "quiet" },
+  quietDay: { n: 6, name: "Morning, afternoon, evening", blurb: "Today split into the parts of the day", theme: "quiet" },
+  matrix: { n: 7, name: "Priority boxes", blurb: "Do now, Plan, Hand off and Later", theme: "finder" },
+  table: { n: 8, name: "Table", blurb: "A row for each to-do, a column for each detail", theme: "quiet" },
+  week: { n: 9, name: "Week planner", blurb: "A column for each day, Monday to Friday", theme: "ipad" },
+  caseload: { n: 10, name: "By list", blurb: "A card for each of your lists; drag to move", theme: "lilac" },
+  split: { n: 11, name: "List and details", blurb: "The list beside the open to-do, like Mail", theme: "finder" },
+  focus: { n: 12, name: "Focus timer", blurb: "One to-do at a time, with a 25-minute timer", theme: "quiet" },
+  compact: { n: 13, name: "Compact", blurb: "Thin rows to see the most at once", theme: "night" },
+  cards: { n: 14, name: "Sticky notes", blurb: "Each to-do as a colored card", theme: "lilac" },
 };
 /** The surface a design is drawn on now: Compact follows the app, light in day mode and dark in night mode
  *  (Dec 5, 2026); the others keep their own. */
@@ -45,6 +46,23 @@ const inList = (listId: string) => <X extends T>(t: X) => listId === "all" || (t
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dateOf = (iso: string) => new Date(`${iso}T12:00:00`);
+
+// ─── Simple list's groups (design 1) ─────────────────────────────────────────
+
+/** Simple list's groups (design 1): what's late, what's today, what's next (the coming week) and anything finished today. */
+export function dayGroups<X extends T>(tasks: readonly X[], today: string, listId = "all", soonDays = 7) {
+  const mine = tasks.filter((t) => !t.archived).filter(inList(listId));
+  const limit = new Date(`${today}T12:00:00`); limit.setDate(limit.getDate() + soonDays);
+  const until = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
+  const undone = open(mine);
+  return {
+    overdue: undone.filter((t) => dueState(t.dueDate, today) === "overdue").sort(byDue),
+    today: undone.filter((t) => t.dueDate === today).sort(byDue),
+    soon: undone.filter((t) => t.dueDate > today && t.dueDate <= until).sort(byDue),
+    someday: undone.filter((t) => !t.dueDate).sort(byDue),
+    doneToday: mine.filter((t) => t.done && (t.doneAt || "").slice(0, 10) === today),
+  };
+}
 
 // ─── The add row reads dates (design 1) ──────────────────────────────────────
 
@@ -175,7 +193,7 @@ export function quadGroups<X extends T>(tasks: readonly X[], today: string, list
   return out;
 }
 
-// ─── Status: To do, Doing, Done (designs 4, 8, 14) ───────────────────────────
+// ─── Status: To do, Doing, Done (designs 4, 8, 13) ───────────────────────────
 
 export type TaskStatus = "todo" | "doing" | "done";
 export const statusOf = <X extends T>(t: X): TaskStatus => (t.done ? "done" : t.status === "doing" ? "doing" : "todo");
@@ -208,42 +226,18 @@ export function timeline<X extends T>(tasks: readonly X[], day: string, listId =
   return { timed: mine.filter((t) => t.dueTime).sort(byDue), untimed: mine.filter((t) => !t.dueTime && !t.done) };
 }
 
-// ─── By student (design 10) ──────────────────────────────────────────────────
+// ─── By list (design 10) ─────────────────────────────────────────────────────
 
-/** The open to-dos by student (each student once, A–Z, with their count), then those about no one student. */
-export function studentGroups<X extends T>(tasks: readonly X[], listId = "all") {
+/** The open to-dos by list (each of your lists in order, with what's on it), then those on no list. A list picked
+ *  above (`listId`) shows only that one. */
+export function listGroups<X extends T>(tasks: readonly X[], lists: readonly { id: string; name: string; color: string }[], listId = "all") {
   const mine = open(tasks).filter(inList(listId)).sort(byDue);
-  const names = [...new Set(mine.map((t) => (t.student || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  return { students: names.map((name) => ({ name, tasks: mine.filter((t) => (t.student || "").trim() === name) })), none: mine.filter((t) => !(t.student || "").trim()) };
+  const shown = listId === "all" ? lists : lists.filter((l) => l.id === listId);
+  const known = new Set(lists.map((l) => l.id));
+  return { lists: shown.map((l) => ({ ...l, tasks: mine.filter((t) => t.listId === l.id) })), none: listId === "all" ? mine.filter((t) => !t.listId || !known.has(t.listId)) : [] };
 }
 
-// ─── Class periods from bell times (design 13) ───────────────────────────────
-
-export type Period = { start: number; end: number; name: string };
-/** The periods between each bell and the next, named from `names` (in order), else "Period 1", "Period 2"… */
-export function periodsFrom(bells: readonly number[], names: readonly string[] = []): Period[] {
-  const out: Period[] = [];
-  for (let i = 0; i + 1 < bells.length; i++) out.push({ start: bells[i], end: bells[i + 1], name: (names[i] || "").trim() || `Period ${i + 1}` });
-  return out;
-}
-const minutesOf = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
-/** Which period a time falls in (-1 for none). */
-export const periodAt = (periods: readonly Period[], minutes: number) => periods.findIndex((p) => minutes >= p.start && minutes < p.end);
-/** Today's open to-dos by period (by their time), and the ones with no time or outside every period. */
-export function bellGroups<X extends T>(tasks: readonly X[], periods: readonly Period[], today: string, listId = "all") {
-  const mine = tasks.filter((t) => !t.archived).filter(inList(listId));
-  const todays = mine.filter((t) => t.dueDate === today).sort(byDue);
-  const late = open(mine).filter((t) => dueState(t.dueDate, today) === "overdue").sort(byDue);
-  const by = periods.map(() => [] as X[]);
-  const none: X[] = [];
-  for (const t of todays) { const i = t.dueTime ? periodAt(periods, minutesOf(t.dueTime)) : -1; if (i >= 0) by[i].push(t); else if (!t.done) none.push(t); }
-  return { by, none, late };
-}
-/** What moving a to-do onto a period changes: today, at the period's start. */
-export const toPeriod = (p: Period, today: string): Pick<Task, "dueDate" | "dueTime"> => ({ dueDate: today, dueTime: `${pad(Math.floor(p.start / 60))}:${pad(p.start % 60)}` });
-export const DEFAULT_BELLS = "8:00, 8:50, 9:40, 10:30, 11:20, 12:10, 12:40, 1:30, 2:20, 3:00";
-
-// ─── Steps (designs 1, 11, 12, 15) ───────────────────────────────────────────
+// ─── Steps (designs 1, 11, 12, 14) ───────────────────────────────────────────
 
 export type Step = NonNullable<Task["steps"]>[number];
 export const cleanSteps = (raw: unknown): Step[] => (Array.isArray(raw) ? raw : [])
@@ -280,7 +274,7 @@ export function ringOf<X extends T>(tasks: readonly X[], today: string, listId =
   return { left: left.length, late, done, total, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
-/** Light colors for cards (design 15), and the card color for a to-do: its own, else its list's, else blue. */
+/** Light colors for cards (design 14), and the card color for a to-do: its own, else its list's, else blue. */
 export const CARD_COLORS = ["#ffe1df", "#e3ecff", "#def7ec", "#fdecc8", "#f1e4ff", "#f1f1ef"] as const;
 export function cardColor(t: Pick<Task, "color" | "listId" | "priority" | "dueDate">, lists: { id: string; color: string }[], today: string): string {
   if (t.color && /^#[0-9a-f]{6}$/i.test(t.color)) return t.color;

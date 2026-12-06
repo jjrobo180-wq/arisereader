@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { cleanPrefs, mergePrefs, SYNCED_PREF } from "../server/accountPrefs";
 
 test("only the listed settings are kept with the account", () => {
-  for (const k of ["arise-choice:hub-tasks-sort", "arise-ai-chats-life", "task-bells-work", "arise-hub-parent-update-parts", "hub-retake-email-tone", "arise-money-month", "arise-meal-eaters", "arise-kitchen-layout", "arise-feed-snoozed", "arise-hub-collapsed", "hub-fold-notes", "arise-store-layout", "arise-get-todo-app-hidden", "arise-guide-v1:tasks", "arise-walkthrough-v1:hub"]) assert.ok(SYNCED_PREF.test(k), k);
+  for (const k of ["arise-choice:hub-tasks-sort", "arise-ai-chats-life", "arise-hub-parent-update-parts", "hub-retake-email-tone", "arise-money-month", "arise-meal-eaters", "arise-kitchen-layout", "arise-feed-snoozed", "arise-hub-collapsed", "hub-fold-notes", "arise-store-layout", "arise-get-todo-app-hidden", "arise-guide-v1:tasks", "arise-walkthrough-v1:hub"]) assert.ok(SYNCED_PREF.test(k), k);
   for (const k of ["arise-token", "sb-auth", "arise-prefs-at", "arise-prefs-owner"]) assert.ok(!SYNCED_PREF.test(k), k);
   const c = cleanPrefs({ "arise-token": { v: "x", at: 5 }, "arise-choice:a": { v: "b", at: 5 }, "arise-choice:bad": { v: 3, at: 5 }, "arise-choice:gone": { v: null, at: 6 } });
   assert.deepEqual(c, { "arise-choice:a": { v: "b", at: 5 }, "arise-choice:gone": { v: null, at: 6 } });

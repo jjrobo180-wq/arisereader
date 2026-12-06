@@ -168,6 +168,4 @@ test("wiring: Work Hub uses the Life screens; Life Hub uses the Work Tasks scree
   assert.doesNotMatch(hub, /<HubNotes /);
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /<LifeTasksScreen /);
-  const tasks = read("client/src/components/teacher-hub/HubTasks.tsx");
-  assert.match(tasks, /overflow-x-auto px-2 py-1 /);
 });

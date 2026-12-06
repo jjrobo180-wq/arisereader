@@ -1,11 +1,10 @@
-// Tasks designs 11–15 (shared/taskDesigns.ts), built from their prototypes: 11 Finder split, 12 Night focus, 13 Quiet
-// bells, 14 Night compact, 15 Lilac notes. Each works on a phone and a computer.
+// Tasks designs 11–14 (shared/taskDesigns.ts), built from their prototypes: 11 List and details, 12 Focus timer,
+// 13 Compact, 14 Sticky notes. Each works on a phone and a computer.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { addDays, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
-import { parseBells, nextBell } from "@shared/widgets";
-import { CARD_COLORS, DEFAULT_BELLS, bellGroups, cardColor, focusQueue, nextStep, periodAt, periodsFrom, shortId, statusOf, toPeriod, type Period } from "@shared/taskDesigns";
-import { AddRow, Check2, DesignTools, DetailBody, DragGhost, PopMenu, Sheet, TOKENS, addFromText, isLate, useDrag, useHoldMenu, useKeys, useNow, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
+import { CARD_COLORS, cardColor, focusQueue, nextStep, shortId, statusOf } from "@shared/taskDesigns";
+import { AddRow, Check2, DesignTools, DetailBody, PopMenu, Sheet, TOKENS, addFromText, isLate, useHoldMenu, useKeys, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
 const inList = (p: DesignProps) => (t: Task) => p.listId === "all" || (t.listId || "") === p.listId;
@@ -19,7 +18,7 @@ const write = (key: string, v: unknown) => { try { localStorage.setItem(key, JSO
 const daysLate = (iso: string, today: string) => Math.round((new Date(`${today}T12:00:00`).getTime() - new Date(`${iso}T12:00:00`).getTime()) / 86_400_000);
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-// ─── 11 · Finder split ───────────────────────────────────────────────────────
+// ─── 11 · List and details ───────────────────────────────────────────────────
 
 type SplitView = "today" | "upcoming" | "done" | string;
 function SplitDetail({ p, t, k, phone, back, backLabel }: { p: DesignProps; t: Task; k: Tokens; phone: boolean; back: () => void; backLabel: string }) {
@@ -130,12 +129,12 @@ export function Split({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 12 · Night focus ────────────────────────────────────────────────────────
+// ─── 12 · Focus timer (white like the others, the owner, Dec 5, 2026) ────────
 
 const FOCUS_SECONDS = 25 * 60;
 type Timer = { id: string; left: number; running: boolean; at: number };
 export function Focus({ p }: { p: DesignProps }) {
-  const k = TOKENS.night;
+  const k = TOKENS.quiet;
   const [mode, setMode] = useState<"focus" | "list">("focus");
   const [skip, setSkip] = useState<string[]>([]);
   const [showNext, setShowNext] = useState(false);
@@ -161,26 +160,26 @@ export function Focus({ p }: { p: DesignProps }) {
   const pct = Math.round(((FOCUS_SECONDS - leftNow) / FOCUS_SECONDS) * 100);
   const running = !!timer && timer.id === cur?.id && timer.running;
   const started = !!timer && timer.id === cur?.id;
-  const ring = (size: number, inner: number, big: number) => <div className="mx-auto grid place-items-center rounded-full" style={{ width: size, height: size, background: `conic-gradient(${k.accent} 0 ${started ? pct : 0}%, #2a2a2a ${started ? pct : 0}% 100%)` }} role="timer" aria-label={`${mmss(leftNow)} left of 25 minutes`}>
+  const ring = (size: number, inner: number, big: number) => <div className="mx-auto grid place-items-center rounded-full" style={{ width: size, height: size, background: `conic-gradient(${k.accent} 0 ${started ? pct : 0}%, ${k.raised} ${started ? pct : 0}% 100%)` }} role="timer" aria-label={`${mmss(leftNow)} left of 25 minutes`}>
     <span className="grid place-items-center rounded-full" style={{ width: inner, height: inner, background: k.bg }}><span><b className="block font-bold tracking-[-0.02em]" style={{ fontSize: big }}>{mmss(leftNow)}</b><span className="text-[13px]" style={{ color: k.muted }}>of 25 minutes</span></span></span></div>;
   const meta = (t: Task) => { const l = isLate(t, p.today); return [l ? "Late" : t.dueDate === p.today ? (t.dueTime ? `Today · ${clock12(t.dueTime)}` : "Today") : "", l ? wmd(t.dueDate) : "", t.priority === "high" ? "High" : ""].filter(Boolean).join(" · "); };
   const buttons = (phone: boolean) => <div className={`flex gap-2.5 ${phone ? "mt-7 w-full" : ""}`}>
-    <button type="button" onClick={done} className={`rounded-[12px] font-bold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[26px]"}`} style={{ background: "#e9e8ee", color: "#191919" }}>Done</button>
+    <button type="button" onClick={done} className={`rounded-[12px] font-bold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[26px]"}`} style={{ background: k.ink, color: "#ffffff" }}>Done</button>
     <button type="button" onClick={startPause} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }} data-testid="focus-start">{running ? "Pause" : started && leftNow > 0 ? "Resume" : started ? "Again" : "Start"}</button>
     <button type="button" onClick={later} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }}>Later</button></div>;
   const allToday = base.length + doneToday.length;
   const head = <div className="flex items-center gap-2 text-[13px]" style={{ color: k.muted }}><span className="hidden flex-1 lg:inline">Focus</span><span className="flex-1 lg:hidden">{cur ? `Focus · ${doneToday.length + 1} of ${allToday}` : "Focus"}</span>
-    <span className="hidden gap-2 lg:inline-flex">{(["list", "focus"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-md px-3 capitalize" style={mode === m ? { background: "#e9e8ee", color: "#191919", fontWeight: 600 } : { background: k.raised, color: k.ink }}>{m}</button>)}</span>
+    <span className="hidden gap-2 lg:inline-flex">{(["list", "focus"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-md px-3 capitalize" style={mode === m ? { background: k.ink, color: "#ffffff", fontWeight: 600 } : { background: k.raised, color: k.ink }}>{m}</button>)}</span>
     <button type="button" onClick={() => setMode(mode === "focus" ? "list" : "focus")} className="min-h-10 text-[14px] font-semibold lg:hidden" style={{ color: k.accent }}>{mode === "focus" ? "List" : "Focus"}</button><DesignTools p={p} k={k} /></div>;
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
   const listMode = <div className="mx-auto mt-4 max-w-[640px]">
     <AddRow p={p} k={k} extra={{ dueDate: p.today }} placeholder="+ Add a to-do for today" className="mb-3 rounded-[10px] px-3" style={{ background: k.raised }} inputClass="min-h-11 text-[14px] placeholder:text-[color:#9b9a97]" />
-    {queue.map((t) => <div key={t.id} className="flex items-center gap-3 border-b py-2.5" style={{ borderColor: "#2a2a2a" }} data-testid="task-row"><Check2 task={t} toggle={p.toggle} k={k} onDark />
+    {queue.map((t) => <div key={t.id} className="flex items-center gap-3 border-b py-2.5" style={{ borderColor: k.line }} data-testid="task-row"><Check2 task={t} toggle={p.toggle} k={k} />
       <button type="button" onClick={() => setDetail(t.id)} className="min-w-0 flex-1 text-left text-[15px]">{t.title}<span className="block text-[12px]" style={{ color: isLate(t, p.today) ? k.late : k.muted }}>{meta(t)}</span></button>
       <button type="button" onClick={() => { setTimer(null); setSkip(queue.filter((x) => x.id !== t.id).map((x) => x.id)); setMode("focus"); }} className="min-h-9 rounded-md px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Focus</button></div>)}
     {!queue.length && <p className="py-10 text-center text-[14px]" style={{ color: k.muted }}>Nothing late or due today.</p>}
   </div>;
-  return <div className="rounded-[20px] px-6 pb-8 pt-6 lg:px-8 lg:pt-[26px]" style={{ background: k.bg, color: k.ink, fontFamily: k.font, colorScheme: "dark" }} data-testid="design-focus">
+  return <div className="rounded-[20px] px-6 pb-8 pt-6 lg:px-8 lg:pt-[26px]" style={{ background: k.bg, color: k.ink, fontFamily: k.font, colorScheme: "light" }} data-testid="design-focus">
     {head}
     {mode === "list" ? listMode : <div className="lg:flex lg:gap-6">
       <section className="flex min-h-[520px] flex-1 flex-col items-center justify-center gap-[18px] text-center">
@@ -191,101 +190,24 @@ export function Focus({ p }: { p: DesignProps }) {
           {nextStep(cur) && <p className="m-0 text-[14px] lg:text-[15px]" style={{ color: k.muted }}>Next step: {nextStep(cur)!.title}</p>}
           {buttons(false)}
           {queue[1] && <button type="button" onClick={() => setShowNext((v) => !v)} className="mt-3 text-[13px] lg:hidden" style={{ color: k.muted }}>Up next: {queue[1].title}</button>}
-          {showNext && <ul className="w-full text-left lg:hidden">{queue.slice(1, 10).map((t) => <li key={t.id} className="border-b py-2 text-[14px]" style={{ borderColor: "#2a2a2a" }}>{t.title}</li>)}</ul>}
+          {showNext && <ul className="w-full text-left lg:hidden">{queue.slice(1, 10).map((t) => <li key={t.id} className="border-b py-2 text-[14px]" style={{ borderColor: k.line }}>{t.title}</li>)}</ul>}
         </> : <><p className="m-0 text-[22px] font-bold">Nothing left to focus on</p><p className="m-0 text-[14px]" style={{ color: k.muted }}>{doneToday.length ? `${doneToday.length} done today${total ? ` · ${dur(total)}` : ""}.` : "Nothing late or due today."}</p>
           <AddRow p={p} k={k} extra={{ dueDate: p.today }} placeholder="+ Add a to-do for today" className="w-full max-w-[420px] rounded-[10px] px-3" style={{ background: k.raised }} inputClass="min-h-11 text-[14px] placeholder:text-[color:#9b9a97]" /></>}
       </section>
       <aside className="hidden w-[280px] shrink-0 flex-col gap-3 lg:flex">
-        <div className="rounded-[14px] p-3.5" style={{ background: "#202020" }}><p className="m-0 mb-2 text-[12px] font-semibold" style={{ color: k.muted }}>Up next · {Math.max(0, queue.length - 1)}</p>
-          {queue.slice(1, 8).map((t, i, xs) => <button key={t.id} type="button" onClick={() => setDetail(t.id)} className="block w-full py-2 text-left text-[14px]" style={{ borderBottom: i < xs.length - 1 ? "1px solid #2a2a2a" : undefined }}>{t.title}</button>)}
-          {queue.length <= 1 && <p className="m-0 py-2 text-[14px]" style={{ color: "#77767a" }}>Nothing else</p>}</div>
-        <div className="rounded-[14px] p-3.5" style={{ background: "#202020" }}><p className="m-0 mb-2 text-[12px] font-semibold" style={{ color: k.muted }}>Done today · {doneToday.length}{total ? ` · ${dur(total)}` : ""}</p>
-          {doneToday.slice(0, 8).map((t) => <button key={t.id} type="button" onClick={() => p.toggle(t)} title="Not done" className="block w-full py-1.5 text-left text-[14px] line-through" style={{ color: "#77767a" }}>{t.title}</button>)}
-          {!doneToday.length && <p className="m-0 py-1.5 text-[14px]" style={{ color: "#77767a" }}>Nothing yet</p>}</div>
+        <div className="rounded-[14px] p-3.5" style={{ background: k.panel }}><p className="m-0 mb-2 text-[12px] font-semibold" style={{ color: k.muted }}>Up next · {Math.max(0, queue.length - 1)}</p>
+          {queue.slice(1, 8).map((t, i, xs) => <button key={t.id} type="button" onClick={() => setDetail(t.id)} className="block w-full py-2 text-left text-[14px]" style={{ borderBottom: i < xs.length - 1 ? `1px solid ${k.line}` : undefined }}>{t.title}</button>)}
+          {queue.length <= 1 && <p className="m-0 py-2 text-[14px]" style={{ color: k.muted }}>Nothing else</p>}</div>
+        <div className="rounded-[14px] p-3.5" style={{ background: k.panel }}><p className="m-0 mb-2 text-[12px] font-semibold" style={{ color: k.muted }}>Done today · {doneToday.length}{total ? ` · ${dur(total)}` : ""}</p>
+          {doneToday.slice(0, 8).map((t) => <button key={t.id} type="button" onClick={() => p.toggle(t)} title="Not done" className="block w-full py-1.5 text-left text-[14px] line-through" style={{ color: k.muted }}>{t.title}</button>)}
+          {!doneToday.length && <p className="m-0 py-1.5 text-[14px]" style={{ color: k.muted }}>Nothing yet</p>}</div>
       </aside>
     </div>}
     <Sheet open={!!det} onClose={() => setDetail(null)} k={k} label="To-do">{det && <DetailBody p={p} task={det} k={k} onDone={() => setDetail(null)} actions="quiet" />}</Sheet>
   </div>;
 }
 
-// ─── 13 · Quiet bells ────────────────────────────────────────────────────────
-
-type BellSetup = { bells: string; names: string[] };
-export function Bells({ p }: { p: DesignProps }) {
-  const k = TOKENS.quiet;
-  const key = `task-bells-${p.hubKey}`;
-  const [setup, setSetup] = useState<BellSetup>(() => read(key, { bells: DEFAULT_BELLS, names: [] }));
-  const [editing, setEditing] = useState(false);
-  const [showNone, setShowNone] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-  const save = (s: BellSetup) => { setSetup(s); write(key, s); };
-  const now = useNow(20_000);
-  const bells = parseBells(setup.bells);
-  const periods: Period[] = periodsFrom(bells, setup.names);
-  const g = bellGroups(p.tasks, periods, p.today, p.listId);
-  const isToday = p.today === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const mins = now.getHours() * 60 + now.getMinutes();
-  const at = isToday ? periodAt(periods, mins) : -1;
-  const nb = isToday ? nextBell(bells, now) : null;
-  const clock = (m: number) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, "0")}`; };
-  const { drag, grab } = useDrag((id, to) => { const i = Number(to); if (to === "none") p.act.patch(id, { dueTime: undefined, dueDate: p.today }); else if (periods[i]) p.act.patch(id, toPeriod(periods[i], p.today)); });
-  const lateIds = new Set(g.late.map((t) => t.id));
-  const row = (t: Task, onDark = false) => <li key={t.id} {...grab(t.id, t.title)} className="flex items-center gap-2.5 py-1 data-[dragging]:opacity-40" data-testid="task-row" data-task-id={t.id}>
-    <Check2 task={t} toggle={p.toggle} k={k} size={16} onDark={onDark} color={onDark ? "rgba(255,255,255,.7)" : isLate(t, p.today) ? k.late : undefined} />
-    <button type="button" onClick={() => setDetail(t.id)} className="min-w-0 flex-1 text-left" style={t.done ? { color: onDark ? "rgba(255,255,255,.6)" : "#9b9a97", textDecoration: "line-through" } : undefined}>{t.title}{isLate(t, p.today) && <span className="ml-1.5 text-[12px]" style={{ color: k.late }}>late</span>}</button></li>;
-  // Late to-dos wait in the tray until they're put on a period.
-  const tray = [...g.late.filter((t) => !t.dueTime || t.dueDate !== p.today), ...g.none];
-  const dayName = new Date(`${p.today}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
-  const status = nb ? `next bell in ${nb.minutes} min` : bells.length && isToday && mins >= bells[bells.length - 1] ? "school's out" : bells.length ? `first bell ${clock(bells[0])}` : "add your bell times";
-  const setupPanel = editing && <div className="mb-4 rounded-[12px] border p-3.5 text-[14px]" style={{ borderColor: "#e9e9e7" }} data-testid="bells-setup">
-    <p className="m-0 mb-1 text-[13px] font-semibold">Bell times</p>
-    <p className="m-0 mb-2 text-[12px]" style={{ color: k.muted }}>Every bell, in order (“8:00, 8:50, 9:40…”). Kept on this device.</p>
-    <textarea defaultValue={setup.bells} rows={2} aria-label="Bell times" onBlur={(e) => save({ ...setup, bells: e.target.value.slice(0, 600) })} className="w-full rounded-lg px-3 py-2 outline-none" style={{ background: k.panel }} />
-    <p className="m-0 mb-1 mt-3 text-[13px] font-semibold">Names</p>
-    <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{periods.map((x, i) => <label key={i} className="flex items-center gap-2"><span className="w-[92px] shrink-0 text-[12px]" style={{ color: k.muted }}>{clock(x.start)}–{clock(x.end)}</span>
-      <input defaultValue={setup.names[i] || ""} placeholder={`Period ${i + 1}`} aria-label={`Name for ${clock(x.start)}`} onBlur={(e) => { const names = [...setup.names]; names[i] = e.target.value.slice(0, 40); save({ ...setup, names }); }} className="min-h-9 flex-1 rounded-md px-2 outline-none" style={{ background: k.panel }} /></label>)}</div>
-    <div className="mt-3 flex justify-between"><button type="button" onClick={() => save({ bells: DEFAULT_BELLS, names: [] })} className="min-h-9 text-[13px]" style={{ color: k.muted }}>Reset</button><button type="button" onClick={() => setEditing(false)} className="min-h-9 rounded-lg px-4 text-[13px] font-semibold text-white" style={{ background: k.accent }}>Done</button></div>
-  </div>;
-  const nextIdx = !isToday ? 0 : at >= 0 ? at + 1 : periods.findIndex((x) => x.start > mins);
-  const det = detail ? p.tasks.find((t) => t.id === detail) : null;
-  return <div className="rounded-[20px] bg-white px-[18px] pb-6 pt-5 lg:px-9 lg:pt-[26px]" style={{ fontFamily: k.font, color: k.ink }} data-testid="design-bells">
-    <div className="td-tools-row flex items-center gap-2"><span className="flex-1" /><button type="button" onClick={() => setEditing((v) => !v)} className="min-h-10 rounded-full px-3 text-[13px] font-semibold" style={{ background: k.raised }}>Bells</button><DesignTools p={p} k={k} /></div>
-    <div className="mb-3 mt-2.5 flex items-end gap-3 lg:mb-[18px] lg:mt-3"><h2 className="m-0 flex-1 text-[32px] font-bold tracking-[-0.02em] lg:text-[40px]">By bell</h2><span className="hidden text-[14px] lg:inline" style={{ color: k.muted }}>{dayName} · {status}</span></div>
-    {setupPanel}
-    {!periods.length ? <p className="py-8 text-center text-[14px]" style={{ color: k.muted }}>Add at least two bell times with “Bells”.</p> : <>
-      {/* Computer */}
-      <div className="hidden gap-7 lg:flex">
-        <section className="grid flex-1 grid-cols-[110px_minmax(0,1fr)] text-[14px]">{periods.map((x, i) => { const on = i === at; const xs = g.by[i]; const over = drag?.over === String(i);
-          const cellStyle = { borderTop: on ? `2px solid ${k.ink}` : "1px solid #f0f0ee", background: over ? "#f1f1ef" : on ? k.panel : undefined };
-          return [<div key={`a${i}`} data-drop={String(i)} className={on ? "py-3 pl-2" : "py-2.5"} style={cellStyle}><span style={{ color: k.muted }}>{clock(x.start)}–{clock(x.end)}</span><br /><b>{x.name}</b>{on && <span className="ml-1.5 rounded px-[5px] py-px text-[11px] font-bold text-white" style={{ background: k.ink }}>NOW</span>}</div>,
-            <div key={`b${i}`} data-drop={String(i)} className={on ? "py-3" : "py-2.5"} style={cellStyle}>{xs.length ? <ul className="flex flex-col gap-1">{xs.map((t) => row(t))}</ul> : <span style={{ color: "#9b9a97" }}>{over ? "Drop here" : "Nothing planned"}</span>}</div>]; })}</section>
-        <aside className="w-[250px] shrink-0 pt-1"><div data-drop="none" className="rounded-[12px] border p-3.5" style={{ borderColor: "#e9e9e7", background: drag?.over === "none" ? k.panel : undefined }}>
-          <p className="m-0 mb-1 text-[13px] font-semibold">No period yet · {tray.length}</p><p className="m-0 mb-2.5 text-[12px]" style={{ color: k.muted }}>Drag one onto a period.</p>
-          {tray.map((t) => <div key={t.id} {...grab(t.id, t.title)} className="mb-1.5 rounded-lg px-2.5 py-2 text-[13px] data-[dragging]:opacity-40" style={{ background: k.panel, color: lateIds.has(t.id) ? k.late : undefined }} data-testid="task-row"><button type="button" onClick={() => setDetail(t.id)} className="text-left">{t.title}</button></div>)}
-          <AddRow p={p} k={k} extra={{ dueDate: p.today }} placeholder="+ New to-do" inputClass="min-h-9 text-[13px] placeholder:text-[color:#9b9a97]" /></div></aside>
-      </div>
-      {/* Phone */}
-      <div className="lg:hidden">
-        {at >= 0 ? <div className="rounded-[14px] p-4 text-white" style={{ background: k.ink }} data-drop={String(at)} data-testid="bells-now">
-          <div className="flex items-baseline"><b className="flex-1 text-[17px]">{periods[at].name} · now</b><span className="text-[13px] text-white/80">{nb ? `bell in ${nb.minutes} min` : ""}</span></div>
-          <div className="mb-3 mt-2.5 h-[5px] rounded-[3px] bg-white/20"><div className="h-[5px] rounded-[3px] bg-white" style={{ width: `${Math.round(((mins - periods[at].start) / (periods[at].end - periods[at].start)) * 100)}%` }} /></div>
-          {g.by[at].length ? <ul className="text-[15px]">{g.by[at].map((t) => row(t, true))}</ul> : <p className="m-0 text-[14px] text-white/70">Nothing planned for this period</p>}
-        </div> : <p className="m-0 rounded-[14px] p-4 text-[14px]" style={{ background: k.panel, color: k.muted }}>{dayName} · {status}</p>}
-        {periods.map((x, i) => i !== at && g.by[i].some((t) => !t.done || (nextIdx >= 0 && i >= nextIdx)) && <section key={i} data-drop={String(i)} aria-label={x.name}>
-          <p className="mb-1 mt-[18px] text-[12px] font-semibold" style={{ color: k.muted }}>{i === nextIdx ? "Next · " : ""}{x.name} · {clock(x.start)}</p>
-          <ul className="text-[14px]">{g.by[i].map((t) => <div key={t.id} className="border-b py-1.5" style={{ borderColor: k.line }}>{row(t)}</div>)}</ul></section>)}
-        <button type="button" onClick={() => setShowNone((v) => !v)} className="mt-3.5 min-h-9 text-[13px]" style={{ color: k.muted }}>{tray.length} with no period {showNone ? "⌄" : "›"}</button>
-        {showNone && <ul className="text-[14px]">{tray.map((t) => <div key={t.id} className="flex items-center border-b py-1.5" style={{ borderColor: k.line }}><div className="flex-1">{row(t)}</div>
-          <select aria-label={`Period for ${t.title}`} value="" onChange={(e) => { const x = periods[Number(e.target.value)]; if (x) p.act.patch(t.id, toPeriod(x, p.today)); }} className="min-h-8 rounded-md px-1 text-[12px]" style={{ background: k.raised }}><option value="">Period…</option>{periods.map((x, i) => <option key={i} value={i}>{x.name}</option>)}</select></div>)}</ul>}
-        <AddRow p={p} k={k} extra={{ dueDate: p.today }} placeholder="+ New to-do (“9:40 pull-out notes”)" className="mt-2" inputClass="min-h-10 text-[14px] placeholder:text-[color:#9b9a97]" />
-      </div>
-    </>}
-    <DragGhost drag={drag} k={k} />
-    <Sheet open={!!det} onClose={() => setDetail(null)} k={k} label="To-do">{det && <DetailBody p={p} task={det} k={k} onDone={() => setDetail(null)} actions="quiet" />}</Sheet>
-  </div>;
-}
-
-// ─── 14 · Night compact ──────────────────────────────────────────────────────
+// ─── 13 · Compact ────────────────────────────────────────────────────────────
 
 type CStatus = "open" | "all" | "done";
 type CDue = "any" | "late" | "today" | "week";
@@ -364,7 +286,7 @@ export function Compact({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 15 · Lilac notes ────────────────────────────────────────────────────────
+// ─── 14 · Sticky notes ───────────────────────────────────────────────────────
 
 export function Notes({ p }: { p: DesignProps }) {
   const k = TOKENS.lilac;

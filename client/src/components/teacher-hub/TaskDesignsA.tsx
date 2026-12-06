@@ -1,10 +1,10 @@
-// Tasks designs 1–5 in the new themes (shared/taskDesigns.ts), built from their prototypes: 1 Quiet list, 2 Today
-// ring, 3 Mac Finder, 4 Lilac board, 5 Night agenda. Each works on a phone and a computer.
+// Tasks designs 1–5 (shared/taskDesigns.ts), built from their prototypes: 1 Simple list, 2 Today's progress,
+// 3 Lists overview, 4 To do, Doing, Done, 5 Day timeline. Each works on a phone and a computer.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlarmClock, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Inbox, List as ListIcon, Search } from "lucide-react";
 import { addDays, dueState, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
-import { dayGroups } from "@shared/taskLooks";
+import { dayGroups } from "@shared/taskDesigns";
 import { focusQueue, nextStep, ringOf, schoolWeek, statusOf, timeline, weekDots, weekPlan, type TaskStatus } from "@shared/taskDesigns";
 import { AddRow, Check2, DesignTools, DetailBody, DragGhost, PopMenu, Sheet, TOKENS, isLate, taskMenu, useDatePick, useDrag, useHoldMenu, when, type DesignProps, type Tokens } from "./TaskDesignParts";
 
@@ -20,7 +20,7 @@ function useOpen(p: DesignProps) {
   return { id, task, show: setId, close: () => setId(null) };
 }
 
-// ─── 1 · Quiet list ──────────────────────────────────────────────────────────
+// ─── 1 · Simple list ─────────────────────────────────────────────────────────
 
 export function QuietList({ p }: { p: DesignProps }) {
   const k = TOKENS.quiet;
@@ -62,7 +62,7 @@ export function QuietList({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 2 · Today ring ──────────────────────────────────────────────────────────
+// ─── 2 · Today's progress ────────────────────────────────────────────────────
 
 /** A row you can swipe: right to finish it, left to move it to tomorrow. */
 function SwipeRow({ children, onRight, onLeft, k }: { children: ReactNode; onRight: () => void; onLeft: () => void; k: Tokens }) {
@@ -137,7 +137,7 @@ export function Ring({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 3 · Mac Finder ──────────────────────────────────────────────────────────
+// ─── 3 · Lists overview ──────────────────────────────────────────────────────
 
 type FPage = "today" | "late" | "upcoming" | "all" | string;
 export function FinderLists({ p }: { p: DesignProps }) {
@@ -210,7 +210,7 @@ export function FinderLists({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 4 · Lilac board ─────────────────────────────────────────────────────────
+// ─── 4 · To do, Doing, Done ──────────────────────────────────────────────────
 
 const COLS: { id: TaskStatus; name: string }[] = [{ id: "todo", name: "To do" }, { id: "doing", name: "Doing" }, { id: "done", name: "Done" }];
 export function LilacBoard({ p }: { p: DesignProps }) {
@@ -280,10 +280,10 @@ export function LilacBoard({ p }: { p: DesignProps }) {
   </div>;
 }
 
-// ─── 5 · Night agenda ────────────────────────────────────────────────────────
+// ─── 5 · Day timeline (white like the others, Dec 5, 2026) ────────────────────────────────────────────────
 
 export function NightAgenda({ p }: { p: DesignProps }) {
-  const k = TOKENS.night;
+  const k = TOKENS.quiet;
   const det = useOpen(p);
   const [week, setWeek] = useState(0);
   const [day, setDay] = useState(p.today);
@@ -299,7 +299,7 @@ export function NightAgenda({ p }: { p: DesignProps }) {
   const queue = useMemo(() => focusQueue(p.tasks, p.today, p.listId), [p.tasks, p.today, p.listId]);
   const sx = useRef<number | null>(null);
   const month = new Date(`${days[0]}T12:00:00`).toLocaleDateString("en-US", { month: "long" });
-  const colorOf = (t: Task) => (t.done ? "#444" : p.lists.find((l) => l.id === t.listId)?.color || k.accent);
+  const colorOf = (t: Task) => (t.done ? "#d3d2ce" : p.lists.find((l) => l.id === t.listId)?.color || k.accent);
   if (focus !== null) {
     const t = queue[Math.min(focus, queue.length - 1)];
     return <div className="flex min-h-[560px] flex-col rounded-[20px] px-6 pb-8 pt-6" style={{ background: k.bg, color: k.ink, fontFamily: k.font }} data-testid="design-nightAgenda-focus">
@@ -310,52 +310,52 @@ export function NightAgenda({ p }: { p: DesignProps }) {
           <h2 className="m-0 mt-2.5 text-[30px] font-bold leading-[1.2]">{t.title}</h2>
           {nextStep(t) && <p className="m-0 mt-3.5 text-[14px]" style={{ color: k.muted }}>Next step: {nextStep(t)!.title}</p>}
         </div>
-        <div className="mx-auto flex w-full max-w-[560px] gap-2.5"><button type="button" onClick={() => p.toggle(t)} className="min-h-[52px] flex-1 rounded-[14px] text-[15px] font-bold" style={{ background: "#e9e8ee", color: "#191919" }}>Done</button>
+        <div className="mx-auto flex w-full max-w-[560px] gap-2.5"><button type="button" onClick={() => p.toggle(t)} className="min-h-[52px] flex-1 rounded-[14px] text-[15px] font-bold" style={{ background: k.ink, color: "#ffffff" }}>Done</button>
           <button type="button" onClick={() => setFocus((f) => (f ?? 0) + 1)} className="min-h-[52px] flex-1 rounded-[14px] text-[15px] font-semibold" style={{ background: k.raised }}>Later</button></div></>
         : <div className="flex flex-1 flex-col items-center justify-center text-center"><p className="m-0 text-[20px] font-bold">Nothing left to focus on</p><p className="m-0 mt-1.5 text-[14px]" style={{ color: k.muted }}>Late and today's to-dos are done.</p></div>}
     </div>;
   }
-  return <div className="rounded-[20px] px-[18px] pb-6 pt-5 lg:px-8 lg:pt-7" style={{ background: k.bg, color: k.ink, fontFamily: k.font, colorScheme: "dark" }} data-testid="design-nightAgenda">
+  return <div className="rounded-[20px] px-[18px] pb-6 pt-5 lg:px-8 lg:pt-7" style={{ background: k.bg, color: k.ink, fontFamily: k.font, colorScheme: "light" }} data-testid="design-nightAgenda">
     <div className="flex items-center gap-2"><h2 className="m-0 flex-1 text-[30px] font-bold">{week === 0 ? month : week === 1 ? "Next week" : `${shortDay(days[0])} – ${shortDay(days[4])}`}</h2>
       <button type="button" onClick={() => setFocus(0)} className="min-h-10 rounded-full px-3.5 text-[13px] font-semibold" style={{ background: k.raised }} data-testid="agenda-focus">Focus</button><DesignTools p={p} k={k} /></div>
     <div className="mt-3.5 flex items-center gap-1.5">
       <button type="button" onClick={() => setWeek((w) => w - 1)} aria-label="Week before" className="hidden h-10 w-8 items-center justify-center rounded-lg lg:inline-flex" style={{ color: k.muted }}><ChevronLeft className="h-5 w-5" /></button>
       <div className="grid flex-1 grid-cols-5 gap-1.5 text-center" onTouchStart={(e) => { sx.current = e.touches[0].clientX; }} onTouchEnd={(e) => { if (sx.current != null) { const dx = e.changedTouches[0].clientX - sx.current; if (dx < -50) setWeek((w) => w + 1); if (dx > 50) setWeek((w) => w - 1); } sx.current = null; }} data-testid="agenda-strip">
         {days.map((d, i) => { const on = d === day && week === 0 || (week !== 0 && false); const dd = new Date(`${d}T12:00:00`);
-          return <button key={d} type="button" onClick={() => { setDay(d); if (week !== 0) setWeek(0); }} aria-pressed={on} className="rounded-[12px] py-2" style={on ? { background: "#e9e8ee", color: "#191919" } : undefined}>
-            <span className="block text-[11px]" style={{ color: on ? "#191919" : k.muted }}>{dd.toLocaleDateString("en-US", { weekday: "short" })}</span>
+          return <button key={d} type="button" onClick={() => { setDay(d); if (week !== 0) setWeek(0); }} aria-pressed={on} className="rounded-[12px] py-2" style={on ? { background: k.ink, color: "#ffffff" } : undefined}>
+            <span className="block text-[11px]" style={{ color: on ? "#ffffff" : k.muted }}>{dd.toLocaleDateString("en-US", { weekday: "short" })}</span>
             <span className="my-1 block text-[17px] font-semibold">{dd.getDate()}</span>
-            <span aria-hidden="true" className="inline-block h-[5px] w-[5px] rounded-full" style={{ background: dots[i] === "late" ? "#ff8a80" : dots[i] === "some" ? (on ? "#191919" : "#9b9a97") : "#555" }} /></button>; })}
+            <span aria-hidden="true" className="inline-block h-[5px] w-[5px] rounded-full" style={{ background: dots[i] === "late" ? k.late : dots[i] === "some" ? (on ? "#ffffff" : k.muted) : "#d9d8d4" }} /></button>; })}
       </div>
       <button type="button" onClick={() => setWeek((w) => w + 1)} aria-label="Next week" className="hidden h-10 w-8 items-center justify-center rounded-lg lg:inline-flex" style={{ color: k.muted }}><ChevronRight className="h-5 w-5" /></button>
     </div>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
       {week === 0 ? <div>
-        {allLate.length > 0 && <p className="m-0 mb-2 mt-4 flex items-center rounded-[10px] px-3 py-2.5 text-[13px]" style={{ background: "#2c1b1b", color: "#ff8a80" }}><span className="flex-1">{lateN || allLate.length} late{lateN ? " from this week" : ""}</span>
+        {allLate.length > 0 && <p className="m-0 mb-2 mt-4 flex items-center rounded-[10px] px-3 py-2.5 text-[13px]" style={{ background: "#fbeeed", color: k.late }}><span className="flex-1">{lateN || allLate.length} late{lateN ? " from this week" : ""}</span>
           <button type="button" onClick={() => { const was = allLate.map((t) => [t.id, t.dueDate] as const); was.forEach(([id]) => p.act.patch(id, { dueDate: p.today })); p.toast(`Moved ${was.length} to today`, [{ label: "Undo", run: () => was.forEach(([id, d0]) => p.act.patch(id, { dueDate: d0 })) }]); }} className="min-h-8 font-bold">Move to today</button></p>}
         {tl.timed.map((t) => <div key={t.id} className="flex gap-3 py-2.5" data-testid="task-row" data-task-id={t.id}><span className="w-11 shrink-0 pt-0.5 text-[12px]" style={{ color: k.muted }}>{clock12(t.dueTime!).replace(/ ?[AP]M$/, "")}</span>
           <div className="flex flex-1 items-start gap-2.5 py-0.5 pl-3" style={{ borderLeft: `2px solid ${colorOf(t)}` }}>
-            <button type="button" onClick={() => det.show(t.id)} className="min-w-0 flex-1 text-left"><span className="block text-[15px]" style={t.done ? { color: "#77767a", textDecoration: "line-through" } : undefined}>{t.title}</span>
+            <button type="button" onClick={() => det.show(t.id)} className="min-w-0 flex-1 text-left"><span className="block text-[15px]" style={t.done ? { color: k.muted, textDecoration: "line-through" } : undefined}>{t.title}</span>
               {!t.done && p.lists.find((l) => l.id === t.listId) && <span className="mt-[3px] block text-[12px]" style={{ color: k.muted }}>{p.lists.find((l) => l.id === t.listId)!.name}</span>}</button>
-            <Check2 task={t} toggle={p.toggle} k={k} onDark /></div></div>)}
+            <Check2 task={t} toggle={p.toggle} k={k} /></div></div>)}
         <div className="flex gap-3 py-2.5"><span className="w-11 shrink-0 pt-0.5 text-[12px]" style={{ color: k.muted }}>Any</span>
-          <div className="flex-1 py-0.5 pl-3" style={{ borderLeft: "2px solid #444" }}><button type="button" onClick={() => setUntimed((v) => !v)} className="text-left text-[15px]">{tl.untimed.length ? `${tl.untimed.length} ${tl.timed.length ? "more " : ""}with no time ${untimed ? "⌄" : "›"}` : "Nothing else today"}</button>
-            {untimed && <ul className="mt-2">{tl.untimed.map((t) => <li key={t.id} className="flex items-center gap-2.5 border-b py-2 text-[14px]" style={{ borderColor: k.line }} data-testid="task-row"><Check2 task={t} toggle={p.toggle} k={k} onDark /><button type="button" onClick={() => det.show(t.id)} className="flex-1 text-left">{t.title}</button></li>)}</ul>}</div></div>
+          <div className="flex-1 py-0.5 pl-3" style={{ borderLeft: "2px solid #d3d2ce" }}><button type="button" onClick={() => setUntimed((v) => !v)} className="text-left text-[15px]">{tl.untimed.length ? `${tl.untimed.length} ${tl.timed.length ? "more " : ""}with no time ${untimed ? "⌄" : "›"}` : "Nothing else today"}</button>
+            {untimed && <ul className="mt-2">{tl.untimed.map((t) => <li key={t.id} className="flex items-center gap-2.5 border-b py-2 text-[14px]" style={{ borderColor: k.line }} data-testid="task-row"><Check2 task={t} toggle={p.toggle} k={k} /><button type="button" onClick={() => det.show(t.id)} className="flex-1 text-left">{t.title}</button></li>)}</ul>}</div></div>
         <AddRow p={p} k={k} extra={{ dueDate: day }} placeholder={`+ Add to ${friendlyDate(day, p.today)} (“9:35 science notes”)`} className="mt-2 rounded-[10px] px-3" style={{ background: k.raised }} inputClass="min-h-11 text-[14px] placeholder:text-[color:#9b9a97]" />
       </div> : <WeekList p={p} k={k} plan={plan} open={det.show} />}
       <div className="hidden lg:block">{week === 0 && <><p className="m-0 mb-1 mt-5 text-[12px] font-semibold" style={{ color: k.muted }}>Next week</p><WeekList p={p} k={k} plan={weekPlan(p.tasks, schoolWeek(p.today, 1), p.listId)} open={det.show} compact /></>}</div>
     </div>
-    <p className="m-0 mt-4 text-center text-[12px] lg:hidden" style={{ color: "#77767a" }}>Swipe the days for next week</p>
+    <p className="m-0 mt-4 text-center text-[12px] lg:hidden" style={{ color: k.muted }}>Swipe the days for next week</p>
     <Sheet open={!!det.task} onClose={det.close} k={k} label="To-do">{det.task && <DetailBody p={p} task={det.task} k={k} onDone={det.close} actions="quiet" />}</Sheet>
   </div>;
 }
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 function WeekList({ p, k, plan, open: show, compact = false }: { p: DesignProps; k: Tokens; plan: ReturnType<typeof weekPlan>; open: (id: string) => void; compact?: boolean }) {
-  return <div className={compact ? "" : "mt-4"}>{plan.days.map((d, i) => <div key={d.day} className="border-t py-3" style={{ borderColor: "#2c2c2c", borderBottom: i === 4 ? "1px solid #2c2c2c" : undefined }} data-testid="agenda-day">
-    <div className="flex"><b className="flex-1 text-[15px]">{new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</b><span className="text-[13px]" style={{ color: d.busy ? "#ffd166" : k.muted }}>{d.tasks.length}</span></div>
-    {d.busy && <div className="mt-2 h-1.5 rounded-full" style={{ background: "#2c2c2c" }}><div className="h-1.5 rounded-full" style={{ width: `${Math.min(100, d.tasks.length * 12.5)}%`, background: "#ffd166" }} /></div>}
-    {d.tasks.length ? <p className="m-0 mt-2 text-[14px]" style={{ color: "#c9c8c5" }}>{d.tasks.slice(0, 3).map((t, j) => <span key={t.id}>{j > 0 && " · "}<button type="button" onClick={() => show(t.id)} className="text-left">{t.title}</button></span>)}{d.tasks.length > 3 ? ` · ${d.tasks.length - 3} more` : ""}</p>
-      : <p className="m-0 mt-2 text-[14px]" style={{ color: "#77767a" }}>Nothing yet</p>}
+  return <div className={compact ? "" : "mt-4"}>{plan.days.map((d, i) => <div key={d.day} className="border-t py-3" style={{ borderColor: k.line, borderBottom: i === 4 ? `1px solid ${k.line}` : undefined }} data-testid="agenda-day">
+    <div className="flex"><b className="flex-1 text-[15px]">{new Date(`${d.day}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</b><span className="text-[13px]" style={{ color: d.busy ? "#b7791f" : k.muted }}>{d.tasks.length}</span></div>
+    {d.busy && <div className="mt-2 h-1.5 rounded-full" style={{ background: k.raised }}><div className="h-1.5 rounded-full" style={{ width: `${Math.min(100, d.tasks.length * 12.5)}%`, background: "#e0a526" }} /></div>}
+    {d.tasks.length ? <p className="m-0 mt-2 text-[14px]" style={{ color: k.ink }}>{d.tasks.slice(0, 3).map((t, j) => <span key={t.id}>{j > 0 && " · "}<button type="button" onClick={() => show(t.id)} className="text-left">{t.title}</button></span>)}{d.tasks.length > 3 ? ` · ${d.tasks.length - 3} more` : ""}</p>
+      : <p className="m-0 mt-2 text-[14px]" style={{ color: k.muted }}>Nothing yet</p>}
   </div>)}</div>;
 }

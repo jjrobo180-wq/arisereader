@@ -16,7 +16,7 @@ test("off until it's added, in every hub", () => {
 
 test("the card shows in Tasks only once the plugin is added, and the plugin has its own page", () => {
   const tasks = readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
-  assert.equal((tasks.match(/daily && riseCard && /g) || []).length, 2);
+  assert.equal((tasks.match(/daily && riseCard && /g) || []).length, 1); // above the design (the older looks are gone)
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /riseCard=\{isOn\("checkin" as FamilySection, family\)\}/);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /shown === "checkin" \? <DailyCheckinPage input=\{lifeDaily\} \/>/);
   const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");

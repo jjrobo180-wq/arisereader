@@ -1,4 +1,4 @@
-// The 15 Tasks designs (shared/taskDesigns.ts), picked in Customize beside the looks. Each lives in TaskDesignsA,
+// The Tasks designs (shared/taskDesigns.ts), the only ways Tasks looks, picked in Customize. Each lives in TaskDesignsA,
 // B or C and gets the same props (TaskDesignParts.tsx), so every hub shows them the same way.
 import { useEffect, type CSSProperties } from "react";
 import { TASK_DESIGN_INFO, designTheme, type TaskDesign } from "@shared/taskDesigns";
@@ -6,7 +6,7 @@ import { useNight } from "@/lib/useNight";
 import { TOKENS, type DesignProps } from "./TaskDesignParts";
 import { FinderLists, LilacBoard, NightAgenda, QuietList, Ring } from "./TaskDesignsA";
 import { Caseload, IpadWeek, Matrix, QuietDay, QuietTable } from "./TaskDesignsB";
-import { Bells, Compact, Focus, Notes, Split } from "./TaskDesignsC";
+import { Compact, Focus, Notes, Split } from "./TaskDesignsC";
 import "./taskDesigns.css";
 
 export type { DesignProps } from "./TaskDesignParts";
@@ -14,7 +14,7 @@ export type { DesignProps } from "./TaskDesignParts";
 const VIEW: Record<TaskDesign, (x: { p: DesignProps }) => JSX.Element> = {
   quietList: QuietList, ring: Ring, finderLists: FinderLists, lilacBoard: LilacBoard, nightAgenda: NightAgenda,
   quietDay: QuietDay, matrix: Matrix, table: QuietTable, week: IpadWeek, caseload: Caseload,
-  split: Split, focus: Focus, bells: Bells, compact: Compact, cards: Notes,
+  split: Split, focus: Focus, compact: Compact, cards: Notes,
 };
 
 /** The design's surface for what sits around it: on a phone the whole page takes its background (taskDesigns.css),

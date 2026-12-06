@@ -173,10 +173,9 @@ test("reminders keep after you when 'Keep after me' is on, and old food reminder
   assert.deepEqual(plan.map((r) => r.id), ["cooked:breakfast", "cooked:lunch", "cooked:workout", "cooked:dinner"]);
 });
 
-test("the list draws check-ins as rows of Today, and a to-do's details are a native sheet", () => {
-  const looks = readFileSync("client/src/components/teacher-hub/TaskLooks.tsx", "utf8");
-  assert.match(looks, /section\("Today", merge\(g\.today, checksLeft\)/);
-  assert.match(looks, /const done = prog\.done \+ checksDone\.length, total = prog\.total \+ \(daily \? daily\.total : 0\);/);
+test("the designs draw check-ins as rows of today, and a to-do's details are a native sheet", () => {
+  const hub = readFileSync("client/src/components/teacher-hub/HubTasks.tsx", "utf8");
+  assert.match(hub, /tasks: daily\?\.settings\.on \? \[\.\.\.workspace\.tasks, \.\.\.checkinTasks\(daily\.items, today\)\] : workspace\.tasks/);
   const app = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   // LifeHub: yours. FamilyHub: the family's (no Cooked or Accountability, which are personal), ticks saved by name.
   // Each hub shows check-ins only from the plugins installed in that hub (Nov 25, 2026).

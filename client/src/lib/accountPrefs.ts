@@ -1,5 +1,5 @@
 // Settings kept with the account instead of on one device (server/accountPrefs.ts, the owner, Dec 5, 2026): the Tasks
-// design, sorts, views and lists, Ari's chats, bell times, plugin views and choices, folded sections, the Plugin Store's
+// design, views and lists, Ari's chats, plugin views and choices, folded sections, the Plugin Store's
 // layout, and tips or cards put away. Each is still kept on the device (so every screen reads it as before, at once and
 // offline); when one changes it is sent to the account, and the account's newer ones are brought in when the app
 // opens or comes back to the front. Screens that are open take a brought-in choice straight away (PREFS_CHANGED).
@@ -7,7 +7,7 @@ import { API_BASE } from "@/lib/queryClient";
 
 export const PREFS_CHANGED = "arise:prefs-changed";
 /** Which device settings follow the account (the same list as server/accountPrefs.ts). */
-export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|task-bells-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
+export const SYNCED_PREF = /^(arise-choice:|arise-ai-chats-|arise-hub-parent-update-parts$|hub-retake-email-tone$|arise-hub-cal-view|arise-hub-day-look|arise-hub-minutes-look$|arise-hub-notes-view$|hub-schedule-look$|arise-money-month|arise-meal-eaters|arise-kitchen-layout|arise-feed-snoozed|arise-hub-collapsed|arise-lifehub-collapsed|hub-fold-|arise-store-layout|arise-store-quiet-nav|arise-get-todo-app-hidden$|arise-guide-v1:|arise-walkthrough-v1:)/;
 const AT = "arise-prefs-at"; // when each setting last changed on this device
 const MAX_VALUE = 400_000;
 

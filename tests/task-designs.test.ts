@@ -1,22 +1,33 @@
-// The 15 Tasks designs in the new themes (Dec 5, 2026): what they work out.
+// The Tasks designs (Dec 5, 2026), the only ways Tasks looks: what they work out.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_DESIGNS, TASK_DESIGN_INFO, bellGroups, cardColor, cleanSteps, dayParts, focusQueue, moveToQuad, nextStep, parseQuickTask,
-  periodsFrom, quadGroups, quadOf, ringOf, schoolWeek, shortId, statusOf, studentGroups, timeline, toPeriod, weekDots, weekPlan,
+  DEFAULT_TASK_DESIGN, TASK_DESIGNS, TASK_DESIGN_INFO, cardColor, cleanSteps, dayGroups, dayParts, focusQueue, listGroups, moveToQuad, nextStep, parseQuickTask,
+  quadGroups, quadOf, ringOf, schoolWeek, shortId, statusOf, timeline, weekDots, weekPlan,
 } from "../shared/taskDesigns";
 import { lifeTasksFromWork, lifeTasksToWork } from "../shared/hubSwap";
 import { validateWorkspace } from "../shared/todoWorkspace";
-import { parseBells } from "../shared/widgets";
 import type { Task } from "../shared/teacherHub";
 
 const today = "2026-12-04"; // a Friday
 const t = (id: string, x: Partial<Task> = {}): Task => ({ id, title: id, dueDate: "", recurring: "", done: false, ...x });
 
-test("fifteen designs, numbered as the prototypes, each with a theme", () => {
-  assert.equal(TASK_DESIGNS.length, 15);
-  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
-  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].theme), ["quiet", "quiet", "finder", "lilac", "night", "quiet", "finder", "quiet", "ipad", "lilac", "finder", "night", "quiet", "night", "lilac"]);
+// The owner's pick (Dec 5, 2026): these fourteen, Simple list the default, the older looks and Quiet bells gone, each
+// named for what it shows, and Day timeline and Focus timer white like the rest.
+test("fourteen designs, Simple list first and the default, named for what they show", () => {
+  assert.deepEqual([...TASK_DESIGNS], ["quietList", "ring", "finderLists", "lilacBoard", "nightAgenda", "quietDay", "matrix", "table", "week", "caseload", "split", "focus", "compact", "cards"]);
+  assert.equal(DEFAULT_TASK_DESIGN, "quietList");
+  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].name), ["Simple list", "Today's progress", "Lists overview", "To do, Doing, Done", "Day timeline", "Morning, afternoon, evening", "Priority boxes", "Table", "Week planner", "By list", "List and details", "Focus timer", "Compact", "Sticky notes"]);
+  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].theme), ["quiet", "quiet", "finder", "lilac", "quiet", "quiet", "finder", "quiet", "ipad", "lilac", "finder", "quiet", "night", "lilac"]);
+  for (const d of TASK_DESIGNS) assert.ok(!/\b(Quiet|Finder|Lilac|Night|iPad|Mac)\b/.test(TASK_DESIGN_INFO[d].name), `${d}: no theme word in the name`);
+});
+
+test("Simple list's groups: late, today, this week, no date and done today; archived never shows", () => {
+  const xs = [t("1", { dueDate: "2026-12-02" }), t("2", { dueDate: today, listId: "f" }), t("3", { dueDate: "2026-12-06" }), t("4"), t("5", { dueDate: today, done: true, doneAt: `${today}T15:00:00Z` }), t("6", { dueDate: "2026-11-01", archived: true }), t("7", { dueDate: "2026-12-30" })];
+  const g = dayGroups(xs, today);
+  assert.deepEqual([g.overdue, g.today, g.soon, g.someday, g.doneToday].map((a) => a.map((x) => x.id)), [["1"], ["2"], ["3"], ["4"], ["5"]]);
+  assert.deepEqual(dayGroups(xs, today, "f").today.map((x) => x.id), ["2"]);
 });
 
 test("the add row reads a day, a time and important, and shows where they are", () => {
@@ -75,18 +86,15 @@ test("the school week: Monday to Friday; on a weekend it's next week", () => {
   assert.deepEqual([tl.timed.map((x) => x.id), tl.untimed.map((x) => x.id)], [["b", "a"], ["c"]]);
 });
 
-test("to-dos by student, A–Z, then the ones about no one student", () => {
-  const g = studentGroups([t("a", { student: "Keith" }), t("b", { student: "Isaiah" }), t("c", { student: "Isaiah" }), t("d")]);
-  assert.deepEqual(g.students.map((s) => [s.name, s.tasks.length]), [["Isaiah", 2], ["Keith", 1]]);
-  assert.deepEqual(g.none.map((x) => x.id), ["d"]);
-});
-
-test("class periods from bell times, and to-dos by period", () => {
-  const periods = periodsFrom(parseBells("8:00, 8:50, 9:35"), ["Advisory"]);
-  assert.deepEqual(periods, [{ start: 480, end: 530, name: "Advisory" }, { start: 530, end: 575, name: "Period 2" }]);
-  const g = bellGroups([t("a", { dueDate: today, dueTime: "08:10" }), t("b", { dueDate: today, dueTime: "09:00" }), t("c", { dueDate: today }), t("d", { dueDate: "2026-12-01" })], periods, today);
-  assert.deepEqual([g.by.map((x) => x.map((y) => y.id)), g.none.map((x) => x.id), g.late.map((x) => x.id)], [[["a"], ["b"]], ["c"], ["d"]]);
-  assert.deepEqual(toPeriod(periods[1], today), { dueDate: today, dueTime: "08:50" });
+// By list took the place of by student (the owner, Dec 5, 2026: "get rid of the student thing").
+test("to-dos by list, in the lists' order, then the ones on no list; a picked list shows alone", () => {
+  const lists = [{ id: "p", name: "Personal", color: "#7566e8" }, { id: "w", name: "Work", color: "#f59e72" }];
+  const xs = [t("a", { listId: "w" }), t("b", { listId: "p" }), t("c", { listId: "w", done: true }), t("d"), t("e", { listId: "gone" })];
+  const g = listGroups(xs, lists);
+  assert.deepEqual(g.lists.map((l) => [l.name, l.tasks.map((x) => x.id)]), [["Personal", ["b"]], ["Work", ["a"]]]);
+  assert.deepEqual(g.none.map((x) => x.id), ["d", "e"]);
+  const one = listGroups(xs, lists, "w");
+  assert.deepEqual([one.lists.map((l) => l.id), one.none], [["w"], []]);
 });
 
 test("steps: kept clean, counted, and the next one found", () => {
@@ -138,10 +146,18 @@ test("every design is a choice in Customize, in every hub, and each has its view
   for (const d of TASK_DESIGNS) assert.match(view, new RegExp(`\\b${d}:`), d);
   // One Tasks screen serves WorkHub, LifeHub and FamilyHub (LifeTasksScreen), so the designs reach all three.
   const hub = readFileSync(new URL("../client/src/components/teacher-hub/HubTasks.tsx", import.meta.url), "utf8");
-  assert.match(hub, /ALL_LOOKS: readonly AnyLook\[\] = \[\.\.\.TASK_LOOKS, \.\.\.TASK_DESIGNS\]/);
   assert.match(hub, /<TaskDesignView /);
-  // The default stays the Today look until the owner picks one.
-  assert.match(hub, /"today", ALL_LOOKS\)/);
+  // Only the designs (no older looks), Simple list for everyone: the "-v3" keys start every account on it once.
+  assert.match(hub, /useSavedChoice<TaskDesign>\(plain \? "life-tasks-look-v3" : "hub-tasks-look-v3", DEFAULT_TASK_DESIGN, TASK_DESIGNS\)/);
+  assert.ok(!/TaskLookView|TASK_LOOKS|"classic"/.test(hub), "no older looks");
+  assert.ok(!/TASK_LOOKS|Quiet bells/.test(menu));
+  // Day timeline and Focus timer are white like the others now.
+  const a = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesignsA.tsx", import.meta.url), "utf8");
+  const c = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesignsC.tsx", import.meta.url), "utf8");
+  const agenda = a.slice(a.indexOf("export function NightAgenda("), a.indexOf("const shortDay"));
+  const focus = c.slice(c.indexOf("export function Focus("), c.indexOf("// ─── 13 · Compact"));
+  for (const part of [agenda, focus]) { assert.match(part, /const k = TOKENS\.quiet;/); assert.ok(!/colorScheme: "dark"|#191919|#202020|#2a2a2a/.test(part)); }
+  assert.ok(!/export function Bells/.test(c), "Quiet bells is gone");
 });
 
 // On a phone every design runs edge to edge on one surface, a bit smaller, with no second "Life / Tasks" (Dec 5, 2026).
@@ -175,6 +191,7 @@ test("Compact is light in day mode and dark in night mode", async () => {
   const { designTheme } = await import("../shared/taskDesigns");
   assert.equal(designTheme("compact", false), "quiet");
   assert.equal(designTheme("compact", true), "night");
-  assert.equal(designTheme("nightAgenda", false), "night");
+  assert.equal(designTheme("nightAgenda", false), "quiet", "Day timeline is white now");
+  assert.equal(designTheme("focus", true), "quiet", "and so is Focus timer");
   assert.equal(designTheme("lilacBoard", true), "lilac");
 });
