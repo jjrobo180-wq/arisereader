@@ -18,3 +18,14 @@ test("sheets ride up with the iPhone keyboard instead of jumping after it", () =
   assert.match(css, /html\.kb-lift-on \.kb-sheet > \* \{ padding-bottom: var\(--kb-lift, 0px\) !important; \}/);
   assert.match(css, /html\.kb-lift-snap \.kb-sheet > \* \{ transition: none !important; \}/);
 });
+
+test("the bottom safe-area padding doesn't vanish and jump when the keyboard opens", () => {
+  const css = readFileSync("client/src/keyboard-inset.css", "utf8");
+  assert.match(css, /:root \{ --sab-live: env\(safe-area-inset-bottom, 0px\); \}/);
+  assert.match(css, /html\.kb-lift-on \{ --sab-live: 0px; \}/);
+  assert.match(css, /\.kb-pad-anim \{ transition: padding-bottom/);
+  for (const f of ["client/src/components/LifeAssistant.tsx", "client/src/components/NativeSheet.tsx", "client/src/components/teacher-hub/HubModal.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.match(s, /var\(--sab-live\)\)\] kb-pad-anim/, f);
+  }
+});

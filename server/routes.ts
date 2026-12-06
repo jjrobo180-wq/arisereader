@@ -154,6 +154,7 @@ import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
 import { registerMenuUseRoutes } from "./menuUse";
+import { registerAccountPrefsRoutes } from "./accountPrefs";
 import { accountFor, accountKey, finishMicrosoft, registerMailAccountRoutes, sendFromAccount, type AccountDeps } from "./mailAccounts";
 import { askBestJson } from "./bestModel";
 import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
@@ -2212,6 +2213,8 @@ export async function registerRoutes(
   } catch (error: any) { console.error("[arise-bank] off:", error?.message); }
   // The menus' Most recent and Most used, kept with the account so the computer and the phone count together.
   try { registerMenuUseRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[menu-use] off:", error?.message); }
+  // Settings that follow the account (server/accountPrefs.ts): views, sorts, the Tasks design, Ari's chats and the like.
+  try { registerAccountPrefsRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[account-prefs] off:", error?.message); }
   registerHubInboxRoutes(app, authMiddleware, {
     mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
     gate: hubGate,

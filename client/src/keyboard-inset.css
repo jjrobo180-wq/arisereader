@@ -34,3 +34,10 @@ html.kb-lift .kb-sheet > * { transition: padding-bottom .28s cubic-bezier(.2, .8
 html.kb-lift-on .kb-sheet > * { padding-bottom: var(--kb-lift, 0px) !important; }
 html.kb-lift-snap .kb-sheet > * { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { html.kb-lift .kb-sheet > * { transition: none; } }
+/* The home-bar gap under a sheet's box goes the moment the keyboard starts up (it's under the keyboard), sliding with
+   it, instead of vanishing when the page is made shorter a moment later, which jumped the box down (Dec 5, 2026). */
+:root { --sab-live: env(safe-area-inset-bottom, 0px); }
+html.kb-lift-on { --sab-live: 0px; }
+.kb-pad-anim { transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1); }
+html.kb-lift-snap .kb-pad-anim { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .kb-pad-anim { transition: none; } }

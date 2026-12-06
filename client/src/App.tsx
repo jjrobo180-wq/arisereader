@@ -43,6 +43,7 @@ const TalkApp = lazy(() => import("@/pages/talk/TalkApp"));
 const UndercoverApp = lazy(() => import("@/undercover/UndercoverApp"));
 const GoalQuizPage = lazy(() => import("@/pages/GoalQuizPage"));
 import { API_BASE } from "./lib/queryClient";
+import { startAccountPrefs } from "./lib/accountPrefs";
 import ProfileSetupOverlay from "./components/ProfileSetupOverlay";
 import EyeGazeSiteShell from "./components/EyeGazeSiteShell";
 import { trackAuthenticatedNavigation } from "./lib/navigation";
@@ -603,6 +604,8 @@ function AppRoutes() {
   const readerPlanLocked = readerLockOn && readerLocked(readerPlan);
   // The plan page is the first page a new family sees: have it ready so it opens with no loading spinner.
   useEffect(() => { if (onReaderDomain) ReaderSubscribe.preload(); }, [onReaderDomain]);
+  // Views, sorts, the Tasks design, Ari's chats and the like follow the account (lib/accountPrefs.ts, Dec 5, 2026).
+  useEffect(() => { startAccountPrefs(user ? token : null, user?.id); }, [token, user?.id]);
   const hubAdult = isHubAccount(user);
   const hubUserId = hubAdult ? user?.id : undefined;
   // Every hub's code and saved copy are made ready ahead, so switching hubs is instant (the owner, Dec 5, 2026: it took

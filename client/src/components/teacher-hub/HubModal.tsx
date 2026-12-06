@@ -83,7 +83,7 @@ export function HubModal({
           )}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">{size === "full" ? <div className="mx-auto w-full max-w-4xl">{children}</div> : children}</div>
-        {footer && <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{size === "full" ? <div className="mx-auto w-full max-w-4xl">{footer}</div> : footer}</div>}
+        {footer && <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(0.75rem,var(--sab-live))] kb-pad-anim sm:px-5">{size === "full" ? <div className="mx-auto w-full max-w-4xl">{footer}</div> : footer}</div>}
       </div>
     </div>,
     document.body,
