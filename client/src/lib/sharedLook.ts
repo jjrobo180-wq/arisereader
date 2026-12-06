@@ -3,7 +3,7 @@
 // and night), and this device keeps a copy so the other hub can use it at once. The newest choice wins: a theme picked
 // on the phone shows on the computer, and a stale copy on one device no longer overrides the account (that kept the
 // computer on Classic while the phone had Corkboard).
-import { SHOWN_THEMES } from "@shared/hubLayout";
+import { MENU_LOOKS, SHOWN_THEMES } from "@shared/hubLayout";
 
 const SAME_KEY = "arise-same-both-hubs";
 const NIGHT_KEY = "arise-night";
@@ -82,6 +82,8 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   // A menu style and another theme never mix (shared/hubLayout.ts): a quiet style keeps Classic's colors. A hidden
   // theme remembered on this device goes back to the default (Quiet), like one saved on the account.
   if (out.menuLook === "classic" && typeof out.theme === "string" && !SHOWN_THEMES.includes(out.theme)) out.menuLook = "quiet";
+  // A menu style that was taken away (Mac Finder, iPad, Menu on the right, Side hubs) goes back to Quiet too.
+  if (typeof out.menuLook === "string" && !MENU_LOOKS.some((m) => m.id === out.menuLook)) out.menuLook = "quiet";
   if (out.menuLook !== "classic") out.theme = "classic";
   return out;
 }

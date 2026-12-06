@@ -16,11 +16,18 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "classic" })), false);
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "finder", "ipad", "lilac", "right", "rail", "side", "list", "classic"]);
-  for (const id of ["finder", "ipad", "lilac", "right", "rail", "side", "list"]) {
+  // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026).
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "list", "classic"]);
+  for (const id of ["lilac", "rail", "list"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
   }
+  // Mac Finder, iPad, Menu on the right and Side hubs went: a layout still on one is on Quiet.
+  for (const id of ["finder", "ipad", "right", "side"]) {
+    assert.equal(cleanLayout({ menuLook: id }).menuLook, undefined, id);
+    assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, id);
+  }
+  assert.match(read("client/src/lib/sharedLook.ts"), /if \(typeof out\.menuLook === "string" && !MENU_LOOKS\.some\(\(m\) => m\.id === out\.menuLook\)\) out\.menuLook = "quiet";/);
 });
 
 test("Customize has the Menu style choice in every hub, and it carries across hubs", () => {
@@ -89,13 +96,14 @@ test("a menu style is a theme of its own: never mixed with another theme", async
 
 test("only the owner's list is offered; anyone on a hidden theme goes back to Quiet", async () => {
   const { SHOWN_THEMES } = await import("../shared/hubLayout");
-  assert.deepEqual([...SHOWN_THEMES], ["classic", "desktop", "tile", "x-t-board"]);
-  for (const id of ["desktop", "tile", "x-t-board", "classic"]) assert.equal(cleanLayout({ theme: id, menuLook: "classic" }).theme, id, id);
+  assert.deepEqual([...SHOWN_THEMES], ["classic", "desktop", "tile"]); // Board Columns went on Dec 6, 2026
+  for (const id of ["desktop", "tile", "classic"]) assert.equal(cleanLayout({ theme: id, menuLook: "classic" }).theme, id, id);
+  assert.equal(quietMenu(cleanLayout({ theme: "x-t-board", menuLook: "classic" })), true, "Board Columns goes back to Quiet");
   const hidden = cleanLayout({ theme: "x-corkboard", menuLook: "classic" });
   assert.equal(quietMenu(hidden), true);
   assert.equal(hidden.theme, "classic");
   const extras = read("client/src/components/HubCustomizeExtras.tsx");
-  assert.match(extras, /\{ id: "classic", label: "Original" \}, \{ id: "desktop", label: "Desktop" \}, \{ id: "tile", label: "Tile" \}, \{ id: "x-t-board", label: "Board Columns" \}/);
+  assert.match(extras, /\{ id: "classic", label: "Original" \}, \{ id: "desktop", label: "Desktop" \}, \{ id: "tile", label: "Tile" \},\n\];/);
 });
 
 test("the menu says Hubs, and each hub's sub-hubs open under it", () => {

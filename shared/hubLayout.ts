@@ -198,14 +198,12 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 // The owner added six more styles on Dec 3, 2026 (prototypes Q11, Q15, Q16, Q18, Q19, Q05). Every style but Classic
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
 export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "classic";
+// The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
+// Mac Finder, iPad, Menu on the right and Side hubs are gone, and a layout still on one goes back to Quiet.
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
-  { id: "finder", label: "Mac Finder", detail: "Like a Mac's Finder: window buttons, small rows and a blue highlight." },
-  { id: "ipad", label: "iPad", detail: "A big hub title at the top of the menu and roomy rows, like the iPad." },
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
-  { id: "right", label: "Menu on the right", detail: "The quiet menu, on the right side of the screen." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
-  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in circles, or their names. On a computer, the Quiet menu." },
   { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
@@ -215,9 +213,9 @@ export type SideMark = "circle" | "words" | "store"; // Square taken away (the o
 // whole app (the owner, Dec 5, 2026).
 export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "circle", label: "Colored circles" }, { id: "words", label: "Names" }, { id: "store", label: "Plain letters" }]; // names people understand (the owner, Dec 5, 2026)
 export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark): L => ({ ...layout, sideMark });
-/** The only themes people can pick besides the menu styles (the owner, Dec 3, 2026): Classic (shown as Original),
- *  Desktop, Tile and Board Columns. Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
-export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile", "x-t-board"];
+/** The only themes people can pick besides the menu styles: Classic (shown as Original), Desktop and Tile (Board Columns
+ *  went on Dec 6, 2026). Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */
+export const SHOWN_THEMES: readonly string[] = ["classic", "desktop", "tile"];
 /** Whether a layout uses the quiet menu on a computer (yes unless the person picked Classic). */
 export const quietMenu = (layout: { menuLook?: MenuLook }): boolean => layout.menuLook !== "classic";
 

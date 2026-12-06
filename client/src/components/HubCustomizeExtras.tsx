@@ -92,7 +92,7 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
 
 /** The older themes still offered (shared/hubLayout.ts SHOWN_THEMES), with the names the theme list has always shown. */
 const OLDER_THEMES: { id: string; label: string }[] = [
-  { id: "classic", label: "Original" }, { id: "desktop", label: "Desktop" }, { id: "tile", label: "Tile" }, { id: "x-t-board", label: "Board Columns" },
+  { id: "classic", label: "Original" }, { id: "desktop", label: "Desktop" }, { id: "tile", label: "Tile" },
 ];
 type ThemeColors = { bg: string; card: string; ink: string; accent: string; line: string };
 const themeColors = (t: (typeof HUB_THEMES)[number]): ThemeColors => t.look
