@@ -2,7 +2,7 @@
 // the other hub (LifeHub ⇄ FamilyHub). Its saved data is copied over and merged, it's turned on there and
 // off here, and its data here is kept, so moving it back brings everything back (shared/hubMove.ts).
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Loader2, Search } from "lucide-react";
+import { ArrowRightLeft, Loader2, MoreHorizontal, Search } from "lucide-react";
 import { movableItems, itemKey, type HubItem, type HubWorkspace } from "@shared/hubMove";
 import type { FamilySection } from "@shared/familyHub";
 import { moveToOtherHub } from "@/lib/useFamilyTransfer";
@@ -71,18 +71,22 @@ export default function MoveBetweenHubs({ space, token, data, setData, say }: {
   );
 }
 
-/** The small "Move to FamilyHub" (or "Move to LifeHub") button at the top of an app's own page. Shown in
- *  LifeHub only once this account is in a family (FamilyHub keeps that on the device: pages/FamilyHub.tsx). */
+/** "Move to FamilyHub" (or "Move to LifeHub") for an app's own page (the owner picked prototype 2, Dec 6, 2026): a quiet
+ *  ··· button at the right of the app's heading that opens a small menu with the move in it, in the page's own font
+ *  and grays, instead of a violet pill. Shown in LifeHub only once this account is in a family (FamilyHub keeps that
+ *  on the device: pages/FamilyHub.tsx). */
 export function MoveAppButton({ space, token, userId, section, data, setData, say, onMoved }: {
   space: "life" | "family"; token: string | null; userId: number | undefined; section: FamilySection; data: HubWorkspace;
   setData: (fn: (d: HubWorkspace) => HubWorkspace) => void; say: (m: string) => void; onMoved: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const there = space === "life" ? "FamilyHub" : "LifeHub";
   const item = movableItems(data.family, (s) => SECTION_INFO[s]?.label).find((i) => i.item.kind === "section" && i.item.section === section);
   const inFamily = space === "family" || (() => { try { return !!JSON.parse(localStorage.getItem(`arise-family-info-v1:${userId ?? ""}`) || "{}").family; } catch { return false; } })();
   if (!item || !inFamily || !token) return null;
   const go = async () => {
+    setOpen(false);
     if (busy) return;
     setBusy(true);
     const ok = await moveToOtherHub(space, token, item.item, setData, data).catch(() => false);
@@ -91,9 +95,21 @@ export function MoveAppButton({ space, token, userId, section, data, setData, sa
     if (ok) onMoved();
   };
   return (
-    <button type="button" onClick={() => void go()} disabled={busy} data-testid="move-app-button" aria-label={`Move to ${there}`} title={`Move to ${there}`}
-      className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-violet-200 bg-white px-3 text-[13px] font-bold text-violet-700 shadow-sm hover:bg-violet-50 disabled:opacity-60 dark:border-violet-400/30 dark:bg-white/5 dark:text-violet-200">
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <ArrowRightLeft size={14} />}<span className="move-label"> Move to {there}</span>
-    </button>
+    <span className="move-app relative inline-flex" data-testid="move-app">
+      <button type="button" onClick={() => setOpen((o) => !o)} disabled={busy} data-testid="move-app-button" aria-haspopup="menu" aria-expanded={open}
+        aria-label={`More for ${item.name}: move to ${there}`} title={`Move to ${there}`}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-slate-100 text-slate-700 hover:bg-slate-200 disabled:opacity-60 dark:bg-white/10 dark:text-slate-200">
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <MoreHorizontal size={18} />}
+      </button>
+      {open && <>
+        <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-[80] cursor-default" onClick={() => setOpen(false)} />
+        <div role="menu" aria-label={item.name} data-light-island className="move-app-menu absolute right-0 top-full z-[81] mt-1.5 w-56 rounded-[14px] bg-white p-1.5 text-left shadow-[0_12px_32px_rgba(15,15,15,.16),0_0_0_1px_rgba(15,15,15,.06)]">
+          <button type="button" role="menuitem" onClick={() => void go()} data-testid="move-app-go"
+            className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2.5 text-[14.5px] font-medium text-[#37352f] hover:bg-[#efefed]">
+            <ArrowRightLeft size={16} /><span className="move-label">Move to {there}</span>
+          </button>
+        </div>
+      </>}
+    </span>
   );
 }

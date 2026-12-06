@@ -48,13 +48,37 @@ export function useHubChips(current: HubSwitchCurrent): HubChip[] {
 }
 const go = (href: string, e?: MouseEvent) => switchHub(href as "#/workhub", e);
 
-/** Spaces rail on a phone: a thin row of hub icons at the top of the page, so switching hubs is one tap. */
+/** The hub you're in, at the top of the page on a phone (the owner picked prototype 2, Dec 6, 2026): a quiet line in the
+ *  page's own font, "[L] LifeHub ⌄", in place of the row of letter buttons. Tapping it opens a small menu of the hubs
+ *  (and their sub-hubs) with a check on this one, and New hub; one tap opens a hub. */
 export function PhoneRailStrip({ current, className = "" }: { current: HubSwitchCurrent; className?: string }) {
   const hubs = useHubChips(current);
-  return <div className={`plm-railstrip ${className}`} data-testid="phone-rail-strip">
-    {hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} title={h.name} aria-label={h.name} aria-current={h.on ? "page" : undefined}
-      style={h.on ? { background: h.color, color: "#fff" } : { color: h.color }} data-testid={`phone-rail-${h.id}`}>{h.name.slice(0, 1).toUpperCase()}</a>)}
-    <span className="flex-1" />
+  const [open, setOpen] = useState(false);
+  const here = hubs.find((h) => h.on) ?? hubs[0];
+  const sub = here?.subs.find((k) => k.on);
+  if (!here) return null;
+  const mark = (name: string, color: string, size = 18) => <span aria-hidden className="grid shrink-0 place-items-center rounded-[5px] font-extrabold text-white" style={{ width: size, height: size, fontSize: size * 0.55, background: color, color: inkOn(color) }}>{name.slice(0, 1).toUpperCase()}</span>;
+  return <div className={`plm-railstrip plm-hubline ${className}`} data-testid="phone-rail-strip">
+    <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={`You're in ${sub?.name ?? here.name}. Switch hub`} data-testid="phone-hub-line">
+      {mark(here.name, here.color, 16)}<span className="truncate">{sub ? `${here.name} / ${sub.name}` : here.name}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined }}><path d="m6 9 6 6 6-6" /></svg>
+    </button>
+    {open && <>
+      <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-[80] cursor-default" onClick={() => setOpen(false)} />
+      <div role="menu" aria-label="Switch hub" data-light-island className="plm-hubmenu" data-testid="phone-hub-menu">
+        <div className="plm-hubmenu-label">Switch hub</div>
+        {hubs.map((h) => <Fragment key={h.id}>
+          <a role="menuitem" href={h.href} onClick={(e) => { setOpen(false); go(h.href, e); }} aria-current={h.on && !sub ? "page" : undefined} data-testid={`phone-rail-${h.id}`}>
+            {mark(h.name, h.color)}<span className="min-w-0 flex-1 truncate">{h.name}</span>{h.on && !sub && <span className="plm-hubmenu-check" aria-hidden>✓</span>}
+          </a>
+          {h.on && h.subs.map((k) => <a key={k.id} role="menuitem" href={k.href} onClick={(e) => { setOpen(false); go(k.href, e); }} aria-current={k.on ? "page" : undefined} className="plm-hubmenu-sub" data-testid={`phone-rail-${k.id}`}>
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: k.color }} /><span className="min-w-0 flex-1 truncate">{k.name}</span>{k.on && <span className="plm-hubmenu-check" aria-hidden>✓</span>}
+          </a>)}
+        </Fragment>)}
+        <div className="plm-hubmenu-line" />
+        <button type="button" role="menuitem" onClick={() => { setOpen(false); window.dispatchEvent(new Event(HUBS_OPEN_EVENT)); }} data-testid="phone-hub-new"><Plus size={16} aria-hidden /><span>New hub</span></button>
+      </div>
+    </>}
   </div>;
 }
 

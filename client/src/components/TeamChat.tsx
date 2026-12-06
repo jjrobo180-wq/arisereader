@@ -209,7 +209,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
           <h2 className="flex-1 text-[26px] font-black tracking-tight">{proto ? "Messages" : rail.find((r) => r.id === view)?.label}</h2>
           <div className="relative">
             <button type="button" onClick={() => setLookOpen((o) => !o)} className={iconBtn} aria-label="Messenger look" aria-expanded={lookOpen} title="Look" data-testid="tc-look"><Palette className="h-5 w-5" /></button>
-            {lookOpen && <div className="absolute left-0 top-11 z-40 w-[280px] rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl lg:left-auto lg:right-0" role="menu" aria-label="Messenger look" data-testid="tc-look-menu">
+            {lookOpen && <div className="absolute right-0 top-11 z-40 w-[280px] max-w-[calc(100vw-2rem)] max-h-[min(70vh,560px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Messenger look" data-testid="tc-look-menu">
               <p className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-bold uppercase tracking-wide text-slate-500">Look</p>
               {MESSENGER_LOOKS.map((l) => { const c = l.colors; return <button key={l.id} type="button" role="menuitemradio" aria-checked={look === l.id} onClick={() => { setLook(l.id); setLookOpen(false); }}
                 className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm ${look === l.id ? "bg-slate-100 font-bold" : "font-semibold hover:bg-slate-50"}`} data-testid={`tc-look-${l.id}`}>

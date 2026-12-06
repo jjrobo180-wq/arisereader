@@ -395,7 +395,18 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look="lilac"] main { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; overflow-x: clip; }
 [data-phone-look="lilac"] main > * { max-width: 100%; }
 .plm-railstrip { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
-.plm-railstrip > a { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #f1f0ec; font: 700 13px "Inter", system-ui, sans-serif; text-decoration: none; }
+/* The hub line (prototype 2, Dec 6, 2026): "[L] LifeHub ⌄" in the page's font and grays, and its menu of hubs. */
+.plm-hubline { position: relative; margin: 0 0 6px; }
+.plm-hubline > button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; max-width: 100%; padding: 0 4px 0 0; border: 0; background: none; font: 600 13.5px "Inter", system-ui, sans-serif; color: #787774; }
+.plm-hubmenu { position: absolute; left: 0; top: 100%; z-index: 81; width: 240px; max-height: 60vh; overflow-y: auto; margin-top: 2px; padding: 6px; border-radius: 14px; background: #fff; box-shadow: 0 12px 32px rgba(15,15,15,.16), 0 0 0 1px rgba(15,15,15,.06); font: 400 14.5px "Inter", system-ui, sans-serif; color: #37352f; }
+.plm-hubmenu-label { padding: 8px 10px 6px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #787774; }
+.plm-hubmenu > a, .plm-hubmenu > button { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: inherit; text-align: left; text-decoration: none; font: inherit; }
+.plm-hubmenu > a:hover, .plm-hubmenu > button:hover { background: #efefed; }
+.plm-hubmenu > a[aria-current="page"] { font-weight: 700; }
+.plm-hubmenu > a.plm-hubmenu-sub { padding-left: 32px; min-height: 36px; font-size: 14px; }
+.plm-hubmenu-check { color: #2383e2; font-weight: 700; }
+.plm-hubmenu-line { height: 1px; margin: 4px 6px; background: #e9e9e7; }
+:is(.todo-night, .hub-night, [data-quiet-night]) .plm-hubline > button { color: #a8a29e; }
 /* The + menu: a small quiet menu over the + (Lilac: a lilac card of big buttons; Night: dark). */
 [data-phone-look] [data-testid$="add-menu"] { width: 250px !important; padding: 4px !important; border: 1px solid #e9e9e7 !important; border-radius: 12px !important; background: #ffffff !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.18), 0 16px 40px rgba(15,15,15,.18) !important; }
 [data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] { min-height: 0; padding: 10px 12px; border-radius: 8px; font: 400 14px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
