@@ -53,3 +53,14 @@ test("no Square; Circle and Words have the Home button too; the choices are just
 test("the side styles are named for what they look like (Dec 5, 2026)", () => {
   assert.deepEqual(SIDE_MARKS.map((m) => m.label), ["Colored circles", "Names", "Plain letters"]);
 });
+
+// Three colors on one page (the owner, Dec 5, 2026): a white strip under the clock, a grey side panel, the page.
+test("the clock strip and the side panel take the color the page really shows", () => {
+  const bd = readFileSync("client/src/lib/nativeBackdrop.ts", "utf8");
+  assert.match(bd, /const hex = shownBackground\(el\) \|\| solidBackground\(el\);/);
+  assert.match(bd, /html\.style\.setProperty\("--page-bg", hex\);/);
+  assert.match(bd, /node\.getBoundingClientRect\(\)\.height < window\.innerHeight \* 0\.9 \|\| fixed\(node\)/);
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.plm-side \{[^}]*background: var\(--page-bg, #ecebe9\);/);
+  assert.match(css, /\.plm-side\[data-night\] \{ background: var\(--page-bg, #141414\);/);
+});

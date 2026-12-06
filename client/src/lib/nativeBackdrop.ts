@@ -34,6 +34,34 @@ export function sendBackdrop(hex: string): void {
   void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: isDarkHex(hex) ? "DARK" : "LIGHT" }).catch(() => {});
 }
 
+/** How tall the clock strip is (the same --sat the page leaves for it), in pixels. */
+function clockHeight(): number {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;width:1px;visibility:hidden;pointer-events:none;height:var(--sat, env(safe-area-inset-top, 0px))";
+  document.body.appendChild(probe);
+  const h = probe.getBoundingClientRect().height;
+  probe.remove();
+  return h;
+}
+
+/** The color the page really shows just below the clock (the owner, Dec 5, 2026: the strip and the side panel were
+ *  white or grey over a page of another color). Of what's on screen there, the first solid, page-sized part of this
+ *  hub (as tall as the screen nearly, so not a card that scrolled up), leaving out anything fixed over it (the side
+ *  panel, sheets, the bar). Null when nothing there is solid. */
+export function shownBackground(el: Element): string | null {
+  if (typeof document.elementsFromPoint !== "function") return null;
+  const x = window.innerWidth - 3, y = Math.min(window.innerHeight - 1, clockHeight() + 2);
+  const fixed = (node: Element) => { for (let n: Element | null = node; n && n !== document.body; n = n.parentElement) { const p = getComputedStyle(n).position; if (p === "fixed" || p === "sticky") return true; } return false; };
+  for (const node of document.elementsFromPoint(x, y)) {
+    if (node === document.body || node === document.documentElement) break;
+    if (!(el.contains(node) || node.contains(el))) continue;
+    const hex = cssColorToHex(getComputedStyle(node).backgroundColor);
+    if (!hex || node.getBoundingClientRect().height < window.innerHeight * 0.9 || fixed(node)) continue;
+    return hex;
+  }
+  return null;
+}
+
 /** The first solid background going up from `el`, falling back to the page's. */
 function solidBackground(el: Element | null): string | null {
   for (let node: Element | null = el; node; node = node.parentElement) {
@@ -74,13 +102,15 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       // Measured without the color this painted last time, or the page would only ever read that color back.
       const keep = [html.style.backgroundColor, body.style.backgroundColor];
       html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1];
-      const hex = solidBackground(el);
+      const hex = shownBackground(el) || solidBackground(el);
       html.style.backgroundColor = keep[0]; body.style.backgroundColor = keep[1];
       if (!hex) return;
       if (hex === shown) return;
       shown = hex;
       html.style.backgroundColor = hex;
       body.style.backgroundColor = hex;
+      // The side panel takes it too, so the clock strip, the side panel and the page are one color (quiet-menu.css).
+      html.style.setProperty("--page-bg", hex);
       sendBackdrop(hex);
     }
     let shown = "";
@@ -100,7 +130,7 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       window.removeEventListener(BACKDROP_REFRESH, refresh);
       html.style.overscrollBehaviorY = bounce;
       // Put the old color back a moment later, and only if no other hub has painted since (switching hubs).
-      window.setTimeout(() => { if (painter === me) { html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1]; } }, 400);
+      window.setTimeout(() => { if (painter === me) { html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1]; html.style.removeProperty("--page-bg"); } }, 400);
     };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }
