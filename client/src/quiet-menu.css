@@ -434,7 +434,6 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 .plm-side-item.plm-side-sub { min-height: 42px; }
 .plm-side-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--hub); color: var(--hub-ink); font: 800 18px/1 "Inter", system-ui, sans-serif; }
 .plm-side-sub .plm-side-mark { width: 30px; height: 30px; border-radius: 9px; font-size: 14px; }
-.plm-side-square .plm-side-item[aria-current="page"]:not(.plm-side-sub), .plm-side-square .plm-side-sub[aria-current="page"] { background: var(--side-on); }
 .plm-side-circle .plm-side-mark { border-radius: 50%; }
 .plm-side-circle .plm-side-item[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px #ecebe9, 0 0 0 4px var(--hub); }
 .plm-side-circle[data-night] .plm-side-item[aria-current="page"] .plm-side-mark { box-shadow: 0 0 0 2px #141414, 0 0 0 4px var(--hub); }

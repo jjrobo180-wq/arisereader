@@ -205,15 +205,15 @@ export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
   { id: "right", label: "Menu on the right", detail: "The quiet menu, on the right side of the screen." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
-  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in squares or circles, or their names. On a computer, the Quiet menu." },
+  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in circles, or their names. On a computer, the Quiet menu." },
   { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
-export type SideMark = "square" | "circle" | "words" | "store";
+export type SideMark = "circle" | "words" | "store"; // Square taken away (the owner, Dec 5, 2026)
 // "store": the Plugin Store's own side menu (Home on top, plain letters, sub-hubs as small circles), chosen for the
 // whole app (the owner, Dec 5, 2026).
-export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "square", label: "Square" }, { id: "circle", label: "Circle" }, { id: "words", label: "Words" }, { id: "store", label: "Store" }];
+export const SIDE_MARKS: { id: SideMark; label: string }[] = [{ id: "circle", label: "Circle" }, { id: "words", label: "Words" }, { id: "store", label: "Store" }];
 export const setSideMark = <L extends AnyLayout>(layout: L, sideMark: SideMark): L => ({ ...layout, sideMark });
 /** The only themes people can pick besides the menu styles (the owner, Dec 3, 2026): Classic (shown as Original),
  *  Desktop, Tile and Board Columns. Every other theme is hidden, and a layout still on one goes back to the default (Quiet). */

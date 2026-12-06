@@ -63,9 +63,9 @@ const inkOn = (hex: string) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#1d1a33" : "#ffffff"; };
 
 /** Side hubs (the owner, Dec 5, 2026; prototypes 11, 12 and 14): the hubs always down the left side of a phone, each a
- *  letter in a square or a circle, or its name, with its sub-hubs under it and + to add one. One tap opens a hub. */
+ *  letter in a circle, or its name, under a Home button, with its sub-hubs under it and + to add one. One tap opens a hub. */
 export function PhoneSideRail({ current, mark, night = false, onHome }: { current: HubSwitchCurrent; mark: SideMark; night?: boolean;
-  /** Store style's Home button at the top: the hub's Home. */ onHome?: () => void }) {
+  /** The Home button at the top of every style (Circle and Words too, Dec 5, 2026): the hub's Home. */ onHome?: () => void }) {
   const hubs = useHubChips(current);
   const add = (inside: boolean, label: string) => <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside } }))}
     aria-label={label} title={label} className="plm-side-add" data-testid={inside ? "side-sub-add" : "side-hub-add"}><Plus className="h-[18px] w-[18px]" /></button>;
@@ -75,7 +75,7 @@ export function PhoneSideRail({ current, mark, night = false, onHome }: { curren
       {mark === "words" ? <><span className="plm-side-dot" aria-hidden /><span className="plm-side-name">{h.name}</span></> : <span className="plm-side-mark" aria-hidden>{h.name.trim().slice(0, 1).toUpperCase()}</span>}
     </a>;
   return <nav aria-label="Hubs" className={`plm-side plm-side-${mark}`} data-night={night ? "" : undefined} data-testid="phone-side-rail">
-    {mark === "store" && onHome && <><button type="button" onClick={onHome} className="plm-side-home" data-testid="side-home"><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
+    {onHome && <><button type="button" onClick={onHome} className="plm-side-home" data-testid="side-home"><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
       <span className="plm-side-rule" aria-hidden /></>}
     {hubs.map((h) => <Fragment key={h.id}>
       {item(h, false)}

@@ -1906,7 +1906,7 @@ function TeacherHubPage() {
         </aside>
 
         <main data-tour="hub-content" className={`min-w-0 space-y-7 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] sm:pb-[max(5rem,env(safe-area-inset-bottom))] sm:space-y-9 ${quiet ? "quiet-main" : deskSidebar ? "md:px-7 md:pt-6 lg:px-9 lg:pt-10 xl:px-12" : ""} ${(kitOpen && (kitDef(kitOpen) || kitOpen.startsWith("in:") || kitOpen.startsWith("tables"))) || (notesAppOpen && notesAppPlugin("work", notesAppOpen)) || sheetsAppOpen || driveOpen || dropOpen ? "[&>*:not([data-kit-view])]:hidden" : ""}`}>
-          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "square"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} />}
+          {phoneLook === "side" && <PhoneSideRail current={space ? `space:${space.id}` : "hub"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { setAddMenu(false); goGroup("home"); }} />}
           {phoneLook === "rail" && <PhoneRailStrip className="md:hidden" current={space ? `space:${space.id}` : "hub"} crumb={`${space?.name ?? "Work"} / ${groupLabel(group.id, visible)}`} />}
           {quiet && tab === "overview" && <GetTodoApp className="mb-4" />}
           {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">

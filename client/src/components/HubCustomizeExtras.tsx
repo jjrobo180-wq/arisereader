@@ -74,10 +74,9 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
         {o.id === "side" && on && <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:col-span-4" data-testid="side-mark-picker" ref={(el) => { if (el && sidePicked.current) { sidePicked.current = false; el.scrollIntoView({ block: "nearest", behavior: "smooth" }); } }}>
           <p className="mb-1.5 text-xs font-bold text-slate-500">Show each hub down the side as</p>
           <div role="radiogroup" aria-label="Show each hub down the side as" className="flex gap-2">
-            {SIDE_MARKS.map((m) => { const pick = (layout.sideMark ?? "square") === m.id; return <button key={m.id} type="button" role="radio" aria-checked={pick} onClick={() => setLayout(setSideMark(layout, m.id))}
+            {SIDE_MARKS.map((m) => { const pick = (layout.sideMark ?? "circle") === m.id; return <button key={m.id} type="button" role="radio" aria-checked={pick} onClick={() => setLayout(setSideMark(layout, m.id))}
               className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${pick ? "ring-2" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
               style={pick ? { borderColor: dark, color: dark, ["--tw-ring-color" as any]: dark } : undefined} data-testid={`side-mark-${m.id}`}>
-              {m.id === "words" ? <span aria-hidden className="text-[10px] font-semibold">Life</span> : <span aria-hidden className={`grid h-5 w-5 place-items-center text-[11px] font-black text-white ${m.id === "circle" ? "rounded-full" : "rounded-[6px]"}`} style={{ background: "#7c5cf0" }}>L</span>}
               {m.label}</button>; })}
           </div>
         </div>}</Fragment>; })}
