@@ -375,22 +375,22 @@ export const PLUGINS: readonly Plugin[] = [
     features: ["Every calendar on your iPhone", "Or any calendar by its link", "Colleagues' calendars, busy times only"] },
   { id: "work-apple-reminders", hub: "work", name: "Apple Reminders", tagline: "Reminders become WorkHub to-dos", category: "Connections", icon: "BellRing", color: "#475569", target: { kind: "connection", needs: { tab: "tasks" } },
     anchor: '[data-testid="apple-steps"]',
-    steps: ["Open the Arise To Do app on your iPhone.", "Go to Tasks in WorkHub and tap Connect Apple Reminders at the bottom, then allow access.", "Your reminders come in as to-dos, and check-offs stay in step both ways."],
+    steps: ["Open the Arise To Do app on your iPhone.", "In WorkHub, open ⋯ More › Google & Apple Reminders and tap Connect Apple Reminders, then allow access.", "Your reminders come in as to-dos, and check-offs stay in step both ways."],
     needsNote: "Connects in the Arise To Do iPhone app.",
-    appSteps: ["Open Tasks in WorkHub and find Apple Reminders at the bottom (or ⋯ → iPhone connections).", "Tap Connect Apple Reminders and allow access.", "Your reminders come into LifeHub → Tasks each time you open the app, and check-offs stay in step both ways."],
+    appSteps: ["In WorkHub, open ⋯ More › Google & Apple Reminders (or ⋯ → iPhone connections).", "Tap Connect Apple Reminders and allow access.", "Your reminders come into LifeHub → Tasks each time you open the app, and check-offs stay in step both ways."],
     appNote: "Reads the Reminders app on this iPhone. Nothing to copy or set up.",
     description: "Send reminders from your iPhone straight into your WorkHub to-do list.",
     features: ["From Siri or the Reminders app", "Lands in Tasks", "Set up once"] },
-  // Google (server/googleConnect.ts): each part connects on its own from the Google box under Tasks.
+  // Google (server/googleConnect.ts): each part connects on its own from the Google box in ⋯ More › Google & Apple Reminders.
   { id: "work-google-classroom", hub: "work", name: "Google Classroom", tagline: "Assignments become to-dos", category: "Connections", icon: "GraduationCap", color: "#0f9d58", target: { kind: "officeApp", id: "work-google-classroom", href: "#/pro?app=google" },
     anchor: '[data-plugin-anchor="google"]',
-    steps: ["Open Tasks in WorkHub and find Google at the bottom.", "Tap Connect next to Google Classroom and allow it with your Google account.", "Assignments come in as to-dos with their due dates and check off when they're turned in. Teachers also see their classes and students, and can turn on posting."],
+    steps: ["In WorkHub, open ⋯ More › Google & Apple Reminders.", "Tap Connect next to Google Classroom and allow it with your Google account.", "Assignments come in as to-dos with their due dates and check off when they're turned in. Teachers also see their classes and students, and can turn on posting."],
     needsNote: "Needs a Google account with Classroom.",
     description: "Google Classroom assignments in your to-do list, kept in step by themselves. Teachers can see class lists and post announcements and assignments.",
     features: ["Assignments as to-dos", "Checks off when turned in", "Class lists and posting for teachers"] },
   { id: "work-google-calendar", hub: "work", name: "Google Calendar", tagline: "Both ways with your calendar", category: "Connections", icon: "CalendarPlus", color: "#1a73e8", target: { kind: "officeApp", id: "work-google-calendar", href: "#/pro?app=google" },
     anchor: '[data-plugin-anchor="google"]',
-    steps: ["Open Tasks in WorkHub and find Google at the bottom.", "Tap Connect next to Google Calendar and allow it.", "See what's coming up, and put any to-do with a date on your Google Calendar."],
+    steps: ["In WorkHub, open ⋯ More › Google & Apple Reminders.", "Tap Connect next to Google Calendar and allow it.", "See what's coming up, and put any to-do with a date on your Google Calendar."],
     needsNote: "Needs a Google account.",
     description: "See your Google Calendar next to your to-dos, and send to-dos to it.",
     features: ["Next 30 days", "To-dos onto the calendar"] },
@@ -869,7 +869,8 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
-export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes"]);
+export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding"]);
+// The old Email plugin and the forwarding that fed it went once Arise Mail took their place (the owner, Dec 5, 2026).
 // Arise Notes was replaced by Arise Docs (the owner, Dec 2, 2026): gone from the store and every hub's menu.
 /** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
  *  menu or the Plugin Store's lists: they have their own Connections section (the store's Connections tab, and
@@ -1200,10 +1201,10 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
   // WorkHub
   { id: "work-pack-teacher", hub: "work", teacherOnly: true, name: "Teacher essentials", tagline: "Everything a classroom teacher uses every day", icon: "GraduationCap", color: "#6e5ae0",
     description: "The everyday classroom set, added together: behavior, hall passes, attendance and the gradebook, the Student wall for families, lessons, parents and email, plus a random student picker and a group maker. Choose what families see from the Student wall.",
-    plugins: ["work-behavior", "work-passes", "work-attendance", "work-gradebook", "work-wall", "work-lessons", "work-parents", "work-email", "work-brief", "work-kit-student-picker", "work-kit-group-maker"] },
+    plugins: ["work-behavior", "work-passes", "work-attendance", "work-gradebook", "work-wall", "work-lessons", "work-parents", "work-brief", "work-kit-student-picker", "work-kit-group-maker"] },
   { id: "work-pack-families", hub: "work", teacherOnly: true, name: "Working with families", tagline: "Posts, messages, conferences and volunteers", icon: "Users", color: "#0f766e",
     description: "Everything for keeping families close: the Student wall for posts, newsletters and messages, parent contacts and email, a conference scheduler, parent volunteers, interpreters, email starters and positive calls home.",
-    plugins: ["work-wall", "work-parents", "work-email", "work-kit-conferences", "work-kit-volunteers", "work-kit-interpreters", "work-kit-parent-email-starters", "work-kit-conference-questions", "work-kit-positive-calls"] },
+    plugins: ["work-wall", "work-parents", "work-kit-conferences", "work-kit-volunteers", "work-kit-interpreters", "work-kit-parent-email-starters", "work-kit-conference-questions", "work-kit-positive-calls"] },
   { id: "work-pack-sped", hub: "work", teacherOnly: true, name: "Special education", tagline: "Caseload, IEPs, goals, minutes and data", icon: "ClipboardList", color: "#2563eb",
     description: "The special education set, added together: your caseload, IEP meetings, goals, service minutes, student profiles and schedules, accommodations, ABC behavior data, trial data, progress monitoring, related services and IEP meeting prep.",
     plugins: ["work-caseload", "work-meetings", "work-goals", "work-minutes", "work-profiles", "work-schedules", "work-kit-accommodations", "work-kit-abc-data", "work-kit-trial-data", "work-kit-progress-probes", "work-kit-related-services", "work-kit-iep-prep"] },
@@ -1222,7 +1223,7 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
   // Bundles by job (Nov 25, 2026): everything one kind of work needs, added in one tap.
   { id: "work-job-teaching", hub: "work", industry: true, name: "Teaching", tagline: "Lessons, grades, attendance and families", icon: "GraduationCap", color: "#6e5ae0",
     description: "The classroom, added together: lessons, the gradebook, attendance, behavior and hall passes, the Student wall and parents, email, sub plans, lesson ideas, a student picker, a group maker and Arise Notes for meetings.",
-    plugins: ["work-lessons", "work-gradebook", "work-attendance", "work-behavior", "work-passes", "work-wall", "work-parents", "work-email", "work-kit-sub-plans", "work-kit-lesson-ideas", "work-kit-student-picker", "work-kit-group-maker"] },
+    plugins: ["work-lessons", "work-gradebook", "work-attendance", "work-behavior", "work-passes", "work-wall", "work-parents", "work-kit-sub-plans", "work-kit-lesson-ideas", "work-kit-student-picker", "work-kit-group-maker"] },
   { id: "work-job-business", hub: "work", industry: true, name: "Business owner", tagline: "Customers, sales, money and your team", icon: "Store", color: "#2563eb",
     description: "Running a small business, added together: clients and a leads pipeline, sales and expenses, stock, vendors, your team, tax deadlines, month-end close, invoices, a task board, Docs and Sheets and growth ideas.",
     plugins: ["work-kit-biz-clients", "work-kit-biz-leads", "work-kit-biz-sales", "work-kit-biz-expenses", "work-kit-biz-inventory", "work-kit-biz-vendors", "work-kit-biz-team", "work-kit-biz-tax-dates", "work-kit-biz-month-end", "work-kit-biz-revenue-day", "work-kit-biz-growth-ideas", "work-kit-biz-launch", "work-pro-invoice", "work-pro-kanban", "work-office-sheet", "work-office-doc"] },

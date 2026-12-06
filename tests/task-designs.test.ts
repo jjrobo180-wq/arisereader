@@ -156,7 +156,7 @@ test("every design is a choice in Customize, in every hub, and each has its view
   const c = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesignsC.tsx", import.meta.url), "utf8");
   const agenda = a.slice(a.indexOf("export function NightAgenda("), a.indexOf("const shortDay"));
   const focus = c.slice(c.indexOf("export function Focus("), c.indexOf("// ─── 13 · Compact"));
-  for (const part of [agenda, focus]) { assert.match(part, /const k = TOKENS\.quiet;/); assert.ok(!/colorScheme: "dark"|#191919|#202020|#2a2a2a/.test(part)); }
+  for (const part of [agenda, focus]) { assert.match(part, /const k = tok\("quiet", p\.night\);/); assert.ok(!/colorScheme: "dark"|#191919|#202020|#2a2a2a/.test(part)); }
   assert.ok(!/export function Bells/.test(c), "Quiet bells is gone");
 });
 
@@ -194,4 +194,22 @@ test("Compact is light in day mode and dark in night mode", async () => {
   assert.equal(designTheme("nightAgenda", false), "quiet", "Day timeline is white now");
   assert.equal(designTheme("focus", true), "quiet", "and so is Focus timer");
   assert.equal(designTheme("lilacBoard", true), "lilac");
+});
+
+// "I turned on dark mode and it's still showing it in light" (the owner, Dec 5, 2026): every design follows night mode.
+test("every design takes night colors in night mode", async () => {
+  const { readFileSync } = await import("node:fs");
+  const parts = readFileSync("client/src/components/teacher-hub/TaskDesignParts.tsx", "utf8");
+  assert.match(parts, /export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = \{/);
+  assert.match(parts, /export const tok = \(theme: DesignTheme, night: boolean\): Tokens => \(night \? NIGHT_TOKENS\[theme\] : TOKENS\[theme\]\);/);
+  for (const f of ["A", "B", "C"]) {
+    const src = readFileSync(`client/src/components/teacher-hub/TaskDesigns${f}.tsx`, "utf8");
+    assert.ok(!/const k = TOKENS\.(quiet|finder|ipad|lilac);/.test(src), `TaskDesigns${f}: every design uses tok(…, p.night)`);
+  }
+  const view = readFileSync("client/src/components/teacher-hub/TaskDesigns.tsx", "utf8");
+  assert.match(view, /if \(night\) html\.setAttribute\("data-td-night", ""\)/);
+  assert.match(view, /data-td-theme=\{night \? "night" : theme\}/);
+  const css = readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8");
+  assert.match(css, /html\[data-td-night\] \{ --tdc-[0-9a-f]{6}: #/);
+  assert.match(css, /--tdc-ffffff: #1a1a1a;/);
 });

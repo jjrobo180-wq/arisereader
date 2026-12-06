@@ -70,5 +70,7 @@ test("connections are Apple's, with a calendar link and email forwarding as the 
   assert.doesNotMatch(cal, /Upload a calendar file<\/GhostButton>/);
   const work = pluginsFor("work", { teacher: false });
   assert.ok(work.some((p) => p.id === "work-calendar-feeds" && p.name === "Calendars"));
-  assert.ok(work.some((p) => p.id === "work-email-forwarding"));
+  // The old Email and its forwarding went once Arise Mail took their place (Dec 5, 2026); LifeHub keeps its own.
+  assert.ok(!work.some((p) => p.id === "work-email-forwarding"));
+  assert.ok(pluginsFor("life", {}).some((p) => p.id === "life-email-forward"));
 });

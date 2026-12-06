@@ -133,9 +133,13 @@ export default function SignApp() {
     {toast && <Toast text={toast} />}
     <div className="flex flex-wrap items-center gap-3">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: PURPLE }}><FileSignature size={22} /></span>
-      <div className="min-w-0 flex-1"><h2 className="text-xl font-black">Arise Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
-      <button type="button" className={SECOND} onClick={() => { selfRef.current = true; fileRef.current?.click(); }} data-testid="sign-self"><PenLine size={16} /> Sign it myself</button>
-      <button type="button" className={PRIMARY} onClick={() => { selfRef.current = false; fileRef.current?.click(); }} data-testid="sign-new"><FilePlus2 size={16} /> New document</button>
+      {/* The name and line keep their width; on a phone the two buttons go under them, side by side (Dec 5, 2026: the
+          words were squeezed into a column one word wide). */}
+      <div className="min-w-[12rem] flex-1"><h2 className="text-xl font-black">Arise Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
+      <div className="flex w-full gap-2 sm:w-auto" data-testid="sign-actions">
+        <button type="button" className={`${SECOND} flex-1 sm:flex-none`} onClick={() => { selfRef.current = true; fileRef.current?.click(); }} data-testid="sign-self"><PenLine size={16} /> Sign it myself</button>
+        <button type="button" className={`${PRIMARY} flex-1 sm:flex-none`} onClick={() => { selfRef.current = false; fileRef.current?.click(); }} data-testid="sign-new"><FilePlus2 size={16} /> New document</button>
+      </div>
       <input ref={fileRef} type="file" accept="application/pdf,.pdf,image/*" multiple hidden data-testid="sign-file"
         onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ""; void start(files, selfRef.current); }} />
     </div>

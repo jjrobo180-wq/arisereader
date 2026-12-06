@@ -170,10 +170,10 @@ test("Classroom assignments: her classes' work with her own turned-in state", as
   assert.deepEqual(r.body.items.map((i: any) => [i.title, i.done, i.dueDay]), [["Worksheet", true, "2026-11-25"], ["Project", false, ""]]);
 });
 
-test("To Do shows it: the Google box under Tasks, recent Docs on Home, the store entries, the server routes", () => {
+test("To Do shows it: the Google box and recent Docs in Settings, the store entries, the server routes", () => {
   const hub = read("client/src/pages/TeacherHub.tsx");
   assert.match(hub, /<GoogleCard token=\{token\}/);
-  assert.match(hub, /tab === "overview" && <GoogleRecentDocs/);
+  assert.match(hub, /<GoogleRecentDocs token=\{token\}/); // in ⋯ More › Google & Apple Reminders (Dec 5, 2026)
   assert.match(hub, /useClassroomSync\(/);
   const store = read("shared/pluginStore.ts");
   for (const id of ["work-google-classroom", "work-google-calendar", "work-gmail"]) assert.ok(store.includes(`id: "${id}"`), id);

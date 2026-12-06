@@ -57,6 +57,17 @@ export const TOKENS: Record<DesignTheme, Tokens> = {
   lilac: { bg: "#e7e1fb", card: "#ffffff", ink: "#2a1f5a", muted: "#5d5385", line: "#ece7fb", raised: "#f1edfd", panel: "#f6f3fe", late: "#b42318", accent: "#5b4bc4", accentInk: "#ffffff", font: INTER, dark: false },
   night: { bg: "#191919", card: "#202020", ink: "#e9e8ee", muted: "#9b9a97", line: "#262626", raised: "#2a2a2a", panel: "#202020", late: "#ff8a80", accent: "#a99cff", accentInk: "#191919", font: INTER, dark: true },
 };
+/** Each design in night mode (the owner, Dec 5, 2026: "I turned on dark mode and it's still showing it in light"):
+ *  the same design, on the app's night colors, with its own accent kept where it reads on dark. */
+export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = {
+  quiet: { ...TOKENS.night, accent: "#8b7cf6", accentInk: "#ffffff" },
+  finder: { bg: "#1c1c1e", card: "#2c2c2e", ink: "#f2f2f7", muted: "#98989d", line: "#38383a", raised: "#3a3a3c", panel: "#2c2c2e", late: "#ff6961", accent: "#0a84ff", accentInk: "#ffffff", font: APPLE, dark: true },
+  ipad: { bg: "#1c1c1e", card: "#2c2c2e", ink: "#f2f2f7", muted: "#98989d", line: "#38383a", raised: "#3a3a3c", panel: "#2c2c2e", late: "#ff6961", accent: "#0a84ff", accentInk: "#ffffff", font: APPLE, dark: true },
+  lilac: { bg: "#17132a", card: "#221d3a", ink: "#ece8ff", muted: "#a9a1d0", line: "#3a3260", raised: "#2a2446", panel: "#221d3a", late: "#ff8a80", accent: "#8f7bff", accentInk: "#ffffff", font: INTER, dark: true },
+  night: TOKENS.night,
+};
+/** A design's colors: its own by day, its night ones in night mode. */
+export const tok = (theme: DesignTheme, night: boolean): Tokens => (night ? NIGHT_TOKENS[theme] : TOKENS[theme]);
 
 export const when = (t: Pick<Task, "dueDate" | "dueTime">, today: string) => (t.dueDate ? `${friendlyDate(t.dueDate, today)}${t.dueTime ? ` · ${clock12(t.dueTime)}` : ""}` : "");
 export const isLate = (t: Pick<Task, "dueDate" | "done">, today: string) => !t.done && !!t.dueDate && t.dueDate < today;
@@ -103,7 +114,7 @@ export function AddRow({ p, k, placeholder, extra, highlight = false, className 
   const [text, setText] = useState("");
   const q = highlight && text ? parseQuickTask(text, p.today, p.lists) : null;
   const submit = (e: FormEvent) => { e.preventDefault(); const id = addFromText(p, text, extra); if (text.trim()) { setText(""); onAdded?.(id); } };
-  const tint: Record<string, CSSProperties> = { date: { background: "#eef2ff", color: "#3b5bdb" }, time: { background: "#eef2ff", color: "#3b5bdb" }, priority: { background: "#fbe4e2", color: "#b42318" }, list: { background: "#def7ec", color: "#0f766e" } };
+  const tint: Record<string, CSSProperties> = { date: { background: "var(--tdc-eef2ff,#eef2ff)", color: "#3b5bdb" }, time: { background: "var(--tdc-eef2ff,#eef2ff)", color: "#3b5bdb" }, priority: { background: "var(--tdc-fbe4e2,#fbe4e2)", color: "#b42318" }, list: { background: "var(--tdc-def7ec,#def7ec)", color: "#0f766e" } };
   return <form onSubmit={submit} className={className} style={style} data-testid="design-add">
     <div className="relative">
       {q && q.parts.length > 0 && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre ${inputClass}`} style={{ color: "transparent" }}>
@@ -139,7 +150,7 @@ export function Sheet({ open, onClose, k, label, children, top = 96 }: { open: b
       className="absolute inset-x-0 bottom-0 overflow-y-auto overscroll-contain rounded-t-[22px] px-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)] pt-2 shadow-[0_-10px_40px_rgba(0,0,0,.15)] lg:inset-y-3 lg:left-auto lg:right-3 lg:top-3 lg:w-[440px] lg:rounded-[16px] lg:pb-6 lg:pt-5"
       style={{ top, background: k.card, color: k.ink }}
       onTouchStart={(e) => { startY.current = e.touches[0].clientY; }} onTouchEnd={(e) => { if (startY.current != null && e.changedTouches[0].clientY - startY.current > 90 && (e.currentTarget.scrollTop || 0) <= 0) onClose(); startY.current = null; }}>
-      <span aria-hidden="true" className="mx-auto mb-4 block h-[5px] w-[38px] rounded-full lg:hidden" style={{ background: k.dark ? "#444" : "#d3d2ce" }} />
+      <span aria-hidden="true" className="mx-auto mb-4 block h-[5px] w-[38px] rounded-full lg:hidden" style={{ background: k.dark ? "#444444" : "var(--tdc-d3d2ce,#d3d2ce)" }} />
       <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 hidden h-9 w-9 items-center justify-center rounded-lg lg:inline-flex" style={{ color: k.muted }}><X className="h-5 w-5" /></button>
       {children}
     </div>
@@ -178,7 +189,7 @@ export function DetailBody({ p, task, k, onDone, actions = "quiet" }: { p: Desig
         {late && <span className="text-[12px]" style={{ color: k.late }}>late</span>}</div>
       <div className={row}><span className={label} style={{ color: k.muted }}>Priority</span>
         <button type="button" onClick={() => p.act.patch(task.id, { priority: task.priority === "high" ? undefined : "high" })} aria-pressed={task.priority === "high"} className="min-h-8 rounded px-2"
-          style={task.priority === "high" ? { background: k.dark ? "#3a1f1f" : "#fbe4e2", color: k.dark ? "#ff8a80" : "#b42318" } : { background: k.raised, color: k.muted }}>{task.priority === "high" ? "High" : "Normal"}</button></div>
+          style={task.priority === "high" ? { background: k.dark ? "#3a1f1f" : "var(--tdc-fbe4e2,#fbe4e2)", color: k.dark ? "#ff8a80" : "#b42318" } : { background: k.raised, color: k.muted }}>{task.priority === "high" ? "High" : "Normal"}</button></div>
       <div className={row}><span className={label} style={{ color: k.muted }}>List</span>
         {list && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: list.color }} />}
         <select value={task.listId || ""} onChange={(e) => p.act.patch(task.id, { listId: e.target.value || undefined })} aria-label="List" className="min-h-9 min-w-0 flex-1 rounded-md bg-transparent outline-none" style={field}>
@@ -197,7 +208,7 @@ export function DetailBody({ p, task, k, onDone, actions = "quiet" }: { p: Desig
     </li>)}</ul>
     <form onSubmit={addStep} className="flex items-center gap-2"><Plus className="h-4 w-4" style={{ color: k.muted }} aria-hidden="true" /><input value={step} onChange={(e) => setStep(e.target.value)} placeholder="Add a step" aria-label="Add a step" className="min-h-10 flex-1 bg-transparent text-[14px] outline-none" style={{ color: k.ink }} /></form>
     <p className="mb-1.5 mt-4 text-[12px] font-semibold" style={{ color: k.muted }}>Notes</p>
-    <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} rows={3} placeholder="Add a note…" aria-label="Notes" className="w-full resize-y rounded-lg px-3 py-2.5 text-[14px] outline-none" style={{ background: k.dark ? "#2a2a2a" : actions === "finder" ? "#f5f5f7" : k.panel, color: k.ink }} />
+    <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} rows={3} placeholder="Add a note…" aria-label="Notes" className="w-full resize-y rounded-lg px-3 py-2.5 text-[14px] outline-none" style={{ background: k.dark ? "#2a2a2a" : actions === "finder" ? "var(--tdc-f5f5f7,#f5f5f7)" : k.panel, color: k.ink }} />
     {actions !== "none" && <div className="mt-4 grid grid-cols-2 gap-2">
       <button type="button" onClick={() => { p.toggle(task); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: actions === "lilac" ? "#5b4bc4" : k.accent, color: k.accentInk }}>{task.done ? "Not done" : actions === "finder" ? "Mark done" : "Done"}</button>
       <button type="button" onClick={() => { p.act.patch(task.id, { dueDate: addDays(p.today, 1) }); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: k.raised, color: actions === "finder" ? k.accent : k.ink }}>{actions === "quiet" ? "Snooze" : "Tomorrow"}</button>
@@ -306,8 +317,8 @@ export function PopMenu({ at, items, onClose, k, label, finder = false }: { at: 
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!at || !pos) return null;
   return createPortal(<div ref={ref} role="menu" aria-label={label} data-testid="design-menu" className="fixed z-[95] w-[250px] overflow-y-auto rounded-[12px] p-1.5 text-[14px] shadow-[0_18px_44px_rgba(0,0,0,.22)]"
-    style={{ left: pos.left, top: pos.top, maxHeight: "calc(100dvh - 140px)", background: k.dark ? "#222" : finder ? "rgba(246,246,248,.98)" : "#fff", border: `1px solid ${k.dark ? "#333" : finder ? "#d9d9de" : "#e9e9e7"}`, color: k.ink, fontFamily: k.font }}>
-    {items.map((it, i) => <div key={i}>{it.sep && <div className="my-1 h-px" style={{ background: k.dark ? "#333" : "#e5e5ea" }} />}
+    style={{ left: pos.left, top: pos.top, maxHeight: "calc(100dvh - 140px)", background: k.dark ? "#222222" : finder ? "rgba(246,246,248,.98)" : "var(--tdc-ffffff,#ffffff)", border: `1px solid ${k.dark ? "#333333" : finder ? "var(--tdc-d9d9de,#d9d9de)" : "var(--tdc-e9e9e7,#e9e9e7)"}`, color: k.ink, fontFamily: k.font }}>
+    {items.map((it, i) => <div key={i}>{it.sep && <div className="my-1 h-px" style={{ background: k.dark ? "#333333" : "var(--tdc-e5e5ea,#e5e5ea)" }} />}
       <button type="button" role="menuitem" onClick={() => { it.run(); onClose(); }} className={`block w-full rounded-md px-2.5 py-[7px] text-left ${finder ? "hover:bg-[#0a84ff] hover:text-white" : k.dark ? "hover:bg-[#2c2c2c]" : "hover:bg-[#f1f1ef]"}`}
         style={{ color: it.danger ? (k.dark ? "#ff8a80" : "#d70015") : undefined, fontWeight: it.on ? 600 : undefined }}>{it.label}</button></div>)}
   </div>, document.body);

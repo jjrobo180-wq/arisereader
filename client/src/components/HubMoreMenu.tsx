@@ -19,6 +19,7 @@ export function hubMoreGroups(o: {
   openNotifications: () => void; notificationSettings: () => void; customize: () => void; night: boolean; toggleNight: () => void;
   lock: () => void; gallery: () => void; privacy: () => void; signOut: () => void; extra?: MoreItem[];
   /** The Plugin Store's Connections tab: Google, calendars, email, Apple (Dec 2, 2026). */ connections?: () => void;
+  /** WorkHub's Google and Apple Reminders boxes, kept here rather than under Tasks or on Home (Dec 5, 2026). */ googleApple?: () => void;
 }): MoreGroup[] {
   return [
     { title: "Notifications", items: [
@@ -36,6 +37,7 @@ export function hubMoreGroups(o: {
       { id: "lock", label: "Passcode & locks", icon: <Lock />, onClick: o.lock },
       { id: "gallery", label: "Plugin Store", detail: "Add plugins and Premium apps", icon: <ShoppingBag />, onClick: o.gallery },
       ...(o.connections ? [{ id: "connections", label: "Connections", detail: "Google, calendars, email, iPhone", icon: <Plug />, onClick: o.connections }] : []),
+      ...(o.googleApple ? [{ id: "google-apple", label: "Google & Apple Reminders", detail: "Classroom, Docs, Calendar and Reminders", icon: <Plug />, onClick: o.googleApple }] : []),
       ...(o.extra ?? []),
     ] },
     { title: "Help & account", items: [

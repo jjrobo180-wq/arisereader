@@ -49,3 +49,18 @@ html body [data-task-design][data-td-theme="night"] :is(input, textarea)::placeh
 @media (max-width: 1023px) {
   [data-phone-look="side"] [data-task-design] { margin-left: -12px; margin-right: -12px; width: auto; max-width: none; }
 }
+
+/* ── Night mode (the owner, Dec 5, 2026: "I turned on dark mode and it's still showing it in light") ──────────────
+   Every design follows night mode in every hub: its colors come from NIGHT_TOKENS (TaskDesignParts.tsx), and the few
+   fixed colors written into the designs (var(--tdc-…)) and their Tailwind classes turn to night ones here. */
+html[data-td-night] { --tdc-191919: #e2e2e2; --tdc-1f1f1f: #dfdfdf; --tdc-222222: #dedede; --tdc-232323: #dddddd; --tdc-232336: #d9d9d9; --tdc-2a2a2a: #dadada; --tdc-333333: #d6d6d6; --tdc-37352f: #d6d6d6; --tdc-3a3a3c: #d3d3d3; --tdc-444444: #cfcfcf; --tdc-b9aef0: #2d293f; --tdc-c7c6c3: #393939; --tdc-c7c7cc: #373737; --tdc-d3d2ce: #333333; --tdc-d9d8d4: #303030; --tdc-d9d9de: #2d2d2d; --tdc-dbeddb: #282828; --tdc-dcdce0: #2c2c2c; --tdc-dedede: #2c2c2c; --tdc-def7ec: #1d2c26; --tdc-e3e2df: #2a2a2a; --tdc-e3e3e1: #292929; --tdc-e3e3e8: #282828; --tdc-e4a3a0: #47302f; --tdc-e5e5ea: #262626; --tdc-e9e9e7: #262626; --tdc-ebebea: #252525; --tdc-ece6fd: #1e1a28; --tdc-ececeb: #242424; --tdc-eeeef1: #222222; --tdc-eef2ff: #181b25; --tdc-eef5ff: #181d25; --tdc-f0f0ee: #222222; --tdc-f1edfd: #1c1826; --tdc-f1efff: #191824; --tdc-f1f1ef: #222222; --tdc-f2f2f4: #202020; --tdc-f2f2f7: #1f1f1f; --tdc-f5f5f7: #1e1e1e; --tdc-f6f6f8: #1e1e1e; --tdc-f7f7f5: #1e1e1e; --tdc-fbe4e2: #2a1c1b; --tdc-fbeeed: #261a19; --tdc-fbfbfa: #1c1c1c; --tdc-fdecc8: #322c21; --tdc-ff8a80: #493230; --tdc-fff1f0: #241817; --tdc-fff4e0: #29241b; --tdc-fff7e6: #27231a; --tdc-ffffff: #1a1a1a; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .bg-white { background-color: var(--tdc-ffffff) !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: #e9e8ee !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: #9b9a97 !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.bg-slate-50, .bg-slate-100) { background-color: #2a2a2a !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) :is(.border-slate-100, .border-slate-200) { border-color: #2c2c2c !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) input:not([type="checkbox"]):not([type="radio"]) { color-scheme: dark; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .bg-\[\#f2f2f7\] { background-color: #1f1f1f !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .hover\:bg-\[\#f1f1ef\]:hover { background-color: #222222 !important; }
+html[data-td-night] :is([data-task-design], [data-testid="design-sheet"], [data-testid="design-menu"], .task-design-tail) .hover\:bg-\[\#fafaf9\]:hover { background-color: #1d1d1d !important; }
+

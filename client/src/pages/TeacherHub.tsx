@@ -1023,6 +1023,8 @@ function TeacherHubPage() {
   const [searching, setSearching] = useState(false);
   const [pollsOpen, setPollsOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  /** Google and Apple Reminders, in Settings only (the owner, Dec 5, 2026: not under Tasks or on Home any more). */
+  const [linksOpen, setLinksOpen] = useState(false);
   const hubReady = canUseHub && loaded && !loadError && !needsPlan;
   const pollAnswers = usePollAnswers(token, user?.id, hubReady);
   const [briefOpen, setBriefOpen] = useMorningBrief("work", TODAY(), loaded && !loadError && !needsPlan && !(workspace as any).briefOff && !!user && walkthroughDone(user.id));
@@ -1404,6 +1406,7 @@ function TeacherHubPage() {
     customize: () => setCustomize(true), night, toggleNight, lock: () => setLockSettings(true),
     gallery: () => setStore(true), privacy: () => setPrivacy(true), signOut: () => void signOut(),
     connections: () => { setStoreOpenApp("@connections"); setStore(true); },
+    googleApple: () => setLinksOpen(true),
     // The admin console is on the website only, never in the iPhone app.
     extra: user.isAdmin && !isNativeApp() ? [{ id: "admin", label: "To-Do admin", icon: <ShieldCheck />, onClick: () => { window.location.hash = "/todo-admin"; } }] : [],
   });
@@ -2294,8 +2297,7 @@ function TeacherHubPage() {
             goals={<>{boardGoals(workspace).length > 0 && <HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />}<GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} /></>}
             minutes={<MinutesTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} token={token} />} />}
           {tab === "lessons" && <HubLessons workspace={workspace} setWorkspace={setWorkspace} token={token} makeId={id} say={(text) => toasts.show(text, [])} />}
-          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily><AppleRemindersCard token={token} check={checkApple} /><GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} /></>}
-          {tab === "overview" && <GoogleRecentDocs token={token} status={google.status} />}
+          {tab === "tasks" && <><WithDaily input={workDaily}>{(daily) => <Tasks riseCard={workspace.visibleTabs?.checkin === true} workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} toast={(text, actions) => { toasts.show(text, actions); }} arise={{ asks: ariseAsks.asks, loaded: ariseAsks.loaded, open: ariseAsks.open, people: [], hub: "work" }} daily={daily} />}</WithDaily></>}
           {tab === "notes" && <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "journal" && <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} />}
           {tab === "admin" && user.isAdmin && adminSection === "updates" && <WhatsNew embedded />}
@@ -2371,6 +2373,11 @@ function TeacherHubPage() {
       {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
       {pollsOpen && <PollAnswers replies={pollAnswers.replies} markRead={pollAnswers.markRead} onClose={() => setPollsOpen(false)} onOpenMeetings={() => setTab("iep")} />}
       {classesOpen && <HubModal title="Classes, subjects & teachers" size="lg" closeOnBackdrop onClose={() => setClassesOpen(false)}><HubClassesCard workspace={workspace} setWorkspace={setWorkspace} makeId={id} /></HubModal>}
+      {linksOpen && <HubModal title="Google & Apple Reminders" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="google-apple-settings">
+        <AppleRemindersCard token={token} check={checkApple} />
+        <GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} />
+        <GoogleRecentDocs token={token} status={google.status} />
+      </div></HubModal>}
       {notifyOpen && <HubModal title="Notification settings" onClose={() => setNotifyOpen(false)} closeOnBackdrop size="lg"><HubNotifySettings token={token} workspace={workspace} setWorkspace={setWorkspace} inModal /></HubModal>}
       {briefOpen && canUseHub && loaded && !loadError && <DailyBrief hub="work" brief={buildWorkBrief(workspace, TODAY(), new Date().getHours(), (user.displayName || "").split(" ")[0])} onClose={() => setBriefOpen(false)} onOpen={(t) => goTab(t as HubTab)} tint="from-teal-900 via-teal-700 to-amber-500" />}
       {canUseHub && loaded && !loadError && !needsPlan && (

@@ -164,3 +164,13 @@ test("Arise Mail fills the hub's page and can hide the hub's side menu", () => {
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<aside[^>]*data-hub-side=""/, f);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\[&>\*:not\(\[data-kit-view\]\):not\(\.plm-side\)\]:hidden/);
 });
+
+// Google, Apple Reminders and Docs boxes were under Tasks and on Home (the owner, Dec 5, 2026): only in Settings now.
+test("Google and Apple Reminders live in Settings, not on Tasks or Home", () => {
+  const hub = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  assert.ok(!/<\/WithDaily><AppleRemindersCard/.test(hub), "not under Tasks");
+  assert.ok(!/tab === "overview" && <GoogleRecentDocs/.test(hub), "not on Home");
+  assert.match(hub, /\{linksOpen && <HubModal title="Google & Apple Reminders"/);
+  assert.match(hub, /googleApple: \(\) => setLinksOpen\(true\),/);
+  assert.match(readFileSync("client/src/components/HubMoreMenu.tsx", "utf8"), /id: "google-apple", label: "Google & Apple Reminders"/);
+});

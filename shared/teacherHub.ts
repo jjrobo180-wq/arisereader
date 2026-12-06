@@ -235,7 +235,8 @@ export const WORK_ADD_ON_TABS: readonly HubTab[] = [
  *  once it has been added. An administrator sees everything, so nothing is hidden while running
  *  the site. (The Reader and admin screens are gated elsewhere, by role and plan.) */
 /** Screens the owner removed (Dec 2, 2026): never shown, for admins too. Their saved data is kept, not deleted. */
-export const RETIRED_TABS: readonly HubTab[] = ["makeups", "retakes"];
+// The old Email screen went once Arise Mail took its place (the owner, Dec 5, 2026: "get rid of this email plugin").
+export const RETIRED_TABS: readonly HubTab[] = ["makeups", "retakes", "email"];
 export const isTabOn = (tab: HubTab, visible: Partial<Record<HubTab, boolean>>, isAdmin = false): boolean => {
   if (RETIRED_TABS.includes(tab)) return false;
   // An App Store screen shows once it has been added — and always for an administrator, who needs

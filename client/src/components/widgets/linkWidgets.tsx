@@ -45,13 +45,16 @@ type Look = { text: string; sub: string; row: string; line: string; accent: stri
 const lookOf = (t: WidgetTheme): Look => ({ text: t.fg, sub: t.sub, row: t.soft, line: t.border === "transparent" ? t.soft : t.border, accent: t.accent, mark: t.accent, markText: t.dark ? "#0b1224" : "#ffffff" });
 
 function Rows({ links, look, extra, onOpen, compact }: { links: PageLink[]; look: Look; extra: number; onOpen?: () => void; compact?: boolean }) {
+  // The rows take what room is left and "+N more" always has its line (Dec 5, 2026: it ran past the bottom and was cut).
   return <div className="flex h-full min-h-0 flex-col gap-1.5" data-testid="links-widget-rows">
-    {links.map((l) => <a key={l.id} {...open(l.url)} className={`group flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl px-2 transition active:scale-[.99] ${compact ? "h-10" : "h-12"}`} style={{ background: look.row, color: look.text }}>
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+    {links.map((l) => <a key={l.id} {...open(l.url)} className={`group flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl px-2 transition active:scale-[.99] ${compact ? "h-10" : extra > 0 ? "h-11" : "h-12"}`} style={{ background: look.row, color: look.text }}>
       <LinkIcon l={l} look={look} size={compact ? 26 : 30} />
       <span className="min-w-0 flex-1 leading-tight"><span className="block truncate text-[13px] font-semibold">{l.title}</span>{!compact && <span className="block truncate text-[11px]" style={{ color: look.sub }}>{linkHost(l.url).replace(/^www\./, "")}</span>}</span>
       <ArrowUpRight size={13} className="shrink-0 opacity-60 transition group-hover:opacity-100" style={{ color: look.sub }} aria-hidden />
     </a>)}
-    <More extra={extra} color={look.sub} onOpen={onOpen} />
+    </div>
+    {extra > 0 && <div className="shrink-0"><More extra={extra} color={look.sub} onOpen={onOpen} /></div>}
   </div>;
 }
 
@@ -100,10 +103,12 @@ export function LinksFace({ type, t, size }: { type: string; t: WidgetTheme; siz
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold" style={{ background: c.mark, color: c.markText }} aria-hidden>{monogram(name)}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{name}</span>
+        {/* "+6 more" sits up here by the name (Dec 5, 2026): under the rows it ran past the bottom and was cut off. */}
+        {!sample && <span className="shrink-0"><More extra={Math.max(0, links.length - icons.slice(0, size !== "small" ? 4 : 0).length - body.length)} color={c.sub} onOpen={onOpen} /></span>}
         {icons.length > 0 && size !== "small" && <span className="flex shrink-0 gap-1">{icons.slice(0, 4).map((i) => <a key={i.id} {...open(i.url)} title={i.title} aria-label={i.title} className="grid h-7 w-7 place-items-center rounded-full text-sm" style={{ background: c.row, border: `1px solid ${c.line}` }}>{i.emoji || "🔗"}</a>)}</span>}
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
-        {sample ? <Empty t={t} onOpen={onOpen} /> : grid ? <Tiles links={body} look={look} extra={Math.max(0, links.length - icons.slice(0, 4).length - body.length)} onOpen={onOpen} cols={size === "wide" ? 4 : 2} /> : <Rows links={body} look={look} compact extra={Math.max(0, links.length - icons.slice(0, 4).length - body.length)} onOpen={onOpen} />}
+        {sample ? <Empty t={t} onOpen={onOpen} /> : grid ? <Tiles links={body} look={look} extra={0} onOpen={onOpen} cols={size === "wide" ? 4 : 2} /> : <Rows links={body} look={look} compact extra={0} onOpen={onOpen} />}
       </div>
     </div>;
   }

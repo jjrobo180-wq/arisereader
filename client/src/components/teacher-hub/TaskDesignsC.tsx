@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import { addDays, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { CARD_COLORS, cardColor, focusQueue, nextStep, shortId, statusOf } from "@shared/taskDesigns";
-import { AddRow, Check2, DesignTools, DetailBody, PopMenu, Sheet, TOKENS, addFromText, isLate, useHoldMenu, useKeys, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
+import { AddRow, Check2, DesignTools, DetailBody, PopMenu, Sheet, TOKENS, tok, addFromText, isLate, useHoldMenu, useKeys, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
 const inList = (p: DesignProps) => (t: Task) => p.listId === "all" || (t.listId || "") === p.listId;
@@ -39,12 +39,12 @@ function SplitDetail({ p, t, k, phone, back, backLabel }: { p: DesignProps; t: T
   return <div data-testid="split-detail" style={{ color: k.ink }}>
     {phone ? <div className="flex items-center"><button type="button" onClick={back} className="min-h-10 flex-1 text-left text-[16px]" style={{ color: k.accent }}>‹ {backLabel}</button><button type="button" onClick={back} className="min-h-10 text-[16px] font-semibold" style={{ color: k.accent }}>Done</button></div>
       : <div className="flex justify-end gap-2 text-[13px]">
-        <button type="button" onClick={() => p.act.patch(t.id, { dueDate: addDays(p.today, 1) })} className="min-h-8 rounded-md px-3" style={{ background: "#eeeef1" }}>Tomorrow</button>
-        <button type="button" onClick={(e) => setMoving({ x: e.clientX - 120, y: e.clientY + 14 })} className="min-h-8 rounded-md px-3" style={{ background: "#eeeef1" }}>Move</button>
+        <button type="button" onClick={() => p.act.patch(t.id, { dueDate: addDays(p.today, 1) })} className="min-h-8 rounded-md px-3" style={{ background: "var(--tdc-eeeef1,#eeeef1)" }}>Tomorrow</button>
+        <button type="button" onClick={(e) => setMoving({ x: e.clientX - 120, y: e.clientY + 14 })} className="min-h-8 rounded-md px-3" style={{ background: "var(--tdc-eeeef1,#eeeef1)" }}>Move</button>
         <button type="button" onClick={() => p.toggle(t)} className="min-h-8 rounded-md px-3 font-semibold text-white" style={{ background: k.accent }}>{t.done ? "Not done" : "Mark done"}</button></div>}
     <textarea value={title} onChange={(e) => setTitle(e.target.value)} onBlur={() => { const v = title.trim(); if (v && v !== t.title) p.act.patch(t.id, { title: v.slice(0, 200) }); else setTitle(t.title); }} rows={2} aria-label="To-do"
       className={`mb-3.5 mt-4 w-full resize-none bg-transparent font-bold leading-[1.25] outline-none lg:mb-4 lg:mt-5 ${phone ? "text-[24px]" : "text-[26px]"}`} style={{ color: k.ink, textDecoration: t.done ? "line-through" : undefined }} />
-    <div className="rounded-[12px] lg:rounded-[10px]" style={{ background: phone ? "#f2f2f7" : "#f5f5f7", borderColor: k.line }}>
+    <div className="rounded-[12px] lg:rounded-[10px]" style={{ background: phone ? "var(--tdc-f2f2f7,#f2f2f7)" : "var(--tdc-f5f5f7,#f5f5f7)", borderColor: k.line }}>
       <div className={rowCls} style={{ borderColor: k.line }}><span className={lab} style={{ color: k.muted }}>Due</span>
         <label className="relative cursor-pointer" style={{ color: late ? k.late : t.dueDate ? k.ink : k.muted }}>{t.dueDate ? (phone ? wmd(t.dueDate) : `${new Date(`${t.dueDate}T12:00:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}${late ? ` · ${daysLate(t.dueDate, p.today)} day${daysLate(t.dueDate, p.today) === 1 ? "" : "s"} late` : ""}`) : "None"}
           <input type="date" value={t.dueDate} onChange={(e) => p.act.patch(t.id, { dueDate: e.target.value })} aria-label="Due date" className="absolute inset-0 cursor-pointer opacity-0" style={field} /></label></div>
@@ -55,23 +55,23 @@ function SplitDetail({ p, t, k, phone, back, backLabel }: { p: DesignProps; t: T
         <input type="time" value={t.dueTime || ""} onChange={(e) => p.act.patch(t.id, { dueTime: e.target.value || undefined })} aria-label="Time" className="min-h-8 bg-transparent outline-none" /></div>}
     </div>
     <p className={`mb-1.5 font-bold ${phone ? "mx-1 mt-[18px] text-[13px]" : "mt-5 text-[11px]"}`} style={{ color: k.muted }}>STEPS{steps.length && !phone ? ` · ${steps.filter((s) => s.done).length} OF ${steps.length}` : ""}</p>
-    <ul className={phone ? "overflow-hidden rounded-[12px]" : ""} style={phone ? { background: "#f2f2f7" } : undefined}>{steps.map((s) => <li key={s.id} className={`flex items-center gap-2.5 ${phone ? "min-h-12 border-b px-3.5 text-[15px] last:border-b-0" : "min-h-9 text-[14px]"}`} style={{ borderColor: k.line }}>
+    <ul className={phone ? "overflow-hidden rounded-[12px]" : ""} style={phone ? { background: "var(--tdc-f2f2f7,#f2f2f7)" } : undefined}>{steps.map((s) => <li key={s.id} className={`flex items-center gap-2.5 ${phone ? "min-h-12 border-b px-3.5 text-[15px] last:border-b-0" : "min-h-9 text-[14px]"}`} style={{ borderColor: k.line }}>
       <label className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center"><input type="checkbox" checked={s.done} onChange={() => setSteps(steps.map((x) => (x.id === s.id ? { ...x, done: !x.done } : x)))} aria-label={`Step done: ${s.title}`} className="absolute inset-0 cursor-pointer opacity-0" />
-        <span aria-hidden="true" className="rounded-full" style={{ width: phone ? 20 : 16, height: phone ? 20 : 16, ...(s.done ? { background: k.accent } : { border: "1.5px solid #c7c7cc" }) }} /></label>
+        <span aria-hidden="true" className="rounded-full" style={{ width: phone ? 20 : 16, height: phone ? 20 : 16, ...(s.done ? { background: k.accent } : { border: "1.5px solid var(--tdc-c7c7cc,#c7c7cc)" }) }} /></label>
       <span className="flex-1" style={s.done ? { color: "#8e8e93", textDecoration: "line-through" } : undefined}>{s.title}</span>
-      <button type="button" onClick={() => setSteps(steps.filter((x) => x.id !== s.id))} aria-label={`Remove step ${s.title}`} className="h-8 w-8 text-[16px]" style={{ color: "#c7c7cc" }}>×</button></li>)}</ul>
+      <button type="button" onClick={() => setSteps(steps.filter((x) => x.id !== s.id))} aria-label={`Remove step ${s.title}`} className="h-8 w-8 text-[16px]" style={{ color: "var(--tdc-c7c7cc,#c7c7cc)" }}>×</button></li>)}</ul>
     <form onSubmit={addStep}><input value={step} onChange={(e) => setStep(e.target.value)} placeholder="+ Add a step" aria-label="Add a step" className={`min-h-10 w-full bg-transparent outline-none placeholder:text-[color:#0a84ff] ${phone ? "px-1 text-[15px]" : "text-[14px]"}`} /></form>
     <p className={`mb-1.5 font-bold ${phone ? "mx-1 mt-3 text-[13px]" : "mt-5 text-[11px]"}`} style={{ color: k.muted }}>NOTES</p>
-    <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (notes !== (t.notes || "")) p.act.patch(t.id, { notes: notes.slice(0, 2000) }); }} rows={3} placeholder="Add a note…" aria-label="Notes" className="w-full resize-y rounded-[10px] px-3.5 py-3 text-[14px] outline-none placeholder:text-[color:#8e8e93]" style={{ background: phone ? "#f2f2f7" : "#f5f5f7" }} />
+    <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (notes !== (t.notes || "")) p.act.patch(t.id, { notes: notes.slice(0, 2000) }); }} rows={3} placeholder="Add a note…" aria-label="Notes" className="w-full resize-y rounded-[10px] px-3.5 py-3 text-[14px] outline-none placeholder:text-[color:#8e8e93]" style={{ background: phone ? "var(--tdc-f2f2f7,#f2f2f7)" : "var(--tdc-f5f5f7,#f5f5f7)" }} />
     {phone && <div className="mt-[18px] flex gap-2"><button type="button" onClick={() => { p.toggle(t); back(); }} className="min-h-12 flex-1 rounded-[12px] text-[15px] font-semibold text-white" style={{ background: k.accent }}>{t.done ? "Not done" : "Mark done"}</button>
-      <button type="button" onClick={() => { p.act.patch(t.id, { dueDate: addDays(p.today, 1) }); back(); }} className="min-h-12 flex-1 rounded-[12px] text-[15px] font-semibold" style={{ background: "#f2f2f7", color: k.accent }}>Tomorrow</button></div>}
+      <button type="button" onClick={() => { p.act.patch(t.id, { dueDate: addDays(p.today, 1) }); back(); }} className="min-h-12 flex-1 rounded-[12px] text-[15px] font-semibold" style={{ background: "var(--tdc-f2f2f7,#f2f2f7)", color: k.accent }}>Tomorrow</button></div>}
     <div className="mt-3 flex justify-between text-[13px]"><button type="button" onClick={() => p.edit(t.id)} className="min-h-10" style={{ color: k.muted }}>More: repeat, links…</button><button type="button" onClick={() => { p.act.remove(t.id); back(); }} className="min-h-10" style={{ color: k.late }}>Delete</button></div>
     <PopMenu at={moving} onClose={() => setMoving(null)} k={k} label="Move to list" finder items={moveItems} />
   </div>;
 }
 
 export function Split({ p }: { p: DesignProps }) {
-  const k = { ...TOKENS.finder, bg: "#ffffff" };
+  const k = p.night ? tok("finder", true) : { ...TOKENS.finder, bg: "var(--tdc-ffffff,#ffffff)" };
   const [view, setView] = useState<SplitView>("today");
   const [sel, setSel] = useState<string | null>(null);
   const [phoneOpen, setPhoneOpen] = useState(false);
@@ -91,34 +91,34 @@ export function Split({ p }: { p: DesignProps }) {
   useKeys({ ArrowDown: () => step(1), ArrowUp: () => step(-1), j: () => step(1), k: () => step(-1), d: () => cur && p.toggle(cur) }, typeof window !== "undefined" && window.innerWidth >= 1024);
   const viewName = view === "today" ? "Today" : view === "upcoming" ? "Upcoming" : view === "done" ? "Done" : p.lists.find((l) => l.id === view)?.name || "Tasks";
   const side = (v: SplitView, label: string, n?: number, color?: string) => <button key={v} type="button" onClick={() => { setView(v); setPhoneOpen(false); }} aria-pressed={view === v} className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[14px]"
-    style={view === v ? { background: k.accent, color: "#fff" } : undefined}>{color && <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: view === v ? "#fff" : color }} />}<span className="flex-1">{label}</span>{n != null && n > 0 && <span style={{ color: view === v ? "#fff" : "#8e8e93" }}>{n}</span>}</button>;
+    style={view === v ? { background: k.accent, color: "var(--tdc-ffffff,#ffffff)" } : undefined}>{color && <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: view === v ? "var(--tdc-ffffff,#ffffff)" : color }} />}<span className="flex-1">{label}</span>{n != null && n > 0 && <span style={{ color: view === v ? "var(--tdc-ffffff,#ffffff)" : "#8e8e93" }}>{n}</span>}</button>;
   const list = (phone: boolean) => <div>
     <div className={`flex items-center ${phone ? "px-0.5 pb-2.5" : "px-4 pb-2.5"}`}><h2 className={`m-0 flex-1 font-bold ${phone ? "text-[32px]" : "text-[22px]"}`}>{viewName}</h2>
       {!phone && <button type="button" onClick={() => setAdding((v) => !v)} aria-label="New to-do" className="h-8 w-8 text-[22px]" style={{ color: k.accent }}>+</button>}</div>
-    {phone && <div className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">{(["today", "upcoming", "done"] as const).map((v) => <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className="min-h-8 shrink-0 rounded-full px-3 text-[13px] capitalize" style={view === v ? { background: k.accent, color: "#fff" } : { background: "#eeeef1" }}>{v}</button>)}
-      {p.lists.map((l) => <button key={l.id} type="button" onClick={() => setView(l.id)} aria-pressed={view === l.id} className="min-h-8 shrink-0 rounded-full px-3 text-[13px]" style={view === l.id ? { background: k.accent, color: "#fff" } : { background: "#eeeef1" }}>{l.name}</button>)}</div>}
-    {(adding || phone) && <AddRow p={p} k={k} autoFocus={adding && !phone} onAdded={(id) => { setAdding(false); if (id && !phone) setSel(id); }} extra={view === "today" ? { dueDate: p.today } : p.lists.some((l) => l.id === view) ? { listId: view } : {}} placeholder="+ New to-do" className={phone ? "mb-1 px-0.5" : "border-b px-4"} style={phone ? undefined : { borderColor: "#f2f2f4" }} inputClass={`min-h-10 ${phone ? "text-[15px] placeholder:text-[color:#0a84ff]" : "text-[14px]"}`} />}
-    <ul className={`text-[14px] ${phone ? "overflow-hidden rounded-[12px] bg-white text-[15px]" : ""}`} style={phone ? { border: "1px solid #e5e5ea" } : undefined}>{rows.map((t) => {
+    {phone && <div className="-mx-4 mb-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">{(["today", "upcoming", "done"] as const).map((v) => <button key={v} type="button" onClick={() => setView(v)} aria-pressed={view === v} className="min-h-8 shrink-0 rounded-full px-3 text-[13px] capitalize" style={view === v ? { background: k.accent, color: "var(--tdc-ffffff,#ffffff)" } : { background: "var(--tdc-eeeef1,#eeeef1)" }}>{v}</button>)}
+      {p.lists.map((l) => <button key={l.id} type="button" onClick={() => setView(l.id)} aria-pressed={view === l.id} className="min-h-8 shrink-0 rounded-full px-3 text-[13px]" style={view === l.id ? { background: k.accent, color: "var(--tdc-ffffff,#ffffff)" } : { background: "var(--tdc-eeeef1,#eeeef1)" }}>{l.name}</button>)}</div>}
+    {(adding || phone) && <AddRow p={p} k={k} autoFocus={adding && !phone} onAdded={(id) => { setAdding(false); if (id && !phone) setSel(id); }} extra={view === "today" ? { dueDate: p.today } : p.lists.some((l) => l.id === view) ? { listId: view } : {}} placeholder="+ New to-do" className={phone ? "mb-1 px-0.5" : "border-b px-4"} style={phone ? undefined : { borderColor: "var(--tdc-f2f2f4,#f2f2f4)" }} inputClass={`min-h-10 ${phone ? "text-[15px] placeholder:text-[color:#0a84ff]" : "text-[14px]"}`} />}
+    <ul className={`text-[14px] ${phone ? "overflow-hidden rounded-[12px] bg-white text-[15px]" : ""}`} style={phone ? { border: "1px solid var(--tdc-e5e5ea,#e5e5ea)" } : undefined}>{rows.map((t) => {
       const on = !phone && t.id === sel; const l = isLate(t, p.today);
       const sub = t.done ? `Done ${t.doneAt ? friendlyDate(t.doneAt.slice(0, 10), p.today) : ""}` : l ? `${wmd(t.dueDate)}${t.priority === "high" ? " · High" : ""}` : t.dueDate === p.today ? `${t.dueTime ? clock12(t.dueTime) : "Today"}${t.priority === "high" ? " · High" : ""}` : t.dueDate ? `${wmd(t.dueDate)}${t.priority === "high" ? " · High" : ""}` : t.priority === "high" ? "High" : "";
-      return <li key={t.id} data-split-row={t.id} className="flex items-start gap-2.5 border-b px-4 py-2.5" style={on ? { background: k.accent, color: "#fff", borderColor: k.accent } : { borderColor: "#f2f2f4" }} data-testid="task-row" data-task-id={t.id}>
-        <Check2 task={t} toggle={p.toggle} k={k} size={18} color={on ? "#ffffff" : "#c7c7cc"} />
+      return <li key={t.id} data-split-row={t.id} className="flex items-start gap-2.5 border-b px-4 py-2.5" style={on ? { background: k.accent, color: "var(--tdc-ffffff,#ffffff)", borderColor: k.accent } : { borderColor: "var(--tdc-f2f2f4,#f2f2f4)" }} data-testid="task-row" data-task-id={t.id}>
+        <Check2 task={t} toggle={p.toggle} k={k} size={18} color={on ? "var(--tdc-ffffff,#ffffff)" : "var(--tdc-c7c7cc,#c7c7cc)"} />
         <button type="button" onClick={() => { setSel(t.id); if (phone) setPhoneOpen(true); }} className="min-w-0 flex-1 text-left" aria-current={on || undefined}>
           <span className="block" style={t.done ? { textDecoration: "line-through", opacity: 0.7 } : undefined}>{t.title}</span>
           {sub && <span className="mt-0.5 block text-[12px]" style={{ color: on ? "rgba(255,255,255,.85)" : l ? k.late : "#8e8e93" }}>{sub}</span>}</button></li>; })}
       {!rows.length && <li className="px-4 py-6 text-center" style={{ color: k.muted }}>{view === "done" ? "Nothing done yet." : "Nothing here."}</li>}</ul>
   </div>;
-  return <div className="overflow-hidden rounded-[20px]" style={{ background: "#fff", fontFamily: k.font, color: k.ink }} data-testid="design-split">
+  return <div className="overflow-hidden rounded-[20px]" style={{ background: "var(--tdc-ffffff,#ffffff)", fontFamily: k.font, color: k.ink }} data-testid="design-split">
     {/* Computer: three panes */}
     <div className="hidden min-h-[640px] lg:flex">
-      <aside className="w-[200px] shrink-0 border-r px-2.5 py-4" style={{ background: "#f6f6f8", borderColor: "#e5e5ea" }}>
+      <aside className="w-[200px] shrink-0 border-r px-2.5 py-4" style={{ background: "var(--tdc-f6f6f8,#f6f6f8)", borderColor: "var(--tdc-e5e5ea,#e5e5ea)" }}>
         <div className="mb-2 flex justify-end"><DesignTools p={p} k={k} /></div>
         <p className="m-0 px-2 py-1 text-[11px] font-bold" style={{ color: k.muted }}>Tasks</p>
         {side("today", "Today", counts.today)}{side("upcoming", "Upcoming", counts.upcoming)}{side("done", "Done")}
         <p className="m-0 mt-2 px-2 py-1 text-[11px] font-bold" style={{ color: k.muted }}>Lists</p>
         {p.lists.map((l) => side(l.id, l.name, undone.filter((t) => t.listId === l.id).length, l.color))}
       </aside>
-      <section className="w-[380px] shrink-0 overflow-y-auto border-r pt-4" style={{ borderColor: "#e5e5ea", maxHeight: "calc(100dvh - 140px)" }}>{list(false)}</section>
+      <section className="w-[380px] shrink-0 overflow-y-auto border-r pt-4" style={{ borderColor: "var(--tdc-e5e5ea,#e5e5ea)", maxHeight: "calc(100dvh - 140px)" }}>{list(false)}</section>
       <section className="min-w-0 flex-1 overflow-y-auto px-7 py-[22px]" style={{ maxHeight: "calc(100dvh - 140px)" }}>{cur ? <SplitDetail p={p} t={cur} k={k} phone={false} back={() => setSel(null)} backLabel={viewName} />
         : <p className="mt-24 text-center text-[14px]" style={{ color: k.muted }}>Pick a to-do to see it here.<br /><span className="text-[12px]">↑ ↓ move · D done</span></p>}</section>
     </div>
@@ -134,7 +134,7 @@ export function Split({ p }: { p: DesignProps }) {
 const FOCUS_SECONDS = 25 * 60;
 type Timer = { id: string; left: number; running: boolean; at: number };
 export function Focus({ p }: { p: DesignProps }) {
-  const k = TOKENS.quiet;
+  const k = tok("quiet", p.night);
   const [mode, setMode] = useState<"focus" | "list">("focus");
   const [skip, setSkip] = useState<string[]>([]);
   const [showNext, setShowNext] = useState(false);
@@ -164,12 +164,12 @@ export function Focus({ p }: { p: DesignProps }) {
     <span className="grid place-items-center rounded-full" style={{ width: inner, height: inner, background: k.bg }}><span><b className="block font-bold tracking-[-0.02em]" style={{ fontSize: big }}>{mmss(leftNow)}</b><span className="text-[13px]" style={{ color: k.muted }}>of 25 minutes</span></span></span></div>;
   const meta = (t: Task) => { const l = isLate(t, p.today); return [l ? "Late" : t.dueDate === p.today ? (t.dueTime ? `Today · ${clock12(t.dueTime)}` : "Today") : "", l ? wmd(t.dueDate) : "", t.priority === "high" ? "High" : ""].filter(Boolean).join(" · "); };
   const buttons = (phone: boolean) => <div className={`flex gap-2.5 ${phone ? "mt-7 w-full" : ""}`}>
-    <button type="button" onClick={done} className={`rounded-[12px] font-bold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[26px]"}`} style={{ background: k.ink, color: "#ffffff" }}>Done</button>
+    <button type="button" onClick={done} className={`rounded-[12px] font-bold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[26px]"}`} style={{ background: k.ink, color: "var(--tdc-ffffff,#ffffff)" }}>Done</button>
     <button type="button" onClick={startPause} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }} data-testid="focus-start">{running ? "Pause" : started && leftNow > 0 ? "Resume" : started ? "Again" : "Start"}</button>
     <button type="button" onClick={later} className={`rounded-[12px] font-semibold ${phone ? "min-h-[52px] flex-1 rounded-[14px]" : "min-h-12 px-[22px]"}`} style={{ background: k.raised }}>Later</button></div>;
   const allToday = base.length + doneToday.length;
   const head = <div className="flex items-center gap-2 text-[13px]" style={{ color: k.muted }}><span className="hidden flex-1 lg:inline">Focus</span><span className="flex-1 lg:hidden">{cur ? `Focus · ${doneToday.length + 1} of ${allToday}` : "Focus"}</span>
-    <span className="hidden gap-2 lg:inline-flex">{(["list", "focus"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-md px-3 capitalize" style={mode === m ? { background: k.ink, color: "#ffffff", fontWeight: 600 } : { background: k.raised, color: k.ink }}>{m}</button>)}</span>
+    <span className="hidden gap-2 lg:inline-flex">{(["list", "focus"] as const).map((m) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} className="min-h-8 rounded-md px-3 capitalize" style={mode === m ? { background: k.ink, color: "var(--tdc-ffffff,#ffffff)", fontWeight: 600 } : { background: k.raised, color: k.ink }}>{m}</button>)}</span>
     <button type="button" onClick={() => setMode(mode === "focus" ? "list" : "focus")} className="min-h-10 text-[14px] font-semibold lg:hidden" style={{ color: k.accent }}>{mode === "focus" ? "List" : "Focus"}</button><DesignTools p={p} k={k} /></div>;
   const det = detail ? p.tasks.find((t) => t.id === detail) : null;
   const listMode = <div className="mx-auto mt-4 max-w-[640px]">
@@ -215,8 +215,8 @@ export function Compact({ p }: { p: DesignProps }) {
   // Dark in night mode, light in day mode (Dec 5, 2026).
   const k = p.night ? TOKENS.night : { ...TOKENS.quiet, accent: "#5e4fd6", late: "#d1453b" };
   const c = p.night
-    ? { text: "#e3e3e1", title: "#ffffff", line: "#2a2a2a", row: "#232323", band: "#1f1f1f", sel: "#232336", faint: "#77767a", chip: "#333", chipOn: "#ffffff", todo: "#555", doing: "#ffd166", high: "#ff8a80", done: "#7968e5", newInk: "#191919" }
-    : { text: "#37352f", title: "#1f1f1f", line: "#ececeb", row: "#f0f0ee", band: "#f7f7f5", sel: "#f1efff", faint: "#9b9a97", chip: "#dedede", chipOn: "#5e4fd6", todo: "#b4b4b0", doing: "#d99a00", high: "#d1453b", done: "#5e4fd6", newInk: "#ffffff" };
+    ? { text: "#e3e3e1", title: "#ffffff", line: "#2a2a2a", row: "#232323", band: "#1f1f1f", sel: "#232336", faint: "#77767a", chip: "#333333", chipOn: "#ffffff", todo: "#555", doing: "#ffd166", high: "#ff8a80", done: "#7968e5", newInk: "#191919" }
+    : { text: "var(--tdc-37352f,#37352f)", title: "var(--tdc-1f1f1f,#1f1f1f)", line: "var(--tdc-ececeb,#ececeb)", row: "var(--tdc-f0f0ee,#f0f0ee)", band: "var(--tdc-f7f7f5,#f7f7f5)", sel: "var(--tdc-f1efff,#f1efff)", faint: "#9b9a97", chip: "var(--tdc-dedede,#dedede)", chipOn: "#5e4fd6", todo: "#b4b4b0", doing: "#d99a00", high: "#d1453b", done: "#5e4fd6", newInk: "var(--tdc-ffffff,#ffffff)" };
   const [status, setStatus] = useState<CStatus>("open");
   const [hiOnly, setHiOnly] = useState(false);
   const [due, setDue] = useState<CDue>("any");
@@ -289,7 +289,7 @@ export function Compact({ p }: { p: DesignProps }) {
 // ─── 14 · Sticky notes ───────────────────────────────────────────────────────
 
 export function Notes({ p }: { p: DesignProps }) {
-  const k = TOKENS.lilac;
+  const k = tok("lilac", p.night);
   const hold = useHoldMenu();
   const [detail, setDetail] = useState<string | null>(null);
   const [taking, setTaking] = useState(false);
@@ -312,7 +312,7 @@ export function Notes({ p }: { p: DesignProps }) {
       {!l && t.dueDate && <p className="m-0 mt-1 text-[12px] lg:mt-1.5" style={{ color: k.muted }}>{t.dueDate === p.today ? (t.dueTime ? (cols > 2 ? `Today · ${clock12(t.dueTime)}` : hm(t)) : "Today") : t.dueDate <= addDays(p.today, 6) ? wd(t.dueDate) : md(t.dueDate)}</p>}
     </div>; };
   const columns = Array.from({ length: cols }, (_, c) => cards.filter((_, i) => i % cols === c));
-  const newCard = <button type="button" onClick={() => setTaking(true)} className="w-full rounded-[16px] p-3.5 text-center text-[14px] font-semibold" style={{ background: k.panel, border: "1.5px dashed #b9aef0", color: k.accent }}>+ New card</button>;
+  const newCard = <button type="button" onClick={() => setTaking(true)} className="w-full rounded-[16px] p-3.5 text-center text-[14px] font-semibold" style={{ background: k.panel, border: "1.5px dashed var(--tdc-b9aef0,#b9aef0)", color: k.accent }}>+ New card</button>;
   const menuTask = hold.menu ? p.tasks.find((t) => t.id === hold.menu!.id) : null;
   const menuItems: MenuItem[] = menuTask ? [
     ...["Red", "Blue", "Green", "Yellow", "Purple", "Gray"].map((name, i) => ({ label: `${name} card`, run: () => p.act.patch(menuTask.id, { color: CARD_COLORS[i] }), on: menuTask.color === CARD_COLORS[i] })),
