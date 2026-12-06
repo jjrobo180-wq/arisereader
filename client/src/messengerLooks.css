@@ -46,6 +46,8 @@ html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-p
   /* The page around it may not be a full screen tall as well (the hub's line sits above it): nothing to scroll. */
   html[data-msg-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
   html[data-msg-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
+  /* The hub's page (and the strip under the clock, lib/nativeBackdrop.ts) in the app's own color. */
+  html[data-msg-full] :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amsg-bg) !important; }
   html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { margin-left: calc(var(--amsg-ml, 0px) * -1) !important; margin-right: calc(var(--amsg-mr, 0px) * -1) !important; height: var(--amsg-h, calc(100dvh - 9.5rem - env(safe-area-inset-bottom))) !important; min-height: 320px !important; padding-bottom: var(--amsg-pb, 0px) !important; }
 }
 /* No rail: its Activity, Chats, Teams and Saved are the pills under the search. */

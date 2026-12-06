@@ -35,3 +35,11 @@ test("nothing sets the page's scroll by hand any more: everything goes through l
   const bad = files.filter((f) => !f.endsWith("scrollLock.ts") && /body\.style\.overflow\s*=(?!=)/.test(readFileSync(f, "utf8")));
   assert.deepEqual(bad, []);
 });
+
+// The owner (Dec 6, 2026): "I can't scroll my app at all". A lock left behind by something no longer on screen is let go.
+test("a lock with nothing on screen to hold it is let go, so the app can always scroll again", () => {
+  const src = readFileSync(new URL("../client/src/lib/scrollLock.ts", import.meta.url), "utf8");
+  assert.match(src, /function sweep\(\) \{\n  if \(!holds\.size \|\| overlayShown\(\)\) return;\n  holds\.clear\(\);\n  apply\(\);/);
+  assert.match(src, /document\.addEventListener\("visibilitychange"/);
+  assert.match(src, /holds\.add\(hold\);\n  apply\(\);\n  watchHolds\(\);/);
+});

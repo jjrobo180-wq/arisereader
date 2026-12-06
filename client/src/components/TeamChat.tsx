@@ -99,7 +99,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const proto = look !== "original";
   const rootRef = useRef<HTMLDivElement>(null);
   // A prototype look fills the whole page area like Arise Mail (lib/hubFill.ts).
-  useHubFill(rootRef, proto && !!state, { attr: "data-msg-full", prefix: "amsg", desktop: 1024 });
+  useHubFill(rootRef, proto && !!state, { attr: "data-msg-full", prefix: "amsg", desktop: 1024, colorOf: "aside[data-tc-list]" });
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<View>(hub === "family" ? "teams" : "chat");
   const [open, setOpen] = useState<string | null>(null);

@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
 
 /** An app that fills the hub's whole page area (Arise Mail, Arise Messenger's looks), so it blends into the page
  *  instead of sitting in a box.
@@ -13,14 +14,15 @@ import { useEffect, type RefObject } from "react";
  *  padding to reach the edges), `--<prefix>-h` (its height) and `--<prefix>-pb` (room for the tab bar).
  *
  *  `attr` marks <html> while the app is open, for the CSS of each app (mail.css, messengerLooks.css). */
-export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, prefix, desktop }: { attr: string; prefix: string; desktop: number }) {
+export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, prefix, desktop, colorOf }: { attr: string; prefix: string; desktop: number; /** Where its top color is (the Messenger's chat list); itself when left out. */ colorOf?: string }) {
   useEffect(() => {
     const el = root.current;
     const html = document.documentElement;
     const main = el?.closest<HTMLElement>("main[data-tour]");
     if (!on || !el || !main) return;
     html.setAttribute(attr, "");
-    const names = ["left", "top", "ml", "mr", "h", "pb"].map((n) => `--${prefix}-${n}`);
+    const names = ["left", "top", "ml", "mr", "h", "pb", "bg"].map((n) => `--${prefix}-${n}`);
+    let painted = "";
     const put = (name: string, px: number) => html.style.setProperty(`--${prefix}-${name}`, `${Math.max(0, Math.round(px))}px`);
     const shown = (e: HTMLElement | null) => { if (!e) return null; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none" ? r : null; };
     const fit = () => {
@@ -47,6 +49,15 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       put("mr", (window.innerWidth - inRight) / z);
       put("h", (window.innerHeight - top) / z);
       put("pb", (tabs ? window.innerHeight - tabs.top + 8 : 0) / z);
+      // The page behind it (and so the strip under the iPhone's clock) takes its color: one color top to bottom
+      // (the owner, Dec 6, 2026: "still a two color mismatch").
+      const from = (colorOf && el.querySelector<HTMLElement>(colorOf)) || el;
+      const bg = getComputedStyle(from).backgroundColor;
+      if (bg && !/rgba\(.*,\s*0\)$|transparent/.test(bg) && bg !== painted) {
+        painted = bg;
+        html.style.setProperty(`--${prefix}-bg`, bg);
+        window.dispatchEvent(new Event(BACKDROP_REFRESH));
+      }
     };
     fit();
     const raf = requestAnimationFrame(fit);
@@ -62,6 +73,7 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
       html.removeAttribute(attr);
       for (const n of names) html.style.removeProperty(n);
+      if (painted) window.dispatchEvent(new Event(BACKDROP_REFRESH));
     };
-  }, [root, on, attr, prefix, desktop]);
+  }, [root, on, attr, prefix, desktop, colorOf]);
 }

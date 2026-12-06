@@ -363,6 +363,8 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   html[data-mail-full] main[data-tour] { padding-bottom: 0 !important; }
   html[data-mail-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
   html[data-mail-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
+  /* The hub's page (and the strip under the clock, lib/nativeBackdrop.ts) in the app's own color. */
+  html[data-mail-full] :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amail-bg) !important; }
   html[data-mail-full] .amail { margin-left: calc(var(--amail-ml, 0px) * -1); margin-right: calc(var(--amail-mr, 0px) * -1); min-height: var(--amail-h, calc(100vh - 160px)); padding-bottom: var(--amail-pb, 0px); }
 }
 @media (min-width: 900px) {

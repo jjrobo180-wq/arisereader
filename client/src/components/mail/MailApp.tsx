@@ -689,11 +689,34 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
     const csp = `default-src 'none'; img-src data: blob:${allow ? " https: http:" : ""}; style-src 'unsafe-inline'${allow ? " https:" : ""}; font-src data:${allow ? " https:" : ""}; media-src data: blob:`;
     return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
   }, [html, inline, allow]);
-  const fit = () => { const f = ref.current; const d = f?.contentDocument; if (f && d?.body) f.style.height = `${Math.min(20000, Math.max(60, d.documentElement.scrollHeight + 4))}px`; };
+  // Only ever grows to the email's height: an email sized to its window (height: 100%) would otherwise grow each time.
+  const fit = () => {
+    const f = ref.current; const d = f?.contentDocument;
+    if (!f || !d?.body) return;
+    const want = Math.min(20000, Math.max(60, d.documentElement.scrollHeight));
+    if (want > f.clientHeight + 1 || !f.style.height) f.style.height = `${want + 4}px`;
+  };
   useEffect(() => { const t = window.setTimeout(fit, 400); return () => window.clearTimeout(t); }, [doc]);
+  // The email grows as its pictures and fonts arrive (an iPhone can't scroll inside the frame, so a frame measured too
+  // early cut the rest of the email off): it is measured again each time its size changes, and as each picture loads.
+  const grow = useRef<() => void>(() => {});
+  const onFrameLoad = () => {
+    fit();
+    grow.current();
+    const d = ref.current?.contentDocument;
+    if (!d?.documentElement) return;
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
+    ro?.observe(d.documentElement);
+    if (d.body) ro?.observe(d.body);
+    const imgs = Array.from(d.images);
+    for (const im of imgs) { im.addEventListener("load", fit); im.addEventListener("error", fit); }
+    const late = [800, 2000, 5000].map((ms) => window.setTimeout(fit, ms));
+    grow.current = () => { ro?.disconnect(); for (const im of imgs) { im.removeEventListener("load", fit); im.removeEventListener("error", fit); } late.forEach((t) => window.clearTimeout(t)); };
+  };
+  useEffect(() => () => grow.current(), []);
   return <div className="am-body">
     {remote && !allow && <p className="am-pics">Pictures in this email are hidden to protect your privacy. <button type="button" className="am-link" onClick={() => setAllow(true)}>Show pictures</button> · <button type="button" className="am-link" onClick={() => { setAllow(true); void saveSettings({ ...settings, imageSenders: [...settings.imageSenders, message.from.email] }, `Pictures from ${message.from.email} will always show`); }}>Always show from this sender</button></p>}
-    <iframe ref={ref} title={message.subject || "Email"} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={fit} className="am-frame" />
+    <iframe ref={ref} title={message.subject || "Email"} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={onFrameLoad} className="am-frame" />
   </div>;
 }
 
