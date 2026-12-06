@@ -8,8 +8,9 @@ export type DuoPaneAction = "add" | "ai";
 export type DuoPaneMessage = { type: "arise-duo-action"; action: DuoPaneAction };
 export type DuoPaneReply = { type: "arise-duo-result"; action: DuoPaneAction; ok: boolean };
 
-const ADD = ['[data-testid="life-add-button"]', '[data-testid="quick-add-event"]'];
-const AI = ['[data-testid="hub-chat-open"]'];
+// A side with the phone bar (its look, Dec 5, 2026) uses the bar's own + and AI; the rest, the older buttons.
+const ADD = ['[data-phone-bar] [data-testid$="tab-add"]', '[data-testid="life-add-button"]', '[data-testid="quick-add-event"]'];
+const AI = ['[data-phone-bar] [data-testid$="tab-ai"]', '[data-testid="hub-chat-open"]'];
 
 function press(selectors: string[]): boolean {
   for (const s of selectors) {

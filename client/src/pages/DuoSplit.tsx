@@ -162,7 +162,8 @@ export default function DuoSplit() {
   };
 
   const fab = (
-    <div className="pointer-events-none absolute bottom-4 right-4 z-30 flex flex-col items-end gap-2">
+    // Above each side's own bottom bar (the side's phone look, Dec 5, 2026), not over its buttons.
+    <div className="pointer-events-none absolute bottom-[5.5rem] right-4 z-30 flex flex-col items-end gap-2">
       {fabMenu && <div role="menu" aria-label={`For the ${sideName(fabSide).toLowerCase()}`} className="pointer-events-auto w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" data-testid="duo-fab-menu">
         <p className="px-3 pb-1 pt-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400">{sideName(fabSide)}: {optFor(fabSide).label}</p>
         <button type="button" role="menuitem" onClick={() => act("add")} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-800 hover:bg-slate-50"><Plus className="h-4 w-4 text-[#6e5ae0]" /> Add</button>

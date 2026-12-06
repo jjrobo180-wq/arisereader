@@ -1082,11 +1082,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const phone = usePhoneMenu(tileMode || hubLook.look ? "drawer" : layout.menuSide, layout.menuClose);
   // Arise To Do: the iPhone Duo's inner screen gets two panes that meet at the fold (see useAriseDuo).
   const duo = useAriseDuo();
-  /** The floating tab bar on a phone (Customize → Menu on your phone → Tab bar, the default). Not in the
-   *  Duo's book view or inside a split-screen pane, which have their own controls; there the app drawer stands in. */
+  /** The floating tab bar on a phone (Customize → Menu on your phone → Tab bar, the default), with the phone look
+   *  picked, inside a split-screen side too (the owner, Dec 5, 2026: a side showed the old look); there the split
+   *  screen's one button stands in for the bar's Add and AI. Not in the Duo's book view, which has its own controls. */
   /** A look runs as its own system, everywhere but the Duo's book view and split-screen panes. */
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
-  const tabBar = osOn || (!tileMode && layout.menuSide === "tabs" && duo.mode !== "book" && !inDuoPane());
+  const tabBar = osOn || (!tileMode && layout.menuSide === "tabs" && duo.mode !== "book");
   const phoneSide = osOn ? "tabs" : tileMode ? "drawer" : layout.menuSide === "tabs" && !tabBar ? "drawer" : layout.menuSide;
   const [youOpen, setYouOpen] = useState(false);
   useEffect(() => {

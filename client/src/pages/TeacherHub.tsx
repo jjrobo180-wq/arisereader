@@ -964,8 +964,10 @@ function TeacherHubPage() {
   /** A menu item's name on a phone: up to two short lines under its icon (one letter and dots told you nothing). On a computer, the full name. */
   const MENU_LABEL = `${across ? "w-[72px]" : "w-[66px]"} line-clamp-2 break-words text-[10px] leading-[1.15] md:w-auto md:max-w-none md:line-clamp-none md:text-sm md:leading-normal`;
   /** The app drawer: no menu on screen, just a button that opens every section as app icons. */
-  /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default. Inside a split-screen pane the app drawer stands in. */
-  const tabBar = side === "tabs" && !inDuoPane();
+  /** The floating tab bar (Home, Tasks, Add, Apps, You), the phone default, and the phone look picked with it, inside a
+   *  split-screen side too (the owner, Dec 5, 2026: a side showed the old look). There the split screen's one button
+   *  stands in for the bar's Add and AI (index.css, lib/duoPaneBridge.ts). */
+  const tabBar = side === "tabs";
   const [lookMenu, setLookMenu] = usePhoneLookMenu();
   // The menu's plugins by use (Customize › Order of plugins in the menu, Dec 4, 2026), counted on this device.
   const useHub = space?.id ?? "work";

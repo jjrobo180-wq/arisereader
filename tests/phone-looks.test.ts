@@ -132,3 +132,15 @@ test("no Hub / Page line on any page, and no gap above the page title on a phone
   assert.match(css, /\.plm-pagehead \{ padding: 0 4px 4px; margin-top: 0 !important; \}/);
   assert.match(css, /\[data-phone-look\] main > \.plm-side \+ \* \{ margin-top: 0 !important; \}/);
 });
+
+// A split-screen side showed the old look (the owner, Dec 5, 2026): each side now has the phone look picked, with its
+// bar; the split screen's one button stands in for the bar's + and AI, and sits above the bar.
+test("split-screen sides use the phone look picked, with the shared button above the bar", () => {
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /const tabBar = side === "tabs";/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /const tabBar = osOn \|\| \(!tileMode && layout\.menuSide === "tabs" && duo\.mode !== "book"\);/);
+  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-duo-pane\] \[data-phone-bar\] :is\(\[data-testid\$="tab-add"\], \[data-testid\$="tab-ai"\]\) \{ display: none !important; \}/);
+  const bridge = readFileSync("client/src/lib/duoPaneBridge.ts", "utf8");
+  assert.match(bridge, /const ADD = \['\[data-phone-bar\] \[data-testid\$="tab-add"\]'/);
+  assert.match(bridge, /const AI = \['\[data-phone-bar\] \[data-testid\$="tab-ai"\]'/);
+  assert.match(readFileSync("client/src/pages/DuoSplit.tsx", "utf8"), /absolute bottom-\[5\.5rem\] right-4 z-30/);
+});
