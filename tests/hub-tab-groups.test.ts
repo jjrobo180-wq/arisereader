@@ -23,7 +23,8 @@ test("every hub screen is in exactly one menu place; the Reader tools are on the
 });
 
 test("hidden screens leave the menu; Home always shows", () => {
-  assert.equal(visibleGroups(all).length, HUB_GROUPS.length - 3, "every group shows but the removed ones (makeups, retakes, and the old Email once Arise Mail came, Dec 5, 2026)");
+  assert.equal(visibleGroups(all).length, HUB_GROUPS.length - 4, "every group shows but the removed ones (makeups, retakes, the old Email once Arise Mail came, Dec 5, 2026, and Arise Reader, Dec 6, 2026)");
+  assert.equal(visibleGroups(all).some((g) => g.id === "arise"), false, "Arise Reader is off every hub's menu");
   const hide = { ...all, notes: false };
   assert.deepEqual(groupTabs("tasks", hide), ["tasks"]);
   assert.equal(visibleGroups(hide).some((g) => g.id === "notes"), false);

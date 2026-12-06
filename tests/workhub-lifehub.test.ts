@@ -16,7 +16,9 @@ test("WorkHub: Arise Reader is a way out to its own page; the admin console stan
   assert.equal(HUB_GROUPS[1].label, "Arise Reader");
   assert.deepEqual(HUB_GROUPS[1].tabs, ["reader"], "the Reader group is a link now, not nine tabs");
   const visible = emptyWorkspace().visibleTabs;
-  assert.ok(visibleGroups({ ...visible, arise: false }).some((g) => g.id === "arise"), "it can't be hidden away");
+  // The owner took Arise Reader off every hub's menu on Dec 6, 2026 (it is its own app now).
+  assert.equal(visibleGroups({ ...visible, arise: false }).some((g) => g.id === "arise"), false);
+  assert.equal(visibleGroups({ ...visible, reader: true }).some((g) => g.id === "arise"), false);
 
   // The admin console used to live inside the Reader group, so it needed somewhere of its own.
   const admin = HUB_GROUPS.find((g) => g.id === "admin");

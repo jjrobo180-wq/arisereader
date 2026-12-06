@@ -938,7 +938,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The Arise Reader tab is the parent portal, so only parents have it.
   // Getting started was replaced by the first-run walkthrough (components/AppWalkthrough.tsx).
   // Arise Notes was replaced by Arise Docs (Dec 2, 2026): its section is never shown, even for someone who had added it.
-  const sections = sectionOrderFor(family).filter(id => id !== "start" && id !== "arisenotes" && !parentOf(id) && isOn(id, family) && (id !== "reader" || user?.role === "parent"));
+  const sections = sectionOrderFor(family).filter(id => id !== "start" && id !== "arisenotes" && !parentOf(id) && isOn(id, family) && id !== "reader"); // Arise Reader is off every hub (the owner, Dec 6, 2026)
   // Health & Fitness is its trackers, each its own app (family.fitInstalled): the old all-in-one app stays out of the
   // menu once someone has them (its section stays on, so links into it still open it).
   const installedSections = sections.filter((id) => ADD_ON_SECTIONS.includes(id) && (id !== "cooked" || familySpace || combinedFitInMenu(family)));
@@ -1346,7 +1346,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Right below Home: Arise Reader, then Arise Learning (Math, History, Connect), for everyone.
     ...collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => id !== "reader").flatMap((id): PhoneMenuItem[] => { const Icon = SECTION_ICONS[id]; const item: PhoneMenuItem = { id, label: groupLabel(id, sections, SECTION_INFO[id].label), icon: <Icon />, active: !notesAppOpen && !kitOpen && !sheetsAppOpen && leadOf(shown, sections) === id, badge: badge(id), onClick: () => { closeApps(); goSection(id); } };
       return id !== "home" || !learningHere ? [item] : [item,
-        { id: "reader", label: "Reader", icon: <BookOpen className="text-violet-700" />, active: !notesAppOpen && shown === "reader", color: "#6d28d9", onClick: openReader },
         ...LEARNING_APPS.map((a) => ({ id: `learning-${a.id}`, label: a.short, icon: <a.icon className={a.text} />, active: false, color: a.color, onClick: () => openLearning(a.id, learningAccess[a.id], getLearning) }))]; }),
     ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, active: notesAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setNotesAppOpen(p.id); } })),
     ...pinnableSheets.map((p) => ({ id: `sheets-app-${p.id}`, label: p.name, icon: <Table />, active: sheetsAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setSheetsAppOpen(p.id); } })),
@@ -1522,11 +1521,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       <span className="h-px flex-1 bg-gradient-to-r from-sky-300 via-amber-300 to-pink-300" aria-hidden />
     </div>}
     <div className={dsk === "top" ? "flex items-center gap-1" : "space-y-0.5"}>
-      <button type="button" onClick={openReader} aria-current={shown === "reader" ? "page" : undefined} data-testid="life-section-reader" title="Arise Reader"
-        className={`flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-sm font-bold transition ${dsk === "top" ? "" : "w-full"} ${dsk === "compact" ? "justify-center" : ""} ${shown === "reader" ? "bg-violet-50 text-violet-900" : "text-slate-700 hover:bg-slate-50 hover:text-slate-950"}`}>
-        <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white shadow-sm" style={{ background: "linear-gradient(135deg, #6d28d9, #6d28d9cc)" }}><BookOpen className="h-4 w-4" /></span>
-        <span className={`min-w-0 flex-1 truncate ${dsk === "compact" ? "sr-only" : ""}`}>Arise Reader</span>
-      </button>
       {LEARNING_APPS.map((a) => {
         const has = learningAccess[a.id];
         return <button key={a.id} type="button" onClick={() => openLearning(a.id, has, getLearning)} data-testid={`life-learning-${a.id}`} title={has ? `Open ${a.label}` : `${a.label}: add it from your plan page`}

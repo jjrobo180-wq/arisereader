@@ -125,7 +125,8 @@ export function visibleGroups(visible: Partial<Record<HubTab, boolean>>, order?:
   const ids = ["home", ...cleanGroupOrder(order ?? [])];
   return ids
     .map((id) => HUB_GROUPS.find((g) => g.id === id))
-    .filter((g): g is (typeof HUB_GROUPS)[number] => !!g && groupTabs(g.id, visible, isAdmin).length > 0);
+    // Arise Reader came off every hub's menu (the owner, Dec 6, 2026): it is its own app (/reader), not a hub plugin.
+    .filter((g): g is (typeof HUB_GROUPS)[number] => !!g && g.id !== "arise" && groupTabs(g.id, visible, isAdmin).length > 0);
 }
 
 /** Where tapping a group goes: the tab used last in it, if it still shows, else its first tab. */

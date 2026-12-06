@@ -1725,13 +1725,13 @@ function TeacherHubPage() {
                   <span className={`hidden truncate md:inline ${deskCompact ? "md:sr-only" : ""}`}>Para Team</span>
                 </button>
               </div>;
-              const learningRows: { label: string; node: ReactNode }[] = [{ label: "Arise Reader", node: readerBlock }];
+              // Arise Reader is off every hub's menu (the owner, Dec 6, 2026).
+              const learningRows: { label: string; node: ReactNode }[] = []; void readerBlock;
               const learning = <Fragment key="learning">
                 <div className={`hidden items-center gap-2 px-3 pb-1 pt-4 ${deskTop || deskCompact ? "" : "md:flex"}`} data-testid="hub-learning-heading">
                   <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Arise Learning</span>
                   <span className="h-px flex-1 bg-gradient-to-r from-sky-300 via-amber-300 to-pink-300" aria-hidden />
                 </div>
-                {readerBlock}
                 {LEARNING_APPS.filter((a) => !hiddenLearning.includes(a.id)).map((a) => {
                   const has = learningAccess[a.id];
                   const row = (
