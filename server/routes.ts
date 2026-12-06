@@ -153,6 +153,7 @@ import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
+import { registerMenuUseRoutes } from "./menuUse";
 import { accountFor, accountKey, finishMicrosoft, registerMailAccountRoutes, sendFromAccount, type AccountDeps } from "./mailAccounts";
 import { askBestJson } from "./bestModel";
 import { registerClassPortalRoutes, supabasePortalStore } from "./classPortal";
@@ -2209,6 +2210,8 @@ export async function registerRoutes(
     registerBankRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-bank"), key: bankKey(), appUrl: APP_URL,
       getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now(), sweep: true });
   } catch (error: any) { console.error("[arise-bank] off:", error?.message); }
+  // The menus' Most recent and Most used, kept with the account so the computer and the phone count together.
+  try { registerMenuUseRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[menu-use] off:", error?.message); }
   registerHubInboxRoutes(app, authMiddleware, {
     mail: (data, emailId, apiKey) => receiveMail(mailDeps, data, emailId, apiKey),
     gate: hubGate,

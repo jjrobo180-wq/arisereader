@@ -1,30 +1,63 @@
-// How often and when each plugin was opened from a hub's menu, kept on this device (localStorage), for the menu's
-// "Most recent" and "Most used" orders (shared/hubLayout.ts MenuSort, the owner, Dec 4, 2026). Kept per hub (WorkHub,
-// LifeHub, FamilyHub, each hub of your own), by the plugin's name, never sent anywhere.
+// How often and when each plugin was opened from a hub's menu, for the menu's "Most recent" and "Most used" orders
+// (shared/hubLayout.ts MenuSort, the owner, Dec 4, 2026). Kept per hub (WorkHub, LifeHub, FamilyHub, each hub of your
+// own), by the plugin's name. Kept with the ACCOUNT (server/menuUse.ts, Dec 5, 2026): what you open on the computer and
+// in the app counts together. This device keeps a copy so the menu is in order at once, and offline.
 import { useEffect, useState } from "react";
 import { noteUse, type MenuUse } from "@shared/hubLayout";
+import { API_BASE } from "@/lib/queryClient";
+import { useAuth } from "@/context/AuthContext";
 
 const KEY = (hub: string) => `arise-menu-use:${hub}`;
+const SENT = (hub: string) => `arise-menu-use-sent:${hub}`;
 const CHANGED = "arise:menu-use";
+/** The signed-in token, handed over by useMenuUse (noteMenuOpen is called from clicks, outside React). */
+let token: string | null = null;
 
 export function readMenuUse(hub: string): MenuUse {
   try { const v = JSON.parse(localStorage.getItem(KEY(hub)) || "{}"); return v && typeof v === "object" && !Array.isArray(v) ? v : {}; } catch { return {}; }
 }
-/** One more opening of a plugin (by its name) from this hub. */
-export function noteMenuOpen(hub: string, name: string) {
-  if (!name) return;
-  try { localStorage.setItem(KEY(hub), JSON.stringify(noteUse(readMenuUse(hub), name, Date.now()))); } catch { /* not kept */ }
+function keep(hub: string, use: MenuUse) {
+  try { localStorage.setItem(KEY(hub), JSON.stringify(use)); } catch { /* not kept */ }
   window.dispatchEvent(new Event(CHANGED));
 }
-/** This hub's use, kept up to date. Only read when the menu is ordered by use (`on`). */
+/** The account's counts, as the server sent them: they replace this device's copy. The first time, this device's own
+ *  counts (from before they were kept with the account) go along so they aren't lost. */
+async function sync(hub: string, name?: string): Promise<void> {
+  if (!token) return;
+  let first = false;
+  try { first = localStorage.getItem(SENT(hub)) !== "1"; } catch { /* send along */ }
+  const res = await fetch(`${API_BASE}/api/menu-use/${encodeURIComponent(hub)}`, name || first
+    ? { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ ...(name ? { name } : {}), ...(first ? { local: readMenuUse(hub) } : {}) }) }
+    : { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+  if (!res.ok) return;
+  const body = await res.json().catch(() => null);
+  if (!body?.use || typeof body.use !== "object") return;
+  if (first) try { localStorage.setItem(SENT(hub), "1"); } catch { /* sends again next time */ }
+  keep(hub, body.use as MenuUse);
+}
+
+/** One more opening of a plugin (by its name) from this hub, on this device at once and on the account. */
+export function noteMenuOpen(hub: string, name: string) {
+  if (!name) return;
+  keep(hub, noteUse(readMenuUse(hub), name, Date.now()));
+  void sync(hub, name).catch(() => { /* this device's count stands until the next sync */ });
+}
+
+/** This hub's use, kept up to date, the account's counts brought in when the hub opens and when you come back to it.
+ *  Only read when the menu is ordered by use (`on`). */
 export function useMenuUse(hub: string, on: boolean): MenuUse {
+  const auth = useAuth();
+  token = auth.token ?? token;
   const [use, setUse] = useState<MenuUse>(() => (on ? readMenuUse(hub) : {}));
   useEffect(() => {
     if (!on) { setUse({}); return; }
     const f = () => setUse(readMenuUse(hub));
     f();
+    void sync(hub).catch(() => {});
+    const back = () => { if (document.visibilityState === "visible") void sync(hub).catch(() => {}); };
     window.addEventListener(CHANGED, f);
-    return () => window.removeEventListener(CHANGED, f);
-  }, [hub, on]);
+    document.addEventListener("visibilitychange", back);
+    return () => { window.removeEventListener(CHANGED, f); document.removeEventListener("visibilitychange", back); };
+  }, [hub, on, auth.token]);
   return use;
 }

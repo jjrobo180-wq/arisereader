@@ -56,3 +56,29 @@ test("every hub: picked in Customize, applied to the computer's menu and the pho
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /if \(shown !== "home"\) noteMenuOpen\(useHub, groupLabel\(shown/);
   assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /const pick = \(item: PhoneMenuItem\) => \{ onPick\?\.\(item\);/);
 });
+
+// Most recent and Most used are kept with the account (the owner, Dec 5, 2026): opening Tasks on the computer and in the
+// app counts together, and a device's earlier counts are brought along once.
+test("menu use is kept with the account and counts every device together", async () => {
+  const { registerMenuUseRoutes, mergeUse, cleanUse } = await import("../server/menuUse");
+  const files = new Map<string, unknown>();
+  const store = { getJson: async (p: string) => (files.get(p) as any) ?? null, putJson: async (p: string, v: unknown) => { files.set(p, JSON.parse(JSON.stringify(v))); } };
+  const routes = new Map<string, (req: any, res: any) => Promise<unknown>>();
+  const app: any = { get: (p: string, _a: unknown, h: any) => routes.set(`GET ${p}`, h), post: (p: string, _a: unknown, h: any) => routes.set(`POST ${p}`, h) };
+  let t = 1000;
+  registerMenuUseRoutes(app, (_r, _s, n) => n(), { store, now: () => t });
+  const call = async (key: string, req: any) => { let body: any; const res: any = { set: () => res, status: () => res, json: (b: any) => { body = b; return res; } }; await routes.get(key)!(req, res); return body; };
+  const me = { id: 7 };
+  // The phone opened Tasks 3 times before counts were kept with the account; it sends them along once.
+  await call("POST /api/menu-use/:hub", { user: me, params: { hub: "life" }, body: { name: "Tasks", local: { tasks: { n: 3, at: 500 } } } });
+  t = 2000;
+  const fromComputer = await call("POST /api/menu-use/:hub", { user: me, params: { hub: "life" }, body: { name: "Tasks" } });
+  assert.deepEqual(fromComputer.use.tasks, { n: 5, at: 2000 }, "the phone's 3, its next open and the computer's open");
+  assert.deepEqual((await call("GET /api/menu-use/:hub", { user: me, params: { hub: "life" } })).use.tasks, { n: 5, at: 2000 });
+  assert.deepEqual((await call("GET /api/menu-use/:hub", { user: { id: 8 }, params: { hub: "life" } })).use, {}, "each account its own");
+  assert.deepEqual(mergeUse({ a: { n: 2, at: 5 } }, { a: { n: 1, at: 9 } }), { a: { n: 2, at: 9 } });
+  assert.deepEqual(cleanUse({ x: { n: "nope" } }), {});
+  const lib = readFileSync("client/src/lib/menuUse.ts", "utf8");
+  assert.match(lib, /void sync\(hub, name\)/);
+  assert.match(lib, /\/api\/menu-use\//);
+});
