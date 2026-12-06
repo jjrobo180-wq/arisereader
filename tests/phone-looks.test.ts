@@ -181,6 +181,17 @@ test("night mode: no Look row in You, a plain night search, the store keeps its 
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-nsearch input \{[^}]*background: transparent !important;/);
   assert.match(readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8"), /html\[data-td-page\] \.min-h-screen:not\(\[data-phone-store\] \*\):not\(\[data-quiet-store\] \*\),/);
   assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /bg-\[var\(--s-raised\)\] px-3 py-2\.5 text-\[13px\] text-\[var\(--s-text\)\]" data-testid="phone-store-where"/);
-  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-hub-night="1"\] :is\(\[data-testid="guide-tip"\]/);
+  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-hub-night="1"\] body \[data-light-island\] :is\(\[data-testid="guide-tip"\]/);
   assert.match(readFileSync("native/arise-widgets/ios/Sources/AriseWidgetsPlugin/AriseWidgetsPlugin.swift", "utf8"), /webView\.scrollView\.topEdgeEffect\.isHidden = true/);
+});
+
+// WorkHub's night mode (.hub-night) left Arise Mail, Bank and the Notes apps light (Dec 5, 2026).
+test("Mail, Bank and the Notes apps follow WorkHub's night mode too, and the app card and tips go dark", () => {
+  for (const f of ["client/src/components/mail/mail.css", "client/src/components/bank/bank.css", "client/src/components/super-apps/notes-duo.css"]) {
+    const css = readFileSync(f, "utf8");
+    for (const m of css.matchAll(/\.todo-night ([^,{]+)/g)) assert.ok(css.includes(`.hub-night ${m[1].trim()}`), `${f}: .hub-night ${m[1].trim()}`);
+  }
+  const idx = readFileSync("client/src/index.css", "utf8");
+  assert.match(idx, /html\[data-hub-night="1"\] body \[data-testid="get-todo-app"\] \{ background:/);
+  assert.match(idx, /html\[data-hub-night="1"\] body \[data-light-island\] :is\(\[data-testid="guide-tip"\]/);
 });

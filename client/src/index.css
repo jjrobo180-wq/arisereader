@@ -1212,7 +1212,13 @@ html body [data-kit-result] .text-white, html body [data-kit-result] p, html bod
 
 /* Quick tips and the walkthrough's cards follow night mode (the owner, Dec 5, 2026: "do a thorough check … to fix
    dark mode"): a white card glared on a night page. */
-html[data-hub-night="1"] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) { background: #232323 !important; color: #e9e8ee !important; box-shadow: 0 18px 50px rgba(0,0,0,.5) !important; --tw-ring-color: rgba(255,255,255,.08) !important; }
-html[data-hub-night="1"] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) :is(.text-\[\#77748a\], .text-\[\#4b4858\]) { color: #a3a2a8 !important; }
-html[data-hub-night="1"] [data-testid="guide-tip"] .hover\:bg-black\/5:hover { background: rgba(255,255,255,.08) !important; }
-html[data-hub-night="1"] [data-testid="guide-tip-ok"] { background: #e9e8ee !important; color: #191919 !important; }
+html[data-hub-night="1"] body [data-light-island] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) { background: #232323 !important; color: #e9e8ee !important; box-shadow: 0 18px 50px rgba(0,0,0,.5) !important; --tw-ring-color: rgba(255,255,255,.08) !important; }
+html[data-hub-night="1"] body [data-light-island] :is([data-testid="guide-tip"], [data-testid="walkthrough-step"]) :is(.text-\[\#77748a\], .text-\[\#4b4858\]) { color: #a3a2a8 !important; }
+html[data-hub-night="1"] body [data-light-island] [data-testid="guide-tip"] .hover\:bg-black\/5:hover { background: rgba(255,255,255,.08) !important; }
+html[data-hub-night="1"] body [data-light-island] [data-testid="guide-tip-ok"] { background: #e9e8ee !important; color: #191919 !important; }
+/* The "Get the Arise To Do app" card in night mode: dark, with its words light (Dec 5, 2026). */
+html[data-hub-night="1"] body [data-testid="get-todo-app"] { background: linear-gradient(135deg, #24203a 0%, #1f1c30 60%, #1c1c1f 100%) !important; border-color: #3a3456 !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] h2 { color: #f1effa !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] p { color: #b9b2ff !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app"] p.hidden.sm\:block:not(.uppercase) { color: #a3a2a8 !important; }
+html[data-hub-night="1"] body [data-testid="get-todo-app-hide"] { color: #a3a2a8 !important; }

@@ -89,7 +89,7 @@
 [data-quiet-look="finder"] .abank { --b-accent: #0a84ff; --b-raised: #f2f2f4; --b-line: #e5e5ea; --b-text: #1d1d1f; --b-strong: #000; --b-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; --b-radius: 6px; }
 [data-quiet-look="ipad"] .abank { --b-accent: #007aff; --b-raised: #f2f2f7; --b-line: #e5e5ea; --b-radius: 10px; --b-text: #1c1c1e; --b-strong: #000; --b-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; border-radius: 18px; }
 [data-quiet-look="lilac"] .abank { --b-accent: #7c5cff; --b-raised: #f6f3ff; --b-hover: #f4f1ff; --b-line: #ebe6fb; --b-text: #2d2640; --b-strong: #1d1730; --b-radius: 10px; border-radius: 16px; }
-[data-quiet-night] .abank, .todo-night .abank, .dark .abank {
+[data-quiet-night] .abank, .todo-night .abank, .dark .abank, .hub-night .abank {
   --b-bg: var(--qn-page, #191919); --b-card: var(--qn-card, #202020); --b-raised: var(--qn-raised, #2c2c2c); --b-text: var(--qn-text, #e3e3e1); --b-strong: #fff; --b-muted: var(--qn-muted, #9b9a97);
   --b-faint: color-mix(in srgb, var(--qn-muted, #9b9a97) 80%, transparent); --b-line: var(--qn-line, #2f2f2f); --b-hover: var(--qn-hover, #2c2c2c); --b-red: #ff6b66; --b-green: #5fbf8a; color-scheme: dark;
 }
