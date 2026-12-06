@@ -19,6 +19,8 @@ import { API_BASE } from "@/lib/queryClient";
 import { pdfsForAi } from "@/lib/pdfPages";
 import { useAuth } from "@/context/AuthContext";
 import { HubModal } from "./HubModal";
+import { AiPolish, type Draft } from "./AiPolish";
+import { DEFAULT_PARTS, gatherWeek, isEmptyWeek, weekOf, writeUpdate } from "@shared/parentUpdate";
 
 type Props = { workspace: Workspace; setWorkspace: Dispatch<SetStateAction<Workspace>>; today: string; makeId: () => string; say: (text: string) => void; onlyStudent?: string };
 type Row = { key: string; student: string; course: string; teacher: string; block: string; assignment: string; type: string; grade: string; problem: Problem; given: string };
@@ -167,7 +169,12 @@ export default function HubRetakes({ workspace, setWorkspace, today, makeId, say
         if (!p) return null;
         // This pull's work, and the student's other open work (to ask the teachers about in the same email).
         const its = all.filter((i) => p.items.some((x) => x.itemId === i.id) || nameKey(i.student) === nameKey(mail.student));
-        return <UpdateWriter student={mail.student} pull={p} items={its} who={who} sender={sender}
+        // This week's parent update for the same student (Parents tab), so both can go in one email.
+        const wk = weekOf(today), w: any = workspace;
+        const facts = gatherWeek(mail.student, wk.from, wk.to, { pushInNotes: w.pushInNotes, lessons: w.lessons, serviceLogs: w.serviceLogs, behavior: w.behavior, attendance: w.attendance, assignments: w.assignments, gradeScores: w.gradeScores, gradePlans: w.gradePlans });
+        const upd = !isEmptyWeek(facts) ? writeUpdate(facts, { format: "email", parts: (() => { try { return { ...DEFAULT_PARTS, ...JSON.parse(localStorage.getItem("arise-hub-parent-update-parts") || "{}") }; } catch { return DEFAULT_PARTS; } })(), teacher: w.profile?.senderName || "", role: w.profile?.role || "", guardian: "" }) : null;
+        const weekly: Draft | null = upd ? { label: "this week's parent update", subject: upd.subject || "", body: upd.body } : null;
+        return <UpdateWriter weekly={weekly} student={mail.student} pull={p} items={its} who={who} sender={sender}
           saveParents={(v) => saveContacts((c) => ({ ...c, students: { ...c.students, [nameKey(mail.student)]: { ...c.students[nameKey(mail.student)], parents: v } } }))}
           saveAdvisory={(v) => saveContacts((c) => ({ ...c, students: { ...c.students, [nameKey(mail.student)]: { ...c.students[nameKey(mail.student)], advisory: v } } }))}
           onSender={(v) => setWorkspace((w) => ({ ...w, profile: { ...w.profile, senderName: v } }))}
@@ -409,8 +416,9 @@ function CopyBtn({ text, label: l }: { text: string; label: string }) {
 /** The tone last picked for these emails, kept on this device. */
 const TONE_KEY = "hub-retake-email-tone";
 const readTone = (): EmailTone => { try { return cleanTone(localStorage.getItem(TONE_KEY)); } catch { return "warm"; } };
-function EmailWriter({ title, make, fields, sender, onSender, about, sentLabel, onSent, onClose, alsoLabel }: {
+function EmailWriter({ title, make, fields, sender, onSender, about, sentLabel, onSent, onClose, alsoLabel, ai }: {
   title: string; make: (tone: EmailTone, also: boolean) => Email; fields: Who[]; sender: string; onSender: (v: string) => void; about?: RetakeItem[]; sentLabel: string; onSent: () => void; onClose: () => void;
+  /** A family email: the AI can shorten and humanize it, or merge in the week's parent update (Dec 5, 2026). */ ai?: { student: string; other: Draft | null };
   /** An extra the email can carry (the update can also ask teachers about other open work). */ alsoLabel?: string;
 }) {
   const [tone, setToneState] = useState<EmailTone>(readTone);
@@ -455,20 +463,22 @@ function EmailWriter({ title, make, fields, sender, onSender, about, sentLabel, 
       <div className="flex items-center gap-2"><span className="w-28 shrink-0 text-xs font-bold uppercase tracking-wider text-slate-500 sm:w-32">Subject</span><input value={subject} onChange={(e) => setSubject(e.target.value)} className={field} /><CopyBtn text={subject} label="subject" /></div>
       <div><div className="mb-1 flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-slate-500">Message</span><CopyBtn text={full.body} label="message" /></div>
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={14} className="w-full rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-sm leading-6 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100" data-testid="email-body" /></div>
+      {ai && <AiPolish student={ai.student} current={{ label: "the retakes update", subject, body }} other={ai.other} onResult={(sub, text) => { setSubject(sub); setBody(text); }} />}
       {!sender && <label className="flex items-center gap-2"><span className="w-28 shrink-0 text-xs font-bold uppercase tracking-wider text-slate-500 sm:w-32">Your name</span><input value={me} onChange={(e) => setMe(e.target.value)} placeholder="How you sign your emails" className={field} /></label>}
     </div>
   </HubModal>;
 }
 
-function UpdateWriter({ student, pull, items, who, sender, saveParents, saveAdvisory, onSender, onSent, onClose }: {
+function UpdateWriter({ student, pull, items, who, sender, saveParents, saveAdvisory, onSender, onSent, onClose, weekly }: {
   student: string; pull: Pull; items: RetakeItem[]; who: ReturnType<typeof emailWho>; sender: string; saveParents: (v: string) => void; saveAdvisory: (v: string) => void;
+  /** This week's parent update for the student (from logged minutes and notes), to merge into this email. */ weekly: Draft | null;
   onSender: (v: string) => void; onSent: () => void; onClose: () => void;
 }) {
   const mine = items.filter((i) => nameKey(i.student) === nameKey(student));
   const teacherEmails = [...new Set(mine.map((i) => who.teacherEmail(i.teacher)).filter(Boolean))].join(", ");
   // Other work still waiting on a teacher's answer: the same email can ask about it.
   const open = mine.filter((i) => !pull.items.some((p) => p.itemId === i.id) && (i.stage === "ask" || i.stage === "waiting"));
-  return <EmailWriter title={`Email ${first(student)}'s family`} make={(tone, also) => updateEmail(student, pull, items, who, sender, false, tone, also)} sender={sender} onSender={onSender} sentLabel="I sent it" onSent={onSent} onClose={onClose}
+  return <EmailWriter title={`Email ${first(student)}'s family`} make={(tone, also) => updateEmail(student, pull, items, who, sender, false, tone, also)} sender={sender} onSender={onSender} sentLabel="I sent it" onSent={onSent} onClose={onClose} ai={{ student, other: weekly }}
     about={mine.filter((i) => pull.items.some((p) => p.itemId === i.id))}
     {...(open.length ? { alsoLabel: `Also ask ${[...new Set(open.map((i) => personName(i.teacher) || "the teacher"))].join(" and ")} about ${open.map((i) => i.assignment).join(", ")}` } : {})}
     fields={[

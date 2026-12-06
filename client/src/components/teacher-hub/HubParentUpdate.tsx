@@ -9,6 +9,8 @@ import { DEFAULT_PARTS, UPDATE_PARTS, gatherWeek, isEmptyWeek, updateStudents, w
 import { fold } from "@shared/pushIn";
 import type { Workspace } from "@shared/teacherHub";
 import { Card, Field, Labeled, Select, TextArea } from "./ui";
+import { AiPolish, type Draft } from "./AiPolish";
+import { STAGE_LABEL, cleanRetakes, nameKey } from "@shared/hubRetakes";
 
 const PARTS_KEY = "arise-hub-parent-update-parts";
 function savedParts(): Record<UpdatePart, boolean> {
@@ -36,6 +38,7 @@ export default function HubParentUpdate({ workspace, setWorkspace, today, makeId
   const [parts, setParts] = useState<Record<UpdatePart, boolean>>(savedParts);
   const [guardian, setGuardian] = useState("");
   const [edited, setEdited] = useState<string | null>(null);
+  const [subjectEdited, setSubjectEdited] = useState<string | null>(null);
   const [copied, setCopied] = useState<"" | "body" | "subject" | "logged">("");
 
   const teacher = workspace.profile.senderName || "";
@@ -51,9 +54,18 @@ export default function HubParentUpdate({ workspace, setWorkspace, today, makeId
   const withNotes = students.filter((s) => (counts.get(s) || 0) > 0), without = students.filter((s) => !(counts.get(s) || 0));
   const written = useMemo(() => (facts ? writeUpdate(facts, { format, parts, teacher, role, guardian }) : null), [facts, format, parts, teacher, role, guardian]);
   const body = edited ?? written?.body ?? "";
+  const subject = subjectEdited ?? written?.subject ?? "";
+  // The student's missing work & retakes, as a second message the AI can merge into this one (Dec 5, 2026).
+  const retakeDraft = useMemo((): Draft | null => {
+    if (!student) return null;
+    const mine = cleanRetakes((workspace as any).retakes).filter((i) => nameKey(i.student) === nameKey(student) && (i.stage !== "final" || i.updatedAt >= `${from}`));
+    if (!mine.length) return null;
+    return { label: "the retakes update", subject: `${student}: missing work and retakes`,
+      body: `Missing work and retakes for ${student}:\n${mine.map((i) => `- ${i.assignment}${i.course ? ` (${i.course}${i.teacher ? `, ${i.teacher}` : ""})` : ""}${i.grade ? `, grade ${i.grade}` : ""}: ${STAGE_LABEL[i.stage]}${i.notes ? `. ${i.notes}` : ""}`).join("\n")}` };
+  }, [student, from, (workspace as any).retakes]);
 
   // A new student, week or format writes it fresh; the parent's name is the one used last time for that student.
-  useEffect(() => { setEdited(null); setCopied(""); }, [student, from, format]);
+  useEffect(() => { setEdited(null); setSubjectEdited(null); setCopied(""); }, [student, from, format]);
   useEffect(() => {
     if (!student) return;
     const last = workspace.parentLogs.find((p) => fold(p.student) === fold(student) && p.guardian.trim());
@@ -63,14 +75,14 @@ export default function HubParentUpdate({ workspace, setWorkspace, today, makeId
 
   const flash = (what: typeof copied) => { setCopied(what); window.setTimeout(() => setCopied((c) => (c === what ? "" : c)), 2000); };
   const copyBody = async () => { if (await copy(body)) flash("body"); };
-  const copySubject = async () => { if (written?.subject && await copy(written.subject)) flash("subject"); };
+  const copySubject = async () => { if (subject && await copy(subject)) flash("subject"); };
   const logIt = () => {
     if (!student || !body.trim()) return;
-    const message = format === "email" && written?.subject ? `${written.subject}\n\n${body}` : body;
+    const message = format === "email" && subject ? `${subject}\n\n${body}` : body;
     setWorkspace((w) => ({ ...w, parentLogs: [{ id: makeId(), student, guardian, message, status: "Sent", date: today }, ...w.parentLogs] }));
     flash("logged");
   };
-  const mailto = written?.subject ? `mailto:?subject=${encodeURIComponent(written.subject)}&body=${encodeURIComponent(body)}` : "";
+  const mailto = subject ? `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : "";
 
   const pill = (on: boolean) => `inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold transition ${on ? "border-slate-950 bg-slate-950 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`;
 
@@ -131,15 +143,17 @@ export default function HubParentUpdate({ workspace, setWorkspace, today, makeId
           {facts && !isEmptyWeek(facts) && (
             <p className="text-xs text-slate-500">From {facts.entries.filter((e) => e.source === "class").length} class notes, {facts.entries.filter((e) => e.source === "lesson").length} lessons, {facts.sessions} logged sessions, {facts.points.length} behavior points and {facts.attendance.length} attendance marks.</p>
           )}
-          {format === "email" && written?.subject && (
+          {format === "email" && subject && (
             <div className="flex items-center gap-2">
-              <Field value={written.subject} readOnly aria-label="Subject" />
+              <Field value={subject} onChange={(e) => setSubjectEdited(e.target.value)} aria-label="Subject" />
               <button type="button" onClick={copySubject} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
                 {copied === "subject" ? <Check className="h-4 w-4 text-emerald-600" /> : <ClipboardCopy className="h-4 w-4" />} Subject
               </button>
             </div>
           )}
           <TextArea value={body} onChange={(e) => setEdited(e.target.value)} rows={format === "email" ? 16 : 7} aria-label="Message" data-testid="parent-update-body" className="font-[inherit] leading-6" />
+          <AiPolish student={student} format={format} current={{ label: "the weekly update", subject, body }} other={retakeDraft}
+            onResult={(sub, text) => { setSubjectEdited(sub); setEdited(text); }} />
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={copyBody} data-testid="parent-update-copy" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 text-sm font-semibold text-white hover:bg-slate-800">
               {copied === "body" ? <Check className="h-4 w-4" /> : <ClipboardCopy className="h-4 w-4" />}{copied === "body" ? "Copied" : `Copy ${format === "email" ? "email" : "text"}`}
@@ -148,7 +162,7 @@ export default function HubParentUpdate({ workspace, setWorkspace, today, makeId
             <button type="button" onClick={logIt} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
               {copied === "logged" ? <Check className="h-4 w-4 text-emerald-600" /> : <Save className="h-4 w-4" />}{copied === "logged" ? "Saved to contact log" : "Save to contact log"}
             </button>
-            {edited !== null && <button type="button" onClick={() => setEdited(null)} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-slate-100"><RotateCcw className="h-4 w-4" /> Rewrite from notes</button>}
+            {edited !== null && <button type="button" onClick={() => { setEdited(null); setSubjectEdited(null); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-500 hover:bg-slate-100"><RotateCcw className="h-4 w-4" /> Rewrite from notes</button>}
           </div>
         </div>
       )}

@@ -8,6 +8,7 @@ declare const __TODO_APP__: boolean | undefined;
 /** The server's AI routes (the AI-metered list in server/routes.ts, and /api/apps/ai). */
 const AI_PATHS = [
   /\/api\/teacher-hub\/import(\/minutes)?$/,
+  /\/api\/teacher-hub\/parent-email\/ai$/,
   /\/api\/hub-chat$/,
   /\/api\/assistant$/,
   /\/api\/arise-todo\/food\/estimate$/,
