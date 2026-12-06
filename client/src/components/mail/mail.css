@@ -348,3 +348,21 @@
   .amail { display: block; height: auto; border: 0; }
   .amail :is(.am-nav, .am-list, .am-thread-bar, .am-reply-bar, .am-ai, .am-compose, .am-toast) { display: none !important; }
 }
+
+/* ── Inside a hub (the owner, Dec 5, 2026) ───────────────────────────────────
+   Mail fills the whole page area: no margins, frame or page title around it, and as tall as what's left of the screen
+   (--amail-h, MailApp's useHubFill). Its button hides or shows the hub's side menu (html[data-hub-menu-hidden]). */
+html[data-mail-full] main[data-tour] { max-width: none !important; margin: 0 !important; padding-top: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+html[data-mail-full] main[data-tour] > .quiet-page-head { display: none !important; }
+html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-pro-app"]) { margin: 0 !important; }
+html[data-mail-full] .amail { border: 0; border-radius: 0; box-shadow: none; }
+@media (min-width: 900px) { html[data-mail-full] .amail { height: var(--amail-h, calc(100vh - 120px)); min-height: 0; } }
+@media (min-width: 768px) {
+  html[data-mail-full] main[data-tour] { padding-bottom: 0 !important; }
+  html[data-hub-menu-hidden] [data-hub-side] { display: none !important; }
+  html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }
+}
+/* The phone's side strip of hubs: the page leaves room for it while it shows, none once it's hidden. */
+html[data-mail-full] [data-phone-look="side"] main[data-tour] { padding-left: 64px !important; }
+html[data-hub-menu-hidden] .plm-side { display: none !important; }
+html[data-mail-full][data-hub-menu-hidden] [data-phone-look="side"] main[data-tour] { padding-left: 0 !important; }

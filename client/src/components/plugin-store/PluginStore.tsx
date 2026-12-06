@@ -900,7 +900,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <div className="flex h-14 items-center gap-2 lg:contents">
           <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`}
             className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold lg:order-1 lg:h-9 lg:shrink-0 lg:text-[15px] text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
-            <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden /><span className="truncate">{familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
+            <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden />{/* On a phone the hub's name is said once, in "Adding to" just below (the owner, Dec 5, 2026), so this is just Back. */}<span className="truncate">{phoneStore ? "Back" : familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
           </button>
           {(teacher || familySpace || hub === "life") && !quietStore && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
             {(["work", "life", "family"] as const).map((h) => <button key={h} type="button" onClick={h === here ? undefined : () => switchHub(h)} aria-current={h === here ? "page" : undefined} aria-label={h === "family" ? "FamilyHub" : HUB_NAME[h]} data-testid={`plugin-store-hub-${h}`}

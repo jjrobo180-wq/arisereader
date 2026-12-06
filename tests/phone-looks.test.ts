@@ -144,3 +144,23 @@ test("split-screen sides use the phone look picked, with the shared button above
   assert.match(bridge, /const AI = \['\[data-phone-bar\] \[data-testid\$="tab-ai"\]'/);
   assert.match(readFileSync("client/src/pages/DuoSplit.tsx", "utf8"), /absolute bottom-\[5\.5rem\] right-4 z-30/);
 });
+
+// "< WorkHub" and "Adding to WorkHub" said the hub twice on a phone (the owner, Dec 5, 2026): the back button is Back.
+test("the phone store names the hub once", () => {
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.match(store, /<span className="truncate">\{phoneStore \? "Back" : familySpace \? "FamilyHub" : HUB_NAME\[hub\]\}<\/span>/);
+  assert.match(store, /data-testid="phone-store-where">Adding to <b>/);
+});
+
+// Arise Mail in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
+test("Arise Mail fills the hub's page and can hide the hub's side menu", () => {
+  const mail = readFileSync("client/src/components/mail/MailApp.tsx", "utf8");
+  assert.match(mail, /useSavedChoice<"shown" \| "hidden">\("arise-mail-hub-menu"/);
+  assert.match(mail, /data-testid="mail-hub-menu"/);
+  const css = readFileSync("client/src/components/mail/mail.css", "utf8");
+  assert.match(css, /html\[data-mail-full\] main\[data-tour\] \{ max-width: none !important;/);
+  assert.match(css, /html\[data-hub-menu-hidden\] \[data-hub-side\] \{ display: none !important; \}/);
+  assert.match(css, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<aside[^>]*data-hub-side=""/, f);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\[&>\*:not\(\[data-kit-view\]\):not\(\.plm-side\)\]:hidden/);
+});
