@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { launcherFiles, editedLabel, LAUNCHER_APPS } from "../client/src/components/office/EssentialsLauncher";
+import { launcherFiles, editedLabel, LAUNCHER_APPS } from "../shared/office/essentialsLauncher";
 import { officeAppPlugin } from "../shared/pluginStore";
 
 // The owner picked prototype 1 ("Launcher") for WorkHub Essentials on Dec 6, 2026.
