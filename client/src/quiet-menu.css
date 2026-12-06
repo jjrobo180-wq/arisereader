@@ -515,19 +515,23 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 .quiet-ws-row > .quiet-ws { flex: 1; min-width: 0; }
 .quiet-ws-row > .hub-menu-hide { flex: none; margin: 1px 2px 0 auto; }
 @media (min-width: 768px) {
-  html[data-hub-menu-hidden] [data-hub-side] { display: none !important; }
+  html[data-hub-menu-hidden] [data-hub-side]:not(.hub-menu-rail) { display: none !important; }
   html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }
 }
 @media (max-width: 1023px) {
   html[data-hub-menu-hidden] .plm-side { display: none !important; }
   html[data-hub-menu-hidden] [data-phone-look="side"] main { padding-left: 12px !important; }
 }
-.hub-menu-show { position: fixed; z-index: 46; left: 10px; top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px); display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border: 0; border-radius: 9px; background: #f7f7f5; color: #6b6a66; box-shadow: 0 0 0 1px #ececea, 0 2px 8px rgba(0,0,0,.06); cursor: pointer; }
+/* The menu, collapsed: a slim strip down the left edge in the menu's color, with a "Menu" button (HubMenuShow). The page
+   (and Arise Mail and the Messenger, fixed after it) starts right after it, so it covers nothing. */
+.hub-menu-rail { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: 64px; box-sizing: border-box; padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px);
+  display: flex; flex-direction: column; align-items: center; background: #f7f7f5; border-right: 1px solid #ececea; }
+.hub-menu-show { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 52px; min-height: 52px; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  color: #37352f; font: 600 11px/1.1 "Inter", system-ui, sans-serif; transition: background .15s ease; }
 .hub-menu-show:hover { background: #ebebea; }
-[data-hub-night="1"] .hub-menu-show { background: #252525; color: #b4b3b0; box-shadow: 0 0 0 1px #333; }
-/* On a phone it only shows where there is a side strip to bring back. */
-@media (max-width: 767px) { html:not(:has([data-phone-look="side"])) .hub-menu-show { display: none; } }
-/* Mail, with the menu hidden: its folders start below the show button. */
-html[data-hub-menu-hidden][data-mail-full] .amail .am-nav { padding-top: 54px !important; }
+[data-hub-night="1"] .hub-menu-rail { background: var(--page-bg, #191919); border-right-color: #2a2a2a; }
+[data-hub-night="1"] .hub-menu-show { color: #d4d3d0; }
+[data-hub-night="1"] .hub-menu-show:hover { background: #2a2a2a; }
+@media (min-width: 768px) { html[data-hub-menu-hidden] [data-duo-grid] { padding-left: 64px !important; } }
+@media (max-width: 767px) { .hub-menu-rail { display: none; } }
 .plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }

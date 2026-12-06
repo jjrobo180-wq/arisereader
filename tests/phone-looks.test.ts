@@ -179,7 +179,15 @@ test("the hub menu hides from its own button and Arise Mail blends into the spac
   assert.ok(!/\.quiet-top \{ position: relative; \}/.test(menu), "the rail strip stays full height");
   assert.match(menu, /\.quiet-ws-row \{ display: flex;/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<div className="quiet-ws-row">/, f);
-  assert.match(menu, /html\[data-hub-menu-hidden\] \[data-hub-side\] \{ display: none !important; \}/);
+  assert.match(menu, /html\[data-hub-menu-hidden\] \[data-hub-side\]:not\(\.hub-menu-rail\) \{ display: none !important; \}/);
+  // Collapsed, the menu is a strip with a "Menu" button that covers nothing (the owner, Dec 6, 2026).
+  assert.match(toggle, /<div className="hub-menu-rail" data-hub-side="" data-testid="hub-menu-rail">/);
+  assert.match(toggle, /<span>Menu<\/span>/);
+  assert.match(menu, /@media \(min-width: 768px\) \{ html\[data-hub-menu-hidden\] \[data-duo-grid\] \{ padding-left: 64px !important; \} \}/);
+  // Mail and the Messenger tuck it away every time they open, and it comes back as it was when they close.
+  assert.match(readFileSync("client/src/lib/hubFill.ts", "utf8"), /tuckHubMenu\(true\);[\s\S]*tuckHubMenu\(false\);/);
+  assert.match(readFileSync("client/src/components/TeamChat.tsx", "utf8"), /tuckHubMenu\(true\); return \(\) => tuckHubMenu\(false\);/);
+  assert.match(toggle, /const hidden = \(tucked \?\? menu\) === "hidden";/);
   assert.match(menu, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
   const css = readFileSync("client/src/components/mail/mail.css", "utf8");
   assert.match(css, /html\[data-mail-full\] \.amail \{ border: 0; border-radius: 0; box-shadow: none; \}/);

@@ -4,6 +4,7 @@
 // On a phone it's one column at a time.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useHubFill } from "@/lib/hubFill";
+import { tuckHubMenu } from "@/components/HubMenuToggle";
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, AtSign, BarChart3, Bell, BellOff, Bold, Bookmark, BookmarkCheck, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight,
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
@@ -100,6 +101,8 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const rootRef = useRef<HTMLDivElement>(null);
   // A prototype look fills the whole page area like Arise Mail (lib/hubFill.ts).
   useHubFill(rootRef, proto && !!state, { attr: "data-msg-full", prefix: "amsg", desktop: 1024, colorOf: "aside[data-tc-list]" });
+  // Every look, Original too: the hub's menu tucks away while the Messenger is open in a hub (the owner, Dec 6, 2026).
+  useEffect(() => { if (!rootRef.current?.closest("main[data-tour]")) return; tuckHubMenu(true); return () => tuckHubMenu(false); }, [!!state]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loadError, setLoadError] = useState("");
   const [view, setView] = useState<View>(hub === "family" ? "teams" : "chat");
   const [open, setOpen] = useState<string | null>(null);
