@@ -1,0 +1,6 @@
+iphone: quick add box MISSING; placeholder ""
+iphone: FAILED locator.fill: Timeout 30000ms exceeded.
+iphone: page errors: none
+desktop: quick add box MISSING; placeholder ""
+desktop: FAILED locator.fill: Timeout 30000ms exceeded.
+desktop: page errors: none
