@@ -36,8 +36,8 @@ function usePlan(data: FitData) {
   return { plan, opts, gear, setOpts, shuffle: () => keep({ seed: Math.floor(Math.random() * 1e9) }), setItems: (items: GenItem[]) => keep({ items }) };
 }
 
-/** Today's built-for-you workout, ready to start (for Siri and shortcuts: the same plan the card shows). */
-export function smartWorkoutNow(data: FitData, list: LibraryExercise[]) {
+/** Today's built-for-you plan as the card shows it (its title, exercises and minutes), read without the card. */
+export function smartPlanNow(data: FitData): { title: string; items: GenItem[]; mins: number } {
   const stored = read<Opts>(OPTS_KEY, { equip: data.profile.gym ? "mygym" : "gym", mins: 45, focus: "auto" });
   const opts: Opts = stored.equip === "mygym" && !data.profile.gym ? { ...stored, equip: "gym" } : stored;
   const gear = opts.equip === "mygym" ? data.profile.gym?.gear : undefined;
@@ -46,8 +46,13 @@ export function smartWorkoutNow(data: FitData, list: LibraryExercise[]) {
   const key = `${opts.equip}|${opts.mins}|${opts.focus}|${data.profile.goal}|${gear?.join(",") ?? ""}`;
   const same = saved && saved.day === today && saved.key === key;
   const base = generateWorkout(data, { ...opts, goal: data.profile.goal, seed: same ? saved!.seed : Number(today.replace(/-/g, "")), gear });
-  const items = same && saved!.items?.length ? saved!.items : base.items;
-  return startWorkout({ name: base.title, programId: "smart", dayId: today, exercises: planned(data, items, list) });
+  return { title: base.title, items: same && saved!.items?.length ? saved!.items : base.items, mins: base.mins };
+}
+
+/** Today's built-for-you workout, ready to start (for Siri and shortcuts: the same plan the card shows). */
+export function smartWorkoutNow(data: FitData, list: LibraryExercise[]) {
+  const p = smartPlanNow(data);
+  return startWorkout({ name: p.title, programId: "smart", dayId: dayKey(), exercises: planned(data, p.items, list) });
 }
 
 export function SmartWorkoutCard({ data, list, onStart, testId = "fit-smart", compact = false }: { data: FitData; list: LibraryExercise[]; onStart: (a: ReturnType<typeof startWorkout>) => void; testId?: string; /** On Today: just the workout and Start; the options and exercise list open with "See exercises". */ compact?: boolean }) {

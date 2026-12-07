@@ -17,6 +17,7 @@ import { useFitData, useLibrary, type Update } from "./fitStore";
 import { ExerciseDetail, LiveWorkout, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
 import { SmartWorkoutCard, smartWorkoutNow } from "./FitSmart";
+import { WorkoutsWeek } from "./FitWeek";
 import { CircleSheet } from "./FitCircle";
 import { BuddySheet } from "./FitBuddy";
 import { PlusProvider, usePlus } from "./FitPlus";
@@ -434,6 +435,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [tour, setTour] = useState(false);
   const [settings, setSettings] = useState(false);
   const [coach, setCoach] = useState(false);
+  /** In a hub, Workouts is the week (FitWeek.tsx); More opens the rest of Train over it. */
+  const [trainMore, setTrainMore] = useState(false);
   // Back from paying a trainer by card (#/fit?paid=cs_…): record it and say so.
   useEffect(() => {
     const m = /[?&]paid=(cs_[A-Za-z0-9_]+)/.exec(window.location.href); if (!m || !token) return;
@@ -598,7 +601,15 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "grocery": return <GroceryList inline={inline} token={token} data={data} update={update} say={say} onClose={close} />;
       case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
-      case "train": return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train"><TrainWithAsk token={token} after={<TrainExtras data={data} update={update} onStart={(a) => { close(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { close(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} /></Sheet>;
+      case "train": {
+        const train = (done: () => void) => <TrainWithAsk token={token} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
+        // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.
+        if (embed && inline) return <div data-testid="fit-app-train">
+          <WorkoutsWeek data={data} list={list} onStart={(a) => { close(); setActive(a); }} onMore={() => setTrainMore(true)} />
+          {trainMore && <Sheet title="Workouts" onClose={() => setTrainMore(false)} testId="fit-train-more">{train(() => { setTrainMore(false); close(); })}</Sheet>}
+        </div>;
+        return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train">{train(close)}</Sheet>;
+      }
       case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;
