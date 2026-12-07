@@ -1,6 +1,6 @@
 // One plugin with the old ones inside it as pages (shared/appBundles.ts): Health Lite, Journal & Inspiration, Kitchen.
 // The first time it opens, "Pick your tools" lets the person choose their pages; a settings button changes it later.
-import { useState, type ReactNode } from "react";
+import { Suspense, lazy, useState, type ReactNode } from "react";
 import { Check, Settings2, Sparkles, X } from "lucide-react";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { isKitLifeId, kitDef } from "@shared/pluginKit";
@@ -11,6 +11,9 @@ import { SECTION_INFO } from "./Members";
 import KitchenShop from "./KitchenShop";
 import KitchenPlan from "./KitchenPlan";
 import { Modal, plain, primary, type SectionProps } from "./ui";
+
+/** Arise Bank (its own stylesheet and Plaid connection) is a page of the Money plugin. Loads only when opened. */
+const BankApp = lazy(() => import("@/components/bank/BankApp"));
 
 const labelOf = (bundle: NonNullable<ReturnType<typeof bundleOf>>, id: FamilySection) => memberInfo(bundle, id)?.label ?? SECTION_INFO[id]?.label ?? id;
 
@@ -38,6 +41,7 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
   const body = (id: FamilySection): ReactNode => {
     if (id === "grocery") return <KitchenShop {...p} />;
     if (id === "meals") return <KitchenPlan {...p} />;
+    if (id === "arise-bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
     if (LIFE_VIEWS[id]) return LIFE_VIEWS[id]!(p);
     if (isKitLifeId(id) && kitDef(id)) return <KitPlugin key={id} def={kitDef(id)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={p.today} makeId={p.makeId} say={p.say} />;
     return null;

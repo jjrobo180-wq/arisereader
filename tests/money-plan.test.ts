@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onHandOnlyFor, setOnHandOnlyFor, onHandTotal, billStatus, cleanMoney, cleanParts, emptyMoney, expectedIncome, goalProgress, monthPicture, payBill, payPeriods, paydays, safeToSpend, tipWeeks, unpayBill, type MoneyPlan, type PlanBill } from "../shared/moneyPlan";
+import { billEveryMonth, onHandOnlyFor, setOnHandOnlyFor, onHandTotal, billStatus, cleanMoney, cleanParts, emptyMoney, expectedIncome, goalProgress, monthPicture, payBill, payPeriods, paydays, safeToSpend, tipWeeks, unpayBill, type MoneyPlan, type PlanBill } from "../shared/moneyPlan";
 import { cleanFamily, emptyFamily } from "../shared/familyHub";
 
 const plan = (over: Partial<MoneyPlan> = {}): MoneyPlan => ({ ...emptyMoney(), setUp: true, ...over });
@@ -161,4 +161,15 @@ test("Count expected pay is set month by month: turning it off in one month leav
   assert.deepEqual(moved.onHandMonths, ["2026-11", "2026-12"]);
   assert.equal(moved.onHandOnly, undefined);
   assert.deepEqual(cleanMoney(moved).onHandMonths, ["2026-11", "2026-12"], "kept when saved");
+});
+
+test("a bill added for every month is in the plan and in every month that has its own copy", () => {
+  const base = { money: plan({ months: { "2026-12": { bills: [phone], sources: [], budget: [] } } as any }), bills: [phone] };
+  const out = billEveryMonth(base, { ...rent, id: "gym", name: "Gym", amount: 45, dueDay: 3, parts: undefined, paid: [] });
+  assert.deepEqual(out.bills.map((b) => b.id), ["phone", "gym"]);
+  assert.deepEqual((out.money.months as any)["2026-12"].bills.map((b: PlanBill) => b.id), ["phone", "gym"]);
+  // Editing it again changes it in place (the same id, not a copy).
+  const again = billEveryMonth(out, { ...phone, id: "gym", name: "Gym", amount: 50, dueDay: 3, paid: [] });
+  assert.equal(again.bills.find((b) => b.id === "gym")?.amount, 50);
+  assert.equal(again.bills.length, 2);
 });

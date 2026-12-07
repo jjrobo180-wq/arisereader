@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { fromDay, money, toDay, type Expense } from "@shared/familyHub";
 import {
-  billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
+  billEveryMonth, billStatus, byCategory, cents, editMonth, onHandIn, onHandOnlyFor, setOnHandOnlyFor, sameDayIn, payBillInMonth, unpayBillInMonth, viewMonth, expectedFrom, expectedIncome, FREQ_LABEL, goalProgress, monthCsv, onHandTotal, monthPicture, budgetScreen, monthsBack, payPeriods,
   paydays, paydaysToConfirm, receivedIn, safeToSpend, shiftMonth, tipWeeks, type Goal, type IncomeEntry, type IncomeSource, type OnHand, type PayFrequency, type PlanBill, type PlanStyle,
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
@@ -468,8 +468,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     </div>
 
     {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={() => setSetup(false)} />}
-    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} onClose={() => setEditBill(null)}
-      onSave={(b) => { editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(`Bill saved for ${label}`); }}
+    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} monthLabel={label} onClose={() => setEditBill(null)}
+      onSave={(b, every) => { if (every) setFamily((f) => ({ ...f, ...billEveryMonth({ money: f.money, bills: f.bills as PlanBill[] }, b) })); else editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(every ? "Bill saved for every month" : `Bill saved for ${label}`); }}
       onDelete={(b) => { if (confirmed(`Remove the bill "${b.name}" from ${label}? Other months keep it.`)) { editThisMonth((v) => ({ ...v, bills: v.bills.filter((x) => x.id !== b.id) })); setEditBill(null); say(`Bill removed from ${label}`); } }} />}
     {paying && <PayDialog bill={paying.bill} status={billStatus(plan, paying.bill, month, ref)} month={label} today={inMonth} onClose={() => setPaying(null)}
       onPay={(amount, date) => { pay(paying.bill, amount, date); setPaying(null); }} onUndo={() => { unpay(paying.bill); setPaying(null); }} />}
@@ -501,9 +501,11 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 }
 
 // ───────── Dialogs ─────────
-function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; onSave: (b: PlanBill) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
+function BillEditor({ bill, isNew, monthLabel, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; monthLabel: string; onSave: (b: PlanBill, every: boolean) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
   const [b, setB] = useState(bill);
   const [split, setSplit] = useState(!!bill.parts);
+  /** A new bill repeats every month by default; "just this month" is a one-off cost for the month being looked at. */
+  const [every, setEvery] = useState(true);
   const [parts, setParts] = useState(() => bill.parts ?? [{ day: 1, amount: cents(bill.amount / 2) }, { day: 15, amount: cents(bill.amount - cents(bill.amount / 2)) }]);
   const partSum = cents(parts.reduce((t, p) => t + p.amount, 0));
   const save = (e: FormEvent) => {
@@ -512,7 +514,7 @@ function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill
     const amount = split ? partSum : Math.max(0, Number(b.amount) || 0);
     const cleanParts = split ? parts.filter((p) => p.amount > 0).map((p) => ({ day: Math.min(31, Math.max(1, Math.round(p.day) || 1)), amount: cents(p.amount) })).sort((x, y) => x.day - y.day) : [];
     const { parts: _drop, ...rest } = b;
-    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) });
+    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) }, isNew ? every : false);
   };
   return <Modal title={isNew ? "Add a bill" : "Edit bill"} eyebrow="Budget" onClose={onClose}>
     <form onSubmit={save} className="space-y-4">
@@ -529,6 +531,14 @@ function BillEditor({ bill, isNew, onSave, onDelete, onClose }: { bill: PlanBill
       </div> : <div className="grid grid-cols-2 gap-4">
         <Label text="Amount"><input type="number" min={0} step="0.01" value={b.amount || ""} onChange={(e) => setB({ ...b, amount: Number(e.target.value) })} className={inputClass} placeholder="$" /></Label>
         <Label text="Due on day"><input type="number" min={1} max={31} value={b.dueDay} onChange={(e) => setB({ ...b, dueDay: Number(e.target.value) })} className={inputClass} /></Label>
+      </div>}
+      {isNew && <div className="space-y-1.5" role="radiogroup" aria-label="How often">
+        <p className="text-xs font-bold text-slate-600">How often</p>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" role="radio" aria-checked={every} onClick={() => setEvery(true)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${every ? "border-[#6e5ae0] bg-[#f3f1ff] text-[#4c3fb0]" : "border-slate-200 text-slate-600"}`}>Every month</button>
+          <button type="button" role="radio" aria-checked={!every} onClick={() => setEvery(false)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${!every ? "border-[#6e5ae0] bg-[#f3f1ff] text-[#4c3fb0]" : "border-slate-200 text-slate-600"}`}>Just {monthLabel}</button>
+        </div>
+        <p className="text-[11px] text-slate-500">{every ? "Counted in every month, now and later." : `A one-off cost, counted only in ${monthLabel}.`}</p>
       </div>}
       <Label text="Type (optional)"><input maxLength={40} value={b.category} onChange={(e) => setB({ ...b, category: e.target.value })} className={inputClass} placeholder="Housing, utilities, subscription…" list="bill-types" /></Label>
       <datalist id="bill-types">{["Housing", "Utilities", "Phone & internet", "Insurance", "Car", "Subscription", "Childcare", "Loan"].map((t) => <option key={t} value={t} />)}</datalist>

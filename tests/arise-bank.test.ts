@@ -97,13 +97,12 @@ test("connecting a bank: Plaid's hosted page, then the connection is picked up, 
   assert.ok(calls.includes("/link/token/create") && calls.includes("/transactions/sync"));
 });
 
-test("Arise Bank is a Premium plugin in every hub, opened inside the hub, with Plaid's page opened outside the app", async () => {
-  const { officeAppPlugin, pluginTier } = await import("../shared/pluginStore");
-  for (const hub of ["work", "life"] as const) {
-    const p = officeAppPlugin(hub, `${hub}-bank`);
-    assert.equal(p?.name, "Arise Bank");
-    assert.equal(pluginTier(p!), "premium");
-  }
+test("Arise Bank is a page of the Money plugin (no separate store plugin), with Plaid's page opened outside the app", async () => {
+  const { officeAppPlugin } = await import("../shared/pluginStore");
+  const { bundleOf, bundleMembers, parentOf } = await import("../shared/appBundles");
+  for (const hub of ["work", "life"] as const) assert.equal(officeAppPlugin(hub, `${hub}-bank`), undefined);
+  assert.equal(parentOf("arise-bank"), "moneyhub");
+  assert.ok(bundleMembers(bundleOf("moneyhub")!).includes("arise-bank"));
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /id === "bank"/);
   const app = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
   assert.match(app, /openOutside\(url\)/);

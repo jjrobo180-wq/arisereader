@@ -1502,7 +1502,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).
     : shown === "family" ? <div className="space-y-6">{LIFE_VIEWS.family!(appProps)}{!familySpace && <HubAutoOpenSettings family={family} setFamily={setFamily} say={setMessage} />}<MoveBetweenHubs space={familySpace ? "family" : "life"} token={token} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} /></div>
-    : LIFE_VIEWS[shown] ? LIFE_VIEWS[shown]!(appProps)
+    : LIFE_VIEWS[shown] ? <BankBridgeContext.Provider value={bankBridge}>{LIFE_VIEWS[shown]!(appProps)}</BankBridgeContext.Provider>
     : isKitLifeId(shown) && kitDef(shown) ? <KitPlugin key={shown} def={kitDef(shown)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
     : null;
 

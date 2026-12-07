@@ -84,13 +84,14 @@ export const BUNDLES: Bundle[] = [
   {
     id: "moneyhub", section: "moneyhub", name: "Money", category: "Money & home", icon: "Wallet", color: "#059669",
     tagline: "Budget, bills, loans and savings in one place",
-    description: "All your money tools in one plugin. Pick the pages you want, like a budget, subscriptions, loans, IOUs, allowance, savings jars, gift cards or a tip calculator, and switch between them with one tap.",
+    description: "All your money tools in one plugin. Pick the pages you want, like a budget, Arise Bank (your bank and card accounts, which fill in your spending), subscriptions, loans, IOUs, allowance, savings jars, gift cards or a tip calculator, and switch between them with one tap.",
     features: ["Pick only the pages you need", "Budget, bills and subscriptions", "Loans, mortgage and IOUs", "Allowance, savings jars and gift cards"],
     pickerTitle: "Pick your money tools", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
     fixed: [],
     groups: [
       { title: "Everyday", members: [
         { id: "money" as FamilySection, label: "Budget & bills" },
+        { id: "arise-bank" as FamilySection, label: "Arise Bank", detail: "Your bank and card accounts, filled into Budget & bills" },
         { id: "subscriptions" as FamilySection },
         { id: "jars" as FamilySection },
         { id: "tips" as FamilySection }

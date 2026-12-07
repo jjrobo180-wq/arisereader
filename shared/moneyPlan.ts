@@ -152,6 +152,13 @@ export function cleanParts(v: unknown): BillPart[] | undefined {
 // ─── One month at a time ───
 type Editable = { sources: IncomeSource[]; bills: PlanBill[]; budget: BudgetCategory[] };
 
+/** A bill that repeats every month: in the plan, and in each month that has its own copy of the bills (shared/moneyPlan.ts viewMonth). */
+export function billEveryMonth(f: { money: MoneyPlan; bills: PlanBill[] }, b: PlanBill): { money: MoneyPlan; bills: PlanBill[] } {
+  const put = (list: PlanBill[]) => (list.some((x) => x.id === b.id) ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b]);
+  const months = Object.fromEntries(Object.entries(f.money.months ?? {}).map(([m, layer]) => [m, { ...layer, bills: put(layer.bills) }]));
+  return { money: { ...f.money, months }, bills: put(f.bills) };
+}
+
 /** What a month shows: its own bills, income and spending limits if it has been changed, otherwise the plan as set up.
  *  The `paid` lists always come from the plan's bills (the calendar, alerts and widgets read them there). */
 export function viewMonth(plan: MoneyPlan, bills: PlanBill[], budget: BudgetCategory[], month: string): { plan: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] } {
