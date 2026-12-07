@@ -31,6 +31,7 @@ await ctx.route("**/*", async (route) => {
     return json({});
   }
   if (url.hostname !== "arisetodo.com") return route.abort();
+  if (url.pathname === "/duo-preview.html") return route.fulfill({ status: 200, contentType: "text/html", body: '<!doctype html><html><body style="margin:0"><iframe id="app" src="/app#/workhub?go=pro&app=essentials-doc" style="border:0;width:100vw;height:100vh"></iframe></body></html>' });
   let p = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
   if (p === "/app" || p === "/app/") p = "/index.html";
   for (const f of [join("dist/public", p), join("dist/public", p.replace(/^\/app/, "")), "dist/public/index.html"]) {
@@ -46,20 +47,25 @@ const session = Buffer.from(JSON.stringify({ user, token: "test-token" })).toStr
 await ctx.addCookies([{ name: "arise_session", value: session, domain: "arisetodo.com", path: "/" }]);
 await page.addInitScript((s) => { try { localStorage.setItem("arise_session_backup", s); for (const r of ["admin", "parent", "teacher", "personal", "life"]) localStorage.setItem(`arise-walkthrough-v1:1:${r}`, "1"); localStorage.setItem("arise-walkthrough-v1:1", "1"); } catch { /* fine */ } }, session);
 
+let app = null;
 const closeExtras = async () => {
-  for (let i = 0; i < 4; i++) { const b = page.getByRole("button", { name: /^(close|skip|not now|maybe later|got it|done|start using|later)/i }).first(); if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await page.waitForTimeout(400); } }
+  for (let i = 0; i < 4; i++) { const b = app.getByRole("button", { name: /^(close|skip|not now|maybe later|got it|done|start using|later)/i }).first(); if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await page.waitForTimeout(400); } }
 };
-const onTop = (box) => page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName}.${String(el.className).slice(0, 80)} [${el.getAttribute("data-testid") || el.closest("[data-testid]")?.getAttribute("data-testid") || ""}]` : "nothing"; }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-const essentialsOpen = () => page.locator('[data-testid="essentials-in-hub"]').count();
+const onTop = (box) => app.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return el ? `${el.tagName}.${String(el.className).slice(0, 80)} [${el.getAttribute("data-testid") || el.closest("[data-testid]")?.getAttribute("data-testid") || ""}]` : "nothing"; }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+const essentialsOpen = () => app.locator('[data-testid="essentials-in-hub"]').count();
 
 try {
-  await page.goto("https://arisetodo.com/app#/workhub?go=pro&app=essentials-doc", { waitUntil: "domcontentloaded", timeout: 30000 });
-  await page.waitForTimeout(7000);
+  // Sample mode (client/src/lib/sampleMode.ts): the app inside a /duo-preview.html?sample=1 page makes up its own data.
+  await page.goto("https://arisetodo.com/duo-preview.html?sample=1", { waitUntil: "domcontentloaded", timeout: 30000 });
+  await page.waitForTimeout(8000);
+  app = page.frames().find((f) => /\/app/.test(f.url()));
+  if (!app) throw new Error("the app frame didn't load");
+  note(`app frame: ${app.url()}`);
   await closeExtras();
   note(`essentials open at start: ${await essentialsOpen()}`);
   await page.screenshot({ path: "screens/1-essentials.png" });
   // Every menu item on screen, then click a few that aren't Essentials.
-  const items = page.locator("[data-hub-nav]");
+  const items = app.locator("[data-hub-nav]");
   const labels = [];
   for (let i = 0; i < Math.min(await items.count(), 40); i++) {
     const it = items.nth(i);
@@ -69,10 +75,10 @@ try {
   note(`menu: ${labels.join(" | ")}`);
   let tried = 0;
   for (const want of ["hub-menu-tasks", "hub-menu-calendar", "hub-menu-home"]) {
-    const it = page.locator(`[data-testid="${want}"]`).first();
+    const it = app.locator(`[data-testid="${want}"]`).first();
     if (!(await it.isVisible().catch(() => false))) { note(`${want}: not on screen`); continue; }
     // Back to Essentials first, so each click starts from it.
-    if (!(await essentialsOpen())) { await page.evaluate(() => { location.hash = "#/workhub?go=pro&app=essentials-doc"; }); await page.waitForTimeout(2500); }
+    if (!(await essentialsOpen())) { await app.evaluate(() => { location.hash = "#/workhub?go=pro&app=essentials-doc"; }); await page.waitForTimeout(2500); }
     const box = await it.boundingBox();
     note(`${want}: on top where it clicks: ${box ? await onTop(box) : "no box"}`);
     await it.click({ timeout: 5000 }).catch((e) => note(`${want}: click failed: ${String(e?.message || e).split("\n")[0]}`));
