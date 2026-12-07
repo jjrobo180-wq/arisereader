@@ -3,8 +3,9 @@
 // pictures of themselves, and the templates by category. Its colors come from the look Arise Notes is in
 // (light or dark, via --an-* when it's there), set on its own variables so the look's blanket rules for
 // white boxes don't half-repaint it.
+import { OfficeGreeting } from "./OfficeGreeting";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ImagePlus, MoreHorizontal, Plus, RotateCcw, Search, Sparkles, Star, Trash2, X } from "lucide-react";
+import { ImagePlus, MoreHorizontal, Plus, RotateCcw, Sparkles, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { docsApi, type DocEntry } from "@/lib/cloudDocs";
 import { SIZES, blankDesign, cleanDesign, type Design } from "@shared/office/designModel";
@@ -134,19 +135,11 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const chip = (on: boolean) => `shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition ${on ? "bg-[var(--dz-ink)] text-[var(--dz-card)]" : "bg-[var(--dz-soft)] text-[var(--dz-ink)] hover:bg-[color-mix(in_srgb,var(--dz-ink)_10%,transparent)]"}`;
 
   return <div style={VARS} className="space-y-9 pb-6 text-[var(--dz-ink)]" data-testid="office-home-design">
-    {/* What will you design? */}
-    <section className="relative overflow-hidden rounded-[28px] px-5 pb-6 pt-7 text-white sm:px-8 sm:pb-8 sm:pt-10" style={{ background: "linear-gradient(135deg, #6d28d9 0%, #7c3aed 40%, #c026d3 100%)" }} data-testid="design-hero">
-      <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10" />
-      <span aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-white/10" />
-      <h1 className="relative text-[27px] font-black leading-tight tracking-tight sm:text-[34px]">What will you design today?</h1>
-      <p className="relative mt-1 text-[14.5px] text-white/80">Posts, flyers, invitations and more. Saved to your account.</p>
-      <label className="relative mt-5 flex h-12 items-center gap-2.5 rounded-2xl px-4 shadow-lg" style={{ background: "#ffffff", color: "#0f172a" }}>
-        <Search size={18} className="shrink-0 text-slate-400" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search templates and your designs" aria-label="Search templates and your designs"
-          className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-slate-400" style={{ color: "#0f172a" }} data-testid="design-search" />
-        {q && <button type="button" onClick={() => setQ("")} aria-label="Clear search" className="grid h-8 w-8 place-items-center rounded-full text-slate-500"><X size={16} /></button>}
-      </label>
-    </section>
+    {/* Greeting and actions (prototype 2, Dec 6, 2026), the same as Docs, Slides and Sheets. */}
+    <OfficeGreeting title={config.title} icon={config.icon} color={config.color} noun="design" q={q} setQ={setQ} busy={!!busy}
+      onBlank={() => void create("Untitled design", config.blank())} templatesOn={false}
+      onTemplates={() => document.querySelector("[data-testid=design-categories]")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+      onImport={() => void importOne()} importHint="A picture" />
 
     {/* Sizes */}
     {!needle && <section>

@@ -59,10 +59,8 @@ test("the list groups by date like Arise Notes, pinned first", () => {
   assert.equal(cleanFolders(Array.from({ length: 150 }, (_, i) => ({ id: `f${i}`, name: `F${i}` }))).length, 100);
 });
 
-test("the file home shows folders beside the list on an iPad or computer and as a row on a phone", () => {
+test("the file home shows folders as a row of chips above the list (prototype 2, Dec 6, 2026)", () => {
   const home = read("client/src/components/office/OfficeApp.tsx");
-  assert.match(home, /md:grid md:grid-cols-\[190px_minmax\(0,1fr\)\]/);
-  assert.match(home, /className="hidden md:block" aria-label="Folders"/);
   assert.match(home, /data-testid="office-folders-row"/);
   assert.match(home, /label: d\.pinned \? "Unpin" : "Pin to the top"/);
   assert.match(home, /label: "Move to folder"/);

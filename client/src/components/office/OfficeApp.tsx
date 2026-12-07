@@ -13,6 +13,7 @@ import { docsApi, type DocEntry, type DocKind } from "@/lib/cloudDocs";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { Floating, MenuList, downloadBlob, pickFile, safeName, type MenuItem } from "./officeUi";
 import DesignHome from "./DesignHome";
+import { OfficeGreeting } from "./OfficeGreeting";
 
 export type OfficeTemplate = { id: string; name: string; blurb: string; emoji: string; color: string; make: () => unknown; /** A picture of it (Design) instead of the emoji tile. */ preview?: () => ReactNode };
 export type OfficeKind = {
@@ -86,6 +87,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   const [menu, setMenu] = useState<({ doc: DocEntry } | { folder: DocFolder }) & { el: HTMLElement } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [allTemplates, setAllTemplates] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [msg, setMsg] = useState("");
   // Folders (Dec 2, 2026): which one is open, and naming a new one or renaming one (shared/office/docOrganize.ts).
   const [folders, setFolders] = useState<DocFolder[]>([]);
@@ -188,6 +190,8 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     {renaming === d.id ? <input autoFocus defaultValue={d.name} className="h-9 flex-1 rounded-md border border-sky-500 px-2 text-sm" aria-label="New name"
         onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== d.name) void act(() => api.save(d.id, { name: v })); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
       : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.locked && <Lock size={12} className="mr-1 inline text-slate-500" aria-label="Locked" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
+    <span className="hidden w-40 shrink-0 truncate text-sm text-slate-500 md:block" data-testid="office-row-folder">{folders.find((f) => f.id === d.folder)?.name || ""}</span>
+    <span className="hidden w-32 shrink-0 text-sm text-slate-500 md:block">{ago(d.updatedAt)}</span>
     <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>
   </li>;
   const fileCard = (d: DocEntry) => <div key={d.id} className="group relative rounded-xl bg-white ring-1 ring-slate-200 hover:ring-2 hover:ring-sky-400">
@@ -199,19 +203,14 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   </div>;
   const templates = allTemplates ? config.templates : config.templates.slice(0, 5);
 
-  return <div className="space-y-5 text-slate-900" data-testid={`office-home-${config.kind}`}>
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="hidden h-10 w-10 items-center justify-center rounded-xl text-white sm:inline-flex" style={{ background: config.color }}>{config.icon}</span>
-      <div className="mr-auto"><h2 className="text-2xl font-extrabold tracking-tight">{config.title}</h2><p className="text-sm text-slate-500">Saved to your account. Opens on every device. Works with Microsoft Office files.</p></div>
-      <div className="relative w-full sm:w-72"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${config.noun}s`} aria-label={`Search ${config.noun}s`} className="h-10 w-full rounded-full border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm focus:border-slate-400 focus:bg-white focus:outline-none" /></div>
-    </div>
+  return <div className="space-y-6 text-slate-900" data-testid={`office-home-${config.kind}`}>
+    <OfficeGreeting title={config.title} icon={config.icon} color={config.color} noun={config.noun} q={q} setQ={setQ} busy={!!busy}
+      onBlank={() => void create(`Untitled ${config.noun}`, config.blank())} onTemplates={() => setShowTemplates(!showTemplates)} templatesOn={showTemplates}
+      onImport={() => void importOne()} importHint={config.kind === "sheet" ? "Excel or CSV" : config.kind === "slides" ? "PowerPoint" : "Word or a text file"} />
 
-    <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200 sm:bg-slate-50">
-      <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">New</h3>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => void importOne()} disabled={!!busy} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50" data-testid="office-import"><Upload size={15} />{busy === "import" ? "Opening…" : "Import"}</button>
-          {config.templates.length > 5 && <button type="button" onClick={() => setAllTemplates(!allTemplates)} className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-bold text-sky-700 hover:bg-sky-50">{allTemplates ? "Fewer" : "All templates"}</button>}
-        </div>
+    {showTemplates && <section className="rounded-2xl bg-white p-4 ring-1 ring-slate-200" data-testid="office-templates">
+      <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-[15px] font-bold">Templates</h3>
+        {config.templates.length > 5 && <button type="button" onClick={() => setAllTemplates(!allTemplates)} className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-bold hover:bg-slate-50" style={{ color: config.color }}>{allTemplates ? "Fewer" : "All templates"}</button>}
       </div>
       {config.starts && <div className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]" data-testid="office-starts">{config.starts.map((st) => <button key={st.id} type="button" onClick={() => void create(`Untitled ${st.label}`, st.make())} disabled={!!busy}
         className="shrink-0 rounded-xl bg-white px-3 py-2 text-left ring-1 ring-slate-200 hover:ring-2 hover:ring-violet-400" data-testid={`office-start-${st.id}`}><span className="block whitespace-nowrap text-sm font-bold">{st.label}</span><span className="block whitespace-nowrap text-[11px] text-slate-500">{st.sub}</span></button>)}</div>}
@@ -229,23 +228,17 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
           <p className="mt-1.5 truncate text-sm font-bold">{busy === t.name ? "Making…" : t.name}</p>
         </button>)}
       </div>
-    </section>
+    </section>}
 
-    <section className="md:grid md:grid-cols-[190px_minmax(0,1fr)] md:gap-5" data-testid="office-files">
-      {/* Folders beside the list on an iPad or a computer; a row to swipe on a phone. */}
-      <nav className="hidden md:block" aria-label="Folders" data-testid="office-folders-side">
-        <ul className="space-y-0.5">{places.map((p) => <li key={p.key}><button type="button" onClick={p.go} aria-current={p.on ? "page" : undefined}
-          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm font-semibold ${p.on ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{p.icon}<span className="min-w-0 flex-1 truncate">{p.label}</span>{p.count ? <span className={`text-xs ${p.on ? "text-white/70" : "text-slate-400"}`}>{p.count}</span> : null}</button></li>)}</ul>
-        <button type="button" onClick={() => setNaming({ id: null })} className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50" data-testid="office-new-folder"><FolderPlus size={15} />New folder</button>
-      </nav>
+    <section data-testid="office-files">
+      <h3 className="mb-2 text-[17px] font-bold">{tab === "trash" ? "Trash" : tab === "starred" ? "Starred" : folder ? folder.name : `Recent ${config.noun}s`}</h3>
       <div className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none] md:hidden" data-testid="office-folders-row">
-          {places.map((p) => <button key={p.key} type="button" onClick={p.go} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-bold ${p.on ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"}`}>{p.label}{p.count && p.key === "trash" ? ` (${p.count})` : ""}</button>)}
+        <div className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" data-testid="office-folders-row">
+          {places.map((p) => <button key={p.key} type="button" onClick={p.go} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold ${p.on ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{p.label}{p.count && p.key === "trash" ? ` (${p.count})` : ""}</button>)}
           <button type="button" onClick={() => setNaming({ id: null })} aria-label="New folder" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-700 hover:bg-sky-50"><FolderPlus size={16} /></button>
         </div>
-        {folder && <h3 className="mr-auto hidden items-center gap-2 text-lg font-extrabold md:flex"><Folder size={18} className="text-slate-500" />{folder.name}</h3>}
-        <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-1">
           {folder && <button type="button" onClick={(e) => setMenu({ folder, el: e.currentTarget })} aria-label={`More for the ${folder.name} folder`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100" data-testid="office-folder-menu"><MoreVertical size={16} /></button>}
           <select value={sort} onChange={(e) => setSort(e.target.value as "modified" | "name")} aria-label="Sort" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="modified">Last changed</option><option value="name">Name</option></select>
           <button type="button" onClick={() => setView(view === "list" ? "grid" : "list")} aria-label={view === "list" ? "Grid view" : "List view"} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">{view === "list" ? <LayoutGrid size={16} /> : <ListIcon size={16} />}</button>
@@ -263,7 +256,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
         : shown.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{tab === "trash" ? "Trash is empty." : tab === "starred" ? `Star a ${config.noun} to keep it here.` : q ? "Nothing matches that search." : folder ? `This folder is empty. Use ⋮ → Move to folder on a ${config.noun} to put it here.` : `No ${config.noun}s yet. Start one above.`}</p>
         : <div className="space-y-4" data-testid="office-file-list">{groups.map((g) => <div key={g.label || "all"}>
             {g.label && <h4 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wide text-slate-500" data-testid="office-date-group">{g.label}</h4>}
-            {view === "list" ? <ul className="divide-y divide-slate-100 rounded-xl ring-1 ring-slate-200">{g.files.map(fileRow)}</ul>
+            {view === "list" ? <div className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200"><div className="hidden items-center gap-3 border-b border-slate-100 px-3 py-2 text-[12.5px] font-semibold text-slate-500 md:flex" aria-hidden><span className="w-8" /><span className="flex-1">Name</span><span className="w-40">Folder</span><span className="w-32">Edited</span><span className="w-9" /></div><ul className="divide-y divide-slate-100">{g.files.map(fileRow)}</ul></div>
               : <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">{g.files.map(fileCard)}</div>}
           </div>)}</div>}
       {tab === "trash" && !!trash?.length && <p className="mt-2 text-xs text-slate-500">Files in the trash are deleted for good after 30 days.</p>}
