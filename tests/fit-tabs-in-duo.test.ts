@@ -85,7 +85,7 @@ test("plugin settings use To Do's own sheets: Edit Tabs on the tab row, the gear
   const app = readFileSync("client/src/pages/fit/FitApp.tsx", "utf8");
   assert.match(app, /return duo \? <DuoSettings \{\.\.\.p\} \/> : <AppSettings \{\.\.\.p\} \/>;/);
   const duo = app.slice(app.indexOf("function DuoSettings"), app.indexOf("function SettingsSheet"));
-  assert.match(duo, /<NativeSheet title="Health & Fitness"/);
+  assert.match(duo, /<SettingsFrame title="Health & Fitness"/);
   for (const gone of ["LayoutsSetting", "ThemePicker", "fit-signout"]) assert.ok(!duo.includes(gone), gone);
   assert.match(readFileSync("client/src/components/super-apps/NotesInDuo.tsx", "utf8"), /onSettings=\{\(\) => go\("settings"\)\}[^\n]*onEdit=\{\(\) => setPicking\(true\)\}/);
   assert.match(readFileSync("client/src/components/super-apps/PodsterInDuo.tsx", "utf8"), /onSettings=\{\(\) => setEditing\(true\)\}[^\n]*onEdit=\{\(\) => setPicking\(true\)\}/);

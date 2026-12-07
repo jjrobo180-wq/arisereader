@@ -701,15 +701,15 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
 
       {!topic && chip !== "all" && <TopShows shows={topShows} onShow={openShowLatest} label={`Top in ${GENRE[chip]?.name ?? ""}`} note="Everything below stays unranked." />}
 
-      {chip === "all" && es.settings.hoursBack && <div className="mb-5"><HoursBackCard light member onJoin={onJoin} onHide={() => { update((e) => ({ ...e, settings: { ...e.settings, hoursBack: false } })); say("Hours back is hidden. Turn it on again in Settings."); }} /></div>}
-      {chip === "all" && <ModesRow es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />}
+      {chip === "all" && es.settings.hoursBack && <div className="mb-5"><HoursBackCard light member quiet={!!embed} onJoin={onJoin} onHide={() => { update((e) => ({ ...e, settings: { ...e.settings, hoursBack: false } })); say("Hours back is hidden. Turn it on again in Settings."); }} /></div>}
+      {chip === "all" && <ModesRow quiet={!!embed} es={es} update={update} onOpen={(m) => go({ kind: "mode", id: m.id })} onNew={() => setNewMode(true)} onDrive={() => onOpenFeed(undefined, undefined, { id: "__drive", index: 0 })} onNews={() => go({ kind: "now" })} onNewsRadio={() => onOpenFeed(undefined, undefined, { id: NEWS_RADIO_ID, index: 0 })} onNewsStations={() => go({ kind: "newsstations" })} />}
 
 
       {topic ? <TopicResults key={topic} topic={topic} api={api} ex={ex} onOpen={openEp} top={tops[`t:${topic}`] || []} />
         : err ? <div className="py-20 text-center"><p className="text-[#606060]">{err}</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : !pools || more === "loading" ? <Skeleton />
         : more === "error" ? <p className="py-20 text-center text-[#606060]">Couldn't load {GENRE[chip]?.name}. Try again in a moment.</p>
-        : chip === "all" && shown.length ? <><Grid list={shown} onOpen={openEp} /><div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
+        : chip === "all" && shown.length ? <>{embed ? <><h2 className="mb-1 text-[12px] font-semibold uppercase tracking-[.06em] text-[#787774]">Up next</h2><QuietList list={shown} onOpen={openEp} /></> : <Grid list={shown} onOpen={openEp} />}<div ref={moreRef} className="flex justify-center py-10" aria-hidden="true"><Loader2 className="animate-spin text-[#606060]" size={22} /></div></>
         : shown.length ? <Endless key={chip} resetKey={chip} seed={shown} more={moreFor(chip, Array.isArray(more) ? (extraPools[chip] || []) : (pools?.[chip] || []))} grid={(list) => <Grid list={list} onOpen={openEp} />} />
         : noShows ? <div className="py-20 text-center" data-testid="pod-empty"><p className="text-[#606060]">Podcasts are taking longer than usual to load.</p><button onClick={load} className="mt-4 h-9 rounded-full bg-[#0f0f0f] px-4 text-sm font-semibold text-white">Try again</button></div>
         : <p className="py-20 text-center text-[#606060]">Nothing here yet. Try another topic.</p>}
@@ -854,6 +854,23 @@ function Grid({ list, onOpen }: { list: PodEpisode[]; onOpen: (e: PodEpisode) =>
   return <div className="grid gap-x-3.5 gap-y-7 pt-3 [grid-template-columns:repeat(auto-fill,minmax(min(180px,calc(50%_-_7px)),1fr))]">
     {list.filter((e) => !hidden.shows.has(e.showId) && !hidden.eps.has(e.id)).map((e) => <Card key={e.id} e={e} onOpen={onOpen} onMore={onMore} />)}
   </div>;
+}
+
+/** The hubs' new look (Arise Podcasts in a hub, Dec 7, 2026): the home page's episodes as a plain list, each row its
+ *  art, title, show and length, with Play and ⋮ (add to a Pod Mode or Listen later). */
+function QuietList({ list, onOpen }: { list: PodEpisode[]; onOpen: (e: PodEpisode) => void }) {
+  useEffect(() => { prepareClean(list.slice(0, 6)); }, [list]);
+  const onMore = useContext(MoreCtx);
+  const hidden = useContext(HiddenCtx);
+  const len = (s: number) => { const m = Math.round((s || 0) / 60); return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : m ? `${m} min` : ""; };
+  return <ul className="divide-y divide-[#ebebea]" data-testid="pod-quiet-list">{list.filter((e) => !hidden.shows.has(e.showId) && !hidden.eps.has(e.id)).map((e) => <li key={e.id} className="flex items-center gap-3 py-2.5">
+    <button type="button" onClick={() => onOpen(e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      {e.art ? <img src={hiRes(e.art, 120)} alt="" {...artIn} className="h-11 w-11 shrink-0 rounded-[10px] object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-[10px] bg-[#efecfd]" />}
+      <span className="min-w-0"><span className="block truncate text-[14px] font-semibold text-[#191919]">{e.title}</span><span className="block truncate text-[12.5px] text-[#787774]">{[e.show, len(e.secs)].filter(Boolean).join(" · ")}</span></span>
+    </button>
+    {onMore && <button type="button" onClick={() => onMore(e)} aria-label={`More for ${e.title}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#787774] hover:bg-[#f7f7f5]"><MoreVertical size={17} /></button>}
+    <button type="button" onClick={() => onOpen(e)} aria-label={`Play ${e.title}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[#ebebea] bg-white text-[#191919]"><Play size={13} fill="currentColor" /></button>
+  </li>)}</ul>;
 }
 
 /** An episode card: tap to listen; tap ⋮, or press and hold, to add it to a Pod Mode. */

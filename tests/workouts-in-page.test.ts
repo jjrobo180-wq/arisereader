@@ -52,3 +52,26 @@ test("the Home heading hides while an app is open, in every hub", () => {
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\{shown === "home" && !kitOpen && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && <h2 className="quiet-title">Home<\/h2>\}/);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /\{tab === "overview" && !kitOpen && !store && <h2 className="quiet-title">Home<\/h2>\}/);
 });
+
+test("no plan yet: the week asks to pick one, three to open and See all plans, and Not now quiets it for a week", () => {
+  const week = readFileSync("client/src/pages/fit/FitWeek.tsx", "utf8");
+  assert.match(week, /const askPlan = !data\.program && !later;/);
+  assert.match(week, /data-testid="fit-pick-plan"/);
+  assert.match(week, /onClick=\{\(\) => onPlan\(p\.id\)\}/);
+  assert.match(week, /onClick=\{\(\) => onGo\("programs"\)\}[^\n]*data-testid="fit-pick-plan-all">See all plans/);
+  assert.match(week, /Date\.now\(\) \+ 7 \* 864e5/);
+  assert.match(app, /\{planOpen && PROGRAM_BY_ID\.get\(planOpen\) && <ProgramDetail /);
+});
+
+test("Premium, Settings and Edit tabs open in Workouts' page too, in the plain look", () => {
+  const plus = readFileSync("client/src/pages/fit/FitPlus.tsx", "utf8");
+  assert.match(plus, /\{open && !hosted && <PlusSheet /);
+  assert.match(plus, /export function PlusHost\(/);
+  assert.match(plus, /setStatus\(\{ \.\.\.freeStatus\(\), \.\.\.got \}\)/, "a status missing fields can't break the Premium page");
+  assert.match(app, /\{workoutsPage && <PlusHost say=\{say\} \/>\}/);
+  const frame = readFileSync("client/src/pages/fit/FitSettingsFrame.tsx", "utf8");
+  assert.match(frame, /if \(useContext\(FitPlainCtx\)\) return <Sheet title=\{title\} onClose=\{onClose\} testId=\{testId\} right=\{<Btn kind="soft"/);
+  assert.match(app, /<SettingsFrame title="Health & Fitness" onClose=\{onClose\} testId="fit-duo-settings">/);
+  assert.match(readFileSync("client/src/pages/fit/FitTabsEditor.tsx", "utf8"), /<SettingsFrame title="Edit Tabs"/);
+  assert.match(app, /isNativeApp\(\) \|\| !status\.price \? "Get Premium"/, "no \"Get Premium · undefined\"");
+});

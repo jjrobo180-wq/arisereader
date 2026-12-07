@@ -93,3 +93,39 @@
 .pod-duo.pod-duo-night .ps-dark .text-\[\#065fd4\] { color:#a99cf5 !important }
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#def1ff\]:hover { background-color:#26234a !important }
 .pod-duo.pod-duo-night .ps-dark input:not([type=color]), .pod-duo.pod-duo-night .ps-dark textarea { background-color: #191730 !important; color: #f1effa !important; }
+
+
+/* ── The hubs' new look (the owner picked prototype 1, "Quiet home", Dec 7, 2026): Inter, white, hairlines, lilac,
+   and the pages as an underlined tab row, like Workouts, Calendar and Para Team. Over everything above. ── */
+.pod-duo [data-ps-root], .pod-duo [data-testid="podster-player"], .pod-duo [data-testid="podster-setup"], .pod-duo .sx-head { font-family: 'Inter', system-ui, sans-serif; }
+.pod-duo .sx-head-name { font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: #191919; }
+.pod-duo .sx-tabs { background: transparent !important; padding: 0; border-radius: 0; border-bottom: 1px solid #ebebea; margin-bottom: 18px; }
+.pod-duo .sx-tabs-row { gap: 20px; }
+.pod-duo .sx-tab { flex: 0 0 auto; min-height: 42px; padding: 0; border-radius: 0; border-bottom: 2px solid transparent; font-weight: 500; color: #787774; }
+.pod-duo .sx-tab svg { display: none; }
+.pod-duo .sx-tab[aria-selected="true"] { background: transparent !important; box-shadow: none !important; color: #191919; font-weight: 600; border-bottom-color: #6e5ae0; }
+.pod-duo .sx-edit { padding: 0 4px; font-weight: 500; }
+.pod-duo .text-\[\#0f0f0f\] { color: #191919 !important }
+.pod-duo .text-\[\#606060\], .pod-duo .text-\[\#767676\] { color: #787774 !important }
+.pod-duo .text-\[\#3f3f3f\], .pod-duo .text-\[\#3a3a3a\] { color: #37352f !important }
+.pod-duo .bg-\[\#0f0f0f\] { background-color: #191919 !important }
+.pod-duo .bg-\[\#f2f2f2\] { background-color: #ffffff !important; box-shadow: inset 0 0 0 1px #ebebea }
+.pod-duo .bg-\[\#f8f8f8\], .pod-duo .bg-\[\#f6f6f6\], .pod-duo .bg-\[\#f7f7f5\] { background-color: #f7f7f5 !important }
+.pod-duo .border-\[\#d3d3d3\], .pod-duo .border-\[\#e5e5e5\], .pod-duo .border-\[\#ececec\], .pod-duo .border-\[\#c4c4c4\] { border-color: #ebebea !important }
+.pod-duo .rounded-2xl { border-radius: 14px; }
+.pod-duo h2.text-base, .pod-duo h2.text-lg, .pod-duo h2.text-xl { color: #191919; }
+/* Night: the same, on To Duo's dark. */
+.pod-duo.pod-duo-night .sx-head-name, .pod-duo.pod-duo-night .sx-tab[aria-selected="true"] { color: #f1effa; }
+.pod-duo.pod-duo-night .sx-tabs { border-bottom-color: #2c2a4c; }
+.pod-duo.pod-duo-night .sx-tab { color: #9a97b8; }
+.pod-duo.pod-duo-night .pod-quiet-mode, .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] button.border { background: #191730 !important; border-color: #2c2a4c !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-hours"] b { color: #f1effa !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-list"] { --tw-divide-opacity: 1; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-list"] > li + li { border-color: #2c2a4c !important; }
+
+/* Your interests (Setup) in the new look: in the page, no card in a card; quiet labels; white chips with a hairline. */
+.pod-duo [data-testid="podster-setup"] > div > .rounded-3xl, .pod-duo [data-testid="podster-setup"] .rounded-3xl.shadow-xl { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
+.pod-duo [data-testid="podster-setup"] [class*="tracking-[.16em]"], .pod-duo [data-testid="podster-setup"] [class*="tracking-[.2em]"], .pod-duo [data-testid="podster-setup"] [class*="tracking-[.18em]"] { letter-spacing: .04em !important; }
+.pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #ffffff !important; box-shadow: inset 0 0 0 1px #ebebea !important; }
+.pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6e5ae0 !important; }
+.pod-duo.pod-duo-night [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #191730 !important; box-shadow: inset 0 0 0 1px #2c2a4c !important; }

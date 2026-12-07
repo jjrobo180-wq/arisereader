@@ -83,7 +83,13 @@ const PAGES_CSS = `[data-fit-subpages]:empty{display:none}[data-fit-subpages]>[d
   + `[data-fit-workouts]{--fit-font:'Inter',system-ui,sans-serif;--fit-display:'Inter',system-ui,sans-serif;--fit-num:'Inter',system-ui,sans-serif;--fit-display-w:700;--fit-display-case:none;--fit-display-ls:-.01em;--fit-btn-font:'Inter',system-ui,sans-serif;--fit-btn-case:none;--fit-btn-size:15px;font-family:'Inter',system-ui,sans-serif}`
   + `html[data-fit-duo="light"] [data-fit-workouts]{--fit-bg:#ffffff;--fit-glow:linear-gradient(#fff,#fff);--fit-card:#ffffff;--fit-card-bg:#ffffff;--fit-card-shadow:0 0 0 1px #ebebea;--fit-card2:#f7f7f5;--fit-line:#ebebea;--fit-text:#191919;--fit-dim:#787774;--fit-steel:#55534e;--fit-track:#efefed}`
   + `html[data-fit-duo="dark"] [data-fit-workouts]{--fit-card-shadow:0 0 0 1px var(--fit-line)}`
-  + `[data-fit-workouts] .rounded-\\[1\\.5rem\\]{border-radius:14px}`;
+  + `[data-fit-workouts] .rounded-\\[1\\.5rem\\]{border-radius:14px}`
+  // The plain look's labels: no wide-spaced capitals in lilac (a level, a program's goal) and quieter big numbers.
+  + `[data-fit-workouts] .tracking-\\[\\.14em\\],[data-fit-workouts] .tracking-\\[\\.16em\\]{letter-spacing:.02em!important;text-transform:none!important}`
+  // Settings and Edit tabs as a page (FitSettingsFrame.tsx): hairline groups, the icons in lilac, the hub's sizes.
+  + `.fit-native-plain section>div.divide-y{box-shadow:0 0 0 1px var(--fit-line);background:var(--fit-card)!important}`
+  + `.fit-native-plain .rounded-\\[7px\\]{background:var(--fit-tint)!important;color:var(--fit-accent)!important}`
+  + `.fit-native-plain .text-\\[17px\\]{font-size:15px!important}.fit-native-plain h3{font-size:12px!important;font-weight:600;letter-spacing:.06em;color:var(--fit-dim)!important;padding-left:2px!important}`;
 /** Wins over every Cooked theme and layout (they set the same variables on the same element). */
 const important = (t: Record<string, string>) => Object.entries(t).map(([k, x]) => `--fit-${k}:${x} !important`).join(";");
 export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.light, ...DUO_TYPE })}}html[data-fit-duo="dark"]{${important({ ...DUO_TOKENS.dark, ...DUO_TYPE })}}`

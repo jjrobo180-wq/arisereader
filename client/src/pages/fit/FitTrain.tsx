@@ -412,12 +412,16 @@ export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { 
   const find = (id: string) => list.find((e) => e.id === id) ?? libraryFallback().find((e) => e.id === id);
   const name = (id: string) => find(id)?.name ?? CATALOG_BY_ID.get(id)?.name ?? id;
   const videos = new Set(p.days.flatMap((d) => d.items.map((i) => i.exId)).filter((id) => videoFor(id))).size;
+  const plain = useContext(FitPlainCtx);
   return <Sheet title={p.name} onClose={onClose} testId="fit-program">
-    <CoverCard art={programArt(p)} tall className="!p-5">
+    {plain ? <div className="-mt-2 px-1" data-testid="fit-program-about">
+      <p className="text-[13.5px] font-medium" style={{ color: C.lime }}>{p.level} · {p.goal}</p>
+      <p className="mt-1 text-[15px] leading-relaxed" style={{ color: C.steel }}>{p.blurb}</p>
+    </div> : <CoverCard art={programArt(p)} tall className="!p-5">
       <span className="text-[12px] font-bold uppercase tracking-[.14em]" style={{ color: C.lime }}>{p.level} · {p.goal}</span>
       <span className="mt-1 block text-[26px] font-extrabold leading-tight tracking-tight" style={display}>{p.name}</span>
       <span className="mt-2 block text-[14px] leading-snug" style={{ color: C.steel }}>{p.blurb}</span>
-    </CoverCard>
+    </CoverCard>}
     <div className="mt-3 grid grid-cols-4 gap-2 text-center">
       {([[p.daysPerWeek, "days / wk"], [p.weeks, "weeks"], [videos, "videos"], [p.days.length, "workouts"]] as const).map(([n, l]) => <Card key={l} className="!px-1 !py-3"><p className="text-[20px] font-bold">{n}</p><p className="text-[11px]" style={{ color: C.dim }}>{l}</p></Card>)}
     </div>

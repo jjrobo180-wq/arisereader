@@ -11,10 +11,10 @@ import { isNativeApp, NATIVE_NO_PURCHASE } from "@/lib/nativeApp";
 import { CODE_LEN, cleanCode } from "@shared/fitCircle";
 import { PASS_SWITCH_DAYS, PLUS_FEATURES, PLUS_NAME, PLUS_REQUIRED, freeStatus, passLink, type PlusFeature, type PlusStatus } from "@shared/fitPlus";
 import { fitApi } from "./fitStore";
-import { Btn, C, Card, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
+import { Btn, C, Card, FitPlainCtx, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
 import AllAccessOffer from "@/components/AllAccessOffer";
 
-type Ctx = { status: PlusStatus; loaded: boolean; plus: boolean; reload: () => Promise<void>; ask: (f?: PlusFeature) => void };
+type Ctx = { status: PlusStatus; loaded: boolean; plus: boolean; reload: () => Promise<void>; ask: (f?: PlusFeature) => void ; /** Workouts in a hub shows the Premium page in its own page (PlusHost), not over it. */ host?: (on: boolean) => void; sheet?: { feature?: PlusFeature } | null; closeSheet?: () => void };
 const PlusCtx = createContext<Ctx>({ status: freeStatus(), loaded: false, plus: false, reload: async () => {}, ask: () => {} });
 export const usePlus = () => useContext(PlusCtx);
 /** True when a server answer says the person needs Fit+ (the app then opens the upgrade sheet). */
@@ -28,7 +28,7 @@ export function PlusProvider({ children, say, passCode, onPassShown }: { childre
   const [open, setOpen] = useState<{ feature?: PlusFeature } | null>(null);
   const reload = useCallback(async () => {
     if (!token) return;
-    try { setStatus(await fitApi<PlusStatus>(token, "/plus")); } catch { /* keep what we had */ } finally { setLoaded(true); }
+    try { const got = await fitApi<Partial<PlusStatus>>(token, "/plus"); setStatus({ ...freeStatus(), ...got }); } catch { /* keep what we had */ } finally { setLoaded(true); }
   }, [token]);
   useEffect(() => { void reload(); }, [reload]);
   // Back from paying on the website (?paid=…): confirm it, then Fit+ is on.
@@ -42,9 +42,11 @@ export function PlusProvider({ children, say, passCode, onPassShown }: { childre
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (passCode) setOpen({}); }, [passCode]);
   const ask = useCallback((feature?: PlusFeature) => { haptic("light"); setOpen({ feature }); }, []);
-  return <PlusCtx.Provider value={{ status, loaded, plus: status.plus, reload, ask }}>
+  const [hosted, setHosted] = useState(false);
+  const closeSheet = useCallback(() => { setOpen(null); onPassShown?.(); }, [onPassShown]);
+  return <PlusCtx.Provider value={{ status, loaded, plus: status.plus, reload, ask, host: setHosted, sheet: open, closeSheet }}>
     {children}
-    {open && <PlusSheet status={status} feature={open.feature} passCode={passCode} reload={reload} say={say} onClose={() => { setOpen(null); onPassShown?.(); }} />}
+    {open && !hosted && <PlusSheet status={status} feature={open.feature} passCode={passCode} reload={reload} say={say} onClose={closeSheet} />}
   </PlusCtx.Provider>;
 }
 
@@ -54,9 +56,18 @@ export function useNeedsPlus() {
   return (feature: PlusFeature, go: () => void) => { if (plus) go(); else ask(feature); };
 }
 
+/** Workouts in a hub (Dec 7, 2026): the Premium page opens in Workouts' own page, like every other screen there. */
+export function PlusHost({ say, passCode }: { say: (m: string) => void; passCode?: string }) {
+  const { host, sheet, closeSheet, status, reload } = usePlus();
+  useEffect(() => { host?.(true); return () => host?.(false); }, [host]);
+  return sheet ? <PlusSheet status={status} feature={sheet.feature} passCode={passCode} reload={reload} say={say} onClose={() => closeSheet?.()} /> : null;
+}
+
 /** A small "Fit+" tag beside things that need it, for people who don't have it. */
 export function PlusTag() {
   const { plus } = usePlus();
+  const plain = useContext(FitPlainCtx);
+  if (!plus && plain) return <span className="ml-1.5 inline-flex items-center rounded-md px-1.5 py-[1px] align-middle text-[11px] font-semibold" style={{ boxShadow: `inset 0 0 0 1px ${C.line}`, color: C.lime }}>Premium</span>;
   return plus ? null : <span className="ml-1.5 inline-flex items-center rounded-full px-1.5 py-[1px] align-middle text-[10px] font-bold tracking-wide" style={{ background: C.lime, color: "var(--fit-on-accent)" }}>FIT+</span>;
 }
 

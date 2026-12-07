@@ -3,7 +3,8 @@
 // part of Workouts as a plain list, each opening in the page, not over it (the owner: "access everything without pop
 // up", and "build a workout easily": Build a workout is the first button).
 import { BarChart3, Check, ChevronRight, ClipboardList, Dumbbell, History, LayoutGrid, MapPin, Play, Plus, ScanLine, Search, Sparkles, SquarePen, Trophy, UserRound, Video, CalendarRange, type LucideIcon } from "lucide-react";
-import { PROGRAM_BY_ID, dayKey, nextProgramDay, type FitData } from "@shared/fit";
+import { PROGRAMS, PROGRAM_BY_ID, dayKey, nextProgramDay, type FitData } from "@shared/fit";
+import { useState } from "react";
 import { programDayMins, weekAgenda, weekRange } from "@shared/fitWeek";
 import type { LibraryExercise } from "./fitStore";
 import { planned, startWorkout, type Active } from "./FitTrain";
@@ -41,8 +42,14 @@ const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }
   ] },
 ];
 
-export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, now = new Date() }: { data: FitData; list: LibraryExercise[]; onStart: (a: Active) => void; onToday: () => void; onBuild: () => void; onGo: (id: WeekGo) => void; now?: Date }) {
+const PLAN_LATER = "arise-fit-plan-later";
+export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, onPlan, now = new Date() }: { data: FitData; list: LibraryExercise[]; onStart: (a: Active) => void; onToday: () => void; onBuild: () => void; onGo: (id: WeekGo) => void;
+  /** No plan yet (the owner, Dec 7, 2026: "the user needs to be prompted to pick a workout plan"): open one to start it. */ onPlan: (id: string) => void; now?: Date }) {
   const days = weekAgenda(data, now);
+  // Asked until a plan is picked; "Not now" quiets it on this device for a week.
+  const [later, setLater] = useState(() => { try { return Number(localStorage.getItem(PLAN_LATER) || 0) > Date.now(); } catch { return false; } });
+  const askPlan = !data.program && !later;
+  const suggested = [...PROGRAMS].sort((a, b) => (a.level === "Beginner" ? 0 : 1) - (b.level === "Beginner" ? 0 : 1)).slice(0, 3);
   const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
   const progDoneToday = !!data.program?.done.some((x) => x.split("@")[1] === dayKey(now));
   // Today's workout: the program's next day while one is on (none once today's is done), else the built-for-you one.
@@ -63,6 +70,19 @@ export function WorkoutsWeek({ data, list, onStart, onToday, onBuild, onGo, now 
       </div>
       <button type="button" onClick={onBuild} className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.lime, color: "var(--fit-on-accent)" }} data-testid="fit-week-build"><SquarePen className="h-4 w-4" />Build a workout</button>
     </div>
+    {askPlan && <section className="mb-4 mt-2 rounded-[14px] p-4" style={{ background: "var(--fit-tint)" }} data-testid="fit-pick-plan">
+      <p className="text-[16px] font-bold" style={{ color: C.text }}>Pick a workout plan</p>
+      <p className="mt-0.5 text-[13.5px]" style={{ color: C.dim }}>A plan fills your week with the right workouts and moves you forward each time.</p>
+      <ul className="mt-3 overflow-hidden rounded-[12px]" style={{ background: C.card, boxShadow: `0 0 0 1px ${C.line}` }}>{suggested.map((p, i) => <li key={p.id} style={i ? { borderTop: `1px solid ${C.line}` } : undefined}>
+        <button type="button" onClick={() => onPlan(p.id)} className="flex min-h-[58px] w-full items-center gap-3 px-3 text-left hover:bg-black/[.02]" data-testid={`fit-pick-plan-${p.id}`}>
+          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold" style={{ color: C.text }}>{p.name}</span><span className="block truncate text-[12.5px]" style={{ color: C.dim }}>{p.level} · {p.daysPerWeek}×/week · {p.weeks} weeks · {p.equipment}</span></span>
+          <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.dim }} />
+        </button></li>)}</ul>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => onGo("programs")} className="inline-flex h-10 items-center rounded-[10px] px-4 text-[14px] font-semibold" style={{ background: C.lime, color: "var(--fit-on-accent)" }} data-testid="fit-pick-plan-all">See all plans</button>
+        <button type="button" onClick={() => { setLater(true); try { localStorage.setItem(PLAN_LATER, String(Date.now() + 7 * 864e5)); } catch { /* not kept */ } }} className="inline-flex h-10 items-center rounded-[10px] px-4 text-[14px] font-medium" style={{ color: C.dim }} data-testid="fit-pick-plan-later">Not now</button>
+      </div>
+    </section>}
     <ul className="px-1">
       {days.map((d) => d.today
         ? <li key={d.key} className="flex gap-4 py-[18px]" style={{ borderBottom: `1px solid ${C.line}` }} data-testid="fit-week-today">

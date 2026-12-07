@@ -5,6 +5,7 @@
 import HealthSources from "@/components/HealthSources";
 import { isNativeApp } from "@/lib/nativeApp";
 import { FitTabsEditor } from "./FitTabsEditor";
+import { SettingsFrame } from "./FitSettingsFrame";
 import AllAccessPopup from "@/components/AllAccessPopup";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Bell, Check, Crown, ChevronRight, Utensils, Plus, Droplets, Footprints, HeartPulse, Flame, Home, LayoutGrid, LogOut, Mic, Moon, Play, Scale, Settings, ShieldCheck, Target, Timer, Trophy } from "lucide-react";
@@ -14,13 +15,13 @@ import AccountPrivacy from "@/components/AccountPrivacy";
 import { goToSignIn } from "@/lib/hubs";
 import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
 import { useFitData, useLibrary, type Update } from "./fitStore";
-import { ExerciseDetail, Library, LiveWorkout, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
+import { ExerciseDetail, Library, LiveWorkout, ProgramDetail, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
 import { SmartWorkoutCard, smartWorkoutNow } from "./FitSmart";
 import { WEEK_GO_TITLE, WorkoutsWeek, type WeekGo } from "./FitWeek";
 import { CircleSheet } from "./FitCircle";
 import { BuddySheet } from "./FitBuddy";
-import { PlusProvider, usePlus } from "./FitPlus";
+import { PlusHost, PlusProvider, usePlus } from "./FitPlus";
 import { EatOut, NearbyGyms, RecipesSheet, prefetchNearby } from "./FitNearby";
 import { SiriSheet, useDeepLinks, type SiriAction } from "./FitSiri";
 import { GymSheet, ScanMachine } from "./FitGym";
@@ -297,7 +298,7 @@ function DuoSettings({ data, update, say, onClose, onGoals, onTour, onAccount, o
   const saveKcal = () => { const n = Number(kcal); if (kcal && n < 900) { say("Goals under 900 calories aren't safe without a doctor. Using the automatic goal."); setKcal(""); } update((d) => ({ ...d, profile: { ...d.profile, kcalGoal: n >= 900 ? n : undefined } })); if (n >= 900) say(`Calorie goal set to ${fmtNum(n)}.`); };
   const go = <ChevronRight className="h-5 w-5 text-slate-300" />;
   return <>
-    <NativeSheet title="Health & Fitness" onClose={onClose} cancelLabel="" doneLabel="Done" testId="fit-duo-settings">
+    <SettingsFrame title="Health & Fitness" onClose={onClose} testId="fit-duo-settings">
       <SheetGroup caption="Tabs"><SheetRow icon={<LayoutGrid />} color="#6e5ae0" label="Edit tabs" sub="Turn tabs and their parts on or off" onClick={onApps} right={go} testId="fit-settings-apps" /></SheetGroup>
       <SheetGroup caption="Goals" note={`Automatic goal: ${fmtNum(g.kcal)} calories (maintenance about ${fmtNum(g.tdee)}). Leave blank to use it.`}>
         <SheetRow icon={<Target />} color="#ff9500" label="Body and goal" sub={`${fmtNum(g.kcal)} cal · P ${g.p}g · C ${g.c}g · F ${g.f}g`} onClick={onGoals} right={go} />
@@ -313,12 +314,12 @@ function DuoSettings({ data, update, say, onClose, onGoals, onTour, onAccount, o
         <SheetRow icon={<Bell />} color="#ff3b30" label="Notifications" onClick={() => setSheet("reminders")} right={go} testId="fit-open-reminders" />
         <SheetRow icon={<Mic />} color="#5856d6" label="Siri & Shortcuts" onClick={onSiri} right={go} testId="fit-open-siri" />
       </SheetGroup>
-      <SheetGroup caption="Premium"><SheetRow icon={<Crown />} color="#ffcc00" label={plus ? "You have Premium" : isNativeApp() ? "Get Premium" : `Get Premium · ${status.price}`} onClick={() => ask()} right={go} testId="fit-settings-plus" /></SheetGroup>
+      <SheetGroup caption="Premium"><SheetRow icon={<Crown />} color="#ffcc00" label={plus ? "You have Premium" : isNativeApp() || !status.price ? "Get Premium" : `Get Premium · ${status.price}`} onClick={() => ask()} right={go} testId="fit-settings-plus" /></SheetGroup>
       <SheetGroup caption="Help & privacy" note="How-to videos play from YouTube. Exercise photos from wger.de. Food data from USDA FoodData Central and Open Food Facts.">
         <SheetRow icon={<Play />} color="#34c759" label="How it works" onClick={onTour} right={go} testId="fit-open-tour" />
         <SheetRow icon={<ShieldCheck />} color="#8e8e93" label="Account & privacy" onClick={onAccount} right={go} />
       </SheetGroup>
-    </NativeSheet>
+    </SettingsFrame>
     {sheet === "health" && <HealthSheet data={data} update={update} onClose={() => setSheet("")} />}
     {sheet === "reminders" && <RemindersSheet data={data} update={update} onClose={() => setSheet("")} />}
   </>;
@@ -440,6 +441,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [trainGoto, setTrainGoto] = useState<string | null>(null);
   const [todayOpen, setTodayOpen] = useState(false);
   const [building, setBuilding] = useState<Routine | null>(null);
+  /** A plan opened from the week's "Pick a workout plan" (no plan yet). */
+  const [planOpen, setPlanOpen] = useState<string | null>(null);
   const [pagesHost, setPagesHost] = useState<HTMLElement | null>(null);
   // A screen opening or closing in the page starts at its top, like a new page.
   useEffect(() => {
@@ -625,7 +628,9 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
             setTrainGoto(id);
           };
           return <div data-testid="fit-app-train">
-            <WorkoutsWeek data={data} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} />
+            <WorkoutsWeek data={data} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} onPlan={setPlanOpen} />
+            {planOpen && PROGRAM_BY_ID.get(planOpen) && <ProgramDetail p={PROGRAM_BY_ID.get(planOpen)!} data={data} update={update} list={list} onClose={() => setPlanOpen(null)}
+              onStartDay={() => { const prog = PROGRAM_BY_ID.get(planOpen)!; const next = nextProgramDay(prog, data.program?.id === prog.id ? data.program.done : []); setPlanOpen(null); setActive(startWorkout({ name: `${prog.name}: ${next.day.name}`, programId: prog.id, dayId: next.day.id, exercises: planned(data, next.day.items, list) })); }} />}
             {todayOpen && <Sheet title="Today's workout" onClose={() => setTodayOpen(false)} testId="fit-today-page"><SmartWorkoutCard data={data} list={list} onStart={(a) => { setTodayOpen(false); setActive(a); }} testId="fit-week-smart" /></Sheet>}
             {trainGoto && <Sheet title={WEEK_GO_TITLE[trainGoto as WeekGo] ?? "Workouts"} onClose={() => setTrainGoto(null)} testId="fit-train-more">{train(() => setTrainGoto(null), trainGoto)}</Sheet>}
             {building && <TemplateEditor routine={building} list={list} data={data} building onClose={() => setBuilding(null)}
@@ -715,6 +720,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       {page}
     </div>
     <div ref={setPagesHost} data-fit-subpages="" data-testid="fit-subpages" />
+    {workoutsPage && <PlusHost say={say} />}
     {sheets}
     {editTabs && <FitTabsEditor data={data} update={update} onClose={() => setEditTabs(false)} />}
   </div></FitPagesCtx.Provider></FitPlainCtx.Provider></PointsModeCtx.Provider>;

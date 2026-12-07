@@ -1,7 +1,7 @@
 // Pod Modes (hubs) on the Podster home page: a row of them, a page for each with its own look
 // (page color, accent and typeface, set by the listener), and the "Add to" menu that opens from an
 // episode card's ⋮ button or a press-and-hold. Modes are the same saved lists the swipe feed uses.
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   EARSHOT_LIMITS, GENRE, GENRES, HUB_ACCENTS, HUB_BACKGROUNDS, HUB_FONTS, MODE_ICONS, hiRes, hubTheme, inkOn, isTeaser,
   type Earshot, type HubFont, type HubTheme, type PodEpisode, type PodMode, type PodShow, type SavedEpisode,
@@ -18,7 +18,7 @@ const mins = (s: number) => { const m = Math.round(s / 60); return m >= 60 ? `${
 const newModeId = (name: string) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 16) || "mode"}-${Math.random().toString(36).slice(2, 6)}`;
 
 /** The row of Pod Modes on the home page. */
-export function ModesRow({ es, update, onOpen, onNew, onDrive, onNews, onNewsRadio, onNewsStations }: { es: Earshot; update: Update; onOpen: (m: PodMode) => void; onNew: () => void; /** Opens Fit my drive (a built-in hub, always first). */ onDrive?: () => void; /** Opens Up to the Minute News (a built-in hub). */ onNews?: () => void;
+export function ModesRow({ es, update, onOpen, onNew, onDrive, onNews, onNewsRadio, onNewsStations, quiet }: { /** The hubs' new look (Arise Podcasts in a hub, Dec 7, 2026): plain two-column cards instead of circles. */ quiet?: boolean; es: Earshot; update: Update; onOpen: (m: PodMode) => void; onNew: () => void; /** Opens Fit my drive (a built-in hub, always first). */ onDrive?: () => void; /** Opens Up to the Minute News (a built-in hub). */ onNews?: () => void;
   /** Starts Podster Live News Radio. */ onNewsRadio?: () => void; /** Opens Live news stations (radio). */ onNewsStations?: () => void }) {
   const [arranging, setArranging] = useState(false);
   const move = (id: string, d: number) => update((e) => {
@@ -27,6 +27,27 @@ export function ModesRow({ es, update, onOpen, onNew, onDrive, onNews, onNewsRad
     [list[i], list[j]] = [list[j], list[i]];
     return { ...e, modes: list };
   });
+  if (quiet && !arranging) {
+    const card = (key: string, label: string, sub: string, icon: ReactNode, onClick: () => void, tag?: string, testId?: string) => <button key={key} type="button" onClick={onClick} data-testid={testId}
+      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#ebebea] bg-white p-2.5 text-left hover:bg-[#f7f7f5] pod-quiet-mode">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#efecfd] text-[#6e5ae0]">{icon}</span>
+      <span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold text-[#191919]"><span className="truncate">{label}</span>{tag && <span className="shrink-0 text-[9.5px] font-bold uppercase text-[#dc2626]">{tag}</span>}</span><span className="block truncate text-xs text-[#787774]">{sub}</span></span>
+    </button>;
+    return <section aria-label="Pod Modes" className="mb-6" data-testid="pod-quiet-modes">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[12px] font-semibold uppercase tracking-[.06em] text-[#787774]">Pod Modes</h2>
+        <button onClick={() => setArranging(true)} aria-label="Edit Pod Modes" className="inline-flex h-9 items-center px-1 text-[13px] font-medium text-[#6e5ae0]">Edit</button>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {onDrive && card("drive", "Fit my drive", "Ends as you arrive", <Car size={16} />, onDrive, undefined, "hub-fit-drive")}
+        {onNewsRadio && card("radio", "Live News Radio", "Nonstop news", <Radio size={16} />, onNewsRadio, "Live", "hub-news-radio")}
+        {onNewsStations && card("stations", "Live news stations", "All-news radio", <Radio size={16} />, onNewsStations, "On air", "hub-news-stations")}
+        {onNews && card("now", "Up to the Minute", "Last few hours only", <Zap size={16} />, onNews, "Live", "hub-news-now")}
+        {es.modes.map((m) => card(m.id, m.name, m.episodes.length ? `${m.episodes.length} episode${m.episodes.length === 1 ? "" : "s"}` : m.fresh ? "Filling today" : "Empty", <ModeIcon m={m} size={16} />, () => onOpen(m), m.fresh ? "Fresh" : undefined))}
+        {card("new", "New mode", "Make your own list", <Plus size={16} />, onNew)}
+      </div>
+    </section>;
+  }
   return <section aria-label="Pod Modes" className="mb-6">
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-base font-semibold">Pod Modes</h2>
@@ -152,7 +173,7 @@ export function AddToMenu({ es, ep, update, say, onClose, onDislike, onBlock }: 
     update((e) => ({ ...e, modes: [...e.modes, { id: newModeId(n), name: n, icon: MODE_ICONS[0], episodes: [toSaved(ep)] }].slice(0, EARSHOT_LIMITS.modes) }));
     setNaming(false); setName(""); say(`Made “${n}” and added this episode.`);
   };
-  const row = (key: string, on: boolean, act: () => void, icon: React.ReactNode, title: string, sub: string) =>
+  const row = (key: string, on: boolean, act: () => void, icon: ReactNode, title: string, sub: string) =>
     <button key={key} role="checkbox" aria-checked={on} onClick={act} className="flex min-h-[56px] w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-[#f7f7f5]">
       <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[#f2f2f2]">{icon}</span>
       <span className="min-w-0 flex-1"><span className="block text-[15px] font-medium">{title}</span><span className="block text-xs text-[#606060]">{sub}</span></span>

@@ -14,7 +14,7 @@ test("Podster without Membership: ads sat through are counted as time it could h
   assert.match(card, /if \(notMember\) return <CouldSaveCard/);
   // Podster skips ads for everyone now (no membership needed), so its Hours back card is always the
   // member's one: never "what you could have saved".
-  assert.match(read("podscroll/Home.tsx"), /<HoursBackCard light member onJoin=\{onJoin\}/);
+  assert.match(read("podscroll/Home.tsx"), /<HoursBackCard light member quiet=\{!!embed\} onJoin=\{onJoin\}/);
 });
 
 test("a new student's first password: the kept session is forgotten so the app moves on at once", () => {

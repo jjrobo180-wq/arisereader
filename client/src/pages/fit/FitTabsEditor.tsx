@@ -3,7 +3,8 @@
 // switched on or off. It replaces Cooked's own plugin store inside To Do, so there's one place to change what shows.
 // Saved with the rest of the person's fitness data (FitApps.groups, shared/fitGroups.ts), the same on every device.
 import { CalendarRange, ChevronDown, ChevronUp, ShoppingCart } from "lucide-react";
-import { NativeSheet, SheetGroup, SheetRow, SheetSwitch } from "@/components/NativeSheet";
+import { SheetGroup, SheetRow, SheetSwitch } from "@/components/NativeSheet";
+import { SettingsFrame } from "./FitSettingsFrame";
 import { appsOf } from "@shared/fitApps";
 import { FIT_GROUPS, FIT_GROUP_BY_ID, groupPrefsOf, moveGroup, setGroupOn, setPartOn, type FitGroupId, type FitGroupPrefs, type FitPartId } from "@shared/fitGroups";
 import type { FitData } from "@shared/fit";
@@ -22,7 +23,7 @@ export function FitTabsEditor({ data, update, onClose }: { data: FitData; update
   const off = p.order.filter((id) => p.off.includes(id));
   const arrows = "grid h-9 w-9 place-items-center rounded-lg text-slate-500 disabled:opacity-30";
   return (
-    <NativeSheet title="Edit Tabs" onClose={onClose} cancelLabel="" doneLabel="Done" testId="fit-tabs-editor">
+    <SettingsFrame title="Edit Tabs" onClose={onClose} testId="fit-tabs-editor">
       <SheetGroup caption="Tabs" note="Today is always first. Turn a tab off and nothing in it is lost; turn it back on any time.">
         {on.map((id, i) => { const g = FIT_GROUP_BY_ID.get(id)!; return (
           <SheetRow key={id} icon={icon(g.icon)} color={TINT[id]} label={g.label} sub={g.detail} testId={`fit-tab-${id}`}
@@ -43,6 +44,6 @@ export function FitTabsEditor({ data, update, onClose }: { data: FitData; update
           ); })}
         </SheetGroup>
       ))}
-    </NativeSheet>
+    </SettingsFrame>
   );
 }
