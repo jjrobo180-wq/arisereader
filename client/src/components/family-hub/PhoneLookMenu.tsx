@@ -75,6 +75,7 @@ export function PhoneRailStrip({ current, className = "" }: { current: HubSwitch
           </a>)}
         </Fragment>)}
         <div className="plm-hubmenu-line" />
+        <button type="button" role="menuitem" onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { inside: true } })); }} data-testid="phone-hub-new-sub"><Plus size={16} aria-hidden /><span>New sub-hub</span></button>
         <button type="button" role="menuitem" onClick={() => { setOpen(false); window.dispatchEvent(new Event(HUBS_OPEN_EVENT)); }} data-testid="phone-hub-new"><Plus size={16} aria-hidden /><span>New hub</span></button>
       </div>
     </>}
