@@ -37,10 +37,14 @@ async function sync(hub: string, name?: string): Promise<void> {
 }
 
 /** One more opening of a plugin (by its name) from this hub, on this device at once and on the account. */
+/** Counted just after the click, not during it: counting re-sorts the menu (Most used), and doing that while the
+ *  click was still on its way stopped it from opening the plugin (the owner, Dec 6, 2026: "Not switching plugins"). */
 export function noteMenuOpen(hub: string, name: string) {
   if (!name) return;
-  keep(hub, noteUse(readMenuUse(hub), name, Date.now()));
-  void sync(hub, name).catch(() => { /* this device's count stands until the next sync */ });
+  window.setTimeout(() => {
+    keep(hub, noteUse(readMenuUse(hub), name, Date.now()));
+    void sync(hub, name).catch(() => { /* this device's count stands until the next sync */ });
+  }, 0);
 }
 
 /** This hub's use, kept up to date, the account's counts brought in when the hub opens and when you come back to it.

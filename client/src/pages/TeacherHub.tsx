@@ -1863,7 +1863,7 @@ function TeacherHubPage() {
                 rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
                 return <>
                   {home && navItem(home, menu.indexOf(home))}
-                  {sortByUse(rows, (r) => r.label, menuUse, layout.menuSort).map((r, i) => <div key={`az-${i}-${r.label}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                  {sortByUse(rows, (r) => r.label, menuUse, layout.menuSort).map((r, i) => <div key={`az-${r.label}-${i}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
                   {railEditor}
                 </>;
               }
