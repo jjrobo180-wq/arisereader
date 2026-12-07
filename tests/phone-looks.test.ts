@@ -254,3 +254,12 @@ test("on a computer Mail and Messenger sit flush at the top, with no margin from
   assert.match(readFileSync("client/src/messengerLooks.css", "utf8"), /html\[data-msg-full\] \[data-msg-look\]:not\(\[data-msg-look="original"\]\) \{ position: fixed;[^}]*margin: 0 !important; \}/);
   assert.match(readFileSync("client/src/components/mail/mail.css", "utf8"), /html\[data-mail-full\] \.amail \{ position: fixed;[^}]*margin: 0 !important; \}/);
 });
+
+// The owner (Dec 6, 2026, an open chat on the iPhone): one solid color. The page behind the app (and the strip under the
+// clock) takes the color of what the app shows at its top right now, the chat list or an open chat, and follows it.
+test("on a phone the page behind Mail and Messenger takes the color at the app's top, and follows it", () => {
+  const fill = readFileSync("client/src/lib/hubFill.ts", "utf8");
+  assert.match(fill, /document\.elementFromPoint\(r\.left \+ r\.width \/ 2, y\)/);
+  assert.match(fill, /inside\.observe\(el, \{ childList: true, subtree: true/);
+  assert.match(fill, /html\.style\.setProperty\(`--\$\{prefix\}-bg`, bg\);\n      window\.dispatchEvent\(new Event\(BACKDROP_REFRESH\)\);/);
+});

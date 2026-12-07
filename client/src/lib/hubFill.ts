@@ -59,16 +59,32 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       put("mr", (window.innerWidth - inRight) / z);
       put("h", (window.innerHeight - top) / z);
       put("pb", (tabs ? window.innerHeight - tabs.top + 8 : 0) / z);
-      // The page behind it (and so the strip under the iPhone's clock) takes its color: one color top to bottom
-      // (the owner, Dec 6, 2026: "still a two color mismatch").
-      const from = (colorOf && el.querySelector<HTMLElement>(colorOf)) || el;
-      const bg = getComputedStyle(from).backgroundColor;
-      if (bg && !/rgba\(.*,\s*0\)$|transparent/.test(bg) && bg !== painted) {
-        painted = bg;
-        html.style.setProperty(`--${prefix}-bg`, bg);
-        window.dispatchEvent(new Event(BACKDROP_REFRESH));
-      }
+      paint();
     };
+    // The page behind it (and so the strip under the iPhone's clock) takes the color of what the app shows at its top
+    // right now: the chat list, or an open chat (the owner, Dec 6, 2026: "it should be one solid color"). On a phone.
+    const solid = (c: string) => !!c && !/transparent|rgba\([^)]*,\s*0\)$/.test(c);
+    const topColor = (): string => {
+      const r = el.getBoundingClientRect();
+      const y = Math.max(r.top, 0) + 6;
+      let n: Element | null = r.width > 0 && y < window.innerHeight ? document.elementFromPoint(r.left + r.width / 2, y) : null;
+      for (; n && el.contains(n); n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (solid(c)) return c; }
+      const fall = (colorOf && el.querySelector<HTMLElement>(colorOf)) || el;
+      const c = getComputedStyle(fall).backgroundColor;
+      return solid(c) ? c : "";
+    };
+    function paint() {
+      if (window.innerWidth >= desktop) return;
+      const bg = topColor();
+      if (!bg || bg === painted) return;
+      painted = bg;
+      html.style.setProperty(`--${prefix}-bg`, bg);
+      window.dispatchEvent(new Event(BACKDROP_REFRESH));
+    }
+    // Opening or closing a chat changes what's at the top: looked at again (once a frame at most).
+    let paintRaf = 0;
+    const inside = new MutationObserver(() => { cancelAnimationFrame(paintRaf); paintRaf = requestAnimationFrame(paint); });
+    inside.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "data-view"] });
     fit();
     const raf = requestAnimationFrame(fit);
     const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
@@ -80,7 +96,7 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     const later = [300, 600, 1200, 2500, 5000].map((ms) => window.setTimeout(fit, ms));
     window.addEventListener("resize", fit);
     return () => {
-      cancelAnimationFrame(raf); later.forEach((t) => window.clearTimeout(t)); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
+      cancelAnimationFrame(raf); cancelAnimationFrame(paintRaf); inside.disconnect(); later.forEach((t) => window.clearTimeout(t)); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
       html.removeAttribute(attr);
       tuckHubMenu(false);
       for (const n of names) html.style.removeProperty(n);
