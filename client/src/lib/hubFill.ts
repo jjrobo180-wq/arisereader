@@ -1,6 +1,6 @@
-import { useEffect, type RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
-import { tuckHubMenu } from "@/components/HubMenuToggle";
+import { HUB_RAIL_WIDTH, tuckHubMenu } from "@/components/HubMenuToggle";
 
 /** An app that fills the hub's whole page area (Arise Mail, Arise Messenger's looks), so it blends into the page
  *  instead of sitting in a box.
@@ -16,7 +16,8 @@ import { tuckHubMenu } from "@/components/HubMenuToggle";
  *
  *  `attr` marks <html> while the app is open, for the CSS of each app (mail.css, messengerLooks.css). */
 export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, prefix, desktop, colorOf }: { attr: string; prefix: string; desktop: number; /** Where its top color is (the Messenger's chat list); itself when left out. */ colorOf?: string }) {
-  useEffect(() => {
+  // Before the first frame: the menu tucks away and the app is placed at once, so opening it doesn't jump about.
+  useLayoutEffect(() => {
     const el = root.current;
     const html = document.documentElement;
     const main = el?.closest<HTMLElement>("main[data-tour]");
@@ -36,7 +37,13 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
         const side = Array.from(document.querySelectorAll<HTMLElement>("[data-hub-side]")).map(shown).find(Boolean) ?? null;
         // A bar across the top of the page (a hub look with a top bar) stays above it.
         const bar = Array.from(document.querySelectorAll<HTMLElement>("header")).find((h) => { if (el.contains(h)) return false; const p = getComputedStyle(h).position; const b = h.getBoundingClientRect(); return (p === "fixed" || p === "sticky") && b.top <= 0 && b.height > 0 && b.width > window.innerWidth / 2; });
-        put("left", (side ? side.right : 0) / z);
+        // Corrects itself: where it really sits against where the menu ends, so a page drawn smaller (or a stale
+        // measure) never leaves a gap between the menu and the app (the owner, Dec 6, 2026).
+        // No menu on screen yet but it is being hidden: the strip it collapses to (64px) is coming, so leave its room.
+        const want = side ? side.right : html.hasAttribute("data-hub-menu-hidden") ? HUB_RAIL_WIDTH * z : 0;
+        const now = parseFloat(html.style.getPropertyValue(`--${prefix}-left`)) || 0;
+        const at = getComputedStyle(el).position === "fixed" ? el.getBoundingClientRect().left : null;
+        put("left", at === null ? want / z : now + (want - at) / z);
         put("top", (bar ? bar.getBoundingClientRect().bottom : 0) / z);
         return;
       }
@@ -70,10 +77,10 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     if (watch) watch.observe(main);
     const seen = new MutationObserver(() => fit());
     seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
-    const later = window.setTimeout(fit, 600);
+    const later = [300, 600, 1200, 2500, 5000].map((ms) => window.setTimeout(fit, ms));
     window.addEventListener("resize", fit);
     return () => {
-      cancelAnimationFrame(raf); window.clearTimeout(later); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
+      cancelAnimationFrame(raf); later.forEach((t) => window.clearTimeout(t)); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
       html.removeAttribute(attr);
       tuckHubMenu(false);
       for (const n of names) html.style.removeProperty(n);

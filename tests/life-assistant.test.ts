@@ -478,8 +478,9 @@ test("asked to make a tracker and open it: it's a Sheet, it opens, and the hub's
 
 test("AI Files: every hub has the plugin, the Office page has the pane, and AI-made files are marked", () => {
   const store = readFileSync("shared/pluginStore.ts", "utf8");
-  assert.match(store, /id: `\$\{hub\}-office-ai`[^\n]*name: "AI Files"[^\n]*href: "#\/office\?kind=ai"/);
-  const office = readFileSync("client/src/pages/AriseOffice.tsx", "utf8");
+  assert.match(store, /id: `\$\{hub\}-office-ai`[^\n]*name: "AI Files"[^\n]*href: "#\/pro\?app=essentials-ai"/);
+  // Essentials opens inside the hub (Dec 6, 2026); its AI Files pane is there.
+  const office = readFileSync("client/src/components/office/Essentials.tsx", "utf8");
   assert.match(office, /k === "ai"/);
   assert.match(office, /<AiFiles /);
   const pane = readFileSync("client/src/components/office/AiFiles.tsx", "utf8");

@@ -535,3 +535,5 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 @media (min-width: 768px) { html[data-hub-menu-hidden] [data-duo-grid] { padding-left: 64px !important; } }
 @media (max-width: 767px) { .hub-menu-rail { display: none; } }
 .plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }
+/* WorkHub Essentials inside a hub (components/office/Essentials.tsx): its own heading, so not the hub page's title above it. */
+main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { display: none !important; }

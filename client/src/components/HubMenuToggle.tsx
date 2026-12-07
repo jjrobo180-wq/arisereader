@@ -17,8 +17,13 @@ let auto: null | "hidden" | "shown" = null;
 /** An app that fills the page opening (true) or closing (false): the menu tucks away, then comes back as it was. */
 export function tuckHubMenu(on: boolean) {
   auto = on ? "hidden" : null;
+  // Opening: the page is marked straight away (before the hub draws again), so the menu is gone in the same frame
+  // the app appears, not a moment later.
+  if (on) document.documentElement.setAttribute("data-hub-menu-hidden", "");
   window.dispatchEvent(new Event(AUTO_EVENT));
 }
+/** The collapsed menu's width (quiet-menu.css .hub-menu-rail). */
+export const HUB_RAIL_WIDTH = 64;
 
 /** The hub's side menu, shown or hidden; the page is marked (html[data-hub-menu-hidden]) for the styles to follow. */
 export function useHubMenu() {
