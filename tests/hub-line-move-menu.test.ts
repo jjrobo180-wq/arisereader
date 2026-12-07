@@ -30,3 +30,10 @@ test("the Messenger's Look menu opens to the left of its button so it fits on a 
   assert.match(line, /max-w-\[calc\(100vw-2rem\)\]/);
   assert.ok(!/ left-0/.test(line));
 });
+
+test("Home and Tasks in the bottom bar close the Plugins menu", () => {
+  const s = read("client/src/components/family-hub/PhoneTabBar.tsx");
+  assert.match(s, /const shut = \(\) => \{ if \(pluginsOpen && onPlugins\) onPlugins\(\);/);
+  assert.match(s, /closeStore\(\); shut\(\); onHome\(\);/);
+  assert.match(s, /closeStore\(\); shut\(\); onTasks\(\);/);
+});
