@@ -1,0 +1,33 @@
+name: WorkHub switch check (Essentials, then the menu, in a browser)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npx vite build
+      - name: Install a browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Open Essentials, then pick other menu items
+        timeout-minutes: 6
+        run: node script/workhubSwitchCheck.mjs
+      - name: Save to the workhub-switch-check branch
+        if: always()
+        working-directory: screens
+        run: |
+          git init -q -b workhub-switch-check
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "WorkHub switch check ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" workhub-switch-check
