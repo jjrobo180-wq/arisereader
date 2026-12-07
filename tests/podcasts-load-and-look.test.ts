@@ -17,6 +17,7 @@ test("an empty podcast answer is 'busy' and never kept; the home asks again a fe
 test("on a phone the heading row is one tidy line: Move and Edit as icons, tighter tabs", () => {
   const css = read("client/src/components/super-apps/super-shell.css");
   assert.match(css, /@media \(max-width: 640px\) \{\n\s*\.sx-head-extra \.move-label, \.sx-edit-label \{ display: none; \}/);
-  assert.match(read("client/src/components/family-hub/MoveBetweenHubs.tsx"), /aria-label=\{`Move to \$\{there\}`\}/, "the icon still says what it does");
+  // Move is a ··· menu since Dec 6, 2026 (prototype 2): its button still says what it does.
+  assert.match(read("client/src/components/family-hub/MoveBetweenHubs.tsx"), /aria-label=\{`More for \$\{item\.name\}: move to \$\{there\}`\}/, "the icon still says what it does");
   assert.match(read("client/src/components/super-apps/SuperShell.tsx"), /aria-label="Edit tabs"/);
 });

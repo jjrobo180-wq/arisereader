@@ -103,9 +103,10 @@ test("it runs from LifeHub and FamilyHub, and every app page and Family & settin
   const todo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(todo, /useFamilyTransfer\(\{ space: familySpace \? "family" : "life", on: sync\.loaded && !sync\.recovery/);
   assert.match(todo, /shown === "family" \? <div className="space-y-6">\{LIFE_VIEWS\.family!\(appProps\)\}\{!familySpace && <HubAutoOpenSettings [^\n]*\/>\}<MoveBetweenHubs /);
-  assert.match(todo, /sharedApp\.bar\}\{isSuperApp\(shown\) \? null : moveButton\}/);
+  // Move is in a ··· menu at the right of the page since Dec 6, 2026 (the owner picked prototype 2).
+  assert.match(todo, /sharedApp\.bar\}\{isSuperApp\(shown\) \|\| !moveButton \? null : <div className=\{`flex justify-end/);
   assert.match(todo, /<SuperHeadExtra\.Provider value=\{moveButton\}>/, "a plugin's Move button sits in its heading row");
-  assert.match(todo, /banner=\{<>\{moveButton\}/);
+  assert.match(todo, /banner=\{<>\{moveButton && <div className="flex justify-end">\{moveButton\}<\/div>\}/);
   const hook = readFileSync("client/src/lib/useFamilyTransfer.ts", "utf8");
   assert.match(hook, /if \(put\?\.status !== 409\) return "failed";/, "a save that crossed another is tried once more");
   // The other hub is saved before the app is turned off here.

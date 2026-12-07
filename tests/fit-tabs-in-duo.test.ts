@@ -47,7 +47,7 @@ test("the plugin's heading is one slim row and To Do's Move button sits in it, n
   assert.doesNotMatch(shell, /\{app\.tagline\}<\/p>/);
   const duo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.equal((duo.match(/<SuperHeadExtra\.Provider value=\{moveButton\}>/g) || []).length, 3, "Cooked PT, Arise Notes and Podster (the old Health & Fitness app is gone)");
-  assert.match(duo, /isSuperApp\(shown\) \? null : moveButton/);
+  assert.match(duo, /isSuperApp\(shown\) \|\| !moveButton \? null :/, "not above a plugin: in its heading row");
 });
 
 test("plugins start at the top: no logo, the tabs share the name's row, less space above", () => {
