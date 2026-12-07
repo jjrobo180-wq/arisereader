@@ -38,7 +38,12 @@ test("Home and Tasks in the bottom bar close the Plugins menu", () => {
   assert.match(s, /closeStore\(\); shut\(\); onTasks\(\);/);
 });
 
-test("no All / sub-hub tabs under the title when the hub line or Side hubs already shows the sub-hubs", () => {
-  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"])
-    assert.match(read(f), /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, f);
+test("every look has the hub line, and no hub has the All / sub-hub tabs or the You're-in banner (Dec 7, 2026)", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const s = read(f);
+    assert.ok(!s.includes("<HubBanner "), f);
+    assert.ok(!/phoneLook === "rail" && (<div[^>]*>)?<PhoneRailStrip/.test(s), f);
+  }
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /\{!osCore && <div className="flex items-start gap-2"><PhoneRailStrip/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\{!osOn && <PhoneRailStrip current=/);
 });

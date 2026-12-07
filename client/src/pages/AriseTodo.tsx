@@ -219,7 +219,7 @@ import { phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
-import { HubBanner, useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
+import { useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { lifeSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
@@ -1940,7 +1940,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </div>
     </header>}
     {/* In one of your own hubs: which hub this is (and the hub it's inside), in its colour. */}
-    {!quiet && !phoneLook && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-[#f6f7fc]" />}
     <FocusExit hub={hubTitle} />
     {/* Arise Link: Notes, Journal, plugins and Templates kept the same in the hubs they're linked with (lib/ariseLink.tsx). */}
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
@@ -2041,7 +2040,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
         {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
-        {phoneLook === "rail" && <div className="flex items-start gap-2 lg:hidden"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isSuperApp(shown) && moveButton}</div>}
+        {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
+        {!osCore && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isSuperApp(shown) && moveButton}</div>}
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
           <div className="quiet-crumbs"><span className="flex-1" />
@@ -2052,7 +2052,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
           </div>
           {shown === "home" && <h2 className="quiet-title">Home</h2>}
-            {!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-transparent" tabsOnly />}
         </div>}
         <div className="mx-auto max-w-[1250px]">
 
@@ -2126,7 +2125,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
-          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{isSuperApp(shown) || !moveButton ? null : <div className={`flex justify-end${phoneLook === "rail" ? " max-lg:hidden" : ""}`}>{moveButton}</div>}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026). */}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
+          {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026). */}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
           {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in the hub while the app is open. */}
           {user && isOn("teamchat", family) && <CallRinger token={token} hub={familySpace ? "family" : "life"} answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness

@@ -58,7 +58,7 @@ test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
   assert.match(life, /const quiet = wideLife && \(dsk === "left" \|\| dsk === "right"\) && !osOn && quietMenu\(layout\)/);
   assert.match(life, /data-quiet-menu=\{quiet \? "life" : undefined\}/);
   assert.match(life, /\{!quiet && !phoneLook && <header/);
-  assert.match(life, /\{!quiet && !phoneLook && <HubBanner/);
+  assert.ok(!life.includes("<HubBanner ")); // gone Dec 7, 2026: the hub line shows where you are
   assert.match(life, /renderSectionItems\(quiet \? \["home", \.\.\.sortByUse\(lifeMenuKeys/); // A–Z, or by use (tests/menu-sort.test.ts)
   for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
   assert.match(life, /bellFor\("quiet-row", "Inbox"\)/);

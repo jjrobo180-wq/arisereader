@@ -41,7 +41,7 @@ test("every hub opens its look's menu from the bottom bar", () => {
     assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
     assert.match(src, /look=\{phoneLook\} pluginsOpen=\{lookMenu\}/, page);
     assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
-    assert.match(src, /phoneLook === "rail" && (<div[^>]*>)?<PhoneRailStrip/, page);
+    assert.match(src, /<PhoneRailStrip /, page); // every look since Dec 7, 2026
   }
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   for (const look of ["quiet", "finder", "ipad", "lilac", "rail"]) assert.match(menu, new RegExp(`look === "${look}"`));
@@ -55,9 +55,9 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
-    assert.match(src, /\{!quiet && !phoneLook && <HubBanner/, page);
+
     assert.match(src, /\{\(quiet \|\| phoneLook\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
-    assert.match(src, /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, page);
+    assert.ok(!src.includes("<HubBanner "), page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
 });

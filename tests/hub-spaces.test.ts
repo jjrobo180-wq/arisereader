@@ -93,16 +93,14 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   assert.match(sw, /const all = ordered\(subHubsOf\(spaces, root\)\), open = isOpen\(root\);/);
   assert.match(sw, /if \(!list\) return row;/);
   assert.match(sw, /const on = current === cur \|\| \(!list && inside === hub\)/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /<HubBanner hub=\{space \?\? "work"\} night=\{night\} barBg="bg-slate-100" \/>/);
   // The quiet side menu has no top bar and no tabs on the page: sub-hubs are in the menu under their hub.
   // (On a phone in a phone look the page has no top bar either, so the sub-hub tabs go under the title there, never
   // in the quiet computer layout: tests/phone-looks.test.ts.)
   for (const page of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) {
     const src = read(page);
-    assert.equal(src.split("tabsOnly").length - 1, 1, page);
-    assert.match(src, /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, page);
+    // Since Dec 7, 2026 no hub shows the banner or the sub-hub tabs: the hub line's menu lists the sub-hubs.
+    assert.ok(!src.includes("<HubBanner "), page);
   }
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /<HubBanner hub=\{custom \? customSpace! : familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");
   assert.match(lib, /\{parentName \? `, a sub-hub of \$\{parentName\}` : shared\}/);
   const work = read("client/src/pages/TeacherHub.tsx");
