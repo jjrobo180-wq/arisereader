@@ -221,6 +221,10 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
         const fresh = new Set(added.map((t) => t.id));
         b.tx = [...added, ...b.tx.filter((t) => !fresh.has(t.id) && !removed.has(t.id))];
       });
+      // What the bank actually sent, without amounts or names: tells "no balance given" apart from a real $0 (Dec 7, 2026).
+      console.log("[arise-bank] synced", JSON.stringify({ env: cfg.env, live: !!opts.live, note: note ? note.slice(0, 60) : undefined, status, tx: added.length,
+        accounts: (acc.accounts ?? []).map((a: any) => ({ type: a.type, subtype: a.subtype, current: a.balances?.current === null || a.balances?.current === undefined ? "none" : a.balances.current === 0 ? "zero" : "set",
+          available: a.balances?.available === null || a.balances?.available === undefined ? "none" : a.balances.available === 0 ? "zero" : "set", updated: a.balances?.last_updated_datetime ?? null })) }));
       if (!note && status === "NOT_READY") note = `${item.institution} is still sending your transactions to Plaid. They show up here by themselves, usually within a few minutes.`;
       return note ? { note } : {};
     } catch (e: any) {
