@@ -194,23 +194,25 @@ export function TeamAppPage({ appKey }: { appKey: string }) {
 }
 
 /** The menu entries for the team's apps, and the App Store. */
-export function TeamAppsNav({ current, onOpen, compact }: { current: string | null; onOpen: (key: string | null) => void; compact?: boolean }) {
+export function TeamAppsNav({ current, onOpen, compact, underline }: { current: string | null; onOpen: (key: string | null) => void; compact?: boolean; /** The hub's underlined tab row (pages/ParaTeam.tsx inside a hub). */ underline?: boolean }) {
   const p = usePara();
   const apps = teamApps(p);
-  const cls = (on: boolean) => compact
+  const cls = (on: boolean) => underline
+    ? `-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold transition ${on ? "border-[#6e5ae0] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`
+    : compact
     ? `relative inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold ${on ? "bg-teal-700 text-white" : "bg-slate-100 text-slate-700"}`
     : `flex min-h-11 items-center gap-3 rounded-xl px-3 text-left text-[15px] ${on ? "bg-teal-700 font-bold text-white" : "font-semibold text-slate-700 hover:bg-white"}`;
   return <>
-    {!compact && apps.length > 0 && <p className="mt-3 px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Team apps</p>}
+    {!compact && !underline && apps.length > 0 && <p className="mt-3 px-3 pb-1 text-[11px] font-bold uppercase tracking-wide text-slate-500">Team apps</p>}
     {apps.map((a) => {
       const Icon = appIcon(a);
       return <button key={a.key} type="button" onClick={() => (a.kind === "office" ? openOffice(a) : onOpen(a.key))} aria-current={current === a.key ? "page" : undefined} className={cls(current === a.key)} data-testid={`para-nav-app-${a.key}`}>
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-white" style={{ background: a.color }}><Icon className="h-3.5 w-3.5" /></span>
-        <span className={compact ? "" : "min-w-0 flex-1 truncate"}>{a.name}</span>
+        <span className={compact || underline ? "" : "min-w-0 flex-1 truncate"}>{a.name}</span>
       </button>;
     })}
     <button type="button" onClick={() => onOpen(null)} aria-current={current === "" ? "page" : undefined} className={cls(current === "")} data-testid="para-nav-store">
-      <ShoppingBag className="h-[18px] w-[18px] shrink-0" /><span className={compact ? "" : "flex-1"}>Plugin Store</span>
+      <ShoppingBag className="h-[18px] w-[18px] shrink-0" /><span className={compact || underline ? "" : "flex-1"}>Plugin Store</span>
     </button>
   </>;
 }

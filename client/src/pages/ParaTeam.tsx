@@ -18,6 +18,7 @@ import { BulletinSection } from "@/components/para-team/Bulletins";
 import { CalendarSection, MessagesSection, ScheduleSection, TasksSection, TodaySection } from "@/components/para-team/DaySections";
 import { DataSection, DocsSection, LessonsSection, StudentsSection, TeamSection } from "@/components/para-team/WorkSections";
 import { TeamAppPage, TeamAppsNav, TeamStore } from "@/components/para-team/TeamApps";
+import { PageHead, plain, primary } from "@/components/family-hub/ui";
 
 const SECTIONS: Array<{ id: Section; label: string; icon: LucideIcon }> = [
   { id: "today", label: "Today", icon: Home },
@@ -232,7 +233,33 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
 
   return (
     <ParaProvider value={para}>
-      <header className={`${embedded ? "rounded-2xl bg-white ring-1 ring-slate-200" : "sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur"} print:hidden`}>
+      {/* Inside a hub: the head every plugin has (the owner, Dec 7, 2026: "make it look like the rest of the plugins and the
+          new themes"): its name, the team as the title, one line under it, the buttons at the right, then the sections as
+          the underlined row of tabs other plugins use. */}
+      {embedded && <div className="space-y-4 print:hidden" data-testid="para-head">
+        <PageHead eyebrow="Para Team" title={team.name}
+          blurb={`${team.members.filter((m) => !m.left).length} on the team · ${para.lead ? "you're a lead" : "you're a para"}`}
+          action={<div className="flex flex-wrap items-center gap-2">
+            {teams.length > 1
+              ? <select value={teamId} onChange={(e) => (e.target.value === "__new" ? onNew() : onPick(e.target.value))} aria-label="Team" className={`${plain} min-h-11 max-w-[220px] pr-2`}>
+                  {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  <option value="__new">+ Start or join another team</option>
+                </select>
+              : <button type="button" onClick={onNew} className={`${plain} min-h-11 px-4`}>Another team</button>}
+            {para.lead && <button type="button" onClick={() => go("team")} className={`${primary} min-h-11 px-5`}><Users className="h-4 w-4" />Invite paras</button>}
+          </div>} />
+        <nav aria-label="Para Team" className="-mx-1 flex gap-1 overflow-x-auto border-b border-slate-200 px-1 [scrollbar-width:none]" data-testid="para-tabs">
+          {SECTIONS.map((s) => {
+            const on = section === s.id, n = badge(s.id), Icon = s.icon;
+            return <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? "page" : undefined}
+              className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold transition ${on ? "border-[#6e5ae0] text-slate-900" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+              <Icon className="h-4 w-4" />{s.label}{n > 0 && <span className="ml-0.5 rounded-full bg-rose-500 px-1.5 text-[11px] font-bold text-white">{n}</span>}
+            </button>;
+          })}
+          <TeamAppsNav underline current={appNav} onOpen={openApp} />
+        </nav>
+      </div>}
+      {!embedded && <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
         <div className={`mx-auto flex h-16 items-center gap-2 px-3 ${embedded ? "" : "max-w-7xl sm:px-6"}`}>
           {back && <button type="button" onClick={back.go} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-600 hover:bg-slate-100" aria-label={`Back to ${back.label}`}><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">{back.label}</span></button>}
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white"><HeartHandshake className="h-5 w-5" /></span>
@@ -250,7 +277,7 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
           {para.lead && <button type="button" onClick={() => go("team")} className={`${PRIMARY} min-h-10 shrink-0 px-3`}><Users className="h-4 w-4" /><span className="hidden sm:inline">Invite paras</span><span className="sm:hidden">Invite</span></button>}
         </div>
         {/* Phones: the menu is a row of tabs that scrolls sideways. */}
-        <nav aria-label="Para Team" className={`flex gap-1 overflow-x-auto px-3 pb-2 ${embedded ? "" : "lg:hidden"}`} data-testid="para-tabs">
+        <nav aria-label="Para Team" className="flex gap-1 overflow-x-auto px-3 pb-2 lg:hidden" data-testid="para-tabs">
           {SECTIONS.map((s) => {
             const on = section === s.id, n = badge(s.id), Icon = s.icon;
             return <button key={s.id} type="button" onClick={() => go(s.id)} aria-current={on ? "page" : undefined}
@@ -260,8 +287,8 @@ function TeamScreen({ teamId, teams, onPick, onNew, onGone, say, back }: {
           })}
           <TeamAppsNav compact current={appNav} onOpen={openApp} />
         </nav>
-      </header>
-      <div className={embedded ? "flex gap-6 py-4" : "mx-auto flex max-w-7xl gap-6 px-3 py-5 sm:px-6"}>
+      </header>}
+      <div className={embedded ? "flex gap-6 pt-6" : "mx-auto flex max-w-7xl gap-6 px-3 py-5 sm:px-6"}>
         {/* Inside a hub, the hub's menu is the menu: Para Team's sections are the row of tabs above. */}
         {!embedded && <nav aria-label="Para Team" className="sticky top-20 hidden h-fit w-56 shrink-0 flex-col gap-0.5 lg:flex print:hidden">
           {SECTIONS.map((s) => {
