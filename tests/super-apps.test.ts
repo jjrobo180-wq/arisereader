@@ -182,11 +182,11 @@ test("each app runs inside To Do's frame: To Do's heading and row of pages, its 
   // Cooked and Cooked PT: their screens, To Do's look on the page while they show.
   const ui = read("client/src/pages/fit/fitUi.tsx");
   assert.match(ui, /export const DUO_CSS = `html\[data-fit-duo="light"\]/);
-  assert.match(ui, /\+ LAYOUT_CSS \+ DUO_CSS;/);
+  assert.match(ui, /\+ LAYOUT_CSS \+ DUO_CSS \+ PAGES_CSS;/);
   assert.match(ui, /export function useDuoLook\(mode: "light" \| "dark" \| null\)/);
   const fit = read("client/src/pages/fit/FitApp.tsx");
   assert.match(fit, /useDuoLook\(embed \? \(embed\.night \? "dark" : "light"\) : null\);/);
-  assert.match(fit, /if \(embed\) return <PointsModeCtx\.Provider[^\n]*data-testid="fit-app" data-fit-embed="duo">/);
+  assert.match(fit, /if \(embed\) return <PointsModeCtx\.Provider[^\n]*\n\s*<div className="min-w-0" style=\{\{ color: C\.text, \.\.\.font \}\} data-testid="fit-app" data-fit-embed="duo"/);
   assert.match(fit, /const tabIds: Tab\[\] = embed \? groups\.map\(\(g\) => g\.id\)/, "in To Do, Health & Fitness shows its grouped pages (Daily, Food, Training...)");
   assert.match(fit, /\{!embed && <AllAccessPopup app="fit"/, "To Do has its own All Access pop-up");
   const tr = read("client/src/pages/trainer/TrainerApp.tsx");

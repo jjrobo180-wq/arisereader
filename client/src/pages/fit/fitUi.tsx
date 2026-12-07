@@ -6,7 +6,7 @@
 // change repaints the whole app at once. Shared by Cooked and Cooked PT.
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Moon, Smartphone, Sun, X } from "lucide-react";
+import { ArrowLeft, Check, Moon, Smartphone, Sun, X } from "lucide-react";
 import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { DRAG_START, dragOffset, shouldDismiss } from "@shared/sheetDrag";
@@ -73,6 +73,17 @@ const DUO_TYPE = {
   display: "'Barlow', Arial, Helvetica, sans-serif", font: "'Barlow', Arial, Helvetica, sans-serif", "display-w": "800", "display-case": "none", "display-ls": "-.01em",
   rk: "1", "btn-font": "var(--fit-font)", "btn-case": "none", "btn-size": "16px", num: "'Barlow', Arial, Helvetica, sans-serif",
 };
+/** Workouts in a hub (Dec 7, 2026): its screens open in the page; only the newest shows, and the page hides under it.
+ *  A full-screen layer (the live workout, its report) lies in the page's flow instead of over everything. And the
+ *  plain hub look: the hub's Inter type, white cards with a hairline, no cover art (FitPlainCtx). */
+const PAGES_CSS = `[data-fit-subpages]:empty{display:none}[data-fit-subpages]>[data-fit-subpage]:not(:last-child){display:none}`
+  + `[data-fit-pages]:has(>[data-fit-subpages]>[data-fit-subpage])>[data-fit-pagebody]{display:none}`
+  + `[data-fit-subpages]>[data-fit-subpage]>.fixed.inset-0{position:relative!important;inset:auto!important;z-index:auto!important;min-height:70vh;padding-top:0!important;background:transparent!important}`
+  + `[data-fit-subpages]>[data-fit-subpage]>.fixed.inset-0>.absolute.inset-0{display:none}`
+  + `[data-fit-workouts]{--fit-font:'Inter',system-ui,sans-serif;--fit-display:'Inter',system-ui,sans-serif;--fit-num:'Inter',system-ui,sans-serif;--fit-display-w:700;--fit-display-case:none;--fit-display-ls:-.01em;--fit-btn-font:'Inter',system-ui,sans-serif;--fit-btn-case:none;--fit-btn-size:15px;font-family:'Inter',system-ui,sans-serif}`
+  + `html[data-fit-duo="light"] [data-fit-workouts]{--fit-bg:#ffffff;--fit-glow:linear-gradient(#fff,#fff);--fit-card:#ffffff;--fit-card-bg:#ffffff;--fit-card-shadow:0 0 0 1px #ebebea;--fit-card2:#f7f7f5;--fit-line:#ebebea;--fit-text:#191919;--fit-dim:#787774;--fit-steel:#55534e;--fit-track:#efefed}`
+  + `html[data-fit-duo="dark"] [data-fit-workouts]{--fit-card-shadow:0 0 0 1px var(--fit-line)}`
+  + `[data-fit-workouts] .rounded-\\[1\\.5rem\\]{border-radius:14px}`;
 /** Wins over every Cooked theme and layout (they set the same variables on the same element). */
 const important = (t: Record<string, string>) => Object.entries(t).map(([k, x]) => `--fit-${k}:${x} !important`).join(";");
 export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.light, ...DUO_TYPE })}}html[data-fit-duo="dark"]{${important({ ...DUO_TOKENS.dark, ...DUO_TYPE })}}`
@@ -84,6 +95,12 @@ export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.l
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
 /** True inside Arise To Do (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
+/** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
+ *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
+ *  closes (FitApp.tsx); null everywhere else, so every other screen keeps its sheets. */
+export const FitPagesCtx = createContext<HTMLElement | null>(null);
+/** The plain hub look for Workouts (Dec 7, 2026): no cover art, plain cards, the hub's type and lilac. */
+export const FitPlainCtx = createContext(false);
 /** The app's name where people read it: "Arise Health & Fitness" inside Arise To Do (Nov 24, 2026), "Cooked" in the
  *  Cooked app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
@@ -104,7 +121,7 @@ export const THEME_CSS = BASE_CSS + PALETTE_IDS.map((id) =>
   `[data-fit-theme="dark"][data-fit-black="1"][data-fit-palette="${id}"]{${vars({ ...BLACK, ...paletteTokens(id, "dark", true) })}}`).join("")
   // Before a theme is set (or on pages without one), Ember's extras are the defaults.
   + `:root{${vars(paletteTokens("ember", "light"))}}[data-fit-theme="dark"]{${vars(paletteTokens("ember", "dark"))}}`
-  + LAYOUT_CSS + DUO_CSS;
+  + LAYOUT_CSS + DUO_CSS + PAGES_CSS;
 
 // "lime" is the accent's old name (it was lime green); every screen uses it, so it keeps the name.
 export const C = { bg: v("bg"), card: v("card"), card2: v("card2"), line: v("line"), text: v("text"), dim: v("dim"), lime: v("accent"), orange: v("amber"), blue: v("blue"), pink: v("pink"), red: v("red"), steel: v("steel"), green: v("green"), track: v("track"), emberSoft: v("ember-soft"), tint: v("tint"), body: v("body"), muscle: v("muscle"), gap: v("gap"), nav: v("nav"), navBorder: v("nav-border"), navShadow: v("nav-shadow"), ink: "var(--fit-on-accent)", deep: "var(--fit-accent-deep)", hi: "var(--fit-accent-hi)" };
@@ -380,6 +397,9 @@ export function Columns({ items, color = C.lime }: { items: { label: string; val
  *  "fixed" screen inside it: it opened partway down the list, with the screen behind showing at its
  *  sides. On the body nothing can. */
 export function Layer({ children }: { children: ReactNode }) {
+  const host = useContext(FitPagesCtx);
+  // In Workouts' page (FitPagesCtx): in the page, as the newest page, never over it.
+  if (host) return createPortal(<div data-fit-subpage="">{children}</div>, host);
   if (typeof document === "undefined" || !document.body) return <>{children}</>;
   return createPortal(children, document.body);
 }
@@ -440,8 +460,9 @@ function useSheetDrag(onClose: () => void) {
 export function Sheet({ title, onClose, children, testId, right, inline, top, footer, tall }: { title: string; onClose: () => void; children: ReactNode; testId?: string; right?: ReactNode; inline?: boolean; top?: ReactNode; footer?: ReactNode; tall?: boolean }) {
   useEffect(() => { if (inline) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, inline]);
   const duo = useContext(InDuoCtx);
+  const pages = useContext(FitPagesCtx);
   // The page behind a bottom sheet stays put while the sheet is open (it used to scroll along under your finger).
-  useEffect(() => (duo && !inline ? lockPageScroll({ fixed: true }) : undefined), [duo, inline]);
+  useEffect(() => (duo && !inline && !pages ? lockPageScroll({ fixed: true }) : undefined), [duo, inline, pages]);
   const sheet = useSheetDrag(onClose);
   const plainFooter = footer ? <div className="mt-6">{footer}</div> : null;
   // On its own (not inside To Do) a screen's main button sticks to the bottom of what scrolls, as it did before.
@@ -451,6 +472,15 @@ export function Sheet({ title, onClose, children, testId, right, inline, top, fo
       : <div className="mb-3 flex items-end justify-between px-1"><h1 className="text-[46px] leading-[.95]" style={display}>{title}</h1>{right}</div>}
     {top}{children}{plainFooter}
   </div>;
+  // Workouts in a hub: a page of its own in the page, with Back, its title and its buttons (no pop-up).
+  if (pages) return <Layer><section aria-label={title} data-testid={testId} data-fit-page="">
+    <div className="flex min-h-11 items-center justify-between gap-3">
+      <button type="button" onClick={onClose} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[14px] font-medium hover:bg-black/5" style={{ color: C.dim }} data-testid="fit-page-back"><ArrowLeft className="h-4 w-4" />Back</button>
+      {right && <div className="flex items-center gap-2">{right}</div>}
+    </div>
+    <h2 className="mb-4 mt-1 text-[26px] font-bold leading-tight tracking-[-0.02em]" style={{ color: C.text }}>{title}</h2>
+    {top}{children}{plainFooter}
+  </section></Layer>;
   // Inside To Do: To Do's own box (from the bottom on a phone, centered on a computer) over a dimmed page,
   // not a screen sliding over everything, so the menu and the app stay where they were.
   if (duo) return <Layer><div className="kb-sheet fit-duo-scrim fixed inset-0 z-[80] flex items-end justify-center bg-[#16152a]/65 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>

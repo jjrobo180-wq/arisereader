@@ -1,7 +1,7 @@
 // Today's workout, built for you (like Fitbod): it trains your freshest muscle group with the equipment
 // and time you have (shared/fitRecovery.ts). Swap any exercise, shuffle the whole thing, or change the
 // time, equipment or focus. The day's plan stays put until you change it or finish it.
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { ArrowLeftRight, Check, Clock3, Dumbbell, Play, Shuffle, SlidersHorizontal } from "lucide-react";
 import { CATALOG_BY_ID, dayKey, type FitData } from "@shared/fit";
 import { EQUIP_LABEL, FOCUS_LABEL, PART_NAME, alternatives, generateWorkout, prescription, recovery, type Equip, type Focus, type GenItem, type GenWorkout } from "@shared/fitRecovery";
@@ -10,7 +10,7 @@ import { planned, startWorkout } from "./FitTrain";
 import { Art, type ArtKind } from "./fitArt";
 import { gymLabel } from "@shared/fitGym";
 import { recColor } from "./FitBody";
-import { Btn, C, Sheet, Title, cardStyle, display, haptic, stagger } from "./fitUi";
+import { Btn, C, FitPlainCtx, Sheet, Title, cardStyle, display, haptic, stagger } from "./fitUi";
 
 type Opts = { equip: Equip; mins: number; focus: Focus | "auto" };
 const OPTS_KEY = "arise-fit-smart-options";
@@ -73,36 +73,45 @@ export function SmartWorkoutCard({ data, list, onStart, testId = "fit-smart", co
     setItems(next);
   };
   const start = () => { haptic("medium"); onStart(startWorkout({ name: plan.title, programId: "smart", dayId: dayKey(), exercises: sets })); };
+  // Workouts in a hub (Dec 7, 2026): the plain look, no cover art; the same options, swaps, shuffle and Start.
+  const plain = useContext(FitPlainCtx);
+  const chip = plain ? "flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium" : "flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold";
+  const chipStyle = plain ? { background: C.card, boxShadow: `inset 0 0 0 1px ${C.line}`, color: C.text } : { background: C.card2 };
   return <div className="fit-in overflow-hidden rounded-[18px]" style={cardStyle} data-testid={testId}>
-    <Art kind={FOCUS_ART[plan.focus]} className="h-[128px]">
+    {plain ? <div className="px-4 pt-4" data-testid={`${testId}-head`}>
+      <p className="text-[12.5px] font-medium" style={{ color: C.dim }}>{doneToday ? "Done today · build another" : "Today's workout · built for you"}</p>
+      <h3 className="mt-0.5 text-[24px] font-bold leading-tight tracking-[-0.02em]" style={{ color: C.text }}>{plan.title}</h3>
+      <p className="mt-0.5 text-[13.5px]" style={{ color: C.dim }}>{plan.muscles.slice(0, 4).map((p) => PART_NAME[p]).join(" · ")}</p>
+    </div> : <Art kind={FOCUS_ART[plan.focus]} className="h-[128px]">
       <span className="absolute inset-x-4 bottom-3.5 text-white">
         <span className="block text-[12px] tracking-[.16em] opacity-90" style={display}>{doneToday ? "Done today · build another" : "Today's workout · built for you"}</span>
         <span className="block text-[34px] leading-[.95]" style={display}>{plan.title}</span>
         <span className="block text-[13px] font-semibold opacity-90">{plan.muscles.slice(0, 4).map((p) => PART_NAME[p]).join(" · ")}</span>
       </span>
-    </Art>
+    </Art>}
     <div className="p-4 pt-3">
       {!open && <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 w-full items-center justify-between rounded-[12px] px-3 text-[14px] font-semibold" style={{ background: C.card2 }} data-testid={`${testId}-see`}><span>{plan.items.length} exercises · about {plan.mins} min</span><span style={{ color: C.lime }}>See exercises</span></button>}
       {open && <><div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-        <button type="button" onClick={() => setOptions(true)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold" style={{ background: C.card2 }} data-testid={`${testId}-options`}><Clock3 className="h-4 w-4" />{opts.mins} min</button>
-        <button type="button" onClick={() => setOptions(true)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold" style={{ background: C.card2 }}><Dumbbell className="h-4 w-4" />{opts.equip === "mygym" && data.profile.gym ? gymLabel(data.profile.gym) : EQUIP_LABEL[opts.equip]}</button>
-        <button type="button" onClick={() => setOptions(true)} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold" style={{ background: C.card2 }}><SlidersHorizontal className="h-4 w-4" />{opts.focus === "auto" ? "Auto focus" : FOCUS_LABEL[opts.focus]}</button>
-        <button type="button" onClick={() => { haptic("light"); shuffle(); }} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold" style={{ background: C.card2 }} data-testid={`${testId}-shuffle`}><Shuffle className="h-4 w-4" />Shuffle</button>
+        <button type="button" onClick={() => setOptions(true)} className={chip} style={chipStyle} data-testid={`${testId}-options`}><Clock3 className="h-4 w-4" />{opts.mins} min</button>
+        <button type="button" onClick={() => setOptions(true)} className={chip} style={chipStyle}><Dumbbell className="h-4 w-4" />{opts.equip === "mygym" && data.profile.gym ? gymLabel(data.profile.gym) : EQUIP_LABEL[opts.equip]}</button>
+        <button type="button" onClick={() => setOptions(true)} className={chip} style={chipStyle}><SlidersHorizontal className="h-4 w-4" />{opts.focus === "auto" ? "Auto focus" : FOCUS_LABEL[opts.focus]}</button>
+        <button type="button" onClick={() => { haptic("light"); shuffle(); }} className={chip} style={chipStyle} data-testid={`${testId}-shuffle`}><Shuffle className="h-4 w-4" />Shuffle</button>
       </div>
       {plan.why && <p className="mt-2 px-0.5 text-[13px] leading-snug" style={{ color: C.dim }}>{plan.why} About {plan.mins} min.</p>}
       <ol className="mt-2">{plan.items.map((it, i) => {
         const w = sets[i]?.sets[0]?.weight ?? 0;
         const timed = /s$/.test(it.reps) || CATALOG_BY_ID.get(it.exId)?.timed;
         return <li key={`${it.exId}-${i}`} className="fit-slide flex items-center gap-3 py-2.5" style={{ ...stagger(i, 0.04), ...(i ? { borderTop: `1px solid ${C.line}` } : {}) }}>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[16px]" style={{ ...display, background: C.tint, color: C.lime }}>{i + 1}</span>
+          {plain ? <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold" style={{ background: C.card2, color: C.dim }}>{i + 1}</span>
+            : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[16px]" style={{ ...display, background: C.tint, color: C.lime }}>{i + 1}</span>}
           <span className="min-w-0 flex-1"><span className="block truncate text-[16px] font-semibold">{it.name}</span>
             <span className="flex items-center gap-1.5 text-[12px]" style={{ color: C.dim }}><span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: recColor(rec[it.muscle].pct) }} />{PART_NAME[it.muscle]} · {it.sets} × {it.reps}{!timed && w ? ` · ${w} ${u}` : ""}</span></span>
-          <button type="button" onClick={() => swap(i)} aria-label={`Swap ${it.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-full" style={{ background: C.card2 }} data-testid={`${testId}-swap-${i}`}><ArrowLeftRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => swap(i)} aria-label={`Swap ${it.name}`} title="Swap for another exercise" className={`grid h-10 w-10 shrink-0 place-items-center ${plain ? "rounded-lg hover:bg-black/5" : "rounded-full"}`} style={plain ? { color: C.dim } : { background: C.card2 }} data-testid={`${testId}-swap-${i}`}><ArrowLeftRight className="h-4 w-4" /></button>
         </li>;
       })}</ol>
       {!plan.items.length && <p className="py-4 text-center text-[14px]" style={{ color: C.dim }}>Nothing fits that equipment. Try another option.</p>}
       </>}
-      <Btn className="mt-2 w-full !min-h-[52px] !text-[19px]" disabled={!plan.items.length} onClick={start} testId={`${testId}-start`}><Play className="h-5 w-5" fill="currentColor" />Start workout</Btn>
+      <Btn className={`mt-2 w-full !min-h-[52px] ${plain ? "!text-[16px]" : "!text-[19px]"}`} disabled={!plan.items.length} onClick={start} testId={`${testId}-start`}><Play className="h-5 w-5" fill="currentColor" />Start workout</Btn>
     </div>
     {options && <OptionsSheet opts={opts} hasGym={!!data.profile.gym} onClose={() => setOptions(false)} onChange={(o) => { setOpts(o); haptic("light"); }} />}
   </div>;

@@ -1928,7 +1928,7 @@ function TeacherHubPage() {
                   : view.kind === "waiting" || view.kind === "saving" ? <span className="inline-flex items-center gap-2"><Save className="h-4 w-4" />Saving…</span>
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
-            {tab === "overview" && <h2 className="quiet-title">Home</h2>}
+            {tab === "overview" && !kitOpen && !store && <h2 className="quiet-title">Home</h2>}
           </div>}
           {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
               file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}

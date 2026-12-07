@@ -66,11 +66,15 @@ test("spread puts the workouts apart, the last on the last day", () => {
   assert.deepEqual(spread(3, 0), []);
 });
 
-test("in a hub, Workouts is the week with today's Start, and the rest of Train is under More", () => {
+test("in a hub, Workouts is the week with today's Start, Build a workout, and every part listed under it", () => {
   const app = readFileSync(new URL("../client/src/pages/fit/FitApp.tsx", import.meta.url), "utf8");
-  assert.match(app, /if \(embed && inline\) return <div data-testid="fit-app-train">\s*<WorkoutsWeek/);
-  assert.match(app, /trainMore && <Sheet title="Workouts"/);
+  assert.match(app, /return <div data-testid="fit-app-train">\s*<WorkoutsWeek data=\{data\} list=\{list\} onStart=\{\(a\) => setActive\(a\)\} onToday=/);
+  assert.match(app, /\{building && <TemplateEditor routine=\{building\} [^\n]*building onClose/);
   const ui = readFileSync(new URL("../client/src/pages/fit/FitWeek.tsx", import.meta.url), "utf8");
-  for (const id of ["fit-week-today", "fit-week-start", "fit-week-more"]) assert.ok(ui.includes(`"${id}"`), id);
+  for (const id of ["fit-week-today", "fit-week-start", "fit-week-build", "fit-week-see"]) assert.ok(ui.includes(`"${id}"`), id);
   assert.match(ui, />This week</);
+  // Every part of Workouts is one tap from the week: nothing hides behind More any more.
+  for (const id of ["build", "empty", "templates", "programs", "types", "library", "videos", "maxes", "history", "stats", "extras", "gym", "scan", "gyms", "ask", "coach", "all"])
+    assert.match(ui, new RegExp(`\\["${id}", "`), id);
+  assert.doesNotMatch(ui, /fit-week-more/);
 });

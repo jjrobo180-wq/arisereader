@@ -58,7 +58,8 @@ test("inside To Do the popup is a keyboard-aware bottom sheet with a handle, pin
 });
 
 test("the page behind a bottom sheet is locked while it is open", () => {
-  assert.match(sheetSrc, /useEffect\(\(\) => \(duo && !inline \? lockPageScroll\(\{ fixed: true \}\) : undefined\), \[duo, inline\]\);/);
+  // Not in Workouts' page (FitPagesCtx, Dec 7, 2026): there a sheet is a page of its own and the page scrolls.
+  assert.match(sheetSrc, /useEffect\(\(\) => \(duo && !inline && !pages \? lockPageScroll\(\{ fixed: true \}\) : undefined\), \[duo, inline, pages\]\);/);
   assert.match(ui, /import \{ lockPageScroll \} from "@\/lib\/scrollLock";/);
 });
 

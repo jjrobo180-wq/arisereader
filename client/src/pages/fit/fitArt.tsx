@@ -2,7 +2,8 @@
 // per kind of training (like Apple Fitness's tiles). It replaces YouTube stills on cards: those came with
 // their own shouting thumbnails ("HUGE CHEST"), and every card looked like a different app. Videos
 // still play from YouTube inside the app; only the covers are ours.
-import type { CSSProperties, ReactNode } from "react";
+import { useContext, type CSSProperties, type ReactNode } from "react";
+import { FitPlainCtx } from "./fitUi";
 import { Dumbbell, Flame, Flower2, Footprints, Home, Mountain, PersonStanding, ScanFace, Target, Timer, Trophy, Wind, Zap, Move } from "lucide-react";
 import type { Program } from "@shared/fit";
 import { CATALOG_BY_ID } from "@shared/fit";
@@ -72,6 +73,9 @@ export function Art({ kind, className = "", style, children, glyph = true }: { k
 /** A small square of the same art, for list rows. */
 export function ArtTile({ kind, size = 48, className = "" }: { kind: ArtKind; size?: number; className?: string }) {
   const a = ART[kind] ?? ART.strength;
+  // Workouts in a hub: a soft lilac square with the glyph, no painted art.
+  if (useContext(FitPlainCtx)) return <span className={`grid shrink-0 place-items-center rounded-[10px] ${className}`} style={{ width: size, height: size, background: "var(--fit-tint)", color: "var(--fit-accent)" }} aria-hidden>
+    <span style={{ width: size * 0.5, height: size * 0.5 }}>{a.glyph({ className: "h-full w-full", strokeWidth: 1.9 })}</span></span>;
   return <span className={`relative grid shrink-0 place-items-center overflow-hidden rounded-[12px] text-white ${className}`} style={{ width: size, height: size, background: `radial-gradient(120% 95% at 0% 0%, rgba(255,255,255,.28), transparent 60%), linear-gradient(135deg, ${a.from}, ${a.to})` }} aria-hidden>
     <span style={{ width: size * 0.56, height: size * 0.56 }}>{a.glyph({ className: "h-full w-full", strokeWidth: 1.9 })}</span>
   </span>;

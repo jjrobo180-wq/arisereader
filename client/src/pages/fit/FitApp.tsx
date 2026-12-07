@@ -12,25 +12,25 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { goToSignIn } from "@/lib/hubs";
-import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, weeklySets, type FitData, type Goal, type Units } from "@shared/fit";
+import { CATALOG, CATALOG_BY_ID, PROGRAM_BY_ID, dayKey, fromKg, goals, nextProgramDay, records, streak, toKg, uid, weeklySets, type FitData, type Goal, type Routine, type Units } from "@shared/fit";
 import { useFitData, useLibrary, type Update } from "./fitStore";
-import { ExerciseDetail, LiveWorkout, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
+import { ExerciseDetail, Library, LiveWorkout, TrainTab, libraryFallback, planned, readActive, startWorkout } from "./FitTrain";
 import { BodyMap } from "./FitBody";
 import { SmartWorkoutCard, smartWorkoutNow } from "./FitSmart";
-import { WorkoutsWeek } from "./FitWeek";
+import { WEEK_GO_TITLE, WorkoutsWeek, type WeekGo } from "./FitWeek";
 import { CircleSheet } from "./FitCircle";
 import { BuddySheet } from "./FitBuddy";
 import { PlusProvider, usePlus } from "./FitPlus";
 import { EatOut, NearbyGyms, RecipesSheet, prefetchNearby } from "./FitNearby";
 import { SiriSheet, useDeepLinks, type SiriAction } from "./FitSiri";
-import { ScanMachine } from "./FitGym";
+import { GymSheet, ScanMachine } from "./FitGym";
 import { programArt } from "./fitArt";
 import { SoundsScreen, PillowTracker } from "./FitSleepLab";
 import { CounterScreen } from "./FitMindExtras";
 import { SleepCheckIn, SleepSheet, sleepLine, useSleepAuto, type SleepGuess } from "./FitSleep";
 import { firstUpToday } from "@/lib/phoneUse";
 import { MedsApp, PeriodApp } from "./FitTrackers";
-import { MaxesApp, TemplatesApp } from "./FitMaxes";
+import { MaxesApp, TemplateEditor, TemplatesApp } from "./FitMaxes";
 import { AppsTab, APP_ICONS, FriendsApp, GuidedApp, RecoveryApp, StepsApp, WaterApp, YourAppsRow } from "./FitApps";
 import { FormCheck } from "./FitForm";
 import { FIT_APP_BY_ID, appsOf, type FitAppId } from "@shared/fitApps";
@@ -57,7 +57,7 @@ import { HealthSheet, RemindersSheet, useHealth } from "./FitHealth";
 import { saveToHealth } from "./fitNative";
 import { DIET_BY_ID, fastingStatus, pointsBudget, pointsOf } from "@shared/fitNutrition";
 import { videoOfTheDay } from "@shared/fitVideos";
-import { Bar, Btn, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
+import { Bar, Btn, FitPagesCtx, FitPlainCtx, InDuoCtx, useDuoLook, C, Card, Columns, Field, Ring, Sheet, Spark, StatusShade, Title, cardStyle, fmtDur, fmtNum, font, glowBg, haptic, inputCls, inputStyle, display, stagger, useFitFonts, Layer, ThemePicker, PointsModeCtx, useFitLayout, useFitTheme, layoutChoice, type LayoutId } from "./fitUi";
 import { BloomFlower, BloomRitual, FitNav, LayoutPicker, ProTiles, StudioTrio, ZenRows, type DayVals } from "./FitLayouts";
 import { AskFitCard, FitAsk } from "./FitAsk";
 import { ProPlusAnalysis, ProPlusBoard } from "./FitProPlus";
@@ -66,7 +66,7 @@ import { TipCard } from "./FitVideo";
 
 type Tab = "today" | "apps" | FitAppId | FitGroupId;
 /** Sheets that open over any tab (from Today, Siri or a link). */
-type Over = "" | "grocery" | "sounds" | "counter" | "pillow" | "vacation" | "circle" | "buddy" | "gyms" | "eat" | "recipes" | "siri" | "scan";
+type Over = "" | "grocery" | "sounds" | "counter" | "pillow" | "vacation" | "circle" | "buddy" | "gyms" | "eat" | "recipes" | "siri" | "scan" | "gym" | "library" | "ask";
 
 /** Ticks once a second while `on` (live timers on Today). */
 function useClock(on: boolean) {
@@ -435,8 +435,20 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
   const [tour, setTour] = useState(false);
   const [settings, setSettings] = useState(false);
   const [coach, setCoach] = useState(false);
-  /** In a hub, Workouts is the week (FitWeek.tsx); More opens the rest of Train over it. */
-  const [trainMore, setTrainMore] = useState(false);
+  /** In a hub, Workouts is the week (FitWeek.tsx). Everything else opens in the page (FitPagesCtx): a part of Train
+   *  (trainGoto: its programs, types, videos, templates or history), today's workout, or a workout being built. */
+  const [trainGoto, setTrainGoto] = useState<string | null>(null);
+  const [todayOpen, setTodayOpen] = useState(false);
+  const [building, setBuilding] = useState<Routine | null>(null);
+  const [pagesHost, setPagesHost] = useState<HTMLElement | null>(null);
+  // A screen opening or closing in the page starts at its top, like a new page.
+  useEffect(() => {
+    if (!pagesHost || typeof MutationObserver === "undefined") return;
+    let n = pagesHost.childElementCount;
+    const mo = new MutationObserver(() => { if (pagesHost.childElementCount !== n) { n = pagesHost.childElementCount; window.scrollTo({ top: 0 }); } });
+    mo.observe(pagesHost, { childList: true });
+    return () => mo.disconnect();
+  }, [pagesHost]);
   // Back from paying a trainer by card (#/fit?paid=cs_…): record it and say so.
   useEffect(() => {
     const m = /[?&]paid=(cs_[A-Za-z0-9_]+)/.exec(window.location.href); if (!m || !token) return;
@@ -602,12 +614,25 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "recipes": return <RecipesSheet inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "eat": return <EatOut inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "train": {
-        const train = (done: () => void) => <TrainWithAsk token={token} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
+        const train = (done: () => void, goto?: string) => <TrainWithAsk token={token} goto={goto} after={<TrainExtras data={data} update={update} onStart={(a) => { done(); setActive(a); }} onVacation={() => setOver("vacation")} />} data={data} update={update} list={list} onStart={(a) => { done(); setActive(a); }} say={say} onCoach={() => setCoach(true)} onMaxes={() => openApp("maxes")} onTemplates={() => openApp("templates")} onGyms={() => setOver("gyms")} />;
         // In a hub (Dec 7, 2026): the week, Monday to Sunday, with today's workout to start; the rest is under More.
-        if (embed && inline) return <div data-testid="fit-app-train">
-          <WorkoutsWeek data={data} list={list} onStart={(a) => { close(); setActive(a); }} onMore={() => setTrainMore(true)} />
-          {trainMore && <Sheet title="Workouts" onClose={() => setTrainMore(false)} testId="fit-train-more">{train(() => { setTrainMore(false); close(); })}</Sheet>}
-        </div>;
+        if (embed && inline) {
+          const openTo = (id: WeekGo) => {
+            if (id === "templates" || id === "maxes") { if (only) setOnlyPart(id); else openApp(id); return; }
+            if (id === "empty") { setActive(startWorkout({ name: "Workout", exercises: [] })); return; }
+            if (id === "coach") { setCoach(true); return; }
+            if (id === "gym" || id === "scan" || id === "gyms" || id === "library" || id === "ask") { setOver(id); return; }
+            setTrainGoto(id);
+          };
+          return <div data-testid="fit-app-train">
+            <WorkoutsWeek data={data} list={list} onStart={(a) => setActive(a)} onToday={() => setTodayOpen(true)} onBuild={() => setBuilding({ id: uid(), name: "", exercises: [] })} onGo={openTo} />
+            {todayOpen && <Sheet title="Today's workout" onClose={() => setTodayOpen(false)} testId="fit-today-page"><SmartWorkoutCard data={data} list={list} onStart={(a) => { setTodayOpen(false); setActive(a); }} testId="fit-week-smart" /></Sheet>}
+            {trainGoto && <Sheet title={WEEK_GO_TITLE[trainGoto as WeekGo] ?? "Workouts"} onClose={() => setTrainGoto(null)} testId="fit-train-more">{train(() => setTrainGoto(null), trainGoto)}</Sheet>}
+            {building && <TemplateEditor routine={building} list={list} data={data} building onClose={() => setBuilding(null)}
+              onSave={(r) => { update((d) => ({ ...d, routines: [...d.routines.filter((x) => x.id !== r.id), r] })); setBuilding(null); say("Saved to your templates."); }}
+              onStartNow={(r) => { setBuilding(null); setActive(startWorkout({ name: r.name.trim() || "Workout", routineId: data.routines.some((x) => x.id === r.id) ? r.id : undefined, exercises: planned(data, r.exercises, list) })); }} />}
+          </div>;
+        }
         return <Sheet inline={inline} title="Train" onClose={close} testId="fit-app-train">{train(close)}</Sheet>;
       }
       case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
@@ -674,15 +699,25 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {over === "counter" && <CounterScreen kind="mind" update={update} say={say} onClose={() => setOver("")} />}
     {over === "grocery" && <GroceryList token={token} data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "scan" && <ScanMachine data={data} update={update} onClose={() => setOver("")} />}
+    {over === "gym" && <GymSheet data={data} update={update} onClose={() => setOver("")} />}
+    {over === "library" && <Library list={list} data={data} onClose={() => setOver("")} />}
+    {over === "ask" && <FitAsk token={token} onClose={() => setOver("")} />}
     {account && <Layer><div className="fixed inset-0 z-[90]"><AccountPrivacy onClose={() => setAccount(false)} /></div></Layer>}
   </>;
   // Inside To Do: To Do's heading and row of pages, then the page, in the page's own flow (To Do scrolls).
-  if (embed) return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><div className="min-w-0" style={{ color: C.text, ...font }} data-testid="fit-app" data-fit-embed="duo">
-    {embed.top({ tabs: tabs.map(([id, label]) => ({ id, label })), tab, go: (id) => go(id as Tab), openSettings: () => setSettings(true), editTabs: () => setEditTabs(true), groupWaiting })}
-    {page}
+  // Workouts (the tracker with Train, Templates and Maxes) in a hub: the plain hub look, and every screen in the page
+  // (the owner, Dec 7, 2026: "access everything without pop up"). Its screens go in data-fit-subpages (FitPagesCtx).
+  const workoutsPage = !!only?.parts.some((x) => x.id === "train");
+  if (embed) return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><FitPlainCtx.Provider value={workoutsPage}><FitPagesCtx.Provider value={workoutsPage ? pagesHost : null}>
+    <div className="min-w-0" style={{ color: C.text, ...font }} data-testid="fit-app" data-fit-embed="duo" data-fit-pages="" data-fit-workouts={workoutsPage ? "" : undefined}>
+    <div data-fit-pagebody="">
+      {embed.top({ tabs: tabs.map(([id, label]) => ({ id, label })), tab, go: (id) => go(id as Tab), openSettings: () => setSettings(true), editTabs: () => setEditTabs(true), groupWaiting })}
+      {page}
+    </div>
+    <div ref={setPagesHost} data-fit-subpages="" data-testid="fit-subpages" />
     {sheets}
     {editTabs && <FitTabsEditor data={data} update={update} onClose={() => setEditTabs(false)} />}
-  </div></PointsModeCtx.Provider>;
+  </div></FitPagesCtx.Provider></FitPlainCtx.Provider></PointsModeCtx.Provider>;
   return <PointsModeCtx.Provider value={data.profile.trackMode === "points"}><div className="fixed inset-0 flex flex-col" style={{ background: glowBg, backgroundColor: C.bg, color: C.text, ...font }} data-testid="fit-app">
     <StatusShade />
     <main id="fit-main" className="min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-[max(14px,var(--sat,env(safe-area-inset-top,0px)))]">
