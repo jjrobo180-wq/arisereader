@@ -70,6 +70,13 @@ export default function BankApp() {
   }, [api, load]);
   // While banks are being checked, look again shortly.
   useEffect(() => { if (!home?.syncing) return; const t = window.setTimeout(() => { void load().then(() => window.dispatchEvent(new Event(BANK_UPDATED))); }, 8000); return () => window.clearTimeout(t); }, [home?.syncing, load]);
+  // A new bank sends its history over minutes to hours: look again every 30 seconds while it does (Dec 6, 2026).
+  const pulling = !!home?.items.some((i) => i.pulling && !i.reconnect);
+  useEffect(() => {
+    if (!pulling) return;
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void load().then(() => window.dispatchEvent(new Event(BANK_UPDATED))); }, 30_000);
+    return () => window.clearInterval(t);
+  }, [pulling, load]);
 
   const connect = async (update?: string) => {
     // A window opened right on the tap isn't blocked; Plaid's page goes into it.
@@ -102,6 +109,7 @@ export default function BankApp() {
       {home.ready && <button type="button" className="ab-btn ab-primary" onClick={() => void connect()} disabled={busy === "connect"} data-testid="bank-connect">{busy === "connect" ? <Loader2 className="ab-spin" size={15} /> : <Plus size={15} />}Connect a bank</button>}
     </header>
     {home.sandbox && <p className="ab-note" data-testid="bank-sandbox"><span>Test mode: banks here are Plaid's pretend ones. Pick any bank and log in with <b>user_good</b> and <b>pass_good</b>. Real banks work once Plaid approves the site for Production.</span></p>}
+    {pulling && !home.waiting && <p className="ab-note ab-wait" data-testid="bank-pulling"><Loader2 className="ab-spin" size={14} /><span>{home.items.filter((i) => i.pulling).map((i) => i.institution).join(" and ")} {home.items.filter((i) => i.pulling).length > 1 ? "are" : "is"} still sending your transactions. New ones show up here by themselves, usually within a few minutes; older months can take a few hours.</span></p>}
     {home.waiting && <p className="ab-note ab-wait"><Loader2 className="ab-spin" size={14} /><span>Finish connecting on Plaid's page, then come back here. Your bank shows up by itself.</span></p>}
     {!home.ready ? <NotSetUp admin={home.admin} api={api} onSaved={() => void load()} />
       : !home.items.length ? <div className="ab-empty" data-testid="bank-empty">

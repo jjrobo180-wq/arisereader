@@ -58,6 +58,7 @@ function plaidDeps() {
   const store = memoryMailStore();
   let synced = false;
   const responses: Record<string, (b: any) => any> = {
+    "/item/webhook/update": () => ({}),
     "/link/token/create": (b) => ({ link_token: "link-sandbox-1", hosted_link_url: `https://hosted.plaid.com/link/x?redirect=${encodeURIComponent(b.hosted_link?.completion_redirect_uri || "")}` }),
     "/link/token/get": () => ({ link_sessions: [{ finished_at: "2026-12-05T10:00:00Z", results: { item_add_results: [{ public_token: "public-1", institution: { name: "First Platypus Bank" } }] } }] }),
     "/item/public_token/exchange": () => ({ access_token: "access-sandbox-secret", item_id: "item1" }),
@@ -137,4 +138,46 @@ test("a refresh that can't get a live balance says so", async () => {
   const r = await syncItem(deps, 1, "item1", { live: true });
   assert.match(String(r.note), /balance Plaid last saved/);
   assert.match(readFileSync("client/src/components/bank/BankApp.tsx", "utf8"), /say\(notes\.find\(Boolean\) \|\| "Up to date"\)/);
+});
+
+// A new Chime connection showed no charges (the owner, Dec 6, 2026): Plaid sends a new bank's history over minutes to
+// hours, and the app asked only once. Now Plaid's webhook says when it's ready, the server checks again on its own
+// until it is, and the app says it's still coming.
+test("a new bank still sending its history: checked again by itself, Plaid's webhook set, and the app says so", async () => {
+  const { deps, calls, store } = plaidDeps();
+  const timers: { ms: number; fn: () => void }[] = [];
+  deps.later = (ms, fn) => { timers.push({ ms, fn }); };
+  let ready = false;
+  const realFetch = deps.fetch!;
+  deps.fetch = (async (url: string, init: any) => {
+    const route = new URL(url).pathname;
+    if (route === "/link/token/create") assert.equal(JSON.parse(init.body).webhook, "https://arisetodo.com/api/bank/webhook");
+    if (route === "/transactions/sync" && !ready) { calls.push(route); return new Response(JSON.stringify({ added: [], modified: [], removed: [], next_cursor: "", has_more: false, transactions_update_status: "NOT_READY" })); }
+    return realFetch(url, init);
+  }) as any;
+  await startLink(deps, 1, {});
+  await finishLinks(deps, 1);
+  let bank: any = await store.getJson("u/1/bank.json");
+  assert.equal(bank.items[0].pulling, true);
+  assert.equal(bank.tx.length, 0);
+  assert.match(String((await syncItem(deps, 1, "item1")).note), /still sending your transactions/);
+  assert.equal(timers[0].ms, 60_000, "checked again a minute later");
+  ready = true;
+  timers[0].fn();
+  await new Promise((r) => setTimeout(r, 20));
+  bank = await store.getJson("u/1/bank.json");
+  assert.equal(bank.items[0].pulling, undefined);
+  assert.deepEqual(bank.tx.map((t: any) => t.id).sort(), ["t1", "t2"]);
+  assert.ok(!calls.includes("/item/webhook/update"), "a new connection already has the webhook");
+  // A connection from before gets the webhook on its next check.
+  delete bank.items[0].hook; await store.putJson("u/1/bank.json", bank);
+  await syncItem(deps, 1, "item1");
+  assert.ok(calls.includes("/item/webhook/update"));
+  assert.equal(((await store.getJson("u/1/bank.json")) as any).items[0].hook, true);
+  const server = readFileSync("server/plaidBank.ts", "utf8");
+  assert.match(server, /app\.post\("\/api\/bank\/webhook"/);
+  assert.match(server, /i\.pulling \? 120e3 : 3600e3/);
+  const ui = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
+  assert.match(ui, /data-testid="bank-pulling"/);
+  assert.match(ui, /window\.setInterval\(/);
 });

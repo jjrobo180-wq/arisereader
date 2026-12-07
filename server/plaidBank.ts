@@ -19,7 +19,8 @@ export const PLAID_KEY = "plaid_config";
 export type PlaidEnv = "sandbox" | "production";
 export type PlaidConfig = { clientId: string; secret: string; env: PlaidEnv };
 
-type Item = { id: string; institution: string; token: string; cursor: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean };
+// `pulling`: Plaid hasn't finished getting the bank's history yet. `hook`: Plaid tells us when new transactions are ready.
+type Item = { id: string; institution: string; token: string; cursor: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean; pulling?: boolean; hook?: boolean };
 type Bank = { items: Item[]; tx: BankTx[]; feedHubs: string[]; fed: Record<string, string[]>; pending: { token: string; at: string; update?: string }[] };
 
 export type BankDeps = {
@@ -31,6 +32,8 @@ export type BankDeps = {
   env?: Record<string, string | undefined>;
   fetch?: typeof fetch;
   now(): number;
+  /** Runs fn later (the follow-up checks after a new connection). Tests pass their own. */
+  later?(ms: number, fn: () => void): void;
 };
 
 const path = (u: number) => `u/${u}/bank.json`;
@@ -80,7 +83,29 @@ async function writeBank(deps: BankDeps, u: number, bank: Bank) {
 }
 const change = <T,>(deps: BankDeps, u: number, fn: (b: Bank) => T | Promise<T>) => serial(`bank${u}`, async () => { const b = await readBank(deps, u); const r = await fn(b); await writeBank(deps, u, b); return r; });
 
-const view = (i: Item): BankItemView => ({ id: i.id, institution: i.institution, accounts: i.accounts, added: i.added, ...(i.lastSync ? { lastSync: i.lastSync } : {}), ...(i.error ? { error: i.error } : {}), ...(i.reconnect ? { reconnect: true } : {}) });
+const view = (i: Item): BankItemView => ({ id: i.id, institution: i.institution, accounts: i.accounts, added: i.added, ...(i.lastSync ? { lastSync: i.lastSync } : {}), ...(i.error ? { error: i.error } : {}), ...(i.reconnect ? { reconnect: true } : {}), ...(i.pulling ? { pulling: true } : {}) });
+
+/** Where Plaid tells the server a bank has new transactions (Dec 6, 2026: a new Chime connection showed no
+ *  charges, because Plaid sends a new bank's history over minutes to hours and the app only asked once). */
+export const webhookUrl = (deps: Pick<BankDeps, "appUrl">) => `${deps.appUrl.replace(/\/+$/, "")}/api/bank/webhook`;
+/** After a new connection, check again at these times until Plaid has the whole history. */
+export const FOLLOW_UPS_MS = [60_000, 3 * 60_000, 10 * 60_000, 30 * 60_000, 2 * 3600e3, 6 * 3600e3];
+const runLater = (deps: BankDeps, ms: number, fn: () => void) => {
+  if (deps.later) return deps.later(ms, fn);
+  const t = setTimeout(fn, ms); (t as any).unref?.();
+};
+function followUp(deps: BankDeps, u: number, id: string, step = 0) {
+  if (step >= FOLLOW_UPS_MS.length) return;
+  runLater(deps, FOLLOW_UPS_MS[step], () => {
+    void (async () => {
+      const item = (await readBank(deps, u)).items.find((i) => i.id === id);
+      if (!item || item.reconnect) return;
+      await syncItem(deps, u, id).catch(() => undefined);
+      const after = (await readBank(deps, u)).items.find((i) => i.id === id);
+      if (after?.pulling) followUp(deps, u, id, step + 1);
+    })().catch(() => undefined);
+  });
+}
 
 const accountOf = (itemId: string, a: any): BankAccount => ({
   id: String(a.account_id), itemId, name: String(a.name || a.official_name || "Account").slice(0, 80), mask: String(a.mask || "").slice(0, 8), type: String(a.type || ""), subtype: String(a.subtype || ""),
@@ -100,6 +125,7 @@ export async function startLink(deps: BankDeps, u: number, opts: { app?: boolean
   const r = await plaid<{ link_token: string; hosted_link_url?: string }>(deps, cfg, "/link/token/create", {
     client_name: "Arise", user: { client_user_id: String(u) }, country_codes: ["US"], language: "en",
     ...(item ? { access_token: decryptSecret(item.token, deps.key) } : { products: ["transactions"], transactions: { days_requested: 180 } }),
+    webhook: webhookUrl(deps),
     hosted_link: { ...(opts.app ? {} : { completion_redirect_uri: back }), url_lifetime_seconds: 1800 },
   });
   if (!r.hosted_link_url) throw new PlaidError("Plaid didn't give a page to connect on. Try again.");
@@ -136,11 +162,12 @@ export async function finishLinks(deps: BankDeps, u: number): Promise<{ added: n
         const inst = it?.item?.institution_id ? await plaid<any>(deps, cfg, "/institutions/get_by_id", { institution_id: it.item.institution_id, country_codes: ["US"] }).catch(() => null) : null;
         institution = String(inst?.institution?.name || institution || "Bank");
       }
-      const item: Item = { id: ex.item_id, institution: institution.slice(0, 80), token: encryptSecret(ex.access_token, deps.key), cursor: "", accounts: [], added: new Date(deps.now()).toISOString() };
+      const item: Item = { id: ex.item_id, institution: institution.slice(0, 80), token: encryptSecret(ex.access_token, deps.key), cursor: "", accounts: [], added: new Date(deps.now()).toISOString(), pulling: true, hook: true };
       const fresh = await change(deps, u, (b) => { if (b.items.some((i) => i.id === item.id)) return false; b.items.push(item); return true; });
       if (!fresh) continue;
       added++;
       await syncItem(deps, u, item.id).catch(() => undefined);
+      followUp(deps, u, item.id);
     }
     if (done) await change(deps, u, (b) => { b.pending = b.pending.filter((x) => x.token !== p.token); });
   }
@@ -169,10 +196,15 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
           return plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
         })
         : await plaid<any>(deps, cfg, "/accounts/get", { access_token: token });
+      // Connections made before Plaid could tell us about new transactions get the webhook now.
+      let hook = item.hook;
+      if (!hook) hook = await plaid(deps, cfg, "/item/webhook/update", { access_token: token, webhook: webhookUrl(deps) }).then(() => true, (e: any) => { console.warn("[arise-bank] webhook", e?.code, e?.message); return false; });
       let cursor = item.cursor;
+      let status = "";
       const added: BankTx[] = [], removed = new Set<string>();
       for (let page = 0; page < 20; page++) {
         const r = await plaid<any>(deps, cfg, "/transactions/sync", { access_token: token, cursor: cursor || undefined, count: 500 });
+        if (page === 0) status = String(r.transactions_update_status || "");
         for (const t of [...(r.added ?? []), ...(r.modified ?? [])]) { const c = cleanTx(t); if (c) added.push(c); }
         for (const t of r.removed ?? []) if (t?.transaction_id) removed.add(String(t.transaction_id));
         cursor = r.next_cursor || cursor;
@@ -183,9 +215,13 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
         if (!i) return;
         i.accounts = (acc.accounts ?? []).map((a: any) => accountOf(id, a));
         i.cursor = cursor; i.lastSync = new Date(deps.now()).toISOString(); delete i.error; delete i.reconnect;
+        if (hook) i.hook = true;
+        // NOT_READY: nothing yet. INITIAL_UPDATE_COMPLETE: the last 30 days, the rest still coming.
+        if (/^(NOT_READY|INITIAL_UPDATE_COMPLETE)$/.test(status)) i.pulling = true; else delete i.pulling;
         const fresh = new Set(added.map((t) => t.id));
         b.tx = [...added, ...b.tx.filter((t) => !fresh.has(t.id) && !removed.has(t.id))];
       });
+      if (!note && status === "NOT_READY") note = `${item.institution} is still sending your transactions to Plaid. They show up here by themselves, usually within a few minutes.`;
       return note ? { note } : {};
     } catch (e: any) {
       await change(deps, u, (b) => { const i = b.items.find((x) => x.id === id); if (i) { i.error = String(e?.message || "Couldn't reach your bank."); if (e?.reconnect) i.reconnect = true; } });
@@ -224,7 +260,8 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
     const u = who(req, res); if (!u) return;
     try {
       const [bank, cfg] = await Promise.all([readBank(deps, u), plaidConfig(deps)]);
-      const stale = bank.items.filter((i) => !i.reconnect && (!i.lastSync || Date.parse(i.lastSync) < deps.now() - 3600e3));
+      // A bank still sending its history is checked every 2 minutes while the app is open; the others hourly.
+      const stale = bank.items.filter((i) => !i.reconnect && (!i.lastSync || Date.parse(i.lastSync) < deps.now() - (i.pulling ? 120e3 : 3600e3)));
       for (const i of stale) void syncItem(deps, u, i.id);
       if (bank.pending.length) void finishLinks(deps, u); // Plaid's page lasts 30 minutes; after that the app stops saying it's waiting
       const today = new Date(deps.now()).toISOString().slice(0, 10);
@@ -279,6 +316,23 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
     if (!hub) return res.status(400).json({ message: "Which hub?" });
     await change(deps, u, (b) => { b.fed[hub] = Array.from(new Set([...(b.fed[hub] ?? []), ...ids])); });
     res.json({ ok: true });
+  });
+
+  // Plaid says a bank has new transactions (or the first ones are ready): check that bank now. No sign-in: Plaid
+  // calls it. It only starts a check with the server's own Plaid keys, never takes data from the call, and each
+  // bank is checked at most once in 20 seconds this way.
+  const lastHook = new Map<string, number>();
+  app.post("/api/bank/webhook", async (req: any, res) => {
+    res.json({ ok: true });
+    const type = String(req.body?.webhook_type || ""), code = String(req.body?.webhook_code || ""), id = String(req.body?.item_id || "");
+    if (!/^[\w-]{6,120}$/.test(id) || !(type === "TRANSACTIONS" || (type === "ITEM" && /ERROR|LOGIN_REPAIRED|PENDING_EXPIRATION/.test(code)))) return;
+    if ((lastHook.get(id) ?? 0) > deps.now() - 20_000) return;
+    lastHook.set(id, deps.now());
+    try {
+      for (const u of (await deps.store.getJson<number[]>(USERS)) ?? []) {
+        if ((await readBank(deps, u)).items.some((i) => i.id === id)) { await syncItem(deps, u, id); break; }
+      }
+    } catch (e: any) { console.warn("[arise-bank] webhook sync", e?.message); }
   });
 
   // The admin's Plaid keys (environment variables win when they're set).

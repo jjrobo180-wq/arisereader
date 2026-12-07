@@ -19,7 +19,8 @@ export type BankTx = {
   category: string; detailed: string;
   pending: boolean; logo?: string; currency: string;
 };
-export type BankItemView = { id: string; institution: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean };
+/** `pulling`: Plaid is still getting this bank's transactions (a new connection fills in over minutes to hours). */
+export type BankItemView = { id: string; institution: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean; pulling?: boolean };
 export type BankFrequency = "weekly" | "monthly" | "yearly";
 export type BankSubscription = { key: string; name: string; amount: number; frequency: BankFrequency; last: string; next: string; count: number; dueDay: number; category: string; logo?: string; accountId: string };
 
