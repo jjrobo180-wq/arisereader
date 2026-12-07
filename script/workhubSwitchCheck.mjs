@@ -24,7 +24,7 @@ await ctx.route("**/*", async (route) => {
     if (url.pathname === "/api/todo-plan") return json(plan);
     if (url.pathname === "/api/teacher-hub/workspace") {
       if (req.method() === "PUT") { saved = req.postDataJSON()?.workspace ?? saved; return json({ ok: true, updatedAt: new Date().toISOString() }); }
-      return json(saved ? { workspace: saved, updatedAt: "2026-12-06T00:00:00.000Z" } : {});
+      return json({ workspace: saved ?? {}, updatedAt: "2026-12-06T00:00:00.000Z" });
     }
     if (url.pathname.startsWith("/api/docs")) return json({ docs: [], folders: [], files: [] });
     if (req.method() !== "GET") return json({ ok: true });
