@@ -8,12 +8,18 @@ import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { LookAgenda, useActiveLook } from "@/components/HubLook";
 import { EVENT_REPEAT_LABEL, EVENT_REPEAT_VALUES, MEMBER_COLORS, addDays, billDue, eventsOn, fromDay, toDay, type FamilyEvent, type EventRepeat } from "@shared/familyHub";
-import { Avatar, FormGroup, FormRow, Label, MemberPicker, Modal, PageHead, Panel, PickField, Toggle, clock12, rowInput, rowSelect, confirmed, danger, inputClass, memberOf, plain, primary, shortDate, type SectionProps } from "./ui";
+import { Avatar, FormGroup, FormRow, Label, MemberPicker, Modal, Panel, PickField, Toggle, clock12, rowInput, rowSelect, confirmed, danger, inputClass, memberOf, plain, primary, shortDate, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
+import { FillWithAiButton } from "@/components/FillWithAi";
 import { addToIphoneCalendar, inIphoneApp, readIphoneEvents, type PhoneEvent } from "@/lib/nativeCalendar";
 import { isNativeApp } from "@/lib/nativeApp";
 import { connectGoogle, useGoogleStatus } from "@/components/teacher-hub/HubGoogle";
 import { googleEventsForCalendar } from "@shared/googleConnect";
+
+type CalView = "month" | "week" | "agenda";
+const CAL_VIEW_KEY = "arise-calendar-view";
+const CAL_VIEWS: [CalView, string][] = [["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]];
+const readCalView = (): CalView => { try { const v = localStorage.getItem(CAL_VIEW_KEY); return v === "month" || v === "week" ? v : "agenda"; } catch { return "agenda"; } };
 
 /** The calendar the iPhone's own events go in (Arise To Do iPhone app). */
 const PHONE_CAL = { id: "iphone", name: "iPhone Calendar", color: "#64748b", show: true };
@@ -92,11 +98,15 @@ function repeatWords(e: FamilyEvent): string {
   return e.until ? `${how} until ${fromDay(e.until).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : how;
 }
 
-export default function FamilyCalendar({ family, setFamily, today, makeId, say, tasks, onOpenTasks, heading }: SectionProps & { tasks: CalendarTask[]; onOpenTasks: () => void; /** A title and line of its own, for a hub that isn't about a family (WorkHub). */ heading?: { title: string; blurb: string } }) {
+export default function FamilyCalendar({ family, setFamily, today, makeId, say, tasks, onOpenTasks, heading, onFill }: SectionProps & { tasks: CalendarTask[]; onOpenTasks: () => void; /** A title and line of its own, for a hub that isn't about a family (WorkHub). */ heading?: { title: string; blurb: string };
+  /** WorkHub's Fill with AI, in the calendar's own heading row (Dec 7, 2026). */ onFill?: () => void }) {
   const { user } = useAuth();
   /** Teachers (and the admin) have a Arise WorkHub calendar to show. */
   const teacher = !!user && (user.role === "teacher" || !!user.isAdmin);
   const [month, setMonth] = useState(() => today.slice(0, 7));
+  // Month, Week or Agenda (the owner picked prototype 4, "Agenda and mini month", Dec 7, 2026): kept on this device.
+  const [calView, setCalViewState] = useState<CalView>(readCalView);
+  const setCalView = (v: CalView) => { setCalViewState(v); try { localStorage.setItem(CAL_VIEW_KEY, v); } catch { /* not kept */ } };
   const [picked, setPicked] = useState(today);
   // A tapped event reminder (shared/notifyLinks.ts eventLink): its day picked, the event lit up.
   useIntent("calendar", (i) => {
@@ -287,38 +297,11 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
     return { date, weekday: d.toLocaleDateString(undefined, { weekday: "short" }), day: String(d.getDate()), month: d.toLocaleDateString(undefined, { month: "short" }),
       items: [...eventsOn(family, date).map((e) => ({ id: e.id, time: e.time, title: e.title })), ...tasks.filter((t) => !t.done && t.due === date).map((t) => ({ id: t.id, time: t.time, title: t.title }))] };
   }) : [];
-  return <div className="space-y-6">
-    {look && <LookAgenda look={look} days={agenda} onPick={setPicked} />}
-    <PageHead eyebrow="Calendar" title={heading?.title ?? "Family calendar"} blurb={heading?.blurb ?? "Everyone's practices, appointments and plans in one place. Switch calendars and people on or off to see just what you need."}
-      action={<div className="flex flex-wrap items-center gap-2"><ShareButton target="calendar" title={heading?.title ?? "Family calendar"} say={say} /><button onClick={() => add()} className={primary + " min-h-11 px-5"}><Plus size={18} /> New event</button></div>} />
-
-    <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
-      <Panel className="self-start" title={first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-        right={<><button onClick={() => shiftMonth(-1)} className={plain} aria-label="Previous month"><ChevronLeft size={17} /></button><button onClick={() => { setMonth(today.slice(0, 7)); setPicked(today); }} className={plain}>Today</button><button onClick={() => shiftMonth(1)} className={plain} aria-label="Next month"><ChevronRight size={17} /></button></>}>
-        <style>{`.fc-month{container-type:inline-size}.fc-chips{display:flex}.fc-dots{display:none}@container (max-width:520px){.fc-chips{display:none}.fc-dots{display:flex}}`}</style>
-        <div className="fc-month"><div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border border-slate-100 bg-slate-100 text-xs">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-slate-50 py-2 text-center text-[11px] font-black uppercase tracking-wider text-slate-400"><span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span></div>)}
-          {cells.map((d) => {
-            const items = itemsOn(d);
-            const inMonth = d.slice(0, 7) === month;
-            return <div key={d} className={`group relative ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
-              <button type="button" onClick={(e) => { e.stopPropagation(); add(d); }} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event"
-                className="absolute right-1 top-1 z-10 hidden h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white opacity-0 shadow-sm transition hover:bg-violet-700 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(min-width:640px)]:inline-flex"><Plus size={14} /></button>
-              <button type="button" onClick={() => { setPicked(d); setDayPop(d); }} onDoubleClick={() => { setDayPop(null); add(d); }} aria-label={`${shortDate(d)}, ${items.length} item${items.length === 1 ? "" : "s"}. Open the day`} aria-pressed={picked === d}
-              className={`flex h-full w-full min-h-[64px] flex-col gap-1 p-1.5 text-left transition sm:min-h-[104px] ${inMonth ? "" : "text-slate-400"} ${picked === d ? "ring-2 ring-inset ring-violet-500" : "hover:bg-violet-50/40"}`}>
-              <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${d === today ? "bg-violet-600 text-white" : ""}`}>{Number(d.slice(8))}</span>
-              <span className="fc-chips min-w-0 flex-col gap-0.5">{items.slice(0, 3).map((it) => <span key={it.key} title={`${it.time ? clock12(it.time) + " " : ""}${it.title}`} className="cal-chip rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight" style={{ background: it.color + "1f", color: it.color, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{it.title}</span>)}{items.length > 3 && <span className="px-1 text-[11px] font-bold text-slate-500">+{items.length - 3} more</span>}</span>
-              <span className="fc-dots flex-wrap items-center gap-0.5">{items.slice(0, 4).map((it) => <span key={it.key} className="h-2 w-2 rounded-full" style={{ background: it.color }} />)}{items.length > 4 && <span className="text-[10px] font-bold leading-none text-slate-500">+{items.length - 4}</span>}</span>
-            </button></div>;
-          })}
-        </div></div>
-      </Panel>
-
-      <div className="space-y-5">
-        <Panel eyebrow={picked === today ? "Today" : "Selected day"} title={shortDate(picked, { weekday: "long", month: "long", day: "numeric" })} right={<button onClick={() => add()} className={plain} aria-label="Add event on this day"><Plus size={16} /></button>}>
-          {dayList(dayItems)}
-        </Panel>
-
+  const title = heading?.title ?? "Family calendar";
+  /** Opens what was tapped: an event to edit, a task in Tasks, a Hub event in the Hub. */
+  const openItem = (it: Item) => { if (it.event) setEditing({ ...it.event }); else if (it.kind === "task") onOpenTasks(); else if (it.kind === "hub") window.location.assign("/#/workhub"); };
+  const pick = (d: string) => { setPicked(d); setMonth(d.slice(0, 7)); };
+  const calendarsPanel = <>
         <Panel eyebrow="Show" title="Calendars">
           <ul className="space-y-1">{family.calendars.map((c) => <li key={c.id} className="flex min-h-10 items-center gap-3">
             <span className="h-3.5 w-3.5 shrink-0 rounded" style={{ background: c.color }} />
@@ -374,7 +357,12 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
             {who.length > 0 && <button onClick={() => setWho([])} className="mt-2 text-xs font-bold text-violet-600">Show everyone</button>}
           </div>}
         </Panel>
-
+  </>;
+  const sideColumn = <div className="space-y-5">
+        <Panel eyebrow={picked === today ? "Today" : "Selected day"} title={shortDate(picked, { weekday: "long", month: "long", day: "numeric" })} right={<button onClick={() => add()} className={plain} aria-label="Add event on this day"><Plus size={16} /></button>}>
+          {dayList(dayItems)}
+        </Panel>
+    {calendarsPanel}
         {upcoming.length > 0 && <Panel eyebrow="Next two weeks" title="Coming up">
           <ul className="space-y-2.5">{upcoming.map((it) => <li key={it.key + it.date}><button onClick={() => { setPicked(it.date); setMonth(it.date.slice(0, 7)); }} className="flex w-full items-center gap-3 text-left">
             <span className="w-14 shrink-0 text-[11px] font-black uppercase text-violet-600">{it.date === today ? "Today" : shortDate(it.date, { weekday: "short", day: "numeric" })}</span>
@@ -382,8 +370,100 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
             {it.time && <span className="shrink-0 text-[11px] text-slate-400">{clock12(it.time)}</span>}
           </button></li>)}</ul>
         </Panel>}
+  </div>;
+  // Week: the 7 days (Sunday first, like the month) of the picked day's week, each a column of what's on.
+  const weekStart = addDays(picked, -fromDay(picked).getDay());
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  // Agenda: two weeks from the picked day, one row a day; the mini month picks the day.
+  const agendaDays = Array.from({ length: 14 }, (_, i) => addDays(picked, i));
+  const itemLine = (it: Item) => <button key={it.key} type="button" onClick={() => openItem(it)} data-focus={it.kind === "event" ? `event:${it.key}` : undefined}
+    className="flex w-full min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50">
+    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: it.color }} />
+    <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-slate-900">{it.title}</span>
+    {it.time && <span className="shrink-0 text-[12.5px] text-slate-500">{clock12(it.time)}</span>}
+  </button>;
+  return <div className="space-y-5">
+    {look && <LookAgenda look={look} days={agenda} onPick={setPicked} />}
+    {/* One row (the owner, Dec 7, 2026): the title, then the view, Fill with AI, Copy link and New event. */}
+    <div className="flex flex-wrap items-center justify-between gap-3" data-testid="calendar-head">
+      <h1 className="min-w-0 text-[28px] font-bold leading-tight tracking-[-0.02em] text-slate-900 sm:text-[30px]">{title}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="tablist" aria-label="Calendar view" className="flex rounded-lg bg-slate-100 p-[3px]" data-testid="calendar-views">{CAL_VIEWS.map(([k, label]) =>
+          <button key={k} type="button" role="tab" aria-selected={calView === k} onClick={() => setCalView(k)} data-testid={`calendar-view-${k}`}
+            className={`min-h-9 rounded-md px-3 text-[13px] ${calView === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "font-medium text-slate-500"}`}>{label}</button>)}</div>
+        {onFill && <FillWithAiButton onClick={onFill} label="Calendar" />}
+        <ShareButton target="calendar" title={title} say={say} label="Copy link" />
+        <button onClick={() => add()} className={primary + " min-h-11 px-5"}><Plus size={18} /> New event</button>
       </div>
     </div>
+
+    {calView === "month" && <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+      <Panel className="self-start" title={first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+        right={<><button onClick={() => shiftMonth(-1)} className={plain} aria-label="Previous month"><ChevronLeft size={17} /></button><button onClick={() => { setMonth(today.slice(0, 7)); setPicked(today); }} className={plain}>Today</button><button onClick={() => shiftMonth(1)} className={plain} aria-label="Next month"><ChevronRight size={17} /></button></>}>
+        <style>{`.fc-month{container-type:inline-size}.fc-chips{display:flex}.fc-dots{display:none}@container (max-width:520px){.fc-chips{display:none}.fc-dots{display:flex}}`}</style>
+        <div className="fc-month"><div className="grid grid-cols-7 gap-px overflow-hidden rounded-2xl border border-slate-100 bg-slate-100 text-xs">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <div key={d} className="bg-slate-50 py-2 text-center text-[11px] font-black uppercase tracking-wider text-slate-400"><span className="sm:hidden">{d[0]}</span><span className="hidden sm:inline">{d}</span></div>)}
+          {cells.map((d) => {
+            const items = itemsOn(d);
+            const inMonth = d.slice(0, 7) === month;
+            return <div key={d} className={`group relative ${inMonth ? "bg-white" : "bg-slate-50/70"}`}>
+              <button type="button" onClick={(e) => { e.stopPropagation(); add(d); }} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event"
+                className="absolute right-1 top-1 z-10 hidden h-6 w-6 items-center justify-center rounded-full bg-violet-600 text-white opacity-0 shadow-sm transition hover:bg-violet-700 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)_and_(min-width:640px)]:inline-flex"><Plus size={14} /></button>
+              <button type="button" onClick={() => { setPicked(d); setDayPop(d); }} onDoubleClick={() => { setDayPop(null); add(d); }} aria-label={`${shortDate(d)}, ${items.length} item${items.length === 1 ? "" : "s"}. Open the day`} aria-pressed={picked === d}
+              className={`flex h-full w-full min-h-[64px] flex-col gap-1 p-1.5 text-left transition sm:min-h-[104px] ${inMonth ? "" : "text-slate-400"} ${picked === d ? "ring-2 ring-inset ring-violet-500" : "hover:bg-violet-50/40"}`}>
+              <span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${d === today ? "bg-violet-600 text-white" : ""}`}>{Number(d.slice(8))}</span>
+              <span className="fc-chips min-w-0 flex-col gap-0.5">{items.slice(0, 3).map((it) => <span key={it.key} title={`${it.time ? clock12(it.time) + " " : ""}${it.title}`} className="cal-chip rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight" style={{ background: it.color + "1f", color: it.color, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{it.title}</span>)}{items.length > 3 && <span className="px-1 text-[11px] font-bold text-slate-500">+{items.length - 3} more</span>}</span>
+              <span className="fc-dots flex-wrap items-center gap-0.5">{items.slice(0, 4).map((it) => <span key={it.key} className="h-2 w-2 rounded-full" style={{ background: it.color }} />)}{items.length > 4 && <span className="text-[10px] font-bold leading-none text-slate-500">+{items.length - 4}</span>}</span>
+            </button></div>;
+          })}
+        </div></div>
+      </Panel>
+      {sideColumn}
+    </div>}
+
+    {calView === "week" && <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+      <Panel className="self-start" title={`${shortDate(weekDays[0], { month: "short", day: "numeric" })} – ${shortDate(weekDays[6], { month: "short", day: "numeric" })}`}
+        right={<><button onClick={() => pick(addDays(picked, -7))} className={plain} aria-label="Previous week"><ChevronLeft size={17} /></button><button onClick={() => pick(today)} className={plain}>Today</button><button onClick={() => pick(addDays(picked, 7))} className={plain} aria-label="Next week"><ChevronRight size={17} /></button></>}>
+        <div className="-mx-1 overflow-x-auto px-1" data-testid="calendar-week"><div className="grid min-w-[760px] grid-cols-7 gap-2">{weekDays.map((d) => {
+          const items = itemsOn(d);
+          return <div key={d} className={`flex min-w-0 flex-col gap-1 rounded-xl p-2 ${d === today ? "bg-violet-50" : "bg-slate-50"}`}>
+            <div className="flex items-baseline justify-between gap-1 px-1 pb-1">
+              <button type="button" onClick={() => setPicked(d)} className="flex items-baseline gap-1.5 text-left"><span className={`text-[11px] font-semibold uppercase ${d === today ? "text-violet-600" : "text-slate-500"}`}>{shortDate(d, { weekday: "short" })}</span><span className={`text-lg font-bold ${d === today ? "text-violet-600" : "text-slate-900"}`}>{Number(d.slice(8))}</span></button>
+              <button type="button" onClick={() => add(d)} aria-label={`Add an event on ${shortDate(d)}`} className="grid h-7 w-7 place-items-center rounded-md text-slate-400 hover:bg-white hover:text-violet-600"><Plus size={14} /></button>
+            </div>
+            {items.length ? items.map((it) => <button key={it.key} type="button" onClick={() => openItem(it)} className="rounded-lg border border-slate-100 bg-white px-2 py-1.5 text-left text-[12.5px] font-semibold leading-snug hover:border-violet-200" style={{ color: it.color }}>
+              {it.time && <span className="block text-[11px] font-medium text-slate-500">{clock12(it.time)}</span>}{it.title}</button>)
+              : <p className="px-1 text-[12px] text-slate-400">Nothing</p>}
+          </div>;
+        })}</div></div>
+      </Panel>
+      {sideColumn}
+    </div>}
+
+    {calView === "agenda" && <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="calendar-agenda">
+      <div className="min-w-0 space-y-5">
+        <section aria-label="Pick a day">
+          <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-slate-900">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
+            <div className="flex"><button onClick={() => shiftMonth(-1)} aria-label="Previous month" className="grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button><button onClick={() => pick(today)} className="h-9 rounded-md px-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100">Today</button><button onClick={() => shiftMonth(1)} aria-label="Next month" className="grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button></div></div>
+          <div className="mt-2 grid grid-cols-7 text-center" data-testid="calendar-mini-month">
+            {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => <span key={i} className="py-1 text-[11px] font-semibold text-slate-400">{d}</span>)}
+            {cells.map((d) => { const has = itemsOn(d).length > 0, inMonth = d.slice(0, 7) === month;
+              return <button key={d} type="button" onClick={() => setPicked(d)} aria-label={shortDate(d, { weekday: "long", month: "long", day: "numeric" })} aria-pressed={picked === d}
+                className={`relative mx-auto grid h-8 w-8 place-items-center rounded-full text-[12.5px] ${d === today ? "bg-violet-600 font-bold text-white" : picked === d ? "font-semibold text-violet-700 ring-2 ring-violet-500" : inMonth ? "text-slate-800 hover:bg-slate-100" : "text-slate-300 hover:bg-slate-100"}`}>
+                {Number(d.slice(8))}{has && d !== today && <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-violet-500" />}</button>; })}
+          </div>
+        </section>
+        {calendarsPanel}
+      </div>
+      <ul className="min-w-0 border-t border-slate-100" data-testid="calendar-agenda-list">{agendaDays.map((d) => { const items = itemsOn(d);
+        return <li key={d} className="flex gap-5 border-b border-slate-100 py-4">
+          <button type="button" onClick={() => add(d)} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event" className="w-14 shrink-0 self-start pt-1 text-left">
+            <span className={`block text-[12px] font-semibold uppercase ${d === today ? "text-violet-600" : "text-slate-500"}`}>{shortDate(d, { weekday: "short" })}</span>
+            <span className={`block text-[26px] font-bold leading-none ${d === today ? "text-violet-600" : "text-slate-900"}`}>{Number(d.slice(8))}</span>
+          </button>
+          <div className="min-w-0 flex-1">{items.length ? items.map(itemLine) : <button type="button" onClick={() => add(d)} className="px-2 py-1.5 text-[14px] text-slate-400 hover:text-violet-600">Nothing planned</button>}</div>
+        </li>; })}</ul>
+    </div>}
 
     {dayPop && !editing && <Modal eyebrow={dayPop === today ? "Today" : "Day"} title={shortDate(dayPop, { weekday: "long", month: "long", day: "numeric" })} onClose={() => setDayPop(null)}>
       <div className="space-y-4">

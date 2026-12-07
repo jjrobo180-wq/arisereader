@@ -535,3 +535,15 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 .plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }
 /* WorkHub Essentials inside a hub (components/office/Essentials.tsx): its own heading, so not the hub page's title above it. */
 main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { display: none !important; }
+
+/* No gap under the hub line (the owner, Dec 7, 2026: "i hate that gap"): on a computer, the page's buttons (Saved,
+   lock, full width, ···) sit on the hub line's own row, at the right, so the page starts right under it. */
+@media (min-width: 1024px) {
+  .plm-hubline + .quiet-page-head, div:has(> .plm-hubline) + .quiet-page-head { margin-top: 0 !important; }
+  .plm-hubline + .quiet-page-head > .quiet-crumbs,
+  div:has(> .plm-hubline) + .quiet-page-head > .quiet-crumbs { margin-top: -42px; pointer-events: none; }
+  .plm-hubline + .quiet-page-head > .quiet-crumbs > *,
+  div:has(> .plm-hubline) + .quiet-page-head > .quiet-crumbs > * { pointer-events: auto; }
+  /* LifeHub and FamilyHub keep Move's ··· at the end of the hub line: the page's buttons stop before it. */
+  div:has(> .plm-hubline):has(> :nth-child(2)) + .quiet-page-head > .quiet-crumbs { padding-right: 48px; }
+}
