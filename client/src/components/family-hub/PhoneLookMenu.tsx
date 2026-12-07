@@ -9,7 +9,6 @@
 //   Rail    a drawer with the hubs strip beside the menu; tapping another hub opens that hub with its menu open
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
-import { HubMenuHide } from "@/components/HubMenuToggle";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
 import { Home as HomeIcon, Plus, Search, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
@@ -109,7 +108,7 @@ export function PhoneSideRail({ current, mark, night = false, onHome, onHide }: 
       {h.on && add(true, `New sub-hub in ${h.name}`)}
     </Fragment>)}
     {add(false, "New hub, or manage hubs")}
-    {onHide && <HubMenuHide onHide={onHide} />}
+    {/* No hide button: on a phone nothing would bring the strip back (Dec 7, 2026). */}
     <HubsSheetHost />
   </nav>;
 }

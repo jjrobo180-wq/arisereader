@@ -100,7 +100,7 @@ test("the switch has a +, your hubs and sub-hubs; a sub-hub says so; your own hu
   for (const page of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) {
     const src = read(page);
     assert.equal(src.split("tabsOnly").length - 1, 1, page);
-    assert.match(src, /\{!quiet && <HubBanner [^>]*tabsOnly \/>\}/, page);
+    assert.match(src, /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, page);
   }
   assert.match(read("client/src/pages/AriseTodo.tsx"), /<HubBanner hub=\{custom \? customSpace! : familySpace \? "family" : "life"\} night=\{night\} barBg="bg-\[#f6f7fc\]" \/>/);
   const lib = read("client/src/lib/hubSpaces.tsx");

@@ -57,7 +57,7 @@ test("a phone look drops the phone header and the You're-in line: just the crumb
     assert.match(src, /\{!quiet && !phoneLook && <header/, page);
     assert.match(src, /\{!quiet && !phoneLook && <HubBanner/, page);
     assert.match(src, /\{\(quiet \|\| phoneLook\) && <div className=\{`quiet-page-head\$\{quiet \? "" : " plm-pagehead"\}`\}/, page);
-    assert.match(src, /\{!quiet && <HubBanner [^>]*tabsOnly \/>\}/, page);
+    assert.match(src, /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, page);
   }
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-pagehead \.quiet-crumbs \{ display: none; \}/);
 });
@@ -173,7 +173,8 @@ test("the hub menu hides from its own button and Arise Mail blends into the spac
     assert.match(src, /<HubMenuShow hidden=\{hubMenu\.hidden\} onShow=\{hubMenu\.show\} \/>/, f);
     assert.match(src, /onHide=\{hubMenu\.hide\} \/>\}/, f + ": the phone side strip has it too");
   }
-  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /\{onHide && <HubMenuHide onHide=\{onHide\} \/>\}/);
+  // The phone's side strip has no hide button: nothing on a phone would bring it back (Dec 7, 2026).
+  assert.ok(!/<HubMenuHide/.test(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8")));
   const menu = readFileSync("client/src/quiet-menu.css", "utf8");
   // The rail look's hub strip is placed against the whole menu: the hide button must not make the menu's top a positioned box.
   assert.ok(!/\.quiet-top \{ position: relative; \}/.test(menu), "the rail strip stays full height");
@@ -188,7 +189,7 @@ test("the hub menu hides from its own button and Arise Mail blends into the spac
   assert.match(readFileSync("client/src/lib/hubFill.ts", "utf8"), /tuckHubMenu\(true\);[\s\S]*tuckHubMenu\(false\);/);
   assert.match(readFileSync("client/src/components/TeamChat.tsx", "utf8"), /tuckHubMenu\(true\); return \(\) => tuckHubMenu\(false\);/);
   assert.match(toggle, /const hidden = \(tucked \?\? menu\) === "hidden";/);
-  assert.match(menu, /html\[data-hub-menu-hidden\] \.plm-side \{ display: none !important; \}/);
+  assert.ok(!/html\[data-hub-menu-hidden\] \.plm-side \{ display: none/.test(menu), "hiding the menu never hides Side hubs on a phone");
   const css = readFileSync("client/src/components/mail/mail.css", "utf8");
   assert.match(css, /html\[data-mail-full\] \.amail \{ border: 0; border-radius: 0; box-shadow: none; \}/);
   assert.match(css, /left: var\(--amail-left, ?0px\)/);

@@ -2052,7 +2052,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               status={<span className="inline-flex items-center gap-2">{sync.view.kind === "saved" ? <CheckCircle2 size={14} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={14} className="text-rose-600" /> : <Save size={14} />}{saveStatus}</span>} />
           </div>
           {shown === "home" && <h2 className="quiet-title">Home</h2>}
-            {!quiet && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-transparent" tabsOnly />}
+            {!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner hub={custom ? customSpace! : familySpace ? "family" : "life"} night={night} barBg="bg-transparent" tabsOnly />}
         </div>}
         <div className="mx-auto max-w-[1250px]">
 

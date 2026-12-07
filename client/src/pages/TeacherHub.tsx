@@ -1929,7 +1929,7 @@ function TeacherHubPage() {
                   : <span className="inline-flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Saved</span>} />
             </div>
             {tab === "overview" && <h2 className="quiet-title">Home</h2>}
-            {!quiet && <HubBanner hub={space ?? "work"} night={night} barBg="bg-transparent" tabsOnly />}
+            {!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner hub={space ?? "work"} night={night} barBg="bg-transparent" tabsOnly />}
           </div>}
           {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
               file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}

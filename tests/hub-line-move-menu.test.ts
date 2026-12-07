@@ -37,3 +37,8 @@ test("Home and Tasks in the bottom bar close the Plugins menu", () => {
   assert.match(s, /closeStore\(\); shut\(\); onHome\(\);/);
   assert.match(s, /closeStore\(\); shut\(\); onTasks\(\);/);
 });
+
+test("no All / sub-hub tabs under the title when the hub line or Side hubs already shows the sub-hubs", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"])
+    assert.match(read(f), /\{!quiet && phoneLook !== "rail" && phoneLook !== "side" && <HubBanner [^>]*tabsOnly \/>\}/, f);
+});

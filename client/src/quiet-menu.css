@@ -518,10 +518,8 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
   html[data-hub-menu-hidden] [data-hub-side]:not(.hub-menu-rail) { display: none !important; }
   html[data-hub-menu-hidden] [data-duo-grid] { grid-template-columns: minmax(0, 1fr) !important; }
 }
-@media (max-width: 1023px) {
-  html[data-hub-menu-hidden] .plm-side { display: none !important; }
-  html[data-hub-menu-hidden] [data-phone-look="side"] main { padding-left: 12px !important; }
-}
+/* Side hubs on a phone is the way between hubs, so hiding the menu never hides it: a phone has no "Menu" strip to bring
+   it back (the owner, Dec 7, 2026: "Side menu not working"). */
 /* The menu, collapsed: a slim strip down the left edge in the menu's color, with a "Menu" button (HubMenuShow). The page
    (and Arise Mail and the Messenger, fixed after it) starts right after it, so it covers nothing. */
 .hub-menu-rail { position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: 64px; box-sizing: border-box; padding-top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px);
