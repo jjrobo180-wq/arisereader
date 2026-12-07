@@ -201,11 +201,13 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 // is the quiet layout; quiet-menu.css gives each its look ([data-quiet-look]).
 export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "classic";
 // The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
-// Mac Finder, iPad, Menu on the right and Side hubs are gone, and a layout still on one goes back to Quiet.
+// Mac Finder, iPad and Menu on the right are gone, and a layout still on one goes back to Quiet. Side hubs came back
+// the same day (the owner asked where it went).
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
+  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in circles, or their names. On a computer, the Quiet menu." },
   { id: "list", label: "Simple list", detail: "No section headings, just one list." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];

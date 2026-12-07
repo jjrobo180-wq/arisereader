@@ -6,11 +6,9 @@ import { readFileSync } from "node:fs";
 import { MENU_LOOKS, SIDE_MARKS, cleanLayout, phoneLookOf, setSideMark } from "../shared/hubLayout";
 
 test("Side hubs is a style with a Square, Circle or Words choice that is kept", () => {
-  // The owner took Side hubs out of the Theme list on Dec 6, 2026: it isn't offered, and a saved one goes back to Quiet.
-  assert.ok(!MENU_LOOKS.some((m) => m.id === "side"));
-  assert.equal(cleanLayout({ menuLook: "side" } as any).menuLook, undefined);
-});
-test.skip("(before Dec 6, 2026) Side hubs kept its choice", () => {
+  // Taken out of the Theme list on Dec 6, 2026 and put back the same day: it's offered, and a saved one is kept.
+  assert.ok(MENU_LOOKS.some((m) => m.id === "side"));
+  assert.equal(cleanLayout({ menuLook: "side" } as any).menuLook, "side");
   assert.deepEqual(SIDE_MARKS.map((m) => m.id), ["circle", "words", "store"]); // store: the Plugin Store's own side menu
   assert.equal(phoneLookOf("side", false), "side");
   assert.equal(phoneLookOf("side", true), "side", "night keeps the strip, in its dark colors");

@@ -17,13 +17,13 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
   // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026).
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "list", "classic"]);
-  for (const id of ["lilac", "rail", "list"]) {
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "list", "classic"]);
+  for (const id of ["lilac", "rail", "side", "list"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
   }
   // Mac Finder, iPad, Menu on the right and Side hubs went: a layout still on one is on Quiet.
-  for (const id of ["finder", "ipad", "right", "side"]) {
+  for (const id of ["finder", "ipad", "right"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, undefined, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, id);
   }
