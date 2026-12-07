@@ -79,7 +79,7 @@ test("the Plugin Store on a phone is prototype 3: the hubs strip, Today, chips, 
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /body:has\(\[data-phone-store\]\) \[data-phone-bar\] \{ z-index: 83 !important; \}/);
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
-  assert.match(bar, /onClick=\{\(\) => \{ closeStore\(\); onHome\(\); \}\}/);
+  assert.match(bar, /onClick=\{\(\) => \{ closeStore\(\); shut\(\); onHome\(\); \}\}/);
 });
 
 test("Lilac on a phone: the page is a padded white panel on lilac, nothing reaching its edge", () => {
