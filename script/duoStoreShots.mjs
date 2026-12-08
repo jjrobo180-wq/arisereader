@@ -51,7 +51,18 @@ const sample = (hash, then) => async (p) => {
   const f = p.frameLocator("#f");
   const brief = f.getByRole("button", { name: "Close the brief" });
   if (await brief.count()) { await brief.first().click(); await p.waitForTimeout(800); }
+  // The sample's name reads "Jordan" here, and the web-only "Get the iPhone app" card is left out (the app never shows it).
+  const tidy = () => { const fr = p.frames().find((x) => x !== p.mainFrame()); return fr && fr.evaluate(() => {
+    const fix = () => {
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) if (/\bSample\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\bSample\b/g, "Jordan");
+      for (const el of document.querySelectorAll("div,section,a")) if (el.children.length < 8 && /Free for iPhone/.test(el.textContent || "") && /Arise To Do app/.test(el.textContent || "") && el.getBoundingClientRect().height < 90 && el.getBoundingClientRect().height > 30) el.style.display = "none";
+    };
+    fix(); new MutationObserver(fix).observe(document.body, { subtree: true, childList: true, characterData: true });
+  }).catch(() => {}); };
+  await tidy();
   if (then) await then(f, p);
+  await tidy(); await p.waitForTimeout(400);
 };
 
 await shot("mail", preview("screen=mail"));
@@ -64,9 +75,9 @@ await shot("home", sample("/lifehub?pane=home"));
 await shot("tasks", sample("/lifehub?pane=tasks"));
 await shot("calendar", sample("/lifehub?go=calendar"));
 await shot("apps", sample("/lifehub?pane=tasks", async (f, p) => { await f.getByTestId("life-tab-apps").click(); await p.waitForTimeout(1200); }));
-await shot("store", sample("/lifehub?pane=home", async (f, p) => { await f.getByTestId("lifehub-plugin-store").first().click(); await p.waitForTimeout(2500); }));
+await shot("store", sample("/lifehub?pane=tasks", async (f, p) => { await f.getByTestId("life-tab-apps").click(); await p.waitForTimeout(1200); await f.getByText("Plugin Store", { exact: true }).last().click({ force: true }); await p.waitForTimeout(3000); }));
 await shot("workhub", sample("/hub"));
-await shot("split", sample("/duo"));
+
 await browser.close();
 await writeFile(`${out}/results.txt`, results.join("\n") + "\n");
 process.exit(0);
