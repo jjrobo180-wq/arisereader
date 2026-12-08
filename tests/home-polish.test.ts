@@ -17,7 +17,8 @@ test("the polish stylesheet comes last and fixes the broken parts", () => {
   assert.ok(polish.length > 0, "the marquee-polish stylesheet is on the page");
   assert.ok(home.indexOf('<style id="marquee-polish">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
   assert.match(polish, /\.life-tab\{color:#f5f5f7\}/, "the One place tabs were black on black");
-  assert.match(polish, /\.appbar a[^{]*\{color:#111/, "the App Store bar link was unreadable on amber");
+  assert.match(polish, /html \.appbar\{background:#0b0b0d;/, "the App Store bar is part of the dark page, not an orange strip");
+  assert.match(polish, /html \.appbar u\{color:#fbbf24/, "its link is amber");
   assert.match(polish, /\.mn-huge\{font-size:clamp\(46px,13vw,140px\)/, "ONE DOWNLOAD. fits on a phone");
   assert.match(polish, /li:has\(\.perk-detail\)\{display:grid/, "each All Access perk sits over its detail");
 });
@@ -42,4 +43,21 @@ test("the Try it live phone is dark on the homepage only", () => {
   assert.match(duo, /html\.night\{--bg:#0b0b0d;[^}]*--accent:#f59e0b/);
   const duoPage = readFileSync(new URL("../client/public/iphone-duo/index.html", import.meta.url), "utf8");
   assert.ok(!duoPage.includes("theme=night"), "the iPhone Duo page keeps its own look");
+});
+
+test("the homepage header has no app icon, just the name (Dec 7, 2026)", () => {
+  const header = home.slice(home.indexOf('<header class="site-header">'), home.indexOf("</header>"));
+  assert.ok(!header.includes("logo-symbol"), "no icon in the header");
+  assert.match(header, /<a class="logo" href="#top" aria-label="Arise To Do home">/);
+});
+
+test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader's keeps its own", () => {
+  const signIn = readFileSync(new URL("../client/src/pages/SignIn.tsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../client/src/signin-night.css", import.meta.url), "utf8");
+  assert.match(signIn, /import "\.\.\/signin-night\.css";/);
+  assert.match(signIn, /\$\{onTodo \? " signin-night" : ""\}/, "only on arisetodo.com");
+  assert.match(signIn, /data-testid="todo-signin-name"/, "the plain Arise To Do name, no icon, on arisetodo.com");
+  assert.match(signIn, /<ForgotSignIn dark=\{onTodo\} \/>/);
+  assert.match(css, /\.signin-night \{ background: #0b0b0d/);
+  assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: #f59e0b/, "the purple buttons are amber");
 });

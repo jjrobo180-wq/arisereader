@@ -12,6 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
 import { API_BASE } from "@/lib/queryClient";
 import { isTodoHost } from "@/lib/hubs";
+import "../signin-night.css";
 import {
   ArrowLeft, ArrowRight, BookOpen, Briefcase, Check, ChevronRight, Eye, EyeOff,
   GraduationCap, Heart, LockKeyhole, Sparkles, UserRound, Users
@@ -201,9 +202,15 @@ export default function SignIn() {
   );
 
   return (
-    <div className="min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]" style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
+    // arisetodo.com: the homepage's dark look (signin-night.css) and its plain "Arise To Do" name, no icon.
+    <div className={`min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]${onTodo ? " signin-night" : ""}`} style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
       <header className="border-b border-[#e8eafb] bg-white/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+          {onTodo ? (
+            <button type="button" onClick={goHome} className="text-left text-[22px] font-extrabold leading-none tracking-[-.04em]" aria-label="Arise To Do home" data-testid="todo-signin-name">
+              Arise <span className="font-semibold text-[#9a9aa5]">To Do</span>
+            </button>
+          ) : (
           <button type="button" onClick={goHome} className="flex items-center gap-3 text-left" aria-label="A.R.I.S.E. home">
             <span className="grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-[#5b53df] text-white shadow-md shadow-violet-200"><BookOpen size={24} strokeWidth={2.3}/></span>
             <span>
@@ -211,6 +218,7 @@ export default function SignIn() {
               <span className="block text-[10px] font-bold uppercase tracking-[.13em] text-[#717a95]">Reader · WorkHub · LifeHub</span>
             </span>
           </button>
+          )}
           <button type="button" onClick={goHome} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[#e2e5f3] bg-white px-4 text-sm font-bold text-[#3a4162] transition hover:border-[#7b73ec] hover:text-[#5b53df]">
             <ArrowLeft size={17}/> Back to home
           </button>
@@ -349,7 +357,7 @@ export default function SignIn() {
               </button>
               <p className="mt-2 text-center text-xs text-[#7d839d]">New here? It makes your free account.</p>
             </>}
-            <ForgotSignIn />
+            <ForgotSignIn dark={onTodo} />
             <div className="my-6 flex items-center gap-3 text-xs text-[#8b91a5]"><span className="h-px flex-1 bg-[#e5e7f4]"/><span>New to A.R.I.S.E.?</span><span className="h-px flex-1 bg-[#e5e7f4]"/></div>
             {onTodo ? <>
               {/* arisetodo.com is for anyone: the main sign-up is a free personal account with no school email.

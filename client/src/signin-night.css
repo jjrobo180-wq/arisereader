@@ -1,0 +1,81 @@
+/* arisetodo.com's sign-in page in the homepage's dark look (black and amber, Dec 7, 2026).
+   Only on arisetodo.com: SignIn.tsx adds .signin-night there. Arise Reader's sign-in keeps its own look. */
+.signin-night { background: #0b0b0d !important; color: #f5f5f7 !important; font-family: Inter, "DM Sans", system-ui, sans-serif !important; }
+
+/* Surfaces */
+.signin-night header { background: rgba(11, 11, 13, .85) !important; border-color: #1f1f24 !important; }
+.signin-night [class~="bg-white"] { background: #141418 !important; }
+.signin-night [class~="bg-[#fbfbff]"] { background: #0e0e11 !important; }
+.signin-night [class~="bg-[#eeebff]"],
+.signin-night [class~="bg-[#f5f3ff]"],
+.signin-night [class~="bg-[#f1f0fb]"] { background: #2a1d05 !important; }
+.signin-night [class~="bg-[#e9f9ee]"],
+.signin-night [class~="bg-[#f4eaff]"] { background: #1d1d22 !important; }
+.signin-night [class~="bg-[#e5e7f4]"] { background: #26262c !important; }
+.signin-night [class~="bg-gradient-to-br"] { display: none; }
+.signin-night [class~="hover:bg-[#faf9ff]"]:hover,
+.signin-night [class~="hover:bg-[#f7f7ff]"]:hover,
+.signin-night [class~="hover:bg-[#eeebff]"]:hover { background: #1b1b20 !important; }
+
+/* The amber buttons */
+.signin-night [class~="bg-[#5b53df]"] { background: #f59e0b !important; color: #111 !important; box-shadow: 0 10px 30px rgba(245, 158, 11, .22) !important; }
+.signin-night [class~="bg-[#5b53df]"]:hover:not(:disabled) { background: #fbbf24 !important; }
+.signin-night [class~="bg-black"] { background: #fff !important; color: #000 !important; }
+.signin-night [class~="bg-black"]:hover:not(:disabled) { background: #e5e5ea !important; }
+
+/* Text */
+.signin-night [class~="text-[#19203b]"],
+.signin-night [class~="text-[#17213b]"],
+.signin-night [class~="text-[#2e3653]"],
+.signin-night [class~="text-[#3a4162]"],
+.signin-night [class~="text-[#3b4256]"] { color: #f5f5f7 !important; }
+.signin-night [class~="text-[#68728b]"],
+.signin-night [class~="text-[#707992]"],
+.signin-night [class~="text-[#737b94]"],
+.signin-night [class~="text-[#7d839d]"],
+.signin-night [class~="text-[#717a95]"],
+.signin-night [class~="text-[#717a93]"],
+.signin-night [class~="text-[#848ba4]"],
+.signin-night [class~="text-[#6b7290]"],
+.signin-night [class~="text-[#788098]"],
+.signin-night [class~="text-[#8b91a5]"],
+.signin-night [class~="text-[#6d668c]"],
+.signin-night [class~="text-[#837da9]"] { color: #9a9aa5 !important; }
+.signin-night [class~="text-[#5b53df]"],
+.signin-night [class~="text-[#695ede]"],
+.signin-night [class~="text-[#6257d7]"],
+.signin-night [class~="text-[#4d45cf]"],
+.signin-night [class~="text-violet-300"],
+.signin-night [class~="text-[#2f9967]"],
+.signin-night [class~="text-[#795ed6]"],
+.signin-night [class~="text-[#409b72]"] { color: #fbbf24 !important; }
+.signin-night [class~="hover:text-[#5b53df]"]:hover,
+.signin-night [class~="hover:text-[#554bd2]"]:hover,
+.signin-night [class~="hover:text-[#4941cb]"]:hover,
+.signin-night [class~="hover:text-white"]:hover { color: #fde68a !important; }
+
+/* Lines and fields */
+.signin-night [class~="border-[#e8eafb]"],
+.signin-night [class~="border-[#e2e5f3]"],
+.signin-night [class~="border-[#dcd7fd]"],
+.signin-night [class~="border-[#deddf8]"],
+.signin-night [class~="border-[#e3e5f6]"],
+.signin-night [class~="border-[#dfe3f1]"],
+.signin-night [class~="border-[#d9d5fb]"],
+.signin-night [class~="border-[#e5e7f4]"],
+.signin-night [class~="border-[#dfe1ee]"],
+.signin-night [class~="border-[#e3e6f0]"],
+.signin-night [class~="border-white/10"] { border-color: #26262c !important; }
+.signin-night [class~="hover:border-[#7b73ec]"]:hover,
+.signin-night [class~="hover:border-[#aba4f5]"]:hover,
+.signin-night [class~="hover:border-[#9087eb]"]:hover { border-color: #f59e0b !important; }
+.signin-night input:focus, .signin-night select:focus { border-color: #f59e0b !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, .22) !important; }
+.signin-night input::placeholder { color: #6b6b75; }
+.signin-night [class~="shadow-violet-200"] { box-shadow: none !important; }
+.signin-night [class*="shadow-[0_"] { box-shadow: 0 24px 70px rgba(0, 0, 0, .45) !important; }
+
+/* Messages */
+.signin-night [class~="bg-red-50"] { background: #2a0f12 !important; border-color: #4a1a1f !important; color: #fca5a5 !important; }
+.signin-night [class~="bg-emerald-50"] { background: #0c2418 !important; color: #86efac !important; }
+.signin-night [class~="text-emerald-900"] { color: #bbf7d0 !important; }
+.signin-night :focus-visible { outline: 2px solid #f59e0b; outline-offset: 3px; }
