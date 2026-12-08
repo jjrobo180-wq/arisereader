@@ -1,7 +1,7 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu } from "@shared/menuGroups";
-import { useOpenMenuGroups } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
 import { fillDaily } from "@shared/dailySettings";
@@ -593,6 +593,7 @@ function TeacherHubPage() {
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
+  const [menuPins, toggleMenuPin] = usePinnedPlugins(space ? `space:${space.id}` : "hub");
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
@@ -1865,7 +1866,12 @@ function TeacherHubPage() {
                 rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
                 return <>
                   {home && navItem(home, menu.indexOf(home))}
-                  {/* The plugins in groups, each folded under its name (shared/menuGroups.ts, Dec 7, 2026). */}
+                  {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its
+                      name (shared/menuGroups.ts, Dec 7, 2026). */}
+                  {(() => { const pinned = menuPins.map((id) => rows.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
+                    <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
+                    {pinned.map((r) => <div key={`pin-${r.id ?? r.label}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
+                  </>; })()}
                   {groupMenu(sortByUse(rows, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
                     const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
                     return <Fragment key={name}>
@@ -1873,7 +1879,7 @@ function TeacherHubPage() {
                         <span className="truncate">{name}</span><span className="plm-group-count">{inGroup.length}</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
                       </button>
-                      {on && inGroup.map((r, i) => <div key={`az-${r.label}-${i}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                      {on && inGroup.map((r, i) => <div key={`az-${r.label}-${i}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on={menuPins.includes(r.id ?? r.label)} label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
                     </Fragment>;
                   })}
                   {railEditor}

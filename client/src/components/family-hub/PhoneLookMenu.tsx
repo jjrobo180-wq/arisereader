@@ -18,7 +18,7 @@ import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } fr
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu } from "@shared/menuGroups";
-import { useOpenMenuGroups } from "./MenuGroupHead";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 
@@ -177,6 +177,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const drawer = useSwipe({ left: onClose });
   const hubs = useHubChips(current);
   const [openGroups, toggleGroup] = useOpenMenuGroups();
+  const [pins, togglePinned] = usePinnedPlugins(current);
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -192,17 +193,27 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const hubList = canSwitch && <><div className="quiet-label quiet-spaces-label">Hubs</div><HubSwitch current={current} list /></>;
   const label = (text: string) => <div className="quiet-label">{text}</div>;
   /** The plugins in groups (Health & fitness, Money…), each folded under its name until tapped (Dec 7, 2026). */
-  const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") =>
-    groupMenu(list, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
+  /** A plugin row with its star, to put it in Pinned or take it out. */
+  const starred = (item: PhoneMenuItem, node: ReactNode) => <div key={item.id} className="plm-pinrow">{node}
+    <PinStar on={pins.includes(item.id)} label={item.label} onToggle={() => togglePinned(item.id)} className="plm-star" /></div>;
+  const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") => {
+    const pinned = pins.map((id) => list.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
+    return <>
+      {/* Pinned: the starred plugins, on top and always open (20 at most). */}
+      {pinned.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-pinned">Pinned</div>}
+      {pinned.map((item) => starred(item, draw(item, list.indexOf(item))))}
+      {groupMenu(list, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
       const on = openGroups.has(group) || inGroup.some((x) => x.active);
       return <Fragment key={group}>
         <button type="button" className={headClass} aria-expanded={on} onClick={() => toggleGroup(group)} data-testid={`phone-look-group-${group}`}>
           <span className="truncate">{group}</span><span className="plm-group-count">{inGroup.length}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
         </button>
-        {on && inGroup.map((item) => draw(item, list.indexOf(item)))}
+        {on && inGroup.map((item) => starred(item, draw(item, list.indexOf(item))))}
       </Fragment>;
-    });
+    })}
+    </>;
+  };
   const testId = `phone-look-${look}`;
 
   if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>

@@ -558,3 +558,13 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 .plm-group-night { color: #e9e8ee; border-bottom: 1px solid #262626; border-radius: 0; padding: 9px 4px; }
 .plm-group-night:hover { background: transparent; }
 .hub-night .plm-group, .hub-night .quiet-group { color: #e9e8ee; }
+
+/* Pinned (Dec 7, 2026): a star beside every plugin in the menu; starred ones sit in Pinned on top, 20 at most. */
+.plm-pinrow, .quiet-pinrow { position: relative; display: flex; align-items: center; min-width: 0; }
+.plm-pinrow > :first-child, .quiet-pinrow > :first-child { flex: 1; min-width: 0; }
+.plm-star, .menu-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #c4c3bf !important; }
+.plm-star[aria-pressed="true"], .menu-star[aria-pressed="true"] { color: #d9a514 !important; }
+.menu-star:not([aria-pressed="true"]) { opacity: 0; }
+.quiet-pinrow:hover .menu-star, .menu-star:focus-visible { opacity: 1; }
+@media (hover: none) { .menu-star { opacity: 1; } }
+.plm-pinned-head { pointer-events: none; }

@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu } from "@shared/menuGroups";
-import { useOpenMenuGroups } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -932,6 +932,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
   useBankFeed(space, token, setFamily);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
+  const [menuPins, toggleMenuPin] = usePinnedPlugins(space === "life" ? "todo" : space === "family" ? "family" : `space:${space.slice(7)}`);
   const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,
     addBill: (b: Omit<Family["bills"][number], "id" | "paid">) => setFamily((f) => ({ ...f, bills: [...f.bills, { ...b, id: uid(), paid: [] }] })) }), [space, hubTitle, family.bills, setFamily]);
   // Open hubs automatically (lib/hubAutoOpen.ts): this device keeps a copy of LifeHub's rules for every hub.
@@ -2027,7 +2028,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
           {quiet ? <>
             {renderSectionItems(["home"], true)}
-            {/* The plugins in groups, each folded under its name (shared/menuGroups.ts, Dec 7, 2026). */}
+            {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its name
+                (shared/menuGroups.ts, Dec 7, 2026). */}
+            {(() => { const pinned = menuPins.filter((k) => lifeMenuKeys.includes(k)); return pinned.length > 0 && <>
+              <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
+              {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
+            </>; })()}
             {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
               const on = menuGroupsOpen.has(group) || keys.includes(shown);
               return <Fragment key={group}>
@@ -2035,7 +2041,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                   <span className="truncate">{group}</span><span className="plm-group-count">{keys.length}</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
                 </button>
-                {on && renderSectionItems(keys, true)}
+                {on && keys.map((k) => <div key={k} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on={menuPins.includes(k)} label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
               </Fragment>;
             })}
           </> : renderSectionItems(lifeMenuKeys, false)}

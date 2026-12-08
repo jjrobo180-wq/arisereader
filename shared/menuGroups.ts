@@ -8,7 +8,7 @@ export type MenuGroup = (typeof MENU_GROUPS)[number];
 const RULES: [MenuGroup, RegExp][] = [
   ["More", /settings|plugin store|app-store|\bstore\b|password/],
   ["Fun", /quiz/],
-  ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|\btips?\b|coupon|debt|credit|insurance|no-spend|saving/],
+  ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|tip calc|coupon|debt|credit|insurance|no-spend|saving/],
   ["Health & fitness", /health|workout|fitness|\bfit\b|cooked|medicine|\bpills?\b|sleep|meditat|mood|cycle|\bbed\b|screen time|water|food diary|habit|checkup|medical|accountab|mindset|weight|\bsteps?\b|\brun\b|routine|gratitude/],
   ["Messages & mail", /messenger|\bmail\b|chat|notification|inbox|\bfeed\b|message/],
   ["Work & school", /class|student|lesson|teach|grade|school|office|\bdocs?\b|sheet|slides|\bsign\b|buddy|\bpara|sub plan|duty|attendance|seating|rubric|parent/],
@@ -34,4 +34,12 @@ export function groupMenu<T>(items: T[], idOf: (t: T) => string, labelOf: (t: T)
     by.set(g, [...(by.get(g) ?? []), item]);
   }
   return MENU_GROUPS.filter((g) => by.has(g)).map((group) => ({ group, items: by.get(group)! }));
+}
+
+/** Pinned (the owner, Dec 7, 2026): any plugin can be starred into a Pinned section at the top of the menu, 20 at most. */
+export const MAX_PINS = 20;
+/** Pins with one plugin starred or unstarred; null when Pinned is full. */
+export function togglePin(pins: string[], id: string): string[] | null {
+  if (pins.includes(id)) return pins.filter((x) => x !== id);
+  return pins.length >= MAX_PINS ? null : [...pins, id];
 }
