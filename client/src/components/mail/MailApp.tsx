@@ -6,9 +6,10 @@
 // (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useHubFill } from "@/lib/hubFill";
+import { useHubTasks } from "@/lib/hubTasksBridge";
 import {
   AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
-  ListOrdered, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
+  ListOrdered, ListTodo, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
   Palette, Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
 } from "lucide-react";
 import { DEFAULT_MAIL_LOOK, MAIL_LOOKS, MAIL_LOOK_KEY, isMailLook, mailLookVars, type MailLook } from "@shared/mailLooks";
@@ -564,6 +565,19 @@ function MailThread({ mails, api, settings, mine, address, onBack, change, trash
   const inTrash = top.folder === "trash" || top.folder === "spam";
   const from = mails.find((m) => !mine.includes(m.from.email))?.from;
   const unsub = mails.find((m) => m.unsub);
+  /** Add to tasks (the owner, Dec 7, 2026): the email goes on the open hub's to-do list (LifeHub, FamilyHub, your own
+   *  hubs and WorkHub all supply it, lib/hubTasksBridge.ts), named by its subject, with who sent it in the notes. */
+  const hubTasks = useHubTasks();
+  const [tasked, setTasked] = useState(false);
+  const addToTasks = () => {
+    if (!hubTasks || tasked) return;
+    const who = from ? (from.name || from.email) : top.from.name || top.from.email;
+    const when = new Date(last.at);
+    const notes = `Email from ${who}${isNaN(when.getTime()) ? "" : `, ${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`} (Arise Mail)${last.snippet ? `\n\n${last.snippet}` : ""}`;
+    hubTasks.add((top.subject || "(No subject)").slice(0, 200), notes);
+    setTasked(true);
+    say(`Added to your ${hubTasks.hub === "work" ? "to-dos" : "tasks"}`);
+  };
   const block = () => {
     if (!from || !window.confirm(`Block ${from.email}? Their mail won't reach you any more, and this conversation goes to Trash.`)) return;
     void saveSettings({ ...settings, blocked: Array.from(new Set([...settings.blocked, from.email])) }, `${from.email} blocked`);
@@ -590,6 +604,7 @@ function MailThread({ mails, api, settings, mine, address, onBack, change, trash
         {top.folder !== "archive" && <button type="button" className="am-icon-btn" onClick={() => archive(ids)} aria-label="Archive" title="Archive (e)"><Archive size={17} /></button>}
         <button type="button" className="am-icon-btn" onClick={() => spam(ids)} aria-label="Report spam" title="Report spam (!)"><ShieldAlert size={17} /></button>
         <button type="button" className="am-icon-btn" onClick={() => trash(ids)} aria-label="Delete" title="Delete (#)" data-testid="mail-thread-delete"><Trash2 size={17} /></button>
+        {hubTasks && <button type="button" className="am-icon-btn" onClick={addToTasks} disabled={tasked} aria-label={tasked ? "Added to tasks" : "Add to tasks"} title={tasked ? "Added to tasks" : "Add to tasks"} data-testid="mail-add-task">{tasked ? <Check size={17} /> : <ListTodo size={17} />}</button>}
         <button type="button" className="am-icon-btn" onClick={() => { void change(ids, { read: false }); onBack(); }} aria-label="Mark unread" title="Mark unread"><Mail size={17} /></button>
         <MenuButton title="Snooze" icon={<AlarmClock size={17} />}>{(close) => <LaterMenu close={close} pickLabel="Snooze until" onPick={(d) => { void change(ids, { snoozeUntil: d.toISOString() }, `Snoozed until ${whenLabel(d)}`); onBack(); }} />}</MenuButton>
         <MenuButton title="Label" icon={<Tag size={17} />}>{(close) => <>{settings.labels.map((l) => { const has = mails.every((m) => m.labels.includes(l.id)); return <button key={l.id} type="button" role="menuitemcheckbox" aria-checked={has} onClick={() => { void change(ids, has ? { removeLabels: [l.id] } : { addLabels: [l.id] }); close(); }}><span className="am-dot" style={{ background: l.color }} />{l.name}{has && <Check size={14} />}</button>; })}{!settings.labels.length && <p className="am-faint am-pad">Make a label in the menu first.</p>}</>}</MenuButton>
