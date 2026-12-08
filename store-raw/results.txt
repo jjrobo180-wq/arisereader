@@ -1,0 +1,12 @@
+ok   mail
+ok   mail-dark
+ok   bank
+ok   bank-dark
+ok   chat
+ok   chat-list
+ok   home
+ok   tasks
+ok   calendar
+ok   apps
+FAIL store: locator.click: Element is not visible
+ok   workhub

@@ -1,0 +1,3 @@
+ok   today
+ok   train
+ok   food
