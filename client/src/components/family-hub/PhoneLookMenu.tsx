@@ -18,7 +18,7 @@ import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } fr
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu } from "@shared/menuGroups";
-import { PinStar, tapProps, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 
@@ -184,7 +184,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const search = () => { onClose(); onSearch(); };
   const home = items.find((i) => i.id === "home");
   const plugins = items.filter((i) => i.id !== "home");
-  const row = (item: PhoneMenuItem, i: number, cls = "quiet-row") => <button key={item.id} type="button" className={cls} aria-current={item.active ? "page" : undefined} {...tapProps(() => pick(item))} data-testid={`phone-look-item-${item.id}`}>
+  const row = (item: PhoneMenuItem, i: number, cls = "quiet-row") => <button key={item.id} type="button" className={cls} aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
     <span aria-hidden style={{ background: dot(item, i) }} /><span className="truncate">{item.label}</span>{!!item.badge && <span className="plm-badge">{item.badge}</span>}
   </button>;
   const ws = <div className="quiet-ws"><span className="quiet-ws-mark" aria-hidden>{hubName.slice(0, 1).toUpperCase()}</span><span className="truncate">{owner && <span className="quiet-ws-owner">{owner}’s </span>}{hubName}</span></div>;
@@ -205,7 +205,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       {groupMenu(list, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
       const on = openGroups.has(group) || inGroup.some((x) => x.active);
       return <Fragment key={group}>
-        <button type="button" className={headClass} aria-expanded={on} {...tapProps(() => toggleGroup(group))} data-testid={`phone-look-group-${group}`}>
+        <button type="button" className={headClass} aria-expanded={on} onClick={() => toggleGroup(group)} data-testid={`phone-look-group-${group}`}>
           <span className="truncate">{group}</span><span className="plm-group-count">{inGroup.length}</span>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
         </button>

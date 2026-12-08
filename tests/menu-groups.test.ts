@@ -33,16 +33,45 @@ test("Pinned: a star puts a plugin on top of the menu, 20 at most, in every hub"
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /usePinnedPlugins\(/, f);
 });
 
-// The owner's iPhone (Dec 8, 2026, a screen recording): tapping a group lit it up but never opened it. Groups and
-// plugin rows now act as the finger lifts (pointerup on a touch screen), with click kept for a mouse and keyboard.
-test("menu groups and plugin rows open on a finger lift, in every hub", async () => {
-  const { readFileSync } = await import("node:fs");
+// The owner's iPhone (Dec 8, 2026, a screen recording): tapping a group lit it up but never opened it. The open groups
+// were read back from the device's storage right after saving, and the iPhone's storage was full, so the save failed and
+// every tap put the group straight back to closed. Now they're kept in memory first; and a full storage makes room
+// (client/src/lib/roomyStorage.ts). Taps are plain clicks again: acting on the finger lift sent the phone's own tap on
+// to whatever was under the finger next (the search popped up).
+test("menu groups open even when the device can't save, and taps are plain clicks in every hub", async () => {
+  const store = new Map<string, string>();
+  (globalThis as any).localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: () => { throw new Error("QuotaExceededError"); }, removeItem: (k: string) => store.delete(k) };
+  const events: string[] = [];
+  (globalThis as any).window = { addEventListener() {}, removeEventListener() {}, dispatchEvent: (e: Event) => { events.push(e.type); return true; } };
   const head = readFileSync("client/src/components/family-hub/MenuGroupHead.tsx", "utf8");
-  assert.match(head, /export function tapProps\(fn: \(\) => void\)/);
-  assert.match(head, /onPointerUp: \(e: RPointerEvent\) => \{ if \(e\.pointerType !== "touch"\) return; lastTouchTap = Date\.now\(\); fn\(\); \}/);
-  assert.match(head, /onClick: \(\) => \{ if \(Date\.now\(\) - lastTouchTap < 800\) return; fn\(\); \}/);
-  const phone = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
-  assert.match(phone, /\{\.\.\.tapProps\(\(\) => toggleGroup\(group\)\)\}/);
-  assert.match(phone, /\{\.\.\.tapProps\(\(\) => pick\(item\)\)\}/);
-  for (const f of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) assert.match(readFileSync(f, "utf8"), /className="quiet-group" aria-expanded=\{on\} \{\.\.\.tapProps\(/, f);
+  assert.match(head, /let openNow: Set<string> \| null = null;/);
+  assert.match(head, /const next = new Set\(current\(\)\);/);
+  assert.doesNotMatch(head, /const next = read\(\);/, "never read back from storage to decide");
+  assert.match(head, /pinsNow\.set\(hub, next\);/);
+  for (const f of ["client/src/components/family-hub/PhoneLookMenu.tsx", "client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx", "client/src/components/family-hub/MenuGroupHead.tsx"]) {
+    assert.doesNotMatch(readFileSync(f, "utf8"), /tapProps|onPointerUp: \(e: RPointerEvent\)/, f);
+  }
+  assert.match(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8"), /aria-expanded=\{on\} onClick=\{\(\) => toggleGroup\(group\)\}/);
+  assert.match(readFileSync("client/src/main.tsx", "utf8"), /^\/\/ Very first[^\n]*\nimport "\.\/lib\/roomyStorageBoot";/m);
+});
+
+test("a full device storage makes room: plugin copies the server has go first, biggest first, never unsent changes", async () => {
+  const { roomToFree, saveWithRoom } = await import("../client/src/lib/roomyStorage");
+  const m = new Map<string, string>([
+    ["arise-app-data:1:notes", "x".repeat(40)],
+    ["arise-app-data:1:sheets", JSON.stringify({ data: "y".repeat(30), unsent: true })],
+    ["arise-app-data:1:meals", "z".repeat(20)],
+    ["arise-hub-look", "quiet"],
+  ]);
+  const used = () => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const CAP = used() + 10; // nearly full
+  const area = { get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => { m.delete(k); } };
+  const set = (k: string, v: string) => { const before = m.get(k); m.set(k, v); if (used() > CAP) { if (before === undefined) m.delete(k); else m.set(k, before); throw new Error("QuotaExceededError"); } };
+  assert.deepEqual(roomToFree(area, "x"), ["arise-app-data:1:notes", "arise-app-data:1:meals"], "biggest first, the unsent one stays");
+  saveWithRoom(area, "arise-menu-groups-open", () => set("arise-menu-groups-open", JSON.stringify(["Work & school"])));
+  assert.equal(m.get("arise-menu-groups-open"), '["Work & school"]');
+  assert.ok(!m.has("arise-app-data:1:notes"), "the biggest copy made room");
+  assert.ok(m.has("arise-app-data:1:sheets"), "unsent changes are never removed");
+  assert.ok(m.has("arise-hub-look"), "settings are never removed");
+  assert.throws(() => saveWithRoom(area, "big", () => set("big", "q".repeat(5000))), /QuotaExceededError/, "nothing left to remove: the first error");
 });

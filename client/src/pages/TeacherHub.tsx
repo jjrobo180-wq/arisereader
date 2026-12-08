@@ -1,7 +1,7 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu } from "@shared/menuGroups";
-import { PinStar, tapProps, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
 import { fillDaily } from "@shared/dailySettings";
@@ -1875,7 +1875,7 @@ function TeacherHubPage() {
                   {groupMenu(sortByUse(rows, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
                     const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
                     return <Fragment key={name}>
-                      <button type="button" className="quiet-group" aria-expanded={on} {...tapProps(() => toggleMenuGroup(name))} data-testid={`quiet-group-${name}`}>
+                      <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(name)} data-testid={`quiet-group-${name}`}>
                         <span className="truncate">{name}</span><span className="plm-group-count">{inGroup.length}</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
                       </button>

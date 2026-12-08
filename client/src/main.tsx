@@ -1,3 +1,5 @@
+// Very first: a full device storage makes room instead of quietly not saving (lib/roomyStorage.ts).
+import "./lib/roomyStorageBoot";
 // First: reads and books added since this app copy was built (iPhone apps), before any screen uses the lists.
 import "./lib/liveCatalog";
 import "./lib/accountStorageBoot";
