@@ -100,3 +100,7 @@ test("every animation runs for everyone, Reduce Motion on or off (Dec 8, 2026: t
   assert.ok(!home.includes("prefers-reduced-motion"), "nothing on the homepage switches motion off");
   assert.match(home, /\.mn-vm\{animation:mnvm linear infinite;will-change:transform/);
 });
+
+test("the job word sits on the same line as \"One app for\" (Dec 8, 2026)", () => {
+  assert.match(home, /\.mn-for\{line-height:1\.12\}/, "the line is the reel's height, so both sit on one baseline");
+});
