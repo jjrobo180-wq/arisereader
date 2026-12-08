@@ -75,3 +75,14 @@ test("the hero words roll like slot-machine reels, and every other changing word
   assert.match(home, /roll\(document\.getElementById\('mnName'\),j\.n\)/, "the job picker's name rolls in");
   assert.match(home, /roll\(document\.getElementById\('mnNow'\),'\$'\+t\)/, "the savings numbers roll in");
 });
+
+test("header prototype 1, the owner's pick (Dec 8, 2026): App Store pill in the hero, menu in one rounded box", () => {
+  const css = home.slice(home.indexOf('<style id="header-pill">'), home.indexOf("</style>", home.indexOf('<style id="header-pill">')));
+  assert.ok(css.length > 0);
+  assert.match(home, /<div class="mn-copy"><a class="mn-newpill" data-app-link href="https:\/\/apps\.apple\.com\/[^"]+" target="_blank" rel="noopener" hidden>/);
+  assert.match(home, /<span class="np-tag">.*New<\/span>Arise To Do is now on the App Store/);
+  assert.match(home, /<i class="logo-dot" aria-hidden="true"><\/i><\/a>/);
+  assert.match(css, /@media\(min-width:701px\)\{html \.appbar:not\(\.in-nav\)\{display:none!important\}\}/, "phones keep the App Store link in their header row");
+  assert.match(css, /\.nav-links\{gap:2px;padding:5px;margin:0 auto;border:1px solid #1f1f24;border-radius:999px;background:#111114\}/);
+  assert.match(css, /\.nav-auth \.button-primary\{[^}]*background:#f5f5f7!important;color:#0b0b0d!important/, "Get started is a white pill");
+});
