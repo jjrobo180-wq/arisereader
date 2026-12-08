@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
 import { MenuTile } from "@/components/MenuTile";
 import { groupMenu } from "@shared/menuGroups";
-import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
+import { PinStar, tapProps, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -2037,7 +2037,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
               const on = menuGroupsOpen.has(group) || keys.includes(shown);
               return <Fragment key={group}>
-                <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>
+                <button type="button" className="quiet-group" aria-expanded={on} {...tapProps(() => toggleMenuGroup(group))} data-testid={`quiet-group-${group}`}>
                   <span className="truncate">{group}</span><span className="plm-group-count">{keys.length}</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
                 </button>

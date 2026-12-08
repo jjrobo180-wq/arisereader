@@ -1,6 +1,17 @@
 // Which Plugins menu groups are open (shared/menuGroups.ts), kept on this device and the same in every hub and look.
 // Groups start folded, so the menu is a short list of group names; the group of the open plugin is always open.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent as RPointerEvent } from "react";
+
+/** Props that run `fn` on a tap: as the finger lifts on a touch screen, or on click with a mouse or keyboard.
+ *  On the owner's iPhone (Dec 8, 2026, a screen recording) tapping a Plugins menu group lit it up but never opened it:
+ *  the tap's click didn't arrive. A finger lifting off the row (pointerup, not cancelled by a scroll) always does. */
+let lastTouchTap = 0;
+export function tapProps(fn: () => void) {
+  return {
+    onPointerUp: (e: RPointerEvent) => { if (e.pointerType !== "touch") return; lastTouchTap = Date.now(); fn(); },
+    onClick: () => { if (Date.now() - lastTouchTap < 800) return; fn(); },
+  };
+}
 import { MAX_PINS, togglePin } from "@shared/menuGroups";
 
 const KEY = "arise-menu-groups-open";
