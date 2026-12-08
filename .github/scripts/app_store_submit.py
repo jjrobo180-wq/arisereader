@@ -108,8 +108,13 @@ for v in versions:
 REPLACE = MODE == "replace"
 if REPLACE:
     import time
-    waiting = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS"})["data"]
+    # Ask only for the open ones: the full list is paged (20 at a time, oldest first), so after many submissions
+    # the one in review was past the first page and nothing was taken back (Dec 8, 2026).
+    waiting = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS",
+                                                     "filter[state]": "WAITING_FOR_REVIEW,IN_REVIEW", "limit": 50})["data"]
                if x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW")]
+    if not waiting:
+        print("No submission waiting for or in review was found to take back.")
     for x in waiting:
         api(f"reviewSubmissions/{x['id']}", {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}}, method="PATCH")
         print(f"Took back the submission waiting for review ({x['attributes'].get('state')}).")
