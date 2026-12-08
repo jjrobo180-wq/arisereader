@@ -1,15 +1,3 @@
-What's new:
-
-• Arise Mail: your own Arise email address, plus Gmail, iCloud, Yahoo and Outlook in one inbox. Turn any email into a task.
-• Arise Bank: connect your bank to see balances, transactions and subscriptions, and use your real spending in Budget.
-• Money: Budget & bills and Arise Bank together in one plugin. Bills can repeat every month or be one-off.
-• Workouts: rebuilt with a simple week view and Build a workout.
-• A new Calendar with an agenda and a mini month.
-• Docs, Slides, Sheets and Design open from one home with all your files.
-• The Plugins menu: groups, a Pinned section, and sorting by A to Z, Most recent or Most used.
-• Night mode in more places, and new looks for Tasks, Mail and Messenger.
-
 Fixes:
-• Picking a plugin in the menu always opens it.
-• Sheets and chats slide up smoothly with the keyboard.
-• The app always scrolls, and WorkHub no longer hangs on Opening.
+• The Plugins menu on iPhone: groups open with one tap again, and the search screen no longer pops up by itself.
+• Your menu settings save even when your phone's storage for the app is nearly full.
