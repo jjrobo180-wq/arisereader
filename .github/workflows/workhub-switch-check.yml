@@ -23,6 +23,10 @@ jobs:
       - name: Open Essentials, then pick other menu items
         timeout-minutes: 6
         run: node script/workhubSwitchCheck.mjs
+      - name: On a phone, open Plugins, a group, and a plugin in it
+        if: always()
+        timeout-minutes: 6
+        run: node script/phoneMenuCheck.mjs
       - name: Save to the workhub-switch-check branch
         if: always()
         working-directory: screens
