@@ -30,7 +30,7 @@ test("the older sections use the dark look's amber, not the old purple", () => {
 });
 
 test("the motion stays as the owner wants it (Dec 7, 2026): hero words every second, always running, full-length scroll sequence", () => {
-  assert.match(home, /setInterval\(function\(\)\{i\+\+;step\(flash,i\);step\(jobs,i\);fit\(\)\},1000\);/);
+  assert.match(home, /setInterval\(function\(\)\{i\+\+;spinBig\(\);spinJob\(\)\},1000\);/);
   assert.ok(!home.includes("document.hidden)return;"), "the hero words don't pause");
   assert.ok(!/\.mn-kin\{height/.test(polish), "the scroll sequence keeps its length");
   assert.ok(!polish.includes("prefers-reduced-motion"), "no motion is turned off");
@@ -61,4 +61,17 @@ test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader'
   assert.match(signIn, /<ForgotSignIn dark=\{onTodo\} \/>/);
   assert.match(css, /\.signin-night \{ background: #0b0b0d/);
   assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: #f59e0b/, "the purple buttons are amber");
+});
+
+test("the hero words roll like slot-machine reels, and every other changing word rolls into place (Dec 7, 2026)", () => {
+  assert.match(home, /<span class="mn-rot mn-flash mn-slot" aria-hidden="true"><span class="mn-reel">/);
+  assert.match(home, /<span class="mn-rot mn-jobs mn-slot-sm" aria-hidden="true"><span class="mn-reel">/);
+  // each reel ends with its first word again, so the loop never jumps
+  assert.match(home, /everything\.<\/span><span class="mn-w" style="color:#22c55e">meals\.<\/span><\/span><\/span>/);
+  assert.match(home, /everyone\.<\/span><span class="mn-w">nurses\.<\/span><\/span><\/span>/);
+  assert.match(home, /<filter id="mnSlotBlur"/, "blurred while the reel spins");
+  assert.match(home, /\.mn-slot \.mn-reel\.spin\{filter:url\(#mnSlotBlur\)\}/);
+  assert.match(home, /\.mn-scn\.on \.mn-big,\.mn-scn\.on \.mn-big2\{animation:mnRoll/, "the scroll sequence's words roll in");
+  assert.match(home, /roll\(document\.getElementById\('mnName'\),j\.n\)/, "the job picker's name rolls in");
+  assert.match(home, /roll\(document\.getElementById\('mnNow'\),'\$'\+t\)/, "the savings numbers roll in");
 });
