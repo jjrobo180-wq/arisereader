@@ -37,26 +37,30 @@ const CATEGORY_WORDS: Record<string, string> = {
 };
 export const categoryWord = (c: string) => CATEGORY_WORDS[c] ?? (c ? c.toLowerCase().replace(/_/g, " ").replace(/^\w/, (x) => x.toUpperCase()) : "Other");
 
-/** Which budget category a charge goes in: one the person already has (by name), or a new one. */
-const BUDGET_MATCH: { when: (t: BankTx) => boolean; match: RegExp; name: string }[] = [
-  { when: (t) => t.detailed === "FOOD_AND_DRINK_GROCERIES", match: /grocer/i, name: "Groceries" },
-  { when: (t) => t.category === "FOOD_AND_DRINK", match: /eat|dining|restaurant|food/i, name: "Eating out" },
-  { when: (t) => t.category === "TRANSPORTATION", match: /gas|transport|car|travel/i, name: "Gas & transport" },
-  { when: (t) => t.category === "ENTERTAINMENT", match: /fun|entertain|activit/i, name: "Fun & activities" },
-  { when: (t) => t.category === "GENERAL_MERCHANDISE", match: /shop/i, name: "Shopping" },
-  { when: (t) => t.category === "PERSONAL_CARE", match: /personal|beauty|care/i, name: "Personal care" },
-  { when: (t) => t.category === "MEDICAL", match: /health|medic|doctor/i, name: "Health" },
-  { when: (t) => t.category === "TRAVEL", match: /travel|trip|vacation/i, name: "Travel" },
-  { when: (t) => t.category === "HOME_IMPROVEMENT", match: /^home/i, name: "Home" },
-  { when: (t) => t.category === "GENERAL_SERVICES", match: /service/i, name: "Services" },
-  { when: (t) => t.category === "GOVERNMENT_AND_NON_PROFIT", match: /giv|tax|donat/i, name: "Giving & taxes" },
-  { when: (t) => t.category === "BANK_FEES", match: /fee/i, name: "Fees" },
+/** Which budget category a charge goes in: one the person already has (by name, the closest first), or a new one.
+ *  Food takes groceries and eating out, Gas takes gas stations (Plaid's TRANSPORTATION_GAS) (Dec 7, 2026). */
+const BUDGET_MATCH: { when: (t: BankTx) => boolean; match: RegExp[]; name: string }[] = [
+  { when: (t) => t.detailed === "FOOD_AND_DRINK_GROCERIES", match: [/grocer/i, /food/i], name: "Food" },
+  { when: (t) => t.category === "FOOD_AND_DRINK", match: [/eat|dining|restaurant/i, /food/i], name: "Food" },
+  { when: (t) => t.detailed === "TRANSPORTATION_GAS", match: [/^gas|fuel/i, /transport|car/i], name: "Gas" },
+  { when: (t) => t.category === "TRANSPORTATION", match: [/transport|car|travel/i], name: "Transport" },
+  { when: (t) => t.category === "ENTERTAINMENT", match: [/fun|entertain|activit/i], name: "Fun & activities" },
+  { when: (t) => t.category === "GENERAL_MERCHANDISE", match: [/shop/i], name: "Shopping" },
+  { when: (t) => t.category === "PERSONAL_CARE", match: [/personal|beauty|care/i], name: "Personal care" },
+  { when: (t) => t.category === "MEDICAL", match: [/health|medic|doctor/i], name: "Health" },
+  { when: (t) => t.category === "TRAVEL", match: [/travel|trip|vacation/i], name: "Travel" },
+  { when: (t) => t.category === "HOME_IMPROVEMENT", match: [/^home/i], name: "Home" },
+  { when: (t) => t.category === "GENERAL_SERVICES", match: [/service/i], name: "Services" },
+  { when: (t) => t.category === "GOVERNMENT_AND_NON_PROFIT", match: [/giv|tax|donat/i], name: "Giving & taxes" },
+  { when: (t) => t.category === "BANK_FEES", match: [/fee/i], name: "Fees" },
 ];
 export function budgetCategoryFor(t: BankTx, budget: BudgetCategory[]): { id: string; add?: BudgetCategory } {
   const rule = BUDGET_MATCH.find((r) => r.when(t));
   const name = rule?.name ?? "Other";
-  const have = budget.find((b) => (rule ? rule.match.test(b.name) : /^other/i.test(b.name)));
-  if (have) return { id: have.id };
+  for (const re of rule?.match ?? [/^other/i]) {
+    const have = budget.find((b) => re.test(b.name));
+    if (have) return { id: have.id };
+  }
   const id = `b-bank-${name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "")}`;
   const already = budget.find((b) => b.id === id);
   return already ? { id } : { id, add: { id, name, limit: 0 } };

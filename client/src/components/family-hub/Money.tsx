@@ -39,6 +39,8 @@ const Figure = ({ label, value, sub, tone = "text-[#232139]", i }: { label: stri
 /** The tabs: one segmented control, like the ones in the budget's own dialogs. */
 const tabClass = (on: boolean) => `inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg px-3.5 text-sm font-semibold transition ${on ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
 
+/** Set when someone closes the first-time setup without finishing it, so it isn't asked again on every open. */
+const SETUP_LATER = "arise-budget-setup-later";
 /** Which month Money was left on, kept on this device. */
 const MONTH_KEY = "arise-money-month";
 
@@ -66,7 +68,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const go = (t: Tab) => { setTab(t); try { sessionStorage.setItem("budget-tab", t); } catch { /* not kept */ } };
   // A bill reminder (shared/notifyLinks.ts billLink): the Bills tab, on that bill.
   useIntent("money", (i) => { if (i.focus?.startsWith("bill:")) { go("bills"); scrollToFocus(i.focus); } });
-  const [setup, setSetup] = useState(false);
+  /** The first time Money opens, it asks right away for the pay and bills that are the same every month (Dec 7, 2026).
+   *  "Not now" leaves the Start card on the page. */
+  const [setup, setSetup] = useState(() => { if (family.money.setUp) return false; try { return localStorage.getItem(SETUP_LATER) !== "1"; } catch { return false; } });
+  const closeSetup = () => { setSetup(false); try { localStorage.setItem(SETUP_LATER, "1"); } catch { /* not kept */ } };
   /** What the budget was before the last setup, so it can be put back in one tap. */
   const [undo, setUndo] = useState<Pick<typeof family, "money" | "bills" | "budget" | "income"> | null>(null);
   const [editBill, setEditBill] = useState<PlanBill | null>(null);
@@ -186,6 +191,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     ["bills", "Bills"], ["spending", "Spending"], ["income", "Income"], ["goals", "Goals"], ["insights", "Insights"]];
   const shown: Tab = tab === "paychecks" && plan.style !== "paycheck" ? "overview" : tab;
 
+  /** A bill only in this month (a one-off cost), not one of the bills every month has. */
+  const oneOff = (b: PlanBill) => !(family.bills as PlanBill[]).some((x) => x.id === b.id);
   const billRow = ({ b, st }: (typeof billRows)[number], compact = false) => <li key={b.id} className="flex items-center gap-3 py-3" data-testid="budget-bill" data-focus={compact ? undefined : `bill:${b.id}`}>
     <button type="button" onClick={() => (st.state === "paid" ? unpay(b) : pay(b, st.nextAmount || st.left))} aria-label={st.state === "paid" ? `Mark ${b.name} unpaid` : `Pay ${money(st.nextAmount || st.left)} toward ${b.name}`} aria-pressed={st.state === "paid"}
       className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 transition ${st.state === "paid" ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 text-transparent hover:border-[#6e5ae0] hover:text-[#6e5ae0]"}`}><Check size={15} strokeWidth={3} /></button>
@@ -195,6 +202,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
         <span className={`rounded-md px-1.5 py-px text-xs font-semibold ${STATE_STYLE[st.state]}`}>{STATE_WORD[st.state]}{st.state !== "paid" && st.nextDue ? ` ${day(st.nextDue)}` : ""}</span>
         {b.parts && <span>{b.parts.map((p) => `${money(p.amount)} on the ${p.day}${["st", "nd", "rd"][((p.day + 90) % 100 - 10) % 10 - 1] || "th"}`).join(" + ")}</span>}
         {st.carried > 0 && <span className="rounded-md bg-rose-50 px-1.5 py-px text-xs font-semibold text-rose-600">+{money(st.carried)} from last month</span>}
+        {oneOff(b) && <span className="rounded-md bg-slate-100 px-1.5 py-px text-xs font-semibold text-slate-600" data-testid="budget-bill-oneoff">Just {label}</span>}
         {b.autopay && <span className="inline-flex items-center gap-1"><Repeat2 size={12} /> Autopay</span>}
       </span>
       {st.state === "partial" || (st.paid > 0 && st.left > 0) ? <span className="mt-2 block max-w-xs"><Bar value={st.paid} max={st.owed} /></span> : null}
@@ -467,8 +475,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       {shown === "insights" && insights}
     </div>
 
-    {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={() => setSetup(false)} />}
-    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} monthLabel={label} onClose={() => setEditBill(null)}
+    {setup && <BudgetSetup family={family} today={today} makeId={makeId} onDone={doneSetup} onClose={closeSetup} />}
+    {editBill && <BillEditor bill={editBill} isNew={!bills.some((b) => b.id === editBill.id)} oneOff={oneOff(editBill)} monthLabel={label} onClose={() => setEditBill(null)}
       onSave={(b, every) => { if (every) setFamily((f) => ({ ...f, ...billEveryMonth({ money: f.money, bills: f.bills as PlanBill[] }, b) })); else editThisMonth((v) => ({ ...v, bills: v.bills.some((x) => x.id === b.id) ? v.bills.map((x) => (x.id === b.id ? b : x)) : [...v.bills, b] })); setEditBill(null); say(every ? "Bill saved for every month" : `Bill saved for ${label}`); }}
       onDelete={(b) => { if (confirmed(`Remove the bill "${b.name}" from ${label}? Other months keep it.`)) { editThisMonth((v) => ({ ...v, bills: v.bills.filter((x) => x.id !== b.id) })); setEditBill(null); say(`Bill removed from ${label}`); } }} />}
     {paying && <PayDialog bill={paying.bill} status={billStatus(plan, paying.bill, month, ref)} month={label} today={inMonth} onClose={() => setPaying(null)}
@@ -501,11 +509,13 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
 }
 
 // ───────── Dialogs ─────────
-function BillEditor({ bill, isNew, monthLabel, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; monthLabel: string; onSave: (b: PlanBill, every: boolean) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
+function BillEditor({ bill, isNew, oneOff, monthLabel, onSave, onDelete, onClose }: { bill: PlanBill; isNew: boolean; oneOff: boolean; monthLabel: string; onSave: (b: PlanBill, every: boolean) => void; onDelete: (b: PlanBill) => void; onClose: () => void }) {
   const [b, setB] = useState(bill);
   const [split, setSplit] = useState(!!bill.parts);
-  /** A new bill repeats every month by default; "just this month" is a one-off cost for the month being looked at. */
-  const [every, setEvery] = useState(true);
+  /** A new bill repeats every month by default; "just this month" is a one-off cost for the month being looked at.
+   *  A one-off can be made recurring later (Dec 7, 2026). */
+  const [every, setEvery] = useState(isNew || !oneOff);
+  const askOften = isNew || oneOff;
   const [parts, setParts] = useState(() => bill.parts ?? [{ day: 1, amount: cents(bill.amount / 2) }, { day: 15, amount: cents(bill.amount - cents(bill.amount / 2)) }]);
   const partSum = cents(parts.reduce((t, p) => t + p.amount, 0));
   const save = (e: FormEvent) => {
@@ -514,7 +524,7 @@ function BillEditor({ bill, isNew, monthLabel, onSave, onDelete, onClose }: { bi
     const amount = split ? partSum : Math.max(0, Number(b.amount) || 0);
     const cleanParts = split ? parts.filter((p) => p.amount > 0).map((p) => ({ day: Math.min(31, Math.max(1, Math.round(p.day) || 1)), amount: cents(p.amount) })).sort((x, y) => x.day - y.day) : [];
     const { parts: _drop, ...rest } = b;
-    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) }, isNew ? every : false);
+    onSave({ ...rest, name: b.name.trim().slice(0, 80), amount, dueDay: cleanParts.length > 1 ? cleanParts[cleanParts.length - 1].day : Math.min(31, Math.max(1, Math.round(Number(b.dueDay)) || 1)), ...(cleanParts.length > 1 ? { parts: cleanParts } : {}) }, askOften ? every : false);
   };
   return <Modal title={isNew ? "Add a bill" : "Edit bill"} eyebrow="Budget" onClose={onClose}>
     <form onSubmit={save} className="space-y-4">
@@ -532,7 +542,7 @@ function BillEditor({ bill, isNew, monthLabel, onSave, onDelete, onClose }: { bi
         <Label text="Amount"><input type="number" min={0} step="0.01" value={b.amount || ""} onChange={(e) => setB({ ...b, amount: Number(e.target.value) })} className={inputClass} placeholder="$" /></Label>
         <Label text="Due on day"><input type="number" min={1} max={31} value={b.dueDay} onChange={(e) => setB({ ...b, dueDay: Number(e.target.value) })} className={inputClass} /></Label>
       </div>}
-      {isNew && <div className="space-y-1.5" role="radiogroup" aria-label="How often">
+      {askOften && <div className="space-y-1.5" role="radiogroup" aria-label="How often">
         <p className="text-xs font-bold text-slate-600">How often</p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" role="radio" aria-checked={every} onClick={() => setEvery(true)} className={`min-h-11 rounded-xl border px-3 text-sm font-semibold ${every ? "border-[#6e5ae0] bg-[#f3f1ff] text-[#4c3fb0]" : "border-slate-200 text-slate-600"}`}>Every month</button>

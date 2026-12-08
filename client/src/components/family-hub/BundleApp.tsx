@@ -1,6 +1,6 @@
 // One plugin with the old ones inside it as pages (shared/appBundles.ts): Health Lite, Journal & Inspiration, Kitchen.
 // The first time it opens, "Pick your tools" lets the person choose their pages; a settings button changes it later.
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { Check, Settings2, Sparkles, X } from "lucide-react";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { isKitLifeId, kitDef } from "@shared/pluginKit";
@@ -10,7 +10,8 @@ import { LIFE_VIEWS } from "./lifeApps";
 import { SECTION_INFO } from "./Members";
 import KitchenShop from "./KitchenShop";
 import KitchenPlan from "./KitchenPlan";
-import { Modal, plain, primary, type SectionProps } from "./ui";
+import { Modal, ModalPageCtx, plain, primary, type SectionProps } from "./ui";
+import "./money-quiet.css";
 
 /** Arise Bank (its own stylesheet and Plaid connection) is a page of the Money plugin. Loads only when opened. */
 const BankApp = lazy(() => import("@/components/bank/BankApp"));
@@ -46,9 +47,19 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
     if (isKitLifeId(id) && kitDef(id)) return <KitPlugin key={id} def={kitDef(id)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={p.today} makeId={p.makeId} say={p.say} />;
     return null;
   };
-  const tabLabel = (id: FamilySection) => id === "grocery" ? "Shopping list" : id === "meals" ? "Plan" : id === "recipes" ? "Recipes" : labelOf(bundle, id);
+  const tabLabel = (id: FamilySection) => id === "arise-bank" ? "Arise Bank" : id === "grocery" ? "Shopping list" : id === "meals" ? "Plan" : id === "recipes" ? "Recipes" : labelOf(bundle, id);
 
-  return <div className="space-y-4" data-testid={`bundle-${bundleId}`}>
+  /** Money is in the site's new look (Dec 7, 2026): quiet type and hairlines, underlined tabs, and every dialog opens
+   *  as a page with Back (ModalPageCtx) instead of a pop-up. */
+  const quiet = bundleId === "moneyhub";
+  const [pageHost, setPageHost] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!pageHost) return;
+    const seen = new MutationObserver(() => { if (pageHost.childElementCount) pageHost.scrollIntoView({ block: "start" }); });
+    seen.observe(pageHost, { childList: true });
+    return () => seen.disconnect();
+  }, [pageHost]);
+  const content = <div className="space-y-4" data-testid={`bundle-${bundleId}`}>
     {bundle.promo && <a href={bundle.promo.href} target="_blank" rel="noreferrer" data-testid="bundle-promo" className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-500 px-4 py-3 text-white shadow-sm">
       <Sparkles size={18} className="shrink-0" />
       <span className="min-w-0 flex-1 text-xs leading-snug"><b className="block text-sm">{bundle.promo.title}</b>{bundle.promo.body}</span>
@@ -56,7 +67,7 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
     </a>}
     <div className="flex items-center gap-2">
       <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="tablist" aria-label={bundle.name}>
-        {pages.map((id) => <button key={id} type="button" role="tab" aria-selected={id === current} onClick={() => setTab(id)} className={`shrink-0 rounded-full px-3.5 py-2 text-sm font-bold transition ${id === current ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{tabLabel(id)}</button>)}
+        {pages.map((id) => <button key={id} type="button" role="tab" aria-selected={id === current} onClick={() => setTab(id)} className={quiet ? "money-tab" : `shrink-0 rounded-full px-3.5 py-2 text-sm font-bold transition ${id === current ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{tabLabel(id)}</button>)}
       </div>
       <button type="button" onClick={open} aria-label={`${bundle.name} settings`} data-testid="bundle-settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50"><Settings2 size={17} /></button>
     </div>
@@ -84,5 +95,9 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
       </div>
     </Modal>}
   </div>;
+  return quiet ? <div className="money-quiet" data-money-quiet="">
+    <ModalPageCtx.Provider value={pageHost}><div data-money-body="">{content}</div></ModalPageCtx.Provider>
+    <div ref={setPageHost} data-money-pages="" />
+  </div> : content;
 }
 export { bundleMembers };

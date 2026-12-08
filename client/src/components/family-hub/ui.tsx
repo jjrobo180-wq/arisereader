@@ -1,6 +1,7 @@
 // Building blocks for the Arise LifeHub Family Hub, in the LifeHub's own look.
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, ChevronDown, X } from "lucide-react";
 import type { Family, Member } from "@shared/familyHub";
 
 // Which panels are folded shut, remembered on this phone or computer.
@@ -81,12 +82,22 @@ export function Empty({ icon, title, children, action }: { icon: ReactNode; titl
  *  edge (over the Modal's own padding), so nothing scrolling underneath shows below it. */
 export const stickyFoot = "sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-10 -mx-5 flex gap-2 border-t border-slate-100 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 sm:-bottom-7 sm:-mx-7 sm:px-7 sm:pb-7";
 
+/** Where a plugin in the new look (no pop-ups) opens its Modals: as a page with Back, in this element (Money, Dec 7, 2026). */
+export const ModalPageCtx = createContext<HTMLElement | null>(null);
+
 export function Modal({ title, eyebrow = "Family Hub", onClose, children, wide }: { title: string; eyebrow?: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const pageHost = useContext(ModalPageCtx);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
+  if (pageHost) return createPortal(<section aria-label={title} className="modal-page min-w-0" data-modal-page="">
+    <button type="button" onClick={onClose} className="modal-page-back" data-testid="modal-page-back"><ArrowLeft size={16} /> Back</button>
+    <p className="modal-page-eyebrow">{eyebrow}</p>
+    <h2 className="modal-page-title">{title}</h2>
+    {children}
+  </section>, pageHost);
   return <div className="fixed inset-0 kb-sheet z-[500] flex items-end justify-center bg-[#16152a]/65 p-0 backdrop-blur-sm sm:items-center sm:p-4" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
     <div role="dialog" aria-modal="true" aria-label={title} className={`max-h-[94dvh] w-full min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain rounded-t-[1.5rem] bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[1.5rem] sm:p-7 ${wide ? "sm:max-w-2xl" : "sm:max-w-lg"}`}>
       <div className="mb-5 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.15em] text-violet-600">{eyebrow}</p><h2 className="mt-1 text-xl font-black">{title}</h2></div><button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>

@@ -496,7 +496,7 @@ export function suggestSpending(afterBills: number) {
   const base = Math.max(0, afterBills);
   const share = (p: number) => Math.round((base * p) / 5) * 5;
   return [
-    { name: "Groceries", amount: share(0.3) }, { name: "Gas & transport", amount: share(0.15) }, { name: "Eating out", amount: share(0.1) },
+    { name: "Food", amount: share(0.4) }, { name: "Gas", amount: share(0.15) },
     { name: "Kids & school", amount: share(0.08) }, { name: "Personal & household", amount: share(0.1) }, { name: "Fun", amount: share(0.07) },
   ];
 }

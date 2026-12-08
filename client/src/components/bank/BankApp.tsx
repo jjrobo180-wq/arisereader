@@ -57,17 +57,28 @@ export default function BankApp() {
   useEffect(() => { void load(); }, [load]);
   // Back from Plaid's page (another tab, or Safari on iPhone): pick the connection up.
   const waitingRef = useRef(false);
+  const feedRef = useRef<string[] | null>(null);
+  useEffect(() => { feedRef.current = home?.feedHubs ?? null; }, [home?.feedHubs]);
   useEffect(() => { waitingRef.current = !!home?.waiting; }, [home?.waiting]);
   useEffect(() => {
     const check = async () => {
       if (!waitingRef.current || document.visibilityState !== "visible") return;
-      try { const r = await api.finish(); if (r.added) { say(`${r.added === 1 ? "Your bank is" : `${r.added} banks are`} connected`); window.dispatchEvent(new Event(BANK_UPDATED)); } } catch { /* next time */ }
+      try {
+        const r = await api.finish();
+        if (r.added) {
+          say(`${r.added === 1 ? "Your bank is" : `${r.added} banks are`} connected`);
+          // Connected from a hub's Money: that hub's Food, Gas and other spending fill in by themselves (Dec 7, 2026).
+          const hubs = feedRef.current;
+          if (bridge && hubs && !hubs.includes(bridge.space)) await api.feedHubs([...hubs, bridge.space]).catch(() => null);
+          window.dispatchEvent(new Event(BANK_UPDATED));
+        }
+      } catch { /* next time */ }
       void load();
     };
     const t = window.setInterval(() => void check(), 4000);
     window.addEventListener("focus", check); document.addEventListener("visibilitychange", check);
     return () => { window.clearInterval(t); window.removeEventListener("focus", check); document.removeEventListener("visibilitychange", check); };
-  }, [api, load]);
+  }, [api, load, bridge]);
   // While banks are being checked, look again shortly.
   useEffect(() => { if (!home?.syncing) return; const t = window.setTimeout(() => { void load().then(() => window.dispatchEvent(new Event(BANK_UPDATED))); }, 8000); return () => window.clearTimeout(t); }, [home?.syncing, load]);
   // A new bank sends its history over minutes to hours: look again every 30 seconds while it does (Dec 6, 2026).

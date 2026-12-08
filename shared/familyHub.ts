@@ -412,11 +412,12 @@ export const DEFAULT_REWARDS: Reward[] = [
   { id: "r-outing", title: "Special outing", cost: 50 },
 ];
 export const DEFAULT_BUDGET: BudgetCategory[] = [
-  { id: "b-groceries", name: "Groceries", limit: 0 },
-  { id: "b-dining", name: "Eating out", limit: 0 },
+  // Food, Gas and the rest fill in by themselves from a connected bank (shared/bankFeed.ts, Dec 7, 2026).
+  { id: "b-food", name: "Food", limit: 0 },
+  { id: "b-gas", name: "Gas", limit: 0 },
+  { id: "b-shopping", name: "Shopping", limit: 0 },
   { id: "b-kids", name: "Kids & school", limit: 0 },
   { id: "b-fun", name: "Fun & activities", limit: 0 },
-  { id: "b-gas", name: "Gas & transport", limit: 0 },
 ];
 
 export const emptyFamily = (): Family => ({

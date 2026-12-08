@@ -184,8 +184,8 @@ export default function BudgetSetup({ family, today, makeId, onDone, onClose }: 
         <p className="rounded-2xl bg-emerald-50 p-4 text-sm font-bold text-emerald-900">Coming in: about {money(monthly)} a month</p>
       </div>;
       case "Bills": return <div className="space-y-3">
-        <p className="text-base font-extrabold text-slate-900">Which bills do you pay?</p>
-        <p className="-mt-1 text-sm text-slate-500">Turn on the ones you have. If you pay something in two parts (like rent on the 1st and 15th), tap <b>Split</b>.</p>
+        <p className="text-base font-extrabold text-slate-900">Which bills do you pay every month?</p>
+        <p className="-mt-1 text-sm text-slate-500">Turn on the ones you have. They're counted in every month; a one-off cost can be added to just one month later. If you pay something in two parts (like rent on the 1st and 15th), tap <b>Split</b>.</p>
         <ul className="space-y-2">{bills.map((b) => <li key={b.id} className={`rounded-2xl p-3 ring-1 ${b.on ? "bg-white ring-violet-300" : "bg-slate-50 ring-slate-200"}`}>
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => setBill(b.id, { on: !b.on })} aria-pressed={b.on} aria-label={`${b.on ? "Remove" : "Add"} ${b.name}`} className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg border-2 ${b.on ? "border-violet-600 bg-violet-600 text-white" : "border-slate-300 text-transparent"}`}><Check size={15} /></button>

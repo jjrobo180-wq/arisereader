@@ -1,0 +1,58 @@
+/* Money (Budget & bills with Arise Bank) in the site's new look, Dec 7, 2026 (BundleApp.tsx, `quiet`): Inter, white,
+   hairlines, greys and the lilac accent; underlined tabs; no shadows; dialogs open as pages with Back (ui.tsx Modal and
+   ModalPageCtx). Light-only colours: the hub's night rules (.hub-night, !important) still win at night. */
+.money-quiet {
+  --mq-ink: #191919; --mq-text: #37352f; --mq-muted: #787774; --mq-line: #ebebea; --mq-raised: #f7f7f5;
+  --mq-accent: #6e5ae0; --mq-tint: #efecfd;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--mq-text); -webkit-font-smoothing: antialiased;
+}
+
+/* A page open: only the page shows, the newest one if a page opened another. */
+.money-quiet:has([data-money-pages] > *) [data-money-body] { display: none; }
+.money-quiet [data-money-pages] > :not(:last-child) { display: none; }
+.money-quiet .modal-page { padding: 2px 0 calc(24px + env(safe-area-inset-bottom)); }
+.money-quiet .modal-page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin: 0 0 10px -6px; padding: 0 8px; border-radius: 6px; font-size: 14px; font-weight: 500; color: var(--mq-muted); }
+.money-quiet .modal-page-back:hover { background: #f1f1ef; color: var(--mq-text); }
+.money-quiet .modal-page-eyebrow { font-size: 12.5px; font-weight: 500; color: var(--mq-muted); }
+.money-quiet .modal-page-title { margin: 2px 0 18px; font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: var(--mq-ink); }
+
+/* Tabs: one underlined row (the plugin's pages, and Budget's own tabs). */
+.money-quiet [role="tablist"] { gap: 2px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; border-bottom: 1px solid var(--mq-line); box-shadow: none !important; }
+.money-quiet [role="tab"] { position: relative; flex: none !important; min-height: 38px; padding: 0 10px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; font-size: 14px; font-weight: 500 !important; color: var(--mq-muted) !important; white-space: nowrap; }
+.money-quiet [role="tab"][aria-selected="true"] { color: var(--mq-ink) !important; }
+.money-quiet [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--mq-ink); }
+.money-quiet .money-tab { flex: none; }
+
+/* Page head: plain title, no coloured eyebrow or dot. */
+.money-quiet [data-page-eyebrow] { color: var(--mq-muted); letter-spacing: 0; text-transform: none; font-weight: 500; font-size: 13px; margin-bottom: 4px; }
+.money-quiet [data-page-head] h1 { font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: var(--mq-ink); }
+.money-quiet [data-page-head] h1 > span { display: none; }
+
+/* Cards: hairline boxes, no shadows or big round corners. */
+.money-quiet [class*="rounded-[1.5rem]"], .money-quiet [class~="rounded-3xl"], .money-quiet [class~="rounded-2xl"] { border-radius: 10px; }
+.money-quiet [class*="shadow"] { box-shadow: none; }
+.money-quiet [class~="border-[#e7e8f0]"], .money-quiet [class~="border-slate-200"], .money-quiet [class~="border-slate-100"] { border-color: var(--mq-line); }
+.money-quiet [class*="ring-slate-200"], .money-quiet [class*="ring-violet-300"] { --tw-ring-color: var(--mq-line); }
+.money-quiet [class~="divide-slate-100"] > * + *, .money-quiet [class*="divide-slate-200"] > * + * { border-color: var(--mq-line); }
+
+/* Type: quiet weights and greys. */
+.money-quiet [class~="font-black"], .money-quiet [class~="font-extrabold"] { font-weight: 650; }
+.money-quiet [class~="font-bold"] { font-weight: 600; }
+.money-quiet [class~="text-slate-900"], .money-quiet [class~="text-[#232139]"] { color: var(--mq-ink); }
+.money-quiet [class~="text-slate-800"], .money-quiet [class~="text-slate-700"] { color: var(--mq-text); }
+.money-quiet [class~="text-slate-600"], .money-quiet [class~="text-slate-500"] { color: var(--mq-muted); }
+.money-quiet [class~="uppercase"] { letter-spacing: .04em; }
+
+/* Surfaces and the lilac accent. */
+.money-quiet [class~="bg-slate-50"] { background-color: var(--mq-raised); }
+.money-quiet [class~="bg-violet-50"], .money-quiet [class~="bg-[#f3f1ff]"] { background-color: var(--mq-tint); }
+.money-quiet [class~="text-violet-700"], .money-quiet [class~="text-violet-600"], .money-quiet [class~="text-[#4c3fb0]"], .money-quiet [class~="text-[#7869d7]"] { color: var(--mq-accent); }
+.money-quiet [class~="bg-violet-600"], .money-quiet [class~="bg-[#6e5ae0]"] { background-color: var(--mq-accent); }
+.money-quiet [class~="border-violet-600"], .money-quiet [class~="border-violet-500"], .money-quiet [class~="border-[#6e5ae0]"] { border-color: var(--mq-accent); }
+.money-quiet [class~="rounded-xl"], .money-quiet [class~="rounded-lg"] { border-radius: 8px; }
+.money-quiet input, .money-quiet select, .money-quiet textarea { font-family: inherit; }
+
+/* Arise Bank inside Money: no box of its own, the same accent. */
+.money-quiet .abank { --b-accent: #6e5ae0; --b-font: inherit; border: 0; border-radius: 0; padding: 4px 0 24px; min-height: 0; }
+.money-quiet [role="tablist"] > div { background: none !important; padding: 0 !important; gap: 2px; border-radius: 0 !important; }

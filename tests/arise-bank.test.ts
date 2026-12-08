@@ -24,13 +24,27 @@ test("Budget & bills gets each bank charge once, in a category it already has or
   const r = feedBudget(f, [a, b, c, t]);
   assert.deepEqual(r.added, ["g1", "d1", "s1"]);
   const byId = Object.fromEntries(r.family.expenses.map((e) => [e.id, e]));
-  assert.equal(byId["bank-g1"].categoryId, "b-groceries");
-  assert.equal(byId["bank-d1"].categoryId, "b-dining");
-  assert.equal(byId["bank-s1"].categoryId, "b-bank-shopping");
-  assert.ok(r.family.budget.some((x) => x.id === "b-bank-shopping" && x.name === "Shopping"));
+  // Groceries and eating out both go in Food; Shopping is one of the starting categories (Dec 7, 2026).
+  assert.equal(byId["bank-g1"].categoryId, "b-food");
+  assert.equal(byId["bank-d1"].categoryId, "b-food");
+  assert.equal(byId["bank-s1"].categoryId, "b-shopping");
   assert.equal(byId["bank-g1"].note, "Kroger");
   const again = feedBudget(r.family, [a, b]);
   assert.equal(again.family, r.family, "nothing twice");
+});
+
+test("Food and Gas fill in from the bank; a budget with Groceries or Gas & transport keeps using those", () => {
+  const f = emptyFamily();
+  assert.deepEqual(f.budget.slice(0, 2).map((b) => b.name), ["Food", "Gas"]);
+  const gas = tx({ id: "gas1", amount: 45, category: "TRANSPORTATION", detailed: "TRANSPORTATION_GAS", merchant: "Shell" });
+  const uber = tx({ id: "u1", amount: 18, category: "TRANSPORTATION", detailed: "TRANSPORTATION_TAXIS_AND_RIDE_SHARES", merchant: "Uber" });
+  const r = feedBudget(f, [gas, uber]);
+  const byId = Object.fromEntries(r.family.expenses.map((e) => [e.id, e]));
+  assert.equal(byId["bank-gas1"].categoryId, "b-gas");
+  assert.equal(byId["bank-u1"].categoryId, "b-bank-transport");
+  const older = { ...f, budget: [{ id: "g", name: "Groceries", limit: 0 }, { id: "e", name: "Eating out", limit: 0 }, { id: "t", name: "Gas & transport", limit: 0 }] };
+  const o = feedBudget(older, [gas, uber, tx({ id: "k", amount: 9, detailed: "FOOD_AND_DRINK_GROCERIES", category: "FOOD_AND_DRINK" }), tx({ id: "c", amount: 9, detailed: "FOOD_AND_DRINK_COFFEE", category: "FOOD_AND_DRINK" })]);
+  assert.deepEqual(o.family.expenses.map((e) => e.categoryId).sort(), ["e", "g", "t", "t"]);
 });
 
 test("subscriptions: repeating charges of about the same amount, not groceries; stopped ones drop off", () => {
@@ -179,4 +193,15 @@ test("a new bank still sending its history: checked again by itself, Plaid's web
   const ui = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
   assert.match(ui, /data-testid="bank-pulling"/);
   assert.match(ui, /window\.setInterval\(/);
+});
+
+test("Money is one plugin with Budget & bills and Arise Bank, asks for pay and bills first, in the new look with pages", () => {
+  const bundles = readFileSync("shared/appBundles.ts", "utf8");
+  assert.match(bundles, /fixed: \["money", "arise-bank"\]/);
+  const money = readFileSync("client/src/components/family-hub/Money.tsx", "utf8");
+  assert.match(money, /arise-budget-setup-later/);
+  assert.match(money, /askOften \? every : false/, "a one-off cost can be made recurring");
+  const app = readFileSync("client/src/components/family-hub/BundleApp.tsx", "utf8");
+  assert.match(app, /ModalPageCtx\.Provider/);
+  assert.match(readFileSync("client/src/components/family-hub/ui.tsx", "utf8"), /createPortal\(<section aria-label=\{title\} className="modal-page/);
 });
