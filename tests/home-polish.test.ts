@@ -70,7 +70,7 @@ test("the hero words roll like slot-machine reels, and every other changing word
   assert.match(home, /everything\.<\/span><span class="mn-w" style="color:#22c55e">meals\.<\/span><\/span><\/span>/);
   assert.match(home, /everyone\.<\/span><span class="mn-w">nurses\.<\/span><\/span><\/span>/);
   assert.match(home, /<filter id="mnSlotBlur"/, "blurred while the reel spins");
-  assert.match(home, /\.mn-slot \.mn-reel\.spin\{filter:url\(#mnSlotBlur\)\}/);
+  assert.match(home, /\.mn-slot \.mn-reel\.spin,\.mn-slot-sm \.mn-reel\.spin\{animation:mnReelBlur/, "the blur fades in and out as the reel spins");
   assert.match(home, /\.mn-scn\.on \.mn-big,\.mn-scn\.on \.mn-big2\{animation:mnRoll/, "the scroll sequence's words roll in");
   assert.match(home, /roll\(document\.getElementById\('mnName'\),j\.n\)/, "the job picker's name rolls in");
   assert.match(home, /roll\(document\.getElementById\('mnNow'\),'\$'\+t\)/, "the savings numbers roll in");
@@ -94,4 +94,9 @@ test("hero prototype 10, the owner's pick (Dec 8, 2026): background words in the
   assert.match(css, /\.mn-hero\{font-family:Poppins,/);
   for (const c of ["34,197,94", "249,115,22", "59,130,246", "239,83,80", "168,85,247"]) assert.ok(css.includes(`rgba(${c},`), c);
   assert.ok(home.indexOf('<style id="hero-colored">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
+});
+
+test("every animation runs for everyone, Reduce Motion on or off (Dec 8, 2026: the owner's Mac showed nothing moving)", () => {
+  assert.ok(!home.includes("prefers-reduced-motion"), "nothing on the homepage switches motion off");
+  assert.match(home, /\.mn-vm\{animation:mnvm linear infinite;will-change:transform/);
 });
