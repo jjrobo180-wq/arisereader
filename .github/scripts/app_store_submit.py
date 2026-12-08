@@ -108,16 +108,25 @@ for v in versions:
 REPLACE = MODE == "replace"
 if REPLACE:
     import time
-    # Ask only for the open ones: the full list is paged (20 at a time, oldest first), so after many submissions
-    # the one in review was past the first page and nothing was taken back (Dec 8, 2026).
-    waiting = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS",
-                                                     "filter[state]": "WAITING_FOR_REVIEW,IN_REVIEW", "limit": 50})["data"]
-               if x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW")]
+    # Every submission, page by page (the list comes 20 at a time, oldest first), and each one's state, so the one
+    # holding the version in review is found however many came before it (Dec 8, 2026).
+    subs, url = [], "reviewSubmissions?" + urllib.parse.urlencode({"filter[app]": app["id"], "filter[platform]": "IOS", "limit": 200})
+    while url:
+        page = api(url)
+        subs += page.get("data", [])
+        url = (page.get("links") or {}).get("next")
+    for x in subs:
+        if x["attributes"].get("state") != "COMPLETE":
+            print(f"Submission {x['id']}: {x['attributes'].get('state')}, submitted {x['attributes'].get('submittedDate')}")
+    waiting = [x for x in subs if x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "IN_REVIEW")]
     if not waiting:
-        print("No submission waiting for or in review was found to take back.")
+        print(f"No submission waiting for or in review was found to take back (of {len(subs)}).")
     for x in waiting:
-        api(f"reviewSubmissions/{x['id']}", {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}}, method="PATCH")
-        print(f"Took back the submission waiting for review ({x['attributes'].get('state')}).")
+        try:
+            api(f"reviewSubmissions/{x['id']}", {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}}, method="PATCH")
+            print(f"Took back the submission waiting for review ({x['attributes'].get('state')}).")
+        except RuntimeError as e:
+            print(f"Couldn't take back submission {x['id']}: {e}")
     for _ in range(30):
         versions = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 5})["data"]
         if not any(v["attributes"]["appStoreState"] in ("WAITING_FOR_REVIEW", "IN_REVIEW") for v in versions):
