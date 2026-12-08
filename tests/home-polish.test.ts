@@ -20,7 +20,6 @@ test("the polish stylesheet comes last and fixes the broken parts", () => {
   assert.match(polish, /\.appbar a[^{]*\{color:#111/, "the App Store bar link was unreadable on amber");
   assert.match(polish, /\.mn-huge\{font-size:clamp\(46px,13vw,140px\)/, "ONE DOWNLOAD. fits on a phone");
   assert.match(polish, /li:has\(\.perk-detail\)\{display:grid/, "each All Access perk sits over its detail");
-  assert.match(polish, /prefers-reduced-motion:reduce/);
 });
 
 test("the older sections use the dark look's amber, not the old purple", () => {
@@ -29,10 +28,11 @@ test("the older sections use the dark look's amber, not the old purple", () => {
   assert.match(home, /style="--wu-accent:#f59e0b"/);
 });
 
-test("the hero words wait longer, stop for reduced motion and pause off screen", () => {
-  assert.match(home, /prefers-reduced-motion: reduce\)'\)\.matches/);
-  assert.match(home, /if\(!seen\|\|document\.hidden\)return;/);
-  assert.match(home, /\},1600\);/);
+test("the motion stays as the owner wants it (Dec 7, 2026): hero words every second, always running, full-length scroll sequence", () => {
+  assert.match(home, /setInterval\(function\(\)\{i\+\+;step\(flash,i\);step\(jobs,i\);fit\(\)\},1000\);/);
+  assert.ok(!home.includes("document.hidden)return;"), "the hero words don't pause");
+  assert.ok(!/\.mn-kin\{height/.test(polish), "the scroll sequence keeps its length");
+  assert.ok(!polish.includes("prefers-reduced-motion"), "no motion is turned off");
 });
 
 test("the Try it live phone is dark on the homepage only", () => {
