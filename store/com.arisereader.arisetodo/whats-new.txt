@@ -1,13 +1,15 @@
 What's new:
 
-• Make your own hubs and sub-hubs: tap + in the hub switch, give each one a name and an icon colour, and share it with a code.
-• Arise Docs: record and transcribe, handwrite and draw, folders, pinned files, colours, and lock a document with Face ID.
-• Lessons: one "Create with AI" that does it all, and a cleaner week view.
-• Arise Link keeps Notes, Journal, plugins and Templates the same across your hubs, with one student list for every plugin.
-• Every hub has a clean banner that blends into the top bar, and the hub's full name fits on your phone.
-• A tidier Drive, a Connections section for your linked apps, and full screen in every hub.
-• Better-looking Day ring and Link list widgets.
+• Arise Mail: your own Arise email address, plus Gmail, iCloud, Yahoo and Outlook in one inbox. Turn any email into a task.
+• Arise Bank: connect your bank to see balances, transactions and subscriptions, and use your real spending in Budget.
+• Money: Budget & bills and Arise Bank together in one plugin. Bills can repeat every month or be one-off.
+• Workouts: rebuilt with a simple week view and Build a workout.
+• A new Calendar with an agenda and a mini month.
+• Docs, Slides, Sheets and Design open from one home with all your files.
+• The Plugins menu: groups, a Pinned section, and sorting by A to Z, Most recent or Most used.
+• Night mode in more places, and new looks for Tasks, Mail and Messenger.
 
 Fixes:
-• LifeHub saves properly again (no more "Connection interrupted").
-• Pop-ups fit on your phone without scrolling.
+• Picking a plugin in the menu always opens it.
+• Sheets and chats slide up smoothly with the keyboard.
+• The app always scrolls, and WorkHub no longer hangs on Opening.
