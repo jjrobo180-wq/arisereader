@@ -703,9 +703,9 @@ export function bundleTools(bundleId: string): { name: string; tagline: string }
 }
 
 // ——— The homepage's own design ———
-// The stylesheet is the homepage's (client/public/educator.html), copied into /for/site.css each time this runs,
-// so these pages always look like the homepage. The few rules below are only for parts the homepage doesn't have.
-const HOME = () => readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+// The stylesheet is the previous homepage's look (script/industry-home.html; the homepage became the dark super-app page
+// on Dec 7, 2026), copied into /for/site.css each time this runs. The few rules below are only for parts the homepage doesn't have.
+const HOME = () => readFileSync(new URL("./industry-home.html", import.meta.url), "utf8");
 export function siteCss(): string {
   const blocks = [...HOME().matchAll(/<style(?: id="[^"]*")?>([\s\S]*?)<\/style>/g)].map((m) => m[1].trim());
   return `/* Made by script/industryPages.ts from the homepage's styles (client/public/educator.html). Don't edit by hand. */\n${blocks.join("\n")}\n${EXTRA_CSS}`;

@@ -1,4 +1,4 @@
-// arisetodo.com's home page is for teachers, special educators, schools and parents; the iPhone Duo page
+// arisetodo.com's home page: the first super app, for every job (the dark page, Dec 7, 2026); the iPhone Duo page
 // moved to /iphone-duo/. Run with: npx tsx --test tests/todo-home-educators.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -6,21 +6,23 @@ import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("the home page speaks to teachers, schools and parents, in the site's own look", () => {
+test("the home page is the dark super-app page (Dec 7, 2026), and still has every section and sign-up", () => {
   const home = read("client/public/educator.html");
   const duo = read("client/public/iphone-duo/index.html");
-  assert.match(home, /<title>Arise To Do: Free To-Do App for Teachers, Schools &amp; Families<\/title>/);
-  assert.match(home, /<h1>The free workspace <span class="gradient-text">for teachers and families\.<\/span><\/h1>/);
-  assert.match(home, /href="\/app#\/signin\?create">I'm a teacher/);
+  assert.match(home, /<title>Arise To Do: The Free Super App with 575\+ Plugins<\/title>/);
+  assert.match(home, /<h1 class="mn-h1">/);
+  assert.match(home, /THE FIRST SUPER APP · 575\+ PLUGINS/);
+  for (const w of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(home.includes(w), w);
+  assert.match(home, /href="\/app#\/signin\?create">Start free/);
   assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make an Arise To Do account, not an Arise Reader one");
-  assert.match(home, /href="\/app#\/signin\?create">I'm a parent/);
   assert.match(readFileSync("client/src/pages/SignIn.tsx", "utf8"), /\[\?&\]create\\b\/\.test\(window\.location\.hash\) && \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i/);
   assert.match(home, /<a href="\/iphone-duo\/">iPhone Duo<\/a>/, "the menu links to the iPhone Duo page");
   assert.match(home, /Arise Reader is free for every student/);
-  // Same theme as before: the same stylesheet and the same sections as the iPhone Duo page.
+  assert.match(home, /Example prices\. Tap the apps you pay for today\./, "the savings figures say they are examples");
+  // The iPhone Duo page and the /for/ pages keep the previous look, kept in script/industry-home.html.
   const style = (h: string) => h.slice(h.indexOf("<style>"), h.indexOf("</style>"));
-  assert.equal(style(home), style(duo), "same styles");
-  for (const id of ['id="duo"', 'id="duo-live"', 'id="features"', 'id="app-showcase"', 'id="life"', 'id="pricing"', 'id="faq"', 'id="whats-new"']) assert.ok(home.includes(id), id);
+  assert.equal(style(read("script/industry-home.html")), style(duo), "the Duo page keeps the previous look");
+  for (const id of ['id="jobs"', 'id="plugins"', 'id="savings"', 'id="duo"', 'id="duo-live"', 'id="features"', 'id="app-showcase"', 'id="life"', 'id="pricing"', 'id="faq"', 'id="whats-new"']) assert.ok(home.includes(id), id);
   // App links and the Home Screen app still go into the app.
   assert.match(home, /location\.replace\("\/app" \+ location\.hash\)/);
   assert.match(home, /location\.replace\(signedIn \? "\/app#\/" : "\/app#\/signin"\)/);

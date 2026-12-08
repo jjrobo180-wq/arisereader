@@ -22,10 +22,11 @@ test("the To Do website's Pricing section shows the school and district prices",
   assert.match(pricing, /\$10,000 <span>\/ year/);
 });
 
-test("arisetodo.com uses the Arise Reader look", () => {
+test("arisetodo.com: the dark super-app look on top of the Arise Reader look's sections", () => {
   const home = readFileSync("client/public/educator.html", "utf8");
   assert.match(home, /<style id="reader-theme">/);
+  assert.match(home, /<style id="marquee-night">/);
   assert.match(home, /Plus\+Jakarta\+Sans/);
   assert.doesNotMatch(home, /Manrope/);
-  assert.match(home, /--purple:#5b53df/);
+  assert.match(readFileSync("script/industry-home.html", "utf8"), /--purple:#5b53df/, "the previous look, kept for the /for/ pages");
 });
