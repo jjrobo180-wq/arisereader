@@ -1,7 +1,9 @@
 """Puts the To Duo App Store screenshots (the duo-store-screens branch: 6.9/*.png and 6.5/*.png) on the version of
 Arise To Do that can still be changed. Replaces the iPhone 6.9"/6.7" and 6.5" sets in every language; nothing else.
-Doesn't submit. Run by duo-store-screens.yml. Stops, changing nothing, when no version can take new screenshots."""
-import glob, hashlib, os, sys, urllib.request
+Run by duo-store-screens.yml. Stops, changing nothing, when no version can take new screenshots, unless
+PULL=1: then the version waiting for review is taken back, gets the screenshots, and is sent again with the
+same build (App Review starts over)."""
+import glob, hashlib, os, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 from app_store_fill_api import api, q  # noqa: E402
 
@@ -14,6 +16,20 @@ print(f"App: {app['attributes']['name']} ({BUNDLE})")
 versions = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS"})["data"]
 for v in versions:
     print(f"     version {v['attributes']['versionString']}: {v['attributes']['appStoreState']}")
+PULL = os.environ.get("PULL") == "1"
+pulled = False
+if PULL and not any(v["attributes"]["appStoreState"] in EDITABLE for v in versions):
+    for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS"})["data"]:
+        if x["attributes"].get("state") in ("WAITING_FOR_REVIEW", "READY_FOR_REVIEW"):
+            api(f"reviewSubmissions/{x['id']}", {"data": {"type": "reviewSubmissions", "id": x["id"], "attributes": {"canceled": True}}}, method="PATCH")
+            print(f"Took back the submission waiting for review."); pulled = True
+    for _ in range(60):
+        versions = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS"})["data"]
+        if any(v["attributes"]["appStoreState"] in EDITABLE for v in versions):
+            break
+        time.sleep(5)
+    for v in versions:
+        print(f"Now: version {v['attributes']['versionString']}: {v['attributes']['appStoreState']}")
 ver = next((v for v in versions if v["attributes"]["appStoreState"] in EDITABLE), None)
 if not ver:
     print("::error::No version of Arise To Do can take new screenshots right now (one in review or live can't be changed). Nothing was changed.")
@@ -52,4 +68,23 @@ for loc in q(f"appStoreVersions/{ver['id']}/appStoreVersionLocalizations")["data
             upload(loc["id"], display, files); print(f"ok   {what}")
         except Exception as e:
             failed.append(what); print(f"FAIL {what}: {e}")
+if pulled or os.environ.get("RESUBMIT") == "1":
+    # Sent again, the same version and build, whether or not every set went up (so it isn't left out of review).
+    for _ in range(20):
+        open_subs = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "filter[platform]": "IOS"})["data"]
+                     if x["attributes"].get("state") in ("READY_FOR_REVIEW", "CANCELING")]
+        if not any(x["attributes"].get("state") == "CANCELING" for x in open_subs):
+            break
+        time.sleep(5)
+    sub = next((x for x in open_subs if x["attributes"].get("state") == "READY_FOR_REVIEW"), None)
+    if not sub:
+        sub = api("reviewSubmissions", {"data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                                                 "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}}})["data"]
+    items = q(f"reviewSubmissions/{sub['id']}/items")["data"]
+    if not items:
+        api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems", "relationships": {
+            "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
+            "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ver["id"]}}}}})
+    api(f"reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}}, method="PATCH")
+    print(f"Sent {ver['attributes']['versionString']} back to App Review with the new screenshots.")
 sys.exit(1 if failed else 0)
