@@ -86,3 +86,12 @@ test("header prototype 1, the owner's pick (Dec 8, 2026): App Store pill in the 
   assert.match(css, /\.nav-links\{gap:2px;padding:5px;margin:0 auto;border:1px solid #1f1f24;border-radius:999px;background:#111114\}/);
   assert.match(css, /\.nav-auth \.button-primary\{[^}]*background:#f5f5f7!important;color:#0b0b0d!important/, "Get started is a white pill");
 });
+
+test("hero prototype 10, the owner's pick (Dec 8, 2026): background words in the app colors, brighter, in Poppins", () => {
+  const css = home.slice(home.indexOf('<style id="hero-colored">'), home.indexOf("</style>", home.indexOf('<style id="hero-colored">')));
+  assert.ok(css.length > 0);
+  assert.match(home, /family=Poppins:wght@500;600;700;800;900/);
+  assert.match(css, /\.mn-hero\{font-family:Poppins,/);
+  for (const c of ["34,197,94", "249,115,22", "59,130,246", "239,83,80", "168,85,247"]) assert.ok(css.includes(`rgba(${c},`), c);
+  assert.ok(home.indexOf('<style id="hero-colored">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
+});
