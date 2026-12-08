@@ -33,6 +33,7 @@ test("the motion stays as the owner wants it (Dec 7, 2026): hero words every sec
   assert.ok(!home.includes("document.hidden)return;"), "the hero words don't pause");
   assert.ok(!/\.mn-kin\{height/.test(polish), "the scroll sequence keeps its length");
   assert.ok(!polish.includes("prefers-reduced-motion"), "no motion is turned off");
+  assert.ok(!/\.mn-(hero|ring-wrap|jobs|flash|btn)\b/.test(polish), "the hero is left exactly as the owner made it");
 });
 
 test("the Try it live phone is dark on the homepage only", () => {

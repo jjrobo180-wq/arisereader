@@ -560,12 +560,6 @@ html :focus-visible{outline:2px solid #f59e0b;outline-offset:3px;border-radius:8
 html ::selection{background:#f59e0b;color:#111}
 /* App Store bar: the link was mint on amber (unreadable) */
 html .appbar a,html .appbar u{color:#111;text-decoration:underline;text-underline-offset:3px;font-weight:800}
-/* Hero: the outgoing job fades out instead of sitting over the new one; the ring fades at the sides, so edge-on phones don't show as slivers */
-.mn-jobs .mn-w.is-out{opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .15s}
-.mn-flash .mn-w.is-out{transition:transform .3s,opacity .12s}
-.mn-ring-wrap{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 18%,#000 82%,transparent 100%)}
-.mn-btn{box-shadow:0 10px 30px rgba(255,255,255,.08)}
-.mn-hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:180px;background:linear-gradient(rgba(11,11,13,0),#0b0b0d 85%);z-index:3;pointer-events:none}
 /* "ONE DOWNLOAD." ran off the side of a phone */
 .mn-huge{font-size:clamp(46px,13vw,140px);overflow-wrap:anywhere}
 .mn-h2{overflow-wrap:break-word}
