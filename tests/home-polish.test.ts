@@ -1,0 +1,44 @@
+// arisetodo.com's dark homepage: the fixes from Dec 7, 2026 stay fixed.
+// Run with: npx tsx --test tests/home-polish.test.ts
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+const duo = readFileSync(new URL("../client/public/duo-preview.html", import.meta.url), "utf8");
+const polish = home.slice(home.indexOf('<style id="marquee-polish">'), home.indexOf("</style>", home.indexOf('<style id="marquee-polish">')));
+
+test("the App Store button doesn't share a class with the big scroll-scene words", () => {
+  assert.ok(!home.includes('class="appbtn mn-big"'), ".mn-big is the 160px heading; the button lost its layout");
+  assert.match(home, /class="appbtn mn-appbig"/);
+});
+
+test("the polish stylesheet comes last and fixes the broken parts", () => {
+  assert.ok(polish.length > 0, "the marquee-polish stylesheet is on the page");
+  assert.ok(home.indexOf('<style id="marquee-polish">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
+  assert.match(polish, /\.life-tab\{color:#f5f5f7\}/, "the One place tabs were black on black");
+  assert.match(polish, /\.appbar a[^{]*\{color:#111/, "the App Store bar link was unreadable on amber");
+  assert.match(polish, /\.mn-huge\{font-size:clamp\(46px,13vw,140px\)/, "ONE DOWNLOAD. fits on a phone");
+  assert.match(polish, /li:has\(\.perk-detail\)\{display:grid/, "each All Access perk sits over its detail");
+  assert.match(polish, /prefers-reduced-motion:reduce/);
+});
+
+test("the older sections use the dark look's amber, not the old purple", () => {
+  const styles = [...home.matchAll(/<style(?: id="([^"]*)")?>([\s\S]*?)<\/style>/g)].map((m) => m[2]).join("");
+  for (const c of ["#635ce1", "#5b53df", "#7966f0"]) assert.ok(!styles.toLowerCase().includes(c), c);
+  assert.match(home, /style="--wu-accent:#f59e0b"/);
+});
+
+test("the hero words wait longer, stop for reduced motion and pause off screen", () => {
+  assert.match(home, /prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(home, /if\(!seen\|\|document\.hidden\)return;/);
+  assert.match(home, /\},1600\);/);
+});
+
+test("the Try it live phone is dark on the homepage only", () => {
+  assert.match(home, /duo-preview\.html\?sample=1&amp;embed=1&amp;theme=night"/);
+  assert.match(duo, /q\.get\("theme"\) === "night"\) document\.documentElement\.classList\.add\("night"\)/);
+  assert.match(duo, /html\.night\{--bg:#0b0b0d;[^}]*--accent:#f59e0b/);
+  const duoPage = readFileSync(new URL("../client/public/iphone-duo/index.html", import.meta.url), "utf8");
+  assert.ok(!duoPage.includes("theme=night"), "the iPhone Duo page keeps its own look");
+});
