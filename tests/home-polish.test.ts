@@ -105,3 +105,10 @@ test("every animation runs for everyone, Reduce Motion on or off (Dec 8, 2026: t
 test("the job word sits on the same line as \"One app for\" (Dec 8, 2026)", () => {
   assert.match(home, /\.mn-for\{line-height:1\.12\}/, "the line is the reel's height, so both sit on one baseline");
 });
+
+test("the background words run up behind the menu bar, and each fits its column on even rows (Dec 8, 2026)", () => {
+  assert.match(home, /@media\(min-width:701px\)\{\n \.mn-hero\{margin-top:-85px\}/, "the hero starts under the menu bar");
+  assert.match(home, /html \.site-header\{background:rgba\(11,11,13,\.5\);backdrop-filter:blur\(5px\)/, "which lets the words show through");
+  assert.match(home, /function fitWall\(\)\{/);
+  assert.match(home, /if\(w>W\)sp\.style\.fontSize=/, "a long word is scaled to its column");
+});
