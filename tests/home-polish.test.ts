@@ -49,6 +49,7 @@ test("the homepage header has no app icon, just the name (Dec 7, 2026)", () => {
   const header = home.slice(home.indexOf('<header class="site-header">'), home.indexOf("</header>"));
   assert.ok(!header.includes("logo-symbol"), "no icon in the header");
   assert.match(header, /<a class="logo" href="#top" aria-label="Arise To Do home">/);
+  assert.ok(!home.includes('<img class="logo-symbol"'), "no icon in the footer either");
 });
 
 test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader's keeps its own", () => {
