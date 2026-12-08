@@ -1,5 +1,7 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { MenuTile } from "@/components/MenuTile";
+import { groupMenu } from "@shared/menuGroups";
+import { useOpenMenuGroups } from "@/components/family-hub/MenuGroupHead";
 import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
 import { fillDaily } from "@shared/dailySettings";
@@ -590,6 +592,7 @@ function TeacherHubPage() {
   const [rail, setRailState] = useState(() => { if (inDuoPane()) return false; try { return localStorage.getItem("arise-hub-rail") !== "closed"; } catch { return true; } });
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
+  const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
@@ -1848,21 +1851,31 @@ function TeacherHubPage() {
               </div>, document.body);
               // The quiet side menu (design #19): Home, then every plugin A–Z, folders opened out, Arise Learning among them.
               if (quiet) {
-                const rows: { label: string; node: ReactNode }[] = [];
+                const rows: { label: string; node: ReactNode; id?: string; on?: boolean }[] = [];
                 if (user.role === "teacher" || user.isAdmin) { void learning; rows.push(...learningRows); }
                 foldMenu(menuOrder.map((id) => ({ id })), menuFolders).forEach((entry) => {
                   const ids = entry.kind === "item" ? [entry.item.id] : entry.items.map((x) => x.id);
                   ids.forEach((mid) => {
                     const x = extraByKey.get(mid);
-                    if (x) { rows.push({ label: x.label, node: extraRow(x) }); return; }
+                    if (x) { rows.push({ id: mid, label: x.label, node: extraRow(x) }); return; }
                     const g = byId.get(mid);
-                    if (g && g.id !== "home") rows.push({ label: groupLabel(g.id, visible), node: navItem(g, menu.indexOf(g)) });
+                    if (g && g.id !== "home") rows.push({ id: g.id, label: groupLabel(g.id, visible), node: navItem(g, menu.indexOf(g)), on: g.id === group.id && !kitOpen });
                   });
                 });
                 rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
                 return <>
                   {home && navItem(home, menu.indexOf(home))}
-                  {sortByUse(rows, (r) => r.label, menuUse, layout.menuSort).map((r, i) => <div key={`az-${r.label}-${i}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                  {/* The plugins in groups, each folded under its name (shared/menuGroups.ts, Dec 7, 2026). */}
+                  {groupMenu(sortByUse(rows, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
+                    const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
+                    return <Fragment key={name}>
+                      <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(name)} data-testid={`quiet-group-${name}`}>
+                        <span className="truncate">{name}</span><span className="plm-group-count">{inGroup.length}</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
+                      </button>
+                      {on && inGroup.map((r, i) => <div key={`az-${r.label}-${i}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                    </Fragment>;
+                  })}
                   {railEditor}
                 </>;
               }

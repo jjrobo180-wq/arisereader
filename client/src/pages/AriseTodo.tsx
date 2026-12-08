@@ -1,5 +1,7 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
 import { MenuTile } from "@/components/MenuTile";
+import { groupMenu } from "@shared/menuGroups";
+import { useOpenMenuGroups } from "@/components/family-hub/MenuGroupHead";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
 import { focusTask } from "@/lib/taskFocus";
@@ -929,6 +931,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const family = data.family;
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
   useBankFeed(space, token, setFamily);
+  const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,
     addBill: (b: Omit<Family["bills"][number], "id" | "paid">) => setFamily((f) => ({ ...f, bills: [...f.bills, { ...b, id: uid(), paid: [] }] })) }), [space, hubTitle, family.bills, setFamily]);
   // Open hubs automatically (lib/hubAutoOpen.ts): this device keeps a copy of LifeHub's rules for every hub.
@@ -2022,7 +2025,20 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
-          {renderSectionItems(quiet ? ["home", ...sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort)] : lifeMenuKeys, quiet)}
+          {quiet ? <>
+            {renderSectionItems(["home"], true)}
+            {/* The plugins in groups, each folded under its name (shared/menuGroups.ts, Dec 7, 2026). */}
+            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
+              const on = menuGroupsOpen.has(group) || keys.includes(shown);
+              return <Fragment key={group}>
+                <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>
+                  <span className="truncate">{group}</span><span className="plm-group-count">{keys.length}</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+                {on && renderSectionItems(keys, true)}
+              </Fragment>;
+            })}
+          </> : renderSectionItems(lifeMenuKeys, false)}
 
         </nav>
         {quiet && <div className="quiet-label">Settings</div>}

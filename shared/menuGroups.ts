@@ -1,0 +1,37 @@
+// The Plugins menu in groups (the owner, Dec 7, 2026: "group plugins in groups to stop it from being overwhelming, so
+// make one for health etc, all hubs all accounts all plugins"). Every hub's menu (LifeHub, FamilyHub, your own hubs and
+// WorkHub, phone and computer) puts each plugin in one group by its id and name; Home stays on top by itself.
+
+export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Fun", "More"] as const;
+export type MenuGroup = (typeof MENU_GROUPS)[number];
+
+const RULES: [MenuGroup, RegExp][] = [
+  ["More", /settings|plugin store|app-store|\bstore\b|password/],
+  ["Fun", /quiz/],
+  ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|\btips?\b|coupon|debt|credit|insurance|no-spend|saving/],
+  ["Health & fitness", /health|workout|fitness|\bfit\b|cooked|medicine|\bpills?\b|sleep|meditat|mood|cycle|\bbed\b|screen time|water|food diary|habit|checkup|medical|accountab|mindset|weight|\bsteps?\b|\brun\b|routine|gratitude/],
+  ["Messages & mail", /messenger|\bmail\b|chat|notification|inbox|\bfeed\b|message/],
+  ["Work & school", /class|student|lesson|teach|grade|school|office|\bdocs?\b|sheet|slides|\bsign\b|buddy|\bpara|sub plan|duty|attendance|seating|rubric|parent/],
+  ["Home & family", /family|chore|\bkids?\b|behavior|grocer|kitchen|recipe|\bmeals?\b|\bpets?\b|potty|baby|plant|homehub|\bhome\b|\bcar\b|cleaning|upkeep|birthday|contact|relationship|date|wishlist|warrant|mileage/],
+  ["Learn & read", /read|book|bible|wiki|learn|dictionary|news|history|quote|podcast|earshot|podster|inspir|journal|word/],
+  ["Plan & organize", /task|calendar|goal|note|plan|countdown|project|\blists?\b|check-?in|life ?score|clock|timer|focus|trip|daily|milestone|link|bucket|poll/],
+  ["Fun", /game|quiz|spinner|wartime|random|trending|watch|music|weather|restaurant|convert|city/],
+];
+
+/** Which group a plugin goes in, from its id and its name in the menu. */
+export function menuGroupOf(id: string, label: string): MenuGroup {
+  // An id's own prefixes ("x:", "sheet-", "pro-", "kit-") say where a plugin is kept, not what it's for.
+  const idWords = id.toLowerCase().replace(/[-_:]/g, " ").replace(/\b(x|sheets?|pro|kit|office|app|apps|life|work|plugin)\b/g, " ");
+  const words = `${idWords} ${label}`.toLowerCase();
+  return RULES.find(([, re]) => re.test(words))?.[0] ?? "More";
+}
+
+/** The plugins in their groups, in MENU_GROUPS order; each group keeps the order the plugins came in. Empty groups are left out. */
+export function groupMenu<T>(items: T[], idOf: (t: T) => string, labelOf: (t: T) => string): { group: MenuGroup; items: T[] }[] {
+  const by = new Map<MenuGroup, T[]>();
+  for (const item of items) {
+    const g = menuGroupOf(idOf(item), labelOf(item));
+    by.set(g, [...(by.get(g) ?? []), item]);
+  }
+  return MENU_GROUPS.filter((g) => by.has(g)).map((group) => ({ group, items: by.get(group)! }));
+}

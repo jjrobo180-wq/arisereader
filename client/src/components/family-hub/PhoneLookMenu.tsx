@@ -17,6 +17,8 @@ import { lockPageScroll } from "@/lib/scrollLock";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
+import { groupMenu } from "@shared/menuGroups";
+import { useOpenMenuGroups } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
 
@@ -174,6 +176,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const sheet = useSwipe({ down: () => (full ? setFull(false) : onClose()), up: () => setFull(true) });
   const drawer = useSwipe({ left: onClose });
   const hubs = useHubChips(current);
+  const [openGroups, toggleGroup] = useOpenMenuGroups();
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -188,6 +191,18 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const aiRow = <button type="button" onClick={() => { onClose(); openAi(); }} className="quiet-row" data-testid="phone-look-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>;
   const hubList = canSwitch && <><div className="quiet-label quiet-spaces-label">Hubs</div><HubSwitch current={current} list /></>;
   const label = (text: string) => <div className="quiet-label">{text}</div>;
+  /** The plugins in groups (Health & fitness, Money…), each folded under its name until tapped (Dec 7, 2026). */
+  const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") =>
+    groupMenu(list, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
+      const on = openGroups.has(group) || inGroup.some((x) => x.active);
+      return <Fragment key={group}>
+        <button type="button" className={headClass} aria-expanded={on} onClick={() => toggleGroup(group)} data-testid={`phone-look-group-${group}`}>
+          <span className="truncate">{group}</span><span className="plm-group-count">{inGroup.length}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ transform: on ? "rotate(90deg)" : undefined }}><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+        {on && inGroup.map((item) => draw(item, list.indexOf(item)))}
+      </Fragment>;
+    });
   const testId = `phone-look-${look}`;
 
   if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
@@ -195,7 +210,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
       {ws}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
-      {items.map((item, i) => row(item, i))}
+      {home && row(home, 0)}
+      {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;
 
@@ -204,7 +220,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}>
       {searchRow}{label("Favorites")}
       {home && row(home, 0)}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
-      {plugins.map((item, i) => row(item, i + 1))}
+      {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;
 
@@ -226,8 +242,9 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         {full && <>
           <label className="plm-isearch"><Search className="h-4 w-4 shrink-0" aria-hidden /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search plugins" aria-label="Search plugins" data-testid="phone-look-ipad-search" /></label>
           <p className="plm-ilabel">ALL PLUGINS</p>
-          {list.map((item) => <button key={item.id} type="button" className="plm-irow plm-irow-tile" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
-            <span aria-hidden style={{ background: dot(item, plugins.indexOf(item)) }} />{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>)}
+          {(() => { const tile = (item: PhoneMenuItem) => <button key={item.id} type="button" className="plm-irow plm-irow-tile" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
+            <span aria-hidden style={{ background: dot(item, plugins.indexOf(item)) }} />{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>;
+            return query.trim() ? list.map(tile) : grouped(list, tile, "plm-group plm-group-ipad"); })()}
           {list.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
         </>}
       </div>
@@ -238,7 +255,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
       <p className="plm-lilac-title">{hubName}</p>
       {home && row(home, 0)}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
-      {plugins.map((item, i) => row(item, i + 1))}
+      {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
     {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
     <button type="button" className="plm-lilac-page" onClick={onClose} aria-label="Back to the page" data-testid="phone-look-lilac-page" />
@@ -251,7 +268,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a[href^='#/']"); if (a && a.closest("nav[aria-label='Switch app']") && a.getAttribute("aria-current") !== "page") try { sessionStorage.setItem(REOPEN, "1"); } catch { /* not kept */ } }}>
       <p className="plm-rail-title">{hubName}</p>
       {home && row(home, 0)}{searchRow}{inbox("quiet-row")}{aiRow}{canSwitch ? <HubSwitch current={current} list /> : null}{label("Plugins")}
-      {plugins.map((item, i) => row(item, i + 1))}
+      {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;
 
@@ -269,7 +286,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         <button type="button" className="plm-nrow" onClick={search} data-testid="phone-look-search">Search everything</button>
       </>}
       <p className="plm-nlabel">Plugins</p>
-      {(query ? found : plugins).map((item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot"))}
+      {query ? found.map((item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot")) : grouped(plugins, (item, i) => row(item, i + 1, "plm-nrow plm-nrow-dot"), "plm-group plm-group-night")}
       {query && found.length === 0 && <p className="plm-empty">No plugin called “{query}”.</p>}
     </div>
   </div>;
