@@ -30,7 +30,8 @@ test("the older sections use the dark look's amber, not the old purple", () => {
 });
 
 test("the motion stays as the owner wants it (Dec 7, 2026): hero words every second, always running, full-length scroll sequence", () => {
-  assert.match(home, /setInterval\(function\(\)\{i\+\+;spinBig\(\);spinJob\(\)\},1000\);/);
+  assert.match(home, /setInterval\(function\(\)\{i\+\+;spinBig\(\)\},1000\);/, "the big word every second");
+  assert.match(home, /setTimeout\(function\(\)\{setInterval\(spinJob,1600\)\},500\);/, "the job word at its own pace");
   assert.ok(!home.includes("document.hidden)return;"), "the hero words don't pause");
   assert.ok(!/\.mn-kin\{height/.test(polish), "the scroll sequence keeps its length");
   assert.ok(!polish.includes("prefers-reduced-motion"), "no motion is turned off");

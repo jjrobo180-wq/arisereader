@@ -1517,7 +1517,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-app-link]'),functi
   return function(){k++;r.style.transition='';r.classList.remove('spin');void r.offsetWidth;r.classList.add('spin');r.style.transform='translateY('+(-k*h)+'em)';size();setTimeout(function(){r.classList.remove('spin')},700);
    if(k===last)setTimeout(function(){r.style.transition='none';k=0;r.style.transform='translateY(0)';void r.offsetHeight;r.style.transition=''},760)}}
  var spinBig=Reel(document.querySelector('.mn-slot')),spinJob=Reel(document.querySelector('.mn-slot-sm'));
- setInterval(function(){i++;spinBig();spinJob()},1000);
+ setInterval(function(){i++;spinBig()},1000);
+ // the job word keeps its own, slower pace (Dec 8, 2026), starting half a beat later so the two never land together
+ setTimeout(function(){setInterval(spinJob,1600)},500);
  // the scroll sequence
  var kin=document.querySelector('.mn-kin'),scn=$$('.mn-scn'),bar=document.querySelector('.mn-bar i'),cur=-1,tick=false;
  function onScroll(){tick=false;if(!kin)return;var r=kin.getBoundingClientRect(),span=r.height-window.innerHeight,p=Math.max(0,Math.min(1,-r.top/span)),n=Math.min(scn.length-1,Math.floor(p*scn.length));
