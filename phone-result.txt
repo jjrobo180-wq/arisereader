@@ -1,0 +1,26 @@
+webkit-lifehub: groups on screen: 3 (phone-look-group-Plan & organize, phone-look-group-Messages & mail, phone-look-group-More)
+webkit-lifehub: on top where the group is tapped: SPAN.truncate [phone-look-group-Plan & organize]
+webkit-lifehub: phone-look-group-Plan & organize expanded before false, after the tap true
+webkit-lifehub: first plugin under it: phone-look-item-tasks "Tasks
+2"
+webkit-lifehub: menu open before 1, after tapping the plugin 0; page now: Tasks
+webkit-lifehub: page errors: none
+webkit-workhub: groups on screen: 3 (phone-look-group-Plan & organize, phone-look-group-Learn & read, phone-look-group-More)
+webkit-workhub: on top where the group is tapped: SPAN.truncate [phone-look-group-Plan & organize]
+webkit-workhub: phone-look-group-Plan & organize expanded before false, after the tap true
+webkit-workhub: first plugin under it: phone-look-item-calendar "Calendar"
+webkit-workhub: menu open before 1, after tapping the plugin 0; page now: My calendar
+webkit-workhub: page errors: none
+chromium-lifehub: groups on screen: 3 (phone-look-group-Plan & organize, phone-look-group-Messages & mail, phone-look-group-More)
+chromium-lifehub: on top where the group is tapped: SPAN.truncate [phone-look-group-Plan & organize]
+chromium-lifehub: phone-look-group-Plan & organize expanded before false, after the tap true
+chromium-lifehub: first plugin under it: phone-look-item-tasks "Tasks
+2"
+chromium-lifehub: menu open before 1, after tapping the plugin 0; page now: Tasks
+chromium-lifehub: page errors: none
+chromium-workhub: groups on screen: 3 (phone-look-group-Plan & organize, phone-look-group-Learn & read, phone-look-group-More)
+chromium-workhub: on top where the group is tapped: SPAN.truncate [phone-look-group-Plan & organize]
+chromium-workhub: phone-look-group-Plan & organize expanded before false, after the tap true
+chromium-workhub: first plugin under it: phone-look-item-calendar "Calendar"
+chromium-workhub: menu open before 1, after tapping the plugin 0; page now: My calendar
+chromium-workhub: page errors: none

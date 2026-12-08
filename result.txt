@@ -1,0 +1,8 @@
+app frame: https://arisetodo.com/app#/workhub
+essentials open at start: 1
+menu: hub-menu-home=Home
+hub-menu-tasks: not on screen
+hub-menu-calendar: not on screen
+hub-menu-home: on top where it clicks: BUTTON.flex min-h-[52px] min-w-0 flex-1 cursor-grab flex-col items-center justify-cente [hub-menu-home]
+hub-menu-home: essentials still open after the click: 0 (SWITCHED OK)
+page errors: none
