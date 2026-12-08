@@ -50,7 +50,7 @@ async function shot(name, fn, { dark = false, scrolls = 1, prefs, at: atTime, no
   if (typeof prefs === "function") prefs = prefs(fixed ?? Date.now());
   let data = noTodaySleep ? { ...DATA, sleep: { ...DATA.sleep, nights: DATA.sleep.nights.filter((n) => n.date !== today) } } : DATA;
   if (schedule) data = { ...data, sleep: { ...data.sleep, schedule: { bed: "22:45", wake: "06:30" } } };
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: Number(process.env.SHOT_SCALE) || 2, isMobile: true, hasTouch: true, colorScheme: dark ? "dark" : "light", userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" });
   await ctx.addCookies([{ name: "arise_session", value: cookie, domain: "localhost", path: "/" }]);
   await ctx.addInitScript(([d, dark, prefs]) => {
     try {

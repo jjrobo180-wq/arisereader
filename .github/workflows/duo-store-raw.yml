@@ -1,0 +1,47 @@
+name: To Duo App Store captures
+# Plain iPhone captures (3x) of Mail, Bank, Messenger, Meals, Workouts, Docs/Sheets/Slides and LifeHub for the
+# App Store screenshots. Results go to the duo-store-raw branch. Run from the Actions tab.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the site and the two preview pages
+        run: |
+          npx vite build
+          CSS=$(ls -S dist/public/assets/*.css | head -1 | sed 's#^dist/public##')
+          for p in office store; do
+            mkdir -p dist/public/$p-preview
+            SRC=script/officePreview.tsx; [ $p = store ] && SRC=script/storePreview.tsx
+            npx esbuild $SRC --bundle --format=esm --splitting --jsx=automatic --loader:.css=css --define:process.env.NODE_ENV='"production"' --define:import.meta.env='{"VITE_NATIVE_APP":""}' --alias:@=./client/src --alias:@shared=./shared --outdir=dist/public/$p-preview --entry-names=main
+            printf '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="stylesheet" href="%s"><link rel="stylesheet" href="./main.css"></head><body><div id="root"></div><script type="module" src="./main.js"></script></body></html>' "$CSS" > dist/public/$p-preview/index.html
+          done
+      - name: Install a browser
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Take the captures
+        timeout-minutes: 20
+        run: |
+          timeout 600 node script/duoStoreShots.mjs || true
+          SHOT_SCALE=3 FIT_SCREENS=today,food,train timeout 300 node script/fitScreens.mjs || true
+          SHOT_SCALE=3 timeout 400 node script/officeShots.mjs || true
+          mkdir -p out && cp -r store-raw out/ && mkdir -p out/fit out/office && cp fit-screens/*.png fit-screens/results.txt out/fit/ 2>/dev/null; cp screens/phone-*.png screens/results.txt out/office/ 2>/dev/null; true
+      - name: Save to the duo-store-raw branch
+        if: always()
+        working-directory: out
+        run: |
+          git init -q -b duo-store-raw
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "To Duo store captures ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" duo-store-raw
