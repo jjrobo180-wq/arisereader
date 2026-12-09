@@ -21,5 +21,5 @@ test("LifeHub, FamilyHub and WorkHub show a Plugin Store button at the top, in t
 test("it keeps its color in the quiet looks, day and night", () => {
   const css = read("client/src/quiet-menu.css");
   assert.match(css, /:not\(\[role="menu"\], \[role="menu"\] \*, \.hub-store-btn\) \{ background: transparent !important;/);
-  assert.match(css, /\.quiet-page-head \.quiet-crumbs > button\.hub-store-btn\.hub-store-btn \{ width: auto !important;[^}]*background: #6e5ae0 !important; color: #fff !important;/);
+  assert.match(css, /\.quiet-page-head \.quiet-crumbs > button\.hub-store-btn\.hub-store-btn \{ position: relative; z-index: 3; width: auto !important;[^}]*background: #6e5ae0 !important; color: #fff !important;/);
 });
