@@ -807,8 +807,9 @@ export type PluginTier = "premium" | "mini";
 const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|atmosphere|sleep-studio|para-team|buddy|sign|mail|bank)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
- *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026). */
-const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime)$/;
+ *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
+ *  Life Score (Dec 8, 2026). */
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore)$/;
 
 export function pluginTier(p: Plugin): PluginTier {
   const k = p.target.kind;

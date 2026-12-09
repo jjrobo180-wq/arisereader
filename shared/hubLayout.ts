@@ -202,13 +202,13 @@ export function sortByUse<T>(items: readonly T[], nameOf: (item: T) => string, u
 export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "classic";
 // The owner kept only Quiet, Lilac panel, Spaces rail and Simple list (with Original, Tile and Desktop below) on Dec 6, 2026:
 // Mac Finder, iPad and Menu on the right are gone, and a layout still on one goes back to Quiet. Side hubs came back
-// the same day (the owner asked where it went).
+// the same day (the owner asked where it went). Simple list went on Dec 8, 2026 (the owner: it was the same as Quiet);
+// a layout on it goes back to Quiet. Side hubs shows its strip of hubs on a computer too since then (it was Quiet there).
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
   { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
-  { id: "side", label: "Side hubs", detail: "On a phone, your hubs down the left side as letters in circles, or their names. On a computer, the Quiet menu." },
-  { id: "list", label: "Simple list", detail: "No section headings, just one list." },
+  { id: "side", label: "Side hubs", detail: "Your hubs down the left side as letters in circles, or their names, beside the Quiet menu." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
 ];
 /** Side hubs' choice of how each hub shows down the side of a phone (prototypes 11, 12 and 14, Dec 5, 2026). */
@@ -334,7 +334,7 @@ export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): Pho
   if (menuLook === "side") return "side"; // its own night colors; its menu opens Night's way at night
   if (night) return "night";
   if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail") return menuLook;
-  return "quiet"; // Quiet, Menu on the right and Simple list
+  return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }
 /** The + button's color on the bottom bar in each look (Mac Finder and iPad use Apple's blue). */
 export const PHONE_ACCENT: Record<PhoneLook, string> = { quiet: "#7968e5", finder: "#0a84ff", ipad: "#007aff", lilac: "#7968e5", rail: "#7968e5", side: "#7968e5", night: "#7968e5" };

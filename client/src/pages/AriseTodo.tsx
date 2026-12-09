@@ -2064,7 +2064,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       </aside>
 
       <HubTasksContext.Provider value={tasksBridge}><main data-tour="life-content" className={`${quiet ? "quiet-main " : ""}min-w-0 flex-1 px-3 pb-28 sm:pb-10 sm:px-7 lg:px-9 xl:px-12 ${isSuperApp(shown) ? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"} ${shown === "tasks" ? "duo-book:pt-4" : "duo:px-6"} duo-book:px-5 duo-book:pb-10 ${shown === "tasks" && layout.menuSide === "top" ? phone.pad.replace(/max-lg:pt-\S+/, "") : phone.pad}`}>
-        {phoneLook === "side" && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
+        {(phoneLook === "side" || (quiet && layout.menuLook === "side")) && <PhoneSideRail current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} mark={layout.sideMark ?? "circle"} night={night} onHome={() => { closeApps(); setStore(false); setAddMenu(false); goSection("home"); }} onHide={hubMenu.hide} />}
         {(quiet || phoneLook === "side") && <HubMenuShow hidden={hubMenu.hidden} onShow={hubMenu.show} />}
         {/* The hub line ("[L] Life ⌄") opens the hub menu in every look (the owner, Dec 7, 2026). */}
         {!osCore && <div className="flex items-start gap-2"><PhoneRailStrip className="min-w-0 flex-1" current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} />{!osCore && !isSuperApp(shown) && moveButton}</div>}

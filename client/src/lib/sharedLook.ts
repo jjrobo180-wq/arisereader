@@ -82,7 +82,7 @@ export function withSharedLook<T extends object>(layout: T, hub?: Hub): T {
   // A menu style and another theme never mix (shared/hubLayout.ts): a quiet style keeps Classic's colors. A hidden
   // theme remembered on this device goes back to the default (Quiet), like one saved on the account.
   if (out.menuLook === "classic" && typeof out.theme === "string" && !SHOWN_THEMES.includes(out.theme)) out.menuLook = "quiet";
-  // A menu style that was taken away (Mac Finder, iPad, Menu on the right, Side hubs) goes back to Quiet too.
+  // A menu style that was taken away (Mac Finder, iPad, Menu on the right, Simple list) goes back to Quiet too.
   if (typeof out.menuLook === "string" && !MENU_LOOKS.some((m) => m.id === out.menuLook)) out.menuLook = "quiet";
   if (out.menuLook !== "classic") out.theme = "classic";
   return out;

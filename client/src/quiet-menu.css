@@ -579,3 +579,12 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 /* The Plugin Store button at the top of every hub keeps its color in every quiet look, day and night (the owner, Dec 8, 2026). */
 .quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn { position: relative; z-index: 3; width: auto !important; height: 34px !important; padding: 0 12px !important; border-radius: 8px !important; background: #6e5ae0 !important; color: #fff !important; border-color: transparent !important; }
 .quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn:hover { background: #5d49d4 !important; }
+
+/* Side hubs on a computer (the owner, Dec 8, 2026: it only worked on a phone). The same strip of hubs as on a phone
+   (PhoneSideRail) runs down the left edge, the page moves over for it, and the Quiet menu leaves out its own list of
+   hubs, which the strip already shows. */
+[data-quiet-look="side"] { padding-left: 64px; }
+[data-quiet-look="side"] > * .plm-side, [data-quiet-look="side"] .plm-side { z-index: 45; background: #f7f7f5; border-right: 1px solid #ededeb; }
+[data-quiet-look="side"][data-quiet-night] .plm-side { background: #191919; border-right-color: #2f2f2f; }
+[data-quiet-look="side"] aside[data-quiet-menu] nav[aria-label="Switch app"],
+[data-quiet-look="side"] aside[data-quiet-menu] .quiet-spaces-label { display: none !important; }

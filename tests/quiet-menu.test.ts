@@ -16,14 +16,14 @@ test("quiet is everyone's default, and Classic is kept when picked", () => {
   assert.equal(quietMenu(cleanLayout({ menuLook: "classic" })), false);
   assert.equal(quietMenu(cleanLayout({ menuLook: "quiet" })), true);
   assert.equal(quietMenu(cleanLayout({ menuLook: "nonsense" })), true);
-  // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026).
-  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "list", "classic"]);
-  for (const id of ["lilac", "rail", "side", "list"]) {
+  // The owner kept Quiet, Lilac panel, Spaces rail and Simple list (Dec 6, 2026); Simple list went on Dec 8, 2026.
+  assert.deepEqual(MENU_LOOKS.map((m) => m.id), ["quiet", "lilac", "rail", "side", "classic"]);
+  for (const id of ["lilac", "rail", "side"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, id, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, `${id} is a quiet style`);
   }
   // Mac Finder, iPad, Menu on the right and Side hubs went: a layout still on one is on Quiet.
-  for (const id of ["finder", "ipad", "right"]) {
+  for (const id of ["finder", "ipad", "right", "list"]) {
     assert.equal(cleanLayout({ menuLook: id }).menuLook, undefined, id);
     assert.equal(quietMenu(cleanLayout({ menuLook: id })), true, id);
   }
@@ -176,4 +176,11 @@ test("opening an app plugin from the computer menu counts toward Most recent and
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /if \(raw\.startsWith\("x:"\)\) return <div key=\{`use-\$\{raw\}`\} className="contents" onClickCapture=\{\(\) => noteMenuOpen\(useHub, quietLabel\(raw\)\)\}>\{lifeExtraRow\(raw\)\}<\/div>;/);
   assert.match(life, /sortByUse\(lifeMenuKeys\.filter\(\(k\) => k !== "home"\)[^\n]*quietLabel, menuUse, layout\.menuSort\)/);
+});
+
+test("Side hubs shows its strip of hubs on a computer too, in every hub (Dec 8, 2026)", () => {
+  for (const page of [life, read("client/src/pages/TeacherHub.tsx")]) assert.match(page, /\{\(phoneLook === "side" \|\| \(quiet && layout\.menuLook === "side"\)\) && <PhoneSideRail current=/);
+  assert.match(css, /\[data-quiet-look="side"\] \{ padding-left: 64px; \}/);
+  assert.match(css, /\[data-quiet-look="side"\] aside\[data-quiet-menu\] nav\[aria-label="Switch app"\],/);
+  assert.ok(!MENU_LOOKS.find((m) => m.id === "side")!.detail.includes("On a computer, the Quiet menu"));
 });
