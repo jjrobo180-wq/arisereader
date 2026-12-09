@@ -43,7 +43,8 @@ import { advisorAccount, advisoriesForSchool, advisoryLabel, advisoryName } from
 import { schoolYearOf } from "../shared/classTeachers";
 import { registerPrizeRoutes } from "./prizes";
 import { registerRewardStoreRoutes, tremendousSender } from "./rewardStore";
-import { registerHubTemplateRoutes } from "./hubTemplates";
+import { catalogOf, readStored, registerHubTemplateRoutes, TEMPLATES_KEY } from "./hubTemplates";
+import { registerPublicStoreRoutes } from "./publicStore";
 import { transferIndependentStudents } from "./independentTransfer";
 import { registerSchoolPickerRoutes, SchoolPickError } from "./schoolPicker";
 import { checkSchoolEmail } from "../shared/schoolEmail";
@@ -2427,6 +2428,8 @@ export async function registerRoutes(
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
     isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
   });
+  // The Plugin Store for visitors (server/publicStore.ts): every plugin and Template, no sign-in, always current.
+  registerPublicStoreRoutes(app, { templates: async () => catalogOf(readStored(await storage.getSetting(TEMPLATES_KEY).catch(() => ""))) });
 
   const isDemoStudent = (user: any) => {
     const username = String(user?.username || "").toLowerCase();

@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plugin Store · Arise To Do</title>
+<meta name="description" content="Look through every Arise To Do plugin, Premium app and Template. No account needed: sign up free when you find ones you want.">
+<link rel="canonical" href="https://arisetodo.com/plugin-store/">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800;900&display=swap">
+<!-- The Plugin Store for visitors (Dec 8, 2026, the owner's picks: designs 1 and 4). Anyone can look at every
+     plugin without signing in; Add asks them to make a free account, and the plugin opens in their hub after.
+     The list comes live from /api/store/public (server/publicStore.ts), so new plugins show up by themselves. -->
+<style>
+*{box-sizing:border-box}
+html{color-scheme:dark;-webkit-text-size-adjust:100%}
+body{margin:0;background:#0b0b0d;color:#f5f5f7;font:400 16px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid #f59e0b;outline-offset:3px;border-radius:8px}
+.wrap{max-width:1328px;margin:0 auto;padding:0 clamp(18px,4vw,56px)}
+/* Header: the homepage's */
+.top{position:sticky;top:0;z-index:30;background:rgba(11,11,13,.82);backdrop-filter:blur(10px) saturate(120%);-webkit-backdrop-filter:blur(10px) saturate(120%);border-bottom:1px solid #17171b}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:20px;height:76px}
+.logo{font-size:21px;font-weight:800;letter-spacing:-.04em;white-space:nowrap}.logo span{font-weight:600;color:#8b8b95}.logo i{display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;background:#f59e0b}
+.nav{display:flex;gap:2px;padding:5px;border:1px solid #1f1f24;border-radius:999px;background:#111114}
+.nav a{padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:#a3a3ad;white-space:nowrap}.nav a:hover{background:#1c1c21;color:#f5f5f7}
+.nav a[aria-current]{background:#f59e0b;color:#111;font-weight:700}
+.auth{display:flex;align-items:center;gap:18px}.auth .in{font-size:14px;font-weight:600;color:#a3a3ad}.auth .in:hover{color:#f5f5f7}
+.go{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:999px;background:#f5f5f7;color:#0b0b0d;font-size:14px;font-weight:700;white-space:nowrap}
+@media(max-width:1120px){.nav{display:none}}
+@media(max-width:520px){.auth .in{display:none}.top .wrap{height:60px}}
+/* Head */
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding-top:34px;flex-wrap:wrap}
+.kick{font-size:13px;font-weight:800;letter-spacing:.24em;color:#f59e0b}
+h1{margin:8px 0 0;font:800 clamp(34px,5vw,50px)/1.05 Poppins,sans-serif;letter-spacing:-.05em}
+.search{display:flex;align-items:center;gap:10px;width:min(440px,100%);height:50px;padding:0 18px;border:1px solid #26262c;border-radius:999px;background:#111114}
+.search svg{flex-shrink:0;color:#f59e0b}
+.search input{flex:1;min-width:0;height:100%;border:0;background:transparent;color:#f5f5f7;font:500 15px Inter,sans-serif;outline:none}
+.search input::placeholder{color:#6b6b75}
+.chips{display:flex;gap:8px;margin-top:22px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;padding:8px 14px;border:0;border-radius:999px;background:#16161a;color:#c8c8d0;font-size:13px;font-weight:600;white-space:nowrap}
+.chip:hover{background:#1f1f25}.chip[aria-pressed=true]{background:#f5f5f7;color:#111}
+/* Today */
+.today{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:22px}
+@media(max-width:900px){.today{grid-template-columns:minmax(0,1fr)}}
+.potd{position:relative;min-height:230px;padding:26px;border-radius:24px;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;overflow:hidden}
+.potd small{font-size:12px;font-weight:800;letter-spacing:.16em;opacity:.8}
+.potd b{font:800 clamp(26px,6vw,34px)/1.1 Poppins,sans-serif;letter-spacing:-.03em}
+.potd span{font-size:15px;opacity:.88;max-width:34ch}
+.potd .view{position:absolute;right:24px;top:24px;height:44px;padding:0 20px;background:#fff;color:#111;font-size:15px}
+.panel{padding:18px;border:1px solid #1f1f24;border-radius:24px;background:#131317;display:flex;flex-direction:column;gap:10px}
+.panel h2{margin:0;font-size:15px}
+.row{display:flex;align-items:center;gap:10px}.row .t{flex:1;min-width:0}.row .t b{display:block;font-size:13.5px}.row .t span{display:block;font-size:12px;color:#9a9aa5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2.shelf{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 14px;font-size:18px}
+h2.shelf button{border:0;background:none;color:#f59e0b;font-size:13px;font-weight:600}
+.grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+@media(max-width:1200px){.grid5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.grid5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:460px){.grid5{grid-template-columns:minmax(0,1fr)}}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:1000px){.grid3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.grid3{grid-template-columns:minmax(0,1fr)}}
+/* Cards */
+.big{display:flex;flex-direction:column;gap:14px;padding:20px;border:1px solid #1f1f24;border-radius:20px;text-align:left;background:#131317;transition:border-color .2s,transform .2s}
+.big:hover,.small:hover{border-color:#34343c;transform:translateY(-2px)}
+.big .top2{display:flex;justify-content:space-between;align-items:flex-start}
+.big b{font-size:16px}.big p{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:#9a9aa5}
+.small{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid #1f1f24;border-radius:16px;background:#131317;text-align:left;width:100%;transition:border-color .2s,transform .2s}
+.small .t{flex:1;min-width:0}.small b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.small span.d{display:block;font-size:12.5px;color:#9a9aa5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile{display:grid;place-items:center;flex-shrink:0;color:#fff;font:800 17px Poppins,sans-serif;border-radius:12px;width:44px;height:44px}
+.tile.l{width:52px;height:52px;border-radius:14px;font-size:22px}.tile.xl{width:72px;height:72px;border-radius:20px;font-size:30px}.tile.s{width:36px;height:36px;border-radius:10px;font-size:15px}
+.view{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:0;border-radius:999px;background:#1f1f25;color:#f5f5f7;font-size:13px;font-weight:600;flex-shrink:0}
+.view:hover{background:#2a2a31}
+.badge{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;background:#2a1d05;color:#f59e0b;font-size:10px;font-weight:800;letter-spacing:.05em;vertical-align:2px}
+.badge.tpl{background:#0f1e33;color:#93c5fd}
+.empty,.wait{padding:60px 0;text-align:center;color:#9a9aa5}
+.results-head{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 14px}.results-head h2{margin:0;font-size:20px}.results-head span{color:#9a9aa5;font-size:14px}
+.more{display:block;margin:18px auto 0;height:44px;padding:0 22px;border:1px solid #2a2a30;border-radius:999px;background:transparent;color:#f5f5f7;font-weight:600}
+main{padding-bottom:130px}
+/* The bar along the bottom */
+.guest{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:20;display:flex;align-items:center;gap:16px;padding:9px 9px 9px 22px;border:1px solid #2f2f36;border-radius:999px;background:rgba(20,20,24,.94);box-shadow:0 20px 60px rgba(0,0,0,.6);font-size:14px;color:#c8c8d0;white-space:nowrap;max-width:calc(100vw - 24px)}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 20px;border:0;border-radius:999px;background:#f59e0b;color:#111;font-size:15px;font-weight:700;white-space:nowrap}
+.cta:hover{background:#fbbf24}
+.ghost{display:inline-flex;align-items:center;justify-content:center;height:42px;padding:0 20px;border:1px solid #2a2a30;border-radius:999px;background:transparent;color:#f5f5f7;font-size:15px;font-weight:600}
+@media(max-width:640px){.guest{left:12px;right:12px;transform:none;flex-direction:column;gap:8px;padding:12px;border-radius:22px;white-space:normal;text-align:center}.guest .cta{width:100%}}
+/* Sheets */
+.scrim{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;background:rgba(5,5,7,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.scrim[hidden]{display:none}
+.sheet{position:relative;width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:28px;border:1px solid #2f2f36;border-radius:28px;background:#141418;box-shadow:0 40px 100px rgba(0,0,0,.7)}
+.sheet.gate{width:min(460px,100%)}
+.x{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:999px;background:#1f1f25;color:#c8c8d0}
+.sheet .who{display:flex;align-items:center;gap:16px;padding-right:40px}
+.sheet h3{margin:0;font:800 26px/1.15 Poppins,sans-serif;letter-spacing:-.03em}
+.sheet .tag{margin:2px 0 0;color:#9a9aa5;font-size:15px}
+.sheet p.desc{margin:18px 0 0;color:#c8c8d0;font-size:15px;line-height:1.6}
+.sheet ul{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.sheet li{display:flex;gap:10px;font-size:14.5px}.sheet li::before{content:"✓";color:#22c55e;font-weight:800}
+.sheet .meta{margin-top:16px;font-size:13px;color:#9a9aa5}
+.sheet .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.gate p{margin:16px 0 0;color:#c8c8d0;font-size:15px;line-height:1.55}
+.gate .cta{width:100%;height:50px;margin-top:20px}
+.gate .links{display:flex;justify-content:space-between;margin-top:16px;font-size:13.5px;color:#9a9aa5}
+.gate .links a b{color:#f59e0b}.gate .links button{border:0;background:none;color:#9a9aa5;font-size:13.5px}
+footer{padding:28px 0 140px;border-top:1px solid #17171b;color:#6b6b75;font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a:hover{color:#f5f5f7}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <a class="logo" href="/" aria-label="Arise To Do home">Arise <span>To Do</span><i aria-hidden="true"></i></a>
+  <nav class="nav" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/for/">Who it's for</a><a href="/#jobs">Jobs</a><a href="/teacher-to-do-app/">Teachers</a><a href="/#life">Families</a><a href="/iphone-duo/">iPhone Duo</a><a href="/#pricing">Pricing</a></nav>
+  <div class="auth"><a class="in" href="/app#/signin">Sign in</a><a class="go" href="/app#/signin?create">Get started →</a></div>
+ </div>
+</header>
+<main class="wrap" id="top">
+ <div class="head">
+  <div><div class="kick">PLUGIN STORE</div><h1>Find the plugins you'll use.</h1></div>
+  <label class="search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search plugins" aria-label="Search plugins" autocomplete="off"></label>
+ </div>
+ <div class="chips" id="chips" role="toolbar" aria-label="Categories"></div>
+ <div id="view"><p class="wait">Opening the Plugin Store…</p></div>
+</main>
+<footer><div class="wrap"><span>© Arise To Do</span><span><a href="/">Home</a> · <a href="/for/">Who it's for</a> · <a href="/#pricing">Pricing</a> · <a href="/app#/signin">Sign in</a></span></div></footer>
+
+<div class="guest" role="region" aria-label="Sign up">You're looking around as a guest. Everything here is free to browse.<a class="cta" href="/app#/signin?create" data-signup>Sign up free to add plugins</a></div>
+
+<div class="scrim" id="detail" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="dName">
+ <button class="x" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="who"><span class="tile xl" id="dTile"></span><div><h3 id="dName"></h3><p class="tag" id="dTag"></p></div></div>
+ <p class="desc" id="dDesc"></p><ul id="dFeat"></ul><p class="meta" id="dMeta"></p>
+ <div class="acts"><button class="cta" type="button" id="dAdd"></button><button class="ghost" type="button" data-close>Keep looking</button></div>
+</div></div>
+
+<div class="scrim" id="gate" hidden><div class="sheet gate" role="dialog" aria-modal="true" aria-labelledby="gName">
+ <button class="x" type="button" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+ <div class="who"><span class="tile l" id="gTile"></span><div><h3 id="gName"></h3><p class="tag" id="gTag"></p></div></div>
+ <p id="gText"></p>
+ <a class="cta" href="/app#/signin?create" id="gCreate" data-signup>Create free account</a>
+ <div class="links"><a href="/app#/signin" id="gSignin" data-signup>Have an account? <b>Sign in</b></a><button type="button" data-close>Keep looking</button></div>
+</div></div>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  var items = [], byId = {}, chip = "today", query = "", shown = 60, picked = null, last = null;
+  var HUB = { life: "LifeHub", work: "WorkHub" };
+  // The plugin they were about to add: their hub opens the Plugin Store on it after they sign in (pages/AriseTodo.tsx, TeacherHub.tsx).
+  var KEY = "arise-guest-plugin";
+
+  function tile(p, size) {
+    var t = el("span", "tile" + (size ? " " + size : ""));
+    t.style.background = /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#6e5ae0";
+    var n = String(p.name || "?").replace(/^Arise\s+/, "");
+    t.textContent = n.charAt(0).toUpperCase();
+    t.setAttribute("aria-hidden", "true");
+    return t;
+  }
+  function badge(p) { return p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : null; }
+  function viewBtn(p) { var b = el("button", "view", "View"); b.type = "button"; b.setAttribute("aria-label", "View " + p.name); b.addEventListener("click", function (e) { e.stopPropagation(); openDetail(p); }); return b; }
+  function bigCard(p) {
+    var c = el("div", "big"); c.style.background = "linear-gradient(180deg," + p.color + "33,#131317 62%)";
+    var top = el("div", "top2"); top.append(tile(p, "l"), viewBtn(p));
+    var tx = el("div"); var name = el("b", null, p.name); var bd = badge(p); if (bd) name.append(bd);
+    tx.append(name, el("p", null, p.tagline));
+    c.append(top, tx); c.addEventListener("click", function () { openDetail(p); });
+    return c;
+  }
+  function smallCard(p) {
+    var c = el("div", "small"); var t = el("div", "t"); var name = el("b", null, p.name); var bd = badge(p); if (bd) name.append(bd);
+    t.append(name, el("span", "d", p.tagline)); c.append(tile(p), t, viewBtn(p));
+    c.addEventListener("click", function () { openDetail(p); });
+    return c;
+  }
+  function shelves() {
+    var count = {}; items.forEach(function (p) { count[p.shelf] = (count[p.shelf] || 0) + 1; });
+    return Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }).map(function (s) { return { id: s, n: count[s] }; });
+  }
+  function drawChips() {
+    var box = $("#chips"); box.textContent = "";
+    var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }).length;
+    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium apps · " + prem }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
+    list.forEach(function (c) {
+      var b = el("button", "chip", c.label); b.type = "button"; b.setAttribute("aria-pressed", String(chip === c.id && !query));
+      b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+      box.append(b);
+    });
+  }
+  function dayIndex(n) { var d = new Date(); var start = Date.UTC(d.getFullYear(), 0, 0); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - start) / 864e5) % Math.max(1, n); }
+  function drawToday(v) {
+    var feat = items.filter(function (p) { return p.featured; });
+    var pool = feat.length ? feat : items;
+    var potd = pool[dayIndex(pool.length)];
+    var wrap = el("div", "today");
+    var hero = el("div", "potd"); hero.style.background = "linear-gradient(135deg," + potd.color + ",#0b0b0d 140%)";
+    hero.append(el("small", null, "PLUGIN OF THE DAY"), el("b", null, potd.name), el("span", null, potd.tagline));
+    var hv = el("button", "view", "View"); hv.type = "button"; hv.addEventListener("click", function () { openDetail(potd); }); hero.append(hv);
+    var panel = el("div", "panel"); panel.append(el("h2", null, "Picked by Arise"));
+    pool.filter(function (p) { return p !== potd; }).slice(0, 4).forEach(function (p) {
+      var r = el("div", "row"); var t = el("div", "t"); t.append(el("b", null, p.name), el("span", null, p.tagline)); r.append(tile(p, "s"), t, viewBtn(p)); panel.append(r);
+    });
+    wrap.append(hero, panel); v.append(wrap);
+    var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; });
+    v.append(shelfHead("Premium apps", "@premium"));
+    var g = el("div", "grid5"); prem.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
+    shelves().slice(0, 4).forEach(function (s) {
+      if (s.id === "Super apps" || s.id === "WorkHub Essentials") return;
+      v.append(shelfHead(s.id, s.id));
+      var gg = el("div", "grid3"); items.filter(function (p) { return p.shelf === s.id; }).slice(0, 6).forEach(function (p) { gg.append(smallCard(p)); }); v.append(gg);
+    });
+  }
+  function shelfHead(title, id) {
+    var h = el("h2", "shelf"); h.append(el("span", null, title));
+    var b = el("button", null, "See all →"); b.type = "button"; b.addEventListener("click", function () { chip = id; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
+    h.append(b); return h;
+  }
+  function drawList(v, list, title) {
+    var head = el("div", "results-head"); head.append(el("h2", null, title), el("span", null, list.length === 1 ? "1 plugin" : list.length + " plugins")); v.append(head);
+    if (!list.length) { v.append(el("p", "empty", "Nothing matches that. Try another word.")); return; }
+    var g = el("div", "grid3"); list.slice(0, shown).forEach(function (p) { g.append(smallCard(p)); }); v.append(g);
+    if (list.length > shown) { var m = el("button", "more", "Show more"); m.type = "button"; m.addEventListener("click", function () { shown += 90; draw(); }); v.append(m); }
+  }
+  function draw() {
+    drawChips();
+    var v = $("#view"); v.textContent = "";
+    if (query) {
+      var words = query.toLowerCase().split(/\s+/).filter(Boolean);
+      var hit = items.filter(function (p) { var hay = (p.name + " " + p.tagline + " " + p.shelf + " " + p.description).toLowerCase(); return words.every(function (w) { return hay.indexOf(w) >= 0; }); });
+      var rank = function (p) { var n = p.name.toLowerCase(), t = p.tagline.toLowerCase(); return words.reduce(function (s, w) { return s + (n.indexOf(w) === 0 ? 4 : n.indexOf(w) >= 0 ? 3 : t.indexOf(w) >= 0 ? 1 : 0); }, 0); };
+      hit.sort(function (a, b) { return rank(b) - rank(a); });
+      return drawList(v, hit, "Results for “" + query + "”");
+    }
+    if (chip === "today") return drawToday(v);
+    if (chip === "@premium") return drawList(v, items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }), "Premium apps");
+    drawList(v, items.filter(function (p) { return p.shelf === chip; }), chip);
+  }
+
+  // ── Sheets: a plugin's details, then the sign-up box when they tap Add ──
+  function open(id) { last = document.activeElement; var s = $(id); s.hidden = false; document.body.style.overflow = "hidden"; var f = s.querySelector(".cta,button"); if (f) f.focus(); }
+  function close() { ["#detail", "#gate"].forEach(function (id) { $(id).hidden = true; }); document.body.style.overflow = ""; if (last && last.focus) last.focus(); }
+  function openDetail(p) {
+    picked = p;
+    var t = $("#dTile"); t.replaceWith(Object.assign(tile(p, "xl"), { id: "dTile" }));
+    var n = $("#dName"); n.textContent = p.name; var bd = badge(p); if (bd) n.append(bd);
+    $("#dTag").textContent = p.tagline; $("#dDesc").textContent = p.description || "";
+    var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).forEach(function (f) { ul.append(el("li", null, f)); });
+    $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium app" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
+    $("#dAdd").textContent = "Add " + p.name;
+    if (location.hash !== "#" + encodeURIComponent(p.id)) history.replaceState(null, "", "#" + encodeURIComponent(p.id));
+    open("#detail");
+  }
+  function openGate(p) {
+    $("#detail").hidden = true;
+    var t = $("#gTile"); t.replaceWith(Object.assign(tile(p, "l"), { id: "gTile" }));
+    $("#gName").textContent = "Add " + p.name; $("#gTag").textContent = p.tagline;
+    $("#gText").textContent = "Make a free account and " + p.name + " opens in your " + HUB[p.hub] + ", one tap from added.";
+    open("#gate");
+  }
+  $("#dAdd").addEventListener("click", function () { if (picked) openGate(picked); });
+  document.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", function () { close(); history.replaceState(null, "", location.pathname); }); });
+  document.querySelectorAll(".scrim").forEach(function (s) { s.addEventListener("click", function (e) { if (e.target === s) { close(); history.replaceState(null, "", location.pathname); } }); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { close(); history.replaceState(null, "", location.pathname); } });
+  // Going to sign up from the box: remember the plugin, so their hub opens on it.
+  document.querySelectorAll("[data-signup]").forEach(function (a) {
+    a.addEventListener("click", function () {
+      if (!picked || a.closest("#gate") === null) return;
+      try { localStorage.setItem(KEY, JSON.stringify({ id: picked.id, hub: picked.hub, name: picked.name, at: Date.now() })); } catch (e) { /* private browsing: they'll find it in the store */ }
+    });
+  });
+
+  var timer;
+  $("#q").addEventListener("input", function (e) { clearTimeout(timer); timer = setTimeout(function () { query = e.target.value.trim().slice(0, 60); shown = 60; draw(); }, 120); });
+
+  function load() {
+    fetch("/api/store/public", { headers: { Accept: "application/json" } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        items = (j.items || []).filter(function (p) { return p && p.name; });
+        byId = {}; items.forEach(function (p) { byId[p.id] = p; });
+        $("#q").placeholder = "Search " + items.length + " plugins";
+        draw();
+        var want = decodeURIComponent(location.hash.slice(1)); if (want && byId[want]) openDetail(byId[want]);
+      })
+      .catch(function () {
+        var v = $("#view"); v.textContent = ""; var p = el("p", "empty", "The Plugin Store didn't open. "); var b = el("button", "view", "Try again"); b.type = "button"; b.addEventListener("click", load); p.append(b); v.append(p);
+      });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

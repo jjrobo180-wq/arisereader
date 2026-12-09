@@ -160,6 +160,7 @@ import Members, { SECTION_INFO } from "@/components/family-hub/Members";
 import { collapseGroups, groupLabel, groupMembers, groupOf, leadOf } from "@shared/appGroups";
 import { LockButton, LockedApp, PrivacyLockProvider } from "@/components/lock/PrivacyLock";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { takeGuestPlugin } from "@/lib/guestPlugin";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
@@ -1254,6 +1255,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     return out;
   };
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
+  // A plugin a visitor picked in the public Plugin Store before signing up opens here (lib/guestPlugin.ts).
+  useEffect(() => { const g = takeGuestPlugin("life"); if (!g) return; if (g.id) setStoreOpenApp(g.id); setStore(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [more, setMore] = useState(false);
   const headerHidden = useAutoHideHeader(!more && !searching && !customizing);
   const [privacy, setPrivacy] = useState(false);

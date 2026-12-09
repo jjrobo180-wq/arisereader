@@ -207,6 +207,7 @@ import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { takeGuestPlugin } from "@/lib/guestPlugin";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import AllAccessPopup from "@/components/AllAccessPopup";
@@ -570,6 +571,8 @@ function TeacherHubPage() {
   useEffect(() => { try { sessionStorage.removeItem(OPEN_STORE_KEY); } catch { /* nothing kept */ } }, []);
   /** An app to open the App Store on (search's "In the Plugin Store" results). */
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
+  // A plugin a visitor picked in the public Plugin Store before signing up opens here (lib/guestPlugin.ts).
+  useEffect(() => { const g = takeGuestPlugin("work"); if (!g) return; if (g.id) setStoreOpenApp(g.id); setStore(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The "⋯" menu on one app in the side menu (or press and hold it on a phone): which one is open.
   const [itemMenu, setItemMenu] = useState<string | null>(null);
   const holdTimer = useRef<number | null>(null), held = useRef(false);
