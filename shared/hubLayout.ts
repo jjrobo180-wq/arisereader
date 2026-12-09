@@ -332,7 +332,9 @@ export type PhoneLook = "quiet" | "finder" | "ipad" | "lilac" | "rail" | "side" 
 export function phoneLookOf(menuLook: MenuLook | undefined, night: boolean): PhoneLook | null {
   if (menuLook === "classic") return null;
   if (menuLook === "side") return "side"; // its own night colors; its menu opens Night's way at night
-  if (night) return "night";
+  // Lilac keeps its slide-aside menu at night, in its night colors (the owner, Dec 8, 2026: in dark mode it pulled up
+  // the Night menu instead). The other styles open the Night menu at night.
+  if (night) return menuLook === "lilac" ? "lilac" : "night";
   if (menuLook === "finder" || menuLook === "ipad" || menuLook === "lilac" || menuLook === "rail") return menuLook;
   return "quiet"; // Quiet (and Menu on the right and Simple list, which went back to it)
 }

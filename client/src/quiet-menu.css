@@ -342,6 +342,17 @@ html.plm-lilac-on [data-phone-store] { transform: translate(250px, 100px); borde
 html.plm-lilac-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 !important; }
 @media (prefers-reduced-motion: reduce) { html.plm-lilac-lift [data-phone-look="lilac"] main[data-tour], html.plm-lilac-lift [data-phone-store] { transition: none; } }
 .plm-lilac-page { position: absolute; top: 0; right: 0; bottom: 0; left: 250px; padding: 0; border: 0; background: transparent; }
+/* Lilac at night (the owner, Dec 8, 2026: "in the dark it just pulls up a lame plugin app menu"): the same menu that
+   slides the page aside, in Lilac's night colors (the desktop Lilac night palette). The hub root carries data-phone-night. */
+html:has([data-phone-look="lilac"][data-phone-night]), html:has([data-phone-look="lilac"][data-phone-night]) body, [data-phone-look="lilac"][data-phone-night] { background: #17132a !important; }
+[data-phone-look="lilac"][data-phone-night] main { background: #221d3a; color: #ece8ff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac { background: #17132a !important; color: #ece8ff; color-scheme: dark; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac-title { color: #ece8ff; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .quiet-label { color: #a9a1d0; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a) { color: #ece8ff !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a):hover { background: rgba(255,255,255,.06) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: #332c55 !important; box-shadow: none !important; }
+html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px 10px 40px rgba(0,0,0,.45); }
 
 /* 5 · Spaces rail: a drawer with the hubs strip on the left (the computer's rail) beside the hub's menu. */
 .plm-rail .plm-dim { background: rgba(15,15,15,.35); }
@@ -425,6 +436,10 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"] { justify-content: center; padding: 14px 8px; border-radius: 16px; background: #ffffff !important; text-align: center; font-size: 13px; font-weight: 600; color: #2a1f5a; }
 [data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #5b4bc4 !important; color: #ffffff; }
 [data-phone-look="lilac"] [data-testid$="add-menu"] > div:last-child { grid-column: 1 / -1; border: 0; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] { background: #2a2446 !important; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.5) !important; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"]::before { color: #ece8ff; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"] { background: #332c55 !important; color: #ece8ff; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #7968e5 !important; color: #ffffff; }
 [data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #2c2c2c; }
@@ -440,6 +455,7 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look="finder"] .plm-pagehead .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 8px; }
 [data-phone-look="ipad"] .plm-pagehead .quiet-title { font: 700 34px/1.15 var(--quiet-apple); letter-spacing: -0.02em; }
 [data-phone-look="lilac"] .plm-pagehead .quiet-title { color: #2a1f5a; }
+[data-phone-look="lilac"][data-phone-night] .plm-pagehead .quiet-title { color: #ece8ff; }
 [data-phone-look="night"] .plm-pagehead .quiet-title { color: #e9e8ee; }
 /* The Plugin Store on a phone (prototype 3, Dec 4, 2026: data-phone-store): the bottom bar and its menus stay on top. */
 body:has([data-phone-store]) .plm { z-index: 82; }

@@ -16,7 +16,7 @@ const closeStore = () => window.dispatchEvent(new Event(CLOSE_STORE_EVENT));
 
 export type TabSheetItem = { id: string; label: string; detail?: string; icon: ReactNode; onClick: () => void; danger?: boolean };
 
-export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, pluginsOpen = false, onPlugins, lookNow, onPickLook }: {
+export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name, you, groups, status, youOpen, setYouOpen, raise = false, hub = "life", ai = true, look = null, night = false, pluginsOpen = false, onPlugins, lookNow, onPickLook }: {
   home: boolean; tasks: boolean; addOpen: boolean;
   onHome: () => void; onTasks: () => void; onAdd: () => void;
   /** The signed-in person's name, for the You tab's initial and the sheet's heading. */ name: string;
@@ -32,6 +32,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): Plugins opens that look's menu (PhoneLookMenu)
    *  instead of the app drawer, the + takes the look's color, and Mac Finder and Night have their own You menus. */
   look?: PhoneLook | null; pluginsOpen?: boolean; onPlugins?: () => void;
+  /** Night mode: Lilac keeps its own menu at night (Dec 8, 2026) and takes Night's dark You sheet. */ night?: boolean;
   /** Night's You sheet picks the look: which one is on, and picking another. */
   lookNow?: "quiet" | "finder" | "lilac" | "night" | "other"; onPickLook?: (id: "quiet" | "finder" | "lilac" | "night") => void;
 }) {
@@ -45,13 +46,14 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
     return () => document.removeEventListener("keydown", esc);
   }, [youOpen, setYouOpen]);
   const initial = (name.trim()[0] || "Y").toUpperCase();
+  const darkYou = look === "night" || (night && look === "lilac");
   // Home and Tasks close the Plugins menu and the You sheet if one is open (the owner, Dec 6, 2026).
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   return <>
     <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
-      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${look === "night" ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
       <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
@@ -75,7 +77,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         </div>)}
       </div>
     </div>}
-    {youOpen && look === "night" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
+    {youOpen && darkYou && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0 bg-black/45" onClick={() => setYouOpen(false)} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="You" className="plm-you-night" data-testid="phone-you-night">
         <div className="plm-you-grab" aria-hidden />
@@ -87,7 +89,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
         </div>)}
       </div>
     </div>}
-    {youOpen && look !== "finder" && look !== "night" && <div className={`fixed inset-0 z-[490] ${phoneOnly}`} data-testid={id("you-sheet")}>
+    {youOpen && look !== "finder" && !darkYou && <div className={`fixed inset-0 z-[490] ${phoneOnly}`} data-testid={id("you-sheet")}>
       <div className="absolute inset-0 bg-slate-950/35" onClick={() => setYouOpen(false)} aria-hidden />
       <div role="dialog" aria-modal="true" aria-label="You" className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl">
         <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />

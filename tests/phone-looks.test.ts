@@ -17,8 +17,22 @@ test("each menu style has its phone look; Classic keeps the phone as it was", ()
   assert.equal(phoneLookOf("classic", true), null);
 });
 
-test("night mode is the Night look in every quiet style", () => {
-  for (const look of ["quiet", "finder", "ipad", "lilac", "rail"] as const) assert.equal(phoneLookOf(look, true), "night");
+test("night mode is the Night look in every quiet style but Lilac", () => {
+  for (const look of ["quiet", "finder", "ipad", "rail"] as const) assert.equal(phoneLookOf(look, true), "night");
+});
+
+test("Lilac keeps its slide-aside menu at night, in its night colors, in every hub (Dec 8, 2026)", () => {
+  assert.equal(phoneLookOf("lilac", true), "lilac");
+  for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(page, "utf8");
+    assert.match(src, /data-phone-night=\{phoneLook && night \? "" : undefined\}/, page);
+    assert.match(src, /look=\{phoneLook\} night=\{night\}/, page);
+  }
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.match(bar, /darkYou = look === "night" \|\| \(night && look === "lilac"\)/);
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: #17132a/);
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main \{ background: #221d3a/);
 });
 
 test("Finder and iPad use Apple's blue for the + button", () => {
@@ -39,7 +53,7 @@ test("every hub opens its look's menu from the bottom bar", () => {
   for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const src = readFileSync(page, "utf8");
     assert.match(src, /<PhoneLookMenu look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, page); // Side hubs (Dec 5, 2026)
-    assert.match(src, /look=\{phoneLook\} pluginsOpen=\{lookMenu\}/, page);
+    assert.match(src, /look=\{phoneLook\} night=\{night\} pluginsOpen=\{lookMenu\}/, page);
     assert.match(src, /data-phone-look=\{phoneLook \?\? undefined\}/, page);
     assert.match(src, /<PhoneRailStrip /, page); // every look since Dec 7, 2026
   }
@@ -48,7 +62,7 @@ test("every hub opens its look's menu from the bottom bar", () => {
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
   assert.match(bar, /look && onPlugins \? onPlugins\(\)/);
   assert.match(bar, /look === "finder" &&/);
-  assert.match(bar, /look === "night" &&/);
+  assert.match(bar, /darkYou &&/);
 });
 
 test("a phone look drops the phone header and the You're-in line: just the crumbs, the title and the sub-hub tabs", () => {
