@@ -39,8 +39,10 @@ test("the motion stays as the owner wants it (Dec 7, 2026): hero words every sec
   assert.ok(!/\.mn-(hero|ring-wrap|jobs|flash|btn)\b/.test(polish), "the hero is left exactly as the owner made it");
 });
 
-test("the Try it live phone is dark on the homepage only", () => {
-  assert.match(home, /duo-preview\.html\?sample=1&amp;embed=1&amp;theme=night"/);
+// Dec 8, 2026: the owner took the teachers section, with its Try it live phone, off the homepage. The phone's night look
+// stays available to anything that embeds it; the iPhone Duo page keeps its own look.
+test("the Try it live phone keeps its night look, and the homepage no longer embeds it", () => {
+  assert.ok(!home.includes("duo-preview.html?sample=1"), "no Try it live phone on the homepage");
   assert.match(duo, /q\.get\("theme"\) === "night"\) document\.documentElement\.classList\.add\("night"\)/);
   assert.match(duo, /html\.night\{--bg:#0b0b0d;[^}]*--accent:#f59e0b/);
   const duoPage = readFileSync(new URL("../client/public/iphone-duo/index.html", import.meta.url), "utf8");
