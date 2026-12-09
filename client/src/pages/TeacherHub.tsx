@@ -206,7 +206,7 @@ import { PhoneLookMenu, PhoneRailStrip, PhoneSideRail, usePhoneLookMenu } from "
 import type { PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubLayout";
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
-import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import AllAccessPopup from "@/components/AllAccessPopup";
@@ -1552,6 +1552,7 @@ function TeacherHubPage() {
 
             <LockButton className="hidden sm:inline-flex duo:hidden" />
             <FocusButton className="hidden lg:inline-flex duo:hidden" />
+            <PluginStoreButton onClick={() => setStore(true)} testId="hub-store-top" className="hidden sm:inline-flex" />
             {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
             <div className={tabBar && !osOn ? "hidden md:contents" : "contents"}>
             <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
@@ -1940,6 +1941,7 @@ function TeacherHubPage() {
           {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
             {/* No "Work / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
             <div className="quiet-crumbs"><span className="flex-1" />
+              <PluginStoreButton quiet onClick={() => setStore(true)} testId="hub-store-top" />
               <SaveBadge view={view} /><LockButton /><FocusButton />
               <HubMoreMenu testId="hub-more" open={more} setOpen={setMore} groups={moreGroups}
                 buttonClass="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]"

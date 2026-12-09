@@ -159,7 +159,7 @@ import { FOCUS_MINUTES, focusSupported, listenForFocusLinks, readFocus, startFoc
 import Members, { SECTION_INFO } from "@/components/family-hub/Members";
 import { collapseGroups, groupLabel, groupMembers, groupOf, leadOf } from "@shared/appGroups";
 import { LockButton, LockedApp, PrivacyLockProvider } from "@/components/lock/PrivacyLock";
-import { HubMoreMenu, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
+import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
@@ -1934,6 +1934,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           {!osCore && lifeBell}
           <LockButton className="hidden sm:inline-flex duo:hidden" />
           <FocusButton className="hidden lg:inline-flex duo:hidden" />
+          <PluginStoreButton onClick={() => setStore(true)} testId="life-store-top" className="hidden sm:inline-flex" />
           {/* On a phone with the tab bar, You holds this same menu, so the name has room (Dec 2, 2026). */}
           <div className={tabBar && !osOn ? "hidden lg:contents" : "contents"}>
           <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}
@@ -2067,6 +2068,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         {(quiet || phoneLook) && <div className={`quiet-page-head${quiet ? "" : " plm-pagehead"}`} data-testid="quiet-page-head">
           {/* No "Life / Home" line (the owner, Dec 5, 2026): the row keeps only its buttons, on a computer. */}
           <div className="quiet-crumbs"><span className="flex-1" />
+            <PluginStoreButton quiet onClick={() => setStore(true)} testId="life-store-top" />
             <span role="status" className="inline-flex items-center gap-1.5">{sync.view.kind === "saved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : sync.view.kind === "blocked" ? <AlertCircle size={16} className="text-rose-600" /> : <Save size={16} />}{sync.view.kind === "saved" ? "Saved" : saveStatus}</span>
             <LockButton /><FocusButton />
             <HubMoreMenu testId="life-more" open={more} setOpen={setMore} groups={moreGroups}

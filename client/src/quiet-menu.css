@@ -260,8 +260,8 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] p.uppercase { color: var(--qn-muted) !important; }
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] button { color: var(--qn-muted) !important; }
 /* The buttons beside "Work / Home" stay plain at night: no boxes. */
-[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a, [class*="rounded-full"], [class*="bg-"], [class*="border"]):not([role="menu"], [role="menu"] *) { background: transparent !important; background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--qn-muted) !important; }
-[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a):not([role="menu"] *):hover { background-color: var(--qn-hover) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a, [class*="rounded-full"], [class*="bg-"], [class*="border"]):not([role="menu"], [role="menu"] *, .hub-store-btn) { background: transparent !important; background-color: transparent !important; border-color: transparent !important; box-shadow: none !important; color: var(--qn-muted) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs.quiet-crumbs.quiet-crumbs :is(button, a):not([role="menu"] *, .hub-store-btn):hover { background-color: var(--qn-hover) !important; }
 /* The "..." menu in the page's top row, at night (Dec 8, 2026): the row's see-through buttons rule above had made the open menu
    see-through too, so the page showed through it. The menu keeps a solid panel in each style's night colors. */
 [data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] { background: var(--qn-raised) !important; border-color: var(--qn-line) !important; color: var(--qn-text) !important; box-shadow: 0 20px 50px rgba(0,0,0,.5) !important; }
@@ -575,3 +575,7 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 .quiet-pinrow:hover .menu-star, .menu-star:focus-visible { opacity: 1; }
 @media (hover: none) { .menu-star { opacity: 1; } }
 .plm-pinned-head { pointer-events: none; }
+
+/* The Plugin Store button at the top of every hub keeps its color in every quiet look, day and night (the owner, Dec 8, 2026). */
+.quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn { position: relative; z-index: 3; width: auto !important; height: 34px !important; padding: 0 12px !important; border-radius: 8px !important; background: #6e5ae0 !important; color: #fff !important; border-color: transparent !important; }
+.quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn:hover { background: #5d49d4 !important; }

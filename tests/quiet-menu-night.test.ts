@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 const css = readFileSync(new URL("../client/src/quiet-menu.css", import.meta.url), "utf8");
 
 test("the top row's see-through buttons rule leaves the open menu alone", () => {
-  assert.match(css, /\.quiet-crumbs\.quiet-crumbs\.quiet-crumbs :is\(button, a, \[class\*="rounded-full"\], \[class\*="bg-"\], \[class\*="border"\]\):not\(\[role="menu"\], \[role="menu"\] \*\) \{ background: transparent !important;/);
-  assert.match(css, /\.quiet-crumbs\.quiet-crumbs\.quiet-crumbs :is\(button, a\):not\(\[role="menu"\] \*\):hover/);
+  assert.match(css, /\.quiet-crumbs\.quiet-crumbs\.quiet-crumbs :is\(button, a, \[class\*="rounded-full"\], \[class\*="bg-"\], \[class\*="border"\]\):not\(\[role="menu"\], \[role="menu"\] \*, \.hub-store-btn\) \{ background: transparent !important;/);
+  assert.match(css, /\.quiet-crumbs\.quiet-crumbs\.quiet-crumbs :is\(button, a\):not\(\[role="menu"\] \*, \.hub-store-btn\):hover/);
 });
 
 test("the menu has a solid panel in the style's night colors, readable text and a visible hover", () => {
