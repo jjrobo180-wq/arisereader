@@ -50,32 +50,13 @@ app.get("/robots.txt", (req, res, next) => {
 const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/", lastmod: "2026-12-07", priority: "1.0" },
   { path: "/plugin-store/", lastmod: "2026-12-08", priority: "0.9" },
-  { path: "/iphone-duo/", lastmod: "2026-11-22", priority: "0.9" },
   { path: "/iphone-duo-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/split-screen-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/iphone-duo-split-screen-guide/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
-  { path: "/teacher-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
   // Who it's for (script/industryPages.ts): the list, one page per job and one for everyone.
-  { path: "/for/", lastmod: "2026-11-26", priority: "0.9" },
-  { path: "/for/teachers/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/business-owners/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/accountants/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/creators/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/personal-trainers/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/real-estate-agents/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/health-care/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/contractors/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/salons-and-barbers/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/restaurants/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/sales/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/freelancers/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/nonprofits/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/legal/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/job-seekers/", lastmod: "2026-11-26", priority: "0.8" },
-  { path: "/for/everyone/", lastmod: "2026-11-26", priority: "0.8" },
 ];
 /** Arise To Do's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
 const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
@@ -171,6 +152,18 @@ app.get(["/cooked/", "/cooked-pt/"], (req, res, next) => {
     : path.resolve(process.cwd(), "client", "public", site.file);
   res.setHeader("Cache-Control", "no-store");
   res.type("html").sendFile(page);
+});
+
+// Removed pages (Dec 8, 2026, the owner's call): the old white "Who it's for" pages (/for/ and its job pages), the
+// Teachers page and the iPhone Duo page. Their files stay in client/public, but on arisetodo.com the addresses go
+// to the homepage, so old links and search results still land somewhere.
+export const REMOVED_TODO_PAGES = /^\/(?:for(?:\/.*)?|teacher-to-do-app\/?(?:index\.html)?|iphone-duo\/?(?:index\.html)?)$/i;
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD") return next();
+  const host = (req.headers.host || "").split(":")[0].toLowerCase();
+  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!REMOVED_TODO_PAGES.test(req.path)) return next();
+  res.redirect(301, "/");
 });
 
 // The light To-Do homepage has an inline pricing section. Old /pricing

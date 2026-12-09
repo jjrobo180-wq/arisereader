@@ -40,9 +40,11 @@ test("the pages use the homepage's own design: its stylesheet, header, hero, sec
   }
 });
 
-test("the pages are in the sitemap, linked from the home page and kept out of the iPhone app", () => {
+// Dec 8, 2026: the owner removed these pages. The files stay, but arisetodo.com sends /for/ to the homepage.
+test("the pages are removed from the site: out of the sitemap and menu, sent to the homepage, kept out of the iPhone app", () => {
   const server = read("server/index.ts");
-  for (const a of AUDIENCES) assert.ok(server.includes(`{ path: "/for/${a.slug}/", lastmod:`), a.slug);
-  assert.match(read("client/public/educator.html"), /<a href="\/for\/">Who it's for<\/a>/);
+  for (const a of AUDIENCES) assert.ok(!server.includes(`{ path: "/for/${a.slug}/", lastmod:`), a.slug);
+  assert.ok(!server.includes('{ path: "/for/", lastmod:'));
+  assert.ok(!/href="\/for\//.test(read("client/public/educator.html")), "nothing on the homepage links to them");
   assert.match(read(".github/scripts/prune_todo_bundle.sh"), /to-do-list-with-notes for\n/);
 });

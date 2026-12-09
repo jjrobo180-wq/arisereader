@@ -16,7 +16,7 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   assert.match(home, /href="\/app#\/signin\?create">Start free/);
   assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make an Arise To Do account, not an Arise Reader one");
   assert.match(readFileSync("client/src/pages/SignIn.tsx", "utf8"), /\[\?&\]create\\b\/\.test\(window\.location\.hash\) && \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i/);
-  assert.match(home, /<a href="\/iphone-duo\/">iPhone Duo<\/a>/, "the menu links to the iPhone Duo page");
+  assert.ok(!/href="\/(?:iphone-duo|teacher-to-do-app|for)\//.test(home), "the removed pages aren't linked (Dec 8, 2026)");
   assert.match(home, /Arise Reader is free for every student/);
   // Dec 8, 2026: the owner took these off the homepage.
   for (const gone of ['id="duo"', 'id="duo-live"', 'id="studio"', 'id="screenshots"', "Your whole teaching day", "Make your hub", "Arise Screen", "Pay with Arise Credits", "Made safe"]) assert.ok(!home.includes(gone), gone);
@@ -30,11 +30,14 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   assert.match(home, /location\.replace\(signedIn \? "\/app#\/" : "\/app#\/signin"\)/);
 });
 
-test("the iPhone Duo page lives at /iphone-duo/, in the sitemap, with its own address", () => {
-  const duo = read("client/public/iphone-duo/index.html");
-  assert.match(duo, /<link rel="canonical" href="https:\/\/arisetodo\.com\/iphone-duo\/" \/>/);
-  assert.match(duo, /<a href="\/">For teachers &amp; schools<\/a>/);
-  assert.match(read("server/index.ts"), /\{ path: "\/iphone-duo\/", lastmod: "2026-11-22", priority: "0\.9" \}/);
+// Dec 8, 2026: the owner removed the iPhone Duo, Teachers and "Who it's for" pages; their addresses go to the homepage.
+test("the removed pages are out of the sitemap and redirect to the homepage on arisetodo.com", async () => {
+  const server = read("server/index.ts");
+  for (const p of ["/iphone-duo/", "/teacher-to-do-app/", "/for/"]) assert.ok(!server.includes(`{ path: "${p}", lastmod:`), p);
+  assert.match(server, /if \(!REMOVED_TODO_PAGES\.test\(req\.path\)\) return next\(\);\n  res\.redirect\(301, "\/"\);/);
+  const re = new RegExp(server.match(/export const REMOVED_TODO_PAGES = \/(.*)\/i;/)![1], "i");
+  for (const p of ["/for", "/for/", "/for/teachers/", "/for/site.css", "/iphone-duo", "/iphone-duo/", "/teacher-to-do-app/", "/teacher-to-do-app/index.html"]) assert.ok(re.test(p), p);
+  for (const p of ["/", "/plugin-store/", "/iphone-duo-to-do-app/", "/iphone-duo-split-screen-guide/", "/for-teachers/", "/forms/", "/family-to-do-app/"]) assert.ok(!re.test(p), p);
 });
 
 // Dec 8, 2026: "Get paid" and the Plugin Store are one section, not too long, with Coming soon kept.
