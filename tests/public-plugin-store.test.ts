@@ -60,3 +60,9 @@ test("after signing up, the hub opens the Plugin Store on the plugin they picked
   assert.match(life, /const g = takeGuestPlugin\("life"\); if \(!g\) return; if \(g\.id\) setStoreOpenApp\(g\.id\); setStore\(true\);/);
   assert.match(work, /const g = takeGuestPlugin\("work"\); if \(!g\) return; if \(g\.id\) setStoreOpenApp\(g\.id\); setStore\(true\);/);
 });
+
+test("Home and Pricing from other pages stay on the homepage in a full-screen browser (only the Home Screen app goes to sign-in)", () => {
+  const home = read("client/public/educator.html");
+  assert.match(home, /standalone = window\.navigator\.standalone === true \|\| window\.matchMedia\("\(display-mode: standalone\)"\)\.matches;/);
+  assert.ok(!/display-mode: fullscreen\)"\)\.matches/.test(home), "a full-screen browser window is not the Home Screen app");
+});
