@@ -119,3 +119,11 @@ test("the background words run up behind the menu bar, and each fits its column 
 test("\"or sign in on the web\" has room above the phones (Dec 8, 2026)", () => {
   assert.match(home, /\.mn-ring-wrap\{margin-top:100px\}/);
 });
+
+test("Stop paying for eight apps comes right after the top of the page, and says what the other apps cost (Dec 8, 2026)", () => {
+  const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+  const at = (id: string) => home.indexOf(`id="${id}"`);
+  assert.ok(at("hero") < at("savings") && at("savings") < at("plugins") && at("plugins") < at("jobs"));
+  assert.match(home, /<small>Your apps cost you<\/small><strong><span id="mnNow">/);
+  assert.ok(!home.includes("You pay now"));
+});
