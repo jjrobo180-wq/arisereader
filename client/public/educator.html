@@ -569,7 +569,9 @@ html .mn-ctas .appbtn{width:auto;flex:none}
 .mn-slot::before{top:.19em}.mn-slot::after{bottom:.19em}
 /* "One app for ___": the same reel, one line tall, its width following the word */
 .mn-jobs.mn-slot-sm{display:inline-block;vertical-align:bottom;height:1.12em;overflow:hidden}
-.mn-slot-sm .mn-reel{display:flex;flex-direction:column;align-items:flex-start;will-change:transform;transition:transform .7s cubic-bezier(.2,1.16,.36,1)}
+.mn-slot-sm .mn-reel{display:flex;flex-direction:column;align-items:flex-start;will-change:transform;transition:transform .34s cubic-bezier(.25,1.1,.4,1)}
+.mn-slot-sm .mn-reel.spin{animation-duration:.32s}
+.mn-jobs.mn-slot-sm{transition:width .25s}
 .mn-slot-sm .mn-reel .mn-w{position:static;display:block;height:1.12em;line-height:1.12em;opacity:1;transform:none;transition:none;white-space:nowrap}
 /* Every other word that changes rolls up into place: the scroll sequence, the job picker and the savings numbers */
 @keyframes mnRoll{0%{transform:translateY(.7em);opacity:0;filter:blur(6px)}45%{opacity:1;filter:blur(1px)}72%{transform:translateY(-.04em);filter:blur(0)}100%{transform:none;opacity:1;filter:blur(0)}}
@@ -1521,14 +1523,14 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-app-link]'),functi
  var flash=$$('.mn-flash .mn-w'),jobs=$$('.mn-jobs .mn-w'),jbox=document.querySelector('.mn-jobs'),i=0;
   function step(list,n){list.forEach(function(w,k){w.className='mn-w '+(k===n%list.length?'is-in':k===(n-1+list.length)%list.length?'is-out':'is-wait')})}
  // the hero words: slot-machine reels that spin down one word each second, blurred while they move, landing with a bounce
- function Reel(win){var r=win&&win.querySelector('.mn-reel');if(!r)return function(){};var it=r.children,last=it.length-1,k=0,h=1.12,sized=win.classList.contains('mn-jobs');
+ function Reel(win,ms){ms=ms||700;var r=win&&win.querySelector('.mn-reel');if(!r)return function(){};var it=r.children,last=it.length-1,k=0,h=1.12,sized=win.classList.contains('mn-jobs');
   function size(){if(sized)win.style.width=it[k].offsetWidth+'px'}size();window.addEventListener('resize',size);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(size);
-  return function(){k++;r.style.transition='';r.classList.remove('spin');void r.offsetWidth;r.classList.add('spin');r.style.transform='translateY('+(-k*h)+'em)';size();setTimeout(function(){r.classList.remove('spin')},700);
-   if(k===last)setTimeout(function(){r.style.transition='none';k=0;r.style.transform='translateY(0)';void r.offsetHeight;r.style.transition=''},760)}}
- var spinBig=Reel(document.querySelector('.mn-slot')),spinJob=Reel(document.querySelector('.mn-slot-sm'));
+  return function(){k++;r.style.transition='';r.classList.remove('spin');void r.offsetWidth;r.classList.add('spin');r.style.transform='translateY('+(-k*h)+'em)';size();setTimeout(function(){r.classList.remove('spin')},ms);
+   if(k===last)setTimeout(function(){r.style.transition='none';k=0;r.style.transform='translateY(0)';void r.offsetHeight;r.style.transition=''},ms+60)}}
+ var spinBig=Reel(document.querySelector('.mn-slot')),spinJob=Reel(document.querySelector('.mn-slot-sm'),340);
  setInterval(function(){i++;spinBig()},1000);
- // the job word keeps its own, slower pace (Dec 8, 2026), starting half a beat later so the two never land together
- setTimeout(function(){setInterval(spinJob,1600)},500);
+ // the job word spins much faster than the big word (Dec 8, 2026): a new job every 0.45 seconds
+ setTimeout(function(){setInterval(spinJob,450)},200);
  // the background words: each fits its column, long ones scaled down, all on rows of the same height (Dec 8, 2026)
  function fitWall(){$$('.mn-wall>div').forEach(function(c){if(!c.offsetWidth)return;var W=c.clientWidth-12;$$('.mn-vm span',c).forEach(function(sp){sp.style.fontSize='';sp.style.height='';sp.style.lineHeight='';var base=parseFloat(getComputedStyle(sp).fontSize),row=Math.round(base*1.25);sp.style.height=row+'px';sp.style.lineHeight=row+'px';var w=sp.scrollWidth;if(w>W)sp.style.fontSize=(base*W/w).toFixed(1)+'px'})})}
  fitWall();if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitWall);var fwT;window.addEventListener('resize',function(){clearTimeout(fwT);fwT=setTimeout(fitWall,150)});
