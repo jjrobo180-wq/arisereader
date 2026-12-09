@@ -113,3 +113,7 @@ test("the background words run up behind the menu bar, and each fits its column 
   assert.match(home, /function fitWall\(\)\{/);
   assert.match(home, /if\(w>W\)sp\.style\.fontSize=/, "a long word is scaled to its column");
 });
+
+test("\"or sign in on the web\" has room above the phones (Dec 8, 2026)", () => {
+  assert.match(home, /\.mn-ring-wrap\{margin-top:100px\}/);
+});
