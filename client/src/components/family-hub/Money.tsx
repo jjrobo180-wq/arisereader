@@ -130,8 +130,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   // ───────── Summary ─────────
   const onlyHand = !!plan.onHandOnly;
   const setOnlyHand = (on: boolean) => { setMoney((m) => setOnHandOnlyFor(m, month, on, today.slice(0, 7))); say(on ? `Counting only the money on hand in ${label}` : `Counting expected pay again in ${label}`); };
-  const headline = onlyHand
-    ? { label: "Left after the bills still due", value: pic.leftover, note: pic.leftover < 0 ? `You're ${money(-pic.leftover)} short for the bills still due` : `${money(pic.onHand)} on hand · ${money(pic.billsLeft)} in bills still due` }
+  // A connected bank (Dec 8, 2026): Money in is the bank balance, so what's left is the balance, plus pay not in the bank yet, less the bills still due.
+  const live = !!pic.live;
+  const headline = onlyHand || live
+    ? { label: "Left after the bills still due", value: pic.leftover, note: pic.leftover < 0 ? `You're ${money(-pic.leftover)} short for the bills still due` : `${money(pic.onHand)} ${live ? "in your bank" : "on hand"}${pic.coming > 0 ? ` + ${money(pic.coming)} pay still coming` : ""} · ${money(pic.billsLeft)} in bills still due` }
     : safe
     ? { label: `Safe to spend until ${day(safe.until)}`, value: safe.amount, note: `${safe.days} day${safe.days === 1 ? "" : "s"} · about ${money(Math.max(0, Math.floor(safe.amount / safe.days)))} a day` }
     : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover, note: isNow ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left · about ${money(Math.max(0, Math.floor(pic.leftover / Math.max(1, daysLeft))))} a day` : "" };
@@ -153,19 +155,19 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
       </div>
     </div>
     <div className="mt-5 grid grid-cols-2 border-t border-slate-100 lg:grid-cols-4">
-      {onlyHand ? <Figure i={0} label="On hand" value={money(pic.onHand)} sub={pic.onHand ? "expected pay not counted" : "Add it under Income → Money in"} tone="text-emerald-700" /> : <Figure i={0} label="Coming in" value={money(pic.income)} sub={pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid"} tone="text-emerald-700" />}
+      {live ? <Figure i={0} label="In your bank" value={money(pic.onHand)} sub={pic.coming > 0 ? `+ ${money(pic.coming)} pay still coming` : "updates from your bank"} tone={pic.onHand < 0 ? "text-rose-600" : "text-emerald-700"} /> : onlyHand ? <Figure i={0} label="On hand" value={money(pic.onHand)} sub={pic.onHand ? "expected pay not counted" : "Add it under Income → Money in"} tone="text-emerald-700" /> : <Figure i={0} label="Coming in" value={money(pic.income)} sub={pic.expected || pic.received ? `${money(pic.received)} received so far` : "Add how you get paid"} tone="text-emerald-700" />}
       <Figure i={1} label="Bills left" value={money(pic.billsLeft)} sub={`of ${money(pic.billsOwed)} this month`} />
       <Figure i={2} label="Spent" value={money(pic.spent)} sub={pic.budgeted ? <><span className="mb-1.5 mt-1 block max-w-[10rem]" role="img" aria-label={`${usedPct}% of planned spending used`}><Bar value={pic.spent} max={pic.budgeted} warn={pic.spent > pic.budgeted} /></span>{`of ${money(pic.budgeted)} planned`}</> : "this month"} tone={pic.budgeted && pic.spent > pic.budgeted ? "text-rose-600" : "text-[#232139]"} />
       <Figure i={3} label={pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned"} value={money(Math.abs(pic.unplanned))} sub={pic.goals ? `after ${money(pic.goals)} to goals` : "after bills and spending"} tone={pic.unplanned < 0 ? "text-rose-600" : "text-[#232139]"} />
     </div>
     <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-sm" data-testid="budget-count-expected">
       <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-violet-600" checked={!onlyHand} onChange={(e) => setOnlyHand(!e.target.checked)} />
-      <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
+      <span><span className="font-semibold text-slate-900">Count expected pay</span><span className="block text-xs text-slate-500">{live ? (onlyHand ? "Off: only what's in your bank counts, less the bills still due." : "On: pay that hasn't reached your bank yet counts too. Pay already in your bank is counted once.") : onlyHand ? "Off: only the money you have on hand counts, less the bills still due. Keep it up to date under Income → Money in." : "Turn off if your pay has already come in and your money on hand is all you have."}</span></span>
     </label>
   </section>;
 
   const alerts = [
-    ...(onlyHand && pic.leftover < 0 ? [<span key="short">You're {money(-pic.leftover)} short: {money(pic.onHand)} on hand, {money(pic.billsLeft)} in bills still due{pic.late ? " (some are past due)" : ""}.</span>] : []),
+    ...((onlyHand || live) && pic.leftover < 0 ? [<span key="short">You're {money(-pic.leftover)} short: {money(pic.onHand)} {live ? "in your bank" : "on hand"}, {money(pic.billsLeft)} in bills still due{pic.late ? " (some are past due)" : ""}.</span>] : []),
     ...(pic.late ? [<span key="late">{pic.late === 1 ? "1 bill is" : `${pic.late} bills are`} past due. <button type="button" className="underline" onClick={() => go("bills")}>See bills</button></span>] : []),
     ...(over.length ? [<span key="over">Over the limit: {over.map((c) => c.name).join(", ")}.</span>] : []),
   ];
@@ -204,6 +206,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
         {st.carried > 0 && <span className="rounded-md bg-rose-50 px-1.5 py-px text-xs font-semibold text-rose-600">+{money(st.carried)} from last month</span>}
         {oneOff(b) && <span className="rounded-md bg-slate-100 px-1.5 py-px text-xs font-semibold text-slate-600" data-testid="budget-bill-oneoff">Just {label}</span>}
         {b.autopay && <span className="inline-flex items-center gap-1"><Repeat2 size={12} /> Autopay</span>}
+        {plan.payments.some((p) => p.billId === b.id && p.month === month && p.id.startsWith("bank-")) && <span className="rounded-md bg-emerald-50 px-1.5 py-px text-xs font-semibold text-emerald-700" data-testid="budget-bill-bank">{st.state === "paid" ? "Paid from your bank" : `${money(st.paid)} from your bank`}</span>}
       </span>
       {st.state === "partial" || (st.paid > 0 && st.left > 0) ? <span className="mt-2 block max-w-xs"><Bar value={st.paid} max={st.owed} /></span> : null}
     </button>
@@ -373,7 +376,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
             <div><h3 className="text-sm font-semibold text-slate-900">Money in</h3><p className="text-xs text-slate-500">Money you already have: cash, checking, savings you can spend. It counts toward what's left.</p></div>
             <button type="button" onClick={() => setHeld({ id: makeId(), name: "", amount: 0 })} className={soft} data-testid="money-in-add"><Plus size={15} /> Add</button>
           </div>
-          {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
+          {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => o.bank ? <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-bank">
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">From your bank · updates by itself</span></span>
+            <span className={`font-semibold tabular-nums ${o.amount < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(o.amount)}</span>
+          </li> : <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
             <button type="button" onClick={() => setHeld({ ...o })} className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900">{o.name}</button>
             <span className="font-semibold tabular-nums text-emerald-700">{money(o.amount)}</span>
             <button type="button" onClick={() => setHeld({ ...o })} aria-label={`Edit ${o.name}`} className="grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-violet-50 hover:text-violet-700"><Pencil size={15} /></button>

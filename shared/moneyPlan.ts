@@ -25,7 +25,10 @@ export type IncomeEntry = { id: string; sourceId: string; date: string; amount: 
 export type OnHand = { id: string; name: string; amount: number;
   /** The month it's money in for ("2026-11"). Each month is its own: money in for one month never counts in
    *  another unless it's copied over (copyMonth). Older entries without one count in the current month only. */
-  month?: string };
+  month?: string;
+  /** A connected bank account's balance, kept up to date by Arise Bank (shared/bankFeed.ts syncMoney, Dec 8, 2026).
+   *  It can be zero or below (an overdrawn account), and the month's math counts from it (monthPicture `live`). */
+  bank?: true };
 export type BillPayment = { id: string; billId: string; month: string; amount: number; date: string };
 export type GoalKind = "save" | "debt";
 export type Goal = { id: string; name: string; kind: GoalKind; target: number; start: number; due: string; monthly: number; color: string };
@@ -128,6 +131,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     sources: rows(r.sources, MONEY_LIMITS.sources, cleanSource),
     onHand: rows(r.onHand, MONEY_LIMITS.onHand, (o) => {
       const name = typedEnd(str(o.name, 60));
+      if (o.bank === true) return name && Number.isFinite(Number(o.amount)) ? { id: str(o.id, 100), name, amount: cents(num(o.amount, -100_000_000, 100_000_000)), ...(isMonth(o.month) ? { month: o.month } : {}), bank: true as const } : null;
       return name && num(o.amount, 0, 100_000_000) > 0 ? { id: str(o.id, 100), name, amount: cents(num(o.amount, 0, 100_000_000)), ...(isMonth(o.month) ? { month: o.month } : {}) } : null;
     }),
     incomeLog: rows(r.incomeLog, MONEY_LIMITS.incomeLog, (e) => isDay(e.date) && num(e.amount, 0, 10_000_000) > 0
@@ -209,7 +213,7 @@ export function monthCopyItems(f: { money: MoneyPlan; bills: PlanBill[]; budget:
     const dup = f.money.incomeLog.some((x) => x.date === day && x.amount === e.amount && x.kind === e.kind && x.sourceId === e.sourceId);
     items.push({ kind: "logged", id: e.id, name: e.note || ({ pay: "Paycheck", tips: "Tips", bonus: "Bonus", other: "Other income" } as const)[e.kind], amount: e.amount, detail: `Received ${e.date.slice(5).replace("-", "/")} → ${day.slice(5).replace("-", "/")}`, there: dup ? "same" : "new" });
   }
-  for (const o of onHandIn(f.money, from, now)) {
+  for (const o of onHandIn(f.money, from, now).filter((x) => !x.bank)) { // a bank balance comes from the bank, never copied
     const t = onHandIn(f.money, to, now).find((x) => x.name === o.name);
     items.push({ kind: "held", id: o.id, name: o.name, amount: o.amount, detail: "Money in", there: !t ? "new" : t.amount === o.amount ? "same" : "changes" });
   }
@@ -238,7 +242,7 @@ export function copyMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: Budg
     .map((e) => ({ ...e, id: makeId(), date: sameDayIn(e.date, to) }))
     .filter((e) => !f.money.incomeLog.some((x) => x.date === e.date && x.amount === e.amount && x.kind === e.kind && x.sourceId === e.sourceId));
   let money = logged.length ? { ...r.money, incomeLog: [...r.money.incomeLog, ...logged].slice(-MONEY_LIMITS.incomeLog) } : r.money;
-  const held = onHandIn(f.money, from, now).filter((o) => pick.held?.includes(o.id));
+  const held = onHandIn(f.money, from, now).filter((o) => !o.bank && pick.held?.includes(o.id));
   if (held.length) {
     // Same name in the other month: its amount is updated; otherwise it's added for that month.
     const there = onHandIn(money, to, now);
@@ -427,18 +431,31 @@ export function monthPicture(plan: MoneyPlan, bills: PlanBill[], expenses: Expen
   const income = Math.max(expected, received);
   const planned = cents(billsOwed + budgeted + goals + plan.cushion);
   const onHand = onHandTotal(plan);
+  const live = plan.onHand.some((o) => o.bank);
   if (plan.onHandOnly) {
     // Only money in hand: it already has this month's pay and spending in it, so take off only what's still owed.
     const budgetLeft = cents(Math.max(0, budgeted - spent));
     return {
-      expected, received, income: received, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: true as const,
+      expected, received, income: received, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: true as const, live, coming: 0,
       unplanned: cents(onHand - billsLeft - budgetLeft - goals - plan.cushion),
       leftover: cents(onHand - billsLeft),
       late: statuses.filter((s) => s.state === "late").length,
     };
   }
+  if (live) {
+    // A connected bank (Dec 8, 2026): its balance already has the pay that came in and the spending so far in it, so
+    // what's left is the balance, plus pay that hasn't reached the bank yet, less the bills still to pay.
+    const coming = cents(Math.max(0, expected - received));
+    const budgetLeft = cents(Math.max(0, budgeted - spent));
+    return {
+      expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const, live, coming,
+      unplanned: cents(onHand + coming - billsLeft - budgetLeft - goals - plan.cushion),
+      leftover: cents(onHand + coming - billsLeft),
+      late: statuses.filter((s) => s.state === "late").length,
+    };
+  }
   return {
-    expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const,
+    expected, received, income, onHand, billsOwed, billsPaid, billsLeft, spent, budgeted, goals, planned, onHandOnly: false as const, live, coming: 0,
     /** Not given a job yet: income minus bills, spending budgets, goals and the cushion. Negative means over-planned. */
     unplanned: cents(income + onHand - planned),
     /** What's actually left this month after bills and spending so far. */
@@ -529,10 +546,10 @@ export function budgetScreen(f: { money: MoneyPlan; bills: PlanBill[] | Bill[]; 
   const isNow = month === nowMonth;
   const ref = isNow ? today : month < nowMonth ? `${month}-31` : `${month}-01`;
   const pic = monthPicture(plan, view.bills, f.expenses, view.budget, month, ref);
-  const safe = isNow && plan.style === "paycheck" ? safeToSpend(plan, view.bills, f.expenses, month, today) : null;
+  const safe = isNow && plan.style === "paycheck" && !pic.live ? safeToSpend(plan, view.bills, f.expenses, month, today) : null;
   const onlyHand = !!plan.onHandOnly;
   const label = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const headline = onlyHand ? { label: "Left after the bills still due", value: pic.leftover }
+  const headline = onlyHand || pic.live ? { label: "Left after the bills still due", value: pic.leftover }
     : safe ? { label: `Safe to spend until ${safe.until}`, value: safe.amount }
     : { label: isNow ? "Left to spend this month" : `Left in ${label}`, value: pic.leftover };
   const fourth = { label: pic.unplanned >= 0 ? "Not planned yet" : onlyHand ? "Short" : "Over-planned", value: Math.abs(pic.unplanned) };

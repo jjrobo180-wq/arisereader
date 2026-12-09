@@ -102,8 +102,10 @@ test("connecting a bank: Plaid's hosted page, then the connection is picked up, 
   assert.equal(bank.items[0].accounts.length, 2);
   assert.ok(!JSON.stringify(bank).includes("access-sandbox-secret"), "the access token is never kept as plain text");
   assert.deepEqual(bank.tx.map((t: any) => t.id).sort(), ["t1", "t2"]);
-  // The budget feed: only spending, only for hubs that have it on (LifeHub to start).
-  assert.deepEqual((await feedFor(deps, 1, "life")).tx.map((t) => t.id), ["t1"]);
+  // The Money feed: charges and pay (not moves between your own accounts), with the checking balance, only for hubs that have it on (LifeHub to start).
+  const fed = await feedFor(deps, 1, "life");
+  assert.deepEqual(fed.tx.map((t) => t.id).sort(), ["t1", "t2"]);
+  assert.deepEqual(fed.cash, [{ id: "acc1", name: "Plaid Checking", mask: "0000", institution: "First Platypus Bank", amount: 100 }], "checking and savings only, the available balance");
   assert.equal((await feedFor(deps, 1, "family")).on, false);
   // A transaction the bank removes goes.
   await syncItem(deps, 1, "item1");

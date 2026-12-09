@@ -4,7 +4,8 @@
 //
 // This file is the logic both sides share: what counts as spending, which budget category it goes in, and how
 // repeating charges are found.
-import type { BudgetCategory, Expense, Family } from "./familyHub";
+import type { Bill, BudgetCategory, Expense, Family } from "./familyHub";
+import { MONEY_LIMITS, billStatus, payBillInMonth, viewMonth, type IncomeEntry, type OnHand, type PlanBill } from "./moneyPlan";
 
 export type BankAccount = {
   id: string; itemId: string; name: string; mask: string; type: string; subtype: string;
@@ -84,6 +85,127 @@ export function feedBudget(family: Family, txs: BankTx[]): { family: Family; add
   }
   if (!expenses.length) return { family, added };
   return { family: { ...family, budget, expenses: [...family.expenses, ...expenses] }, added };
+}
+
+// ─── Money in step with the bank (Dec 8, 2026) ──────────────────────────────
+// What the owner asked for: once a bank is connected, Money keeps itself up to date. Money in is the bank balance,
+// pay that lands in the bank is logged as income, a charge that pays a bill marks that bill paid (all or part), and
+// everything else is spending in its category. Each bank transaction is used once.
+
+/** A checking or savings account's balance, sent with the feed (server/plaidBank.ts feedFor). */
+export type BankCash = { id: string; name: string; mask: string; institution: string; amount: number };
+export type BankFeed = { tx: BankTx[]; cash?: BankCash[] };
+
+const words = (b: Pick<Bill, "name" | "category">) => `${b.name} ${b.category}`.toLowerCase();
+/** What kind of bill a charge could pay, from Plaid's category, as words a bill's name or category would have. */
+function billKind(t: BankTx): RegExp | null {
+  const d = t.detailed, c = t.category;
+  if (d === "RENT_AND_UTILITIES_RENT" || d === "LOAN_PAYMENTS_MORTGAGE_PAYMENT") return /\b(rent|housing|mortgage|apartment|lease|home)\b/;
+  if (d === "RENT_AND_UTILITIES_GAS_AND_ELECTRICITY") return /electric|power|energy|utilit|gas bill|\bgas\b/;
+  if (d === "RENT_AND_UTILITIES_INTERNET_AND_CABLE") return /internet|wi-?fi|cable|broadband|\btv\b/;
+  if (d === "RENT_AND_UTILITIES_TELEPHONE") return /phone|cell|mobile|wireless/;
+  if (c === "RENT_AND_UTILITIES") return /water|sewer|trash|garbage|utilit/;
+  if (d === "LOAN_PAYMENTS_CAR_PAYMENT") return /\b(car|auto|vehicle)\b/;
+  if (d === "LOAN_PAYMENTS_STUDENT_LOAN_PAYMENT") return /student/;
+  if (d === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT") return /credit|card/;
+  if (c === "LOAN_PAYMENTS") return /loan/;
+  if (d === "MEDICAL_PRESCRIPTIONS" || c === "MEDICAL") return /insurance|health|medical|doctor/;
+  if (c === "GENERAL_SERVICES" && /INSURANCE/.test(d)) return /insurance/;
+  return null;
+}
+/** A bill that's really everyday spending (Food, Groceries, Gas): charges count toward it until it's covered. */
+function spendingKind(t: BankTx): RegExp | null {
+  if (t.category === "FOOD_AND_DRINK") return /food|grocer|dining|eat|restaurant|meal/;
+  if (t.detailed === "TRANSPORTATION_GAS") return /fuel|\bgas\b/;
+  return null;
+}
+const isSpendingBill = (b: Pick<Bill, "name" | "category">) => /food|grocer|dining|eat|restaurant|meal|fuel|\bgas\b/.test(words(b)) && !/electric|utilit|power/.test(words(b));
+
+/** The bill a charge pays, if any: by name first (the bill is "Netflix", the charge is NETFLIX.COM), then by kind
+ *  (rent, power, phone, a car payment), the closest amount first. `spending` says it's a Food or Gas bill. */
+export function billForCharge(t: BankTx, bills: Pick<Bill, "id" | "name" | "category" | "amount">[]): { id: string; spending: boolean } | null {
+  if (t.pending || !(t.amount > 0) || t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT" || t.category === "INCOME") return null;
+  const key = merchantKey(t);
+  if (key.length >= 3) {
+    const named = bills.find((b) => { const k = merchantKey({ merchant: b.name, name: b.name }); return k.length >= 3 && (k === key || (k.length >= 4 && key.includes(k)) || (key.length >= 4 && k.includes(key))); });
+    if (named) return { id: named.id, spending: isSpendingBill(named) };
+  }
+  const kind = billKind(t);
+  if (kind) {
+    const fits = bills.filter((b) => kind.test(words(b)) && !isSpendingBill(b));
+    if (fits.length) return { id: fits.sort((a, z) => Math.abs(a.amount - t.amount) - Math.abs(z.amount - t.amount))[0].id, spending: false };
+  }
+  const spend = spendingKind(t);
+  if (spend) {
+    const fits = bills.filter((b) => spend.test(words(b)) && isSpendingBill(b));
+    if (fits.length) return { id: fits[0].id, spending: true };
+  }
+  return null;
+}
+
+const dollars = (n: number) => Math.round(n * 100) / 100;
+export const cashId = (accountId: string, month: string) => `bank-cash-${accountId}-${month}`.slice(0, 100);
+
+/** Money, with these bank transactions and balances in it. Returns `used`: the transactions taken (each once). */
+export function syncMoney(family: Family, feed: BankFeed, today: string): { family: Family; used: string[] } {
+  let f = family;
+  const used: string[] = [];
+  const month = today.slice(0, 7);
+  const haveExp = new Set(f.expenses.map((e) => e.id));
+  const havePay = new Set(f.money.payments.map((p) => p.id));
+  const haveInc = new Set(f.money.incomeLog.map((e) => e.id));
+  const budget = [...f.budget];
+  const expenses: Expense[] = [];
+  const income: IncomeEntry[] = [];
+  const spend = (t: BankTx, amount: number) => {
+    const c = t.category === "RENT_AND_UTILITIES" ? rentCategory(budget) : budgetCategoryFor(t, budget);
+    if (c.add) budget.push(c.add);
+    expenses.push({ id: expenseId(t), categoryId: c.id, amount: dollars(amount), date: t.date, note: (t.merchant || t.name).slice(0, 120) });
+  };
+  for (const t of [...feed.tx].sort((a, z) => a.date.localeCompare(z.date))) {
+    const id = expenseId(t);
+    if (t.pending || haveExp.has(id) || havePay.has(id) || haveInc.has(id)) continue;
+    // Pay coming in: logged as income, on the paycheck it's closest to.
+    if (t.amount < 0) {
+      if (t.category !== "INCOME") continue;
+      const amount = dollars(-t.amount);
+      const sources = viewMonth(f.money, f.bills as PlanBill[], f.budget, t.date.slice(0, 7)).plan.sources;
+      const pay = sources.filter((s) => s.kind === "paycheck").sort((a, z) => Math.abs(a.amount - amount) - Math.abs(z.amount - amount))[0] ?? sources[0];
+      income.push({ id, sourceId: pay?.id ?? "", date: t.date, amount, kind: /WAGES|SALARY|PAYROLL/.test(t.detailed) || /payroll|direct dep|salary/i.test(t.name) ? "pay" : "other", note: (t.merchant || t.name).slice(0, 120) });
+      used.push(t.id); continue;
+    }
+    if (t.category === "TRANSFER_IN" || t.category === "TRANSFER_OUT") continue;
+    // A charge that pays a bill: that bill, in the charge's month, is paid (all of it, or the part it covers).
+    const m = t.date.slice(0, 7);
+    const v = viewMonth(f.money, f.bills as PlanBill[], f.budget, m);
+    const bill = billForCharge(t, v.bills);
+    if (bill) {
+      const b = v.bills.find((x) => x.id === bill.id)!;
+      const left = billStatus(v.plan, b, m, t.date).left;
+      const toBill = bill.spending ? Math.min(left, t.amount) : left > 0 ? t.amount : 0;
+      if (toBill > 0) f = { ...f, ...payBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, m, b.id, dollars(toBill), t.date, id) };
+      // Food or gas past what the bill covers is spending in that category.
+      if (bill.spending && t.amount - toBill > 0.004) spend(t, t.amount - toBill);
+      used.push(t.id); continue;
+    }
+    if (isSpending(t) || t.category === "RENT_AND_UTILITIES") { spend(t, t.amount); used.push(t.id); }
+  }
+  if (expenses.length || budget.length !== f.budget.length) f = { ...f, budget, expenses: [...f.expenses, ...expenses] };
+  if (income.length) f = { ...f, money: { ...f.money, incomeLog: [...f.money.incomeLog, ...income].slice(-MONEY_LIMITS.incomeLog) } };
+  // Money in: each checking and savings account's balance this month, kept up to date.
+  if (Array.isArray(feed.cash)) {
+    const rowsNow: OnHand[] = feed.cash.map((a) => ({ id: cashId(a.id, month), name: `${a.institution ? `${a.institution} ` : ""}${a.name}${a.mask ? ` ••${a.mask}` : ""}`.slice(0, 60), amount: dollars(a.amount), month, bank: true as const }));
+    const old = f.money.onHand;
+    const same = rowsNow.length === old.filter((o) => o.bank && o.month === month).length && rowsNow.every((r) => old.some((o) => o.id === r.id && o.amount === r.amount && o.name === r.name));
+    if (!same) f = { ...f, money: { ...f.money, onHand: [...old.filter((o) => !(o.bank && o.month === month)), ...rowsNow].slice(-MONEY_LIMITS.onHand) } };
+  }
+  return { family: f, used };
+}
+function rentCategory(budget: BudgetCategory[]): { id: string; add?: BudgetCategory } {
+  const have = budget.find((b) => /rent|utilit|housing/i.test(b.name));
+  if (have) return { id: have.id };
+  const id = "b-bank-rent-utilities";
+  return budget.some((b) => b.id === id) ? { id } : { id, add: { id, name: "Rent & utilities", limit: 0 } };
 }
 
 // ─── Subscriptions ─────────────────────────────────────────────────────────

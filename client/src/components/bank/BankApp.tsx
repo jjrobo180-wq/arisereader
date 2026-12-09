@@ -186,8 +186,8 @@ export default function BankApp() {
               <button type="button" className="ab-icon" onClick={() => { if (window.confirm(`Disconnect ${i.institution}? Its accounts and transactions leave Arise Bank. Spending already in Budget & bills stays.`)) api.remove(i.id).then(() => { say(`${i.institution} disconnected`); void load(); }).catch((e) => say(e.message)); }} aria-label={`Disconnect ${i.institution}`} title="Disconnect"><Trash2 size={16} /></button>
             </li>)}
           </ul>
-          <h3>Fill Budget & bills with bank spending</h3>
-          <p className="ab-muted">Each bank charge goes into that hub's spending once, in the category it fits (groceries, eating out, gas…). Transfers, card payments, pay and rent or utilities aren't added: those are bills. Delete one there and it stays deleted.</p>
+          <h3>Keep Money in step with your bank</h3>
+          <p className="ab-muted">In each hub checked here, Money keeps itself up to date: your checking and savings balances are its Money in, pay that lands in your bank is logged as income, a charge that pays one of your bills marks that bill paid, and every other charge goes into spending in the category it fits (groceries, eating out, gas…). Moving money between your own accounts isn't counted. Each transaction is used once: delete one there and it stays deleted.</p>
           <FeedHubs home={home} spaces={spaces} here={bridge?.space} save={async (hubs) => { try { const r = await api.feedHubs(hubs); setHome((h) => (h ? { ...h, feedHubs: r.feedHubs } : h)); window.dispatchEvent(new Event(BANK_UPDATED)); say("Saved"); } catch (e: any) { say(e.message); } }} />
           {home.admin && <NotSetUp admin api={api} onSaved={() => void load()} compact />}
         </section>}

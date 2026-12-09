@@ -10,7 +10,7 @@
 // each hub already got. The Plaid keys come from PLAID_CLIENT_ID / PLAID_SECRET / PLAID_ENV, or the admin's setup.
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
-import { BANK_LIMITS, cleanTx, findSubscriptions, isSpending, type BankAccount, type BankItemView, type BankTx } from "../shared/bankFeed";
+import { BANK_LIMITS, cleanTx, findSubscriptions, type BankAccount, type BankCash, type BankItemView, type BankTx } from "../shared/bankFeed";
 import { serial, type MailStore } from "./ariseMail";
 import { decryptSecret, encryptSecret } from "./teacherMailbox";
 
@@ -240,13 +240,16 @@ export async function syncAllBanks(deps: BankDeps): Promise<void> {
   }
 }
 
-/** Spending a hub's Budget & bills hasn't had yet (from the last 90 days), when the person fills that hub. */
-export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[] }> {
+/** What a hub's Money hasn't had yet from the bank (the last 90 days): charges (spending, and bills paid), pay that
+ *  came in, and the checking and savings balances, for Money in (shared/bankFeed.ts syncMoney, Dec 8, 2026). */
+export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[] }> {
   const bank = await readBank(deps, u);
-  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [] };
+  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [] };
   const fed = new Set(bank.fed[hub] ?? []);
   const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);
-  return { on: true, tx: bank.tx.filter((t) => isSpending(t) && t.date >= since && !fed.has(t.id)) };
+  const cash = bank.items.filter((i) => !i.reconnect).flatMap((i) => i.accounts.filter((a) => a.type === "depository" && (a.available ?? a.current) !== null)
+    .map((a) => ({ id: a.id, name: a.name, mask: a.mask, institution: i.institution, amount: (a.available ?? a.current) as number })));
+  return { on: true, cash, tx: bank.tx.filter((t) => !t.pending && t.amount !== 0 && t.date >= since && !fed.has(t.id) && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT") };
 }
 
 const hubId = (v: unknown) => (/^(life|family|custom:[\w-]{1,60})$/.test(String(v ?? "")) ? String(v) : "");
