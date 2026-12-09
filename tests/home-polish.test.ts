@@ -16,7 +16,7 @@ test("the App Store button doesn't share a class with the big scroll-scene words
 test("the polish stylesheet comes last and fixes the broken parts", () => {
   assert.ok(polish.length > 0, "the marquee-polish stylesheet is on the page");
   assert.ok(home.indexOf('<style id="marquee-polish">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
-  assert.match(polish, /\.life-tab\{color:#f5f5f7\}/, "the One place tabs were black on black");
+  assert.ok(!polish.includes(".life-tab"), "the One place section came off the homepage (Dec 8, 2026), and its fix with it");
   assert.match(polish, /html \.appbar\{background:#0b0b0d;/, "the App Store bar is part of the dark page, not an orange strip");
   assert.match(polish, /html \.appbar u\{color:#fbbf24/, "its link is amber");
   assert.match(polish, /\.mn-huge\{font-size:clamp\(46px,13vw,140px\)/, "ONE DOWNLOAD. fits on a phone");
@@ -123,7 +123,7 @@ test("\"or sign in on the web\" has room above the phones (Dec 8, 2026)", () => 
 test("Stop paying for eight apps comes right after the top of the page, and says what the other apps cost (Dec 8, 2026)", () => {
   const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
   const at = (id: string) => home.indexOf(`id="${id}"`);
-  assert.ok(at("hero") < at("savings") && at("savings") < at("plugins") && at("plugins") < at("jobs"));
+  assert.ok(at("hero") < at("savings") && at("savings") < at("plugins"));
   assert.match(home, /<small>Your apps cost you<\/small><strong><span id="mnNow">/);
   assert.ok(!home.includes("You pay now"));
 });

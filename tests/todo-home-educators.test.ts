@@ -20,11 +20,14 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   assert.match(home, /Arise Reader is free for every student/);
   // Dec 8, 2026: the owner took these off the homepage.
   for (const gone of ['id="duo"', 'id="duo-live"', 'id="studio"', 'id="screenshots"', "Your whole teaching day", "Make your hub", "Arise Screen", "Pay with Arise Credits", "Made safe"]) assert.ok(!home.includes(gone), gone);
+  // Dec 8, 2026 (later): Pick your job, the plugin preview, the store screens, A thousand things to track, One place,
+  // Your day starts right here and the three steps came off too.
+  for (const gone of ['id="jobs"', 'id="features"', 'id="life"', 'id="demo"', 'id="how"', 'id="showcaseLibrary"', 'class="mk-store"', "A thousand things to track", "Every kind of day", "Your day starts", "A smoother day"]) assert.ok(!home.includes(gone), gone);
   assert.match(home, /Example prices\. Tap the apps you pay for today\./, "the savings figures say they are examples");
   // The iPhone Duo page and the /for/ pages keep the previous look, kept in script/industry-home.html.
   const style = (h: string) => h.slice(h.indexOf("<style>"), h.indexOf("</style>"));
   assert.equal(style(read("script/industry-home.html")), style(duo), "the Duo page keeps the previous look");
-  for (const id of ['id="jobs"', 'id="plugins"', 'id="savings"', 'id="features"', 'id="app-showcase"', 'id="life"', 'id="pricing"', 'id="faq"', 'id="whats-new"']) assert.ok(home.includes(id), id);
+  for (const id of ['id="plugins"', 'id="savings"', 'id="app-showcase"', 'id="creators"', 'id="founder"', 'id="pricing"', 'id="faq"', 'id="whats-new"']) assert.ok(home.includes(id), id);
   // App links and the Home Screen app still go into the app.
   assert.match(home, /location\.replace\("\/app" \+ location\.hash\)/);
   assert.match(home, /location\.replace\(signedIn \? "\/app#\/" : "\/app#\/signin"\)/);
@@ -54,21 +57,22 @@ test("the home page explains selling plugins in one section, with the store's re
   for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);
   // An example, labeled as one; no made-up ratings or reviews.
   assert.match(home, /<span class="mk-tag">EXAMPLE<\/span>/);
-  const sec = home.slice(home.indexOf('id="creators"'), home.indexOf('id="features"'));
+  const sec = home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"'));
   assert.ok(!/mk-[^"]*star|★/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no stars or ratings in the markup");
-  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="features"'), "right after the Plugin Store section");
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 575+ plugins heading");
   for (const gone of ["mk-steps", "mk-buyers", "mk-fine"]) assert.ok(!sec.includes(`class="${gone}"`), gone);
 });
 
-test("the selling section shows the Plugin Store's real screens, and every picture is there", async () => {
-  const { existsSync, readFileSync: rf } = await import("node:fs");
-  const html = rf("client/public/educator.html", "utf8");
-  const sec = html.slice(html.indexOf('id="creators"'), html.indexOf('id="features"'));
-  assert.match(sec, /In the Plugin Store/);
-  const shots = [...sec.matchAll(/src="\/home-shots\/([a-z-]+\.webp)"/g)].map((m) => m[1]);
-  assert.deepEqual(shots, ["made-gallery.webp", "made-plugin.webp", "made-creator.webp", "made-studio.webp"]);
-  for (const f of shots) assert.ok(existsSync(`client/public/home-shots/${f}`), f);
-  assert.ok([...sec.matchAll(/<img [^>]*alt="[^"]{20,}"/g)].length === 4, "every screenshot is described");
+// Dec 8, 2026: the owner kept the "575+ plugins" heading and had it made again in the new look (the big capitals of
+// STOP PAYING FOR EIGHT APPS.), with a way into the Plugin Store; the plugin preview under it came off.
+test("the 575+ plugins heading is made again in the new look", () => {
+  const html = read("client/public/educator.html");
+  const sec = html.slice(html.indexOf('id="app-showcase"'), html.indexOf('id="creators"'));
+  assert.match(html, /<section class="mn-sec mn-plugs" id="app-showcase"/);
+  assert.match(sec, /<div class="mn-kick">BUILD YOUR OWN SPACE<\/div>/);
+  assert.match(sec, /<h2 class="mn-h2" id="app-showcase-title"[^>]*>575\+ PLUGINS\.<br><span style="color:#f59e0b">YOUR STYLE\.<\/span><\/h2>/);
+  assert.match(sec, /<a class="mn-btn" href="\/plugin-store\/">Browse the Plugin Store →<\/a>/);
+  assert.ok(!sec.includes("showcase-filter") && !sec.includes("<img"), "just the heading, no preview");
 });
 
 // Dec 8, 2026: Arise Docs comes right after Meal tracking in the app chapters, so the first two differ (food, then work).

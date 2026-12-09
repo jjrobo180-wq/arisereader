@@ -11,10 +11,10 @@ test("phones get the desktop page itself, not a separate phone layout", () => {
   assert.doesNotMatch(home, /<!--tl-start-->|<div class="tl"|id="tiles-mobile"|id="tiles-mobile-js"/, "the old Tiles layout is gone");
   const css = home.slice(home.indexOf('<style id="phone-desktop">'), home.indexOf("</style>", home.indexOf('<style id="phone-desktop">')));
   assert.ok(css.length > 0, "the phone styles are there");
-  for (const sel of [".mn-hero", ".mn-kin", "#jobs", "#savings", "#pricing", "#faq", "#founder", ".bottom-cta"]) {
+  for (const sel of [".mn-hero", ".mn-kin", "#savings", "#app-showcase", "#creators", "#pricing", "#faq", "#founder", ".bottom-cta"]) {
     assert.ok(!new RegExp(`${sel.replace(".", "\\.")}[^{}]*\\{display:none`).test(css), `${sel} is not hidden on phones`);
   }
-  for (const id of ['id="hero"', 'id="plugins"', 'id="jobs"', 'id="savings"', 'id="pricing"', 'id="faq"']) assert.ok(home.includes(id), id);
+  for (const id of ['id="hero"', 'id="plugins"', 'id="savings"', 'id="app-showcase"', 'id="creators"', 'id="pricing"', 'id="faq"']) assert.ok(home.includes(id), id);
   assert.match(css, /\.mn-copy::before\{[^}]*radial-gradient/, "a soft dark spot behind the hero words keeps them readable");
   assert.match(css, /\.mn-kin \.wg-type\{font-size:12px!important\}/, "the Docs line fits the card on a phone");
   assert.match(home, /<script id="phone-header-js">[\s\S]*?nav\.insertBefore\(bar,tog\)/, "the App Store bar still sits in the header row on phones");
