@@ -4,17 +4,19 @@ import { readFileSync } from "node:fs";
 
 const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
 
-test("the homepage has its own phone layout (Tiles), hidden on desktop", () => {
-  assert.match(home, /<div class="tl" id="m-top">/);
-  assert.match(home, /<style id="tiles-mobile">\.tl\{display:none\}@media \(max-width:700px\)/);
-  assert.match(home, /<script id="tiles-mobile-js">/);
-  const block = home.slice(home.indexOf("<!--tl-start-->"), home.indexOf("<!--tl-end-->"));
-  assert.ok(block.length > 0);
-  assert.doesNotMatch(block, /\{\{|sc-for|href="#"/);
-  for (const f of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(block.includes(f), f);
-  assert.ok(block.includes("575+ plugins"));
-  assert.ok(block.includes('href="/app#/signin?create"'));
-  assert.ok(block.includes("data-app-link"));
-  assert.ok(block.includes("Example prices"));
-  assert.ok(block.includes('href="/iphone-duo/"'));
+// Dec 8, 2026: the owner picked "1 · Desktop, on a phone" from ten phone versions. Phones get the desktop page itself,
+// in the same look (the job-word wall, the spinning app word, the app chapters, Pick your job, Stop paying, pricing),
+// not a separate phone-only layout. The desktop sections already fit narrow screens.
+test("phones get the desktop page itself, not a separate phone layout", () => {
+  assert.doesNotMatch(home, /<!--tl-start-->|<div class="tl"|id="tiles-mobile"|id="tiles-mobile-js"/, "the old Tiles layout is gone");
+  const css = home.slice(home.indexOf('<style id="phone-desktop">'), home.indexOf("</style>", home.indexOf('<style id="phone-desktop">')));
+  assert.ok(css.length > 0, "the phone styles are there");
+  for (const sel of [".mn-hero", ".mn-kin", "#jobs", "#savings", "#pricing", "#faq", "#founder", ".bottom-cta"]) {
+    assert.ok(!new RegExp(`${sel.replace(".", "\\.")}[^{}]*\\{display:none`).test(css), `${sel} is not hidden on phones`);
+  }
+  for (const id of ['id="hero"', 'id="plugins"', 'id="jobs"', 'id="savings"', 'id="pricing"', 'id="faq"']) assert.ok(home.includes(id), id);
+  assert.match(css, /\.mn-copy::before\{[^}]*radial-gradient/, "a soft dark spot behind the hero words keeps them readable");
+  assert.match(css, /\.mn-kin \.wg-type\{font-size:12px!important\}/, "the Docs line fits the card on a phone");
+  assert.match(home, /<script id="phone-header-js">[\s\S]*?nav\.insertBefore\(bar,tog\)/, "the App Store bar still sits in the header row on phones");
+  assert.match(home, /class="appbar" data-app-link/);
 });
