@@ -1,5 +1,6 @@
 """Puts the To Duo App Store screenshots (the duo-store-screens branch: 6.9/*.png and 6.5/*.png) on the version of
-Arise To Do that can still be changed. Replaces the iPhone 6.9"/6.7" and 6.5" sets in every language; nothing else.
+Arise To Do that can still be changed. Replaces the iPhone 6.9"/6.7" and 6.5" sets in every language and removes the
+old sets for smaller iPhones (so those scale the new 6.9" set); nothing else.
 Run by duo-store-screens.yml. Stops, changing nothing, when no version can take new screenshots, unless
 PULL=1: then the version waiting for review is taken back, gets the screenshots, and is sent again with the
 same build (App Review starts over)."""
@@ -80,6 +81,18 @@ for loc in q(f"appStoreVersions/{ver['id']}/appStoreVersionLocalizations")["data
             upload(loc["id"], display, files); print(f"ok   {what}")
         except Exception as e:
             failed.append(what); print(f"FAIL {what}: {e}")
+# Old sets for smaller iPhones go (Dec 10, 2026): an iPhone shows the set made for its size, so the old 6.1" set kept
+# the old pictures on 6.1" and 6.3" iPhones after the new 6.9" and 6.5" sets went up. Without one, Apple scales the
+# 6.9" set down for them.
+OLD_IPHONE = ("APP_IPHONE_61", "APP_IPHONE_58", "APP_IPHONE_55", "APP_IPHONE_47", "APP_IPHONE_40", "APP_IPHONE_35")
+for loc in q(f"appStoreVersions/{ver['id']}/appStoreVersionLocalizations")["data"]:
+    for s in q(f"appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]:
+        if s["attributes"]["screenshotDisplayType"] in OLD_IPHONE:
+            try:
+                api(f"appScreenshotSets/{s['id']}", method="DELETE")
+                print(f"gone {s['attributes']['screenshotDisplayType']} old set ({loc['attributes']['locale']})")
+            except Exception as e:
+                failed.append(s["attributes"]["screenshotDisplayType"]); print(f"FAIL removing {s['attributes']['screenshotDisplayType']}: {e}")
 if pulled or os.environ.get("RESUBMIT") == "1":
     # Sent again, the same version and build, whether or not every set went up (so it isn't left out of review).
     for _ in range(20):
