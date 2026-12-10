@@ -16,6 +16,18 @@ print(f"App: {app['attributes']['name']} ({BUNDLE})")
 versions = q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS"})["data"]
 for v in versions:
     print(f"     version {v['attributes']['versionString']}: {v['attributes']['appStoreState']}")
+if os.environ.get("LIST") == "1":
+    # Read only (Dec 10, 2026): every screenshot set on the newest versions, as the App Store holds them. An iPhone
+    # shows the set made for its own size when there is one, so an old set for another size keeps old pictures there.
+    for v in versions[:2]:
+        print(f"\n== version {v['attributes']['versionString']} ({v['attributes']['appStoreState']})")
+        for loc in q(f"appStoreVersions/{v['id']}/appStoreVersionLocalizations")["data"]:
+            for s in q(f"appStoreVersionLocalizations/{loc['id']}/appScreenshotSets")["data"]:
+                shots = q(f"appScreenshotSets/{s['id']}/appScreenshots", limit=50)["data"]
+                states = sorted({(x["attributes"].get("assetDeliveryState") or {}).get("state", "?") for x in shots})
+                names = ", ".join(x["attributes"].get("fileName") or "?" for x in shots[:3])
+                print(f"  {loc['attributes']['locale']} {s['attributes']['screenshotDisplayType']}: {len(shots)} ({'/'.join(states)}) {names}…")
+    sys.exit(0)
 PULL = os.environ.get("PULL") == "1"
 pulled = False
 if PULL and not any(v["attributes"]["appStoreState"] in EDITABLE for v in versions):

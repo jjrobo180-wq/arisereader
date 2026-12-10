@@ -8,6 +8,10 @@ on:
         description: "1 = take back the version waiting for review, add the screenshots and send it again"
         required: false
         default: "0"
+      list:
+        description: "1 = only list the screenshot sets on the newest versions (changes nothing)"
+        required: false
+        default: "0"
 jobs:
   upload:
     runs-on: ubuntu-24.04
@@ -25,5 +29,6 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           PULL: ${{ github.event.inputs.pull }}
+          LIST: ${{ github.event.inputs.list }}
         run: |
           python3 .github/scripts/duo_store_screens.py
