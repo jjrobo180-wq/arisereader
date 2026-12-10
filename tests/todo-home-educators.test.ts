@@ -92,3 +92,18 @@ test("the app chapters go Meal tracking, then Arise Docs", () => {
   assert.deepEqual(order, ["MEAL TRACKING.", "ARISE DOCS.", "WORKOUTS.", "ARISE BANK.", "SHEETS.", "SLIDES.", "MAIL.", "MESSENGER."]);
   assert.match(kin, /<b style="font-size:15px">Arise Docs<\/b>/);
 });
+
+// Dec 10, 2026, the owner: free has unlimited hubs (Work, Life, Family); All Access is the 575+ plugins (premium fitness
+// and health apps among them) and AI with its real minutes, and no longer lists Notes, Cooked and Podster one by one.
+test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with the real AI minutes", async () => {
+  const home = read("client/public/educator.html");
+  const { NOTES_PLANS } = await import("../shared/ariseNotes");
+  const sec = home.slice(home.indexOf('id="pricing-title"'), home.indexOf('data-testid="pricing-schools"'));
+  assert.ok(sec.includes("<li>Unlimited hubs: Work, Life, Family and more</li>"));
+  assert.ok(sec.includes('<li><strong>575+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium apps for fitness and health</small></li>'));
+  assert.ok(sec.includes("1,500 minutes of AI note taking a month"));
+  assert.equal(NOTES_PLANS.plus.minutes, 1500, "the page states the real minutes");
+  for (const gone of ["Podster", "Both hubs", "the paid tier of", "<strong>Arise Notes</strong>", "<strong>Cooked Fitness by Arise</strong>"]) assert.ok(!sec.includes(gone), gone);
+  assert.equal((home.match(/The free plan includes unlimited hubs \(Work, Life, Family and more\)/g) || []).length, 2, "the FAQ and its structured data agree");
+  assert.ok(!home.includes("Podster"));
+});
