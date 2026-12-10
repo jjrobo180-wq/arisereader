@@ -13,7 +13,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
-  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, creatorFileProblem, fileExt, isCreatorId, packOfProduct, publicDef, rating, shelf, toKitDef,
+  CREDIT_PACKS, FOUNDERS_SPECIAL, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, sellerGets, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, creatorFileProblem, fileExt, isCreatorId, packOfProduct, publicDef, rating, shelf, toKitDef,
   type CreatorDef, type CreatorPlugin, type Shelf,
 } from "../shared/creatorStore";
 import { cleanKit } from "../shared/pluginKit";
@@ -73,6 +73,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     wallet: (u: number) => `creator:wallet:${u}`, tx: (t: string) => `creator:tx:${t}`, owned: (u: number) => `creator:owned:${u}`, records: (u: number, id: string) => `creator:records:${u}:${id}`,
     earn: (u: number) => `creator:earn:${u}`, connect: (u: number) => `creator:connect:${u}`, reviews: (id: string) => `creator:reviews:${id}`, followers: (u: number) => `creator:followers:${u}`,
     appleToken: (u: number) => `creator:apple-token:${u}`, appleTokenOwner: (t: string) => `creator:apple-owner:${t}`, pend: (u: number) => `creator:pend:${u}`,
+    buyPend: (u: number) => `creator:buy-pend:${u}`,
   };
   const get = async <T,>(k: string, d: T): Promise<T> => ((await kv.get(k)) as T) ?? d;
   const wrap = (fn: (req: any, res: any) => Promise<unknown>) => async (req: any, res: any) => {
@@ -112,7 +113,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     return {
       me, credits: wallet.credits, history: wallet.log.slice(0, 30), earnings: { ...earn, sales: earn.sales.slice(0, 50) }, payouts: { started: !!connect?.account, ready: !!connect?.ready, min: PAYOUT_MIN_CENTS, configured: !!(await deps.stripeKey?.().catch(() => "")) },
       mine: mine.filter((p) => p.owner === u && p.status !== "removed").map((p) => ({ ...view(p, {}, true), pending: p.pending ?? null, note: p.note ?? "" })),
-      owned: owned.map((o) => o.id), packs: CREDIT_PACKS,
+      owned: owned.map((o) => o.id), packs: CREDIT_PACKS, founders: FOUNDERS_SPECIAL,
     };
   }));
   app.put("/api/creator/me", auth, wrap(async (req) => {
@@ -460,6 +461,84 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     }
     const w = await get<Wallet>(K.wallet(u), { credits: 0, log: [] });
     return { credits: w.credits, history: w.log.slice(0, 30), packs: CREDIT_PACKS };
+  }));
+
+  // ——— Buying by card (Dec 10, 2026): a template, a creator's bundle, or a tip, one Stripe Checkout each ————————————
+  // In the iPhone app the checkout opens in Safari (US App Store customers only; CreatorShelf decides), then comes back
+  // to arisetodo.com/bought/; the purchase is counted when the app or site settles it (or the next time it looks).
+  type Pend = { sid: string; at: number };
+  app.post("/api/creator/checkout", auth, wrap(async (req) => {
+    const u = adult(req);
+    const me = await meOf(u);
+    let cents = 0, name = "", ids: string[] = [], tipTo = 0;
+    if (req.body?.tip) {
+      const owner = await ownerOfHandle(String(req.body.tip.handle ?? ""));
+      cents = Number(req.body.tip.cents);
+      if (!(TIP_CHOICES as readonly number[]).includes(cents)) throw new Refused("Pick a tip.");
+      if (owner === u) throw new Refused("You can't tip yourself.");
+      if (!(await get<any>(K.connect(owner), null))?.account) throw new Refused("This creator can't take tips yet.");
+      tipTo = owner; name = `A tip for @${(await meOf(owner))?.handle ?? "a creator"}`;
+    } else {
+      ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].filter(isCreatorId).slice(0, 20);
+      const picked = (await Promise.all(ids.map((id) => pluginOf(id)))).filter((p): p is CreatorPlugin => !!p && p.status === "live" && p.price > 0);
+      if (!picked.length || picked.length !== ids.length) throw new Refused("That isn't available to buy.", 404);
+      if (new Set(picked.map((p) => p.owner)).size > 1) throw new Refused("A bundle is one creator's.");
+      if (picked.some((p) => p.owner === u) || me?.blocked.includes(picked[0].owner)) throw new Refused("That isn't available to buy.");
+      for (const p of picked) if (await owns(u, p.id)) throw new Refused(`You already have ${p.def.name}.`, 409);
+      cents = picked.length > 1 ? bundlePrice(picked.map((p) => p.price)).price : picked[0].price;
+      name = picked.length > 1 ? `Bundle: ${picked.map((p) => p.def.name).join(", ")}`.slice(0, 120) : picked[0].def.name;
+    }
+    const site = (deps.appUrl && /arisetodo\.com/.test(deps.appUrl) ? deps.appUrl : SITE).replace(/\/$/, "");
+    const s = await stripe("POST", "/checkout/sessions", {
+      mode: "payment", client_reference_id: String(u), success_url: `${site}/bought/?session={CHECKOUT_SESSION_ID}`, cancel_url: `${site}/bought/?canceled=1`,
+      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name, description: tipTo ? "Thanks for what they make" : "From the Arise To Do Marketplace" } } } },
+      metadata: { arise_user: String(u), arise_buy: ids.join(","), arise_tip_to: tipTo ? String(tipTo) : "", arise_cents: String(cents) },
+    });
+    await kv.set(K.buyPend(u), [{ sid: String(s.id), at: now() }, ...(await get<Pend[]>(K.buyPend(u), []))].slice(0, 20));
+    return { url: s.url };
+  }));
+  /** A paid checkout, counted once: what was bought becomes theirs, and the seller is paid (sellerGets). */
+  const settleBuy = (u: number, sid: string) => serial(async () => {
+    if (await kv.get(K.tx(`buy:${sid}`))) return { done: true, owned: [] as string[] };
+    const s = await stripe("GET", `/checkout/sessions/${encodeURIComponent(sid)}`);
+    if (String(s?.metadata?.arise_user) !== String(u)) throw new Refused("That payment belongs to someone else.", 403);
+    if (s?.status === "expired") return { done: true, owned: [] as string[] };
+    if (s?.status !== "complete" || s?.payment_status !== "paid") return { done: false, owned: [] as string[] };
+    const cents = Number(s.amount_total) || Number(s.metadata.arise_cents) || 0;
+    const ids = String(s.metadata.arise_buy || "").split(",").filter(isCreatorId);
+    const tipTo = Number(s.metadata.arise_tip_to) || 0;
+    const picked = (await Promise.all(ids.map((id) => pluginOf(id)))).filter((p): p is CreatorPlugin => !!p);
+    const seller = tipTo || picked[0]?.owner;
+    await kv.set(K.tx(`buy:${sid}`), { u, cents, at: now() });
+    if (seller) {
+      const earn = await get<Earn>(K.earn(seller), { cents: 0, total: 0, sales: [], payouts: [] });
+      const got = sellerGets(cents);
+      const label = tipTo ? "Tip" : picked.length > 1 ? `Bundle: ${picked.map((p) => p.def.name).join(", ")}`.slice(0, 120) : picked[0]?.def.name ?? "Sale";
+      await kv.set(K.earn(seller), { ...earn, cents: earn.cents + got, total: earn.total + got, sales: [{ at: now(), plugin: picked[0]?.id ?? "", name: label, credits: cents, cents: got, ...(tipTo ? { tip: true } : {}) }, ...earn.sales].slice(0, 500) });
+    }
+    if (picked.length) {
+      const owned = await get<{ id: string; at: number; credits: number }[]>(K.owned(u), []);
+      const have = new Set(owned.map((o) => o.id));
+      const add = picked.filter((p) => !have.has(p.id));
+      await kv.set(K.owned(u), [...add.map((p, i) => ({ id: p.id, at: now(), credits: i === 0 ? cents : 0 })), ...owned].slice(0, 2000));
+      for (const p of add) await savePlugin({ ...p, buyers: p.buyers + 1 });
+    }
+    return { done: true, owned: picked.map((p) => p.id), tip: !!tipTo };
+  });
+  /** Count any card checkouts this person finished (after Safari or the checkout page). Body { session } (optional). */
+  app.post("/api/creator/checkout/settle", auth, wrap(async (req) => {
+    const u = adult(req);
+    const one = String(req.body?.session || "");
+    const pend = await get<Pend[]>(K.buyPend(u), []);
+    const sids = [...new Set([...(/^cs_[A-Za-z0-9_]{8,200}$/.test(one) ? [one] : []), ...pend.filter((p) => now() - p.at < 2 * 864e5).map((p) => p.sid)])];
+    const owned: string[] = []; let tips = 0; const keep = new Set<string>();
+    for (const sid of sids) {
+      const r = await settleBuy(u, sid).catch((e) => { if (e instanceof Refused && e.status === 403) return { done: true, owned: [] as string[] }; return { done: false, owned: [] as string[] }; });
+      owned.push(...r.owned); if ((r as any).tip) tips++;
+      if (!r.done) keep.add(sid);
+    }
+    await kv.set(K.buyPend(u), (await get<Pend[]>(K.buyPend(u), [])).filter((p) => keep.has(p.sid)));
+    return { owned, tips };
   }));
 
   // ——— Payouts (Stripe Connect, like trainers' payments) ————————————————————————————————————————————————————————

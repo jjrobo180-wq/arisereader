@@ -12,12 +12,12 @@ import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitRecord } from "@shared/pluginKit";
 import {
   CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_FILES_MAX, CREATOR_FILE_MAX_MB, CREATOR_FILE_TYPES, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_TIERS, cleanCreatorDef, cleanGoogleLink,
-  creatorCut, creatorFileProblem, creditsLabel, dollars, toKitDef, type CreatorDef, type CreatorKind,
+  FOUNDERS_SPECIAL, cardFee, creatorFileProblem, dollars, priceLabel, sellerGets, toKitDef, type CreatorDef, type CreatorKind,
 } from "@shared/creatorStore";
 import { Back, CTile, FileRows, card, field, ring, softBtn, solid, btn, type Api, type CView } from "./CreatorShelf";
 
 type Me = {
-  me: { handle: string; bio: string } | null; credits: number;
+  me: { handle: string; bio: string } | null; credits: number; founders?: boolean;
   earnings: { cents: number; total: number; sales: { at: number; name: string; credits: number; cents: number; tip?: boolean }[]; payouts: { at: number; cents: number }[] };
   payouts: { started: boolean; ready: boolean; min: number; configured: boolean };
   mine: CView[];
@@ -36,7 +36,7 @@ export default function CreatorStudio({ api, say, today, openPlugin }: { api: Ap
   useEffect(() => { void load(); }, [load]);
   if (!me) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--s-faint)]" /></div>;
   if (!me.me?.handle) return <Handle api={api} say={say} onDone={load} />;
-  if (editing) return <Editor api={api} say={say} today={today} start={editing} payoutsReady={me.payouts.started} onDone={() => { setEditing(null); void load(); }} />;
+  if (editing) return <Editor api={api} say={say} today={today} start={editing} payoutsReady={me.payouts.started} founders={me.founders ?? FOUNDERS_SPECIAL} onDone={() => { setEditing(null); void load(); }} />;
   return <div className="space-y-6" data-testid="creator-studio">
     <header>
       <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Your creator page</p>
@@ -57,7 +57,7 @@ export default function CreatorStudio({ api, say, today, openPlugin }: { api: Ap
         return <li key={p.id} className={`p-4 ${card}`}>
           <div className="flex items-center gap-3"><CTile def={p.pending?.def ?? p.def} />
             <div className="min-w-0 flex-1"><p className="truncate text-[16px] font-bold text-[var(--s-text)]">{(p.pending?.def ?? p.def).name || "Untitled"}</p>
-              <p className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--s-faint)]"><span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${tone}`}>{label}</span>{p.pending && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">Change being checked</span>}{creditsLabel(p.pending?.price ?? p.price)} · {p.buyers} {p.buyers === 1 ? "person" : "people"}</p></div></div>
+              <p className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--s-faint)]"><span className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${tone}`}>{label}</span>{p.pending && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">Change being checked</span>}{priceLabel(p.pending?.price ?? p.price)} · {p.buyers} {p.buyers === 1 ? "person" : "people"}</p></div></div>
           {p.note && <p className="mt-2 rounded-xl bg-rose-50 px-3 py-2 text-[13.5px] text-rose-800">From Arise: {p.note}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={() => setEditing({ id: p.id, def: p.pending?.def ?? p.def, price: p.pending?.price ?? p.price })} className={softBtn}>Edit</button>
@@ -68,7 +68,10 @@ export default function CreatorStudio({ api, say, today, openPlugin }: { api: Ap
         </li>;
       })}</ul> : <p className={`p-6 text-center text-[15px] text-[var(--s-sub)] ${card}`}>Nothing yet. Upload a template (Google Sheets, Excel, docs, slides, pictures and more), or make a plugin: a checklist, a list, a daily tracker or a deck of cards.</p>}
     </section>
-    <p className="text-[12.5px] text-[var(--s-faint)]">You keep 70% of every sale and tip; Arise keeps 30%, which covers the App Store's and card company's cut. Arise checks every plugin and template before it's listed and can remove one that breaks the rules. Only sell what you made or have the right to sell.</p>
+    {(me.founders ?? FOUNDERS_SPECIAL)
+      ? <p className="rounded-xl bg-[var(--s-accent-soft)] px-3 py-2 text-[13.5px] text-[var(--s-accent-text)]" data-testid="creator-founders"><b>Founders special:</b> for a limited time Arise takes no fee. You get every sale and tip, less the card company's fee (2.9% + 30¢).</p>
+      : <p className="text-[12.5px] text-[var(--s-faint)]">You keep 70% of every sale and tip; Arise keeps 30%, which covers the card company's fee.</p>}
+    <p className="text-[12.5px] text-[var(--s-faint)]">Buyers pay by card. Arise checks every plugin and template before it's listed and can remove one that breaks the rules. Only sell what you made or have the right to sell.</p>
   </div>;
 }
 
@@ -106,7 +109,7 @@ function Earnings({ api, say, me, reload }: { api: Api; say: (m: string) => void
 }
 
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
-function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; say: (m: string) => void; today: string; start: { id?: string; def: CreatorDef; price: number }; payoutsReady: boolean; onDone: () => void }) {
+function Editor({ api, say, today, start, payoutsReady, founders, onDone }: { api: Api; say: (m: string) => void; today: string; start: { id?: string; def: CreatorDef; price: number }; payoutsReady: boolean; founders: boolean; onDone: () => void }) {
   const [def, setDef] = useState<CreatorDef>(start.def);
   const [price, setPrice] = useState(start.price);
   const [busy, setBusy] = useState(false);
@@ -165,13 +168,13 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
         <fieldset><legend className={label}>Color</legend><div className="mt-1 flex flex-wrap gap-2">{CREATOR_COLORS.map((c) => <button key={c} type="button" onClick={() => set({ color: c })} aria-pressed={def.color === c} aria-label={c} className={`h-9 w-9 rounded-full ${ring} ${def.color === c ? "ring-2 ring-[var(--s-text)] ring-offset-2 ring-offset-[var(--s-bg)]" : ""}`} style={{ background: c }} />)}</div></fieldset>
 
         <fieldset><legend className={label}>Price</legend>
-          <div className="mt-1 flex flex-wrap gap-2">{PRICE_TIERS.map((t) => <button key={t} type="button" onClick={() => setPrice(t)} aria-pressed={price === t} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-bold ${ring} ${price === t ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`} data-testid="creator-price">{t ? `${t} credits (${dollars(t)})` : "Free"}</button>)}</div>
-          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">{price ? `You earn ${dollars(creatorCut(price))} each time it's bought.${payoutsReady ? "" : " Set up payouts before you send a paid plugin for review."}` : "Free plugins can be listed right away after the check."}</p>
+          <div className="mt-1 flex flex-wrap gap-2">{PRICE_TIERS.map((t) => <button key={t} type="button" onClick={() => setPrice(t)} aria-pressed={price === t} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-bold ${ring} ${price === t ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`} data-testid="creator-price">{priceLabel(t)}</button>)}</div>
+          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">{price ? `You get ${dollars(sellerGets(price, founders))} each time it's bought${founders ? ` (the price less the card company's ${dollars(cardFee(price))}; no Arise fee during the founders special)` : ""}.${payoutsReady ? "" : " Set up payouts before you send a paid plugin for review."}` : "Free plugins can be listed right away after the check."}</p>
         </fieldset>
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Preview">
-        <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{creditsLabel(price)}</p></div></div>
+        <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{priceLabel(price)}</p></div></div>
         {def.kind === "files"
           ? <div className={`p-4 ${card}`}><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">What people get</p><FileRows files={def.files ?? []} linkKind={cleanGoogleLink(def.link) ? (cleanCreatorDef(def).def.linkKind ?? "") : ""} empty="Add files or a Google link." /></div>
           : <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><SuperBoundary key={JSON.stringify(kit)} name="The preview"><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></SuperBoundary></div>}

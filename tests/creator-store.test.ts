@@ -217,3 +217,69 @@ test("templates: files and a Google copy link, kept from everyone but the maker,
   const mine = (await run("GET", "/api/creator/me", maker)).body.mine[0];
   assert.equal(mine.def.files[0].key, up.body.key);
 });
+
+// Dec 10, 2026: card checkout in place of credit packs ("lets do 1"), and the founders special: no Arise fee for a
+// limited time, so the seller gets the price less the card company's fee.
+test("buying by card: one checkout per template, bundle or tip, counted once, seller paid the founders way", async () => {
+  const { sellerGets, cardFee, FOUNDERS_SPECIAL, priceLabel } = await import("../shared/creatorStore");
+  assert.equal(FOUNDERS_SPECIAL, true);
+  assert.deepEqual([cardFee(199), sellerGets(199), sellerGets(199, false), priceLabel(999), priceLabel(0)], [36, 163, 139, "$9.99", "Free"]);
+
+  const kv = createMemoryKv();
+  const { app, run } = fakeApp();
+  const sessions = new Map<string, any>();
+  let n = 0;
+  const fakeFetch = (async (url: string, init: any) => {
+    const path = new URL(url).pathname;
+    if (path === "/v1/checkout/sessions" && init.method === "POST") {
+      const form = new URLSearchParams(init.body);
+      const id = `cs_test_${String(++n).padStart(8, "0")}`;
+      sessions.set(id, { id, status: "open", payment_status: "unpaid", amount_total: Number(form.get("line_items[0][price_data][unit_amount]")), success: form.get("success_url"),
+        metadata: { arise_user: form.get("metadata[arise_user]"), arise_buy: form.get("metadata[arise_buy]"), arise_tip_to: form.get("metadata[arise_tip_to]"), arise_cents: form.get("metadata[arise_cents]") } });
+      return { ok: true, status: 200, json: async () => ({ id, url: `https://checkout.example/${id}` }) } as any;
+    }
+    if (path.startsWith("/v1/checkout/sessions/")) return { ok: true, status: 200, json: async () => sessions.get(path.split("/").pop()!) } as any;
+    if (path === "/v1/accounts") return { ok: true, status: 200, json: async () => ({ id: "acct_1" }) } as any;
+    if (path === "/v1/account_links") return { ok: true, status: 200, json: async () => ({ url: "https://connect.example/x" }) } as any;
+    return { ok: true, status: 200, json: async () => ({}) } as any;
+  }) as typeof fetch;
+  registerCreatorRoutes(app, ((_q: any, _s: any, n2: any) => n2()) as any, { kv, fetch: fakeFetch, stripeKey: async () => "sk_test", isAdmin: (req) => !!req.user?.isAdmin, appUrl: "https://arisetodo.com" });
+  const maker = { id: 1, role: "parent" }, buyer = { id: 2, role: "parent" }, admin = { id: 9, role: "teacher", isAdmin: true };
+  await run("PUT", "/api/creator/me", maker, { body: { handle: "sheetsbyme" } });
+  await run("POST", "/api/creator/payouts/setup", maker, { body: {} });
+  const ids: string[] = [];
+  for (const [i, price] of [[0, 199], [1, 299]] as const) {
+    const made = await run("POST", "/api/creator/plugins", maker, { body: { def: { ...good, name: `Meal Streaks ${i}` }, price } });
+    ids.push(made.body.plugin.id);
+    await run("POST", "/api/creator/plugins/:id/submit", maker, { params: { id: made.body.plugin.id } });
+    await run("POST", "/api/creator/admin/:id/decide", admin, { params: { id: made.body.plugin.id }, body: { ok: true } });
+  }
+
+  const co = await run("POST", "/api/creator/checkout", buyer, { body: { ids: [ids[0]] } });
+  assert.match(co.body.url, /^https:\/\/checkout\.example\/cs_test_/);
+  const sid = co.body.url.split("/").pop();
+  assert.equal(sessions.get(sid).success, "https://arisetodo.com/bought/?session={CHECKOUT_SESSION_ID}");
+  assert.equal(sessions.get(sid).amount_total, 199);
+  // Not paid yet: nothing changes hands.
+  assert.deepEqual((await run("POST", "/api/creator/checkout/settle", buyer, { body: {} })).body.owned, []);
+  assert.equal((await run("GET", "/api/creator/records/:id", buyer, { params: { id: ids[0] } })).code, 403);
+  Object.assign(sessions.get(sid), { status: "complete", payment_status: "paid" });
+  assert.deepEqual((await run("POST", "/api/creator/checkout/settle", buyer, { body: {} })).body.owned, [ids[0]]);
+  assert.deepEqual((await run("POST", "/api/creator/checkout/settle", buyer, { body: { session: sid } })).body.owned, [], "counted once");
+  assert.equal((await run("GET", "/api/creator/records/:id", buyer, { params: { id: ids[0] } })).code, 200);
+  assert.equal((await run("POST", "/api/creator/checkout", buyer, { body: { ids: [ids[0]] } })).code, 409, "already theirs");
+  assert.equal((await run("POST", "/api/creator/checkout", maker, { body: { ids: [ids[1]] } })).code, 400, "not your own");
+  // Someone else's checkout can't be claimed.
+  const other = { id: 7, role: "parent" };
+  assert.deepEqual((await run("POST", "/api/creator/checkout/settle", other, { body: { session: sid } })).body.owned, []);
+
+  // A tip, by card.
+  const tip = await run("POST", "/api/creator/checkout", buyer, { body: { tip: { handle: "sheetsbyme", cents: 300 } } });
+  const tid = tip.body.url.split("/").pop();
+  Object.assign(sessions.get(tid), { status: "complete", payment_status: "paid" });
+  assert.equal((await run("POST", "/api/creator/checkout/settle", buyer, { body: {} })).body.tips, 1);
+  const earn = (await run("GET", "/api/creator/me", maker)).body.earnings;
+  assert.equal(earn.cents, sellerGets(199) + sellerGets(300), "founders special: the price less the card fee");
+  assert.equal(earn.sales[0].tip, true);
+  assert.equal((await run("GET", "/api/creator/me", maker)).body.founders, true);
+});

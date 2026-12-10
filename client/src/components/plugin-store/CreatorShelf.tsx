@@ -1,18 +1,21 @@
 // "Marketplace" in the Plugin Store: plugins and templates other people make and sell (server/creatorStore.ts,
 // the rules and money in shared/creatorStore.ts). Shown in every hub's gallery (LifeHub, FamilyHub, WorkHub)
 // for everyone but students. Screens: the shelves, a plugin's page, a creator's page (follow, tip, bundle),
-// the maker (CreatorStudio), Arise Credits, using a plugin you have, and Arise's review queue (admins).
+// the maker (CreatorStudio), using a plugin you have, and Arise's review queue (admins).
+// Buying (Dec 10, 2026, in place of credit packs): a card checkout (Stripe) per template, bundle or tip. On the website
+// it opens in the page; in the iPhone app it's "Buy on arisetodo.com" in Safari, only for US App Store customers (the
+// US App Store allows links to buy on the web). Elsewhere the app shows free plugins and templates only.
 // A plugin someone makes is data the Plugin Kit's own tools draw (KitPlugin), never code (App Store 2.5.2). A template
 // (kind "files", Dec 10, 2026) is files to download and/or a Google "Make a copy" link (FilesView).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, BadgeCheck, Ban, Coins, Copy, Download, FileText, Flag, Gift, Hammer, Heart, Loader2, Package, Search, ShieldCheck, Star, Store, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
-import { appleStoreReady, buyCreditsWithApple, creditPackApplePrice } from "@/lib/appleStore";
+import { appStoreCountry } from "@/lib/appleStore";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitDef, KitRecord } from "@shared/pluginKit";
-import { KIND_INFO, bundlePrice, creditsLabel, dollars, fileKindLabel, fileSizeLabel, type CreatorDef, type CreatorFile, type CreditPack } from "@shared/creatorStore";
+import { KIND_INFO, bundlePrice, dollars, fileKindLabel, fileSizeLabel, priceLabel, type CreatorDef, type CreatorFile } from "@shared/creatorStore";
 import CreatorStudio from "./CreatorStudio";
 import PluginShots from "./PluginShots";
 import type { Plugin } from "@shared/pluginStore";
@@ -24,7 +27,7 @@ export type CView = {
 type Review = { handle: string; stars: number; text: string; at: number; reply?: string };
 type Screen =
   | { k: "home" } | { k: "plugin"; id: string } | { k: "creator"; handle: string } | { k: "studio" }
-  | { k: "wallet"; need?: number } | { k: "use"; id: string } | { k: "queue" };
+  | { k: "use"; id: string } | { k: "queue" };
 
 export const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--s-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--s-bg)]";
 export const btn = `inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-bold transition-opacity active:opacity-70 disabled:opacity-50 ${ring}`;
@@ -101,31 +104,44 @@ export default function CreatorShelf({ token, isAdmin, say, today, startOn }: { 
   const screen = stack[stack.length - 1];
   const go = (s: Screen) => setStack((x) => [...x, s]);
   const back = () => setStack((x) => (x.length > 1 ? x.slice(0, -1) : x));
-  const [credits, setCredits] = useState<number | null>(null);
-  const refreshCredits = useCallback(() => api<{ credits: number }>("/api/credits").then((d) => setCredits(d.credits)).catch(() => {}), [api]);
-  useEffect(() => { void refreshCredits(); }, [refreshCredits]);
+  // Who can buy here: everyone on the website; in the iPhone app, App Store customers in the United States.
+  const native = isNativeApp();
+  const [country, setCountry] = useState<string | null>(native ? null : "web");
+  useEffect(() => { if (native) void appStoreCountry().then(setCountry); }, [native]);
+  const canBuy = !native || country === "USA";
+  const [bought, setBought] = useState(0);
+  /** Count card checkouts finished in Safari or the checkout page: on opening Marketplace and on coming back to it. */
+  const settle = useCallback(() => api<{ owned: string[]; tips: number }>("/api/creator/checkout/settle", "POST", {}).then((r) => {
+    if (r.owned.length || r.tips) { say(r.owned.length ? `It's yours. Find it under Yours.` : "Your tip was sent. Thank you!"); setBought((n) => n + 1); }
+  }).catch(() => {}), [api, say]);
+  useEffect(() => {
+    void settle();
+    const seen = () => { if (document.visibilityState === "visible") void settle(); };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [settle]);
+  /** A card checkout: in the page on the website, Safari in the iPhone app. */
+  const checkout = useCallback(async (body: unknown) => {
+    const r = await api<{ url: string }>("/api/creator/checkout", "POST", body);
+    if (native) openOutside(r.url); else window.location.href = r.url;
+  }, [api, native]);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.scrollIntoView({ block: "start" }); }, [stack.length]);
 
-  const common = { api, token, say, go, back, credits, setCredits, refreshCredits };
+  const common = { api, token, say, go, back, canBuy, native, checkout, bought };
   return <div ref={top} className="scroll-mt-40" data-testid="creator-shelf">
-    {screen.k === "home" && <Home {...common} isAdmin={isAdmin} />}
-    {screen.k === "plugin" && <PluginPage key={screen.id} id={screen.id} {...common} />}
+    {screen.k === "home" && <Home key={bought} {...common} isAdmin={isAdmin} />}
+    {screen.k === "plugin" && <PluginPage key={`${screen.id}${bought}`} id={screen.id} {...common} />}
     {screen.k === "creator" && <CreatorPage key={screen.handle} handle={screen.handle} {...common} />}
     {screen.k === "studio" && <><Back onClick={back} /><CreatorStudio api={api} say={say} today={today} openPlugin={(id) => go({ k: "plugin", id })} /></>}
-    {screen.k === "wallet" && <Wallet {...common} need={screen.need} />}
     {screen.k === "use" && <UsePlugin key={screen.id} id={screen.id} {...common} today={today} />}
     {screen.k === "queue" && <Queue {...common} />}
   </div>;
 }
 
-type Common = { api: Api; token: string | null; say: (m: string) => void; go: (s: Screen) => void; back: () => void; credits: number | null; setCredits: (n: number) => void; refreshCredits: () => Promise<void> };
-
-function CreditsChip({ credits, go }: Pick<Common, "credits" | "go">) {
-  return <button type="button" onClick={() => go({ k: "wallet" })} className={`${btn} min-h-10 bg-[var(--s-raised)] px-4 text-[14px] text-[var(--s-text)]`} data-testid="creator-credits">
-    <Coins className="h-4 w-4 text-[var(--s-accent-text)]" />{credits === null ? "Credits" : `${credits.toLocaleString("en-US")} credits`}
-  </button>;
-}
+type Common = { api: Api; token: string | null; say: (m: string) => void; go: (s: Screen) => void; back: () => void; canBuy: boolean; native: boolean; checkout: (body: unknown) => Promise<void>; bought: number };
+/** What's shown where buying isn't offered (the iPhone app outside the US): free ones, and ones you have. */
+const shown = (list: CView[], canBuy: boolean) => (canBuy ? list : list.filter((p) => p.price === 0 || p.owned || p.mine));
 
 function PluginRow({ p, onOpen, action }: { p: CView; onOpen: () => void; action?: ReactNode }) {
   return <div className={`flex items-center gap-3 p-3 ${card}`}>
@@ -137,12 +153,12 @@ function PluginRow({ p, onOpen, action }: { p: CView; onOpen: () => void; action
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12.5px] text-[var(--s-faint)]">@{p.handle}<Stars n={p.rating} count={p.ratings} /></span>
       </span>
     </button>
-    {action ?? <button type="button" onClick={onOpen} className={`${softBtn} min-h-9 shrink-0 px-4 text-[13px]`}>{p.owned ? "Open" : p.price ? creditsLabel(p.price) : "Get"}</button>}
+    {action ?? <button type="button" onClick={onOpen} className={`${softBtn} min-h-9 shrink-0 px-4 text-[13px]`}>{p.owned ? "Open" : p.price ? priceLabel(p.price) : "Get"}</button>}
   </div>;
 }
 
 const SHELVES = [["trending", "Trending"], ["paid", "Top paid"], ["free", "Top free"], ["new", "New"]] as const;
-function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean }) {
+function Home({ api, say, go, canBuy, isAdmin }: Common & { isAdmin: boolean }) {
   const [which, setWhich] = useState<(typeof SHELVES)[number][0]>("trending");
   const [q, setQ] = useState("");
   const [list, setList] = useState<CView[] | null>(null);
@@ -165,7 +181,6 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
       <p className="mt-1.5 max-w-lg text-[15px] text-[var(--s-sub)]">Templates (Google Sheets, Excel, docs, slides, pictures and more), checklists, trackers and card decks other people made. Every one is checked by Arise before it's listed. Sell your own: you keep 70%.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => go({ k: "studio" })} className={solid} data-testid="creator-make"><Upload className="h-4 w-4" />Sell a template or plugin</button>
-        <CreditsChip credits={credits} go={go} />
         {isAdmin && <button type="button" onClick={() => go({ k: "queue" })} className={softBtn} data-testid="creator-queue-open"><ShieldCheck className="h-4 w-4" />Review queue</button>}
       </div>
     </section>
@@ -187,7 +202,7 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
           className={`inline-flex h-9 shrink-0 items-center rounded-full px-4 text-[13.5px] font-semibold ${ring} ${which === id ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`}>{label}</button>)}
       </div>
       {list === null ? <Spin /> : list.length
-        ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{list.map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
+        ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{shown(list, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
         : <div className={`p-8 text-center ${card}`}>
             <Store className="mx-auto h-8 w-8 text-[var(--s-faint)]" />
             <p className="mt-2 font-bold text-[var(--s-text)]">{q ? "Nothing matches that yet." : "Nothing here yet."}</p>
@@ -197,7 +212,7 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
   </div>;
 }
 
-function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { id: string }) {
+function PluginPage({ id, api, say, go, back, canBuy, native, checkout }: Common & { id: string }) {
   const [p, setP] = useState<CView | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [busy, setBusy] = useState(false);
@@ -210,10 +225,11 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
   const get = async () => {
     setBusy(true);
     try {
-      const r = await api<{ owned: boolean; credits: number }>(`/api/creator/plugins/${id}/get`, "POST", {});
-      setCredits(r.credits); setP({ ...p, owned: true });
-      say(p.price ? `${p.def.name} is yours.` : `Got ${p.def.name}.`);
-    } catch (e: any) { if (e.status === 402) go({ k: "wallet", need: p.price - (credits ?? 0) }); say(e.message); }
+      if (p.price > 0) { await checkout({ ids: [id] }); if (native) say("Finish paying in Safari, then come back here."); return; }
+      await api(`/api/creator/plugins/${id}/get`, "POST", {});
+      setP({ ...p, owned: true });
+      say(`Got ${p.def.name}.`);
+    } catch (e: any) { say(e.message); }
     finally { setBusy(false); }
   };
   const rate = async () => {
@@ -234,8 +250,9 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {p.owned
             ? <button type="button" onClick={() => go({ k: "use", id })} className={solid} data-testid="creator-open">Open</button>
-            : <button type="button" onClick={get} disabled={busy} className={solid} data-testid="creator-get">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{p.price ? `Buy · ${creditsLabel(p.price)}` : "Get · Free"}</button>}
-          {!p.owned && p.price > 0 && <span className="text-[13px] text-[var(--s-faint)]">You have {credits ?? 0} credits</span>}
+            : p.price === 0 || canBuy ? <button type="button" onClick={get} disabled={busy} className={solid} data-testid="creator-get">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}{!p.price ? "Get · Free" : native ? `Buy on arisetodo.com · ${priceLabel(p.price)}` : `Buy · ${priceLabel(p.price)}`}</button>
+            : <span className="text-[14px] text-[var(--s-faint)]">Not available in this app.</span>}
+          {!p.owned && p.price > 0 && canBuy && <span className="text-[13px] text-[var(--s-faint)]">Pay by card{native ? " in Safari" : ""}.</span>}
         </div>
       </div>
     </header>
@@ -278,7 +295,7 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
   </div>;
 }
 
-function CreatorPage({ handle, api, say, go, back, credits, setCredits }: Common & { handle: string }) {
+function CreatorPage({ handle, api, say, go, back, canBuy, native, checkout }: Common & { handle: string }) {
   const [c, setC] = useState<{ uid: number; handle: string; bio: string; followers: number; following: boolean; blocked: boolean; plugins: CView[]; tips: number[] } | null>(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => api(`/api/creator/c/${encodeURIComponent(handle)}`).then(setC).catch((e) => { say(e.message); back(); }), [api, handle, say, back]);
@@ -286,7 +303,8 @@ function CreatorPage({ handle, api, say, go, back, credits, setCredits }: Common
   const bundle = useMemo(() => (c ? c.plugins.filter((p) => p.price > 0 && !p.owned) : []), [c]);
   if (!c) return <><Back onClick={back} /><Spin /></>;
   const deal = bundlePrice(bundle.map((p) => p.price));
-  const act = async (what: string, fn: () => Promise<void>) => { setBusy(what); try { await fn(); } catch (e: any) { if (e.status === 402) go({ k: "wallet" }); say(e.message); } finally { setBusy(""); } };
+  const act = async (what: string, fn: () => Promise<void>) => { setBusy(what); try { await fn(); } catch (e: any) { say(e.message); } finally { setBusy(""); } };
+  const paid = async (body: unknown) => { await checkout(body); if (native) say("Finish paying in Safari, then come back here."); };
   return <div className="space-y-6" data-testid="creator-page">
     <Back onClick={back} />
     <header className={`p-5 ${card}`}>
@@ -303,75 +321,23 @@ function CreatorPage({ handle, api, say, go, back, credits, setCredits }: Common
       </div>
     </header>
 
-    <section className={`p-5 ${card}`} aria-labelledby="cs-tip">
+    {canBuy && <section className={`p-5 ${card}`} aria-labelledby="cs-tip">
       <h2 id="cs-tip" className="flex items-center gap-2 text-[17px] font-bold text-[var(--s-text)]"><Gift className="h-5 w-5 text-[var(--s-accent-text)]" />Tip @{c.handle}</h2>
-      <p className="mt-1 text-[14px] text-[var(--s-sub)]">Say thanks with credits. They get 70% of it.</p>
-      <div className="mt-3 flex flex-wrap gap-2">{c.tips.map((t) => <button key={t} type="button" disabled={!!busy} onClick={() => act(`tip${t}`, async () => { const r = await api(`/api/creator/c/${c.handle}/tip`, "POST", { credits: t }); setCredits(r.credits); say(`Sent @${c.handle} a ${t}-credit tip.`); })} className={softBtn} data-testid="creator-tip">{t} credits</button>)}</div>
-    </section>
+      <p className="mt-1 text-[14px] text-[var(--s-sub)]">Say thanks by card{native ? " on arisetodo.com" : ""}.</p>
+      <div className="mt-3 flex flex-wrap gap-2">{c.tips.map((t) => <button key={t} type="button" disabled={!!busy} onClick={() => act(`tip${t}`, () => paid({ tip: { handle: c.handle, cents: t } }))} className={softBtn} data-testid="creator-tip">{dollars(t)}</button>)}</div>
+    </section>}
 
-    {bundle.length >= 2 && <section className={`p-5 ${card}`} aria-labelledby="cs-bundle" data-testid="creator-bundle">
-      <h2 id="cs-bundle" className="flex items-center gap-2 text-[17px] font-bold text-[var(--s-text)]"><Package className="h-5 w-5 text-[var(--s-accent-text)]" />Bundle: all {bundle.length} for {creditsLabel(deal.price)}</h2>
-      <p className="mt-1 text-[14px] text-[var(--s-sub)]">{Math.round(deal.off * 100)}% off: <s>{creditsLabel(deal.full)}</s>. {bundle.map((p) => p.def.name).join(", ")}.</p>
-      <button type="button" disabled={!!busy} onClick={() => act("bundle", async () => { const r = await api(`/api/creator/c/${c.handle}/bundle`, "POST", { ids: bundle.map((p) => p.id) }); setCredits(r.credits); say(`Got all ${r.owned.length}. You saved ${r.saved} credits.`); void load(); })} className={`${solid} mt-3`}>Buy the bundle</button>
-      <p className="mt-2 text-[12.5px] text-[var(--s-faint)]">You have {credits ?? 0} credits.</p>
+    {canBuy && bundle.length >= 2 && <section className={`p-5 ${card}`} aria-labelledby="cs-bundle" data-testid="creator-bundle">
+      <h2 id="cs-bundle" className="flex items-center gap-2 text-[17px] font-bold text-[var(--s-text)]"><Package className="h-5 w-5 text-[var(--s-accent-text)]" />Bundle: all {bundle.length} for {priceLabel(deal.price)}</h2>
+      <p className="mt-1 text-[14px] text-[var(--s-sub)]">{Math.round(deal.off * 100)}% off: <s>{priceLabel(deal.full)}</s>. {bundle.map((p) => p.def.name).join(", ")}.</p>
+      <button type="button" disabled={!!busy} onClick={() => act("bundle", () => paid({ ids: bundle.map((p) => p.id) }))} className={`${solid} mt-3`}>{native ? "Buy the bundle on arisetodo.com" : "Buy the bundle"}</button>
     </section>}
 
     <section aria-labelledby="cs-their" className="space-y-3">
       <h2 id="cs-their" className={h2}>Plugins</h2>
-      {c.plugins.length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{c.plugins.map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
+      {shown(c.plugins, canBuy).length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{shown(c.plugins, canBuy).map((p) => <li key={p.id}><PluginRow p={p} onOpen={() => go(p.owned ? { k: "use", id: p.id } : { k: "plugin", id: p.id })} /></li>)}</ul>
         : <p className="text-[14px] text-[var(--s-faint)]">Nothing listed yet.</p>}
     </section>
-  </div>;
-}
-
-function Wallet({ api, token, say, back, credits, setCredits, refreshCredits, need }: Common & { need?: number }) {
-  const [packs, setPacks] = useState<CreditPack[]>([]);
-  const [history, setHistory] = useState<{ at: number; credits: number; what: string }[]>([]);
-  const [prices, setPrices] = useState<Record<string, string | null>>({});
-  const [busy, setBusy] = useState("");
-  const native = isNativeApp();
-  const apple = native && appleStoreReady();
-  useEffect(() => { api<{ credits: number; history: typeof history; packs: CreditPack[] }>("/api/credits").then((d) => { setCredits(d.credits); setHistory(d.history); setPacks(d.packs); }).catch((e) => say(e.message)); }, [api, say, setCredits]);
-  useEffect(() => { if (!apple) return; for (const p of packs) void creditPackApplePrice(p.id).then((price) => setPrices((x) => ({ ...x, [p.id]: price }))); }, [apple, packs]);
-  const buy = async (p: CreditPack) => {
-    setBusy(p.id);
-    try {
-      if (apple) {
-        const r = await buyCreditsWithApple(token ?? "", p.id);
-        if (r.status === "purchased") { say(`${p.credits} credits added.`); await refreshCredits(); }
-        else if (r.status === "pending") say("Waiting for approval. The credits arrive once it's approved.");
-      } else {
-        const r = await api<{ url: string }>("/api/credits/checkout", "POST", { pack: p.id, returnTo: window.location.href.split("#")[0].split("?")[0] });
-        window.location.href = r.url;
-      }
-    } catch (e: any) { say(e.message); } finally { setBusy(""); }
-  };
-  return <div className="space-y-6" data-testid="creator-wallet">
-    <Back onClick={back} />
-    <header className={`p-5 ${card}`}>
-      <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Arise Credits</p>
-      <p className="mt-1 text-[40px] font-black leading-none tabular-nums text-[var(--s-text)]">{(credits ?? 0).toLocaleString("en-US")}</p>
-      <p className="mt-2 text-[14px] text-[var(--s-sub)]">For plugins people make and tips. 100 credits is $1.{need && need > 0 ? ` You need ${need} more for that one.` : ""}</p>
-    </header>
-    <section aria-labelledby="cs-packs" className="space-y-3">
-      <h2 id="cs-packs" className={h2}>Get credits</h2>
-      {native && !apple ? <p className={`p-4 text-[14px] text-[var(--s-sub)] ${card}`}>Update the app to get credits here.</p>
-        : <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">{packs.map((p) => {
-            const price = apple ? prices[p.id] : dollars(p.cents);
-            return <li key={p.id}><button type="button" onClick={() => buy(p)} disabled={!!busy || (apple && !price)} className={`flex w-full items-center justify-between gap-3 p-4 text-left ${card} ${ring}`} data-testid="creator-pack">
-              <span><span className="block text-[18px] font-black text-[var(--s-text)]">{p.credits.toLocaleString("en-US")} credits</span><span className="text-[13px] text-[var(--s-faint)]">{apple ? "With your Apple ID" : "With a card"}</span></span>
-              <span className={`${softBtn} min-h-9 px-4 text-[14px]`}>{busy === p.id ? <Loader2 className="h-4 w-4 animate-spin" /> : price ?? "…"}</span>
-            </button></li>;
-          })}</ul>}
-      <p className="text-[12.5px] text-[var(--s-faint)]">Credits can't be cashed out or moved to another account.</p>
-    </section>
-    {history.length > 0 && <section aria-labelledby="cs-hist" className="space-y-2">
-      <h2 id="cs-hist" className="text-[17px] font-bold text-[var(--s-text)]">History</h2>
-      <ul className={`divide-y divide-[var(--s-line)] ${card}`}>{history.map((h, i) => <li key={i} className="flex items-center justify-between gap-3 px-4 py-3 text-[14px]">
-        <span className="min-w-0"><span className="block truncate text-[var(--s-text)]">{h.what}</span><span className="text-[12px] text-[var(--s-faint)]">{new Date(h.at).toLocaleDateString()}</span></span>
-        <span className={`shrink-0 font-bold tabular-nums ${h.credits > 0 ? "text-emerald-600" : "text-[var(--s-sub)]"}`}>{h.credits > 0 ? "+" : ""}{h.credits}</span>
-      </li>)}</ul>
-    </section>}
   </div>;
 }
 
@@ -409,7 +375,7 @@ function Queue({ api, say, back }: Common) {
     {list === null ? <Spin /> : !list.length ? <p className="text-[15px] text-[var(--s-sub)]">Nothing waiting. All caught up.</p>
       : list.map((p) => { const d = p.pending?.def ?? p.def; const price = p.pending?.price ?? p.price; return <article key={p.id} className={`space-y-3 p-5 ${card}`}>
           <div className="flex items-start gap-3"><CTile def={d} />
-            <div className="min-w-0 flex-1"><h2 className="text-[17px] font-bold text-[var(--s-text)]">{d.name} <span className="text-[13px] font-semibold text-[var(--s-faint)]">@{p.handle} · {creditsLabel(price)}</span></h2>
+            <div className="min-w-0 flex-1"><h2 className="text-[17px] font-bold text-[var(--s-text)]">{d.name} <span className="text-[13px] font-semibold text-[var(--s-faint)]">@{p.handle} · {priceLabel(price)}</span></h2>
               <p className="text-[13px] font-semibold text-[var(--s-accent-text)]">{p.pending ? "A change to a listed plugin" : p.status === "hidden" ? `Hidden after ${p.reports} reports. ${p.note ?? ""}` : "New, waiting for its first check"}</p>
               <p className="mt-1 text-[14px] text-[var(--s-sub)]">{d.tagline}</p></div></div>
           <p className="text-[14px] text-[var(--s-text)]">{d.description}</p>
@@ -429,7 +395,7 @@ function Queue({ api, say, back }: Common) {
 export function CreatorComingSoon({ isAdmin, onPreview }: { isAdmin: boolean; onPreview: () => void }) {
   const points: [ReactNode, string, string][] = [
     [<Hammer key="h" className="h-5 w-5" />, "Make a plugin, no code", "A checklist, list, daily tracker or card deck, with a live preview as you go."],
-    [<Coins key="c" className="h-5 w-5" />, "Price it", "Free, or $0.99 to $9.99. You keep 70% of every sale and tip."],
+    [<Coins key="c" className="h-5 w-5" />, "Price it", "Free, or $0.99 to $9.99. Buyers pay by card."],
     [<ShieldCheck key="s" className="h-5 w-5" />, "Checked by Arise", "Every plugin is reviewed before it's listed, so the gallery stays safe."],
     [<Store key="t" className="h-5 w-5" />, "Sold to everyone on Arise", "People find it in the Plugin Store, rate it, follow you and tip you."],
   ];

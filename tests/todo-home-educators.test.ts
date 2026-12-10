@@ -47,18 +47,21 @@ test("the removed pages are out of the sitemap and redirect to the homepage on a
 // for templates (Google Sheets, Excel, docs, pictures and more) as well as plugins.
 test("the home page explains selling plugins in one section, with the store's real numbers", async () => {
   const home = read("client/public/educator.html");
-  const { CREATOR_SHARE, PRICE_TIERS } = await import("../shared/creatorStore");
+  const { PRICE_TIERS, sellerGets, FOUNDERS_SPECIAL } = await import("../shared/creatorStore");
   assert.match(home, /<section class="mk" id="creators"/);
   assert.match(home, /Sell your templates\. <span class="gradient-text">Get paid\.<\/span>/);
   assert.ok(home.includes("Google Sheets, Excel, docs, slides, pictures and more"));
-  assert.ok(home.includes(`You'll keep ${CREATOR_SHARE * 100}% of every sale and every tip`));
+  // The founders special (Dec 10, 2026): no Arise fee for a limited time, only the card company's.
+  assert.equal(FOUNDERS_SPECIAL, true);
+  assert.ok(home.includes("Founders special: for a limited time Arise takes no fee, so you keep every sale and every tip, less the card company's fee (2.9% + 30¢)."));
+  assert.ok(home.includes(`<strong id="mkEarn">$${(sellerGets(199) / 100).toFixed(2)}</strong>`), "the example's earnings match the store's");
   // Selling is open (shared/creatorStore.ts CREATOR_STORE_OPEN): the page says so, with a button to start.
   const { CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
   assert.equal(CREATOR_STORE_OPEN, true);
   assert.match(home, /<span class="mk-soon">Now open<\/span>/);
   assert.ok(home.includes('<a class="mk-btn solid" href="/app#/signin?create">Start selling</a>'));
   assert.ok(!/coming soon/i.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"')).replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
-  assert.ok(home.includes(`Math.floor(c*${CREATOR_SHARE})`), "the earnings picker uses the store's share");
+  assert.ok(home.includes("earn.textContent=c?usd(c-(Math.round(c*0.029)+30)):'Tips';"), "the earnings picker uses the store's card fee");
   for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);
   // An example, labeled as one; no made-up ratings or reviews.
   assert.match(home, /<span class="mk-tag">EXAMPLE<\/span>/);

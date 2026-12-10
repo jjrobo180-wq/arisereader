@@ -795,10 +795,10 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
    <div>
     <div class="mk-kicker"><span class="section-kicker">MADE BY PEOPLE</span><span class="mk-soon">Now open</span></div>
     <h2 class="section-heading" id="creators-title">Sell your templates. <span class="gradient-text">Get paid.</span></h2>
-    <p class="section-desc">Anyone with an Arise To Do account can sell templates in the Plugin Store: Google Sheets, Excel, docs, slides, pictures and more. Or make a checklist, list, tracker or card deck with no code. Arise checks every one before it's listed. You'll keep 70% of every sale and every tip.</p>
+    <p class="section-desc">Anyone with an Arise To Do account can sell templates in the Plugin Store: Google Sheets, Excel, docs, slides, pictures and more. Or make a checklist, list, tracker or card deck with no code. Arise checks every one before it's listed. Founders special: for a limited time Arise takes no fee, so you keep every sale and every tip, less the card company's fee (2.9% + 30¢).</p>
     <div class="mk-badges">
      <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Sheets, Excel, docs &amp; pictures</span>
-     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>70% to you</span>
+     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>No Arise fee for founders</span>
      <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Paid to your bank</span>
      <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Checked by Arise</span>
     </div>
@@ -821,11 +821,11 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
      <li><span></span>Clear the kitchen counters</li>
     </ul>
     <div class="mk-buy">
-     <div class="mk-price" id="mkPrice">199 credits<small>$1.99 for the buyer</small></div>
+     <div class="mk-price" id="mkPrice">$1.99<small>Paid by card</small></div>
      <button type="button" class="mk-get" tabindex="-1" aria-hidden="true">Get it</button>
     </div>
     <div class="mk-earn">
-     <div class="mk-earn-top"><p>You earn per sale</p><strong id="mkEarn">$1.39</strong></div>
+     <div class="mk-earn-top"><p>You earn per sale</p><strong id="mkEarn">$1.63</strong></div>
      <div class="mk-tiers" role="group" aria-label="Pick a price to see what you earn">
       <button type="button" class="mk-tier" data-c="0" aria-pressed="false">Free</button>
       <button type="button" class="mk-tier" data-c="99" aria-pressed="false">$0.99</button>
@@ -834,7 +834,7 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
       <button type="button" class="mk-tier" data-c="499" aria-pressed="false">$4.99</button>
       <button type="button" class="mk-tier" data-c="999" aria-pressed="false">$9.99</button>
      </div>
-     <p class="mk-earn-note">Tap a price. A free plugin can still earn tips, and you keep 70% of those too.</p>
+     <p class="mk-earn-note">Tap a price. Founders special: no Arise fee, just the card company's 2.9% + 30¢. Free ones can still earn tips.</p>
     </div>
    </div>
   </div>
@@ -849,9 +849,9 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
   for(var i=0;i<tiers.length;i++)tiers[i].addEventListener('click',function(){
     for(var j=0;j<tiers.length;j++)tiers[j].setAttribute('aria-pressed',tiers[j]===this?'true':'false');
     var c=Number(this.getAttribute('data-c'));
-    // The maker's share: 70% of what it costs, as the store works it out (shared/creatorStore.ts creatorCut).
-    earn.textContent=c?usd(Math.floor(c*0.7)):'Tips';
-    price.innerHTML=c?(c+' credits<small>'+usd(c)+' for the buyer</small>'):'Free<small>Anyone can add it</small>';
+    // What the maker gets during the founders special: the price less the card fee (shared/creatorStore.ts sellerGets).
+    earn.textContent=c?usd(c-(Math.round(c*0.029)+30)):'Tips';
+    price.innerHTML=c?(usd(c)+'<small>Paid by card</small>'):'Free<small>Anyone can add it</small>';
   });
 })();
 </script>

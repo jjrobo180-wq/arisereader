@@ -1,5 +1,6 @@
 // "Marketplace" in the Plugin Store: every hub's gallery (LifeHub, FamilyHub and WorkHub all use PluginStore),
-// never for students, credits with Apple in the iPhone app and a card on the website, nothing that runs code.
+// never for students, paid for by card (Stripe Checkout; in the iPhone app only for US App Store customers, in Safari),
+// nothing that runs code.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -16,13 +17,18 @@ test("every hub's Plugin Store has Marketplace, except for students", () => {
   for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /<PluginStore/, hub);
 });
 
-test("the shelves, plugin pages, creator pages, credits, using a plugin and the review queue", () => {
+test("the shelves, plugin pages, creator pages, buying by card, using a plugin and the review queue", () => {
   const ui = read("client/src/components/plugin-store/CreatorShelf.tsx");
-  for (const path of ["/api/creator/gallery", "/api/creator/plugins/${id}/get", "/api/creator/c/${c.handle}/bundle", "/api/creator/c/${c.handle}/tip", "/api/creator/c/${c.handle}/follow", "/api/creator/records/${id}", "/api/creator/admin/queue", "/api/credits/checkout"])
+  for (const path of ["/api/creator/gallery", "/api/creator/plugins/${id}/get", "/api/creator/checkout", "/api/creator/checkout/settle", "/api/creator/c/${c.handle}/follow", "/api/creator/records/${id}", "/api/creator/admin/queue"])
     assert.ok(ui.includes(path), path);
-  // Apple's in-app purchase in the iPhone app; a card only on the website (no card checkout inside the app).
-  assert.match(ui, /if \(apple\) \{\s*const r = await buyCreditsWithApple\(token \?\? "", p\.id\);/);
-  assert.match(ui, /native && !apple \? <p/);
+  // Dec 10, 2026, in place of credit packs: a card checkout, in Safari from the iPhone app, and only for US App
+  // Store customers there (the US App Store allows links to buy on the web); elsewhere the app shows free ones only.
+  assert.match(ui, /const canBuy = !native \|\| country === "USA";/);
+  assert.match(ui, /if \(native\) openOutside\(r\.url\); else window\.location\.href = r\.url;/);
+  assert.match(ui, /const shown = \(list: CView\[\], canBuy: boolean\) => \(canBuy \? list : list\.filter\(\(p\) => p\.price === 0 \|\| p\.owned \|\| p\.mine\)\)/);
+  assert.match(ui, /native \? `Buy on arisetodo\.com · \$\{priceLabel\(p\.price\)\}`/);
+  assert.match(ui, /document\.addEventListener\("visibilitychange", seen\)/);
+  assert.ok(!/buyCreditsWithApple|\/api\/credits\/checkout|creator-wallet/.test(ui), "no credit packs");
   // A plugin someone made is drawn by the Plugin Kit's own tools: data, never code.
   assert.match(ui, /<KitPlugin def=\{kit\}/);
   assert.doesNotMatch(ui + read("client/src/components/plugin-store/CreatorStudio.tsx"), /dangerouslySetInnerHTML|new Function|eval\(/);
@@ -30,11 +36,8 @@ test("the shelves, plugin pages, creator pages, credits, using a plugin and the 
 
 test("the maker: kinds, live preview, prices with what the creator earns, payouts, send for review", () => {
   const st = read("client/src/components/plugin-store/CreatorStudio.tsx");
-  for (const s of ["CREATOR_KINDS.map", "PRICE_TIERS.map", "creatorCut(price)", "/api/creator/payouts/setup", "/api/creator/payouts/withdraw", "/submit", "Try it: this is what people get"])
+  for (const s of ["CREATOR_KINDS.map", "PRICE_TIERS.map", "sellerGets(price, founders)", "/api/creator/payouts/setup", "/api/creator/payouts/withdraw", "/submit", "Try it: this is what people get", "Founders special:</b> for a limited time Arise takes no fee"])
     assert.ok(st.includes(s), s);
-  const apple = read("client/src/lib/appleStore.ts");
-  assert.match(apple, /export async function buyCreditsWithApple/);
-  assert.match(apple, /isCreditPurchase\(jws\) \? api\("\/api\/credits\/apple"/);
 });
 
 test("the maker's preview never crashes the page: an empty card deck or a list with no fields shows a note (Nov 29, 2026)", () => {

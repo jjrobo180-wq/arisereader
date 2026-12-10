@@ -6,9 +6,13 @@
 // slides, PDFs, pictures, design files and more (CREATOR_FILE_TYPES; never programs or scripts), and/or a Google
 // Sheets, Docs or Slides link that buyers copy. Files and the link reach only the maker, buyers and Arise's check.
 //
-// Money, in plain words:
-//   - Buyers pay with Arise Credits (1 credit = 1 US cent). Credits come in packs: Apple's in-app purchase in the
-//     iPhone app, a card on the website.
+// Money, in plain words (Dec 10, 2026: card checkout in place of credit packs, the owner's "lets do 1"):
+//   - Buyers pay for each template, bundle or tip by card (Stripe Checkout) on arisetodo.com. In the iPhone app that's
+//     a "Buy on arisetodo.com" button for App Store customers in the United States, which the US App Store allows;
+//     elsewhere the app shows free ones only. Prices are in US cents (the old "credits" were cents too).
+//   - The founders special (FOUNDERS_SPECIAL): for a limited time Arise takes no fee, so the seller gets the price
+//     less the card company's fee (cardFee). After it, Arise takes a share and a monthly or yearly seller fee.
+//   - (Credit packs, below, are still understood by the server but no longer offered.)
 //   - A plugin is free or costs one of the PRICE_TIERS in credits. Tips go to a creator the same way.
 //   - The creator earns 70% of what a sale or tip cost (CREATOR_SHARE); Arise keeps 30%, which covers the App
 //     Store's and the card company's cut. Earnings are paid to the creator's bank through Stripe once they reach
@@ -21,6 +25,16 @@ import type { KitCards, KitChecklist, KitDef, KitField, KitList, KitLog } from "
 export const CREATOR_STORE_OPEN = true;
 
 export const CREATOR_SHARE = 0.7;
+/** The founders special: no Arise fee on sales and tips for a limited time (the owner, Dec 10, 2026). The server
+ *  pays sellers by this; switch it off (and set the new share and seller fee) when it ends. */
+export const FOUNDERS_SPECIAL = true;
+/** What the card company takes on a payment, in cents (Stripe's US card rate: 2.9% + 30¢). */
+export const cardFee = (cents: number) => (cents > 0 ? Math.round(cents * 0.029) + 30 : 0);
+/** What a seller gets from a card payment of `cents`. */
+export const sellerGets = (cents: number, founders = FOUNDERS_SPECIAL) => Math.max(0, founders ? cents - cardFee(cents) : creatorCutOf(cents));
+const creatorCutOf = (cents: number) => Math.floor(Math.max(0, cents) * CREATOR_SHARE);
+/** A price for people to read: "Free" or "$1.99". */
+export const priceLabel = (cents: number) => (cents > 0 ? `$${(cents / 100).toFixed(2)}` : "Free");
 export const PAYOUT_MIN_CENTS = 1000;
 export const PRICE_TIERS = [0, 99, 199, 299, 499, 999] as const;
 export const TIP_CHOICES = [100, 300, 500] as const;
