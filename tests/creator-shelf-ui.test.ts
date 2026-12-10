@@ -11,7 +11,13 @@ test("every hub's Plugin Store has Marketplace, except for students", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const creators = !!token && !!user && user\.role !== "student";/);
   // In its own error boundary (Nov 29, 2026): if it ever breaks, only Marketplace says so, not the whole hub.
-  assert.match(store, /view === "creators" && creators && \(CREATOR_STORE_OPEN \|\| creatorPreview\) && <SuperBoundary name="Marketplace"><CreatorShelf /);
+  assert.match(store, /view === "creators" && creators && \(CREATOR_STORE_OPEN \|\| creatorPreview\) && marketBody\(\)/);
+  assert.match(store, /: <SuperBoundary name="Marketplace"><CreatorShelf /);
+  // Dec 10, 2026 (the owner's screenshot: no Marketplace in the store's side list): in every layout of the store.
+  assert.match(store, /\{creators && sideItem\("creators", "Marketplace", null, \(\) => goSide\(\{ view: "creators" \}\)\)\}/);
+  assert.match(store, /: sideSel === "creators" && creators \? marketBody\(\)/);
+  assert.match(store, /\{creators && c\("creators", "Marketplace", \(\) => goSide\(\{ view: "creators" \}\)\)\}/);
+  assert.match(store, /data-testid="quiet-store-market"/);
   assert.match(store, /data-testid="plugin-store-creators">Marketplace[{<]/);
   assert.match(store, /data-testid="plugin-creators-row"/);
   for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /<PluginStore/, hub);
