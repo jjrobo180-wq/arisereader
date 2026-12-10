@@ -857,7 +857,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         className={`flex w-full items-center gap-4 rounded-[14px] border border-[var(--s-line)] p-4 text-left hover:bg-[var(--s-raised)] ${ring}`}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] bg-[#37352f] text-white"><UsersTile className="h-6 w-6" /></span>
         <span className="min-w-0 flex-1"><span className="block text-[16px] font-bold text-[var(--s-text)]">Marketplace</span>
-          <span className="block text-[14px] text-[var(--s-sub)]">Templates and plugins people make and sell: Google Sheets, Excel, docs, pictures and more. Sell yours with no Arise fees during the founders special.</span></span>
+          <span className="block text-[14px] text-[var(--s-sub)]">Templates, files and custom GPTs people make and sell: Google Sheets, Excel, docs, pictures and more. Sell yours with no Arise fees during the founders special.</span></span>
         <span className="hidden shrink-0 rounded-full bg-[var(--s-raised)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--s-text)] sm:inline">Open</span>
       </button>}
       {sec("Picked by Arise", todayPicks.slice(0, 8))}

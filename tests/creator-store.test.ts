@@ -283,3 +283,48 @@ test("buying by card: one checkout per template, bundle or tip, counted once, se
   assert.equal(earn.sales[0].tip, true);
   assert.equal((await run("GET", "/api/creator/me", maker)).body.founders, true);
 });
+
+// Dec 10, 2026: "upload their own icon, set their own exact pricing (free up to $199), create their marketplace profile
+// page others can see, and paste links of their custom GPT (ChatGPT) to sell".
+test("exact prices from free to $199, a custom GPT link, their own icon and a profile page", async () => {
+  const S = await import("../shared/creatorStore");
+  assert.deepEqual([0, 1, 49, 50, 1234, 19900, 19901, 99999, -5, NaN].map((n) => S.cleanPrice(n)), [0, 50, 50, 50, 1234, 19900, 19900, 19900, 0, 0]);
+  assert.deepEqual(["", "0", "12", "12.5", "12,50", "$4.99", "199", "199.00"].map((t) => S.priceFromText(t)), [0, 0, 1200, 1250, 1250, 499, 19900, 19900]);
+  for (const bad of ["abc", "1.234", "12345", "-3"]) assert.equal(S.priceFromText(bad), null, bad);
+  assert.ok(S.priceProblem(20000) && S.priceProblem(25) && !S.priceProblem(0) && !S.priceProblem(50) && !S.priceProblem(19900));
+
+  assert.equal(S.cleanGptLink("https://chat.openai.com/g/g-AbCdEf123-lesson-planner?model=gpt-4"), "https://chatgpt.com/g/g-AbCdEf123-lesson-planner");
+  assert.equal(S.cleanTemplateLink("https://chatgpt.com/g/g-AbCdEf123"), "https://chatgpt.com/g/g-AbCdEf123");
+  for (const bad of ["https://chatgpt.com.evil.io/g/g-AbCdEf123", "https://chatgpt.com/c/123", "http://evil.io/g/g-AbCdEf123", "javascript:alert(1)"]) assert.equal(S.cleanTemplateLink(bad), "", bad);
+  assert.equal(S.googleLinkLabel("https://chatgpt.com/g/g-AbCdEf123"), "Custom GPT");
+  const gpt = S.cleanCreatorDef({ kind: "files", name: "Lesson Planner GPT", tagline: "Plans a week of lessons in a minute", description: "A custom GPT that builds a full week of lesson plans from your standards.", features: ["Weekly plans", "Standards aligned"], link: "https://chatgpt.com/g/g-AbCdEf123" });
+  assert.deepEqual([gpt.problems, gpt.def.linkKind, gpt.def.link], [[], "Custom GPT", "https://chatgpt.com/g/g-AbCdEf123"], "a GPT link alone is enough to list");
+  assert.equal(S.publicDef(gpt.def).link, undefined, "the GPT link is only for people who bought it");
+
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  assert.equal(S.cleanIconImg(png), png);
+  for (const bad of ["https://evil.io/x.png", "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=", "data:text/html;base64,PGI+", `data:image/png;base64,${"A".repeat(S.ICON_IMG_MAX)}`]) assert.equal(S.cleanIconImg(bad), "", bad.slice(0, 30));
+  assert.equal(S.cleanCreatorDef({ kind: "checklist", name: "Chores", iconImg: png }).def.iconImg, png);
+  assert.equal(S.cleanCreatorDef({ kind: "checklist", name: "Chores", iconImg: "https://evil.io/x.png" }).def.iconImg, undefined);
+  assert.equal(S.cleanSite("yourname.com"), "https://yourname.com/");
+  assert.equal(S.cleanSite("javascript:alert(1)"), "");
+  assert.equal(S.cleanSite("localhost"), "");
+
+  const kv = createMemoryKv();
+  const { app, run } = fakeApp();
+  registerCreatorRoutes(app, ((_q: any, _s: any, n: any) => n()) as any, { kv, isAdmin: (req) => !!req.user?.isAdmin, stripeKey: async () => "sk_test" });
+  const maker = { id: 1, role: "parent" }, fan = { id: 2, role: "parent" };
+  await run("PUT", "/api/creator/me", maker, { body: { handle: "plannerpro", bio: "Teacher in Denver" } });
+  const page = await run("PUT", "/api/creator/me", maker, { body: { handle: "plannerpro", bio: "Teacher in Denver", about: "I make planners.\n\n\n\nAnd sheets.", avatar: png, site: "plannerpro.com", color: "#2563eb" } });
+  assert.equal(page.code, 200);
+  const seen = await run("GET", "/api/creator/c/:handle", fan, { params: { handle: "plannerpro" } });
+  assert.deepEqual([seen.body.about, seen.body.avatar, seen.body.site, seen.body.color], ["I make planners.\n\nAnd sheets.", png, "https://plannerpro.com/", "#2563eb"]);
+  await run("PUT", "/api/creator/me", maker, { body: { handle: "plannerpro", avatar: "https://evil.io/x.png", site: "javascript:alert(1)", color: "red" } });
+  const again = await run("GET", "/api/creator/c/:handle", fan, { params: { handle: "plannerpro" } });
+  assert.deepEqual([again.body.avatar, again.body.site, again.body.color, again.body.about], ["", "", S.CREATOR_COLORS[0], "I make planners.\n\nAnd sheets."]);
+
+  const made = await run("POST", "/api/creator/plugins", maker, { body: { def: { ...gpt.def, iconImg: png }, price: 1234 } });
+  assert.equal(made.body.plugin.price, 1234);
+  assert.equal(made.body.plugin.def.iconImg, png);
+  assert.equal((await run("PUT", "/api/creator/plugins/:id", maker, { params: { id: made.body.plugin.id }, body: { def: gpt.def, price: 30000 } })).body.plugin.price, 19900, "never above $199");
+});

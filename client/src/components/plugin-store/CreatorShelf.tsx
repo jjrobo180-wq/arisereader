@@ -8,7 +8,7 @@
 // A plugin someone makes is data the Plugin Kit's own tools draw (KitPlugin), never code (App Store 2.5.2). A template
 // (kind "files", Dec 10, 2026) is files to download and/or a Google "Make a copy" link (FilesView).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BadgeCheck, Ban, Coins, Copy, Download, FileText, Flag, Gift, Hammer, Heart, Loader2, Package, Search, ShieldCheck, Star, Store, Trash2, Upload, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Ban, Coins, Copy, Download, FileText, Flag, Gift, Hammer, Heart, Link2, Loader2, Package, Search, ShieldCheck, Star, Store, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { appStoreCountry } from "@/lib/appleStore";
@@ -47,9 +47,11 @@ export function useCreatorApi(token: string | null): Api {
   }, [token]);
 }
 
-export function CTile({ def, size = "md" }: { def: Pick<CreatorDef, "icon" | "color">; size?: "md" | "lg" | "xl" }) {
+export function CTile({ def, size = "md" }: { def: Pick<CreatorDef, "icon" | "color"> & { iconImg?: string }; size?: "md" | "lg" | "xl" }) {
   const Icon = kitIcon(def.icon);
   const box = size === "xl" ? "h-20 w-20 rounded-[1.35rem]" : size === "lg" ? "h-16 w-16 rounded-[1.1rem]" : "h-14 w-14 rounded-[0.95rem]";
+  // A maker's own picture fills the tile (Dec 10, 2026).
+  if (def.iconImg) return <img src={def.iconImg} alt="" className={`shrink-0 object-cover ${box}`} data-testid="creator-own-icon" />;
   return <span className={`flex shrink-0 items-center justify-center text-white ${box}`} style={{ background: def.color }} aria-hidden>
     <Icon className={size === "xl" ? "h-10 w-10" : size === "lg" ? "h-8 w-8" : "h-7 w-7"} strokeWidth={1.9} />
   </span>;
@@ -80,7 +82,7 @@ export function FileRows({ files, linkKind, empty, onOpen, onRemove }: { files: 
       {onOpen && <button type="button" onClick={() => onOpen(i)} className={`${softBtn} min-h-9 shrink-0 px-4 text-[13px]`}><Download className="h-4 w-4" />Download</button>}
       {onRemove && <button type="button" onClick={() => onRemove(i)} className={`${btn} min-h-9 shrink-0 px-3 text-[var(--s-sub)]`} aria-label={`Remove ${f.name}`}><Trash2 className="h-4 w-4" /></button>}
     </li>)}
-    {linkKind && <li className="flex items-center gap-3 py-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-raised)] text-[var(--s-accent-text)]"><Copy className="h-[18px] w-[18px]" aria-hidden /></span><span className="min-w-0 flex-1 text-[14.5px] font-semibold text-[var(--s-text)]">{linkKind}<span className="block text-[12.5px] font-normal text-[var(--s-faint)]">Your own copy in Google</span></span></li>}
+    {linkKind && <li className="flex items-center gap-3 py-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-raised)] text-[var(--s-accent-text)]"><Copy className="h-[18px] w-[18px]" aria-hidden /></span><span className="min-w-0 flex-1 text-[14.5px] font-semibold text-[var(--s-text)]">{linkKind}<span className="block text-[12.5px] font-normal text-[var(--s-faint)]">{/GPT/.test(linkKind) ? "Opens in ChatGPT" : "Your own copy in Google"}</span></span></li>}
   </ul>;
 }
 type FilesOf = { files: { name: string; size: number; url: string }[]; link: string; linkKind: string };
@@ -92,7 +94,7 @@ function FilesView({ id, api, say, pending }: { id: string; api: Api; say: (m: s
   if (!d) return <Spin />;
   return <div className="space-y-3" data-testid="creator-files">
     {d.files.length > 0 && <FileRows files={d.files} onOpen={(i) => (d.files[i].url ? openLink(d.files[i].url) : say("That file isn't available right now. Try again in a minute."))} />}
-    {d.link && <button type="button" onClick={() => openLink(d.link)} className={solid} data-testid="creator-google-copy"><Copy className="h-4 w-4" />Make my own copy ({d.linkKind || "Google"})</button>}
+    {d.link && <button type="button" onClick={() => openLink(d.link)} className={solid} data-testid="creator-google-copy"><Copy className="h-4 w-4" />{/GPT/.test(d.linkKind) ? "Open the custom GPT in ChatGPT" : `Make my own copy (${d.linkKind || "Google"})`}</button>}
     {!d.files.length && !d.link && <p className="text-[14px] text-[var(--s-faint)]">Nothing to download.</p>}
     <p className="text-[12.5px] text-[var(--s-faint)]">Download links last an hour; come back here any time for new ones.</p>
   </div>;
@@ -133,7 +135,7 @@ export default function CreatorShelf({ token, isAdmin, say, today, startOn }: { 
     {screen.k === "home" && <Home key={bought} {...common} isAdmin={isAdmin} />}
     {screen.k === "plugin" && <PluginPage key={`${screen.id}${bought}`} id={screen.id} {...common} />}
     {screen.k === "creator" && <CreatorPage key={screen.handle} handle={screen.handle} {...common} />}
-    {screen.k === "studio" && <><Back onClick={back} /><CreatorStudio api={api} say={say} today={today} openPlugin={(id) => go({ k: "plugin", id })} /></>}
+    {screen.k === "studio" && <><Back onClick={back} /><CreatorStudio api={api} say={say} today={today} openPlugin={(id) => go({ k: "plugin", id })} openCreator={(handle) => go({ k: "creator", handle })} /></>}
     {screen.k === "use" && <UsePlugin key={screen.id} id={screen.id} {...common} today={today} />}
     {screen.k === "queue" && <Queue {...common} />}
   </div>;
@@ -296,7 +298,7 @@ function PluginPage({ id, api, say, go, back, canBuy, native, checkout }: Common
 }
 
 function CreatorPage({ handle, api, say, go, back, canBuy, native, checkout }: Common & { handle: string }) {
-  const [c, setC] = useState<{ uid: number; handle: string; bio: string; followers: number; following: boolean; blocked: boolean; plugins: CView[]; tips: number[] } | null>(null);
+  const [c, setC] = useState<{ uid: number; handle: string; bio: string; about: string; avatar: string; site: string; color: string; followers: number; following: boolean; blocked: boolean; plugins: CView[]; tips: number[] } | null>(null);
   const [busy, setBusy] = useState("");
   const load = useCallback(() => api(`/api/creator/c/${encodeURIComponent(handle)}`).then(setC).catch((e) => { say(e.message); back(); }), [api, handle, say, back]);
   useEffect(() => { void load(); }, [load]);
@@ -309,10 +311,13 @@ function CreatorPage({ handle, api, say, go, back, canBuy, native, checkout }: C
     <Back onClick={back} />
     <header className={`p-5 ${card}`}>
       <div className="flex items-center gap-3">
-        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--s-accent-soft)] text-[22px] font-black uppercase text-[var(--s-accent-text)]" aria-hidden>{c.handle.slice(0, 1)}</span>
+        {c.avatar ? <img src={c.avatar} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" data-testid="creator-avatar" />
+          : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-[22px] font-black uppercase text-white" style={{ background: c.color || undefined }} aria-hidden>{c.handle.slice(0, 1)}</span>}
         <div className="min-w-0"><h1 className="truncate text-[22px] font-bold text-[var(--s-text)]">@{c.handle}</h1><p className="flex items-center gap-1 text-[13.5px] text-[var(--s-sub)]"><Users className="h-4 w-4" />{c.followers} follower{c.followers === 1 ? "" : "s"} · {c.plugins.length} plugin{c.plugins.length === 1 ? "" : "s"}</p></div>
       </div>
-      {c.bio && <p className="mt-3 text-[15px] text-[var(--s-sub)]">{c.bio}</p>}
+      {c.bio && <p className="mt-3 text-[15px] font-semibold text-[var(--s-text)]">{c.bio}</p>}
+      {c.about && <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[var(--s-sub)]" data-testid="creator-about">{c.about}</p>}
+      {c.site && <a href={c.site} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={(e) => { if (isNativeApp()) { e.preventDefault(); openOutside(c.site); } }} className={`mt-3 inline-flex items-center gap-1.5 rounded text-[14px] font-semibold text-[var(--s-accent-text)] ${ring}`} data-testid="creator-site"><Link2 className="h-4 w-4" />{c.site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" disabled={!!busy} onClick={() => act("follow", async () => { const r = await api(`/api/creator/c/${c.handle}/follow`, "POST", { on: !c.following }); setC({ ...c, following: r.following, followers: r.followers }); })} className={c.following ? softBtn : solid} data-testid="creator-follow">
           {c.following ? <><Heart className="h-4 w-4 fill-current" />Following</> : <><UserPlus className="h-4 w-4" />Follow</>}

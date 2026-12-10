@@ -4,20 +4,21 @@
 // price, send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
 // Template files (Dec 10, 2026) go straight from the browser to storage through a signed upload link.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleDollarSign, Eye, Link2, Loader2, Plus, Send, Trash2, Upload } from "lucide-react";
+import { CircleDollarSign, Eye, ImagePlus, Link2, Loader2, Pencil, Plus, Send, Trash2, Upload } from "lucide-react";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitRecord } from "@shared/pluginKit";
 import {
-  CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_FILES_MAX, CREATOR_FILE_MAX_MB, CREATOR_FILE_TYPES, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_TIERS, cleanCreatorDef, cleanGoogleLink,
-  FOUNDERS_SPECIAL, cardFee, creatorFileProblem, dollars, priceLabel, sellerGets, toKitDef, type CreatorDef, type CreatorKind,
+  CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_FILES_MAX, CREATOR_FILE_MAX_MB, CREATOR_FILE_TYPES, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, PRICE_TIERS, cleanCreatorDef, cleanTemplateLink, cleanSite,
+  FOUNDERS_SPECIAL, cardFee, creatorFileProblem, dollars, priceFromText, priceLabel, priceProblem, sellerGets, toKitDef, type CreatorDef, type CreatorKind,
 } from "@shared/creatorStore";
+import { smallSquareImage } from "@/lib/smallImage";
 import { Back, CTile, FileRows, card, field, ring, softBtn, solid, btn, type Api, type CView } from "./CreatorShelf";
 
 type Me = {
-  me: { handle: string; bio: string } | null; credits: number; founders?: boolean;
+  me: { handle: string; bio: string; about?: string; avatar?: string; site?: string; color?: string } | null; credits: number; founders?: boolean;
   earnings: { cents: number; total: number; sales: { at: number; name: string; credits: number; cents: number; tip?: boolean }[]; payouts: { at: number; cents: number }[] };
   payouts: { started: boolean; ready: boolean; min: number; configured: boolean };
   mine: CView[];
@@ -29,26 +30,33 @@ const STATUS: Record<string, [string, string]> = {
 const blank = (kind: CreatorKind): CreatorDef => ({ kind, name: "", tagline: "", description: "", features: [], category: "Everyday", icon: kind === "files" ? "FileSpreadsheet" : "ListChecks", color: CREATOR_COLORS[0], ...(kind === "list" ? { fields: [{ label: "Name", type: "text" }], statuses: [] } : {}), ...(kind === "cards" ? { noun: "card", cards: [] } : {}), ...(kind === "checklist" ? { items: [] } : {}), ...(kind === "files" ? { files: [], link: "" } : {}) });
 const backTo = () => (isNativeApp() ? "https://arisetodo.com/" : window.location.href.split("#")[0].split("?")[0]);
 
-export default function CreatorStudio({ api, say, today, openPlugin }: { api: Api; say: (m: string) => void; today: string; openPlugin: (id: string) => void }) {
+export default function CreatorStudio({ api, say, today, openPlugin, openCreator }: { api: Api; say: (m: string) => void; today: string; openPlugin: (id: string) => void; openCreator: (handle: string) => void }) {
   const [me, setMe] = useState<Me | null>(null);
   const [editing, setEditing] = useState<{ id?: string; def: CreatorDef; price: number } | null>(null);
+  const [page, setPage] = useState(false);
   const load = useCallback(() => api<Me>("/api/creator/me").then(setMe).catch((e) => say(e.message)), [api, say]);
   useEffect(() => { void load(); }, [load]);
   if (!me) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-[var(--s-faint)]" /></div>;
   if (!me.me?.handle) return <Handle api={api} say={say} onDone={load} />;
+  if (page) return <PageEditor api={api} say={say} start={me.me} onDone={() => { setPage(false); void load(); }} />;
   if (editing) return <Editor api={api} say={say} today={today} start={editing} payoutsReady={me.payouts.started} founders={me.founders ?? FOUNDERS_SPECIAL} onDone={() => { setEditing(null); void load(); }} />;
   return <div className="space-y-6" data-testid="creator-studio">
     <header>
       <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Your creator page</p>
       <h1 className="text-[28px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">@{me.me.handle}</h1>
       {me.me.bio && <p className="text-[15px] text-[var(--s-sub)]">{me.me.bio}</p>}
+      <p className="mt-1 text-[13.5px] text-[var(--s-faint)]">This is the page other people see when they tap your name: your picture, what you make and what you tell them about you.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={() => setPage(true)} className={softBtn} data-testid="creator-edit-page"><Pencil className="h-4 w-4" />Edit your page</button>
+        <button type="button" onClick={() => openCreator(me.me!.handle)} className={`${btn} bg-[var(--s-raised)] text-[var(--s-text)]`} data-testid="creator-see-page"><Eye className="h-4 w-4" />See it as others do</button>
+      </div>
     </header>
     <Earnings api={api} say={say} me={me} reload={load} />
     <section aria-labelledby="st-mine" className="space-y-3">
       <div className="flex items-end justify-between gap-3">
         <h2 id="st-mine" className="text-[22px] font-bold text-[var(--s-text)]">Your plugins and templates</h2>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setEditing({ def: blank("files"), price: 0 })} className={solid} data-testid="creator-new-template"><Upload className="h-4 w-4" />Upload a template</button>
+          <button type="button" onClick={() => setEditing({ def: blank("files"), price: 0 })} className={solid} data-testid="creator-new-template"><Upload className="h-4 w-4" />Upload a template or GPT</button>
           <button type="button" onClick={() => setEditing({ def: blank("checklist"), price: 0 })} className={softBtn} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
         </div>
       </div>
@@ -85,6 +93,32 @@ function Handle({ api, say, onDone }: { api: Api; say: (m: string) => void; onDo
   </form>;
 }
 
+/** Their public page: a photo, a line, a longer "about", a color and a link to their own site or shop. */
+function PageEditor({ api, say, start, onDone }: { api: Api; say: (m: string) => void; start: NonNullable<Me["me"]>; onDone: () => void }) {
+  const [bio, setBio] = useState(start.bio ?? ""); const [about, setAbout] = useState(start.about ?? ""); const [site, setSite] = useState(start.site ?? "");
+  const [avatar, setAvatar] = useState(start.avatar ?? ""); const [color, setColor] = useState(start.color || CREATOR_COLORS[0]); const [busy, setBusy] = useState(false);
+  const label = "block text-[13px] font-bold text-[var(--s-sub)]";
+  const badSite = !!site.trim() && !cleanSite(site);
+  return <form className="space-y-4" data-testid="creator-page-editor" onSubmit={async (e) => { e.preventDefault(); setBusy(true); try { await api("/api/creator/me", "PUT", { handle: start.handle, bio, about, site: site.trim() ? cleanSite(site) : "", avatar, color }); say("Your page is saved."); onDone(); } catch (x: any) { say(x.message); } finally { setBusy(false); } }}>
+    <Back onClick={onDone} label="Your plugins" />
+    <h1 className="text-[26px] font-bold text-[var(--s-text)]">Your creator page</h1>
+    <div className={`flex items-center gap-4 p-4 ${card}`}>
+      {avatar ? <img src={avatar} alt="" className="h-20 w-20 shrink-0 rounded-full object-cover" /> : <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full text-[30px] font-black uppercase text-white" style={{ background: color }} aria-hidden>{start.handle.slice(0, 1)}</span>}
+      <div className="space-y-2">
+        <input type="file" accept="image/*" id="creator-avatar-input" className="sr-only" data-testid="creator-avatar-input" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { setAvatar(await smallSquareImage(f)); } catch (x: any) { say(x.message); } }} />
+        <label htmlFor="creator-avatar-input" className={`${softBtn} cursor-pointer`}><ImagePlus className="h-4 w-4" />{avatar ? "Change photo" : "Add a photo or logo"}</label>
+        {avatar && <button type="button" onClick={() => setAvatar("")} className={`${btn} min-h-9 px-3 text-[13px] text-[var(--s-sub)]`}>Remove photo</button>}
+      </div>
+    </div>
+    <label className={label}>One line about you<input value={bio} onChange={(e) => setBio(e.target.value)} maxLength={160} placeholder="Teacher in Denver. I make planners and classroom sheets." className={`${field} mt-1`} /></label>
+    <label className={label}>About you and what you make<textarea value={about} onChange={(e) => setAbout(e.target.value)} maxLength={800} rows={6} placeholder="Tell people who you are and what your templates are good for." className={`${field} mt-1`} data-testid="creator-about-input" /></label>
+    <label className={label}><span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" />Your own site or shop (optional)</span><input value={site} onChange={(e) => setSite(e.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="yourname.com" className={`${field} mt-1`} /></label>
+    {badSite && <p className="text-[12.5px] text-rose-600">That doesn't look like a web address.</p>}
+    <fieldset><legend className={label}>Color (shows when you have no photo)</legend><div className="mt-1 flex flex-wrap gap-2">{CREATOR_COLORS.map((c) => <button key={c} type="button" onClick={() => setColor(c)} aria-pressed={color === c} aria-label={c} className={`h-9 w-9 rounded-full ${ring} ${color === c ? "ring-2 ring-[var(--s-text)] ring-offset-2 ring-offset-[var(--s-bg)]" : ""}`} style={{ background: c }} />)}</div></fieldset>
+    <button type="submit" disabled={busy || badSite} className={solid} data-testid="creator-page-save">Save your page</button>
+  </form>;
+}
+
 function Earnings({ api, say, me, reload }: { api: Api; say: (m: string) => void; me: Me; reload: () => void }) {
   const [busy, setBusy] = useState(false);
   const e = me.earnings, p = me.payouts;
@@ -112,6 +146,8 @@ const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 function Editor({ api, say, today, start, payoutsReady, founders, onDone }: { api: Api; say: (m: string) => void; today: string; start: { id?: string; def: CreatorDef; price: number }; payoutsReady: boolean; founders: boolean; onDone: () => void }) {
   const [def, setDef] = useState<CreatorDef>(start.def);
   const [price, setPrice] = useState(start.price);
+  const [priceText, setPriceText] = useState(start.price ? (start.price / 100).toFixed(2) : "");
+  const priceBad = priceFromText(priceText) === null ? "Type a price like 4.99." : priceProblem(price);
   const [busy, setBusy] = useState(false);
   const [id, setId] = useState(start.id);
   const [records, setRecords] = useState<KitRecord[]>([]);
@@ -164,24 +200,35 @@ function Editor({ api, say, today, start, payoutsReady, founders, onDone }: { ap
         </>}
 
         <label className={label}>Category<select value={def.category} onChange={(e) => set({ category: e.target.value as any })} className={`${field} mt-1`}>{CREATOR_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-        <fieldset><legend className={label}>Icon</legend><div className="mt-1 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{CREATOR_ICONS.map((ic) => { const I = kitIcon(ic); return <button key={ic} type="button" onClick={() => set({ icon: ic })} aria-pressed={def.icon === ic} aria-label={ic} className={`flex h-10 w-10 items-center justify-center rounded-xl ${ring} ${def.icon === ic ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-sub)]"}`}><I className="h-5 w-5" /></button>; })}</div></fieldset>
+        <fieldset><legend className={label}>Icon</legend><div className="mt-1 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">{CREATOR_ICONS.map((ic) => { const I = kitIcon(ic); return <button key={ic} type="button" onClick={() => set({ icon: ic })} aria-pressed={def.icon === ic} aria-label={ic} className={`flex h-10 w-10 items-center justify-center rounded-xl ${ring} ${def.icon === ic ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-sub)]"}`}><I className="h-5 w-5" /></button>; })}</div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <input type="file" accept="image/*" id="creator-icon-input" className="sr-only" data-testid="creator-icon-input" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; try { set({ iconImg: await smallSquareImage(f) }); } catch (x: any) { say(x.message); } }} />
+            <label htmlFor="creator-icon-input" className={`${softBtn} min-h-10 cursor-pointer px-4 text-[14px]`}><ImagePlus className="h-4 w-4" />{def.iconImg ? "Change my own icon" : "Upload your own icon"}</label>
+            {def.iconImg && <><img src={def.iconImg} alt="Your icon" className="h-10 w-10 rounded-xl object-cover" /><button type="button" onClick={() => set({ iconImg: undefined })} className={`${btn} min-h-9 px-3 text-[13px] text-[var(--s-sub)]`}>Use a drawn icon instead</button></>}
+          </div></fieldset>
         <fieldset><legend className={label}>Color</legend><div className="mt-1 flex flex-wrap gap-2">{CREATOR_COLORS.map((c) => <button key={c} type="button" onClick={() => set({ color: c })} aria-pressed={def.color === c} aria-label={c} className={`h-9 w-9 rounded-full ${ring} ${def.color === c ? "ring-2 ring-[var(--s-text)] ring-offset-2 ring-offset-[var(--s-bg)]" : ""}`} style={{ background: c }} />)}</div></fieldset>
 
         <fieldset><legend className={label}>Price</legend>
-          <div className="mt-1 flex flex-wrap gap-2">{PRICE_TIERS.map((t) => <button key={t} type="button" onClick={() => setPrice(t)} aria-pressed={price === t} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-bold ${ring} ${price === t ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`} data-testid="creator-price">{priceLabel(t)}</button>)}</div>
-          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">{price ? `You get ${dollars(sellerGets(price, founders))} each time it's bought${founders ? ` (the price less the card company's ${dollars(cardFee(price))}; no Arise fee during the founders special)` : ""}.${payoutsReady ? "" : " Set up payouts before you send a paid plugin for review."}` : "Free plugins can be listed right away after the check."}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1 rounded-xl border border-[var(--s-line)] bg-[var(--s-raised)] px-3"><span className="text-[18px] font-bold text-[var(--s-faint)]" aria-hidden>$</span>
+              <input value={priceText} onChange={(e) => { const t = e.target.value.replace(/[^\d.,]/g, "").slice(0, 7); setPriceText(t); const c = priceFromText(t); if (c !== null) setPrice(c); }} inputMode="decimal" placeholder="0 = free" aria-label="Your price in dollars" className="w-28 bg-transparent py-2.5 text-[18px] font-bold tabular-nums text-[var(--s-text)] outline-none" data-testid="creator-price-input" /></label>
+            {PRICE_TIERS.map((t) => <button key={t} type="button" onClick={() => { setPrice(t); setPriceText(t ? (t / 100).toFixed(2) : ""); }} aria-pressed={price === t} className={`inline-flex h-10 items-center rounded-full px-4 text-[14px] font-bold ${ring} ${price === t ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`} data-testid="creator-price">{priceLabel(t)}</button>)}
+          </div>
+          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">Set any price: free, or from {priceLabel(PRICE_MIN_PAID_CENTS)} up to {priceLabel(PRICE_MAX_CENTS)}.</p>
+          {priceBad && <p className="mt-1 text-[13px] font-semibold text-rose-600" data-testid="creator-price-problem">{priceBad}</p>}
+          <p className="mt-1.5 text-[13px] text-[var(--s-faint)]">{price && !priceBad ? `You get ${dollars(sellerGets(price, founders))} each time it's bought${founders ? ` (the price less the card company's ${dollars(cardFee(price))}; no Arise fee during the founders special)` : ""}.${payoutsReady ? "" : " Set up payouts before you send a paid plugin for review."}` : !price ? "Free plugins can be listed right away after the check." : ""}</p>
         </fieldset>
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Preview">
         <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{priceLabel(price)}</p></div></div>
         {def.kind === "files"
-          ? <div className={`p-4 ${card}`}><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">What people get</p><FileRows files={def.files ?? []} linkKind={cleanGoogleLink(def.link) ? (cleanCreatorDef(def).def.linkKind ?? "") : ""} empty="Add files or a Google link." /></div>
+          ? <div className={`p-4 ${card}`}><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">What people get</p><FileRows files={def.files ?? []} linkKind={cleanTemplateLink(def.link) ? (cleanCreatorDef(def).def.linkKind ?? "") : ""} empty="Add files or a Google link." /></div>
           : <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><SuperBoundary key={JSON.stringify(kit)} name="The preview"><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></SuperBoundary></div>}
         {problems.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900" data-testid="creator-problems">Before it can be checked, it needs {problems.join(", ")}.</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy || def.name.trim().length < 1} onClick={() => save(false)} className={softBtn}>Save</button>
-          <button type="button" disabled={busy || problems.length > 0} onClick={() => save(true)} className={solid} data-testid="creator-submit"><Send className="h-4 w-4" />Save and send for review</button>
+          <button type="button" disabled={busy || def.name.trim().length < 1 || !!priceBad} onClick={() => save(false)} className={softBtn}>Save</button>
+          <button type="button" disabled={busy || problems.length > 0 || !!priceBad} onClick={() => save(true)} className={solid} data-testid="creator-submit"><Send className="h-4 w-4" />Save and send for review</button>
         </div>
       </aside>
     </div>
@@ -213,7 +260,8 @@ function FilesEditor({ api, say, def, set }: { api: Api; say: (m: string) => voi
     setBusy("");
     if (input.current) input.current.value = "";
   };
-  const badLink = !!def.link?.trim() && !cleanGoogleLink(def.link);
+  const badLink = !!def.link?.trim() && !cleanTemplateLink(def.link);
+  const isGpt = /chatgpt\.com|chat\.openai\.com/i.test(def.link ?? "");
   return <div className="space-y-3" data-testid="creator-files-editor">
     <fieldset className="space-y-2"><legend className={label}>Files (up to {CREATOR_FILES_MAX}, {CREATOR_FILE_MAX_MB} MB each)</legend>
       {(def.files ?? []).length > 0 && <FileRows files={def.files ?? []} onRemove={(i) => set({ files: (def.files ?? []).filter((_, j) => j !== i) })} />}
@@ -221,8 +269,8 @@ function FilesEditor({ api, say, def, set }: { api: Api; say: (m: string) => voi
       <label htmlFor="creator-file-input" className={`${softBtn} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{busy || "Add files"}</label>
       <p className="text-[12.5px] text-[var(--s-faint)]">Excel, Numbers, CSV, Word, Pages, PowerPoint, Keynote, PDF, pictures, Photoshop, Illustrator, Figma, Procreate, audio, video, fonts or a zip.</p>
     </fieldset>
-    <label className={label}><span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" />Google Sheets, Docs or Slides link (optional)</span>
-      <input value={def.link ?? ""} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://docs.google.com/spreadsheets/d/…" className={`${field} mt-1`} data-testid="creator-google-link" /></label>
-    <p className={`text-[12.5px] ${badLink ? "text-rose-600" : "text-[var(--s-faint)]"}`}>{badLink ? "That isn't a Google Sheets, Docs or Slides link." : "In Google, set Share to \"Anyone with the link can view\". People who get your template get a \"Make a copy\" link, so your own stays yours."}</p>
+    <label className={label}><span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" />Google Sheets, Docs or Slides link, or a custom GPT link (optional)</span>
+      <input value={def.link ?? ""} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://docs.google.com/spreadsheets/d/… or https://chatgpt.com/g/g-…" className={`${field} mt-1`} data-testid="creator-google-link" /></label>
+    <p className={`text-[12.5px] ${badLink ? "text-rose-600" : "text-[var(--s-faint)]"}`}>{badLink ? "That isn't a Google Sheets, Docs or Slides link, or a custom GPT link (chatgpt.com/g/g-…)." : isGpt ? "Selling a custom GPT: paste its ChatGPT link. In ChatGPT, set the GPT to \"Anyone with the link\". People only get the link after they buy it, and you can sell it with or without files." : "In Google, set Share to \"Anyone with the link can view\". People who get your template get a \"Make a copy\" link, so your own stays yours. You can also paste a custom GPT link from ChatGPT (chatgpt.com/g/g-…)."}</p>
   </div>;
 }

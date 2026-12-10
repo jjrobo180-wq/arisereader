@@ -13,7 +13,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
-  CREDIT_PACKS, FOUNDERS_SPECIAL, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, sellerGets, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, creatorFileProblem, fileExt, isCreatorId, packOfProduct, publicDef, rating, shelf, toKitDef,
+  CREDIT_PACKS, FOUNDERS_SPECIAL, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, sellerGets, cleanCreatorDef, cleanHandle, cleanIconImg, cleanSite, cleanPrice, CREATOR_COLORS, creatorCut, creatorFileProblem, fileExt, isCreatorId, packOfProduct, publicDef, rating, shelf, toKitDef,
   type CreatorDef, type CreatorPlugin, type Shelf,
 } from "../shared/creatorStore";
 import { cleanKit } from "../shared/pluginKit";
@@ -68,7 +68,7 @@ export type CreatorDeps = {
   fetch?: typeof fetch;
   now?: () => number;
 };
-type Me = { handle: string; bio: string; follows: number[]; blocked: number[]; createdAt: number };
+type Me = { handle: string; bio: string; follows: number[]; blocked: number[]; createdAt: number; about?: string; avatar?: string; site?: string; color?: string };
 type Wallet = { credits: number; log: { at: number; credits: number; what: string }[] };
 type Earn = { cents: number; total: number; sales: { at: number; plugin: string; name: string; credits: number; cents: number; tip?: boolean }[]; payouts: { at: number; cents: number; id: string }[] };
 type Review = { uid: number; handle: string; stars: number; text: string; at: number; reply?: string };
@@ -146,7 +146,15 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
         if (me.handle) await kv.set(K.handle(me.handle), null);
         await kv.set(K.handle(handle), u);
       }
-      const next: Me = { ...me, handle, bio: String(req.body?.bio ?? me.bio).replace(/\s+/g, " ").trim().slice(0, 160) };
+      // Their page (Dec 10, 2026): a line, a longer "about", a picture, a color and a link to their own site or shop.
+      const has = (k: string) => req.body && Object.prototype.hasOwnProperty.call(req.body, k);
+      const about = has("about") ? String(req.body.about ?? "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 800) : me.about ?? "";
+      const next: Me = {
+        ...me, handle, bio: String(req.body?.bio ?? me.bio).replace(/\s+/g, " ").trim().slice(0, 160), about,
+        avatar: has("avatar") ? cleanIconImg(req.body.avatar) : me.avatar ?? "",
+        site: has("site") ? cleanSite(req.body.site) : me.site ?? "",
+        color: has("color") ? ((CREATOR_COLORS as readonly string[]).includes(req.body.color) ? req.body.color : CREATOR_COLORS[0]) : me.color ?? CREATOR_COLORS[0],
+      };
       await kv.set(K.me(u), next);
       // The new name shows on their plugins too.
       for (const p of (await allPlugins()).filter((p) => p.owner === u && p.handle !== handle)) await savePlugin({ ...p, handle });
@@ -320,7 +328,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     const [them, me, followers] = await Promise.all([meOf(owner), meOf(u), get<number>(K.followers(owner), 0)]);
     const plugins = (await allPlugins(["live"])).filter((p) => p.owner === owner);
     const owned = new Set((await get<{ id: string }[]>(K.owned(u), [])).map((o) => o.id));
-    return { uid: owner, handle: them?.handle ?? "", bio: them?.bio ?? "", since: them?.createdAt ?? null, followers, following: !!me?.follows.includes(owner), blocked: !!me?.blocked.includes(owner), plugins: plugins.map((p) => view(p, { owned: owned.has(p.id) || p.owner === u })), tips: TIP_CHOICES };
+    return { uid: owner, handle: them?.handle ?? "", bio: them?.bio ?? "", about: them?.about ?? "", avatar: them?.avatar ?? "", site: them?.site ?? "", color: them?.color ?? "", since: them?.createdAt ?? null, followers, following: !!me?.follows.includes(owner), blocked: !!me?.blocked.includes(owner), plugins: plugins.map((p) => view(p, { owned: owned.has(p.id) || p.owner === u })), tips: TIP_CHOICES };
   }));
   app.post("/api/creator/c/:handle/follow", auth, wrap(async (req) => {
     const u = adult(req); const owner = await ownerOfHandle(String(req.params.handle));

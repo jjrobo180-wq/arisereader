@@ -37,6 +37,18 @@ const creatorCutOf = (cents: number) => Math.floor(Math.max(0, cents) * CREATOR_
 export const priceLabel = (cents: number) => (cents > 0 ? `$${(cents / 100).toFixed(2)}` : "Free");
 export const PAYOUT_MIN_CENTS = 1000;
 export const PRICE_TIERS = [0, 99, 199, 299, 499, 999] as const;
+/** A maker sets any exact price: free, or from 50¢ (the least a card can be charged) up to $199 (Dec 10, 2026). */
+export const PRICE_MIN_PAID_CENTS = 50;
+export const PRICE_MAX_CENTS = 19900;
+/** "12.50", "$12", "12,5" as cents, or null when it isn't a price. Blank is free. */
+export function priceFromText(v: string): number | null {
+  const t = String(v ?? "").replace(/[$\s]/g, "").replace(",", ".");
+  if (t === "") return 0;
+  if (!/^\d{1,4}(\.\d{0,2})?$/.test(t)) return null;
+  return Math.round(parseFloat(t) * 100);
+}
+/** Why a price can't be used, or "". */
+export const priceProblem = (cents: number) => (cents === 0 || (Number.isInteger(cents) && cents >= PRICE_MIN_PAID_CENTS && cents <= PRICE_MAX_CENTS) ? "" : cents > PRICE_MAX_CENTS ? `The most you can charge is ${priceLabel(PRICE_MAX_CENTS)}.` : `A paid price starts at ${priceLabel(PRICE_MIN_PAID_CENTS)} (or make it free).`);
 export const TIP_CHOICES = [100, 300, 500] as const;
 export type CreditPack = { id: "500" | "1000" | "2500"; credits: number; cents: number };
 export const CREDIT_PACKS: readonly CreditPack[] = [
@@ -98,7 +110,20 @@ export function cleanGoogleLink(v: unknown): string {
   const m = GOOGLE.exec(typeof v === "string" ? v.trim() : "");
   return m ? `https://docs.google.com/${m[1]}/d/${m[2]}/copy` : "";
 }
-export const googleLinkLabel = (link: string) => (/\/spreadsheets\//.test(link) ? "Google Sheet" : /\/presentation\//.test(link) ? "Google Slides" : /\/document\//.test(link) ? "Google Doc" : "");
+const GPT = /^https?:\/\/(?:chatgpt\.com|chat\.openai\.com)\/g\/(g-[A-Za-z0-9_-]{6,120})(?:[/?#].*)?$/;
+/** A link to a custom GPT in ChatGPT, as its plain address, or "" when it isn't one. */
+export function cleanGptLink(v: unknown): string {
+  const m = GPT.exec(typeof v === "string" ? v.trim() : "");
+  return m ? `https://chatgpt.com/g/${m[1]}` : "";
+}
+/** A template's one link: a Google Sheets, Docs or Slides link, or a custom GPT. */
+export const cleanTemplateLink = (v: unknown) => cleanGoogleLink(v) || cleanGptLink(v);
+export const googleLinkLabel = (link: string) => (/chatgpt\.com\/g\//.test(link) ? "Custom GPT" : /\/spreadsheets\//.test(link) ? "Google Sheet" : /\/presentation\//.test(link) ? "Google Slides" : /\/document\//.test(link) ? "Google Doc" : "");
+/** A small picture a maker uploads as their icon or photo: a data address, kept small (the page resizes it first). */
+export const ICON_IMG_MAX = 45_000;
+export const cleanIconImg = (v: unknown) => { const t = typeof v === "string" ? v : ""; return t.length <= ICON_IMG_MAX && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(t) ? t : ""; };
+/** A web address for a maker's own site or shop, or "". */
+export const cleanSite = (v: unknown) => { const t = typeof v === "string" ? v.trim() : ""; try { const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); return t && /^https?:$/.test(u.protocol) && u.hostname.includes(".") && t.length <= 200 ? u.toString() : ""; } catch { return ""; } };
 export const CREATOR_CATEGORIES = ["Everyday", "Family", "Kitchen", "Health & wellness", "Money & home", "Fun", "School", "Work", "Hobbies", "Travel"] as const;
 /** Icons a maker can pick (all drawn by the Plugin Kit's icon set). */
 export const CREATOR_ICONS = [
@@ -117,7 +142,8 @@ export type CreatorDef = {
   fields?: { label: string; type: "text" | "number" | "money" | "date" }[]; statuses?: string[]; // list
   unit?: string; goal?: number; ask?: string;         // log
   noun?: string; cards?: { t: string; a?: string }[]; // cards
-  files?: CreatorFile[]; link?: string; linkKind?: string; // files: what's downloaded, and a Google copy link
+  files?: CreatorFile[]; link?: string; linkKind?: string; // files: what's downloaded, and a Google copy link or custom GPT link
+  iconImg?: string;                                   // the maker's own picture for the icon (replaces the drawn one)
 };
 export type CreatorStatus = "draft" | "review" | "live" | "rejected" | "removed" | "hidden";
 export type CreatorPlugin = {
@@ -144,6 +170,8 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
     icon: (CREATOR_ICONS as readonly string[]).includes(raw?.icon) ? raw.icon : "ListChecks",
     color: (CREATOR_COLORS as readonly string[]).includes(raw?.color) ? raw.color : CREATOR_COLORS[0],
   };
+  const iconImg = cleanIconImg(raw?.iconImg);
+  if (iconImg) def.iconImg = iconImg;
   if (kind === "checklist") def.items = list(raw?.items, 100, 120);
   if (kind === "list") {
     def.fields = (Array.isArray(raw?.fields) ? raw.fields : []).map((f: any) => ({ label: str(f?.label, 30), type: (["text", "number", "money", "date"] as const).includes(f?.type) ? f.type : "text" })).filter((f: any) => f.label).slice(0, 6);
@@ -154,7 +182,7 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
     const seen = new Set<string>();
     def.files = (Array.isArray(raw?.files) ? raw.files : []).map((f: any) => ({ key: String(f?.key ?? ""), name: str(f?.name, 120), size: Math.round(Number(f?.size) || 0) }))
       .filter((f: CreatorFile) => CREATOR_FILE_KEY.test(f.key) && !seen.has(f.key) && seen.add(f.key) && f.name && !creatorFileProblem(f.name, f.size)).slice(0, CREATOR_FILES_MAX);
-    def.link = cleanGoogleLink(raw?.link);
+    def.link = cleanTemplateLink(raw?.link);
     def.linkKind = googleLinkLabel(def.link);
   }
   if (kind === "cards") {
@@ -170,7 +198,7 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
   if (kind === "list" && (def.fields?.length ?? 0) < 1) problems.push("at least 1 field");
   if (kind === "log" && !def.unit) problems.push("what's being counted (cups, minutes…)");
   if (kind === "cards" && (def.cards?.length ?? 0) < 5) problems.push("at least 5 cards");
-  if (kind === "files" && !(def.files?.length) && !def.link) problems.push("at least 1 file or a Google Sheets, Docs or Slides link");
+  if (kind === "files" && !(def.files?.length) && !def.link) problems.push("at least 1 file, a Google Sheets, Docs or Slides link, or a custom GPT link");
   // (A template's Google link is kept apart from the words, and only buyers get it.)
   const text = [def.name, def.tagline, def.description, ...def.features, ...(def.items ?? []), ...(def.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(def.fields ?? []).map((f) => f.label)].join(" ");
   if (LINK.test(text)) problems.push("no web addresses (everything a buyer gets should be in the plugin)");
@@ -183,7 +211,8 @@ export function publicDef(def: CreatorDef): CreatorDef {
   const { link: _link, ...rest } = def;
   return { ...rest, files: (def.files ?? []).map((f) => ({ key: "", name: f.name, size: f.size })) };
 }
-export const cleanPrice = (v: unknown) => ((PRICE_TIERS as readonly number[]).includes(Number(v)) ? Number(v) : 0);
+/** Whole cents: free, or kept between 50¢ and $199. */
+export const cleanPrice = (v: unknown) => { const n = Math.round(Number(v)); return !Number.isFinite(n) || n <= 0 ? 0 : Math.min(PRICE_MAX_CENTS, Math.max(PRICE_MIN_PAID_CENTS, n)); };
 
 /** A maker's plugin as a Plugin Kit plugin, so the Kit's tools can run it in any hub. */
 export function toKitDef(id: string, d: CreatorDef): KitDef {

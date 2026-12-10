@@ -8,7 +8,7 @@ export type MarketSlide = { kicker: string; title: string; text: string; bg: str
 export const MARKET_SLIDES: MarketSlide[] = [
   { kicker: "Marketplace", title: "Templates made by people like you", text: "Google Sheets, Excel, docs and more, checked by Arise.", bg: "#37352f" },
   { kicker: "Sell yours", title: "Make it once. Sell it again and again.", text: "No Arise fees during the founders special.", bg: "#3d3a5c" },
-  { kicker: "Every kind of file", title: "Sheets, Excel, Word, PDFs, slides and pictures", text: "Upload the file you already made and set your price.", bg: "#2f4a45" },
+  { kicker: "Every kind of file", title: "Sheets, Excel, Word, PDFs, pictures and custom GPTs", text: "Upload a file or paste a link, and set any price you like.", bg: "#2f4a45" },
 ];
 
 export const MARKET_SLIDE_MS = 5000;

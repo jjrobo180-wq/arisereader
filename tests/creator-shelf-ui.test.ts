@@ -66,7 +66,7 @@ test("selling is open (Dec 10, 2026); Coming soon is still there if it's switche
 test("templates in the maker and the shelf: upload files, a Google link, downloads for buyers, files for the check (Dec 10, 2026)", () => {
   const studio = read("client/src/components/plugin-store/CreatorStudio.tsx");
   const shelf = read("client/src/components/plugin-store/CreatorShelf.tsx");
-  assert.match(studio, /data-testid="creator-new-template"><Upload className="h-4 w-4" \/>Upload a template</);
+  assert.match(studio, /data-testid="creator-new-template"><Upload className="h-4 w-4" \/>Upload a template or GPT</);
   assert.match(studio, /api<\{ url: string; key: string \}>\("\/api\/creator\/upload-url", "POST", \{ name: f\.name, size: f\.size \}\)/);
   assert.match(studio, /fetch\(u\.url, \{ method: "PUT"/);
   assert.match(studio, /data-testid="creator-google-link"/);
@@ -84,4 +84,11 @@ test("the quiet Today page opens with a Marketplace slideshow that opens the Mar
   assert.match(promo, /setInterval\(/);
   assert.match(promo, /prefers-reduced-motion/);
   assert.match(promo, /data-testid="market-promo-open"/);
+});
+
+test("the maker can upload their own icon, set an exact price, sell a custom GPT and edit a public page", () => {
+  const studio = read("client/src/components/plugin-store/CreatorStudio.tsx");
+  const shelf = read("client/src/components/plugin-store/CreatorShelf.tsx");
+  for (const s of ['data-testid="creator-icon-input"', 'data-testid="creator-price-input"', 'data-testid="creator-edit-page"', 'data-testid="creator-see-page"', 'data-testid="creator-page-editor"', "cleanTemplateLink", "custom GPT"]) assert.ok(studio.includes(s), s);
+  for (const s of ['data-testid="creator-own-icon"', 'data-testid="creator-about"', 'data-testid="creator-avatar"', 'data-testid="creator-site"', "Open the custom GPT in ChatGPT"]) assert.ok(shelf.includes(s), s);
 });
