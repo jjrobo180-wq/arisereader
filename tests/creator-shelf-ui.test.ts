@@ -76,3 +76,12 @@ test("templates in the maker and the shelf: upload files, a Google link, downloa
   assert.match(shelf, /if \(isNativeApp\(\)\) openOutside\(url\)/);
   assert.match(shelf, /"It isn't theirs to sell"/);
 });
+
+test("the quiet Today page opens with a Marketplace slideshow that opens the Marketplace", () => {
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  const promo = readFileSync("client/src/components/plugin-store/MarketPromo.tsx", "utf8");
+  assert.match(store, /<MarketPromo onOpen=\{\(\) => goSide\(\{ view: "creators" \}\)\}/);
+  assert.match(promo, /setInterval\(/);
+  assert.match(promo, /prefers-reduced-motion/);
+  assert.match(promo, /data-testid="market-promo-open"/);
+});

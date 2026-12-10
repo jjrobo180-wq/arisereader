@@ -13,6 +13,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
+import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Home as HomeIcon } from "lucide-react";
@@ -836,7 +837,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     return <div className="space-y-7" data-testid="quiet-store-home">
       <div><p className="text-[14px] text-[var(--s-sub)]">{todayLabel}</p><h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Today</h2></div>
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        {spotlight && <div role="button" tabIndex={0} onClick={() => setOpenId(spotlight.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(spotlight.id); } }}
+        {creators && CREATOR_STORE_OPEN && <MarketPromo onOpen={() => goSide({ view: "creators" })} ring={ring} />}
+        {!(creators && CREATOR_STORE_OPEN) && spotlight && <div role="button" tabIndex={0} onClick={() => setOpenId(spotlight.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(spotlight.id); } }}
           className={`flex cursor-pointer flex-col items-start gap-3 rounded-[14px] bg-[#37352f] p-5 text-left text-white lg:min-h-[180px] lg:flex-row lg:items-end lg:gap-4 lg:p-6 ${ring}`} data-testid="quiet-store-hero">
           <span className="min-w-0 flex-1"><span className="block text-[12px] uppercase tracking-[.12em] text-white/80">Plugin of the day</span>
             <span className="mt-1.5 block text-[24px] font-bold leading-tight lg:text-[30px]">{spotlight.name}</span>
