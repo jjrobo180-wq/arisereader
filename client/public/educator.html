@@ -714,147 +714,50 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
 <section class="mn-sec mn-plugs" id="app-showcase" aria-labelledby="app-showcase-title"><div class="mn-wrap"><div class="mn-kick">BUILD YOUR OWN SPACE</div><h2 class="mn-h2" id="app-showcase-title" style="margin-top:18px">575+ PLUGINS.<br><span style="color:#f59e0b">YOUR STYLE.</span></h2><p class="mn-lead">Browse the Plugin Store, add the plugins for family, work, personal life or the classroom, and make your dashboard yours with themes and layouts.</p><a class="mn-btn" href="/plugin-store/">Browse the Plugin Store →</a></div></section>
 <section class="mk" id="creators" aria-labelledby="creators-title">
 <style>
-.mk{padding:103px 0;background:linear-gradient(180deg,#1d1d1d 0%,#1b1b1d 100%);border-top:1px solid var(--line)}
-.mk-top{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
-.mk .section-desc{margin:0 0 26px;max-width:540px}
-.mk-badges{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 30px}
-.mk-badge{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:#1d1d1d;border:1px solid var(--line);font-size:14px;font-weight:700;color:#bababc}
-.mk-badge svg{width:16px;height:16px;stroke:#f59e0b;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.mk-ctas{display:flex;flex-wrap:wrap;gap:12px}
-.mk-btn{display:inline-flex;align-items:center;gap:9px;min-height:50px;padding:0 22px;border-radius:14px;font-weight:800;font-size:15px}
-.mk-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
-.mk-btn.solid{background:#f59e0b;color:#ffffff;box-shadow:0 12px 28px rgba(245,158,11,0.448)}
-.mk-btn.solid:hover{background:#f59e0b}
-.mk-btn.ghost{background:#1d1d1d;color:#c6c6c8;border:1px solid var(--line)}
-.mk-btn.ghost:hover{border-color:#333335}
-/* The example plugin page */
-.mk-card{position:relative;background:#1d1d1d;border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);padding:26px}
-.mk-tag{position:absolute;top:18px;right:18px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;color:#8d8d8f;background:var(--shade);border-radius:999px;padding:5px 10px}
-.mk-head{display:flex;gap:14px;align-items:center}
-.mk-icon{width:58px;height:58px;flex:none;border-radius:17px;display:grid;place-items:center;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#ffffff}
-.mk-icon svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.mk-name{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-weight:800;font-size:20px;letter-spacing:-.4px;margin:0}
-.mk-by{font-size:13.5px;color:var(--muted);margin:3px 0 0}
-.mk-kind{display:inline-block;margin-top:16px;font-size:12px;font-weight:800;color:#f59e0b;background:#19191b;border-radius:8px;padding:4px 9px}
-.mk-list{list-style:none;margin:14px 0 18px;padding:0;display:grid;gap:9px}
-.mk-list li{display:flex;align-items:center;gap:10px;font-size:15px;color:#c4c4c6}
-.mk-list li span{width:20px;height:20px;flex:none;border-radius:6px;border:2px solid #343436}
-.mk-list li.done span{background:#16b3a5;border-color:#16b3a5;position:relative}
-.mk-list li.done span:after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #242424;border-width:0 2.4px 2.4px 0;transform:rotate(45deg)}
-.mk-list li.done{color:#858587;text-decoration:line-through}
-.mk-buy{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:16px}
-.mk-price{font-weight:800;font-size:17px}
-.mk-price small{display:block;font-weight:600;font-size:12.5px;color:var(--muted)}
-.mk-get{min-height:44px;padding:0 20px;border:0;border-radius:12px;background:#f59e0b;color:#ffffff;font-weight:800;font-size:14.5px}
-.mk-earn{margin-top:16px;border-radius:18px;background:#202022;color:#ffffff;padding:18px 18px 16px}
-.mk-earn-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.mk-earn-top p{margin:0;font-size:13px;font-weight:700;color:#cbcbcd}
-.mk-earn-top strong{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:30px;letter-spacing:-1px}
-.mk-tiers{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
-.mk-tier{min-height:36px;padding:0 12px;border-radius:10px;border:1px solid rgba(36,36,36,0.16);background:transparent;color:#ebebed;font-weight:700;font-size:13.5px}
-.mk-tier[aria-pressed="true"]{background:#1d1d1d;color:#d9d9db;border-color:#242424}
-.mk-earn-note{margin:10px 0 0;font-size:12.5px;color:#848486;line-height:1.5}
-/* Steps for makers, and what buyers get */
-.mk-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:64px}
-.mk-step{background:#1d1d1d;border:1px solid var(--line);border-radius:22px;padding:22px}
-.mk-num{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#19191b;color:#f59e0b;font-weight:800;font-size:15px}
-.mk-step h3{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:18px;letter-spacing:-.3px;margin:14px 0 6px}
-.mk-step p{margin:0;font-size:14.5px;line-height:1.65;color:#9a9a9c}
-.mk-kinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.mk-kinds span{font-size:12px;font-weight:700;color:#afafb1;background:var(--shade);border-radius:7px;padding:4px 8px}
-.mk-buyers{margin-top:20px;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px}
-.mk-panel{background:#1d1d1d;border:1px solid var(--line);border-radius:22px;padding:22px}
-.mk-panel h3{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:17px;letter-spacing:-.3px;margin:0 0 10px}
-.mk-panel ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}
-.mk-panel li{display:flex;gap:9px;font-size:14.5px;line-height:1.55;color:#adadaf}
-.mk-panel li svg{width:17px;height:17px;flex:none;margin-top:3px;stroke:#fbbf24;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.mk-packs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
-.mk-pack{border:1px solid var(--line);border-radius:14px;padding:12px 10px;text-align:center}
-.mk-pack strong{display:block;font-size:16px}
-.mk-pack span{font-size:13px;color:var(--muted)}
-.mk-fine{margin:22px auto 0;max-width:820px;text-align:center;font-size:13px;line-height:1.7;color:#8d8d8f}
-@media(max-width:1000px){.mk-top{grid-template-columns:1fr;gap:40px}.mk-steps{grid-template-columns:repeat(2,1fr)}.mk-buyers{grid-template-columns:1fr}}
-.mk-kicker{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.mk-soon{display:inline-flex;align-items:center;border-radius:999px;background:linear-gradient(135deg,#f59e0b,#f59e0b);color:#ffffff!important;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:6px 11px;box-shadow:0 6px 16px rgba(245,158,11,0.32)}
-.mk-btn-soon{cursor:default;opacity:.92;background:#3d3d3f!important}
-@media(max-width:560px){.mk{padding:76px 0}.mk-steps{grid-template-columns:1fr;margin-top:44px}.mk-card{padding:20px;border-radius:22px}.mk-btn{width:100%;justify-content:center}}
-.shots-row{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 2px 18px;scrollbar-width:none}
-.shots-row::-webkit-scrollbar{display:none}
-.shots-row figure{margin:0;flex:none;width:236px;scroll-snap-align:start}
-.shots-phone{display:block;width:100%;aspect-ratio:390/844;border-radius:34px;border:7px solid #303032;background:#303032;box-shadow:0 24px 50px -18px rgba(0,0,0,0.65);overflow:hidden}
-.shots-phone img{display:block;width:100%;height:100%;object-fit:cover;border-radius:27px}
-.shots-row figcaption{margin-top:12px;font-size:14px;font-weight:700;color:#ebebed;text-align:center}
-@media (max-width:700px){.shots-row figure{width:200px}}
-.shots-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px}
-.mk-store{margin-top:52px}
-.mk-store .shots-row{margin:0 -2px}
-@media(max-width:560px){.mk-store{margin-top:40px}}
+/* The Marketplace (Dec 10, 2026, the owner picked prototype 2, "wall of file types"): what people can sell, the founders
+   special, and Start selling. The file types match what the store takes (shared/creatorStore.ts CREATOR_FILE_TYPES). */
+.mk{padding:103px 0;background:linear-gradient(180deg,#1d1d1d 0%,#1b1b1d 100%);border-top:1px solid var(--line);text-align:center}
+.mk .section-kicker{color:#f59e0b}
+.mk .section-heading{margin:12px auto 14px;max-width:900px}
+.mk .section-desc{margin:0 auto 36px;max-width:640px}
+.mk-wall{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.mk-tile{padding:18px 14px;border-radius:20px;background:#232325;border:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;gap:10px}
+.mk-ext{width:52px;height:52px;border-radius:14px;color:#fff;font-size:11px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;justify-content:center}
+.mk-tn{font-size:14.5px;font-weight:700;color:#f5f5f7}
+.mk-ts{font-size:12px;color:#8d8d8f}
+.mk-foot{margin-top:36px;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+.mk-founders{display:inline-block;line-height:1.5;padding:12px 18px;border-radius:14px;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35);font-size:14.5px;font-weight:600;color:#fcd34d}
+.mk-founders b{color:#fbbf24;margin-right:6px}
+.mk-btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:14px;font-weight:800;font-size:15px;background:#f59e0b;color:#fff;box-shadow:0 12px 28px rgba(245,158,11,.40);text-decoration:none}
+.mk-btn:hover{background:#fbbf24;color:#1b1b1d}
+.mk-small{margin:16px auto 0;max-width:600px;font-size:13px;line-height:1.6;color:#8d8d8f}
+@media(max-width:900px){.mk-wall{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.mk{padding:76px 0}.mk .section-desc{margin-bottom:26px}.mk-wall{gap:10px}.mk-tile{padding:14px 8px;border-radius:16px;gap:8px}.mk-ext{width:44px;height:44px;border-radius:12px;font-size:10px}.mk-tn{font-size:13px}.mk-ts{font-size:11px}.mk-foot{flex-direction:column;gap:12px}.mk-founders{font-size:13.5px}.mk-btn{width:100%;max-width:340px}}
 </style>
  <div class="container">
-  <div class="mk-top">
-   <div>
-    <div class="mk-kicker"><span class="section-kicker">MADE BY PEOPLE</span><span class="mk-soon">Now open</span></div>
-    <h2 class="section-heading" id="creators-title">Sell your templates. <span class="gradient-text">Get paid.</span></h2>
-    <p class="section-desc">Anyone with an Arise To Do account can sell templates in the Plugin Store: Google Sheets, Excel, docs, slides, pictures and more. Or make a checklist, list, tracker or card deck with no code. Arise checks every one before it's listed. Founders special: for a limited time Arise takes no fee, so you keep every sale and every tip, less the card company's fee (2.9% + 30¢).</p>
-    <div class="mk-badges">
-     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Sheets, Excel, docs &amp; pictures</span>
-     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>No Arise fee for founders</span>
-     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Paid to your bank</span>
-     <span class="mk-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4 10-10"/></svg>Checked by Arise</span>
-    </div>
-    <div class="mk-ctas">
-     <a class="mk-btn solid" href="/app#/signin?create">Start selling</a>
-     <a class="mk-btn ghost" href="/app#/signin">Browse the Plugin Store</a>
-    </div>
-   </div>
-   <div class="mk-card" aria-label="An example of a plugin someone made">
-    <span class="mk-tag">EXAMPLE</span>
-    <div class="mk-head">
-     <span class="mk-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg></span>
-     <div><p class="mk-name">Sunday Reset</p><p class="mk-by">by you</p></div>
-    </div>
-    <span class="mk-kind">Checklist</span>
-    <ul class="mk-list">
-     <li class="done"><span></span>Plan the week's meals</li>
-     <li class="done"><span></span>Lay out clothes for Monday</li>
-     <li><span></span>Check the family calendar</li>
-     <li><span></span>Clear the kitchen counters</li>
-    </ul>
-    <div class="mk-buy">
-     <div class="mk-price" id="mkPrice">$1.99<small>Paid by card</small></div>
-     <button type="button" class="mk-get" tabindex="-1" aria-hidden="true">Get it</button>
-    </div>
-    <div class="mk-earn">
-     <div class="mk-earn-top"><p>You earn per sale</p><strong id="mkEarn">$1.63</strong></div>
-     <div class="mk-tiers" role="group" aria-label="Pick a price to see what you earn">
-      <button type="button" class="mk-tier" data-c="0" aria-pressed="false">Free</button>
-      <button type="button" class="mk-tier" data-c="99" aria-pressed="false">$0.99</button>
-      <button type="button" class="mk-tier" data-c="199" aria-pressed="true">$1.99</button>
-      <button type="button" class="mk-tier" data-c="299" aria-pressed="false">$2.99</button>
-      <button type="button" class="mk-tier" data-c="499" aria-pressed="false">$4.99</button>
-      <button type="button" class="mk-tier" data-c="999" aria-pressed="false">$9.99</button>
-     </div>
-     <p class="mk-earn-note">Tap a price. Founders special: no Arise fee, just the card company's 2.9% + 30¢. Free ones can still earn tips.</p>
-    </div>
-   </div>
+  <span class="section-kicker">MARKETPLACE · NOW OPEN</span>
+  <h2 class="section-heading" id="creators-title">If you made it, <span class="gradient-text">you can sell it.</span></h2>
+  <p class="section-desc">Budgets, planners, lesson plans, slide decks, printables, design kits. Upload any of these to the Arise To Do Plugin Store and set your own price.</p>
+  <ul class="mk-wall" aria-label="What you can sell">
+   <li class="mk-tile" data-ext="google"><span class="mk-ext" style="background:#15803d">SHEET</span><span class="mk-tn">Google Sheets</span><span class="mk-ts">Buyers get a copy</span></li>
+   <li class="mk-tile" data-ext="xlsx"><span class="mk-ext" style="background:#166534">XLSX</span><span class="mk-tn">Excel</span><span class="mk-ts">Download</span></li>
+   <li class="mk-tile" data-ext="docx"><span class="mk-ext" style="background:#1d4ed8">DOCX</span><span class="mk-tn">Word &amp; Docs</span><span class="mk-ts">Download or copy</span></li>
+   <li class="mk-tile" data-ext="pptx"><span class="mk-ext" style="background:#c2410c">PPTX</span><span class="mk-tn">Slides</span><span class="mk-ts">PowerPoint, Keynote</span></li>
+   <li class="mk-tile" data-ext="pdf"><span class="mk-ext" style="background:#b91c1c">PDF</span><span class="mk-tn">PDFs</span><span class="mk-ts">Printables, guides</span></li>
+   <li class="mk-tile" data-ext="jpg"><span class="mk-ext" style="background:#7c3aed">JPG</span><span class="mk-tn">Pictures</span><span class="mk-ts">PNG, JPG, HEIC</span></li>
+   <li class="mk-tile" data-ext="psd"><span class="mk-ext" style="background:#0e7490">PSD</span><span class="mk-tn">Photoshop</span><span class="mk-ts">and Illustrator</span></li>
+   <li class="mk-tile" data-ext="fig"><span class="mk-ext" style="background:#9333ea">FIG</span><span class="mk-tn">Figma</span><span class="mk-ts">and Sketch</span></li>
+   <li class="mk-tile" data-ext="procreate"><span class="mk-ext" style="background:#a16207">PRO</span><span class="mk-tn">Procreate</span><span class="mk-ts">Brushes, canvases</span></li>
+   <li class="mk-tile" data-ext="mp4"><span class="mk-ext" style="background:#be185d">MP4</span><span class="mk-tn">Audio &amp; video</span><span class="mk-ts">MP3, MP4, MOV</span></li>
+   <li class="mk-tile" data-ext="otf"><span class="mk-ext" style="background:#475569">OTF</span><span class="mk-tn">Fonts</span><span class="mk-ts">TTF, OTF</span></li>
+   <li class="mk-tile" data-ext="zip"><span class="mk-ext" style="background:#3f3f46">ZIP</span><span class="mk-tn">A whole kit</span><span class="mk-ts">Up to 10 files</span></li>
+  </ul>
+  <div class="mk-foot">
+   <span class="mk-founders"><b>Founders special:</b> no Arise fees for a limited time</span>
+   <a class="mk-btn" href="/app#/signin?create">Start selling</a>
   </div>
-
-  
+  <p class="mk-small">Buyers pay by card. You keep every sale, less the card company's fee (2.9% + 30¢), paid to your bank. Arise checks everything before it's listed.</p>
  </div>
-<script>
-(function(){
-  var tiers=document.querySelectorAll('#creators .mk-tier'),earn=document.getElementById('mkEarn'),price=document.getElementById('mkPrice');
-  if(!tiers.length||!earn||!price)return;
-  var usd=function(c){return '$'+(c/100).toFixed(2);};
-  for(var i=0;i<tiers.length;i++)tiers[i].addEventListener('click',function(){
-    for(var j=0;j<tiers.length;j++)tiers[j].setAttribute('aria-pressed',tiers[j]===this?'true':'false');
-    var c=Number(this.getAttribute('data-c'));
-    // What the maker gets during the founders special: the price less the card fee (shared/creatorStore.ts sellerGets).
-    earn.textContent=c?usd(c-(Math.round(c*0.029)+30)):'Tips';
-    price.innerHTML=c?(usd(c)+'<small>Paid by card</small>'):'Free<small>Anyone can add it</small>';
-  });
-})();
-</script>
 </section>
 <section class="fdr section" id="founder" aria-labelledby="fdr-title">
 <style>

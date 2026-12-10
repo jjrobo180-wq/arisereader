@@ -44,31 +44,32 @@ test("the removed pages are out of the sitemap and redirect to the homepage on a
 });
 
 // Dec 8, 2026: "Get paid" and the Plugin Store are one section, not too long. Dec 10, 2026: the marketplace opened,
-// for templates (Google Sheets, Excel, docs, pictures and more) as well as plugins.
-test("the home page explains selling plugins in one section, with the store's real numbers", async () => {
+// for templates (Google Sheets, Excel, docs, pictures and more) as well as plugins, and the owner picked prototype 2,
+// a wall of the file types people can sell, with the founders special and Start selling.
+test("the home page's Marketplace section: a wall of file types the store really takes, the founders special, Start selling", async () => {
   const home = read("client/public/educator.html");
-  const { PRICE_TIERS, sellerGets, FOUNDERS_SPECIAL } = await import("../shared/creatorStore");
+  const { CREATOR_FILE_TYPES, CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, sellerGets } = await import("../shared/creatorStore");
   assert.match(home, /<section class="mk" id="creators"/);
-  assert.match(home, /Sell your templates\. <span class="gradient-text">Get paid\.<\/span>/);
-  assert.ok(home.includes("Google Sheets, Excel, docs, slides, pictures and more"));
+  assert.match(home, /If you made it, <span class="gradient-text">you can sell it\.<\/span>/);
+  assert.equal(CREATOR_STORE_OPEN, true);
+  assert.ok(home.includes("MARKETPLACE · NOW OPEN"));
+  const sec = home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"'));
+  const exts = [...sec.matchAll(/<li class="mk-tile" data-ext="([a-z0-9]+)">/g)].map((m) => m[1]);
+  assert.equal(exts.length, 12);
+  for (const e of exts) assert.ok(e === "google" || CREATOR_FILE_TYPES[e], `the store takes ${e}`);
   // The founders special (Dec 10, 2026): no Arise fee for a limited time, only the card company's.
   assert.equal(FOUNDERS_SPECIAL, true);
-  assert.ok(home.includes("Founders special: for a limited time Arise takes no fee, so you keep every sale and every tip, less the card company's fee (2.9% + 30¢)."));
-  assert.ok(home.includes(`<strong id="mkEarn">$${(sellerGets(199) / 100).toFixed(2)}</strong>`), "the example's earnings match the store's");
-  // Selling is open (shared/creatorStore.ts CREATOR_STORE_OPEN): the page says so, with a button to start.
-  const { CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
-  assert.equal(CREATOR_STORE_OPEN, true);
-  assert.match(home, /<span class="mk-soon">Now open<\/span>/);
-  assert.ok(home.includes('<a class="mk-btn solid" href="/app#/signin?create">Start selling</a>'));
-  assert.ok(!/coming soon/i.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"')).replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
-  assert.ok(home.includes("earn.textContent=c?usd(c-(Math.round(c*0.029)+30)):'Tips';"), "the earnings picker uses the store's card fee");
-  for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);
-  // An example, labeled as one; no made-up ratings or reviews.
-  assert.match(home, /<span class="mk-tag">EXAMPLE<\/span>/);
-  const sec = home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"'));
-  assert.ok(!/mk-[^"]*star|★/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no stars or ratings in the markup");
+  assert.equal(sellerGets(199), 199 - (Math.round(199 * 0.029) + 30), "the card fee the page states");
+  assert.ok(sec.includes("<b>Founders special:</b> no Arise fees for a limited time"));
+  assert.ok(sec.includes("less the card company's fee (2.9% + 30¢)"));
+  assert.ok(sec.includes('<a class="mk-btn" href="/app#/signin?create">Start selling</a>'));
+  assert.ok(!/coming soon/i.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
+  // On a phone: three tiles a row, the button full width.
+  assert.match(sec, /@media\(max-width:900px\)\{\.mk-wall\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}\}/);
+  // No made-up ratings, reviews or sellers.
+  assert.ok(!/mk-[^"]*star|★|@[a-z]/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no stars, ratings or handles in the markup");
   assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 575+ plugins heading");
-  for (const gone of ["mk-steps", "mk-buyers", "mk-fine"]) assert.ok(!sec.includes(`class="${gone}"`), gone);
+  for (const gone of ["mk-steps", "mk-buyers", "mk-fine", "mk-tiers"]) assert.ok(!sec.includes(`class="${gone}"`), gone);
 });
 
 // Dec 8, 2026: the owner kept the "575+ plugins" heading and had it made again in the new look (the big capitals of
