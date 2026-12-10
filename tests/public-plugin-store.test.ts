@@ -61,6 +61,47 @@ test("after signing up, the hub opens the Plugin Store on the plugin they picked
   assert.match(work, /const g = takeGuestPlugin\("work"\); if \(!g\) return; if \(g\.id\) setStoreOpenApp\(g\.id\); setStore\(true\);/);
 });
 
+// Dec 10, 2026, the owner: "also add plugin marketplace on plugin store". Visitors see what people sell (listed only,
+// made safe like the gallery), a Marketplace chip and shelf, and a banner to start selling.
+test("the Marketplace on the public Plugin Store: listed plugins and templates, safe, with who sells them and the price", async () => {
+  const { publicMarket } = await import("../server/creatorStore");
+  const { publicMarketItems, renderStorePage, MARKET_SHELF } = await import("../server/publicStore");
+  const { createMemoryKv } = await import("../server/fitKv");
+  const { cleanCreatorDef } = await import("../shared/creatorStore");
+  const kv = createMemoryKv();
+  const def = cleanCreatorDef({ kind: "files", name: "Family Budget", tagline: "A monthly budget for the whole family", description: "Every bill and paycheck, with monthly totals.", features: ["Monthly totals", "Bills list"],
+    files: [{ key: "u/1/0123456789abcdef.xlsx", name: "Budget.xlsx", size: 2048 }], link: "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/edit" }).def;
+  const base = { owner: 1, handle: "sheetsbyme", def, price: 199, createdAt: 1, updatedAt: 1, publishedAt: 5, buyers: 3, ratingSum: 9, ratingCount: 2, reports: [] };
+  await kv.set("creator:plugin:u-aaaaaaaaaaaa", { ...base, id: "u-aaaaaaaaaaaa", status: "live" });
+  await kv.set("creator:plugin:u-bbbbbbbbbbbb", { ...base, id: "u-bbbbbbbbbbbb", status: "review" });
+  await kv.set("creator:index", [{ id: "u-aaaaaaaaaaaa", owner: 1, status: "live" }, { id: "u-bbbbbbbbbbbb", owner: 1, status: "review" }]);
+  const m = await publicMarket(kv);
+  assert.deepEqual(m.map((x) => x.id), ["u-aaaaaaaaaaaa"], "only what's listed");
+  assert.equal(m[0].cents, 199);
+  const json = JSON.stringify(m);
+  assert.ok(!json.includes("0123456789abcdef") && !json.includes("/copy") && !json.includes("docs.google.com"), "never where files are kept or the Google link");
+  const items = publicMarketItems(m);
+  assert.deepEqual([items[0].kind, items[0].shelf, items[0].by, items[0].files], ["market", MARKET_SHELF, "sheetsbyme", ["Budget.xlsx (Excel)", "Google Sheet: your own copy"]]);
+  const page = renderStorePage(read("client/public/plugin-store/index.html"), items);
+  assert.ok(page.includes('<span class="badge cost">$1.99</span>'));
+
+  const html = read("client/public/plugin-store/index.html");
+  assert.match(html, /\{ id: "@market", label: "Marketplace" \+ \(mk \? " · " \+ mk : ""\) \}/);
+  assert.match(html, /if \(chip === "@market"\) return drawMarket\(v\);/);
+  assert.match(html, /drawMarketBlock\(v\);/, "a Marketplace shelf on Today");
+  assert.match(html, /"If you made it, you can sell it\."/);
+  assert.match(html, /sell\.href = "\/app#\/signin\?create";/);
+  assert.match(html, /picked\.kind === "market"\) return;/, "a Marketplace pick doesn't open a hub plugin after sign-up");
+  assert.ok(!html.includes('href="/#jobs"') && !html.includes('href="/#life"'), "no links to homepage sections that are gone");
+});
+
+test("the server feeds the Marketplace to visitors and lets it keep its own file storage (the old put/url helper broke uploads)", () => {
+  const routes = read("server/routes.ts");
+  assert.match(routes, /market: \(\) => publicMarket\(\)/);
+  const call = routes.slice(routes.indexOf("registerCreatorRoutes(app, authMiddleware"), routes.indexOf("registerTalkRoutes(app"));
+  assert.ok(!/\bfiles:/.test(call) && !/\braw,/.test(call), "creatorStore's supabaseCreatorFiles is used");
+});
+
 test("Home and Pricing from other pages stay on the homepage in a full-screen browser (only the Home Screen app goes to sign-in)", () => {
   const home = read("client/public/educator.html");
   assert.match(home, /standalone = window\.navigator\.standalone === true \|\| window\.matchMedia\("\(display-mode: standalone\)"\)\.matches;/);

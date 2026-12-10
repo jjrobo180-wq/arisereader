@@ -7,11 +7,25 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { galleryName, pluginShelf, pluginTier, pluginsFor, type Plugin } from "../shared/pluginStore";
 import type { HubTemplateDef } from "../shared/hubTemplates";
+import { fileKindLabel, priceLabel } from "../shared/creatorStore";
+import type { PublicMarketItem } from "./creatorStore";
 
 export type PublicPlugin = {
   id: string; hub: "life" | "work"; name: string; tagline: string; description: string; features: string[];
-  icon: string; color: string; shelf: string; tier: "premium" | "mini"; featured?: true; price?: number; kind: "plugin" | "template";
+  icon: string; color: string; shelf: string; tier: "premium" | "mini"; featured?: true; price?: number; kind: "plugin" | "template" | "market";
+  /** Marketplace (Dec 10, 2026): who sells it, what it costs (US cents), and what's in a template. */
+  by?: string; cents?: number; files?: string[];
 };
+export const MARKET_SHELF = "Marketplace";
+
+/** The Marketplace's listed plugins and templates, for visitors (server/creatorStore.ts publicMarket). */
+export function publicMarketItems(list: PublicMarketItem[]): PublicPlugin[] {
+  return list.map((m) => ({
+    id: m.id, hub: "life" as const, name: m.name, tagline: m.tagline, description: m.description, features: m.features.slice(0, 6), icon: m.icon,
+    color: /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : "#6e5ae0", shelf: MARKET_SHELF, tier: "mini" as const, kind: "market" as const, by: m.handle, cents: m.cents,
+    files: [...m.files.map((f) => `${f.name} (${fileKindLabel(f.name)})`), ...(m.linkKind ? [`${m.linkKind}: your own copy`] : [])].slice(0, 12),
+  }));
+}
 
 /** Every plugin a visitor can add, once each (the same plugin in LifeHub and WorkHub shows once, LifeHub's first). */
 export function publicPlugins(): PublicPlugin[] {
@@ -51,7 +65,7 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
   const order = [...shelves.keys()].sort((a, b) => shelves.get(b)!.length - shelves.get(a)!.length);
   const tile = (p: PublicPlugin) => `<span class="tile" style="background:${/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : "#6e5ae0"}" aria-hidden="true">${esc(p.name.replace(/^Arise\s+/, "").charAt(0).toUpperCase())}</span>`;
   const list = order.map((shelf) => `<section class="ssr"><h2 class="shelf"><span>${esc(shelf)}</span></h2><ul class="grid3">${shelves.get(shelf)!.map((p) =>
-    `<li class="small" id="p-${esc(p.id)}">${tile(p)}<div class="t"><b>${esc(p.name)}${p.kind === "template" ? ' <span class="badge tpl">TEMPLATE</span>' : p.tier === "premium" ? ' <span class="badge">PREMIUM</span>' : ""}</b><span class="d">${esc(p.tagline)}</span></div></li>`).join("")}</ul></section>`).join("");
+    `<li class="small" id="p-${esc(p.id)}">${tile(p)}<div class="t"><b>${esc(p.name)}${p.kind === "market" ? ` <span class="badge cost">${esc(priceLabel(p.cents ?? 0).toUpperCase())}</span>` : p.kind === "template" ? ' <span class="badge tpl">TEMPLATE</span>' : p.tier === "premium" ? ' <span class="badge">PREMIUM</span>' : ""}</b><span class="d">${esc(p.tagline)}</span></div></li>`).join("")}</ul></section>`).join("");
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
@@ -74,12 +88,13 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
     .replace('placeholder="Search plugins"', `placeholder="Search ${n} plugins"`);
 }
 
-export function registerPublicStoreRoutes(app: Express, deps: { templates(): Promise<HubTemplateDef[]> }) {
+export function registerPublicStoreRoutes(app: Express, deps: { templates(): Promise<HubTemplateDef[]>; market?(): Promise<PublicMarketItem[]> }) {
   const plugins = publicPlugins();
   const catalog = async () => {
-    let templates: PublicPlugin[] = [];
+    let templates: PublicPlugin[] = [], market: PublicPlugin[] = [];
     try { templates = publicTemplates(await deps.templates()); } catch { /* the plugins alone */ }
-    return [...plugins, ...templates];
+    try { market = publicMarketItems((await deps.market?.()) ?? []); } catch { /* without the Marketplace */ }
+    return [...plugins, ...templates, ...market];
   };
   app.get("/api/store/public", async (_req, res) => {
     const items = await catalog();

@@ -138,7 +138,7 @@ import { registerWikiRoutes } from "./wikiFeed";
 import { registerScreenRoutes } from "./screenFeed";
 import { registerWartimeRoutes } from "./wartime";
 import { registerWartimeDayRoutes } from "./wartimeDay";
-import { registerCreatorRoutes } from "./creatorStore";
+import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
 import { registerProAppsAI } from "./proAppsAI";
@@ -1819,16 +1819,9 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
-    raw,
-    // Creators' files (any format) in a private bucket; buyers get a short-lived download link.
-    files: (() => {
-      let ready: Promise<unknown> | null = null;
-      const bucket = () => { ready ??= getAdminSupabase().storage.createBucket("creator-files", { public: false, fileSizeLimit: "105MB" }).catch(() => {}); return ready; };
-      return {
-        put: async (p: string, body: Buffer, type: string) => { await bucket(); const { error } = await getAdminSupabase().storage.from("creator-files").upload(p, body, { contentType: type, upsert: false }); if (error) throw error; },
-        url: async (p: string, name: string) => { const { data, error } = await getAdminSupabase().storage.from("creator-files").createSignedUrl(p, 600, { download: name }); if (error || !data?.signedUrl) throw error || new Error("no link"); return data.signedUrl; },
-      };
-    })(),
+    // Template files use creatorStore's own private "creator-files" bucket (supabaseCreatorFiles: signed upload
+    // links from the maker's device, hour-long download links). The older put/url helper here, from Dec 2, didn't fit
+    // it and broke uploads (Dec 10, 2026).
   });
   // Arise Talk (server/talk.ts): backups, Premium and the AI helpers for the talking app.
   registerTalkRoutes(app, authMiddleware, {
@@ -2429,7 +2422,8 @@ export async function registerRoutes(
     isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
   });
   // The Plugin Store for visitors (server/publicStore.ts): every plugin and Template, no sign-in, always current.
-  registerPublicStoreRoutes(app, { templates: async () => catalogOf(readStored(await storage.getSetting(TEMPLATES_KEY).catch(() => ""))) });
+  // The Plugin Store for visitors, with the Marketplace's listed plugins and templates (Dec 10, 2026).
+  registerPublicStoreRoutes(app, { templates: async () => catalogOf(readStored(await storage.getSetting(TEMPLATES_KEY).catch(() => ""))), market: () => publicMarket() });
 
   const isDemoStudent = (user: any) => {
     const username = String(user?.username || "").toLowerCase();

@@ -40,6 +40,24 @@ export function supabaseCreatorFiles(): CreatorFiles {
   };
 }
 
+/** What a visitor to arisetodo.com/plugin-store/ sees of the Marketplace (Dec 10, 2026): each listed plugin and
+ *  template, made safe the same way as the gallery (publicDef: file names and sizes, never where files are kept or the
+ *  Google link), newest first, without signing in. */
+export type PublicMarketItem = {
+  id: string; name: string; tagline: string; description: string; features: string[]; icon: string; color: string; category: string;
+  handle: string; cents: number; kind: string; files: { name: string; size: number }[]; linkKind: string; buyers: number; rating: number;
+};
+export async function publicMarket(kv: FitKv = createSupabaseKv(), max = 300): Promise<PublicMarketItem[]> {
+  const idx = ((await kv.get("creator:index")) as { id: string; status: string }[] | null) ?? [];
+  const live = idx.filter((x) => x.status === "live" && isCreatorId(x.id)).slice(-max);
+  const all = (await Promise.all(live.map((x) => kv.get(`creator:plugin:${x.id}`) as Promise<CreatorPlugin | null>))).filter((p): p is CreatorPlugin => !!p && p.status === "live");
+  return all.sort((a, b) => (b.publishedAt ?? 0) - (a.publishedAt ?? 0)).map((p) => {
+    const d = publicDef(p.def);
+    return { id: p.id, name: d.name, tagline: d.tagline, description: d.description, features: d.features, icon: d.icon, color: d.color, category: d.category,
+      handle: p.handle, cents: p.price, kind: d.kind, files: (d.files ?? []).map((f) => ({ name: f.name, size: f.size })), linkKind: d.linkKind ?? "", buyers: p.buyers, rating: rating(p) };
+  });
+}
+
 export type CreatorDeps = {
   kv?: FitKv;
   files?: CreatorFiles;

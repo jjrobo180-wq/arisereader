@@ -89,6 +89,16 @@ h2.shelf button{border:0;background:none;color:#f59e0b;font-size:13px;font-weigh
 .view:hover{background:#2a2a31}
 .badge{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;background:#2a1d05;color:#f59e0b;font-size:10px;font-weight:800;letter-spacing:.05em;vertical-align:2px}
 .badge.tpl{background:#0f1e33;color:#93c5fd}
+.badge.cost{background:#2a1d05;color:#fbbf24}
+/* The Marketplace (Dec 10, 2026): plugins and templates people sell, and the banner to start selling. */
+.mkt{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:0 0 14px;padding:22px 24px;border-radius:22px;border:1px solid rgba(245,158,11,.35);background:linear-gradient(135deg,rgba(245,158,11,.14),#131317 70%)}
+#view>.mkt:first-child{margin-top:22px}
+.mkt-t{display:flex;flex-direction:column;gap:5px;max-width:640px}
+.mkt-t small{font-size:12px;font-weight:800;letter-spacing:.16em;color:#f59e0b}
+.mkt-t b{font:800 24px/1.2 Poppins,sans-serif;letter-spacing:-.02em}
+.mkt-t span{font-size:14.5px;line-height:1.5;color:#c8c8d0}
+.mkt-a{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:600px){.mkt{padding:18px}.mkt-a,.mkt-a a{width:100%}}
 .empty,.wait{padding:60px 0;text-align:center;color:#9a9aa5}
 .results-head{display:flex;justify-content:space-between;align-items:baseline;margin:26px 0 14px}.results-head h2{margin:0;font-size:20px}.results-head span{color:#9a9aa5;font-size:14px}
 .more{display:block;margin:18px auto 0;height:44px;padding:0 22px;border:1px solid #2a2a30;border-radius:999px;background:transparent;color:#f5f5f7;font-weight:600}
@@ -127,7 +137,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <header class="top">
  <div class="wrap">
   <a class="logo" href="/" aria-label="Arise To Do home">Arise <span>To Do</span><i aria-hidden="true"></i></a>
-  <nav class="nav" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/#plugins">Plugins</a><a href="/#jobs">Jobs</a><a href="/#life">Families</a><a href="/#pricing">Pricing</a></nav>
+  <nav class="nav" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/#plugins">Plugins</a><a href="/family-to-do-app/">Families</a><a href="/#pricing">Pricing</a></nav>
   <div class="auth"><a class="in" href="/app#/signin">Sign in</a><a class="go" href="/app#/signin?create">Get started →</a></div>
  </div>
 </header>
@@ -176,7 +186,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     t.setAttribute("aria-hidden", "true");
     return t;
   }
-  function badge(p) { return p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : null; }
+  function money(c) { return c > 0 ? "$" + (c / 100).toFixed(2) : "Free"; }
+  function badge(p) { return p.kind === "market" ? el("span", "badge cost", money(p.cents).toUpperCase()) : p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : null; }
   function viewBtn(p) { var b = el("button", "view", "View"); b.type = "button"; b.setAttribute("aria-label", "View " + p.name); b.addEventListener("click", function (e) { e.stopPropagation(); openDetail(p); }); return b; }
   function bigCard(p) {
     var c = el("div", "big"); c.style.background = "linear-gradient(180deg," + p.color + "33,#131317 62%)";
@@ -188,18 +199,40 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   }
   function smallCard(p) {
     var c = el("div", "small"); var t = el("div", "t"); var name = el("b", null, p.name); var bd = badge(p); if (bd) name.append(bd);
-    t.append(name, el("span", "d", p.tagline)); c.append(tile(p), t, viewBtn(p));
+    t.append(name, el("span", "d", p.kind === "market" ? "@" + p.by + " · " + p.tagline : p.tagline)); c.append(tile(p), t, viewBtn(p));
     c.addEventListener("click", function () { openDetail(p); });
     return c;
   }
+  // ── The Marketplace: plugins and templates people sell (server/creatorStore.ts publicMarket), and selling ──
+  function market() { return items.filter(function (p) { return p.kind === "market"; }); }
+  function sellBanner() {
+    var b = el("div", "mkt"), t = el("div", "mkt-t"), a = el("div", "mkt-a");
+    t.append(el("small", null, "MARKETPLACE · NOW OPEN"), el("b", null, "If you made it, you can sell it."),
+      el("span", null, "Sell Google Sheets, Excel, docs, slides, pictures and more to everyone on Arise To Do. Founders special: no Arise fees for a limited time."));
+    var sell = el("a", "cta", "Start selling"); sell.href = "/app#/signin?create";
+    var how = el("a", "ghost", "How it works"); how.href = "/#creators";
+    a.append(sell, how); b.append(t, a); return b;
+  }
+  function drawMarketBlock(v) {
+    v.append(shelfHead("Marketplace", "@market")); v.append(sellBanner());
+    var list = market(); if (!list.length) return;
+    var g = el("div", "grid3"); list.slice(0, 6).forEach(function (p) { g.append(smallCard(p)); }); v.append(g);
+  }
+  function drawMarket(v) {
+    v.append(sellBanner());
+    var list = market();
+    if (!list.length) { v.append(el("p", "empty", "Nothing listed yet. Be the first: sell a template or plugin, and it shows up here once Arise checks it.")); return; }
+    drawList(v, list, "From people on Arise To Do");
+  }
   function shelves() {
-    var count = {}; items.forEach(function (p) { count[p.shelf] = (count[p.shelf] || 0) + 1; });
+    var count = {}; items.forEach(function (p) { if (p.kind !== "market") count[p.shelf] = (count[p.shelf] || 0) + 1; });
     return Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }).map(function (s) { return { id: s, n: count[s] }; });
   }
   function drawChips() {
     var box = $("#chips"); box.textContent = "";
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }).length;
-    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium apps · " + prem }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
+    var mk = market().length;
+    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium apps · " + prem }, { id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
     list.forEach(function (c) {
       var b = el("button", "chip", c.label); b.type = "button"; b.setAttribute("aria-pressed", String(chip === c.id && !query));
       b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
@@ -223,6 +256,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; });
     v.append(shelfHead("Premium apps", "@premium"));
     var g = el("div", "grid5"); prem.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
+    drawMarketBlock(v);
     shelves().slice(0, 4).forEach(function (s) {
       if (s.id === "Super apps" || s.id === "WorkHub Essentials") return;
       v.append(shelfHead(s.id, s.id));
@@ -251,6 +285,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       return drawList(v, hit, "Results for “" + query + "”");
     }
     if (chip === "today") return drawToday(v);
+    if (chip === "@market") return drawMarket(v);
     if (chip === "@premium") return drawList(v, items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }), "Premium apps");
     drawList(v, items.filter(function (p) { return p.shelf === chip; }), chip);
   }
@@ -263,17 +298,18 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var t = $("#dTile"); t.replaceWith(Object.assign(tile(p, "xl"), { id: "dTile" }));
     var n = $("#dName"); n.textContent = p.name; var bd = badge(p); if (bd) n.append(bd);
     $("#dTag").textContent = p.tagline; $("#dDesc").textContent = p.description || "";
-    var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).forEach(function (f) { ul.append(el("li", null, f)); });
-    $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium app" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
-    $("#dAdd").textContent = "Add " + p.name;
+    var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).concat((p.files || []).map(function (f) { return "Includes " + f; })).forEach(function (f) { ul.append(el("li", null, f)); });
+    if (p.kind === "market") $("#dMeta").textContent = "Marketplace · by @" + p.by + " · " + money(p.cents) + " · checked by Arise";
+    else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium app" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
+    $("#dAdd").textContent = p.kind === "market" ? (p.cents > 0 ? "Buy · " + money(p.cents) : "Get " + p.name) : "Add " + p.name;
     if (location.hash !== "#" + encodeURIComponent(p.id)) history.replaceState(null, "", "#" + encodeURIComponent(p.id));
     open("#detail");
   }
   function openGate(p) {
     $("#detail").hidden = true;
     var t = $("#gTile"); t.replaceWith(Object.assign(tile(p, "l"), { id: "gTile" }));
-    $("#gName").textContent = "Add " + p.name; $("#gTag").textContent = p.tagline;
-    $("#gText").textContent = "Make a free account and " + p.name + " opens in your " + HUB[p.hub] + ", one tap from added.";
+    $("#gName").textContent = (p.kind === "market" ? (p.cents > 0 ? "Buy " : "Get ") : "Add ") + p.name; $("#gTag").textContent = p.tagline;
+    $("#gText").textContent = p.kind === "market" ? "Make a free account, then find " + p.name + " in the Plugin Store under Marketplace." : "Make a free account and " + p.name + " opens in your " + HUB[p.hub] + ", one tap from added.";
     open("#gate");
   }
   $("#dAdd").addEventListener("click", function () { if (picked) openGate(picked); });
@@ -283,7 +319,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   // Going to sign up from the box: remember the plugin, so their hub opens on it.
   document.querySelectorAll("[data-signup]").forEach(function (a) {
     a.addEventListener("click", function () {
-      if (!picked || a.closest("#gate") === null) return;
+      if (!picked || a.closest("#gate") === null || picked.kind === "market") return;
       try { localStorage.setItem(KEY, JSON.stringify({ id: picked.id, hub: picked.hub, name: picked.name, at: Date.now() })); } catch (e) { /* private browsing: they'll find it in the store */ }
     });
   });
