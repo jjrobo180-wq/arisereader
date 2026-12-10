@@ -1,7 +1,10 @@
-// Plugins people make and sell in the Plugin Gallery (server/creatorStore.ts keeps them; the screens are
-// components/plugin-store/CreatorStudio.tsx and CreatorShelf.tsx). A plugin someone makes is data, never code:
+// Plugins and templates people make and sell in the Plugin Gallery (server/creatorStore.ts keeps them; the screens
+// are components/plugin-store/CreatorStudio.tsx and CreatorShelf.tsx). A plugin someone makes is data, never code:
 // a Plugin Kit plugin (shared/pluginKit.ts) of one of four kinds (a list, a checklist, a daily log or a deck of
 // cards) that the app's own Kit tools draw, so nothing new runs in the app (App Store guideline 2.5.2).
+// The fifth kind, "Template files" (Dec 10, 2026), is files to download: spreadsheets (Excel, Numbers, CSV), docs,
+// slides, PDFs, pictures, design files and more (CREATOR_FILE_TYPES; never programs or scripts), and/or a Google
+// Sheets, Docs or Slides link that buyers copy. Files and the link reach only the maker, buyers and Arise's check.
 //
 // Money, in plain words:
 //   - Buyers pay with Arise Credits (1 credit = 1 US cent). Credits come in packs: Apple's in-app purchase in the
@@ -13,9 +16,9 @@
 //   - Every plugin is checked by Arise before it's listed, and anyone can report or block one.
 import type { KitCards, KitChecklist, KitDef, KitField, KitList, KitLog } from "./pluginKit";
 
-/** Selling plugins isn't open yet (Nov 30, 2026: "put coming soon"). While false, the Plugin Gallery and the website
- *  show "Coming soon" in place of Marketplace; admins can still preview it. Flip to true to open it. */
-export const CREATOR_STORE_OPEN = false;
+/** Selling is open (the owner, Dec 10, 2026: "now lets open the seller marketplace"; it showed "Coming soon" from
+ *  Nov 30). Set to false to show "Coming soon" again in place of Marketplace (admins can still preview it). */
+export const CREATOR_STORE_OPEN = true;
 
 export const CREATOR_SHARE = 0.7;
 export const PAYOUT_MIN_CENTS = 1000;
@@ -38,20 +41,57 @@ export const creatorCut = (credits: number) => Math.floor(Math.max(0, credits) *
 export const creditsLabel = (n: number) => (n === 0 ? "Free" : `${n.toLocaleString("en-US")} credits`);
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-export const CREATOR_KINDS = ["checklist", "list", "log", "cards"] as const;
+export const CREATOR_KINDS = ["checklist", "list", "log", "cards", "files"] as const;
 export type CreatorKind = (typeof CREATOR_KINDS)[number];
 export const KIND_INFO: Record<CreatorKind, { label: string; blurb: string }> = {
   checklist: { label: "Checklist", blurb: "Steps to tick off, and start over" },
   list: { label: "List", blurb: "Things to keep, with your own fields" },
   log: { label: "Daily tracker", blurb: "One number a day, with a goal and a chart" },
   cards: { label: "Card deck", blurb: "Ideas, tips or questions, one at a time" },
+  files: { label: "Template files", blurb: "Sheets, Excel, docs, slides, pictures and more to download" },
 };
+
+// ——— Template files ——————————————————————————————————————————————————————————————————————————————————————————
+/** File types a template can hold, by extension. Programs, scripts, web pages and SVG (which can carry scripts) are
+ *  left out on purpose. */
+export const CREATOR_FILE_TYPES: Record<string, string> = {
+  xlsx: "Excel", xls: "Excel", xlsm: "Excel", csv: "CSV", tsv: "CSV", numbers: "Numbers", ods: "Spreadsheet",
+  docx: "Word", doc: "Word", pages: "Pages", odt: "Document", rtf: "Document", txt: "Text", md: "Text",
+  pptx: "PowerPoint", ppt: "PowerPoint", key: "Keynote", odp: "Slides", pdf: "PDF",
+  png: "Picture", jpg: "Picture", jpeg: "Picture", gif: "Picture", webp: "Picture", heic: "Picture", tif: "Picture", tiff: "Picture",
+  psd: "Photoshop", ai: "Illustrator", eps: "Design file", indd: "InDesign", sketch: "Sketch", fig: "Figma", xd: "Adobe XD", procreate: "Procreate",
+  mp3: "Audio", m4a: "Audio", wav: "Audio", mp4: "Video", mov: "Video",
+  ttf: "Font", otf: "Font", zip: "Zip folder",
+};
+export const CREATOR_FILE_MAX_MB = 50;
+export const CREATOR_FILES_MAX = 10;
+export const fileExt = (name: string) => { const m = /\.([a-z0-9]{1,10})$/i.exec(String(name || "").trim()); return m ? m[1].toLowerCase() : ""; };
+export const fileKindLabel = (name: string) => CREATOR_FILE_TYPES[fileExt(name)] ?? "File";
+export const fileSizeLabel = (bytes: number) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+/** Why a file can't go in a template, or "" when it can. */
+export function creatorFileProblem(name: string, size: number): string {
+  if (!CREATOR_FILE_TYPES[fileExt(name)]) return `${name || "That file"} isn't a kind of file templates can hold (spreadsheets, docs, slides, PDFs, pictures, design files, audio, video, fonts or a zip).`;
+  if (!(size > 0)) return `${name} is empty.`;
+  if (size > CREATOR_FILE_MAX_MB * 1048576) return `${name} is over ${CREATOR_FILE_MAX_MB} MB.`;
+  return "";
+}
+export type CreatorFile = { key: string; name: string; size: number };
+/** Where a template's file is kept: u/<maker's id>/<random>.<ext> (server/creatorStore.ts). */
+export const CREATOR_FILE_KEY = /^u\/\d{1,12}\/[a-f0-9]{16}\.[a-z0-9]{1,10}$/;
+const GOOGLE = /^https?:\/\/docs\.google\.com\/(spreadsheets|document|presentation)\/d\/([A-Za-z0-9_-]{20,100})(?:[/?#].*)?$/;
+/** A Google Sheets, Docs or Slides link as its "Make a copy" link, or "" when it isn't one. */
+export function cleanGoogleLink(v: unknown): string {
+  const m = GOOGLE.exec(typeof v === "string" ? v.trim() : "");
+  return m ? `https://docs.google.com/${m[1]}/d/${m[2]}/copy` : "";
+}
+export const googleLinkLabel = (link: string) => (/\/spreadsheets\//.test(link) ? "Google Sheet" : /\/presentation\//.test(link) ? "Google Slides" : /\/document\//.test(link) ? "Google Doc" : "");
 export const CREATOR_CATEGORIES = ["Everyday", "Family", "Kitchen", "Health & wellness", "Money & home", "Fun", "School", "Work", "Hobbies", "Travel"] as const;
 /** Icons a maker can pick (all drawn by the Plugin Kit's icon set). */
 export const CREATOR_ICONS = [
   "ListChecks", "ClipboardList", "NotebookPen", "Lightbulb", "Heart", "Flame", "Dumbbell", "Apple", "Carrot", "ChefHat", "Coffee", "GlassWater", "Droplet", "Pill", "Brain",
   "BookOpen", "GraduationCap", "Backpack", "Baby", "PawPrint", "Home", "PiggyBank", "Receipt", "Car", "Plane", "Luggage", "MapPinned", "Camera", "Music", "Film",
   "Gamepad2", "Dices", "Palette", "PartyPopper", "Gift", "Cake", "Flower2", "Medal", "Award", "Rocket", "Quote", "AlarmClock", "CalendarDays", "Activity", "Scale",
+  "FileSpreadsheet", "FileText", "Presentation", "LayoutTemplate", "Image", "FolderOpen",
 ] as const;
 export const CREATOR_COLORS = ["#6e5ae0", "#2563eb", "#0891b2", "#0d9488", "#16a34a", "#65a30d", "#ca8a04", "#ea580c", "#dc2626", "#db2777", "#9333ea", "#475569"] as const;
 
@@ -63,6 +103,7 @@ export type CreatorDef = {
   fields?: { label: string; type: "text" | "number" | "money" | "date" }[]; statuses?: string[]; // list
   unit?: string; goal?: number; ask?: string;         // log
   noun?: string; cards?: { t: string; a?: string }[]; // cards
+  files?: CreatorFile[]; link?: string; linkKind?: string; // files: what's downloaded, and a Google copy link
 };
 export type CreatorStatus = "draft" | "review" | "live" | "rejected" | "removed" | "hidden";
 export type CreatorPlugin = {
@@ -95,6 +136,13 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
     def.statuses = list(raw?.statuses, 5, 20);
   }
   if (kind === "log") { def.unit = str(raw?.unit, 20); def.ask = str(raw?.ask, 80); const g = Number(raw?.goal); if (Number.isFinite(g) && g > 0) def.goal = Math.min(100000, Math.round(g * 100) / 100); }
+  if (kind === "files") {
+    const seen = new Set<string>();
+    def.files = (Array.isArray(raw?.files) ? raw.files : []).map((f: any) => ({ key: String(f?.key ?? ""), name: str(f?.name, 120), size: Math.round(Number(f?.size) || 0) }))
+      .filter((f: CreatorFile) => CREATOR_FILE_KEY.test(f.key) && !seen.has(f.key) && seen.add(f.key) && f.name && !creatorFileProblem(f.name, f.size)).slice(0, CREATOR_FILES_MAX);
+    def.link = cleanGoogleLink(raw?.link);
+    def.linkKind = googleLinkLabel(def.link);
+  }
   if (kind === "cards") {
     def.noun = str(raw?.noun, 20) || "card";
     def.cards = (Array.isArray(raw?.cards) ? raw.cards : []).map((c: any) => ({ t: str(c?.t, 240), ...(str(c?.a, 240) ? { a: str(c?.a, 240) } : {}) })).filter((c: any) => c.t).slice(0, 200);
@@ -108,9 +156,18 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
   if (kind === "list" && (def.fields?.length ?? 0) < 1) problems.push("at least 1 field");
   if (kind === "log" && !def.unit) problems.push("what's being counted (cups, minutes…)");
   if (kind === "cards" && (def.cards?.length ?? 0) < 5) problems.push("at least 5 cards");
+  if (kind === "files" && !(def.files?.length) && !def.link) problems.push("at least 1 file or a Google Sheets, Docs or Slides link");
+  // (A template's Google link is kept apart from the words, and only buyers get it.)
   const text = [def.name, def.tagline, def.description, ...def.features, ...(def.items ?? []), ...(def.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(def.fields ?? []).map((f) => f.label)].join(" ");
   if (LINK.test(text)) problems.push("no web addresses (everything a buyer gets should be in the plugin)");
   return { def, problems };
+}
+/** What anyone browsing sees of a plugin: a template's file names and sizes, but not where the files are kept or its
+ *  Google link (those come from GET /api/creator/files/:id, for the maker, buyers and Arise's check). */
+export function publicDef(def: CreatorDef): CreatorDef {
+  if (def.kind !== "files") return def;
+  const { link: _link, ...rest } = def;
+  return { ...rest, files: (def.files ?? []).map((f) => ({ key: "", name: f.name, size: f.size })) };
 }
 export const cleanPrice = (v: unknown) => ((PRICE_TIERS as readonly number[]).includes(Number(v)) ? Number(v) : 0);
 
@@ -120,6 +177,8 @@ export function toKitDef(id: string, d: CreatorDef): KitDef {
   if (d.kind === "checklist") return { ...base, type: "checklist", items: d.items ?? [] } satisfies KitChecklist;
   if (d.kind === "log") return { ...base, type: "log", unit: d.unit || "times", goal: d.goal, step: 1, max: Math.max(10, (d.goal ?? 10) * 3), ask: d.ask || `How many ${d.unit || "times"} today?` } satisfies KitLog;
   if (d.kind === "cards") return { ...base, type: "cards", noun: d.noun || "card", items: d.cards ?? [], ...(d.cards?.some((c) => c.a) ? { reveal: "Show" } : {}) } satisfies KitCards;
+  // Template files are downloaded, not run (CreatorShelf's FilesView); as a Kit plugin they're a list of what's in it.
+  if (d.kind === "files") return { ...base, type: "checklist", items: [...(d.files ?? []).map((f) => f.name), ...(d.linkKind ? [d.linkKind] : [])] } satisfies KitChecklist;
   const fields: KitField[] = (d.fields ?? []).map((f, i) => ({ key: `f${i}`, label: f.label, type: f.type }));
   return { ...base, type: "list", fields, ...(d.statuses?.length ? { statuses: d.statuses } : {}), ...(fields.find((f) => f.type === "money") ? { sumField: fields.find((f) => f.type === "money")!.key } : {}) } satisfies KitList;
 }

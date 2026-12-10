@@ -6,19 +6,43 @@
 //   creator:owned:<uid>      plugins someone has                           creator:records:<uid>:<id>  what they keep in one
 //   creator:earn:<uid>       a creator's earnings, sales and payouts       creator:connect:<uid>  their Stripe payout account
 //   creator:reviews:<id>     ratings and reviews                           creator:followers:<uid>  how many follow them
+// A template's files (kind "files", Dec 10, 2026) are in the private "creator-files" Storage bucket at
+// u/<maker's id>/<random>.<ext>, put there by the maker's browser through a signed upload link and fetched through
+// short signed links only by the maker, people who got the template, and admins checking it.
 // Students can't buy, sell or use plugins people make. Admins check every plugin before it's listed.
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import {
-  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, isCreatorId, packOfProduct, rating, shelf, toKitDef,
-  type CreatorPlugin, type Shelf,
+  CREDIT_PACKS, PAYOUT_MIN_CENTS, TIP_CHOICES, bundlePrice, cleanCreatorDef, cleanHandle, cleanPrice, creatorCut, creatorFileProblem, fileExt, isCreatorId, packOfProduct, publicDef, rating, shelf, toKitDef,
+  type CreatorDef, type CreatorPlugin, type Shelf,
 } from "../shared/creatorStore";
 import { cleanKit } from "../shared/pluginKit";
 import { APPLE_APPS, AppleVerifyError, verifyAppleJws, type AppleTransaction, type VerifyOptions } from "./appleStore";
 import { createSupabaseKv, type FitKv } from "./fitKv";
 
+/** Where template files are kept (Supabase Storage; tests pass their own). */
+export type CreatorFiles = {
+  uploadUrl(key: string): Promise<string>;
+  /** A short link that downloads the file under its own name. */
+  downloadUrl(key: string, name: string): Promise<string>;
+};
+export const CREATOR_FILES_BUCKET = "creator-files";
+export function supabaseCreatorFiles(): CreatorFiles {
+  let ready: Promise<unknown> | null = null;
+  const from = async () => {
+    const db = (await import("./supabase")).getAdminSupabase();
+    await (ready ??= Promise.resolve(db.storage.createBucket(CREATOR_FILES_BUCKET, { public: false, fileSizeLimit: "50MB" })).catch(() => null));
+    return db.storage.from(CREATOR_FILES_BUCKET);
+  };
+  return {
+    async uploadUrl(key) { const { data, error } = await (await from()).createSignedUploadUrl(key); if (error || !data) throw error ?? new Error("no upload link"); return data.signedUrl; },
+    async downloadUrl(key, name) { const { data, error } = await (await from()).createSignedUrl(key, 3600, { download: name }); if (error || !data) throw error ?? new Error("no download link"); return data.signedUrl; },
+  };
+}
+
 export type CreatorDeps = {
   kv?: FitKv;
+  files?: CreatorFiles;
   stripeKey?: () => Promise<string>;
   appUrl?: string;
   isAdmin?: (req: any) => boolean;
@@ -76,8 +100,8 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
   };
   const owns = async (u: number, id: string) => (await get<{ id: string }[]>(K.owned(u), [])).some((o) => o.id === id);
   /** What a buyer sees: the listed version, its creator, rating and price. */
-  const view = (p: CreatorPlugin, extra: Record<string, unknown> = {}) => ({
-    id: p.id, handle: p.handle, def: p.def, price: p.price, status: p.status, buyers: p.buyers, rating: rating(p), ratings: p.ratingCount, publishedAt: p.publishedAt ?? null, kit: toKitDef(p.id, p.def), ...extra,
+  const view = (p: CreatorPlugin, extra: Record<string, unknown> = {}, full = false) => ({
+    id: p.id, handle: p.handle, def: full ? p.def : publicDef(p.def), price: p.price, status: p.status, buyers: p.buyers, rating: rating(p), ratings: p.ratingCount, publishedAt: p.publishedAt ?? null, kit: toKitDef(p.id, p.def), ...extra,
   });
 
   // ——— You as a creator ———————————————————————————————————————————————————————————————————————————————————
@@ -87,7 +111,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     const owned = await get<{ id: string; at: number }[]>(K.owned(u), []);
     return {
       me, credits: wallet.credits, history: wallet.log.slice(0, 30), earnings: { ...earn, sales: earn.sales.slice(0, 50) }, payouts: { started: !!connect?.account, ready: !!connect?.ready, min: PAYOUT_MIN_CENTS, configured: !!(await deps.stripeKey?.().catch(() => "")) },
-      mine: mine.filter((p) => p.owner === u && p.status !== "removed").map((p) => ({ ...view(p), pending: p.pending ?? null, note: p.note ?? "" })),
+      mine: mine.filter((p) => p.owner === u && p.status !== "removed").map((p) => ({ ...view(p, {}, true), pending: p.pending ?? null, note: p.note ?? "" })),
       owned: owned.map((o) => o.id), packs: CREDIT_PACKS,
     };
   }));
@@ -112,28 +136,59 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
   }));
 
   // ——— Making and sending a plugin for review ——————————————————————————————————————————————————————————————
+  /** A template keeps only files its maker put up (their own u/<id>/ folder). */
+  const ownFiles = (def: CreatorDef, u: number): CreatorDef => (def.kind === "files" ? { ...def, files: (def.files ?? []).filter((f) => f.key.startsWith(`u/${u}/`)) } : def);
+  const files = deps.files ?? supabaseCreatorFiles();
+  const uploads = new Map<number, number[]>();
+  /** Somewhere to put one of a template's files. Body { name, size }. Up to 60 an hour. */
+  app.post("/api/creator/upload-url", auth, wrap(async (req) => {
+    const u = adult(req);
+    if (!(await meOf(u))?.handle) throw new Refused("Pick your creator name first.");
+    const name = String(req.body?.name ?? "").trim().slice(0, 120);
+    const size = Math.round(Number(req.body?.size) || 0);
+    const problem = creatorFileProblem(name, size);
+    if (problem) throw new Refused(problem);
+    const recent = (uploads.get(u) ?? []).filter((t) => t > now() - 3_600_000);
+    if (recent.length >= 60) throw new Refused("That's a lot of files in an hour. Try again a little later.", 429);
+    uploads.set(u, [...recent, now()]);
+    const key = `u/${u}/${randomBytes(8).toString("hex")}.${fileExt(name)}`;
+    return { url: await files.uploadUrl(key), key };
+  }));
+  /** A template's files as short download links, and its Google copy link: for its maker, people who got it, and
+   *  admins (?pending=1: the change waiting for the check). */
+  app.get("/api/creator/files/:id", auth, wrap(async (req) => {
+    const u = uid(req); const id = String(req.params.id);
+    const p = await pluginOf(id);
+    const admin = isAdmin(req);
+    if (!p || (p.owner !== u && !admin && !(req.user?.role !== "student" && (await owns(u, id))))) throw new Refused("Get this template first.", 403);
+    const def = (p.owner === u || (admin && req.query.pending === "1")) ? p.pending?.def ?? p.def : p.def;
+    if (def.kind !== "files") return { files: [], link: "" };
+    const out = await Promise.all((def.files ?? []).map(async (f) => ({ name: f.name, size: f.size, url: await files.downloadUrl(f.key, f.name).catch(() => "") })));
+    return { files: out, link: def.link ?? "", linkKind: def.linkKind ?? "" };
+  }));
+
   app.post("/api/creator/plugins", auth, wrap(async (req) => {
     const u = adult(req);
     const me = await meOf(u);
     if (!me?.handle) throw new Refused("Pick your creator name first.");
     const mine = (await allPlugins()).filter((p) => p.owner === u && p.status !== "removed");
     if (mine.length >= 50) throw new Refused("You can have up to 50 plugins.");
-    const { def } = cleanCreatorDef(req.body?.def);
+    const def = ownFiles(cleanCreatorDef(req.body?.def).def, u);
     const p: CreatorPlugin = { id: `u-${randomBytes(6).toString("hex")}`, owner: u, handle: me.handle, def, price: cleanPrice(req.body?.price), status: "draft", createdAt: now(), updatedAt: now(), buyers: 0, ratingSum: 0, ratingCount: 0, reports: [] };
     await serial(() => savePlugin(p));
-    return { plugin: view(p) };
+    return { plugin: view(p, {}, true) };
   }));
   app.put("/api/creator/plugins/:id", auth, wrap(async (req) => {
     const u = adult(req);
     return serial(async () => {
       const p = await pluginOf(String(req.params.id));
       if (!p || p.owner !== u || p.status === "removed") throw new Refused("That plugin wasn't found.", 404);
-      const { def } = cleanCreatorDef(req.body?.def);
+      const def = ownFiles(cleanCreatorDef(req.body?.def).def, u);
       const price = cleanPrice(req.body?.price);
       // A listed plugin keeps selling as it is while the change waits for Arise's check.
       const next: CreatorPlugin = p.status === "live" || p.status === "hidden" ? { ...p, pending: { def, price }, updatedAt: now() } : { ...p, def, price, status: p.status === "review" ? "draft" : p.status, updatedAt: now() };
       await savePlugin(next);
-      return { plugin: { ...view(next), pending: next.pending ?? null } };
+      return { plugin: { ...view(next, {}, true), pending: next.pending ?? null } };
     });
   }));
   app.post("/api/creator/plugins/:id/submit", auth, wrap(async (req) => {
@@ -307,7 +362,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     const u = adult(req); const id = String(req.params.id);
     const p = await pluginOf(id);
     if (!p || (p.owner !== u && !(await owns(u, id)))) throw new Refused("Get this plugin first.", 403);
-    return { records: cleanKit(await get<unknown>(K.records(u, id), [])).filter((r) => r.plugin === id), kit: toKitDef(p.id, p.def) };
+    return { records: cleanKit(await get<unknown>(K.records(u, id), [])).filter((r) => r.plugin === id), kit: toKitDef(p.id, p.def), kind: p.def.kind };
   }));
   app.put("/api/creator/records/:id", auth, wrap(async (req) => {
     const u = adult(req); const id = String(req.params.id);

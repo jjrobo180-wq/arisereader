@@ -44,12 +44,26 @@ test("the maker's preview never crashes the page: an empty card deck or a list w
   assert.match(read("client/src/components/plugin-store/CreatorStudio.tsx"), /<SuperBoundary key=\{JSON\.stringify\(kit\)\} name="The preview"><KitPlugin def=\{kit\}/);
 });
 
-test("selling plugins says Coming soon until it opens; admins can preview it", async () => {
+test("selling is open (Dec 10, 2026); Coming soon is still there if it's switched off, and admins could preview it", async () => {
   const { readFileSync } = await import("node:fs");
   const { CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  assert.equal(CREATOR_STORE_OPEN, false);
+  assert.equal(CREATOR_STORE_OPEN, true);
   assert.match(store, /!CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin=\{!!user\?\.isAdmin\}/);
   assert.match(store, /data-testid="plugin-creators-soon">Coming soon</);
   assert.match(readFileSync("client/src/components/plugin-store/CreatorShelf.tsx", "utf8"), /export function CreatorComingSoon[\s\S]*Coming soon[\s\S]*\{isAdmin && /);
+});
+
+test("templates in the maker and the shelf: upload files, a Google link, downloads for buyers, files for the check (Dec 10, 2026)", () => {
+  const studio = read("client/src/components/plugin-store/CreatorStudio.tsx");
+  const shelf = read("client/src/components/plugin-store/CreatorShelf.tsx");
+  assert.match(studio, /data-testid="creator-new-template"><Upload className="h-4 w-4" \/>Upload a template</);
+  assert.match(studio, /api<\{ url: string; key: string \}>\("\/api\/creator\/upload-url", "POST", \{ name: f\.name, size: f\.size \}\)/);
+  assert.match(studio, /fetch\(u\.url, \{ method: "PUT"/);
+  assert.match(studio, /data-testid="creator-google-link"/);
+  assert.match(shelf, /if \(kind === "files"\) return <div data-testid="creator-use">/);
+  assert.match(shelf, /\/api\/creator\/files\/\$\{id\}\$\{pending \? "\?pending=1" : ""\}/);
+  assert.match(shelf, /<FilesView id=\{p\.id\} api=\{api\} say=\{say\} pending \/>/);
+  assert.match(shelf, /if \(isNativeApp\(\)\) openOutside\(url\)/);
+  assert.match(shelf, /"It isn't theirs to sell"/);
 });

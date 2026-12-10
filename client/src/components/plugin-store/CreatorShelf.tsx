@@ -1,17 +1,18 @@
-// "Marketplace" in the Plugin Store: plugins other people make and sell (server/creatorStore.ts,
+// "Marketplace" in the Plugin Store: plugins and templates other people make and sell (server/creatorStore.ts,
 // the rules and money in shared/creatorStore.ts). Shown in every hub's gallery (LifeHub, FamilyHub, WorkHub)
 // for everyone but students. Screens: the shelves, a plugin's page, a creator's page (follow, tip, bundle),
 // the maker (CreatorStudio), Arise Credits, using a plugin you have, and Arise's review queue (admins).
-// A plugin someone makes is data the Plugin Kit's own tools draw (KitPlugin), never code (App Store 2.5.2).
+// A plugin someone makes is data the Plugin Kit's own tools draw (KitPlugin), never code (App Store 2.5.2). A template
+// (kind "files", Dec 10, 2026) is files to download and/or a Google "Make a copy" link (FilesView).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, BadgeCheck, Ban, Coins, Flag, Gift, Hammer, Heart, Loader2, Package, Search, ShieldCheck, Star, Store, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Ban, Coins, Copy, Download, FileText, Flag, Gift, Hammer, Heart, Loader2, Package, Search, ShieldCheck, Star, Store, Trash2, Upload, UserPlus, Users } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
-import { isNativeApp } from "@/lib/nativeApp";
+import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { appleStoreReady, buyCreditsWithApple, creditPackApplePrice } from "@/lib/appleStore";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitDef, KitRecord } from "@shared/pluginKit";
-import { KIND_INFO, bundlePrice, creditsLabel, dollars, type CreatorDef, type CreditPack } from "@shared/creatorStore";
+import { KIND_INFO, bundlePrice, creditsLabel, dollars, fileKindLabel, fileSizeLabel, type CreatorDef, type CreatorFile, type CreditPack } from "@shared/creatorStore";
 import CreatorStudio from "./CreatorStudio";
 import PluginShots from "./PluginShots";
 import type { Plugin } from "@shared/pluginStore";
@@ -58,10 +59,41 @@ export function Back({ onClick, label = "Back" }: { onClick: () => void; label?:
   return <button type="button" onClick={onClick} className={`-ml-2 mb-3 inline-flex min-h-11 items-center gap-1 rounded-full pl-1 pr-3 text-[16px] font-semibold text-[var(--s-accent-text)] ${ring}`}><ArrowLeft className="h-5 w-5" />{label}</button>;
 }
 /** What's in a plugin, in a few words (shown before you buy it). */
-const inside = (d: CreatorDef) => d.kind === "checklist" ? `${d.items?.length ?? 0} checklist items`
+const inside = (d: CreatorDef) => d.kind === "files" ? [d.files?.length ? `${d.files.length} file${d.files.length === 1 ? "" : "s"}` : "", d.linkKind ?? ""].filter(Boolean).join(" and a ") || "Template files"
+  : d.kind === "checklist" ? `${d.items?.length ?? 0} checklist items`
   : d.kind === "cards" ? `${d.cards?.length ?? 0} ${d.noun || "card"}s`
   : d.kind === "log" ? `A daily ${d.unit || "count"} tracker${d.goal ? `, goal ${d.goal}` : ""}`
   : `A list with ${(d.fields ?? []).map((f) => f.label).join(", ") || "your fields"}`;
+
+/** Open a download or Google link: Safari in the iPhone app, a new tab on the web. */
+const openLink = (url: string) => { if (isNativeApp()) openOutside(url); else window.open(url, "_blank", "noopener"); };
+/** A template's files (name, kind, size), with download or remove buttons when given. */
+export function FileRows({ files, linkKind, empty, onOpen, onRemove }: { files: Pick<CreatorFile, "name" | "size">[]; linkKind?: string; empty?: string; onOpen?: (i: number) => void; onRemove?: (i: number) => void }) {
+  if (!files.length && !linkKind) return empty ? <p className="text-[14px] text-[var(--s-faint)]">{empty}</p> : null;
+  return <ul className="divide-y divide-[var(--s-line)]" data-testid="creator-file-rows">
+    {files.map((f, i) => <li key={`${f.name}${i}`} className="flex items-center gap-3 py-2.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-raised)] text-[var(--s-accent-text)]"><FileText className="h-[18px] w-[18px]" aria-hidden /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-semibold text-[var(--s-text)]">{f.name}</span><span className="text-[12.5px] text-[var(--s-faint)]">{fileKindLabel(f.name)} · {fileSizeLabel(f.size)}</span></span>
+      {onOpen && <button type="button" onClick={() => onOpen(i)} className={`${softBtn} min-h-9 shrink-0 px-4 text-[13px]`}><Download className="h-4 w-4" />Download</button>}
+      {onRemove && <button type="button" onClick={() => onRemove(i)} className={`${btn} min-h-9 shrink-0 px-3 text-[var(--s-sub)]`} aria-label={`Remove ${f.name}`}><Trash2 className="h-4 w-4" /></button>}
+    </li>)}
+    {linkKind && <li className="flex items-center gap-3 py-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--s-raised)] text-[var(--s-accent-text)]"><Copy className="h-[18px] w-[18px]" aria-hidden /></span><span className="min-w-0 flex-1 text-[14.5px] font-semibold text-[var(--s-text)]">{linkKind}<span className="block text-[12.5px] font-normal text-[var(--s-faint)]">Your own copy in Google</span></span></li>}
+  </ul>;
+}
+type FilesOf = { files: { name: string; size: number; url: string }[]; link: string; linkKind: string };
+/** A template you have (or are checking): download each file, or make your own copy of its Google file. */
+function FilesView({ id, api, say, pending }: { id: string; api: Api; say: (m: string) => void; pending?: boolean }) {
+  const [d, setD] = useState<FilesOf | null>(null);
+  const load = useCallback(() => api<FilesOf>(`/api/creator/files/${id}${pending ? "?pending=1" : ""}`).then(setD).catch((e) => say(e.message)), [api, id, pending, say]);
+  useEffect(() => { void load(); }, [load]);
+  if (!d) return <Spin />;
+  return <div className="space-y-3" data-testid="creator-files">
+    {d.files.length > 0 && <FileRows files={d.files} onOpen={(i) => (d.files[i].url ? openLink(d.files[i].url) : say("That file isn't available right now. Try again in a minute."))} />}
+    {d.link && <button type="button" onClick={() => openLink(d.link)} className={solid} data-testid="creator-google-copy"><Copy className="h-4 w-4" />Make my own copy ({d.linkKind || "Google"})</button>}
+    {!d.files.length && !d.link && <p className="text-[14px] text-[var(--s-faint)]">Nothing to download.</p>}
+    <p className="text-[12.5px] text-[var(--s-faint)]">Download links last an hour; come back here any time for new ones.</p>
+  </div>;
+}
 
 export default function CreatorShelf({ token, isAdmin, say, today, startOn }: { token: string | null; isAdmin: boolean; say: (m: string) => void; today: string; startOn?: "studio" }) {
   const api = useCreatorApi(token);
@@ -129,10 +161,10 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
   return <div className="space-y-7">
     <section className={`overflow-hidden p-5 sm:p-6 ${card}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
       <p className="text-[12px] font-bold uppercase tracking-[.12em] text-[var(--s-accent-text)]">Marketplace</p>
-      <h2 className="mt-1 text-[26px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">Plugins from people like you</h2>
-      <p className="mt-1.5 max-w-lg text-[15px] text-[var(--s-sub)]">Checklists, trackers, lists and card decks other people made. Every one is checked by Arise before it's listed. Make your own and sell it: you keep 70%.</p>
+      <h2 className="mt-1 text-[26px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">Plugins and templates from people like you</h2>
+      <p className="mt-1.5 max-w-lg text-[15px] text-[var(--s-sub)]">Templates (Google Sheets, Excel, docs, slides, pictures and more), checklists, trackers and card decks other people made. Every one is checked by Arise before it's listed. Sell your own: you keep 70%.</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => go({ k: "studio" })} className={solid} data-testid="creator-make"><Hammer className="h-4 w-4" />Make a plugin</button>
+        <button type="button" onClick={() => go({ k: "studio" })} className={solid} data-testid="creator-make"><Upload className="h-4 w-4" />Sell a template or plugin</button>
         <CreditsChip credits={credits} go={go} />
         {isAdmin && <button type="button" onClick={() => go({ k: "queue" })} className={softBtn} data-testid="creator-queue-open"><ShieldCheck className="h-4 w-4" />Review queue</button>}
       </div>
@@ -146,7 +178,7 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
     <section aria-labelledby="cs-browse" className="space-y-3">
       <h2 id="cs-browse" className={h2}>Browse</h2>
       <label className="relative block">
-        <span className="sr-only">Search plugins people made</span>
+        <span className="sr-only">Search plugins and templates people made</span>
         <Search className="pointer-events-none absolute left-3 top-3 h-[18px] w-[18px] text-[var(--s-faint)]" />
         <input value={q} onChange={(e) => setQ(e.target.value)} inputMode="search" placeholder="Search by name, creator or category" className={`${field} pl-10`} data-testid="creator-search" />
       </label>
@@ -159,7 +191,7 @@ function Home({ api, say, go, credits, isAdmin }: Common & { isAdmin: boolean })
         : <div className={`p-8 text-center ${card}`}>
             <Store className="mx-auto h-8 w-8 text-[var(--s-faint)]" />
             <p className="mt-2 font-bold text-[var(--s-text)]">{q ? "Nothing matches that yet." : "Nothing here yet."}</p>
-            <p className="mt-1 text-sm text-[var(--s-sub)]">Be the first: make a plugin and it can be listed here once Arise checks it.</p>
+            <p className="mt-1 text-sm text-[var(--s-sub)]">Be the first: upload a template or make a plugin, and it can be listed here once Arise checks it.</p>
           </div>}
     </section>
   </div>;
@@ -212,13 +244,13 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
       <div><dt className="text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">Kind</dt><dd className="mt-0.5 text-[13px] font-semibold text-[var(--s-sub)]">{KIND_INFO[d.kind].label}</dd></div>
       <div><dt className="text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">People</dt><dd className="mt-0.5 text-[13px] font-semibold text-[var(--s-sub)]">{p.buyers.toLocaleString("en-US")}</dd></div>
     </dl>
-    {/* App Store-style screenshots, like every plugin in the gallery (shared/pluginShots.ts). */}
-    <PluginShots plugin={{ id: p.id, hub: "life", name: d.name, tagline: d.tagline, description: d.description, features: d.features, category: d.category, icon: d.icon, color: d.color, target: { kind: "section", section: "home" } } as unknown as Plugin} icon={(() => { const I = kitIcon(d.icon); return <I strokeWidth={2.2} />; })()} />
+    {/* App Store-style screenshots, like every plugin in the gallery (shared/pluginShots.ts); a template shows its files. */}
+    {d.kind === "files" ? <section className={`p-5 ${card}`} aria-labelledby="cs-included"><h2 id="cs-included" className="mb-1 text-[17px] font-bold text-[var(--s-text)]">What's included</h2><FileRows files={d.files ?? []} linkKind={d.linkKind} /></section> : <PluginShots plugin={{ id: p.id, hub: "life", name: d.name, tagline: d.tagline, description: d.description, features: d.features, category: d.category, icon: d.icon, color: d.color, target: { kind: "section", section: "home" } } as unknown as Plugin} icon={(() => { const I = kitIcon(d.icon); return <I strokeWidth={2.2} />; })()} />}
     <section className={`space-y-3 p-5 ${card}`}>
       <p className="text-[15px] leading-relaxed text-[var(--s-text)]">{d.description}</p>
       <ul className="space-y-1.5">{d.features.map((f) => <li key={f} className="flex gap-2 text-[14.5px] text-[var(--s-sub)]"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--s-accent-text)]" />{f}</li>)}</ul>
       <p className="flex items-center gap-2 border-t border-[var(--s-line)] pt-3 text-[13.5px] font-semibold text-[var(--s-sub)]"><Package className="h-4 w-4" />{inside(d)} · {d.category}</p>
-      <p className="flex items-center gap-2 text-[12.5px] text-[var(--s-faint)]"><ShieldCheck className="h-4 w-4" />Checked by Arise before it was listed. What you keep in it stays private to you.</p>
+      <p className="flex items-center gap-2 text-[12.5px] text-[var(--s-faint)]"><ShieldCheck className="h-4 w-4" />{d.kind === "files" ? "Checked by Arise before it was listed. Download it any time after you get it." : "Checked by Arise before it was listed. What you keep in it stays private to you."}</p>
     </section>
 
     <section aria-labelledby="cs-reviews" className="space-y-3">
@@ -239,7 +271,7 @@ function PluginPage({ id, api, say, go, back, credits, setCredits }: Common & { 
     {!p.mine && <section className="flex flex-wrap gap-2 border-t border-[var(--s-line)] pt-4">
       {reporting
         ? <div className="w-full space-y-2"><p className="text-[14px] font-semibold text-[var(--s-text)]">What's wrong with it?</p>
-            <div className="flex flex-wrap gap-2">{["It's spam or a copy", "It's offensive", "It doesn't work", "It's misleading"].map((r) => <button key={r} type="button" onClick={() => report(r)} className={`${btn} min-h-10 bg-[var(--s-raised)] text-[14px] text-[var(--s-text)]`}>{r}</button>)}
+            <div className="flex flex-wrap gap-2">{["It's spam or a copy", "It isn't theirs to sell", "It's offensive", "It doesn't work", "It's misleading"].map((r) => <button key={r} type="button" onClick={() => report(r)} className={`${btn} min-h-10 bg-[var(--s-raised)] text-[14px] text-[var(--s-text)]`}>{r}</button>)}
               <button type="button" onClick={() => setReporting(false)} className={`${btn} min-h-10 text-[14px] text-[var(--s-sub)]`}>Cancel</button></div></div>
         : <button type="button" onClick={() => setReporting(true)} className={`${btn} min-h-10 bg-[var(--s-raised)] text-[14px] text-[var(--s-sub)]`} data-testid="creator-report"><Flag className="h-4 w-4" />Report</button>}
     </section>}
@@ -345,9 +377,10 @@ function Wallet({ api, token, say, back, credits, setCredits, refreshCredits, ne
 
 function UsePlugin({ id, api, say, back, today }: Common & { id: string; today: string }) {
   const [kit, setKit] = useState<KitDef | null>(null);
+  const [kind, setKind] = useState("");
   const [records, setRecordsState] = useState<KitRecord[]>([]);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => { api<{ records: KitRecord[]; kit: KitDef }>(`/api/creator/records/${id}`).then((d) => { setKit(d.kit); setRecordsState(d.records); }).catch((e) => { say(e.message); back(); }); }, [api, id, say, back]);
+  useEffect(() => { api<{ records: KitRecord[]; kit: KitDef; kind?: string }>(`/api/creator/records/${id}`).then((d) => { setKit(d.kit); setKind(d.kind ?? ""); setRecordsState(d.records); }).catch((e) => { say(e.message); back(); }); }, [api, id, say, back]);
   const setRecords = (update: (all: KitRecord[]) => KitRecord[]) => setRecordsState((all) => {
     const next = update(all);
     window.clearTimeout(timer.current);
@@ -355,6 +388,10 @@ function UsePlugin({ id, api, say, back, today }: Common & { id: string; today: 
     return next;
   });
   if (!kit) return <><Back onClick={back} /><Spin /></>;
+  if (kind === "files") return <div data-testid="creator-use"><Back onClick={back} />
+    <h1 className="mb-3 text-[24px] font-bold text-[var(--s-text)]">{kit.name}</h1>
+    <div className={`p-4 sm:p-5 ${card}`}><FilesView id={id} api={api} say={say} /></div>
+  </div>;
   return <div data-testid="creator-use"><Back onClick={back} />
     <div className="rounded-2xl bg-white p-4 text-slate-900 sm:p-6"><KitPlugin def={kit} records={records} setRecords={setRecords} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></div>
   </div>;
@@ -377,8 +414,10 @@ function Queue({ api, say, back }: Common) {
               <p className="mt-1 text-[14px] text-[var(--s-sub)]">{d.tagline}</p></div></div>
           <p className="text-[14px] text-[var(--s-text)]">{d.description}</p>
           <ul className="list-disc pl-5 text-[13.5px] text-[var(--s-sub)]">{d.features.map((f) => <li key={f}>{f}</li>)}</ul>
-          <details className="rounded-xl bg-[var(--s-raised)] p-3 text-[13.5px] text-[var(--s-sub)]"><summary className="cursor-pointer font-semibold text-[var(--s-text)]">Everything in it ({inside(d)})</summary>
-            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans">{(d.items ?? []).join("\n") || (d.cards ?? []).map((c) => c.a ? `${c.t} | ${c.a}` : c.t).join("\n") || (d.fields ?? []).map((f) => `${f.label} (${f.type})`).join("\n") || `${d.unit ?? ""} ${d.ask ?? ""}`}</pre></details>
+          {d.kind === "files" ? <details className="rounded-xl bg-[var(--s-raised)] p-3 text-[13.5px] text-[var(--s-sub)]"><summary className="cursor-pointer font-semibold text-[var(--s-text)]">Open the files ({inside(d)})</summary>
+            <div className="mt-2"><FilesView id={p.id} api={api} say={say} pending /></div></details>
+          : <details className="rounded-xl bg-[var(--s-raised)] p-3 text-[13.5px] text-[var(--s-sub)]"><summary className="cursor-pointer font-semibold text-[var(--s-text)]">Everything in it ({inside(d)})</summary>
+            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap font-sans">{(d.items ?? []).join("\n") || (d.cards ?? []).map((c) => c.a ? `${c.t} | ${c.a}` : c.t).join("\n") || (d.fields ?? []).map((f) => `${f.label} (${f.type})`).join("\n") || `${d.unit ?? ""} ${d.ask ?? ""}`}</pre></details>}
           <input value={notes[p.id] ?? ""} onChange={(e) => setNotes({ ...notes, [p.id]: e.target.value })} maxLength={300} placeholder="Why it's being sent back (they see this)" className={field} aria-label="Note to the creator" />
           <div className="flex flex-wrap gap-2"><button type="button" onClick={() => decide(p.id, true)} className={solid} data-testid="creator-approve">Approve</button><button type="button" onClick={() => decide(p.id, false)} className={softBtn}>{p.status === "hidden" && !p.pending ? "Take it down" : "Send back"}</button></div>
         </article>; })}

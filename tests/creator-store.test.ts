@@ -157,3 +157,63 @@ test("a creator's bundle: their paid plugins at once, 30% off three", async () =
   assert.equal((await run("GET", "/api/creator/payouts", maker)).body.cents, creatorCut(418));
   assert.equal((await run("POST", "/api/creator/c/:handle/bundle", buyer, { params: { handle: "maker" }, body: { ids } })).code, 400, "nothing charged twice");
 });
+
+// Dec 10, 2026: "the seller marketplace where users can sell their templates, or upload their templates - google
+// sheets, pictures (all files), Microsoft excel sheets etc".
+test("templates: files and a Google copy link, kept from everyone but the maker, buyers and the check", async () => {
+  const { cleanGoogleLink, creatorFileProblem, publicDef, CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
+  assert.equal(CREATOR_STORE_OPEN, true);
+  assert.equal(cleanGoogleLink("https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/edit#gid=0"), "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/copy");
+  for (const bad of ["https://docs.google.com.evil.io/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/edit", "javascript:alert(1)", "https://drive.google.com/x"]) assert.equal(cleanGoogleLink(bad), "", bad);
+  for (const ok of ["Budget.xlsx", "plan.PDF", "photo.heic", "deck.key", "pack.zip", "sheet.numbers"]) assert.equal(creatorFileProblem(ok, 1000), "", ok);
+  for (const no of ["setup.exe", "run.sh", "page.html", "logo.svg", "app.apk", "noext"]) assert.ok(creatorFileProblem(no, 1000), no);
+  assert.ok(creatorFileProblem("big.mp4", 51 * 1048576));
+
+  const kv = createMemoryKv();
+  const { app, run } = fakeApp();
+  const signed: string[] = [];
+  registerCreatorRoutes(app, ((_q: any, _s: any, n: any) => n()) as any, {
+    kv, isAdmin: (req) => !!req.user?.isAdmin, stripeKey: async () => "sk_test",
+    files: { uploadUrl: async (key) => `https://store.example/up/${key}`, downloadUrl: async (key, name) => { signed.push(key); return `https://store.example/dl/${key}?name=${name}`; } },
+  });
+  const maker = { id: 1, role: "parent" }, buyer = { id: 2, role: "parent" }, stranger = { id: 3, role: "teacher" }, kid = { id: 4, role: "student" }, admin = { id: 9, role: "teacher", isAdmin: true };
+  await run("PUT", "/api/creator/me", maker, { body: { handle: "sheetsbyme" } });
+  assert.equal((await run("POST", "/api/creator/upload-url", maker, { body: { name: "virus.exe", size: 100 } })).code, 400);
+  const up = await run("POST", "/api/creator/upload-url", maker, { body: { name: "Budget 2027.xlsx", size: 20480 } });
+  assert.match(up.body.key, /^u\/1\/[a-f0-9]{16}\.xlsx$/);
+  assert.equal(up.body.url, `https://store.example/up/${up.body.key}`);
+  assert.equal((await run("POST", "/api/creator/upload-url", kid, { body: { name: "a.pdf", size: 10 } })).code, 403, "not on student accounts");
+
+  const def = { kind: "files", name: "Family Budget", tagline: "A monthly budget for the whole family", description: "Every bill, every paycheck and what's left, with totals for each month.", features: ["Monthly totals", "Bills list"], category: "Money & home",
+    files: [{ key: up.body.key, name: "Budget 2027.xlsx", size: 20480 }, { key: "u/3/0123456789abcdef.pdf", name: "Someone else's.pdf", size: 10 }],
+    link: "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/edit" };
+  const made = await run("POST", "/api/creator/plugins", maker, { body: { def, price: 0 } });
+  const id = made.body.plugin.id;
+  assert.deepEqual(made.body.plugin.def.files.map((f: any) => f.name), ["Budget 2027.xlsx"], "only files from the maker's own folder");
+  assert.equal(made.body.plugin.def.link, "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/copy");
+  assert.equal((await run("POST", "/api/creator/plugins/:id/submit", maker, { params: { id } })).code, 200);
+  assert.equal((await run("GET", "/api/creator/files/:id", stranger, { params: { id } })).code, 403, "not before it's theirs");
+  const check = await run("GET", "/api/creator/files/:id", admin, { params: { id }, query: { pending: "1" } });
+  assert.deepEqual(check.body.files.map((f: any) => f.name), ["Budget 2027.xlsx"]);
+  await run("POST", "/api/creator/admin/:id/decide", admin, { params: { id }, body: { ok: true } });
+
+  // Browsing shows the names and sizes, never where the files are or the Google link.
+  const page = await run("GET", "/api/creator/plugins/:id", stranger, { params: { id } });
+  assert.deepEqual(page.body.plugin.def.files, [{ key: "", name: "Budget 2027.xlsx", size: 20480 }]);
+  assert.equal(page.body.plugin.def.link, undefined);
+  assert.equal(page.body.plugin.def.linkKind, "Google Sheet");
+  const gallery = await run("GET", "/api/creator/gallery", stranger, { query: {} });
+  assert.ok(!JSON.stringify(gallery.body).includes(up.body.key) && !JSON.stringify(gallery.body).includes("/copy"));
+  assert.deepEqual(publicDef(made.body.plugin.def).files?.[0].key, "");
+
+  // Once someone has it: download links and the copy link.
+  await run("POST", "/api/creator/plugins/:id/get", buyer, { params: { id } });
+  const got = await run("GET", "/api/creator/files/:id", buyer, { params: { id } });
+  assert.equal(got.code, 200);
+  assert.equal(got.body.files[0].url, `https://store.example/dl/${up.body.key}?name=Budget 2027.xlsx`);
+  assert.equal(got.body.link, "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123/copy");
+  assert.equal((await run("GET", "/api/creator/records/:id", buyer, { params: { id } })).body.kind, "files");
+  // The maker's own editor still has everything.
+  const mine = (await run("GET", "/api/creator/me", maker)).body.mine[0];
+  assert.equal(mine.def.files[0].key, up.body.key);
+});

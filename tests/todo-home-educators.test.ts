@@ -43,16 +43,21 @@ test("the removed pages are out of the sitemap and redirect to the homepage on a
   for (const p of ["/", "/plugin-store/", "/iphone-duo-to-do-app/", "/iphone-duo-split-screen-guide/", "/for-teachers/", "/forms/", "/family-to-do-app/"]) assert.ok(!re.test(p), p);
 });
 
-// Dec 8, 2026: "Get paid" and the Plugin Store are one section, not too long, with Coming soon kept.
+// Dec 8, 2026: "Get paid" and the Plugin Store are one section, not too long. Dec 10, 2026: the marketplace opened,
+// for templates (Google Sheets, Excel, docs, pictures and more) as well as plugins.
 test("the home page explains selling plugins in one section, with the store's real numbers", async () => {
   const home = read("client/public/educator.html");
   const { CREATOR_SHARE, PRICE_TIERS } = await import("../shared/creatorStore");
   assert.match(home, /<section class="mk" id="creators"/);
-  assert.match(home, /Make a plugin\. Sell it\. <span class="gradient-text">Get paid\.<\/span>/);
+  assert.match(home, /Sell your templates\. <span class="gradient-text">Get paid\.<\/span>/);
+  assert.ok(home.includes("Google Sheets, Excel, docs, slides, pictures and more"));
   assert.ok(home.includes(`You'll keep ${CREATOR_SHARE * 100}% of every sale and every tip`));
-  // Selling isn't open yet (shared/creatorStore.ts CREATOR_STORE_OPEN): the page says so.
-  assert.match(home, /<span class="mk-soon">Coming soon<\/span>/);
-  assert.ok(!home.includes('href="/app#/signin?create">Start making plugins'), "no button to start selling before it opens");
+  // Selling is open (shared/creatorStore.ts CREATOR_STORE_OPEN): the page says so, with a button to start.
+  const { CREATOR_STORE_OPEN } = await import("../shared/creatorStore");
+  assert.equal(CREATOR_STORE_OPEN, true);
+  assert.match(home, /<span class="mk-soon">Now open<\/span>/);
+  assert.ok(home.includes('<a class="mk-btn solid" href="/app#/signin?create">Start selling</a>'));
+  assert.ok(!/coming soon/i.test(home.slice(home.indexOf('id="creators"'), home.indexOf('id="founder"')).replace(/<style>[\s\S]*?<\/style>/g, "")), "no Coming soon left in the section");
   assert.ok(home.includes(`Math.floor(c*${CREATOR_SHARE})`), "the earnings picker uses the store's share");
   for (const c of PRICE_TIERS) assert.ok(home.includes(`data-c="${c}"`), `price ${c}`);
   // An example, labeled as one; no made-up ratings or reviews.

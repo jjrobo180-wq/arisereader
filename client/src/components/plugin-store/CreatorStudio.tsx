@@ -1,19 +1,20 @@
 // The plugin maker in "Marketplace" (CreatorShelf.tsx): your creator name, what you've earned and your
 // payouts (Stripe), your plugins and where each one is (draft, being checked, listed, sent back), and the
-// editor: pick a kind (checklist, list, daily tracker, card deck), fill it in, see it live, set a price,
-// send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleDollarSign, Eye, Loader2, Plus, Send, Trash2 } from "lucide-react";
+// editor: pick a kind (checklist, list, daily tracker, card deck, template files), fill it in, see it live, set a
+// price, send it to Arise for a check. Everything is checked the same way on the server (shared/creatorStore.ts).
+// Template files (Dec 10, 2026) go straight from the browser to storage through a signed upload link.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CircleDollarSign, Eye, Link2, Loader2, Plus, Send, Trash2, Upload } from "lucide-react";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitRecord } from "@shared/pluginKit";
 import {
-  CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_TIERS, cleanCreatorDef, creatorCut, creditsLabel, dollars, toKitDef,
-  type CreatorDef, type CreatorKind,
+  CREATOR_CATEGORIES, CREATOR_COLORS, CREATOR_FILES_MAX, CREATOR_FILE_MAX_MB, CREATOR_FILE_TYPES, CREATOR_ICONS, CREATOR_KINDS, KIND_INFO, PRICE_TIERS, cleanCreatorDef, cleanGoogleLink,
+  creatorCut, creatorFileProblem, creditsLabel, dollars, toKitDef, type CreatorDef, type CreatorKind,
 } from "@shared/creatorStore";
-import { Back, CTile, card, field, ring, softBtn, solid, btn, type Api, type CView } from "./CreatorShelf";
+import { Back, CTile, FileRows, card, field, ring, softBtn, solid, btn, type Api, type CView } from "./CreatorShelf";
 
 type Me = {
   me: { handle: string; bio: string } | null; credits: number;
@@ -25,7 +26,7 @@ const STATUS: Record<string, [string, string]> = {
   draft: ["Draft", "bg-[var(--s-raised)] text-[var(--s-sub)]"], review: ["Being checked", "bg-amber-100 text-amber-800"], live: ["Listed", "bg-emerald-100 text-emerald-800"],
   rejected: ["Sent back", "bg-rose-100 text-rose-800"], hidden: ["Hidden after reports", "bg-rose-100 text-rose-800"],
 };
-const blank = (kind: CreatorKind): CreatorDef => ({ kind, name: "", tagline: "", description: "", features: [], category: "Everyday", icon: "ListChecks", color: CREATOR_COLORS[0], ...(kind === "list" ? { fields: [{ label: "Name", type: "text" }], statuses: [] } : {}), ...(kind === "cards" ? { noun: "card", cards: [] } : {}), ...(kind === "checklist" ? { items: [] } : {}) });
+const blank = (kind: CreatorKind): CreatorDef => ({ kind, name: "", tagline: "", description: "", features: [], category: "Everyday", icon: kind === "files" ? "FileSpreadsheet" : "ListChecks", color: CREATOR_COLORS[0], ...(kind === "list" ? { fields: [{ label: "Name", type: "text" }], statuses: [] } : {}), ...(kind === "cards" ? { noun: "card", cards: [] } : {}), ...(kind === "checklist" ? { items: [] } : {}), ...(kind === "files" ? { files: [], link: "" } : {}) });
 const backTo = () => (isNativeApp() ? "https://arisetodo.com/" : window.location.href.split("#")[0].split("?")[0]);
 
 export default function CreatorStudio({ api, say, today, openPlugin }: { api: Api; say: (m: string) => void; today: string; openPlugin: (id: string) => void }) {
@@ -45,8 +46,11 @@ export default function CreatorStudio({ api, say, today, openPlugin }: { api: Ap
     <Earnings api={api} say={say} me={me} reload={load} />
     <section aria-labelledby="st-mine" className="space-y-3">
       <div className="flex items-end justify-between gap-3">
-        <h2 id="st-mine" className="text-[22px] font-bold text-[var(--s-text)]">Your plugins</h2>
-        <button type="button" onClick={() => setEditing({ def: blank("checklist"), price: 0 })} className={solid} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
+        <h2 id="st-mine" className="text-[22px] font-bold text-[var(--s-text)]">Your plugins and templates</h2>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEditing({ def: blank("files"), price: 0 })} className={solid} data-testid="creator-new-template"><Upload className="h-4 w-4" />Upload a template</button>
+          <button type="button" onClick={() => setEditing({ def: blank("checklist"), price: 0 })} className={softBtn} data-testid="creator-new"><Plus className="h-4 w-4" />New plugin</button>
+        </div>
       </div>
       {me.mine.length ? <ul className="space-y-3">{me.mine.map((p) => {
         const [label, tone] = STATUS[p.status] ?? STATUS.draft;
@@ -62,9 +66,9 @@ export default function CreatorStudio({ api, say, today, openPlugin }: { api: Ap
             <button type="button" onClick={async () => { if (!window.confirm(`Take down ${p.def.name || "this plugin"}? People who have it keep it.`)) return; try { const r = await api<{ message: string }>(`/api/creator/plugins/${p.id}`, "DELETE"); say(r.message); void load(); } catch (e: any) { say(e.message); } }} className={`${btn} text-[var(--s-sub)]`}><Trash2 className="h-4 w-4" />Take down</button>
           </div>
         </li>;
-      })}</ul> : <p className={`p-6 text-center text-[15px] text-[var(--s-sub)] ${card}`}>You haven't made one yet. Tap New plugin: a checklist, a list, a daily tracker or a deck of cards.</p>}
+      })}</ul> : <p className={`p-6 text-center text-[15px] text-[var(--s-sub)] ${card}`}>Nothing yet. Upload a template (Google Sheets, Excel, docs, slides, pictures and more), or make a plugin: a checklist, a list, a daily tracker or a deck of cards.</p>}
     </section>
-    <p className="text-[12.5px] text-[var(--s-faint)]">You keep 70% of every sale and tip; Arise keeps 30%, which covers the App Store's and card company's cut. Arise checks every plugin before it's listed and can remove one that breaks the rules.</p>
+    <p className="text-[12.5px] text-[var(--s-faint)]">You keep 70% of every sale and tip; Arise keeps 30%, which covers the App Store's and card company's cut. Arise checks every plugin and template before it's listed and can remove one that breaks the rules. Only sell what you made or have the right to sell.</p>
   </div>;
 }
 
@@ -124,11 +128,11 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
   const label = "block text-[13px] font-bold text-[var(--s-sub)]";
   return <div className="space-y-5" data-testid="creator-editor">
     <Back onClick={onDone} label="Your plugins" />
-    <h1 className="text-[26px] font-bold text-[var(--s-text)]">{start.id ? "Edit plugin" : "New plugin"}</h1>
+    <h1 className="text-[26px] font-bold text-[var(--s-text)]">{def.kind === "files" ? (start.id ? "Edit template" : "Upload a template") : start.id ? "Edit plugin" : "New plugin"}</h1>
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         {!start.id && <fieldset><legend className={label}>What kind?</legend>
-          <div className="mt-1 grid grid-cols-2 gap-2">{CREATOR_KINDS.map((k) => <button key={k} type="button" aria-pressed={def.kind === k} onClick={() => setDef({ ...blank(k), name: def.name, tagline: def.tagline, description: def.description, features: def.features, category: def.category, icon: def.icon, color: def.color })}
+          <div className="mt-1 grid grid-cols-2 gap-2">{CREATOR_KINDS.map((k) => <button key={k} type="button" aria-pressed={def.kind === k} onClick={() => setDef({ ...blank(k), name: def.name, tagline: def.tagline, description: def.description, features: def.features, category: def.category, icon: def.icon === blank(def.kind).icon ? blank(k).icon : def.icon, color: def.color })}
             className={`rounded-xl border p-3 text-left ${ring} ${def.kind === k ? "border-[var(--s-accent)] bg-[var(--s-accent-soft)]" : "border-[var(--s-line)] bg-[var(--s-surface)]"}`}>
             <span className="block text-[15px] font-bold text-[var(--s-text)]">{KIND_INFO[k].label}</span><span className="text-[12.5px] text-[var(--s-sub)]">{KIND_INFO[k].blurb}</span></button>)}</div></fieldset>}
         <label className={label}>Name<input value={def.name} onChange={(e) => set({ name: e.target.value })} maxLength={40} className={`${field} mt-1`} data-testid="creator-name" /></label>
@@ -150,6 +154,7 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
           <label className={label}>Daily goal (optional)<input value={def.goal ?? ""} onChange={(e) => set({ goal: Number(e.target.value) || undefined })} inputMode="decimal" className={`${field} mt-1`} /></label>
           <label className={`${label} col-span-2`}>The question each day<input value={def.ask ?? ""} onChange={(e) => set({ ask: e.target.value })} maxLength={80} placeholder="How many cups of water today?" className={`${field} mt-1`} /></label>
         </div>}
+        {def.kind === "files" && <FilesEditor api={api} say={say} def={def} set={set} />}
         {def.kind === "cards" && <>
           <label className={label}>Each one is a…<input value={def.noun ?? ""} onChange={(e) => set({ noun: e.target.value })} maxLength={20} placeholder="question, tip, prompt" className={`${field} mt-1`} /></label>
           <label className={label}>Cards (one per line, at least 5; add " | " and an answer to hide it until tapped)<textarea value={(def.cards ?? []).map((c) => (c.a ? `${c.t} | ${c.a}` : c.t)).join("\n")} onChange={(e) => set({ cards: e.target.value.split("\n").map((l) => { const [t, ...a] = l.split(" | "); return a.length ? { t, a: a.join(" | ") } : { t }; }) })} rows={8} className={`${field} mt-1`} /></label>
@@ -167,7 +172,9 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
 
       <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start" aria-label="Preview">
         <div className={`flex items-center gap-3 p-4 ${card}`}><CTile def={def} size="lg" /><div className="min-w-0"><p className="truncate text-[17px] font-bold text-[var(--s-text)]">{def.name || "Your plugin"}</p><p className="truncate text-[13.5px] text-[var(--s-sub)]">{def.tagline || "Its tagline"}</p><p className="text-[13px] font-bold text-[var(--s-accent-text)]">{creditsLabel(price)}</p></div></div>
-        <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><SuperBoundary key={JSON.stringify(kit)} name="The preview"><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></SuperBoundary></div>
+        {def.kind === "files"
+          ? <div className={`p-4 ${card}`}><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">What people get</p><FileRows files={def.files ?? []} linkKind={cleanGoogleLink(def.link) ? (cleanCreatorDef(def).def.linkKind ?? "") : ""} empty="Add files or a Google link." /></div>
+          : <div className="rounded-2xl bg-white p-4 text-slate-900"><p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-400">Try it: this is what people get</p><SuperBoundary key={JSON.stringify(kit)} name="The preview"><KitPlugin def={kit} records={records} setRecords={(u) => setRecords(u)} today={today} makeId={() => Math.random().toString(36).slice(2, 12)} say={say} /></SuperBoundary></div>}
         {problems.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13.5px] text-amber-900" data-testid="creator-problems">Before it can be checked, it needs {problems.join(", ")}.</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy || def.name.trim().length < 1} onClick={() => save(false)} className={softBtn}>Save</button>
@@ -175,5 +182,44 @@ function Editor({ api, say, today, start, payoutsReady, onDone }: { api: Api; sa
         </div>
       </aside>
     </div>
+  </div>;
+}
+
+const ACCEPT = Object.keys(CREATOR_FILE_TYPES).map((e) => `.${e}`).join(",");
+/** A template's files and Google link. Each file goes from this device straight to storage (a signed link from
+ *  POST /api/creator/upload-url); the server only keeps files in the maker's own folder. */
+function FilesEditor({ api, say, def, set }: { api: Api; say: (m: string) => void; def: CreatorDef; set: (patch: Partial<CreatorDef>) => void }) {
+  const [busy, setBusy] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const label = "block text-[13px] font-bold text-[var(--s-sub)]";
+  const add = async (chosen: File[]) => {
+    let next = [...(def.files ?? [])];
+    for (const f of chosen) {
+      if (next.length >= CREATOR_FILES_MAX) { say(`A template can hold up to ${CREATOR_FILES_MAX} files.`); break; }
+      const problem = creatorFileProblem(f.name, f.size);
+      if (problem) { say(problem); continue; }
+      setBusy(`Uploading ${f.name}…`);
+      try {
+        const u = await api<{ url: string; key: string }>("/api/creator/upload-url", "POST", { name: f.name, size: f.size });
+        const r = await fetch(u.url, { method: "PUT", headers: { "Content-Type": f.type || "application/octet-stream", "x-upsert": "false" }, body: f });
+        if (!r.ok) throw new Error(`${f.name} didn't upload. Check your connection and try again.`);
+        next = [...next, { key: u.key, name: f.name.slice(0, 120), size: f.size }];
+        set({ files: next });
+      } catch (e: any) { say(e.message); }
+    }
+    setBusy("");
+    if (input.current) input.current.value = "";
+  };
+  const badLink = !!def.link?.trim() && !cleanGoogleLink(def.link);
+  return <div className="space-y-3" data-testid="creator-files-editor">
+    <fieldset className="space-y-2"><legend className={label}>Files (up to {CREATOR_FILES_MAX}, {CREATOR_FILE_MAX_MB} MB each)</legend>
+      {(def.files ?? []).length > 0 && <FileRows files={def.files ?? []} onRemove={(i) => set({ files: (def.files ?? []).filter((_, j) => j !== i) })} />}
+      <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" id="creator-file-input" onChange={(e) => void add(Array.from(e.target.files ?? []))} data-testid="creator-file-input" />
+      <label htmlFor="creator-file-input" className={`${softBtn} cursor-pointer ${busy ? "pointer-events-none opacity-60" : ""}`}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}{busy || "Add files"}</label>
+      <p className="text-[12.5px] text-[var(--s-faint)]">Excel, Numbers, CSV, Word, Pages, PowerPoint, Keynote, PDF, pictures, Photoshop, Illustrator, Figma, Procreate, audio, video, fonts or a zip.</p>
+    </fieldset>
+    <label className={label}><span className="flex items-center gap-1.5"><Link2 className="h-4 w-4" />Google Sheets, Docs or Slides link (optional)</span>
+      <input value={def.link ?? ""} onChange={(e) => set({ link: e.target.value })} inputMode="url" autoCapitalize="none" autoCorrect="off" placeholder="https://docs.google.com/spreadsheets/d/…" className={`${field} mt-1`} data-testid="creator-google-link" /></label>
+    <p className={`text-[12.5px] ${badLink ? "text-rose-600" : "text-[var(--s-faint)]"}`}>{badLink ? "That isn't a Google Sheets, Docs or Slides link." : "In Google, set Share to \"Anyone with the link can view\". People who get your template get a \"Make a copy\" link, so your own stays yours."}</p>
   </div>;
 }
