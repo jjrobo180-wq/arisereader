@@ -40,7 +40,7 @@ test("the route is public (no sign-in) and registered; the page reads it live", 
 
 test("the homepage links to it, search engines know it, and the iPhone app leaves it out", () => {
   assert.match(read("client/public/educator.html"), /<nav class="nav-links" id="navLinks" aria-label="Main navigation"><a href="\/plugin-store\/">Plugin Store<\/a>/);
-  assert.match(read("server/index.ts"), /\{ path: "\/plugin-store\/", lastmod: "2026-12-08", priority: "0\.9" \}/);
+  assert.match(read("server/index.ts"), /\{ path: "\/plugin-store\/", lastmod: "2026-12-1\d", priority: "0\.9" \}/);
   assert.match(read(".github/scripts/prune_todo_bundle.sh"), /\n  plugin-store\n/);
 });
 

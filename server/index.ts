@@ -48,8 +48,10 @@ app.get("/robots.txt", (req, res, next) => {
 // The Arise To Do pages search engines should know about (all static pages in client/public).
 // Update `lastmod` when a page's content changes.
 const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
-  { path: "/", lastmod: "2026-12-07", priority: "1.0" },
-  { path: "/plugin-store/", lastmod: "2026-12-08", priority: "0.9" },
+  { path: "/", lastmod: "2026-12-10", priority: "1.0" },
+  { path: "/plugin-store/", lastmod: "2026-12-10", priority: "0.9" },
+  // The Arise Notes homepage (served below for visitors; its own app links keep working on both sites).
+  { path: "/notes/", lastmod: "2026-12-10", priority: "0.8" },
   { path: "/iphone-duo-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/split-screen-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/iphone-duo-split-screen-guide/", lastmod: "2026-10-24", priority: "0.8" },
@@ -59,7 +61,7 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   // Who it's for (script/industryPages.ts): the list, one page per job and one for everyone.
 ];
 /** Arise To Do's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
-const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
+const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/" && p.path !== "/notes/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
 
 app.get("/sitemap.xml", (req, res, next) => {
   if (!isAriseTodoHostname(req)) return next();
