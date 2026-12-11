@@ -13,7 +13,8 @@ import {
 import { API_BASE } from "@/lib/queryClient";
 import { TEAM_CHAT_OPEN, takeTeamChatOpen } from "@/lib/teamChatLink";
 import "@/messengerLooks.css";
-import { DEFAULT_MESSENGER_LOOK, MESSENGER_LOOKS, MESSENGER_LOOK_KEY, isMessengerLook, lookVars, type MessengerLook } from "@shared/messengerLooks";
+import { DEFAULT_MESSENGER_LOOK, MESSENGER_LOOKS, MESSENGER_LOOK_KEY, isMessengerLook, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
+import { useNight } from "@/lib/useNight";
 import TeamCall from "./TeamCall";
 import {
   CHAT_LIMITS, PRESENCE_LABEL, REACTIONS, REACTION_LABEL, TEAM_COLORS, callLine, channelConv, fileSize, initials, isImage, mergeMsgs, msgHtml, personColor, preview, threads,
@@ -88,6 +89,11 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const [look, setLookState] = useState<MessengerLook>(() => { try { const v = localStorage.getItem(MESSENGER_LOOK_KEY); return isMessengerLook(v) ? v : DEFAULT_MESSENGER_LOOK; } catch { return DEFAULT_MESSENGER_LOOK; } });
   const setLook = (l: MessengerLook) => { setLookState(l); try { localStorage.setItem(MESSENGER_LOOK_KEY, l); } catch { /* this visit only */ } };
   const [lookOpen, setLookOpen] = useState(false);
+  // Night mode in the hub turns the Messenger dark in every look (Dec 11, 2026: it stayed a white panel at night).
+  // The layout stays the picked look's; only the colors become the night ones.
+  const hubNight = useNight(hub === "work" ? "work" : "life");
+  const nightColors = hubNight && !lookById(look).colors?.dark;
+  const colorVars = nightColors ? lookVars(look === "lilac" ? "lilacnight" : "night") : lookVars(look);
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
   const api = useCallback(async <T,>(path: string, method = "GET", body?: unknown): Promise<T> => {
     const r = await fetch(`${API_BASE}/api/team-chat${path}`, { method, cache: "no-store", headers: { ...auth, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
@@ -166,7 +172,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const meDot = state.me.presence === "offline" ? "offline" : state.me.presence === "auto" ? "available" : state.me.presence === "away" ? "away" : state.me.presence;
 
   return (
-    <div className="relative flex h-[calc(100dvh-15rem-env(safe-area-inset-bottom))] min-h-[440px] overflow-hidden rounded-[1.75rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_10px_34px_#17152b0d] lg:h-[calc(100dvh-9.5rem)] lg:min-h-[560px]" data-testid="team-chat" data-msg-look={look} style={lookVars(look) as CSSProperties} ref={rootRef}>
+    <div className="relative flex h-[calc(100dvh-15rem-env(safe-area-inset-bottom))] min-h-[440px] overflow-hidden rounded-[1.75rem] border border-[#e7e8f0] bg-white text-slate-900 shadow-[0_10px_34px_#17152b0d] lg:h-[calc(100dvh-9.5rem)] lg:min-h-[560px]" data-testid="team-chat" data-msg-look={look} data-msg-night={nightColors ? "" : undefined} style={colorVars as CSSProperties} ref={rootRef}>
       {/* The rail: Activity, Chat, Teams, Saved. */}
       <nav aria-label="Chat" data-tc-rail className="hidden w-[76px] shrink-0 flex-col items-center gap-1.5 bg-[#f0eefb] py-3 lg:flex">
         <button type="button" onClick={() => setDialog({ kind: "status" })} className="mb-2 rounded-full" aria-label={`Your status: ${PRESENCE_LABEL[state.me.presence]}`} title="Set your status"><Avatar id={state.me.id} name={state.me.name} size={40} dot={meDot} /></button>

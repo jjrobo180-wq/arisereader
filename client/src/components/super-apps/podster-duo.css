@@ -129,3 +129,18 @@
 .pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #ffffff !important; box-shadow: inset 0 0 0 1px #ebebea !important; }
 .pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6e5ae0 !important; }
 .pod-duo.pod-duo-night [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #191730 !important; box-shadow: inset 0 0 0 1px #2c2a4c !important; }
+
+/* On a phone (Dec 11, 2026): the tab row fits more before it scrolls, Edit is just its icon behind a hairline so it no
+   longer covers the last tab ("Radio" was cut in half), and the Pod Modes cards get a little more room for their names. */
+@media (max-width: 640px) {
+  .pod-duo .sx-tabs-row { gap: 16px; padding-right: 14px; }
+  .pod-duo .sx-tab { font-size: 14px; }
+  .pod-duo .sx-edit { min-width: 36px; justify-content: center; padding: 0 0 0 10px; margin-left: 2px; border-left: 1px solid #ebebea; border-radius: 0; }
+  .pod-duo .sx-edit .sx-edit-label { display: none; }
+  .pod-duo.pod-duo-night .sx-edit { border-left-color: #2c2a4c; }
+  .pod-duo [data-testid="pod-quiet-modes"] .pod-quiet-mode { gap: 8px; padding: 9px 8px; }
+  .pod-duo [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { width: 28px; height: 28px; }
+}
+/* Night: the Pod Modes icons on a dark tile, not a pale lilac one. */
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { background: #26234a !important; color: #a99cf5 !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#787774\] { color: #9a97b8 !important; }

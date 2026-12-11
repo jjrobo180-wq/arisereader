@@ -1,33 +1,33 @@
 /* Arise Messenger's looks (shared/messengerLooks.ts). The Messenger's root (components/TeamChat.tsx) carries
    data-msg-look and the look's colors as --m-* variables; these rules paint the Messenger with them. "Original" sets
    no variables and none of this applies. Scoped to the Messenger, so nothing else in the app changes. */
-[data-msg-look]:not([data-msg-look="original"]) { font-family: var(--m-font) !important; background: var(--m-card) !important; color: var(--m-text) !important; border-color: var(--m-line) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.bg-white, .bg-white\/90) { background-color: var(--m-card) !important; }
-[data-msg-look]:not([data-msg-look="original"]) .bg-slate-50 { background-color: var(--m-soft) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.bg-slate-100, .bg-slate-200) { background-color: var(--m-chip) !important; }
-[data-msg-look]:not([data-msg-look="original"]) .bg-\[\#eef0f6\] { background-color: var(--m-in-bg) !important; }
-[data-msg-look]:not([data-msg-look="original"]) .bg-\[\#fafafd\] { background-color: var(--m-list) !important; }
-[data-msg-look]:not([data-msg-look="original"]) .bg-\[\#eeeafe\] { background-color: var(--m-sel) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.bg-\[\#6e5ae0\], .bg-\[\#5b4fe0\]) { background-color: var(--m-accent) !important; box-shadow: none !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.hover\:bg-\[\#5b4fe0\]:hover) { background-color: var(--m-accent-hover) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.bg-violet-50, .bg-violet-100) { background-color: var(--m-accent-soft) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.text-violet-600, .text-violet-700, .text-violet-800, .text-violet-900, .text-\[\#4c3fb8\], .text-\[\#5b4fe0\]) { color: var(--m-accent-ink) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.border-\[\#e7e8f0\], .border-slate-200, .border-slate-100) { border-color: var(--m-line) !important; }
-[data-msg-look]:not([data-msg-look="original"]) .border-\[\#6e5ae0\] { border-color: var(--m-accent) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--m-text) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--m-muted) !important; }
-[data-msg-look]:not([data-msg-look="original"]) input::placeholder, [data-msg-look]:not([data-msg-look="original"]) textarea::placeholder { color: var(--m-muted) !important; }
-[data-msg-look]:not([data-msg-look="original"]) :is(input, textarea, [contenteditable="true"]) { color: var(--m-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) { font-family: var(--m-font) !important; background: var(--m-card) !important; color: var(--m-text) !important; border-color: var(--m-line) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-white, .bg-white\/90) { background-color: var(--m-card) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-slate-50 { background-color: var(--m-soft) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-slate-100, .bg-slate-200) { background-color: var(--m-chip) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#eef0f6\] { background-color: var(--m-in-bg) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#fafafd\] { background-color: var(--m-list) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .bg-\[\#eeeafe\] { background-color: var(--m-sel) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-\[\#6e5ae0\], .bg-\[\#5b4fe0\]) { background-color: var(--m-accent) !important; box-shadow: none !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.hover\:bg-\[\#5b4fe0\]:hover) { background-color: var(--m-accent-hover) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.bg-violet-50, .bg-violet-100) { background-color: var(--m-accent-soft) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-violet-600, .text-violet-700, .text-violet-800, .text-violet-900, .text-\[\#4c3fb8\], .text-\[\#5b4fe0\]) { color: var(--m-accent-ink) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.border-\[\#e7e8f0\], .border-slate-200, .border-slate-100) { border-color: var(--m-line) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) .border-\[\#6e5ae0\] { border-color: var(--m-accent) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-slate-900, .text-slate-800, .text-slate-700) { color: var(--m-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(.text-slate-600, .text-slate-500, .text-slate-400) { color: var(--m-muted) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) input::placeholder, :is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) textarea::placeholder { color: var(--m-muted) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) :is(input, textarea, [contenteditable="true"]) { color: var(--m-text) !important; }
 /* The side rail and the list beside it. */
-[data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] { background: var(--m-rail) !important; }
-[data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] button { color: var(--m-rail-text) !important; }
-[data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] button[aria-pressed="true"] { background: var(--m-rail-sel) !important; color: var(--m-rail-sel-text) !important; }
-[data-msg-look]:not([data-msg-look="original"]) aside[data-tc-list] { background: var(--m-list) !important; }
-[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-phone-rail"] { background: var(--m-chip) !important; }
-[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-phone-rail"] button[aria-pressed="true"] { background: var(--m-card) !important; color: var(--m-accent-ink) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] { background: var(--m-rail) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] button { color: var(--m-rail-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) nav[data-tc-rail] button[aria-pressed="true"] { background: var(--m-rail-sel) !important; color: var(--m-rail-sel-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) aside[data-tc-list] { background: var(--m-list) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-phone-rail"] { background: var(--m-chip) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-phone-rail"] button[aria-pressed="true"] { background: var(--m-card) !important; color: var(--m-accent-ink) !important; }
 /* Their bubbles; mine take the accent through bg-[#6e5ae0] above. */
-[data-msg-look]:not([data-msg-look="original"]) [data-testid="tc-bubble"].bg-\[\#eef0f6\] { color: var(--m-text) !important; }
-[data-msg-look]:not([data-msg-look="original"]) [data-tc-head] { background: var(--m-card) !important; backdrop-filter: none !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-testid="tc-bubble"].bg-\[\#eef0f6\] { color: var(--m-text) !important; }
+:is([data-msg-look]:not([data-msg-look="original"]), [data-msg-night]) [data-tc-head] { background: var(--m-card) !important; backdrop-filter: none !important; }
 
 /* The prototype layout (every look but Original): the "Arise Messenger: 10 prototypes" canvas, piece by piece. */
 /* The whole page, like Arise Mail: fixed from the hub's side menu to the edges on a computer, edge to edge on a phone. */
@@ -113,5 +113,13 @@ html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-p
   :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { border-radius: 0 18px 18px 0; }
 }
 /* At night, the bits that stay light otherwise. */
-:is([data-msg-look="night"], [data-msg-look="lilacnight"]) :is(.bg-amber-50) { background-color: #3a2f12 !important; }
-:is([data-msg-look="night"], [data-msg-look="lilacnight"]) .ring-amber-200 { --tw-ring-color: #6b5520 !important; }
+:is([data-msg-look="night"], [data-msg-look="lilacnight"], [data-msg-night]) :is(.bg-amber-50) { background-color: #3a2f12 !important; }
+:is([data-msg-look="night"], [data-msg-look="lilacnight"], [data-msg-night]) .ring-amber-200 { --tw-ring-color: #6b5520 !important; }
+/* Night mode in the hub (Dec 11, 2026): the Messenger follows it in every look, Original included, with the night
+   colors (TeamChat sets data-msg-night and the "Quiet at night" or "Lilac panel at night" variables). These are the
+   light bits the rules above don't reach. */
+[data-msg-night] :is(.hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover, .hover\:bg-white\/60:hover, .hover\:bg-violet-50:hover) { background-color: var(--m-sel) !important; }
+[data-msg-night] :is(.bg-violet-50\/60, .bg-sky-50, .bg-emerald-50, .bg-rose-50, .bg-rose-50\/60, .bg-rose-100) { background-color: var(--m-soft) !important; }
+[data-msg-night] .bg-\[\#f0eefb\] { background-color: var(--m-rail) !important; }
+[data-msg-night] :is(.border-white, .border-slate-300) { border-color: var(--m-line) !important; }
+[data-msg-night] { color-scheme: dark; box-shadow: none !important; }

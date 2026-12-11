@@ -6,7 +6,6 @@
 import { isNativeApp } from "@/lib/nativeApp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { API_BASE } from "@/lib/queryClient";
 import { applySignal, emptyEarshot, type Earshot, type PodEpisode, type Signal } from "@shared/earshot";
 import { superAppOf } from "@shared/superApps";
 import type { Family } from "@shared/familyHub";
@@ -17,7 +16,7 @@ import { setWikiMeter } from "../../../../podscroll/wikiPlayer";
 import { downloads, installDownloads } from "../../../../podscroll/downloads";
 import { installCarPlay } from "../../../../podscroll/carplay";
 import { PagePicker, PageStrip, SuperHead, useSuperPages } from "./SuperShell";
-import { podDevice, syncDuoPodPush } from "./podsterLink";
+import { podDevice, podsterBase, syncDuoPodPush } from "./podsterLink";
 import "./podster-duo.css";
 
 type PlayerTab = "openmic" | "social" | "library";
@@ -44,7 +43,10 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const { token, user } = useAuth();
   const { pages, save } = useSuperPages(app, family, setFamily);
   const [picking, setPicking] = useState(false);
-  const base = (API_BASE || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
+  // In the iPhone app the page's own address is capacitor://localhost, where there's no server: Podster's requests,
+  // audio and live rooms go to the app's server instead. (They went to the app itself, so the home page's podcast
+  // cards stayed grey placeholders forever: the owner, Dec 11, 2026.)
+  const base = podsterBase();
   const device = useMemo(podDevice, []);
   const student = user?.role === "student";
 

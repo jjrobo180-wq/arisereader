@@ -31,7 +31,9 @@ export function ModesRow({ es, update, onOpen, onNew, onDrive, onNews, onNewsRad
     const card = (key: string, label: string, sub: string, icon: ReactNode, onClick: () => void, tag?: string, testId?: string) => <button key={key} type="button" onClick={onClick} data-testid={testId}
       className="flex min-w-0 items-center gap-2.5 rounded-xl border border-[#ebebea] bg-white p-2.5 text-left hover:bg-[#f7f7f5] pod-quiet-mode">
       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#efecfd] text-[#6e5ae0]">{icon}</span>
-      <span className="min-w-0 flex-1"><span className="flex min-w-0 items-center gap-1.5 text-[13.5px] font-semibold text-[#191919]"><span className="truncate">{label}</span>{tag && <span className="shrink-0 text-[9.5px] font-bold uppercase text-[#dc2626]">{tag}</span>}</span><span className="block truncate text-xs text-[#787774]">{sub}</span></span>
+      {/* The name gets the card's whole width and wraps to two lines on a phone, and the Live or Fresh tag sits on the line
+         under it (Dec 11, 2026: "Live Ne… LIVE" and "Mornin… FRESH" were cut short side by side). */}
+      <span className="min-w-0 flex-1"><span className="line-clamp-2 break-words text-[13.5px] font-semibold leading-tight text-[#191919]">{label}</span><span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-[#787774]">{tag && <span className="shrink-0 text-[9.5px] font-bold uppercase text-[#dc2626]">{tag}</span>}<span className="truncate">{sub}</span></span></span>
     </button>;
     return <section aria-label="Pod Modes" className="mb-6" data-testid="pod-quiet-modes">
       <div className="flex items-center justify-between gap-3">
