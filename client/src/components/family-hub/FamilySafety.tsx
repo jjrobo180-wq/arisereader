@@ -83,10 +83,12 @@ function Radar({ members, places, center }: { members: Member[]; places: SafetyP
     return { x: C + (dx / len) * r, y: C - (dy / len) * r };
   };
   const rings = [0.25, 0.5, 0.75, 1].map((f) => ({ r: R * f, d: Math.pow(10, f * Math.log10(1 + far)) - 1 }));
+  // A place where someone is now is named on their card, so its name here would sit under their dot.
+  const taken = new Set(spots.flatMap((m) => m.inside));
   return <svg viewBox={`0 0 ${W} ${W}`} className="fs-radar mx-auto block w-full max-w-[340px] rounded-[1.4rem]" role="img" aria-label="Family radar: where everyone sharing is, around you">
-    {rings.map((g, i) => <g key={i}><circle cx={C} cy={C} r={g.r} className="fs-radar-ring" /><text x={C + 4} y={C - g.r + 12} className="fs-radar-label">{sayDistance(g.d)}</text></g>)}
+    {rings.map((g, i) => <g key={i}><circle cx={C} cy={C} r={g.r} className="fs-radar-ring" /><text x={C + g.r * 0.707 + 3} y={C + g.r * 0.707 + 11} className="fs-radar-label">{sayDistance(g.d)}</text></g>)}
     <text x={C} y={14} textAnchor="middle" className="fs-radar-label">N</text>
-    {places.map((p) => { const q = pos(p); return <g key={p.id}><circle cx={q.x} cy={q.y} r={6} className="fs-radar-place" /><text x={q.x} y={q.y + 17} textAnchor="middle" className="fs-radar-label">{p.name}</text></g>; })}
+    {places.map((p) => { const q = pos(p); return <g key={p.id}><circle cx={q.x} cy={q.y} r={6} className="fs-radar-place" />{!taken.has(p.id) && <text x={q.x} y={q.y + 18} textAnchor="middle" className="fs-radar-label">{p.name}</text>}</g>; })}
     {spots.map((m) => { const q = pos(m.fix!); const col = colorOf(members, m.id); return <g key={m.id}>
       <circle cx={q.x} cy={q.y} r={13} fill={col} stroke="var(--fs-card)" strokeWidth={2.5} />
       <text x={q.x} y={q.y + 4.5} textAnchor="middle" fill="#ffffff" fontSize={12} fontWeight={900}>{m.name.trim().charAt(0).toUpperCase()}</text>

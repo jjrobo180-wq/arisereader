@@ -29,6 +29,7 @@ async function serve(ctx: BrowserContext, label: string, theme: string) {
   let saved = structuredClone(base);
   saved.family = { ...saved.family, sections: { ...(saved.family.sections || {}), safety: true }, layout: { ...(saved.family.layout || {}), theme, lookAt: "2030-01-01T00:00:00.000Z" } };
   let updatedAt = "2026-11-13T16:23:15.371Z";
+  let work: any = { visibleTabs: { safety: true } };
   await ctx.route("**/*", async (route) => {
     const req = route.request(), url = new URL(req.url());
     const json = (b: unknown, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(b) });
@@ -39,6 +40,10 @@ async function serve(ctx: BrowserContext, label: string, theme: string) {
       if (p === "/api/todo-plan") return json(plan);
       if (p === "/api/family-safety") return json(familySafetySample());
       if (p.startsWith("/api/family-safety/")) return json({ ok: true, settings: familySafetySample().settings, places: familySafetySample().places });
+      if (p === "/api/teacher-hub/workspace") {
+        if (req.method() === "PUT") { work = (req.postDataJSON() as any)?.workspace ?? work; return json({ ok: true, updatedAt: new Date().toISOString() }); }
+        return json({ workspace: work, updatedAt: "2026-12-06T00:00:00.000Z" });
+      }
       if (p === "/api/arise-todo/workspace") {
         if (req.method() === "PUT") { saved = (req.postDataJSON() as any).workspace; updatedAt = new Date(Date.parse(updatedAt) + 1000).toISOString(); return json({ success: true, updatedAt }); }
         if (url.searchParams.get("since") === updatedAt) return json({ unchanged: true, updatedAt });
@@ -108,6 +113,14 @@ const shoot = async (page: Page, name: string) => {
   problems += found.length;
   note(`${name}: ${found.length ? found.length + " hard to read" : "all text readable"}`);
   for (const f of found) note(`  ${f}`);
+  // The hub's own bars and drawers are fixed to the screen; a full-page picture would lay them over Family Safety.
+  await page.evaluate(() => {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>("body *"))) {
+      if (el.closest("[data-testid=family-safety]") || el.querySelector("[data-testid=family-safety]")) continue;
+      const pos = getComputedStyle(el).position;
+      if (pos === "fixed" || pos === "sticky") el.style.visibility = "hidden";
+    }
+  }).catch(() => {});
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage: true }).catch(() => {});
   shots++;
 };
