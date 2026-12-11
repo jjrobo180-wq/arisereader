@@ -3,7 +3,7 @@
 // Run with: npx tsx --test tests/bank-money-sync.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { billForCharge, cashId, syncMoney, type BankTx } from "../shared/bankFeed";
+import { billForCharge, billTarget, cashId, splitSpending, syncMoney, type BankTx } from "../shared/bankFeed";
 import { emptyFamily, type Family } from "../shared/familyHub";
 import { budgetScreen, cleanMoney, type PlanBill } from "../shared/moneyPlan";
 
@@ -176,4 +176,47 @@ test("a Food bill made after the food charges came in still counts them", () => 
   assert.deepEqual(b.expenses.map((e) => e.id), ["bank-t3"], "Target is still shopping");
   // And again: nothing counted twice.
   assert.equal(dec(syncMoney(b, { tx: [] }, TODAY).family), 27.48);
+});
+
+// ─── Sorting a charge yourself (Dec 11, 2026) ───
+test("a charge can go to a bill, or be split: $10 off Food, the rest to Essentials", () => {
+  const food = bill({ id: "food", name: "Food", amount: 150, dueDay: 1 });
+  const ess = bill({ id: "ess", name: "Essentials", amount: 80, dueDay: 1 });
+  const target = tx({ id: "tg", amount: 22.91, category: "GENERAL_MERCHANDISE", merchant: "Target", date: "2026-12-08" });
+  const a = syncMoney(fam([food, ess]), { tx: [target] }, TODAY).family;
+  const x = a.expenses.find((e) => e.id === "bank-tg")!;
+  const b = splitSpending(a, x, [{ to: billTarget("ess"), amount: 12.91 }, { to: billTarget("food"), amount: 10 }]);
+  assert.equal(paidTo(b, "food"), 10);
+  assert.equal(paidTo(b, "ess"), 12.91);
+  assert.equal(b.expenses.length, 0, "it's all on the bills now");
+  // The bank doesn't put it back, and Money's own sorting leaves it alone.
+  const c = syncMoney(b, { tx: [target] }, TODAY).family;
+  assert.equal(c.expenses.length, 0);
+  assert.equal(paidTo(c, "food"), 10);
+  // Part to a category stays spending there, and isn't moved onto the Food bill later.
+  const d = splitSpending(a, x, [{ to: billTarget("food"), amount: 10 }, { to: a.expenses[0].categoryId, amount: 12.91 }]);
+  assert.deepEqual(d.expenses.map((e) => [e.id, e.amount]), [["bank-tg~2", 12.91]]);
+  assert.equal(paidTo(syncMoney(d, { tx: [] }, TODAY).family, "food"), 10);
+});
+
+test("food you sorted onto a category stays there; a Food bill only takes what you haven't sorted", () => {
+  const food = bill({ id: "food", name: "Food", amount: 150, dueDay: 1 });
+  const lunch = tx({ id: "l1", amount: 20, category: "FOOD_AND_DRINK", merchant: "Cafe", date: "2026-12-04" });
+  const a = syncMoney(fam([]), { tx: [lunch] }, TODAY).family;
+  const x = a.expenses[0];
+  const sorted = splitSpending(a, x, [{ to: x.categoryId, amount: 20 }]);
+  const b = syncMoney({ ...sorted, bills: [food] }, { tx: [] }, TODAY).family;
+  assert.equal(paidTo(b, "food"), 0, "you kept it as spending");
+  assert.equal(b.expenses.length, 1);
+});
+
+test("a pending charge you sorted isn't counted again when it posts", () => {
+  const food = bill({ id: "food", name: "Food", amount: 150, dueDay: 1 });
+  const pend = tx({ id: "p9", amount: 30, category: "GENERAL_MERCHANDISE", merchant: "Target", pending: true, date: "2026-12-10" });
+  const a = syncMoney(fam([food]), { tx: [pend], pendingIds: ["p9"] }, "2026-12-10").family;
+  const b = splitSpending(a, a.expenses[0], [{ to: billTarget("food"), amount: 10 }, { to: a.expenses[0].categoryId, amount: 20 }]);
+  const posted = tx({ id: "q9", pendingId: "p9", amount: 30, category: "GENERAL_MERCHANDISE", merchant: "Target", date: "2026-12-11" });
+  const c = syncMoney(b, { tx: [posted], pendingIds: [] }, "2026-12-11").family;
+  assert.equal(paidTo(c, "food"), 10);
+  assert.equal(c.expenses.reduce((s, e) => s + e.amount, 0), 20, "counted once");
 });

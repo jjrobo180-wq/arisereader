@@ -105,6 +105,37 @@ export type BankFeed = { tx: BankTx[]; cash?: BankCash[]; pendingIds?: string[] 
 export const pendingEntryId = (txId: string) => `bank-p-${txId}`.slice(0, 80);
 const PENDING = "bank-p-";
 
+// ─── Spending you've sorted yourself (Dec 11, 2026) ───────────────────────────
+// A charge can go to a bill (it comes off what's left to pay) or a category, or be split across several ("$10 of
+// this order was food, the rest essentials"). What you sort gets ids "<original>~<n>": the bank's syncing leaves
+// them alone (never moved toward a bill, never put back), and the original charge counts as already in Money.
+export type SpendLine = { to: string; amount: number };
+/** Where a line goes: "bill:<id>" or a budget category's id ("" is Other). */
+export const billTarget = (billId: string) => `bill:${billId}`;
+export const baseId = (id: string) => id.split("~")[0];
+export const isSorted = (id: string) => id.includes("~");
+
+/** Money with this spending sent where the lines say. The lines' amounts are the spending's whole amount. */
+export function splitSpending(f: Family, x: Expense, lines: SpendLine[]): Family {
+  const good = lines.filter((l) => l.amount > 0.004).map((l) => ({ ...l, amount: dollars(l.amount) }));
+  if (!good.length) return f;
+  const base = baseId(x.id);
+  const used = [...f.expenses.map((e) => e.id), ...f.money.payments.map((p) => p.id)].filter((id) => baseId(id) === base && isSorted(id)).map((id) => Number(id.split("~")[1]) || 0);
+  let n = Math.max(0, ...used);
+  // Only a bank charge needs the ~ ids; spending you typed in keeps its id for its first line.
+  const bank = base.startsWith("bank-");
+  const ids = good.map((_, i) => (!bank && i === 0 ? x.id : `${base}~${++n}`));
+  const month = x.date.slice(0, 7);
+  let next: Family = { ...f, expenses: f.expenses.filter((e) => e.id !== x.id) };
+  const added: Expense[] = [];
+  good.forEach((l, i) => {
+    if (l.to.startsWith("bill:")) {
+      next = { ...next, ...payBillInMonth({ money: next.money, bills: next.bills as PlanBill[], budget: next.budget }, month, l.to.slice(5), l.amount, x.date, ids[i]) };
+    } else added.push({ ...x, id: ids[i], categoryId: l.to, amount: l.amount });
+  });
+  return added.length ? { ...next, expenses: [...next.expenses, ...added] } : next;
+}
+
 const words = (b: Pick<Bill, "name" | "category">) => `${b.name} ${b.category}`.toLowerCase();
 /** What kind of bill a charge could pay, from Plaid's category, as words a bill's name or category would have. */
 function billKind(t: BankTx): RegExp | null {
@@ -163,7 +194,7 @@ function dropEntries(f: Family, ids: Set<string>): Family {
  *  (what's past it stays spending). Each charge once: one that's already gone toward a bill is left alone. */
 function countTowardSpendingBills(f: Family): Family {
   const paidIds = new Set(f.money.payments.map((p) => p.id));
-  const bankSpend = f.expenses.filter((e) => e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !paidIds.has(e.id));
+  const bankSpend = f.expenses.filter((e) => e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !paidIds.has(e.id) && !isSorted(e.id));
   const months = [...new Set(bankSpend.map((e) => e.date.slice(0, 7)))];
   let next = f;
   for (const m of months) {
@@ -172,7 +203,7 @@ function countTowardSpendingBills(f: Family): Family {
       const kind = GASSY.test(words(b)) && !FOODISH.test(words(b)) ? GASSY : FOODISH;
       const cats = new Set(next.budget.filter((c) => kind.test(c.name)).map((c) => c.id));
       const taken = new Set(next.money.payments.map((p) => p.id));
-      const list = next.expenses.filter((e) => e.date.slice(0, 7) === m && cats.has(e.categoryId) && e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !taken.has(e.id))
+      const list = next.expenses.filter((e) => e.date.slice(0, 7) === m && cats.has(e.categoryId) && e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !taken.has(e.id) && !isSorted(e.id))
         .sort((a, z) => a.date.localeCompare(z.date));
       for (const e of list) {
         const view = viewMonth(next.money, next.bills as PlanBill[], next.budget, m);
@@ -223,12 +254,12 @@ export function syncMoney(family: Family, feed: BankFeed, today: string): { fami
   if (Array.isArray(feed.pendingIds)) {
     const still = new Set(feed.pendingIds.map(pendingEntryId));
     const posted = new Set(feed.tx.filter((t) => !t.pending && t.pendingId).map((t) => pendingEntryId(t.pendingId!)));
-    const stale = new Set([...f.expenses.map((e) => e.id), ...f.money.payments.map((p) => p.id)].filter((id) => id.startsWith(PENDING) && (posted.has(id) || !still.has(id))));
+    const stale = new Set([...f.expenses.map((e) => e.id), ...f.money.payments.map((p) => p.id)].filter((id) => id.startsWith(PENDING) && !isSorted(id) && (posted.has(id) || !still.has(id))));
     f = dropEntries(f, stale);
   }
   const month = today.slice(0, 7);
-  const haveExp = new Set(f.expenses.map((e) => e.id));
-  const havePay = new Set(f.money.payments.map((p) => p.id));
+  const haveExp = new Set(f.expenses.flatMap((e) => [e.id, baseId(e.id)]));
+  const havePay = new Set(f.money.payments.flatMap((p) => [p.id, baseId(p.id)]));
   const haveInc = new Set(f.money.incomeLog.map((e) => e.id));
   const budget = [...f.budget];
   const expenses: Expense[] = [];
@@ -244,6 +275,8 @@ export function syncMoney(family: Family, feed: BankFeed, today: string): { fami
     if (raw.pending && (!Array.isArray(feed.pendingIds) || raw.amount <= 0)) continue;
     const t: BankTx = raw.pending ? { ...raw, pending: false } : raw;
     if (haveExp.has(id) || havePay.has(id) || haveInc.has(id)) continue;
+    // You sorted this charge yourself while it was pending: the posted one is that same purchase.
+    if (t.pendingId && (haveExp.has(pendingEntryId(t.pendingId)) || havePay.has(pendingEntryId(t.pendingId)))) { used.push(t.id); continue; }
     // Pay coming in: logged as income, on the paycheck it's closest to.
     if (t.amount < 0) {
       if (t.category !== "INCOME") continue;

@@ -18,6 +18,8 @@ import {
 } from "@shared/moneyPlan";
 import { Bar, Empty, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, shortDate, soft, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
+import { billTarget, splitSpending, type SpendLine } from "@shared/bankFeed";
+import { haptic } from "@/lib/haptics";
 import BudgetSetup, { type SetupResult } from "./BudgetSetup";
 import MonthCopy from "./MonthCopy";
 
@@ -80,6 +82,12 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const [source, setSource] = useState<IncomeSource | null>(null);
   const [held, setHeld] = useState<OnHand | null>(null);
   const [editExpense, setEditExpense] = useState<Expense | null>(null);
+  /** The bills a charge on this day can go toward, with what's left on each that month. */
+  const billsFor = (date: string): BillOption[] => {
+    const m = (date || inMonth).slice(0, 7);
+    const v = viewMonth(family.money, family.bills as PlanBill[], family.budget, m);
+    return v.bills.map((b) => ({ id: b.id, name: b.name, left: billStatus(v.plan, b, m, date || inMonth).left }));
+  };
   const [settings, setSettings] = useState(false);
   const [copying, setCopying] = useState(false);
   const [notYet, setNotYet] = useState<string[]>([]);
@@ -118,6 +126,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     const amount = Number(expense.amount);
     if (!(amount > 0) || !expense.date) { say("Enter an amount above zero."); return; }
     const row: Expense = { id: makeId(), categoryId: expense.categoryId, amount: cents(amount), date: expense.date, note: expense.note.trim().slice(0, 120) };
+    // A bill picked as the category: the amount comes off what's left on it (Dec 11, 2026).
+    if (row.categoryId.startsWith("bill:")) { setFamily((f) => splitSpending(f, { ...row, categoryId: "" }, [{ to: row.categoryId, amount: row.amount }])); setExpense({ ...expense, amount: "", note: "" }); say(`${money(row.amount)} paid toward ${bills.find((b) => b.id === row.categoryId.slice(5))?.name ?? "the bill"}`); return; }
     setFamily((f) => ({ ...f, expenses: [...f.expenses, row].slice(-8000) }));
     setExpense({ ...expense, amount: "", note: "" });
     say(`${money(row.amount)} added`);
@@ -235,7 +245,10 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   // otherwise two to a row, so the category and note never squeeze down to nothing.
   const spendFormEl = (wide: boolean) => <form onSubmit={addExpense} className={`grid grid-cols-2 gap-2 ${wide ? "sm:grid-cols-[110px_minmax(0,1fr)_minmax(0,1.2fr)_150px_auto] xl:grid-cols-2" : ""}`}>
     <input type="number" inputMode="decimal" min={0} step="0.01" value={expense.amount} onChange={(e) => setExpense({ ...expense, amount: e.target.value })} placeholder="$ 0.00" aria-label="Amount" className={inputClass} />
-    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className={inputClass}>{budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></select>
+    <select value={expense.categoryId} onChange={(e) => setExpense({ ...expense, categoryId: e.target.value })} aria-label="Category" className={inputClass}>
+      {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{billsFor(expense.date).map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}</option>)}</optgroup>}
+      <optgroup label="Categories">{budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></optgroup>
+    </select>
     <input value={expense.note} maxLength={120} onChange={(e) => setExpense({ ...expense, note: e.target.value })} placeholder="What for?" aria-label="Note" className={inputClass + ` col-span-2 ${wide ? "sm:col-span-1 xl:col-span-2" : ""}`} />
     <input type="date" value={expense.date} onChange={(e) => setExpense({ ...expense, date: e.target.value })} aria-label="Date" className={inputClass} />
     <button type="submit" className={primary}><Plus size={17} /> Add</button>
@@ -500,8 +513,16 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
     {source && <SourceEditor start={source} isNew={!view.plan.sources.some((x) => x.id === source.id)} month={month} onClose={() => setSource(null)}
       onSave={(s2) => { editThisMonth((v) => ({ ...v, sources: v.sources.some((x) => x.id === s2.id) ? v.sources.map((x) => (x.id === s2.id ? s2 : x)) : [...v.sources, s2] }), true); setSource(null); say(`${s2.name} saved`); }}
       onDelete={(s2) => { if (confirmed(`Remove "${s2.name}" from your income? Money already logged from it stays.`)) { editThisMonth((v) => ({ ...v, sources: v.sources.filter((x) => x.id !== s2.id) })); setSource(null); } }} />}
-    {editExpense && <ExpenseEditor start={editExpense} categories={budget} onClose={() => setEditExpense(null)}
-      onSave={(x) => { setFamily((f) => ({ ...f, expenses: f.expenses.map((e) => (e.id === x.id ? x : e)) })); setEditExpense(null); say("Saved"); }}
+    {editExpense && <ExpenseEditor start={editExpense} categories={budget} billsFor={billsFor} onClose={() => setEditExpense(null)}
+      onSave={(x, lines) => {
+        const real = lines.filter((l) => l.amount > 0.004);
+        // One part, still a category: an ordinary edit. Otherwise the parts go where they say.
+        if (real.length === 1 && !real[0].to.startsWith("bill:") && !x.id.startsWith("bank-")) setFamily((f) => ({ ...f, expenses: f.expenses.map((e) => (e.id === x.id ? { ...x, categoryId: real[0].to } : e)) }));
+        else setFamily((f) => splitSpending(f, x, real));
+        setEditExpense(null);
+        haptic("success");
+        say(real.some((l) => l.to.startsWith("bill:")) ? `Saved · ${real.filter((l) => l.to.startsWith("bill:")).map((l) => `${money(l.amount)} off ${bills.find((b) => b.id === l.to.slice(5))?.name ?? "the bill"}`).join(", ")}` : "Saved");
+      }}
       onDelete={(x) => { setFamily((f) => ({ ...f, expenses: f.expenses.filter((e) => e.id !== x.id) })); setEditExpense(null); say("Removed"); }} />}
     {settings && <SettingsDialog style={plan.style} cushion={plan.cushion} carry={!!plan.carryBills} onClose={() => setSettings(false)} onRedo={() => { setSettings(false); setSetup(true); }}
       onSave={(style, cushion, carry) => { setMoney((m) => ({ ...m, style, cushion, carryBills: carry || undefined })); setSettings(false); say("Settings saved"); }} />}
@@ -672,18 +693,54 @@ function SourceEditor({ start, isNew, month, onSave, onDelete, onClose }: { star
   </Modal>;
 }
 
-function ExpenseEditor({ start, categories, onSave, onDelete, onClose }: { start: Expense; categories: { id: string; name: string }[]; onSave: (x: Expense) => void; onDelete: (x: Expense) => void; onClose: () => void }) {
+/** A bill a charge can go toward: what's left to pay on it in the charge's month. */
+type BillOption = { id: string; name: string; left: number };
+
+/** Edit spending (Dec 11, 2026: "I should also be able to select category that exists in my bills … and also split"):
+ *  each part goes to a bill (it comes off what's left to pay) or a category. The first part is the rest of the amount. */
+function ExpenseEditor({ start, categories, billsFor, onSave, onDelete, onClose }: { start: Expense; categories: { id: string; name: string }[]; billsFor: (date: string) => BillOption[]; onSave: (x: Expense, lines: SpendLine[]) => void; onDelete: (x: Expense) => void; onClose: () => void }) {
   const [x, setX] = useState(start);
   const [amount, setAmount] = useState(String(start.amount));
+  const [first, setFirst] = useState(start.categoryId);
+  const [more, setMore] = useState<{ to: string; amount: string }[]>([]);
+  const bills = billsFor(x.date);
+  const total = cents(Number(amount) || 0);
+  const parts = more.reduce((t, m) => t + (Number(m.amount) || 0), 0);
+  const rest = cents(total - parts);
+  const options = <>
+    {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{bills.map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}{b.left > 0 ? ` · ${money(b.left)} left` : " · paid"}</option>)}</optgroup>}
+    <optgroup label="Categories">{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></optgroup>
+  </>;
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    if (!(total > 0) || !x.date) return;
+    if (rest < 0) return;
+    onSave({ ...x, amount: total, note: x.note.trim().slice(0, 120) }, [{ to: first, amount: rest }, ...more.map((m) => ({ to: m.to, amount: cents(Number(m.amount) || 0) }))]);
+  };
   return <Modal title="Edit spending" eyebrow="Budget" onClose={onClose}>
-    <form onSubmit={(e) => { e.preventDefault(); const n = Number(amount); if (n > 0 && x.date) onSave({ ...x, amount: cents(n), note: x.note.trim().slice(0, 120) }); }} className="space-y-4">
+    <form onSubmit={save} className="space-y-4" data-testid="expense-editor">
       <div className="grid grid-cols-2 gap-3">
         <Label text="Amount"><input autoFocus type="number" inputMode="decimal" min={0} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} /></Label>
         <Label text="Date"><input type="date" value={x.date} onChange={(e) => setX({ ...x, date: e.target.value })} className={inputClass} /></Label>
       </div>
-      <Label text="Category"><select value={x.categoryId} onChange={(e) => setX({ ...x, categoryId: e.target.value })} className={inputClass}>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}<option value="">Other</option></select></Label>
+      <div>
+        <p className="mb-1.5 text-sm font-semibold text-slate-700">{more.length ? "Split it" : "Goes to"}</p>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <select value={first} onChange={(e) => setFirst(e.target.value)} aria-label="Goes to" className={inputClass + " min-w-0 flex-1"} data-testid="expense-goes-to">{options}</select>
+            {more.length > 0 && <span className={`w-24 shrink-0 text-right text-sm font-semibold tabular-nums ${rest < 0 ? "text-rose-600" : "text-slate-700"}`} aria-label="The rest">{money(rest)}<span className="block text-[11px] font-medium text-slate-500">the rest</span></span>}
+          </div>
+          {more.map((m, i) => <div key={i} className="flex items-center gap-2" data-testid="expense-split-line">
+            <select value={m.to} onChange={(e) => setMore(more.map((v, j) => (j === i ? { ...v, to: e.target.value } : v)))} aria-label={`Part ${i + 2} goes to`} className={inputClass + " min-w-0 flex-1"}>{options}</select>
+            <input type="number" inputMode="decimal" min={0} step="0.01" value={m.amount} onChange={(e) => setMore(more.map((v, j) => (j === i ? { ...v, amount: e.target.value } : v)))} placeholder="$0.00" aria-label={`Part ${i + 2} amount`} className={inputClass + " w-24 shrink-0"} />
+            <button type="button" onClick={() => setMore(more.filter((_, j) => j !== i))} aria-label={`Remove part ${i + 2}`} className="grid h-10 w-8 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"><Trash2 size={16} /></button>
+          </div>)}
+          <button type="button" onClick={() => setMore([...more, { to: bills[0] ? billTarget(bills[0].id) : categories[0]?.id ?? "", amount: "" }])} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-bold text-[#6e5ae0] hover:bg-violet-50" data-testid="expense-split"><Plus size={16} /> Split</button>
+          {rest < 0 && <p className="text-xs font-medium text-rose-600">The parts add up to more than {money(total)}.</p>}
+        </div>
+      </div>
       <Label text="What for?"><input value={x.note} maxLength={120} onChange={(e) => setX({ ...x, note: e.target.value })} className={inputClass} /></Label>
-      <div className="flex gap-2"><button type="submit" className={primary + " flex-1"}><Check size={17} /> Save</button><button type="button" onClick={() => onDelete(x)} className={danger}><Trash2 size={17} /> Delete</button></div>
+      <div className="flex gap-2"><button type="submit" disabled={rest < 0} className={primary + " flex-1 disabled:opacity-50"}><Check size={17} /> Save</button><button type="button" onClick={() => onDelete(x)} className={danger}><Trash2 size={17} /> Delete</button></div>
     </form>
   </Modal>;
 }
