@@ -107,7 +107,7 @@ export default function FamilySafety({ say }: { say: (message: string) => void }
   const [webError, setWebError] = useState("");
 
   const load = useCallback(async () => {
-    try { const v = await call<View>(""); setView(v); setError(null); }
+    try { const v = await call<View>(""); if (!v || !Array.isArray(v.members) || !v.settings) throw new Error("Family Safety can't be reached right now."); setView(v); setError(null); }
     catch (e: any) { setError({ message: e.message, noFamily: e.code === "NO_FAMILY" }); }
   }, [call]);
   useEffect(() => { void load(); const t = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000); return () => window.clearInterval(t); }, [load]);
