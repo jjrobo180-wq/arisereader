@@ -2215,7 +2215,9 @@ export async function registerRoutes(
   // Arise Bank (shared/bankFeed.ts): bank and card accounts through Plaid, in every hub.
   try {
     registerBankRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-bank"), key: bankKey(), appUrl: APP_URL,
-      getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now(), sweep: true });
+      getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now(), sweep: true,
+      // A new purchase: a notification to confirm or deny it (Dec 11, 2026).
+      notify: (u, m) => notifyUser(u, m) });
   } catch (error: any) { console.error("[arise-bank] off:", error?.message); }
   // The menus' Most recent and Most used, kept with the account so the computer and the phone count together.
   try { registerMenuUseRoutes(app, authMiddleware, { store: supabaseMailStore(getAdminSupabase, "arise-prefs") }); } catch (error: any) { console.error("[menu-use] off:", error?.message); }

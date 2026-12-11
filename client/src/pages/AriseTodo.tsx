@@ -12,6 +12,7 @@ import ShareNews from "@/components/family-hub/ShareNews";
 import { Redirect, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { BankBridgeContext, useBankFeed } from "@/lib/bankBridge";
+import { BankReviewBanner } from "@/components/bank/BankReview";
 import { useTodoCloud } from "@/lib/useTodoCloud";
 import { smartDate, smartLabel } from "@shared/smartDate";
 import { REMINDERS_CONNECTED, appleRemindersAvailable, appleRemindersOn, readAppleReminders, rememberReminders, seenReminders, setAppleReminderDone, type PhoneReminder } from "@/lib/nativeAppleReminders";
@@ -935,7 +936,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
 
   const family = data.family;
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
-  useBankFeed(space, token, setFamily);
+  useBankFeed(space, token, setFamily, sync.loaded && !sync.recovery);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   const [menuPins, toggleMenuPin] = usePinnedPlugins(space === "life" ? "todo" : space === "family" ? "family" : `space:${space.slice(7)}`);
   const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,
@@ -2163,6 +2164,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <KitPlugin key={kitOpen} def={kitDef(kitOpen)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
           </div>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026). */}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
+          {/* A new bank purchase to confirm or deny (Dec 11, 2026): a notice anywhere in the hub but Money, where the list is. */}
+          {user && isOn("money", family) && shown !== "money" && <BankReviewBanner open={() => { setSection("money"); scrollToFocus("bank-review"); }} />}
           {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in the hub while the app is open. */}
           {user && isOn("teamchat", family) && <CallRinger token={token} hub={familySpace ? "family" : "life"} answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness
