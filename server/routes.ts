@@ -9,6 +9,7 @@ import { dedupeBooks } from "./bookDedupe";
 import { PLANS, aiProAccessFor, storageTierGb, isStoragePlanKind, grantLive, STORAGE_PLAN_KINDS } from "../shared/plans";
 import { FREE_STORAGE_BYTES } from "../shared/driveApp";
 import { registerDriveAppRoutes } from "./driveApp";
+import { describeWithOpenAI, registerMemoriesRoutes } from "./memories";
 import { registerLessonShareRoutes } from "./lessonShare";
 import { registerParaTeamRoutes, supabaseParaDb } from "./paraTeam";
 import { nameKey, registerAccountMergeRoutes, supabaseMergeDb, type Candidate } from "./accountMerge";
@@ -2008,25 +2009,32 @@ export async function registerRoutes(
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "Teacher"); },
     fileUrl: async (path, name) => { const { data } = await getAdminSupabase().storage.from("life-drive-photos").createSignedUrl(path, 3600); void name; return data?.signedUrl ?? null; },
   });
-  registerDriveAppRoutes(app, authMiddleware, raw, {
-    getAdminSupabase,
-    storageLimitFor: async (userId) => {
-      let best = 0;
-      for (const kind of STORAGE_PLAN_KINDS) {
-        const raw = await storage.getSetting(`plan_${kind}_${userId}`).catch(() => "");
-        if (!raw) continue;
-        try {
-          const grant = JSON.parse(raw);
-          if (grant?.kind === kind && Number(grant.ownerId) === userId && grantLive(grant)) {
-            best = Math.max(best, storageTierGb(kind) * 1024 * 1024 * 1024);
-          }
-        } catch { /* ignore malformed grant */ }
-      }
-      // Arise To Do Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
-      let unlimited = false;
-      try { const u: any = await storage.getUser(userId); unlimited = !!u && (await plans.todoUnlimited(u)).unlimited; } catch { /* Free's space still applies */ }
-      return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
-    },
+  // The account's storage space (free space, any storage add-on, To Do Unlimited's 50 GB): Drive and Memories share it.
+  const storageLimitFor = async (userId: number): Promise<number> => {
+    let best = 0;
+    for (const kind of STORAGE_PLAN_KINDS) {
+      const raw = await storage.getSetting(`plan_${kind}_${userId}`).catch(() => "");
+      if (!raw) continue;
+      try {
+        const grant = JSON.parse(raw);
+        if (grant?.kind === kind && Number(grant.ownerId) === userId && grantLive(grant)) {
+          best = Math.max(best, storageTierGb(kind) * 1024 * 1024 * 1024);
+        }
+      } catch { /* ignore malformed grant */ }
+    }
+    // Arise To Do Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
+    let unlimited = false;
+    try { const u: any = await storage.getUser(userId); unlimited = !!u && (await plans.todoUnlimited(u)).unlimited; } catch { /* Free's space still applies */ }
+    return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
+  };
+  registerDriveAppRoutes(app, authMiddleware, raw, { getAdminSupabase, storageLimitFor });
+  // Arise Memories (server/memories.ts): the family photo vault, in the same bucket and storage space as Drive.
+  registerMemoriesRoutes(app, authMiddleware, {
+    getAdminSupabase, storageLimitFor, aiMeter: plans.aiMeter,
+    getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v),
+    family: (userId) => familyPeople(userId),
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "You"); },
+    ...(process.env.OPENAI_API_KEY ? { describe: describeWithOpenAI } : {}),
   });
   registerDropAppRoutes(app, authMiddleware, raw, {
     getAdminSupabase,

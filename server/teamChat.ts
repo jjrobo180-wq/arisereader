@@ -754,7 +754,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       calls.calls.set(conv, c);
     }
     const already = c.peers.get(me.id);
-    const peer = { id: me.id, name: me.name, joinedAt: already?.joinedAt ?? nowMs(), seen: nowMs(), mic: flag(req.body?.mic, true), cam: flag(req.body?.cam, c.video), screen: false };
+    const peer = { id: me.id, name: me.name, joinedAt: already?.joinedAt ?? nowMs(), seen: nowMs(), mic: flag(req.body?.mic, true), cam: flag(req.body?.cam, c.video), screen: false, rec: false };
     c.peers.set(me.id, peer);
     c.everyone.add(me.id);
     // Answering stops the ring, here and on their other devices.
@@ -771,7 +771,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
         if (st.presence !== "dnd") await deps.notify(other.id, { title: `${me.name} is calling`.slice(0, 90), body: c.video ? "Video call in Arise Chat. Tap to answer." : "Call in Arise Chat. Tap to answer.", url: `${hubUrl(where.hub, conv)}&call=1`, tag: `tc-call-${conv}` }).catch(() => {});
       }
     }
-    res.json({ call: calls.view(c), you: me.id, peers: [...c.peers.values()].filter((p) => p.id !== me.id).map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen })), ...iceServersFor(me.id, nowMs()) });
+    res.json({ call: calls.view(c), you: me.id, peers: [...c.peers.values()].filter((p) => p.id !== me.id).map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen, rec: !!p.rec })), ...iceServersFor(me.id, nowMs()) });
   }));
   /** Passes a connection message (offer, answer, network route) to one other person in the same call. */
   app.post("/api/team-chat/c/:conv/call/signal", auth, callRoute(async (req, res, me) => {
@@ -788,14 +788,14 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     calls.push(to, { kind, conv, callId: c.id, from: me.id, name: me.name, data });
     res.json({ ok: true });
   }));
-  /** Mic, camera and screen sharing on or off; also says "still here". */
+  /** Mic, camera, screen sharing and Notetaker recording on or off; also says "still here". */
   app.post("/api/team-chat/c/:conv/call/state", auth, callRoute(async (req, res, me) => {
     const conv = req.params.conv;
     await place(conv, me);
     const c = inCall(conv, me, req.body?.callId);
     const p = c.peers.get(me.id)!;
-    const next = { mic: flag(req.body?.mic, p.mic), cam: flag(req.body?.cam, p.cam), screen: flag(req.body?.screen, p.screen) };
-    const changed = next.mic !== p.mic || next.cam !== p.cam || next.screen !== p.screen;
+    const next = { mic: flag(req.body?.mic, p.mic), cam: flag(req.body?.cam, p.cam), screen: flag(req.body?.screen, p.screen), rec: flag(req.body?.rec, !!p.rec) };
+    const changed = next.mic !== p.mic || next.cam !== p.cam || next.screen !== p.screen || next.rec !== !!p.rec;
     Object.assign(p, next, { seen: nowMs() });
     if (changed) calls.tell(c, me.id, { kind: "state", from: me.id, data: next });
     res.json({ call: calls.view(c) });

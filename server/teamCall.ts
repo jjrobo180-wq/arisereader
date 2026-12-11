@@ -7,7 +7,8 @@
 import { createHmac } from "node:crypto";
 import { CALL_LIMITS } from "../shared/teamChat";
 
-export type CallPeer = { id: number; name: string; joinedAt: number; seen: number; mic: boolean; cam: boolean; screen: boolean };
+/** `rec`: recording the call for notes with Arise Notetaker, shown to everyone in the call. */
+export type CallPeer = { id: number; name: string; joinedAt: number; seen: number; mic: boolean; cam: boolean; screen: boolean; rec?: boolean };
 export type Call = {
   id: string; conv: string; startedAt: number; startedBy: { id: number; name: string }; video: boolean;
   peers: Map<number, CallPeer>;
@@ -20,7 +21,7 @@ export type CallEvent = {
   kind: "ring" | "ring-stop" | "join" | "leave" | "state" | "end" | "declined" | "offer" | "answer" | "ice";
   from?: number; name?: string; data?: unknown; video?: boolean; hub?: string; title?: string;
 };
-export type CallView = { id: string; startedAt: string; video: boolean; startedBy: string; people: { id: number; name: string; mic: boolean; cam: boolean; screen: boolean }[] };
+export type CallView = { id: string; startedAt: string; video: boolean; startedBy: string; people: { id: number; name: string; mic: boolean; cam: boolean; screen: boolean; rec: boolean }[] };
 
 /** The calls happening now, and each person's queue of news (long-polled by GET /api/team-chat/rtc/poll). */
 export class CallHub {
@@ -33,7 +34,7 @@ export class CallHub {
   view(c: Call | undefined): CallView | null {
     if (!c) return null;
     return { id: c.id, startedAt: new Date(c.startedAt).toISOString(), video: c.video, startedBy: c.startedBy.name,
-      people: [...c.peers.values()].map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen })) };
+      people: [...c.peers.values()].map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen, rec: !!p.rec })) };
   }
   /** News for one person. */
   push(to: number, ev: Omit<CallEvent, "n" | "at">) {
