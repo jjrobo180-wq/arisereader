@@ -964,7 +964,7 @@ function TeacherHubPage() {
       return tasks === p.tasks ? p : { ...p, tasks };
     });
   }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hubLook = useHubLook(layout.theme, night);
+  const hubLook = useHubLook(layout.theme, night, "hub-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the
   // WorkHub name cut off), because "100vw" counts the scrollbar and anything a pixel too wide let the page move.

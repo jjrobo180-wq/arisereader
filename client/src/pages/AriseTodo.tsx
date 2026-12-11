@@ -1085,7 +1085,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // shared/appThemes.ts's HubTheme.homeLayout) — "cards" (today's) for Classic/Sunrise/Forest,
   // a dense tap-chip wrap for Tile/Candy, bracketed text lines for Old Computer, and a quiet
   // thin-divider list for Minimalist.
-  const hubLook = useHubLook(layout.theme, night);
+  const hubLook = useHubLook(layout.theme, night, "todo-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id, setupOpen]);
   const taskLayout = hubThemeOf(layout.theme).homeLayout ?? "cards";

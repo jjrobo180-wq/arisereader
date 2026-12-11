@@ -1,0 +1,107 @@
+/* Night mode's safety net, filled in (Dec 11, 2026). Every pale background (white, the 50, 100 and 200 tints and their
+   hover and focus forms) and every deep text color (700 to 950) that a screen uses, written out for LifeHub and
+   FamilyHub (.todo-night) and WorkHub (.hub-night), so no plugin keeps a white box, a pale hover or dark words at
+   night. Made by listing every color class in client/src. The night class sits in :where(), so these weigh no more
+   than the color class itself: the colors todoNight.css and hubNight.css list by hand always win. */
+:where(.hub-night) .bg-white, :where(.hub-night) .bg-white\/50, :where(.hub-night) .bg-white\/60, :where(.hub-night) .bg-white\/70, :where(.hub-night) .bg-white\/75, :where(.hub-night) .bg-white\/80, :where(.hub-night) .bg-white\/85, :where(.hub-night) .bg-white\/88, :where(.hub-night) .bg-white\/90, :where(.hub-night) .bg-white\/92, :where(.hub-night) .bg-white\/94, :where(.hub-night) .bg-white\/95, :where(.hub-night) .focus\:bg-white:focus, :where(.hub-night) .hover\:bg-white:hover, :where(.hub-night) .hover\:bg-white\/60:hover, :where(.hub-night) .hover\:bg-white\/90:hover { background-color: #111a2e; }
+:where(.hub-night) .bg-slate-50, :where(.hub-night) .bg-slate-50\/60, :where(.hub-night) .bg-slate-50\/70, :where(.hub-night) .bg-slate-50\/80, :where(.hub-night) .bg-slate-50\/90, :where(.hub-night) .bg-slate-50\/95, :where(.hub-night) .focus\:bg-slate-50:focus, :where(.hub-night) .hover\:bg-slate-50:hover, :where(.hub-night) .hover\:bg-slate-50\/70:hover { background-color: #1a2540; }
+:where(.hub-night) .bg-slate-100, :where(.hub-night) .bg-slate-100\/80, :where(.hub-night) .focus\:bg-slate-100:focus, :where(.hub-night) .hover\:bg-slate-100:hover { background-color: #1f2b47; }
+:where(.hub-night) .bg-neutral-200, :where(.hub-night) .bg-slate-200, :where(.hub-night) .hover\:bg-slate-200:hover { background-color: #26334f; }
+:where(.hub-night) .bg-violet-50, :where(.hub-night) .bg-violet-50\/50, :where(.hub-night) .bg-violet-50\/60, :where(.hub-night) .bg-violet-50\/70, :where(.hub-night) .hover\:bg-violet-50:hover, :where(.hub-night) .hover\:bg-violet-50\/50:hover { background-color: rgba(139, 92, 246, 0.14); }
+:where(.hub-night) .bg-violet-100, :where(.hub-night) .bg-violet-100\/70, :where(.hub-night) .focus\:bg-violet-100:focus, :where(.hub-night) .hover\:bg-violet-100:hover { background-color: rgba(139, 92, 246, 0.18); }
+:where(.hub-night) .hover\:bg-violet-200:hover { background-color: rgba(139, 92, 246, 0.26); }
+:where(.hub-night) .bg-sky-50, :where(.hub-night) .focus\:bg-sky-50:focus, :where(.hub-night) .hover\:bg-sky-50:hover { background-color: rgba(14, 165, 233, 0.14); }
+:where(.hub-night) .bg-sky-100, :where(.hub-night) .hover\:bg-sky-100:hover { background-color: rgba(14, 165, 233, 0.18); }
+:where(.hub-night) .bg-sky-200 { background-color: rgba(14, 165, 233, 0.26); }
+:where(.hub-night) .bg-emerald-50, :where(.hub-night) .bg-emerald-50\/50, :where(.hub-night) .bg-emerald-50\/60, :where(.hub-night) .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.14); }
+:where(.hub-night) .bg-emerald-100, :where(.hub-night) .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.18); }
+:where(.hub-night) .bg-teal-50, :where(.hub-night) .bg-teal-50\/60, :where(.hub-night) .bg-teal-50\/70, :where(.hub-night) .hover\:bg-teal-50:hover { background-color: rgba(20, 184, 166, 0.14); }
+:where(.hub-night) .bg-teal-100, :where(.hub-night) .hover\:bg-teal-100:hover, :where(.hub-night) .hover\:bg-teal-100\/70:hover { background-color: rgba(20, 184, 166, 0.18); }
+:where(.hub-night) .bg-fuchsia-50, :where(.hub-night) .bg-fuchsia-50\/60 { background-color: rgba(217, 70, 239, 0.14); }
+:where(.hub-night) .bg-fuchsia-100 { background-color: rgba(217, 70, 239, 0.18); }
+:where(.hub-night) .bg-yellow-100 { background-color: rgba(234, 179, 8, 0.18); }
+:where(.hub-night) .bg-pink-50 { background-color: rgba(236, 72, 153, 0.14); }
+:where(.hub-night) .bg-pink-100 { background-color: rgba(236, 72, 153, 0.18); }
+:where(.hub-night) .bg-red-50, :where(.hub-night) .hover\:bg-red-50:hover { background-color: rgba(239, 68, 68, 0.14); }
+:where(.hub-night) .hover\:bg-red-100:hover { background-color: rgba(239, 68, 68, 0.18); }
+:where(.hub-night) .bg-rose-50, :where(.hub-night) .bg-rose-50\/60, :where(.hub-night) .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.14); }
+:where(.hub-night) .bg-rose-100, :where(.hub-night) .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.18); }
+:where(.hub-night) .hover\:bg-rose-200:hover { background-color: rgba(244, 63, 94, 0.26); }
+:where(.hub-night) .bg-amber-50, :where(.hub-night) .bg-amber-50\/60, :where(.hub-night) .bg-amber-50\/70, :where(.hub-night) .bg-amber-50\/80, :where(.hub-night) .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.14); }
+:where(.hub-night) .bg-amber-100, :where(.hub-night) .hover\:bg-amber-100:hover { background-color: rgba(245, 158, 11, 0.18); }
+:where(.hub-night) .bg-amber-200, :where(.hub-night) .hover\:bg-amber-200:hover { background-color: rgba(245, 158, 11, 0.26); }
+:where(.hub-night) .bg-orange-50 { background-color: rgba(249, 115, 22, 0.14); }
+:where(.hub-night) .bg-blue-50, :where(.hub-night) .bg-blue-50\/60 { background-color: rgba(59, 130, 246, 0.14); }
+:where(.hub-night) .bg-cyan-50, :where(.hub-night) .bg-cyan-50\/80, :where(.hub-night) .hover\:bg-cyan-50:hover { background-color: rgba(6, 182, 212, 0.14); }
+:where(.hub-night) .bg-cyan-100 { background-color: rgba(6, 182, 212, 0.18); }
+:where(.hub-night) .bg-indigo-50, :where(.hub-night) .bg-indigo-50\/60, :where(.hub-night) .hover\:bg-indigo-50:hover { background-color: rgba(99, 102, 241, 0.14); }
+:where(.hub-night) .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.18); }
+:where(.hub-night) .hover\:text-teal-700:hover, :where(.hub-night) .hover\:text-teal-800:hover, :where(.hub-night) .hover\:text-teal-900:hover, :where(.hub-night) .hover\:text-teal-950:hover, :where(.hub-night) .text-teal-700, :where(.hub-night) .text-teal-800, :where(.hub-night) .text-teal-900, :where(.hub-night) .text-teal-950 { color: #5eead4; }
+:where(.hub-night) .text-cyan-700, :where(.hub-night) .text-cyan-800, :where(.hub-night) .text-cyan-900 { color: #67e8f9; }
+:where(.hub-night) .text-emerald-700, :where(.hub-night) .text-emerald-800, :where(.hub-night) .text-emerald-900, :where(.hub-night) .text-emerald-950 { color: #6ee7b7; }
+:where(.hub-night) .text-sky-700, :where(.hub-night) .text-sky-800, :where(.hub-night) .text-sky-900 { color: #7dd3fc; }
+:where(.hub-night) .text-blue-700, :where(.hub-night) .text-blue-800, :where(.hub-night) .text-blue-950 { color: #93c5fd; }
+:where(.hub-night) .hover\:text-indigo-700:hover, :where(.hub-night) .text-indigo-700, :where(.hub-night) .text-indigo-800, :where(.hub-night) .text-indigo-900, :where(.hub-night) .text-indigo-950 { color: #a5b4fc; }
+:where(.hub-night) .text-lime-700 { color: #bef264; }
+:where(.hub-night) .hover\:text-violet-700:hover, :where(.hub-night) .hover\:text-violet-900:hover, :where(.hub-night) .text-violet-700, :where(.hub-night) .text-violet-800, :where(.hub-night) .text-violet-900, :where(.hub-night) .text-violet-950 { color: #c4b5fd; }
+:where(.hub-night) .hover\:text-slate-700:hover, :where(.hub-night) .text-slate-700 { color: #cbd5e1; }
+:where(.hub-night) .text-fuchsia-700, :where(.hub-night) .text-fuchsia-950 { color: #f0abfc; }
+:where(.hub-night) .hover\:text-slate-800:hover, :where(.hub-night) .hover\:text-slate-900:hover, :where(.hub-night) .hover\:text-slate-950:hover, :where(.hub-night) .text-slate-800, :where(.hub-night) .text-slate-900, :where(.hub-night) .text-slate-950 { color: #f1f5f9; }
+:where(.hub-night) .text-pink-700, :where(.hub-night) .text-pink-800 { color: #f9a8d4; }
+:where(.hub-night) .hover\:text-red-700:hover, :where(.hub-night) .text-red-700, :where(.hub-night) .text-red-800, :where(.hub-night) .text-red-900 { color: #fca5a5; }
+:where(.hub-night) .hover\:text-amber-950:hover, :where(.hub-night) .text-amber-700, :where(.hub-night) .text-amber-800, :where(.hub-night) .text-amber-900, :where(.hub-night) .text-amber-950 { color: #fcd34d; }
+:where(.hub-night) .hover\:text-rose-700:hover, :where(.hub-night) .hover\:text-rose-800:hover, :where(.hub-night) .text-rose-700, :where(.hub-night) .text-rose-800, :where(.hub-night) .text-rose-900, :where(.hub-night) .text-rose-950 { color: #fda4af; }
+:where(.hub-night) .text-orange-700, :where(.hub-night) .text-orange-800, :where(.hub-night) .text-orange-900, :where(.hub-night) .text-orange-950 { color: #fdba74; }
+:where(.todo-night) .bg-white, :where(.todo-night) .bg-white\/50, :where(.todo-night) .bg-white\/60, :where(.todo-night) .bg-white\/70, :where(.todo-night) .bg-white\/75, :where(.todo-night) .bg-white\/80, :where(.todo-night) .bg-white\/85, :where(.todo-night) .bg-white\/88, :where(.todo-night) .bg-white\/90, :where(.todo-night) .bg-white\/92, :where(.todo-night) .bg-white\/94, :where(.todo-night) .bg-white\/95, :where(.todo-night) .focus\:bg-white:focus, :where(.todo-night) .hover\:bg-white:hover, :where(.todo-night) .hover\:bg-white\/60:hover, :where(.todo-night) .hover\:bg-white\/90:hover { background-color: #17162b; }
+:where(.todo-night) .bg-slate-50, :where(.todo-night) .bg-slate-50\/60, :where(.todo-night) .bg-slate-50\/70, :where(.todo-night) .bg-slate-50\/80, :where(.todo-night) .bg-slate-50\/90, :where(.todo-night) .bg-slate-50\/95, :where(.todo-night) .focus\:bg-slate-50:focus, :where(.todo-night) .hover\:bg-slate-50:hover, :where(.todo-night) .hover\:bg-slate-50\/70:hover { background-color: #1f1d38; }
+:where(.todo-night) .bg-slate-100, :where(.todo-night) .bg-slate-100\/80, :where(.todo-night) .focus\:bg-slate-100:focus, :where(.todo-night) .hover\:bg-slate-100:hover { background-color: #26244a; }
+:where(.todo-night) .bg-neutral-200, :where(.todo-night) .bg-slate-200, :where(.todo-night) .hover\:bg-slate-200:hover { background-color: #2e2b55; }
+:where(.todo-night) .bg-violet-50, :where(.todo-night) .bg-violet-50\/50, :where(.todo-night) .bg-violet-50\/60, :where(.todo-night) .bg-violet-50\/70, :where(.todo-night) .hover\:bg-violet-50:hover, :where(.todo-night) .hover\:bg-violet-50\/50:hover { background-color: rgba(139, 92, 246, 0.14); }
+:where(.todo-night) .bg-violet-100, :where(.todo-night) .bg-violet-100\/70, :where(.todo-night) .focus\:bg-violet-100:focus, :where(.todo-night) .hover\:bg-violet-100:hover { background-color: rgba(139, 92, 246, 0.18); }
+:where(.todo-night) .hover\:bg-violet-200:hover { background-color: rgba(139, 92, 246, 0.26); }
+:where(.todo-night) .bg-sky-50, :where(.todo-night) .focus\:bg-sky-50:focus, :where(.todo-night) .hover\:bg-sky-50:hover { background-color: rgba(14, 165, 233, 0.14); }
+:where(.todo-night) .bg-sky-100, :where(.todo-night) .hover\:bg-sky-100:hover { background-color: rgba(14, 165, 233, 0.18); }
+:where(.todo-night) .bg-sky-200 { background-color: rgba(14, 165, 233, 0.26); }
+:where(.todo-night) .bg-emerald-50, :where(.todo-night) .bg-emerald-50\/50, :where(.todo-night) .bg-emerald-50\/60, :where(.todo-night) .hover\:bg-emerald-50:hover { background-color: rgba(16, 185, 129, 0.14); }
+:where(.todo-night) .bg-emerald-100, :where(.todo-night) .hover\:bg-emerald-100:hover { background-color: rgba(16, 185, 129, 0.18); }
+:where(.todo-night) .bg-teal-50, :where(.todo-night) .bg-teal-50\/60, :where(.todo-night) .bg-teal-50\/70, :where(.todo-night) .hover\:bg-teal-50:hover { background-color: rgba(20, 184, 166, 0.14); }
+:where(.todo-night) .bg-teal-100, :where(.todo-night) .hover\:bg-teal-100:hover, :where(.todo-night) .hover\:bg-teal-100\/70:hover { background-color: rgba(20, 184, 166, 0.18); }
+:where(.todo-night) .bg-fuchsia-50, :where(.todo-night) .bg-fuchsia-50\/60 { background-color: rgba(217, 70, 239, 0.14); }
+:where(.todo-night) .bg-fuchsia-100 { background-color: rgba(217, 70, 239, 0.18); }
+:where(.todo-night) .bg-yellow-100 { background-color: rgba(234, 179, 8, 0.18); }
+:where(.todo-night) .bg-pink-50 { background-color: rgba(236, 72, 153, 0.14); }
+:where(.todo-night) .bg-pink-100 { background-color: rgba(236, 72, 153, 0.18); }
+:where(.todo-night) .bg-red-50, :where(.todo-night) .hover\:bg-red-50:hover { background-color: rgba(239, 68, 68, 0.14); }
+:where(.todo-night) .hover\:bg-red-100:hover { background-color: rgba(239, 68, 68, 0.18); }
+:where(.todo-night) .bg-rose-50, :where(.todo-night) .bg-rose-50\/60, :where(.todo-night) .hover\:bg-rose-50:hover { background-color: rgba(244, 63, 94, 0.14); }
+:where(.todo-night) .bg-rose-100, :where(.todo-night) .hover\:bg-rose-100:hover { background-color: rgba(244, 63, 94, 0.18); }
+:where(.todo-night) .hover\:bg-rose-200:hover { background-color: rgba(244, 63, 94, 0.26); }
+:where(.todo-night) .bg-amber-50, :where(.todo-night) .bg-amber-50\/60, :where(.todo-night) .bg-amber-50\/70, :where(.todo-night) .bg-amber-50\/80, :where(.todo-night) .hover\:bg-amber-50:hover { background-color: rgba(245, 158, 11, 0.14); }
+:where(.todo-night) .bg-amber-100, :where(.todo-night) .hover\:bg-amber-100:hover { background-color: rgba(245, 158, 11, 0.18); }
+:where(.todo-night) .bg-amber-200, :where(.todo-night) .hover\:bg-amber-200:hover { background-color: rgba(245, 158, 11, 0.26); }
+:where(.todo-night) .bg-orange-50 { background-color: rgba(249, 115, 22, 0.14); }
+:where(.todo-night) .bg-blue-50, :where(.todo-night) .bg-blue-50\/60 { background-color: rgba(59, 130, 246, 0.14); }
+:where(.todo-night) .bg-cyan-50, :where(.todo-night) .bg-cyan-50\/80, :where(.todo-night) .hover\:bg-cyan-50:hover { background-color: rgba(6, 182, 212, 0.14); }
+:where(.todo-night) .bg-cyan-100 { background-color: rgba(6, 182, 212, 0.18); }
+:where(.todo-night) .bg-indigo-50, :where(.todo-night) .bg-indigo-50\/60, :where(.todo-night) .hover\:bg-indigo-50:hover { background-color: rgba(99, 102, 241, 0.14); }
+:where(.todo-night) .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.18); }
+:where(.todo-night) .hover\:text-teal-700:hover, :where(.todo-night) .hover\:text-teal-800:hover, :where(.todo-night) .hover\:text-teal-900:hover, :where(.todo-night) .hover\:text-teal-950:hover, :where(.todo-night) .text-teal-700, :where(.todo-night) .text-teal-800, :where(.todo-night) .text-teal-900, :where(.todo-night) .text-teal-950 { color: #5eead4; }
+:where(.todo-night) .text-cyan-700, :where(.todo-night) .text-cyan-800, :where(.todo-night) .text-cyan-900 { color: #67e8f9; }
+:where(.todo-night) .text-emerald-700, :where(.todo-night) .text-emerald-800, :where(.todo-night) .text-emerald-900, :where(.todo-night) .text-emerald-950 { color: #6ee7b7; }
+:where(.todo-night) .text-sky-700, :where(.todo-night) .text-sky-800, :where(.todo-night) .text-sky-900 { color: #7dd3fc; }
+:where(.todo-night) .text-blue-700, :where(.todo-night) .text-blue-800, :where(.todo-night) .text-blue-950 { color: #93c5fd; }
+:where(.todo-night) .hover\:text-indigo-700:hover, :where(.todo-night) .text-indigo-700, :where(.todo-night) .text-indigo-800, :where(.todo-night) .text-indigo-900, :where(.todo-night) .text-indigo-950 { color: #a5b4fc; }
+:where(.todo-night) .text-lime-700 { color: #bef264; }
+:where(.todo-night) .hover\:text-violet-700:hover, :where(.todo-night) .hover\:text-violet-900:hover, :where(.todo-night) .text-violet-700, :where(.todo-night) .text-violet-800, :where(.todo-night) .text-violet-900, :where(.todo-night) .text-violet-950 { color: #c4b5fd; }
+:where(.todo-night) .hover\:text-slate-700:hover, :where(.todo-night) .text-slate-700 { color: #cfcce3; }
+:where(.todo-night) .text-fuchsia-700, :where(.todo-night) .text-fuchsia-950 { color: #f0abfc; }
+:where(.todo-night) .hover\:text-slate-800:hover, :where(.todo-night) .hover\:text-slate-900:hover, :where(.todo-night) .hover\:text-slate-950:hover, :where(.todo-night) .text-slate-800, :where(.todo-night) .text-slate-900, :where(.todo-night) .text-slate-950 { color: #f1effa; }
+:where(.todo-night) .text-pink-700, :where(.todo-night) .text-pink-800 { color: #f9a8d4; }
+:where(.todo-night) .hover\:text-red-700:hover, :where(.todo-night) .text-red-700, :where(.todo-night) .text-red-800, :where(.todo-night) .text-red-900 { color: #fca5a5; }
+:where(.todo-night) .hover\:text-amber-950:hover, :where(.todo-night) .text-amber-700, :where(.todo-night) .text-amber-800, :where(.todo-night) .text-amber-900, :where(.todo-night) .text-amber-950 { color: #fcd34d; }
+:where(.todo-night) .hover\:text-rose-700:hover, :where(.todo-night) .hover\:text-rose-800:hover, :where(.todo-night) .text-rose-700, :where(.todo-night) .text-rose-800, :where(.todo-night) .text-rose-900, :where(.todo-night) .text-rose-950 { color: #fda4af; }
+:where(.todo-night) .text-orange-700, :where(.todo-night) .text-orange-800, :where(.todo-night) .text-orange-900, :where(.todo-night) .text-orange-950 { color: #fdba74; }
+
+/* A bright button or badge (amber, yellow, lime, teal, sky...) keeps its dark words at night: the rules above turn deep
+   text light, which on a bright fill could not be read. */
+:is(.todo-night, .hub-night) :is(.bg-amber-300, .bg-amber-400, .bg-yellow-300, .bg-yellow-400, .bg-lime-300, .bg-lime-400, .bg-cyan-300, .bg-cyan-400, .bg-sky-300, .bg-sky-400, .bg-emerald-300, .bg-emerald-400, .bg-teal-300, .bg-teal-400, .bg-orange-300, .bg-orange-400, .bg-green-300, .bg-green-400, .bg-amber-500, .bg-yellow-500, .bg-lime-500):is(.text-slate-950, .text-slate-900, .text-amber-950, .text-amber-900, .text-emerald-950, .text-emerald-900, .text-teal-950, .text-sky-950, .text-lime-950, .text-yellow-950, .text-orange-950, .text-green-950, .text-black) { color: #14121f; }

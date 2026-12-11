@@ -8,6 +8,7 @@ import { Upload, Copy, Check, QrCode, Download, Clock, Link2, ExternalLink } fro
 import { DROP_KEEP, DROP_MAX_BYTES, isDropCode } from "@shared/dropApp";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { API_BASE } from "@/lib/queryClient";
+import { webOrigin } from "@/lib/nativeApp";
 
 type Props = {
   say: (msg: string) => void;
@@ -51,7 +52,7 @@ export default function DropApp({ say, token }: Props) {
   const [keep, setKeep] = useSavedChoice<string>("drop-keep", "1h", Object.keys(DROP_KEEP));
   // The link opens a plain page the server makes (server/dropApp.ts): no account, no app to load,
   // and pictures, PDFs and Office files show right there.
-  const link = (code: string) => `${window.location.origin}/drop/${code}`;
+  const link = (code: string) => `${webOrigin()}/drop/${code}`;
 
   const loadMine = () => {
     if (!token) return;

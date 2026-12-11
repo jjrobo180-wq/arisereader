@@ -20,8 +20,11 @@ const loadFont = (href?: string) => {
   document.head.appendChild(l);
 };
 
-/** What the hub root needs for its theme. A look replaces night mode, since it has its own colors. */
-export function useHubLook(themeId: unknown, night: boolean): { look: NotesTheme | null; className: string; style?: CSSProperties } {
+/** What the hub root needs for its theme. A look replaces night mode, since it has its own colors.
+ *  `nightClass` is the hub's night class (todo-night for LifeHub and FamilyHub, hub-night for WorkHub): with no look,
+ *  the page body carries it too at night, so pop-ups that open outside the hub (dialogs, sheets, menus, a plugin's
+ *  own windows) turn dark with the page instead of staying white (Dec 11, 2026). */
+export function useHubLook(themeId: unknown, night: boolean, nightClass?: string): { look: NotesTheme | null; className: string; style?: CSSProperties } {
   const base = hubThemeOf(themeId).look ?? null;
   const look = base && night ? nightLook(base) : base;
   const sent = useRef(false);
@@ -67,6 +70,11 @@ export function useHubLook(themeId: unknown, night: boolean): { look: NotesTheme
     }
     return undefined;
   }, [look, night]);
+  useEffect(() => {
+    if (look || !night || !nightClass) return undefined;
+    document.body.classList.add(nightClass);
+    return () => { document.body.classList.remove(nightClass); };
+  }, [look, night, nightClass]);
   useContrastGuard(true, `${look?.id ?? "plain"}|${night}`, look ? [look.ink, look.bg] : []);
   return look ? { look, className: `hub-look hub-theme-${look.id}${look.dark ? " hub-look-dark" : ""}${archClass(look)}`, style: themeVars(look) as CSSProperties } : { look: null, className: "" };
 }

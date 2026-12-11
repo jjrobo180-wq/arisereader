@@ -7,6 +7,7 @@ import { mailtoLink } from "@/components/InviteCopy";
 import { loadFamilyInviteEmails, loadInviteTemplate, loadParentInviteEmails, sendFamilyInviteEmail, sendParentInviteEmail, type SentParentInvite } from "@/lib/parentInvites";
 import { richInviteHtml } from "@shared/inviteRich";
 import { fmtWhen, kit, type Which } from "./kit";
+import { webOrigin } from "@/lib/nativeApp";
 
 const SHOWN = 5;
 
@@ -112,7 +113,7 @@ function CopyMessage({ which, studentId, childName = "", note = "", to = "" }: {
   const [error, setError] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const preview = useRef<HTMLDivElement>(null);
-  const rich = useMemo(() => richInviteHtml(text, window.location.origin), [text]);
+  const rich = useMemo(() => richInviteHtml(text, webOrigin()), [text]);
   const html = useMemo(() => ({ __html: rich }), [rich]);
   const id = useId();
   const shown = made && made.who === who ? made : null;
