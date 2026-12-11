@@ -44,7 +44,7 @@ test("WorkHub install/remove uses existing synced list and free slot counter", (
   const list = setWorkSheetsApp([], p, true);
   assert.deepEqual(list, ["work-office-doc"]);
   assert.equal(workInstalled(p, emptyWorkspace().visibleTabs, [], false, false, [], false, list), true);
-  assert.deepEqual(workApps({ ...emptyWorkspace(), sheetsInstalled: list }).filter((v) => v.startsWith("sheets:")), ["sheets:work-office-doc"]);
+  assert.deepEqual(workApps({ ...emptyWorkspace(), sheetsInstalled: list }).filter((v) => v.startsWith("sheets:")), ["sheets:office"], "Docs, Slides, Sheets and Designs count as one app, as WorkHub Essentials did");
   assert.deepEqual(setWorkSheetsApp(list, p, false), []);
 });
 test("LifeHub install/remove uses existing synced list and free slot counter", () => {

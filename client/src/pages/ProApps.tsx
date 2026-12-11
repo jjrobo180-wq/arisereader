@@ -112,7 +112,7 @@ export function ProAppInHub({ id }: { id: string }) {
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
   if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
-  if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening WorkHub Essentials…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
+  if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
   if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Mail…</p>}><MailApp /></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
   const found = proApp(id);

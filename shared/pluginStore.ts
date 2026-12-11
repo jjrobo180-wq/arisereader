@@ -185,6 +185,8 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   { id: `${hub}-office-home`, hub, name: "WorkHub Essentials", tagline: "Docs, Slides, Sheets and Designs in one place", description: "Docs, Slides, Sheets and Designs together: start a new file in any of them, search every file at once and pick up the ones you used last. Your files are saved to your Arise account and are available on your other devices.", features: ["All four apps in one place", "One search for every file", "Recent files from all four"], category: "Premium", icon: "Briefcase", color: "#191919", featured: true, target: { kind: "officeApp", id: `${hub}-office-home`, href: "#/pro?app=essentials" } },
   { id: `${hub}-office-doc`, hub, name: "Arise Docs", tagline: "Write, edit and save documents", description: "Write, edit and save documents. Your files are saved to your Arise account and are available on your other devices.", features: ["Private account-saved files", "Available in My Apps after adding", "Access from phone or computer"], category: "Premium", icon: "FileText", color: "#2563eb", featured: true, target: { kind: "officeApp", id: `${hub}-office-doc`, href: "#/pro?app=essentials-doc" } },
   { id: `${hub}-office-slides`, hub, name: "Arise Slides", tagline: "Build and present slide decks", description: "Build and present slide decks. Your files are saved to your Arise account and are available on your other devices.", features: ["Private account-saved files", "Available in My Apps after adding", "Access from phone or computer"], category: "Premium", icon: "Presentation", color: "#d97706", featured: true, target: { kind: "officeApp", id: `${hub}-office-slides`, href: "#/pro?app=essentials-slides" } },
+  // Each of the four is its own plugin (the owner, Dec 11, 2026: "separate each of these plugins into its own plugin").
+  { id: `${hub}-office-design`, hub, name: "Arise Designs", tagline: "Posters, flyers, invitations and social posts", description: "Make posters, flyers, invitations, business cards and social posts, from a template or a blank page. Your files are saved to your Arise account and are available on your other devices.", features: ["Private account-saved files", "Available in My Apps after adding", "Access from phone or computer"], category: "Premium", icon: "Palette", color: "#7c3aed", featured: true, target: { kind: "officeApp", id: `${hub}-office-design`, href: "#/pro?app=essentials-design" } },
   // Every file Arise Intelligence made, in one place (Nov 30, 2026: "I'm not seeing the document at all").
   { id: `${hub}-office-ai`, hub, name: "AI Files", tagline: "Everything Arise Intelligence made for you", description: "Every document, spreadsheet and slide deck Arise Intelligence made for you, in one list, newest first. Tap one to open it in Docs, Sheets or Slides. Ask the AI to \"make a missing assignments tracker\" and it shows up here.", features: ["Every file the AI made, in one place", "Opens in Docs, Sheets or Slides", "On every device"], category: "Premium", icon: "Sparkles", color: "#7c3aed", featured: true, target: { kind: "officeApp", id: `${hub}-office-ai`, href: "#/pro?app=essentials-ai" } },
   { id: `${hub}-ai-meeting-agenda`, hub, name: "Meeting Agenda", tagline: "Plan and time team meetings", description: "Plan and time team meetings. Arise AI generation uses the Unlimited plan allowance; drafts are saved privately to your account.", features: ["AI-generated drafts and ideas", "Your creations saved across devices", "Uses your Arise To Do AI allowance"], category: "Premium", icon: "ClipboardList", color: "#7c3aed", target: { kind: "officeApp", id: `${hub}-ai-meeting-agenda`, href: "#/ai-apps?task=meeting-agenda" } },
@@ -874,7 +876,7 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
-export const RETIRED_IDS = new Set<string>(["life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding"]);
+export const RETIRED_IDS = new Set<string>(["life-office-home", "work-office-home", "life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding"]);
 // The old Email plugin and the forwarding that fed it went once Arise Mail took their place (the owner, Dec 5, 2026).
 // Arise Notes was replaced by Arise Docs (the owner, Dec 2, 2026): gone from the store and every hub's menu.
 /** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
@@ -948,6 +950,16 @@ export function sheetsAppPlugin(hub: PluginHub, id: string): Plugin | undefined 
   return allPlugins().find((p) => p.hub === hub && p.id === id && p.target.kind === "sheetsApp");
 }
 /** An installed Arise WorkHub Essentials or AI tool, stored in the same synchronized plugin-id list. */
+/** Docs, Slides, Sheets and Designs, each its own plugin since Dec 11, 2026 (they were one, "WorkHub Essentials"). */
+export const ESSENTIALS_KINDS = ["doc", "slides", "sheet", "design"] as const;
+export const essentialsIds = (hub: PluginHub) => ESSENTIALS_KINDS.map((k) => `${hub}-office-${k}`);
+/** A hub's added Office apps with the old all-in-one WorkHub Essentials swapped for the four (null: nothing to do). */
+export function splitEssentials(hub: PluginHub, ids: string[] | undefined): string[] | null {
+  const old = `${hub}-office-home`;
+  if (!ids?.includes(old)) return null;
+  return [...new Set(ids.flatMap((id) => (id === old ? essentialsIds(hub) : [id])))];
+}
+
 export function officeAppPlugin(hub: PluginHub, id: string): Plugin | undefined {
   return allPlugins().find((p) => p.hub === hub && p.id === id && p.target.kind === "officeApp");
 }

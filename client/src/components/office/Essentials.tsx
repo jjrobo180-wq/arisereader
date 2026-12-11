@@ -19,6 +19,12 @@ export function essentialsPane(id: string): EssentialsPane {
 export default function Essentials({ start = "home" }: { start?: EssentialsPane }) {
   const [pane, setPane] = useState<EssentialsPane>(start);
   const openFile = (k: DocKind, id: string) => { try { sessionStorage.setItem(`arise-office-open:${k}`, id); } catch { /* opens its list */ } setPane(k); };
+  // Each app is its own plugin (Dec 11, 2026): opened on one of them, it's just that app.
+  if (start !== "home") return <div className="mx-auto max-w-[1500px] px-1 py-2 sm:px-2" data-testid="essentials-in-hub">
+    <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}>
+      {pane === "ai" || pane === "home" ? <AiFiles onOpen={openFile} /> : <OfficeApp key={pane} config={OFFICE_KINDS[pane]} />}
+    </Suspense>
+  </div>;
   if (pane === "home") return <div className="mx-auto max-w-[1180px] px-1 py-2 sm:px-2 sm:py-4" data-testid="essentials-in-hub"><EssentialsLauncher openApp={setPane} openFile={openFile} /></div>;
   return <div className="mx-auto max-w-[1500px] space-y-4 px-1 py-2 sm:px-2" data-testid="essentials-in-hub">
     <header className="flex flex-wrap items-center gap-x-3 gap-y-3">

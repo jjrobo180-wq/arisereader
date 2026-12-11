@@ -24,10 +24,25 @@ test("Essentials opens on the Launcher, and every hub has it in the Plugin Store
   assert.match(inHub, /if \(pane === "home"\) return <div [^>]*><EssentialsLauncher openApp=\{setPane\} openFile=\{openFile\} \/><\/div>;/);
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /if \(id === "essentials" \|\| id\.startsWith\("essentials-"\)\) return/);
   for (const hub of ["work", "life"]) {
-    const p = officeAppPlugin(hub as any, `${hub}-office-home`);
-    assert.ok(p, hub);
-    assert.equal(p!.name, "WorkHub Essentials");
-    assert.deepEqual(p!.target, { kind: "officeApp", id: `${hub}-office-home`, href: "#/pro?app=essentials" });
-    for (const k of ["doc", "sheet", "slides"]) assert.equal((officeAppPlugin(hub as any, `${hub}-office-${k}`)!.target as any).href, `#/pro?app=essentials-${k}`, "each app opens inside the hub");
+    // Each of the four is its own plugin (the owner, Dec 11, 2026); the all-in-one is retired.
+    assert.equal(officeAppPlugin(hub as any, `${hub}-office-home`)?.retired, true, hub);
+    for (const k of ["doc", "sheet", "slides", "design"]) assert.equal((officeAppPlugin(hub as any, `${hub}-office-${k}`)!.target as any).href, `#/pro?app=essentials-${k}`, "each app opens inside the hub");
+    assert.equal(officeAppPlugin(hub as any, `${hub}-office-design`)!.name, "Arise Designs");
   }
+});
+
+test("WorkHub Essentials is four plugins now, opened on their own, counting as one app on Free", async () => {
+  const { splitEssentials, essentialsIds } = await import("../shared/pluginStore");
+  const { workApps, lifeApps } = await import("../shared/todoPlan");
+  assert.deepEqual(splitEssentials("work", ["work-para-team", "work-office-home", "work-office-doc"]), ["work-para-team", "work-office-doc", "work-office-slides", "work-office-sheet", "work-office-design"]);
+  assert.equal(splitEssentials("work", ["work-office-doc"]), null);
+  assert.deepEqual(workApps({ sheetsInstalled: essentialsIds("work") }), ["sheets:office"]);
+  assert.deepEqual(workApps({ sheetsInstalled: ["work-office-home"] }), ["sheets:office"]);
+  assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-office-doc", "life-office-design"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:office"]);
+  const inHub = readFileSync("client/src/components/office/Essentials.tsx", "utf8");
+  assert.match(inHub, /if \(start !== "home"\) return/, "opened as its own plugin: just that app");
+  const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.doesNotMatch(life, /label: "WorkHub Essentials"/);
+  assert.match(life, /\.\.\.\[\.\.\.installedOffice, \.\.\.lifeEssentials\]/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /splitEssentials\("work"/);
 });

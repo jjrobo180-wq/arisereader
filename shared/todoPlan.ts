@@ -40,6 +40,9 @@ export const APPS_FULL = "todo_apps_full";
 /** The code the server answers with when AI needs Unlimited (or its fair-use ceiling is reached). */
 export const AI_LIMIT = "todo_ai_limit";
 
+/** Docs, Slides, Sheets and Designs were one plugin (WorkHub Essentials) until Dec 11, 2026: together they still
+ *  count as one of Free's apps, so splitting them up takes nothing away. */
+const ESSENTIAL = /^(life|work)-office-(doc|slides|sheet|design|home)$/;
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
 /** The App Store apps a LifeHub workspace has added. */
@@ -56,7 +59,7 @@ export function lifeApps(workspace: unknown): string[] {
     ...(family.widgets?.chat ? ["assistant"] : []),
     ...(family.layers?.hub ? ["layer:hub"] : []),
     ...uniq(family.notesInstalled).filter((id) => !!notesAppPlugin("life", id)).map((id) => `notes:${id}`),
-    ...uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${id}`),
+    ...uniq(uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
     ...(family.driveInstalled ? ["drive"] : []),
     ...(family.dropInstalled ? ["drop"] : []),
     ...uniq(family.kitInstalled).filter((id) => !!kitHub(id)).map((id) => `kit:${id}`),
@@ -77,7 +80,7 @@ export function workApps(workspace: unknown): string[] {
     ...(w.widgetsOn ? ["widget:board"] : []),
     ...(w.aiChat ? ["assistant"] : []),
     ...uniq(w.notesInstalled).filter((id) => !!notesAppPlugin("work", id)).map((id) => `notes:${id}`),
-    ...uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${id}`),
+    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
     ...(w.driveInstalled ? ["drive"] : []),
     ...(w.dropInstalled ? ["drop"] : []),
     ...uniq(w.kitInstalled).filter((id) => kitHub(id) === "work").map((id) => `kit:${id}`),

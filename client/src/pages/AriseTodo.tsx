@@ -105,7 +105,7 @@ import Quotes from "@/components/family-hub/Quotes";
 import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import PluginStore, { ICONS as STORE_ICONS } from "@/components/plugin-store/PluginStore";
-import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, lifeInstalled, pluginsFor, notesAppPlugin, officeAppPlugin, essentialsIds, pluginOpens, setKitInstalled, setLifeNotesApp, setLifePlugin, setLifeSheetsApp, sheetsAppPlugin, type Plugin } from "@shared/pluginStore";
 import OfficeApp from "@/components/office/OfficeApp";
 import { SHEETS, legacySheets } from "@/components/office/officeKinds";
 import DriveApp from "@/components/family-hub/DriveApp";
@@ -1004,6 +1004,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : null;
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
   const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  const lifeEssentials = essentialsIds("life").map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !installedOffice.some((x) => x.id === p.id));
   // Already on a para team: Para Team is added to LifeHub's apps once.
   // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
   // splitCombinedFit). Only after the account has loaded, so it acts on their real data.
@@ -1361,8 +1362,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         ...LEARNING_APPS.map((a) => ({ id: `learning-${a.id}`, label: a.short, icon: <a.icon className={a.text} />, active: false, color: a.color, onClick: () => openLearning(a.id, learningAccess[a.id], getLearning) }))]; }),
     ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, active: notesAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setNotesAppOpen(p.id); } })),
     ...pinnableSheets.map((p) => ({ id: `sheets-app-${p.id}`, label: p.name, icon: <Table />, active: sheetsAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setSheetsAppOpen(p.id); } })),
-    ...installedOffice.map((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; return { id: `office-app-${p.id}`, label: p.name, icon: <OfficeAppIcon icon={p.icon} />, active: !!pro && kitOpen === `pro:${pro}`, color: p.color, onClick: () => { closeApps(); if (pro) setKitOpen(`pro:${pro}`); else if (p.target.kind === "officeApp") window.location.hash = p.target.href; } }; }),
-    { id: "arise-office", label: "WorkHub Essentials", icon: <Table />, active: false, color: "#4f46e5", onClick: () => { closeApps(); setKitOpen("pro:essentials"); } },
+    // Docs, Slides, Sheets and Designs come with LifeHub, each its own plugin (they were one, WorkHub Essentials,
+    // until Dec 11, 2026); any of them added from the store sits with the other added apps instead.
+    ...[...installedOffice, ...lifeEssentials].map((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; return { id: `office-app-${p.id}`, label: p.name, icon: <OfficeAppIcon icon={p.icon} />, active: !!pro && kitOpen === `pro:${pro}`, color: p.color, onClick: () => { closeApps(); if (pro) setKitOpen(`pro:${pro}`); else if (p.target.kind === "officeApp") window.location.hash = p.target.href; } }; }),
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),

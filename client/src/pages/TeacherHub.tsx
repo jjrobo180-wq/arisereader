@@ -103,7 +103,7 @@ import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
 import { FillWithAiButton } from "@/components/FillWithAi";
 import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
-import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, workInstalled, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -906,6 +906,13 @@ function TeacherHubPage() {
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
   const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  // WorkHub Essentials became four plugins (Dec 11, 2026): anyone who'd added it has Docs, Slides, Sheets and Designs
+  // instead, once (they count as one app on Free, as Essentials did: shared/todoPlan.ts).
+  const hadEssentials = (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-office-home");
+  useEffect(() => {
+    if (!loaded || loadError || !hadEssentials) return;
+    setWorkspace((prev) => { const next = splitEssentials("work", (prev as any).sheetsInstalled); return next ? ({ ...prev, sheetsInstalled: next } as Workspace) : prev; });
+  }, [loaded, loadError, hadEssentials]); // eslint-disable-line react-hooks/exhaustive-deps
   // Already on a para team: Para Team is added to WorkHub's apps once.
   useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
     const p = officeAppPlugin("work", "work-para-team");
