@@ -39,7 +39,8 @@ export class NotesRecorder {
   private prev: { rec: MediaRecorder; start: number } | null = null;
   state: "idle" | "recording" | "paused" | "stopped" = "idle";
 
-  constructor(private hooks: RecorderHooks, private o: { pieceSecs: number; maxSecs: number; previewSecs?: number }) {}
+  /** `stream`: record this sound instead of opening the microphone (Arise Notetaker mixes a call's voices into one). */
+  constructor(private hooks: RecorderHooks, private o: { pieceSecs: number; maxSecs: number; previewSecs?: number; stream?: MediaStream }) {}
 
   /** Seconds recorded so far (pauses don't count). */
   get elapsed(): number { return (this.activeMs + (this.state === "recording" ? performance.now() - this.resumedAt : 0)) / 1000; }
@@ -47,7 +48,7 @@ export class NotesRecorder {
   async start() {
     if (!canRecord()) throw new Error("Recording doesn't work in this browser. Try Chrome or Safari, or upload a file instead.");
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      this.stream = this.o.stream ?? await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     } catch (e: any) {
       throw new Error(e?.name === "NotAllowedError" ? "Arise Notes needs your microphone. Allow it in your browser's settings (the lock or ⓘ next to the address), then try again." : "The microphone couldn't be opened. Check that nothing else is using it.");
     }
