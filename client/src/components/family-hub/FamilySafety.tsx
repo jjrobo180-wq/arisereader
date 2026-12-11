@@ -97,7 +97,8 @@ function Radar({ members, places, center }: { members: Member[]; places: SafetyP
   </svg>;
 }
 
-export default function FamilySafety({ say }: { say: (message: string) => void }) {
+/** `inHub`: WorkHub already shows the plugin's name over its tab, so only the family's name is shown here. */
+export default function FamilySafety({ say, inHub = false }: { say: (message: string) => void; inHub?: boolean }) {
   const { call, token } = useSafetyApi();
   const [view, setView] = useState<View | null>(null);
   const [error, setError] = useState<{ message: string; noFamily?: boolean } | null>(null);
@@ -172,7 +173,7 @@ export default function FamilySafety({ say }: { say: (message: string) => void }
     </div>)}
 
     <header className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0"><p className="fs-eyebrow">{view.family.name}</p><h1 className="text-[28px] font-black leading-tight">Family Safety</h1></div>
+      <div className="min-w-0"><p className="fs-eyebrow">{view.family.name}</p>{!inHub && <h1 className="text-[28px] font-black leading-tight">Family Safety</h1>}</div>
       <button type="button" onClick={() => void load()} className="fs-btn fs-ghost !min-h-10" aria-label="Refresh"><RefreshCw size={16} /></button>
     </header>
 

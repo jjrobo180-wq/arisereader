@@ -205,7 +205,7 @@ test("a premium plugin in the Plugin Store, in every hub", () => {
   const life = readFileSync("client/src/components/family-hub/lifeApps.tsx", "utf8");
   const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
   assert.match(life, /safety: \(p\) => <FamilySafety/);
-  assert.match(work, /tab === "safety" && <FamilySafety/);
+  assert.match(work, /tab === "safety" && <FamilySafety inHub/);
 });
 
 test("the screen says plainly that SOS doesn't call 911, and has its own dark colors", () => {

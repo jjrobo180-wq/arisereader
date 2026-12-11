@@ -2349,7 +2349,7 @@ function TeacherHubPage() {
           {tab === "stepquizzes" && <OnlineQuizzes token={token} variant="steps" />}
           {tab === "teamchat" && <TeamChat token={token} hub="work" />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
-          {tab === "safety" && <FamilySafety say={(t) => toasts.show(t, [])} />}
+          {tab === "safety" && <FamilySafety inHub say={(t) => toasts.show(t, [])} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
