@@ -1222,3 +1222,9 @@ html[data-hub-night="1"] body [data-testid="get-todo-app"] h2 { color: #f1effa !
 html[data-hub-night="1"] body [data-testid="get-todo-app"] p { color: #b9b2ff !important; }
 html[data-hub-night="1"] body [data-testid="get-todo-app"] p.hidden.sm\:block:not(.uppercase) { color: #a3a2a8 !important; }
 html[data-hub-night="1"] body [data-testid="get-todo-app-hide"] { color: #a3a2a8 !important; }
+
+/* A search bar is a rounded box with a see-through text field inside (bg-transparent). Night mode, a hub's look and
+   the dark and light islands each color every text field, which painted that inner field as a black or navy bar
+   inside the box (Arise Messenger's "Search messages and files", Dec 11, 2026). A field that is see-through on
+   purpose stays see-through in every theme; the box around it carries the color. */
+html body :is(.todo-night, .hub-night, .hub-look, [data-dark-island], [data-light-island], [data-msg-night], [data-msg-look]) :is(input, textarea, select):is(.bg-transparent, .bg-none, .\!bg-transparent) { background-color: transparent !important; background-image: none !important; }
