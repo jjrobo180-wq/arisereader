@@ -23,7 +23,9 @@ test("night mode reaches pop-ups: the hub's night class goes on the body when no
 });
 
 test("pale backgrounds and deep text colors have night colors in every hub, and bright buttons keep dark words", () => {
-  assert.match(read("client/src/main.tsx"), /import "\.\/nightGaps\.css";/);
+  // Loaded with the hubs, not at startup, so the code every app loads first stays small.
+  assert.doesNotMatch(read("client/src/main.tsx"), /nightGaps\.css/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx", "client/src/pages/TeacherReader.tsx"]) assert.match(read(f), /import "@\/nightGaps\.css";/, f);
   const gaps = read("client/src/nightGaps.css");
   for (const cls of ["bg-white", "bg-emerald-50", "bg-amber-100", "bg-amber-200", "text-sky-800", "text-violet-900"]) {
     assert.match(gaps, new RegExp(`:where\\(\\.todo-night\\) \\.${cls}\\b`), `${cls} in LifeHub and FamilyHub`);
