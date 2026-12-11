@@ -175,6 +175,9 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   // Arise Notetaker (Dec 11, 2026): records meetings, conversations and Messenger calls, then writes the transcript, a summary,
   // decisions and action items. Action items go to Tasks and notes to Docs (components/notetaker/NotetakerApp.tsx, shared/notetaker.ts).
   { id: `${hub}-notetaker`, hub, name: "Arise Notetaker", tagline: "AI notes for calls, meetings and conversations", description: "Record a meeting, an in-person conversation or a Messenger call, and Arise writes the transcript and a summary with the decisions and action items. Add the action items to Tasks with one tap, and save the notes as a document in Docs to edit, share or print. On a Messenger call, tap Notes and everyone in the call sees that it's being recorded.", features: ["Record meetings, conversations and Messenger calls", "Transcript written while you record", "Summary, decisions and action items", "Action items go straight to Tasks", "Notes saved as a document in Docs", "Mark key moments while you record"], category: "Premium", icon: "AudioLines", color: "#0e7490", featured: true, target: { kind: "officeApp", id: `${hub}-notetaker`, href: "#/pro?app=notetaker" } },
+  // Arise Memories (Dec 11, 2026): a premium family photo vault (components/memories/MemoriesApp.tsx, server/memories.ts).
+  // In a FamilyHub family everyone shares one vault; otherwise it is your own. Nothing in it is ever public.
+  { id: `${hub}-memories`, hub, name: "Arise Memories", tagline: "The family photo vault: albums, AI search and a yearly photo book", description: "Keep the family's photos in one private place. Make shared albums, tag who is in each photo, and find any moment by typing it the way you'd say it: \"Grandma at the beach, 2024\". AI looks at each photo so a search for a cake, the snow or the dog finds it. On this day brings back photos from the same date in earlier years, and every year Arise lays out a yearbook for you, ready to print as a photo book. In FamilyHub everyone in the family shares the vault; nothing is ever public. Photos use your Arise storage space: 1 GB free, 50 GB with To Do Unlimited.", features: ["Shared family albums, private to your family", "AI search: \"Grandma at the beach, 2024\"", "On this day: the same date in earlier years", "An automatic yearbook, ready to print as a book", "Tag people, places and favorites", "Uses your Arise storage space: 1 GB free, 50 GB with Unlimited"], category: "Premium", icon: "Images", color: "#c2410c", featured: true, target: { kind: "officeApp", id: `${hub}-memories`, href: "#/pro?app=memories" } },
   // Arise Bank is a page inside the Money plugin (shared/appBundles.ts), not a plugin of its own.
   // { id: `${hub}-bank`, hub, name: "Arise Bank", tagline: "Your bank and card accounts, spending and subscriptions in one place", description: "Connect your bank and credit cards securely through Plaid (read-only: nothing can move money). See every account's balance, all your transactions with search and filters, and the subscriptions you pay for, found from charges that repeat. In LifeHub, FamilyHub and your own hubs, Arise Bank fills Budget & bills with your real spending automatically, each charge once in the category it fits, and adds any subscription as a bill in one tap.", features: ["Connect banks and credit cards with Plaid", "Every balance in one place", "Transactions with search and filters", "Finds your subscriptions", "Fills Budget & bills with real spending", "Read-only: nothing can move money"], category: "Premium", icon: "Wallet", color: "#16a34a", featured: true, target: { kind: "officeApp", id: `${hub}-bank`, href: "#/pro?app=bank" } },
   // Arise Sites (Dec 11, 2026): a real website from templates, built in the hub (components/sites/SitesApp.tsx,
@@ -812,7 +815,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -856,7 +859,7 @@ export function pluginShelf(p: Plugin): string {
   if (pluginTier(p) === "premium") {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
-    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
+    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";
@@ -1146,7 +1149,7 @@ const SEARCH_ALIASES: Readonly<Record<string, string>> = {
   mindset: "mindset mind self help self-help motivation motivational quotes affirmations advice inspiration inspire bible verses stories dream board vision board goals journal reflection mental health growth confidence discipline anxiety calm tiktok feed",
   feed: "feed swipe tiktok reels scroll week everything cards arise feed", lifescore: "life score scores stats statistics dashboard wellbeing well-being happiness sleep stress screen time faith relationships health apple health watch steps calories heart rate hrv cancer prevention screening longevity self improvement", cooked: "fitness workout recipes meals coach calorie calories food diary diet nutrition macros water weight steps run running gym exercise health cooked health fitness", cookedpt: "personal trainer clients coach", "arise-notes": "transcribe transcription recording meeting", notetaker: "otter fireflies meeting meetings notes transcribe transcription transcript recorder recording minutes call calls summary action items",
   "office-doc": "document word writing", "office-sheet": "spreadsheet excel", sheets: "spreadsheet excel", "office-slides": "presentation powerpoint deck",
-  drive: "files photos storage upload", drop: "airdrop share send files", atmosphere: "clock nightstand standby", "sleep-studio": "rain sleep sounds white noise",
+  drive: "files photos storage upload", memories: "photos pictures photo album albums vault family photos yearbook photo book prints on this day google photos icloud", drop: "airdrop share send files", atmosphere: "clock nightstand standby", "sleep-studio": "rain sleep sounds white noise",
   datehub: "birthday birthdays anniversary anniversaries gifts", moneyhub: "budget bills finance", kitchen: "meals recipes grocery cooking", listhub: "reading watchlist bucket",
   focushub: "pomodoro timer routine", inspire: "journal quotes gratitude", "para-team": "paraprofessional aide", "work-notes": "notes", "lifehub-notes": "notes",
 };

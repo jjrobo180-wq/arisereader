@@ -19,6 +19,7 @@ const SignApp = lazy(() => import("@/components/sign/SignApp"));
 // Arise Sites (Dec 11, 2026): your own website, link-in-bio page and Book now / Order, built in the hub.
 const SitesApp = lazy(() => import("@/components/sites/SitesApp"));
 const NotetakerApp = lazy(() => import("@/components/notetaker/NotetakerApp"));
+const MemoriesApp = lazy(() => import("@/components/memories/MemoriesApp"));
 const MailApp = lazy(() => import("@/components/mail/MailApp"));
 const BankApp = lazy(() => import("@/components/bank/BankApp"));
 const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
@@ -116,6 +117,7 @@ export function ProAppInHub({ id }: { id: string }) {
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
   if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
   if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sites…</p>}><SitesApp /></Suspense>;
+  if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
   if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
   if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Mail…</p>}><MailApp /></Suspense>;
