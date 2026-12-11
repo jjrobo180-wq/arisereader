@@ -7,7 +7,8 @@ app can ask for needs a sentence saying why, or iOS stops the app the moment it 
   - Calendars (the iPhone Calendar in WorkHub and LifeHub)
   - Camera, photos and microphone (barcode scanner, photos in notes and posts, voice features, talking to Arise Intelligence)
   - Speech recognition (talking to Arise Intelligence)
-  - Location (only the plugins that ask for it, like weather and mileage)
+  - Location (the plugins that ask for it, like weather and mileage; and Family Safety, which shares the person's
+    location with their FamilyHub family, also while the app is closed, only after they turn sharing on)
 It also says the app only uses the encryption built into iOS (HTTPS), so App Store Connect doesn't
 ask about export compliance on every upload, turns on Live Activities (the focus timer on the Lock Screen
 and in the Dynamic Island) and adds the arisetodo:// links that timer's Done and Stop buttons open.
@@ -17,6 +18,8 @@ import sys
 
 PLIST = sys.argv[1] if len(sys.argv) > 1 else "ios/App/App/Info.plist"
 NAME = "Arise To Do"
+# Kept word for word the same as LOCATION_ALWAYS_REASON in shared/familySafety.ts (tests/family-safety.test.ts checks).
+ALWAYS_REASON = "If you turn on location sharing in Family Safety, Arise To Do shares your location with the family members in your FamilyHub, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety."
 KEYS = {
     "CFBundleDisplayName": NAME,
     "NSHealthShareUsageDescription": f"{NAME} reads your activity (steps, distance, floors, exercise and stand time, calories burned), sleep and sleep stages, heart (heart rate, resting heart rate, heart rate variability, VO2 max, blood pressure), breathing rate, blood oxygen, temperature, weight, body fat, blood glucose, calories and water you log, mindful minutes and workouts to fill in your Food & fitness diary and your Life Score.",
@@ -33,7 +36,11 @@ KEYS = {
     "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing.",
     # Siri knows the app by these names too: "Hey Siri, ask Arise Intelligence" (native/arise-intents/AriseShortcuts.swift).
     "INAlternativeAppNames": [{"INAlternativeAppName": "Arise Intelligence"}, {"INAlternativeAppName": "Arise"}],
-    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location only while you use it: in the plugins that need it, like weather and mileage, and to open the hub you chose for a place.",
+    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location in the plugins that need it, like weather and mileage, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety, to share where you are with the family members in your FamilyHub.",
+    # Family Safety (shared/familySafety.ts LOCATION_ALWAYS_REASON, native/arise-location): only after the person turns
+    # sharing on for themselves. The same sentence for both keys (the older key is read by older iOS versions).
+    "NSLocationAlwaysAndWhenInUseUsageDescription": ALWAYS_REASON,
+    "NSLocationAlwaysUsageDescription": ALWAYS_REASON,
     "ITSAppUsesNonExemptEncryption": False,
     "NSSupportsLiveActivities": True,
 }
@@ -41,6 +48,12 @@ KEYS = {
 with open(PLIST, "rb") as f:
     plist = plistlib.load(f)
 plist.update(KEYS)
+# Family Safety keeps sharing the person's location while the app is closed, once they turned it on and allowed
+# Always (native/arise-location). Other background modes the app already has stay.
+modes = list(plist.get("UIBackgroundModes", []))
+if "location" not in modes:
+    modes.append("location")
+plist["UIBackgroundModes"] = modes
 types = [t for t in plist.get("CFBundleURLTypes", []) if "arisetodo" not in t.get("CFBundleURLSchemes", [])]
 types.append({"CFBundleURLName": "com.arisereader.arisetodo", "CFBundleURLSchemes": ["arisetodo"]})
 plist["CFBundleURLTypes"] = types

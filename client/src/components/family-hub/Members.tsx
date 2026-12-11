@@ -6,7 +6,7 @@ import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member
 import { Avatar, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, type SectionProps } from "./ui";
 import { KIT_DEFS, type KitLifeId } from "@shared/pluginKit";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
-import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3 } from "lucide-react";
+import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3, ShieldCheck as SafetyShield } from "lucide-react";
 import { Coins as CoinsIcon2, CreditCard as CreditCardIcon2, Dumbbell as DumbbellIcon2, Gauge as GaugeIcon2, Globe as GlobeIcon2, GraduationCap as GraduationCapIcon2, Hammer as HammerIcon2, HandCoins as HandCoinsIcon2, Handshake as HandshakeIcon2, Heart as HeartIcon2, HeartPulse as HeartPulseIcon2, Landmark as LandmarkIcon2, ListChecks as ListChecksIcon2, Moon as MoonIcon2, ShieldCheck as ShieldCheckIcon2, Sparkles as SparklesIcon2, Star as StarIcon2, Stethoscope as StethoscopeIcon2, Timer as TimerIcon2, Utensils as UtensilsIcon2 } from "lucide-react";
 import { ArrowLeftRight as ArrowLeftRightIcon, BookOpen as BookOpenIcon, Cake as CakeIcon, Calculator as CalculatorIcon, Car as CarIcon, ChefHat as ChefHatIcon, CloudSun as CloudSunIcon, CreditCard as CreditCardIcon, Flower2 as Flower2Icon, Gift as GiftIcon, Heart as HeartIcon, Mountain as MountainIcon, PawPrint as PawPrintIcon, Phone as PhoneIcon, PiggyBank as PiggyBankIcon, Repeat as RepeatIcon, Timer as TimerIcon, Tv as TvIcon, UtensilsCrossed as UtensilsCrossedIcon, Wrench as WrenchIcon } from "lucide-react";
 
@@ -24,6 +24,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   teamchat: { label: "Arise Messenger", detail: "Teams-style chat: teams, channels, group chats, files and meetings", icon: <MessagesSquare size={17} /> },
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
+  safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
   mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },
   tasks: { label: "Tasks", detail: "Your to-do lists", icon: null },
   start: { label: "Getting started", detail: "A guide to everything in LifeHub", icon: <Rocket size={17} /> },

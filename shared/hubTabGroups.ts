@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -71,6 +71,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "teamchat", label: "Arise Messenger", tabs: ["teamchat"] },
   // Daily Check-in: the 60-second check-in card, added from the Plugin Store (off until then).
   { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
+  // Family Safety (shared/familySafety.ts): the same plugin as in FamilyHub and LifeHub.
+  { id: "safety", label: "Family Safety", tabs: ["safety"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
@@ -83,7 +85,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime",
+  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };

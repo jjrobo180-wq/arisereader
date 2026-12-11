@@ -27,7 +27,8 @@
     "arise-watch": "file:../../native/arise-watch",
     "arise-store": "file:../../native/arise-store",
     "arise-local-ai": "file:../../native/arise-local-ai",
-    "arise-carplay": "file:../../native/arise-carplay"
+    "arise-carplay": "file:../../native/arise-carplay",
+    "arise-location": "file:../../native/arise-location"
   },
   "devDependencies": {
     "@capacitor/cli": "8.0.0"

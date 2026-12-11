@@ -81,6 +81,7 @@ import { registerPagesRoutes, startPagesTicker } from "./arisePages";
 import { createSupabasePagesStore } from "./arisePagesStore";
 import { registerAriseTodoRoutes } from "./ariseTodo";
 import { registerFamilySpaceRoutes } from "./familySpace";
+import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
@@ -1773,6 +1774,8 @@ export async function registerRoutes(
   // The personal Arise To Do sign-up confirms its email with the same 6-digit code the teacher
   // sign-up uses, so there is one mechanism to get right rather than two.
   registerFamilySpaceRoutes(app, authMiddleware);
+  // Family Safety (shared/familySafety.ts): location sharing, place alerts, drives and SOS inside a FamilyHub family.
+  registerFamilySafetyRoutes(app, authMiddleware, { kv: createSupabaseKv(), family: familyPeople, notify: (userId, m) => notifyUser(userId, m) });
   registerAriseTodoRoutes(app, authMiddleware, {
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
