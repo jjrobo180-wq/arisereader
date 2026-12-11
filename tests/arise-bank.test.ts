@@ -123,7 +123,7 @@ test("Arise Bank is a page of the Money plugin (no separate store plugin), with 
   const app = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
   assert.match(app, /openOutside\(url\)/);
   assert.doesNotMatch(app, /cdn\.plaid\.com|link-initialize/, "no Plaid script loaded into the app (no remote code)");
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily\)/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily, sync\.loaded && !sync\.recovery\)/);
 });
 
 // Refresh asks the bank for today's balances; the hourly check keeps Plaid's saved ones. A card below zero is a

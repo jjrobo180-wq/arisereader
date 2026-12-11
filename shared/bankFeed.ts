@@ -27,7 +27,7 @@ export type BankItemView = { id: string; institution: string; accounts: BankAcco
 export type BankFrequency = "weekly" | "monthly" | "yearly";
 export type BankSubscription = { key: string; name: string; amount: number; frequency: BankFrequency; last: string; next: string; count: number; dueDay: number; category: string; logo?: string; accountId: string };
 
-export const BANK_LIMITS = { tx: 8000, items: 10, feedDays: 90, fed: 20000 };
+export const BANK_LIMITS = { tx: 8000, items: 10, feedDays: 90, fed: 20000, review: 100, noticed: 3000 };
 
 /** Money moving between your own accounts, paying a card or loan, pay coming in and rent or utilities (those are bills) aren't spending. */
 const NOT_SPENDING = new Set(["TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS", "INCOME", "RENT_AND_UTILITIES"]);
@@ -319,6 +319,53 @@ function rentCategory(budget: BudgetCategory[]): { id: string; add?: BudgetCateg
   if (have) return { id: have.id };
   const id = "b-bank-rent-utilities";
   return budget.some((b) => b.id === id) ? { id } : { id, add: { id, name: "Rent & utilities", limit: 0 } };
+}
+
+// ─── New purchases to confirm or deny (Dec 11, 2026) ─────────────────────────
+// Each new purchase sends an alert; the purchase is already counted in Money (so spending is never behind the bank),
+// and the alert lets you confirm it in the right category (or a bill) or deny it, which takes it back out.
+
+/** Every id a bank charge can have in Money: as a posted charge, and as the pending charge it started as. */
+export const chargeIds = (t: Pick<BankTx, "id" | "pending" | "pendingId">): string[] =>
+  [expenseId(t as BankTx), pendingEntryId(t.id), ...(t.pendingId ? [pendingEntryId(t.pendingId)] : [])];
+const ofCharge = (t: Pick<BankTx, "id" | "pending" | "pendingId">) => { const ids = new Set(chargeIds(t)); return (id: string) => ids.has(baseId(id)); };
+
+/** Where a charge is in Money now: the category it's spending in, or "bill:<id>" if it went to a bill; null if it isn't in yet. */
+export function whereInMoney(f: Family, t: BankTx): string | null {
+  const mine = ofCharge(t);
+  const x = f.expenses.find((e) => mine(e.id));
+  if (x) return x.categoryId;
+  const p = f.money.payments.find((q) => mine(q.id));
+  return p ? billTarget(p.billId) : null;
+}
+
+/** The category a charge would go in, with the new category to add if the budget doesn't have one like it yet. */
+export const suggestedFor = (f: Family, t: BankTx) => whereInMoney(f, t) ?? budgetCategoryFor(t, f.budget).id;
+export const newCategoryFor = (f: Family, t: BankTx): BudgetCategory | undefined => budgetCategoryFor(t, f.budget).add;
+
+/** Confirmed in `to` (a budget category's id, or "bill:<id>"). Left as it is when it's already there; otherwise it's
+ *  moved, as spending you sorted yourself, so the bank's syncing leaves it there (also when a pending charge posts). */
+export function confirmCharge(f: Family, t: BankTx, to: string): Family {
+  if (whereInMoney(f, t) === to) return f;
+  const amount = dollars(t.amount);
+  if (!(amount > 0)) return f;
+  let next = f;
+  // A new category the suggestion named ("Transport", say) is added to the budget.
+  if (!to.startsWith("bill:") && to && !next.budget.some((b) => b.id === to)) {
+    const add = newCategoryFor(next, t);
+    if (add?.id === to) next = { ...next, budget: [...next.budget, add] };
+  }
+  const mine = ofCharge(t);
+  next = dropEntries(next, new Set([...next.expenses.map((e) => e.id), ...next.money.payments.map((p) => p.id)].filter(mine)));
+  const base = t.pending ? pendingEntryId(t.id) : expenseId(t);
+  const x: Expense = { id: base, categoryId: to.startsWith("bill:") ? "" : to, amount, date: t.date, note: (t.merchant || t.name).slice(0, 120) };
+  return splitSpending({ ...next, expenses: [...next.expenses, x] }, x, [{ to, amount }]);
+}
+
+/** Denied: taken out of Money (spending or the bill it paid), whatever you'd done with it. */
+export function denyCharge(f: Family, t: BankTx): Family {
+  const mine = ofCharge(t);
+  return dropEntries(f, new Set([...f.expenses.map((e) => e.id), ...f.money.payments.map((p) => p.id)].filter(mine)));
 }
 
 // ─── Subscriptions ─────────────────────────────────────────────────────────

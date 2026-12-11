@@ -22,6 +22,7 @@ import { billTarget, splitSpending, type SpendLine } from "@shared/bankFeed";
 import { haptic } from "@/lib/haptics";
 import BudgetSetup, { type SetupResult } from "./BudgetSetup";
 import MonthCopy from "./MonthCopy";
+import BankReview from "../bank/BankReview";
 
 type Tab = "overview" | "paychecks" | "bills" | "spending" | "income" | "goals" | "insights";
 const STATE_STYLE = { paid: "bg-emerald-50 text-emerald-700", partial: "bg-sky-50 text-sky-700", late: "bg-rose-50 text-rose-600", soon: "bg-amber-50 text-amber-700", later: "bg-slate-100 text-slate-600" };
@@ -462,6 +463,9 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
         {plan.setUp ? <button type="button" onClick={() => setSettings(true)} className={plain} data-testid="budget-settings"><Settings2 size={16} /> Settings</button>
           : <button type="button" onClick={() => setSetup(true)} className={plain} data-testid="budget-redo"><Settings2 size={16} /> Set up</button>}
       </div>} />
+
+    {/* New bank purchases to confirm or deny, where a purchase notification opens (Dec 11, 2026). */}
+    <BankReview family={family} setFamily={setFamily} billsFor={billsFor} say={say} />
 
     {!plan.setUp && <section className="flex flex-wrap items-center gap-4 rounded-[1.5rem] border border-[#e7e8f0] bg-white p-5 shadow-[0_8px_28px_#17152b08] sm:p-6" data-testid="budget-start">
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-violet-50 text-violet-700"><Wallet size={20} /></span>

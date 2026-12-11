@@ -21,7 +21,11 @@ export type PlaidConfig = { clientId: string; secret: string; env: PlaidEnv };
 
 // `pulling`: Plaid hasn't finished getting the bank's history yet. `hook`: Plaid tells us when new transactions are ready.
 type Item = { id: string; institution: string; token: string; cursor: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean; pulling?: boolean; hook?: boolean };
-type Bank = { items: Item[]; tx: BankTx[]; feedHubs: string[]; fed: Record<string, string[]>; pending: { token: string; at: string; update?: string }[] };
+/** `review`: new purchases waiting for the person's OK (key: the charge's id, or the pending charge's id it started as).
+ *  `denied`: charges they said not to count, never sent to Money again (nor the posted charge a denied pending one
+ *  becomes). `noticed`: charges already alerted about. `alerts`: false when they turned purchase alerts off (Dec 11, 2026). */
+type Bank = { items: Item[]; tx: BankTx[]; feedHubs: string[]; fed: Record<string, string[]>; pending: { token: string; at: string; update?: string }[];
+  review: { key: string; at: string }[]; denied: string[]; noticed: string[]; alerts: boolean };
 
 export type BankDeps = {
   store: MailStore;
@@ -34,6 +38,8 @@ export type BankDeps = {
   now(): number;
   /** Runs fn later (the follow-up checks after a new connection). Tests pass their own. */
   later?(ms: number, fn: () => void): void;
+  /** Sends a notification to the person's phone and browsers (server/pushNotifications.ts notifyUser). */
+  notify?(u: number, message: { title: string; body: string; url: string; tag?: string }): Promise<unknown>;
 };
 
 const path = (u: number) => `u/${u}/bank.json`;
@@ -68,12 +74,16 @@ async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, b
 
 async function readBank(deps: BankDeps, u: number): Promise<Bank> {
   const b = await deps.store.getJson<Bank>(path(u));
-  return { items: Array.isArray(b?.items) ? b!.items : [], tx: Array.isArray(b?.tx) ? b!.tx : [], feedHubs: Array.isArray(b?.feedHubs) ? b!.feedHubs : ["life"], fed: b?.fed && typeof b.fed === "object" ? b.fed : {}, pending: Array.isArray(b?.pending) ? b!.pending : [] };
+  return { items: Array.isArray(b?.items) ? b!.items : [], tx: Array.isArray(b?.tx) ? b!.tx : [], feedHubs: Array.isArray(b?.feedHubs) ? b!.feedHubs : ["life"], fed: b?.fed && typeof b.fed === "object" ? b.fed : {}, pending: Array.isArray(b?.pending) ? b!.pending : [],
+    review: Array.isArray(b?.review) ? b!.review : [], denied: Array.isArray(b?.denied) ? b!.denied : [], noticed: Array.isArray(b?.noticed) ? b!.noticed : [], alerts: b?.alerts !== false };
 }
 async function writeBank(deps: BankDeps, u: number, bank: Bank) {
   bank.tx = bank.tx.sort((a, b) => b.date.localeCompare(a.date)).slice(0, BANK_LIMITS.tx);
   for (const h of Object.keys(bank.fed)) bank.fed[h] = bank.fed[h].slice(-BANK_LIMITS.fed);
   bank.pending = bank.pending.filter((p) => Date.parse(p.at) > deps.now() - 6 * 3600e3);
+  bank.review = bank.review.filter((r) => Date.parse(r.at) > deps.now() - REVIEW_DAYS * 864e5).slice(-BANK_LIMITS.review);
+  bank.denied = bank.denied.slice(-BANK_LIMITS.fed);
+  bank.noticed = bank.noticed.slice(-BANK_LIMITS.noticed);
   await deps.store.putJson(path(u), bank);
   await serial("bank-users", async () => {
     const users = new Set((await deps.store.getJson<number[]>(USERS)) ?? []);
@@ -183,6 +193,8 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
     const item = (await readBank(deps, u)).items.find((i) => i.id === id);
     if (!cfg || !item) return { error: "That bank isn't connected." };
     const token = decryptSecret(item.token, deps.key);
+    // Already had transactions before this check: what's new now is a new purchase (not the history of a new connection).
+    const known = !!item.cursor && !item.pulling;
     try {
       // A live balance that can't be had (the bank gives none, or Plaid's Balance isn't on for this app) falls back to
       // Plaid's saved one, and says why instead of quietly showing the old number (Dec 5, 2026).
@@ -199,20 +211,25 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
       // Connections made before Plaid could tell us about new transactions get the webhook now.
       let hook = item.hook;
       if (!hook) hook = await plaid(deps, cfg, "/item/webhook/update", { access_token: token, webhook: webhookUrl(deps) }).then(() => true, (e: any) => { console.warn("[arise-bank] webhook", e?.code, e?.message); return false; });
+      // A refresh tap also asks Plaid to get new purchases from the bank now (Dec 11, 2026): the balance came straight
+      // from the bank, but purchases only arrived when Plaid next checked the bank on its own, a few times a day, so
+      // the balance changed and spending didn't. Plaid tells the webhook when they're in; the server also looks again.
+      const asked = opts.live ? await askForNewPurchases(deps, cfg, u, id, token) : "";
       let cursor = item.cursor;
       let status = "";
-      const added: BankTx[] = [], removed = new Set<string>();
+      const added: BankTx[] = [], removed = new Set<string>(), brandNew: BankTx[] = [];
       for (let page = 0; page < 20; page++) {
         const r = await plaid<any>(deps, cfg, "/transactions/sync", { access_token: token, cursor: cursor || undefined, count: 500 });
         if (page === 0) status = String(r.transactions_update_status || "");
         for (const t of [...(r.added ?? []), ...(r.modified ?? [])]) { const c = cleanTx(t); if (c) added.push(c); }
+        for (const t of r.added ?? []) { const c = cleanTx(t); if (c) brandNew.push(c); }
         for (const t of r.removed ?? []) if (t?.transaction_id) removed.add(String(t.transaction_id));
         cursor = r.next_cursor || cursor;
         if (!r.has_more) break;
       }
-      await change(deps, u, (b) => {
+      const alert = await change(deps, u, (b) => {
         const i = b.items.find((x) => x.id === id);
-        if (!i) return;
+        if (!i) return [] as BankTx[];
         i.accounts = (acc.accounts ?? []).map((a: any) => accountOf(id, a));
         i.cursor = cursor; i.lastSync = new Date(deps.now()).toISOString(); delete i.error; delete i.reconnect;
         if (hook) i.hook = true;
@@ -220,17 +237,99 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
         if (/^(NOT_READY|INITIAL_UPDATE_COMPLETE)$/.test(status)) i.pulling = true; else delete i.pulling;
         const fresh = new Set(added.map((t) => t.id));
         b.tx = [...added, ...b.tx.filter((t) => !fresh.has(t.id) && !removed.has(t.id))];
+        return known ? queueForReview(b, brandNew, deps.now()) : [];
       });
+      if (alert.length) await sendPurchaseAlert(deps, u, alert);
       // What the bank actually sent, without amounts or names: tells "no balance given" apart from a real $0 (Dec 7, 2026).
       console.log("[arise-bank] synced", JSON.stringify({ env: cfg.env, live: !!opts.live, note: note ? note.slice(0, 60) : undefined, status, tx: added.length,
         accounts: (acc.accounts ?? []).map((a: any) => ({ type: a.type, subtype: a.subtype, current: a.balances?.current === null || a.balances?.current === undefined ? "none" : a.balances.current === 0 ? "zero" : "set",
           available: a.balances?.available === null || a.balances?.available === undefined ? "none" : a.balances.available === 0 ? "zero" : "set", updated: a.balances?.last_updated_datetime ?? null })) }));
       if (!note && status === "NOT_READY") note = `${item.institution} is still sending your transactions to Plaid. They show up here by themselves, usually within a few minutes.`;
+      if (!note && opts.live && !added.length) note = asked === "yes"
+        ? `Your balance is up to date. ${item.institution} is sending Plaid your newest purchases now; they show up in Money by themselves in a minute or two.`
+        : `Your balance is up to date. Your newest purchases show up in Money when ${item.institution} sends them to Plaid, which happens a few times a day${asked === "off" ? " (Plaid's on-demand refresh isn't turned on for Arise, so a tap can't ask for them sooner)" : ""}.`;
       return note ? { note } : {};
     } catch (e: any) {
       await change(deps, u, (b) => { const i = b.items.find((x) => x.id === id); if (i) { i.error = String(e?.message || "Couldn't reach your bank."); if (e?.reconnect) i.reconnect = true; } });
       return { error: String(e?.message || "Couldn't reach your bank.") };
     }
+  });
+}
+
+/** The refresh tap's /transactions/refresh. Plaid's on-demand refresh is a product Plaid turns on per app: without it the
+ *  call fails, and it isn't tried again for a day. When it works, the server looks again a few times by itself too,
+ *  in case Plaid's webhook doesn't get through. */
+const refreshOff = new Map<string, number>();
+export const REFRESH_LOOKS_MS = [20_000, 60_000, 3 * 60_000, 8 * 60_000];
+async function askForNewPurchases(deps: BankDeps, cfg: PlaidConfig, u: number, id: string, token: string): Promise<"yes" | "off" | ""> {
+  if ((refreshOff.get(cfg.clientId) ?? 0) > deps.now()) return "off";
+  try {
+    await plaid(deps, cfg, "/transactions/refresh", { access_token: token });
+  } catch (e: any) {
+    console.warn("[arise-bank] transactions refresh", e?.code, e?.message);
+    if (/PRODUCT|NOT_AUTHORIZED|NOT_ENABLED|INVALID_PRODUCT|ADDON/i.test(`${e?.code || ""} ${e?.message || ""}`)) { refreshOff.set(cfg.clientId, deps.now() + 864e5); return "off"; }
+    return "";
+  }
+  for (const ms of REFRESH_LOOKS_MS) runLater(deps, ms, () => { void syncItem(deps, u, id).catch(() => undefined); });
+  return "yes";
+}
+
+/** Money out that's worth an alert: a purchase or a bill paid, not money moved between your own accounts or a card payment. */
+export const isPurchase = (t: BankTx) => t.amount > 0 && !/^(TRANSFER_IN|TRANSFER_OUT|INCOME|LOAN_PAYMENTS)$/.test(t.category);
+const REVIEW_DAYS = 30;
+
+/** New purchases from the last 3 days go on the list to check, each once: a pending charge that posts is the same
+ *  purchase, so it isn't alerted again. Returns the ones to alert about. */
+export function queueForReview(b: Pick<Bank, "review" | "noticed" | "denied">, list: BankTx[], now: number): BankTx[] {
+  const since = new Date(now - 3 * 864e5).toISOString().slice(0, 10);
+  const noticed = new Set(b.noticed), denied = new Set(b.denied);
+  const out: BankTx[] = [];
+  for (const t of list) {
+    if (!isPurchase(t) || t.date < since || noticed.has(t.id) || denied.has(t.id)) continue;
+    noticed.add(t.id); b.noticed.push(t.id);
+    if (t.pendingId && (noticed.has(t.pendingId) || denied.has(t.pendingId))) continue;
+    b.review.push({ key: t.id, at: new Date(now).toISOString() });
+    out.push(t);
+  }
+  return out;
+}
+
+const hubLink = (hub: string) => (hub === "family" ? "/#/familyhub" : "/#/lifehub");
+/** One notification for the new purchases: tapping it opens Money on the list to confirm or deny them. */
+async function sendPurchaseAlert(deps: BankDeps, u: number, list: BankTx[]): Promise<void> {
+  if (!deps.notify) return;
+  const bank = await readBank(deps, u);
+  if (!bank.alerts) return;
+  const usd = (n: number) => `$${n.toFixed(2)}`;
+  const t = list[0];
+  const where = (t.merchant || t.name).slice(0, 60);
+  const message = list.length === 1
+    ? { title: `New purchase: ${usd(t.amount)}`, body: `${where}. Tap to confirm it and pick its category, or deny it.` }
+    : { title: `${list.length} new purchases: ${usd(list.reduce((s, x) => s + x.amount, 0))}`, body: `${where} and ${list.length - 1} more. Tap to confirm them and pick their categories, or deny them.` };
+  await deps.notify(u, { ...message, url: `${hubLink(bank.feedHubs[0] ?? "life")}?go=money&focus=bank-review`, tag: "arise-bank" }).catch((e: any) => console.warn("[arise-bank] alert", e?.message));
+}
+
+/** The purchases waiting for an OK, each with the charge as the bank has it now (the posted one once a pending one posts). */
+export async function reviewList(deps: BankDeps, u: number): Promise<{ on: boolean; alerts: boolean; items: { key: string; tx: BankTx }[] }> {
+  const bank = await readBank(deps, u);
+  const items: { key: string; tx: BankTx }[] = [];
+  for (const r of bank.review) {
+    const tx = bank.tx.find((t) => t.id === r.key) ?? bank.tx.find((t) => t.pendingId === r.key);
+    if (tx) items.push({ key: r.key, tx });
+  }
+  return { on: bank.items.length > 0, alerts: bank.alerts, items: items.reverse() };
+}
+
+/** Confirmed (it stays in Money, where they put it) or denied (it's taken out and never sent to Money again). */
+export async function answerReview(deps: BankDeps, u: number, key: string, action: "confirm" | "deny"): Promise<boolean> {
+  return change(deps, u, (b) => {
+    const had = b.review.some((r) => r.key === key);
+    b.review = b.review.filter((r) => r.key !== key);
+    if (action === "deny") {
+      const tx = b.tx.find((t) => t.id === key) ?? b.tx.find((t) => t.pendingId === key);
+      b.denied = Array.from(new Set([...b.denied, key, ...(tx ? [tx.id] : [])]));
+    }
+    return had;
   });
 }
 
@@ -246,6 +345,7 @@ export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{
   const bank = await readBank(deps, u);
   if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [], pendingIds: [] };
   const fed = new Set(bank.fed[hub] ?? []);
+  const denied = new Set(bank.denied);
   const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);
   const cash = bank.items.filter((i) => !i.reconnect).flatMap((i) => i.accounts.filter((a) => a.type === "depository" && (a.available ?? a.current) !== null)
     .map((a) => ({ id: a.id, name: a.name, mask: a.mask, institution: i.institution, amount: (a.available ?? a.current) as number })));
@@ -253,7 +353,8 @@ export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{
   // the posted charge when it posts, so it needs every charge still pending, sent or not.
   return {
     on: true, cash, pendingIds: bank.tx.filter((t) => t.pending).map((t) => t.id),
-    tx: bank.tx.filter((t) => (!t.pending || t.amount > 0) && t.amount !== 0 && t.date >= since && !fed.has(t.id) && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT"),
+    tx: bank.tx.filter((t) => (!t.pending || t.amount > 0) && t.amount !== 0 && t.date >= since && !fed.has(t.id) && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT"
+      && !denied.has(t.id) && !(t.pendingId && denied.has(t.pendingId))),
   };
 }
 
@@ -328,6 +429,25 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
     if (!hub) return res.status(400).json({ message: "Which hub?" });
     await change(deps, u, (b) => { b.fed[hub] = Array.from(new Set([...(b.fed[hub] ?? []), ...ids])); });
     res.json({ ok: true });
+  });
+
+  /** New purchases to confirm or deny (Money's list, and the alert a purchase sends). */
+  app.get("/api/bank/review", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    try { res.set("Cache-Control", "no-store").json(await reviewList(deps, u)); } catch (e) { fail(res, e); }
+  });
+  app.post("/api/bank/review/:key", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const key = String(req.params.key), action = req.body?.action;
+    if (key.length > 80 || (action !== "confirm" && action !== "deny")) return res.status(400).json({ message: "Confirm or deny?" });
+    try { await answerReview(deps, u, key, action); res.json({ ok: true }); } catch (e) { fail(res, e); }
+  });
+  /** Purchase alerts on or off. */
+  app.put("/api/bank/alerts", auth, async (req: any, res) => {
+    const u = who(req, res); if (!u) return;
+    const on = req.body?.on !== false;
+    await change(deps, u, (b) => { b.alerts = on; });
+    res.json({ alerts: on });
   });
 
   // Plaid says a bank has new transactions (or the first ones are ready): check that bank now. No sign-in: Plaid

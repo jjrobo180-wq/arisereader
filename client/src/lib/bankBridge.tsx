@@ -1,8 +1,8 @@
 // Arise Bank and the hub it's opened in (shared/bankFeed.ts). LifeHub, FamilyHub and your own hubs have Budget &
 // bills; WorkHub doesn't, so there the Bank app shows balances, transactions and subscriptions without the budget parts.
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/queryClient";
-import { syncMoney, type BankCash, type BankTx } from "@shared/bankFeed";
+import { syncMoney, type BankCash, type BankItemView, type BankTx } from "@shared/bankFeed";
 import type { Bill, Family } from "@shared/familyHub";
 
 export type BankBridge = { space: string; hubName: string; bills: Bill[]; addBill(bill: Omit<Bill, "id" | "paid">): void };
@@ -15,10 +15,12 @@ export const BANK_UPDATED = "arise:bank-updated";
 /** Keeps this hub's Money in step with the bank (shared/bankFeed.ts syncMoney): the balances as Money in, pay as income,
  *  bills paid by the charges that pay them, the rest as spending; a card purchase from the moment it shows up, even
  *  while it's pending (Dec 11, 2026). When it opens, every 2 minutes, when the app comes
- *  back to the front, and when the Bank app says so. */
-export function useBankFeed(space: string, token: string | null, setFamily: (update: (f: Family) => Family) => void) {
+ *  back to the front, and when the Bank app says so.
+ *  `ready`: the hub's own copy has loaded. Before that, charges put in a blank copy were thrown away when the account's
+ *  copy arrived, but were already noted as taken, so they never came back (Dec 11, 2026). */
+export function useBankFeed(space: string, token: string | null, setFamily: (update: (f: Family) => Family) => void, ready: boolean) {
   useEffect(() => {
-    if (!token) return;
+    if (!token || !ready) return;
     let live = true;
     const run = async () => {
       try {
@@ -40,5 +42,64 @@ export function useBankFeed(space: string, token: string | null, setFamily: (upd
     window.addEventListener(BANK_UPDATED, now);
     document.addEventListener("visibilitychange", back);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(every); window.removeEventListener(BANK_UPDATED, now); document.removeEventListener("visibilitychange", back); };
-  }, [space, token, setFamily]);
+  }, [space, token, setFamily, ready]);
+}
+
+// ─── New purchases to confirm or deny (server/plaidBank.ts reviewList, Dec 11, 2026) ───
+export type BankReviewItem = { key: string; tx: BankTx };
+export type BankReview = { on: boolean; alerts: boolean; items: BankReviewItem[] };
+let reviewNow: BankReview | null = null;
+const reviewListeners = new Set<(r: BankReview | null) => void>();
+const setReviewNow = (r: BankReview | null) => { reviewNow = r; reviewListeners.forEach((fn) => fn(r)); };
+const call = async <T,>(token: string, path: string, init: RequestInit = {}): Promise<T> => {
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(String((j as any)?.message || "That didn't work. Try again."));
+  return j as T;
+};
+
+/** The purchases waiting for an OK, shared by Money's list and the hub's banner: read when opened, every 2 minutes
+ *  while the app is in front, when it comes back, and after the bank is checked. */
+export function useBankReview(token: string | null) {
+  const [review, setReview] = useState<BankReview | null>(reviewNow);
+  const load = useCallback(async () => {
+    if (!token) return;
+    try { setReviewNow(await call<BankReview>(token, "/api/bank/review")); } catch { /* next time */ }
+  }, [token]);
+  useEffect(() => {
+    reviewListeners.add(setReview);
+    return () => { reviewListeners.delete(setReview); };
+  }, []);
+  useEffect(() => {
+    if (!token) return;
+    void load();
+    const every = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 2 * 60_000);
+    const back = () => { if (document.visibilityState === "visible") void load(); };
+    const now = () => { window.setTimeout(() => void load(), 1500); };
+    window.addEventListener(BANK_UPDATED, now);
+    document.addEventListener("visibilitychange", back);
+    return () => { window.clearInterval(every); window.removeEventListener(BANK_UPDATED, now); document.removeEventListener("visibilitychange", back); };
+  }, [token, load]);
+  /** Confirmed or denied: off the list at once, then told to the server. */
+  const answer = useCallback(async (key: string, action: "confirm" | "deny") => {
+    if (!token) return;
+    if (reviewNow) setReviewNow({ ...reviewNow, items: reviewNow.items.filter((i) => i.key !== key) });
+    await call(token, `/api/bank/review/${encodeURIComponent(key)}`, { method: "POST", body: JSON.stringify({ action }) });
+    if (action === "deny") window.dispatchEvent(new Event(BANK_UPDATED));
+  }, [token]);
+  const setAlerts = useCallback(async (on: boolean) => {
+    if (!token) return;
+    if (reviewNow) setReviewNow({ ...reviewNow, alerts: on });
+    await call(token, "/api/bank/alerts", { method: "PUT", body: JSON.stringify({ on }) });
+  }, [token]);
+  /** Asks each bank for its newest purchases (the same as Refresh in the Bank app), then Money catches up.
+   *  Returns what to tell the person. */
+  const refresh = useCallback(async (): Promise<string> => {
+    if (!token) return "";
+    const home = await call<{ items: BankItemView[] }>(token, "/api/bank");
+    const notes = await Promise.all(home.items.filter((i) => !i.reconnect).map((i) => call<{ note?: string }>(token, `/api/bank/items/${encodeURIComponent(i.id)}/sync`, { method: "POST", body: "{}" }).then((r) => r?.note || "", (e) => String(e?.message || "That bank couldn't be reached."))));
+    window.dispatchEvent(new Event(BANK_UPDATED));
+    return notes.find(Boolean) || "Up to date";
+  }, [token]);
+  return { review, load, answer, setAlerts, refresh };
 }
