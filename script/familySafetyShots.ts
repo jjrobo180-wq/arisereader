@@ -104,7 +104,7 @@ const audit = (page: Page) => page.evaluate(() => {
 
 const closePopups = async (page: Page) => {
   for (let i = 0; i < 5; i++) {
-    const b = page.getByRole("button", { name: /^(close|skip|not now|maybe later|got it|done|start using|later|no thanks)/i }).first();
+    const b = page.getByRole("button", { name: /^(close the brief|close|skip|not now|maybe later|got it|done|start using|later|no thanks)/i }).first();
     if (await b.isVisible().catch(() => false)) { await b.click().catch(() => {}); await page.waitForTimeout(300); } else break;
   }
 };
@@ -136,6 +136,8 @@ for (const mode of MODES) {
   await ctx.addInitScript(([s, night, theme]) => {
     try {
       localStorage.setItem("arise_session_backup", s as string);
+      // The daily brief opens over the hub before noon; these checks are about Family Safety.
+      for (const h of ["work", "life", "todo"]) try { localStorage.setItem(`arise-brief-auto-${h}`, "off"); } catch { /* fine */ }
       for (const k of ["arise-walkthrough-v1:1", "arise-duo-setup-v2:1", "arise-getting-started:1", "arise-all-access-popup:1"]) localStorage.setItem(k, "1");
       localStorage.setItem("arise-night", night ? "1" : "0"); localStorage.setItem("arise-todo-night", night ? "1" : "0"); localStorage.setItem("arise-hub-night", night ? "1" : "0");
       localStorage.setItem("arise-shared-look", JSON.stringify({ theme, night, at: "2030-01-01T00:00:00.000Z" }));
@@ -177,7 +179,7 @@ for (const mode of MODES) {
       await page.keyboard.press("Escape");
       // The sharing sheet: turn sharing off (mocked) is skipped; the sheet opens from the switch when off, so show it directly.
     }
-  } catch (e) { note(`${mode.id}: stopped early: ${String(e).slice(0, 300)}`); await page.screenshot({ path: `${OUT}/${mode.id}-STOPPED.png` }).catch(() => {}); }
+  } catch (e) { crashes++; note(`${mode.id}: stopped early: ${String(e).slice(0, 300)}`); await page.screenshot({ path: `${OUT}/${mode.id}-STOPPED.png` }).catch(() => {}); }
   await browser.close();
 }
 note(`\nDone: ${shots} screenshots, ${problems} hard-to-read bits of text, ${crashes} crashes.`);
