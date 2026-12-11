@@ -56,7 +56,7 @@ export async function plaidConfig(deps: BankDeps): Promise<PlaidConfig | null> {
   return null;
 }
 
-class PlaidError extends Error { constructor(message: string, public code = "", public reconnect = false) { super(message); } }
+class PlaidError extends Error { constructor(message: string, public code = "", public reconnect = false, public requestId = "") { super(message); } }
 
 async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, body: Record<string, unknown>): Promise<T> {
   const res = await (deps.fetch ?? fetch)(`${base(cfg.env)}${route}`, {
@@ -67,7 +67,7 @@ async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, b
   if (!res.ok) {
     const code = String(j.error_code || "");
     const reconnect = /ITEM_LOGIN_REQUIRED|PENDING_EXPIRATION|ACCESS_NOT_GRANTED|USER_PERMISSION_REVOKED|NO_ACCOUNTS/.test(code);
-    throw new PlaidError(reconnect ? "Your bank asks you to log in again." : String(j.display_message || j.error_message || `Plaid said ${res.status}`).slice(0, 300), code, reconnect);
+    throw new PlaidError(reconnect ? "Your bank asks you to log in again." : String(j.display_message || j.error_message || `Plaid said ${res.status}`).slice(0, 300), code, reconnect, String(j.request_id || "").slice(0, 60));
   }
   return j as T;
 }
@@ -288,7 +288,7 @@ export function whenFor(iso: string, now: number, tz?: string): string {
 }
 
 /** The refresh tap's /transactions/refresh. Plaid's on-demand refresh is a product Plaid turns on per app: without it the
- *  call fails, and it isn't tried again for a day. When it works, the server looks again a few times by itself too,
+ *  call fails, and it isn't tried again for 10 minutes. When it works, the server looks again a few times by itself too,
  *  in case Plaid's webhook doesn't get through. */
 const refreshOff = new Map<string, number>();
 export const REFRESH_LOOKS_MS = [20_000, 60_000, 3 * 60_000, 8 * 60_000];
@@ -297,8 +297,10 @@ async function askForNewPurchases(deps: BankDeps, cfg: PlaidConfig, u: number, i
   try {
     await plaid(deps, cfg, "/transactions/refresh", { access_token: token });
   } catch (e: any) {
-    console.warn("[arise-bank] transactions refresh", e?.code, e?.message);
-    if (/PRODUCT|NOT_AUTHORIZED|NOT_ENABLED|INVALID_PRODUCT|ADDON/i.test(`${e?.code || ""} ${e?.message || ""}`)) { refreshOff.set(cfg.clientId, deps.now() + 864e5); return "off"; }
+    // Everything Plaid support needs to look it up: the environment, which Plaid app (the client id's last 4), and the request id.
+    console.warn("[arise-bank] transactions refresh", JSON.stringify({ env: cfg.env, client: cfg.clientId.slice(-4), code: e?.code, message: String(e?.message || "").slice(0, 200), request: e?.requestId }));
+    // Not turned on: not asked again for 10 minutes, so turning it on in Plaid works on the next tap after that.
+    if (/PRODUCT|NOT_AUTHORIZED|NOT_ENABLED|INVALID_PRODUCT|ADDON/i.test(`${e?.code || ""} ${e?.message || ""}`)) { refreshOff.set(cfg.clientId, deps.now() + 10 * 60_000); return "off"; }
     return "";
   }
   for (const ms of REFRESH_LOOKS_MS) runLater(deps, ms, () => { void syncItem(deps, u, id).catch(() => undefined); });
