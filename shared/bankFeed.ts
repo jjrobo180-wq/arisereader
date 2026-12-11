@@ -19,6 +19,8 @@ export type BankTx = {
   /** Plaid's personal finance category, like FOOD_AND_DRINK, and the detailed one, like FOOD_AND_DRINK_GROCERIES. */
   category: string; detailed: string;
   pending: boolean; logo?: string; currency: string;
+  /** A posted charge that replaces a pending one: the pending one's id (Plaid's pending_transaction_id). */
+  pendingId?: string;
 };
 /** `pulling`: Plaid is still getting this bank's transactions (a new connection fills in over minutes to hours). */
 export type BankItemView = { id: string; institution: string; accounts: BankAccount[]; added: string; lastSync?: string; error?: string; reconnect?: boolean; pulling?: boolean };
@@ -94,7 +96,14 @@ export function feedBudget(family: Family, txs: BankTx[]): { family: Family; add
 
 /** A checking or savings account's balance, sent with the feed (server/plaidBank.ts feedFor). */
 export type BankCash = { id: string; name: string; mask: string; institution: string; amount: number };
-export type BankFeed = { tx: BankTx[]; cash?: BankCash[] };
+/** `pendingIds`: every charge the bank still has as pending (Dec 11, 2026). With it, a card purchase counts the
+ *  moment it shows up, not 1 to 3 days later when it posts; it's taken back if it's cancelled, and swapped for the
+ *  posted charge (with its final amount, a tip added say) when it posts. */
+export type BankFeed = { tx: BankTx[]; cash?: BankCash[]; pendingIds?: string[] };
+
+/** The id of what a pending charge put in Money (an expense, a bill payment or both): its own, so it can be taken back. */
+export const pendingEntryId = (txId: string) => `bank-p-${txId}`.slice(0, 80);
+const PENDING = "bank-p-";
 
 const words = (b: Pick<Bill, "name" | "category">) => `${b.name} ${b.category}`.toLowerCase();
 /** What kind of bill a charge could pay, from Plaid's category, as words a bill's name or category would have. */
@@ -120,6 +129,66 @@ function spendingKind(t: BankTx): RegExp | null {
   return null;
 }
 const isSpendingBill = (b: Pick<Bill, "name" | "category">) => /food|grocer|dining|eat|restaurant|meal|fuel|\bgas\b/.test(words(b)) && !/electric|utilit|power/.test(words(b));
+const FOODISH = /food|grocer|dining|eat|restaurant|meal|drink|coffee/i;
+const GASSY = /fuel|\bgas\b/i;
+
+/** Takes what these entries put in Money back out (expenses and bill payments), and un-marks a bill that's no
+ *  longer paid off without them. */
+function dropEntries(f: Family, ids: Set<string>): Family {
+  if (!ids.size) return f;
+  const gone = f.money.payments.filter((p) => ids.has(p.id));
+  let next: Family = { ...f, expenses: f.expenses.filter((e) => !ids.has(e.id)), money: { ...f.money, payments: f.money.payments.filter((p) => !ids.has(p.id)) } };
+  for (const p of gone) {
+    // Un-marked first (a bill marked paid counts as paid), then marked again if what's left still covers it.
+    const mark = (on: boolean) => <T extends { id: string; paid: string[] }>(x: T): T => (x.id !== p.billId ? x : { ...x, paid: on ? (x.paid.includes(p.month) ? x.paid : [...x.paid, p.month]) : x.paid.filter((m) => m !== p.month) });
+    const set = (on: boolean) => {
+      const layer = next.money.months?.[p.month];
+      next = {
+        ...next, bills: (next.bills as PlanBill[]).map(mark(on)) as Family["bills"],
+        money: { ...next.money, ...(layer ? { months: { ...next.money.months, [p.month]: { ...layer, bills: layer.bills.map(mark(on)) } } } : {}) },
+      };
+    };
+    const was = viewMonth(next.money, next.bills as PlanBill[], next.budget, p.month).bills.find((x) => x.id === p.billId);
+    if (!was?.paid.includes(p.month)) continue;
+    set(false);
+    const v = viewMonth(next.money, next.bills as PlanBill[], next.budget, p.month);
+    const b = v.bills.find((x) => x.id === p.billId);
+    if (b && billStatus(v.plan, b, p.month, p.date).left <= 0) set(true);
+  }
+  return next;
+}
+
+/** A Food (or Gas) bill made after its charges came in still counts them (Dec 11, 2026): bank spending already in
+ *  Money as everyday spending, in that bill's month and a matching category, goes toward the bill until it's covered
+ *  (what's past it stays spending). Each charge once: one that's already gone toward a bill is left alone. */
+function countTowardSpendingBills(f: Family): Family {
+  const paidIds = new Set(f.money.payments.map((p) => p.id));
+  const bankSpend = f.expenses.filter((e) => e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !paidIds.has(e.id));
+  const months = [...new Set(bankSpend.map((e) => e.date.slice(0, 7)))];
+  let next = f;
+  for (const m of months) {
+    const v = viewMonth(next.money, next.bills as PlanBill[], next.budget, m);
+    for (const b of v.bills.filter(isSpendingBill)) {
+      const kind = GASSY.test(words(b)) && !FOODISH.test(words(b)) ? GASSY : FOODISH;
+      const cats = new Set(next.budget.filter((c) => kind.test(c.name)).map((c) => c.id));
+      const taken = new Set(next.money.payments.map((p) => p.id));
+      const list = next.expenses.filter((e) => e.date.slice(0, 7) === m && cats.has(e.categoryId) && e.id.startsWith("bank-") && !e.id.startsWith("bank-cash-") && !taken.has(e.id))
+        .sort((a, z) => a.date.localeCompare(z.date));
+      for (const e of list) {
+        const view = viewMonth(next.money, next.bills as PlanBill[], next.budget, m);
+        const bill = view.bills.find((x) => x.id === b.id);
+        if (!bill) break;
+        const left = billStatus(view.plan, bill, m, e.date).left;
+        if (left <= 0.004) break;
+        const toBill = dollars(Math.min(left, e.amount));
+        next = { ...next, ...payBillInMonth({ money: next.money, bills: next.bills as PlanBill[], budget: next.budget }, m, b.id, toBill, e.date, e.id) };
+        const rest = dollars(e.amount - toBill);
+        next = { ...next, expenses: rest > 0.004 ? next.expenses.map((x) => (x.id === e.id ? { ...x, amount: rest } : x)) : next.expenses.filter((x) => x.id !== e.id) };
+      }
+    }
+  }
+  return next;
+}
 
 /** The bill a charge pays, if any: by name first (the bill is "Netflix", the charge is NETFLIX.COM), then by kind
  *  (rent, power, phone, a car payment), the closest amount first. `spending` says it's a Food or Gas bill. */
@@ -150,6 +219,13 @@ export const cashId = (accountId: string, month: string) => `bank-cash-${account
 export function syncMoney(family: Family, feed: BankFeed, today: string): { family: Family; used: string[] } {
   let f = family;
   const used: string[] = [];
+  // Pending charges that posted (their posted charge is here) or were cancelled (the bank no longer has them).
+  if (Array.isArray(feed.pendingIds)) {
+    const still = new Set(feed.pendingIds.map(pendingEntryId));
+    const posted = new Set(feed.tx.filter((t) => !t.pending && t.pendingId).map((t) => pendingEntryId(t.pendingId!)));
+    const stale = new Set([...f.expenses.map((e) => e.id), ...f.money.payments.map((p) => p.id)].filter((id) => id.startsWith(PENDING) && (posted.has(id) || !still.has(id))));
+    f = dropEntries(f, stale);
+  }
   const month = today.slice(0, 7);
   const haveExp = new Set(f.expenses.map((e) => e.id));
   const havePay = new Set(f.money.payments.map((p) => p.id));
@@ -157,14 +233,17 @@ export function syncMoney(family: Family, feed: BankFeed, today: string): { fami
   const budget = [...f.budget];
   const expenses: Expense[] = [];
   const income: IncomeEntry[] = [];
-  const spend = (t: BankTx, amount: number) => {
+  const spend = (t: BankTx, amount: number, id: string) => {
     const c = t.category === "RENT_AND_UTILITIES" ? rentCategory(budget) : budgetCategoryFor(t, budget);
     if (c.add) budget.push(c.add);
-    expenses.push({ id: expenseId(t), categoryId: c.id, amount: dollars(amount), date: t.date, note: (t.merchant || t.name).slice(0, 120) });
+    expenses.push({ id, categoryId: c.id, amount: dollars(amount), date: t.date, note: (t.merchant || t.name).slice(0, 120) });
   };
-  for (const t of [...feed.tx].sort((a, z) => a.date.localeCompare(z.date))) {
-    const id = expenseId(t);
-    if (t.pending || haveExp.has(id) || havePay.has(id) || haveInc.has(id)) continue;
+  for (const raw of [...feed.tx].sort((a, z) => a.date.localeCompare(z.date))) {
+    // A pending charge counts now, under its own id; only charges (money out) are taken while pending.
+    const id = raw.pending ? pendingEntryId(raw.id) : expenseId(raw);
+    if (raw.pending && (!Array.isArray(feed.pendingIds) || raw.amount <= 0)) continue;
+    const t: BankTx = raw.pending ? { ...raw, pending: false } : raw;
+    if (haveExp.has(id) || havePay.has(id) || haveInc.has(id)) continue;
     // Pay coming in: logged as income, on the paycheck it's closest to.
     if (t.amount < 0) {
       if (t.category !== "INCOME") continue;
@@ -185,12 +264,13 @@ export function syncMoney(family: Family, feed: BankFeed, today: string): { fami
       const toBill = bill.spending ? Math.min(left, t.amount) : left > 0 ? t.amount : 0;
       if (toBill > 0) f = { ...f, ...payBillInMonth({ money: f.money, bills: f.bills as PlanBill[], budget: f.budget }, m, b.id, dollars(toBill), t.date, id) };
       // Food or gas past what the bill covers is spending in that category.
-      if (bill.spending && t.amount - toBill > 0.004) spend(t, t.amount - toBill);
+      if (bill.spending && t.amount - toBill > 0.004) spend(t, t.amount - toBill, id);
       used.push(t.id); continue;
     }
-    if (isSpending(t) || t.category === "RENT_AND_UTILITIES") { spend(t, t.amount); used.push(t.id); }
+    if (isSpending(t) || t.category === "RENT_AND_UTILITIES") { spend(t, t.amount, id); used.push(t.id); }
   }
   if (expenses.length || budget.length !== f.budget.length) f = { ...f, budget, expenses: [...f.expenses, ...expenses] };
+  f = countTowardSpendingBills(f);
   if (income.length) f = { ...f, money: { ...f.money, incomeLog: [...f.money.incomeLog, ...income].slice(-MONEY_LIMITS.incomeLog) } };
   // Money in: each checking and savings account's balance this month, kept up to date.
   if (Array.isArray(feed.cash)) {
@@ -269,5 +349,6 @@ export function cleanTx(t: any): BankTx | null {
     merchant: String(t.merchant_name || "").slice(0, 120), category: String(t.personal_finance_category?.primary || "OTHER").slice(0, 60),
     detailed: String(t.personal_finance_category?.detailed || "").slice(0, 80), pending: !!t.pending, ...(typeof t.logo_url === "string" && /^https:\/\//.test(t.logo_url) ? { logo: t.logo_url } : {}),
     currency: String(t.iso_currency_code || "USD").slice(0, 3),
+    ...(typeof t.pending_transaction_id === "string" && t.pending_transaction_id ? { pendingId: t.pending_transaction_id.slice(0, 80) } : {}),
   };
 }

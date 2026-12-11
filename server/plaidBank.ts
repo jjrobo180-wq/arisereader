@@ -242,14 +242,19 @@ export async function syncAllBanks(deps: BankDeps): Promise<void> {
 
 /** What a hub's Money hasn't had yet from the bank (the last 90 days): charges (spending, and bills paid), pay that
  *  came in, and the checking and savings balances, for Money in (shared/bankFeed.ts syncMoney, Dec 8, 2026). */
-export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[] }> {
+export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[]; pendingIds: string[] }> {
   const bank = await readBank(deps, u);
-  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [] };
+  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [], pendingIds: [] };
   const fed = new Set(bank.fed[hub] ?? []);
   const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);
   const cash = bank.items.filter((i) => !i.reconnect).flatMap((i) => i.accounts.filter((a) => a.type === "depository" && (a.available ?? a.current) !== null)
     .map((a) => ({ id: a.id, name: a.name, mask: a.mask, institution: i.institution, amount: (a.available ?? a.current) as number })));
-  return { on: true, cash, tx: bank.tx.filter((t) => !t.pending && t.amount !== 0 && t.date >= since && !fed.has(t.id) && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT") };
+  // Card purchases count while still pending (Dec 11, 2026): Money takes them back if they're cancelled and swaps in
+  // the posted charge when it posts, so it needs every charge still pending, sent or not.
+  return {
+    on: true, cash, pendingIds: bank.tx.filter((t) => t.pending).map((t) => t.id),
+    tx: bank.tx.filter((t) => (!t.pending || t.amount > 0) && t.amount !== 0 && t.date >= since && !fed.has(t.id) && t.category !== "TRANSFER_IN" && t.category !== "TRANSFER_OUT"),
+  };
 }
 
 const hubId = (v: unknown) => (/^(life|family|custom:[\w-]{1,60})$/.test(String(v ?? "")) ? String(v) : "");

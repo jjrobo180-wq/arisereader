@@ -13,7 +13,8 @@ export const useBankBridge = () => useContext(BankBridgeContext);
 export const BANK_UPDATED = "arise:bank-updated";
 
 /** Keeps this hub's Money in step with the bank (shared/bankFeed.ts syncMoney): the balances as Money in, pay as income,
- *  bills paid by the charges that pay them, the rest as spending. When it opens, every 10 minutes, when the app comes
+ *  bills paid by the charges that pay them, the rest as spending; a card purchase from the moment it shows up, even
+ *  while it's pending (Dec 11, 2026). When it opens, every 2 minutes, when the app comes
  *  back to the front, and when the Bank app says so. */
 export function useBankFeed(space: string, token: string | null, setFamily: (update: (f: Family) => Family) => void) {
   useEffect(() => {
@@ -23,17 +24,17 @@ export function useBankFeed(space: string, token: string | null, setFamily: (upd
       try {
         const res = await fetch(`${API_BASE}/api/bank/feed?hub=${encodeURIComponent(space)}`, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) return;
-        const j = await res.json() as { on: boolean; tx: BankTx[]; cash?: BankCash[] };
+        const j = await res.json() as { on: boolean; tx: BankTx[]; cash?: BankCash[]; pendingIds?: string[] };
         if (!live || !j.on) return;
         const today = new Date().toLocaleDateString("en-CA");
-        setFamily((f) => syncMoney(f, { tx: j.tx ?? [], cash: j.cash }, today).family);
+        setFamily((f) => syncMoney(f, { tx: j.tx ?? [], cash: j.cash, pendingIds: j.pendingIds }, today).family);
         if (!j.tx?.length) return;
         // Every transaction sent is noted as taken, so one deleted from Money doesn't come back.
         await fetch(`${API_BASE}/api/bank/fed`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ hub: space, ids: j.tx.map((t) => t.id) }) });
       } catch { /* next time */ }
     };
     const first = window.setTimeout(() => void run(), 3000);
-    const every = window.setInterval(() => { if (document.visibilityState === "visible") void run(); }, 10 * 60_000);
+    const every = window.setInterval(() => { if (document.visibilityState === "visible") void run(); }, 2 * 60_000);
     const now = () => void run();
     const back = () => { if (document.visibilityState === "visible") void run(); };
     window.addEventListener(BANK_UPDATED, now);

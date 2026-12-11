@@ -120,3 +120,60 @@ test("with a bank, the month counts once: balance + pay not in the bank yet − 
   const early = budgetScreen({ money: { ...f.money, incomeLog: [] }, bills: f.bills, budget: f.budget, expenses: f.expenses }, "2026-12", TODAY);
   assert.equal(early.pic.coming, 2000);
 });
+
+// ─── A card purchase counts right away (Dec 11, 2026) ───
+const paidTo = (f: Family, billId: string) => Math.round(f.money.payments.filter((p) => p.billId === billId).reduce((s, p) => s + p.amount, 0) * 100) / 100;
+
+test("a pending card charge at a restaurant comes off the Food bill right away", () => {
+  const food = bill({ id: "food", name: "Food", amount: 150, dueDay: 1 });
+  const lunch = tx({ id: "pend1", amount: 27.48, category: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_RESTAURANT", merchant: "Chipotle", pending: true, date: "2026-12-10" });
+  const a = syncMoney(fam([food]), { tx: [lunch], pendingIds: ["pend1"] }, "2026-12-10").family;
+  assert.equal(paidTo(a, "food"), 27.48, "$122.52 left on Food");
+  // Seen again: counted once.
+  assert.equal(paidTo(syncMoney(a, { tx: [lunch], pendingIds: ["pend1"] }, "2026-12-10").family, "food"), 27.48);
+  // Without the list of what's pending (an older server), pending charges wait, as before.
+  assert.equal(paidTo(syncMoney(fam([food]), { tx: [lunch] }, "2026-12-10").family, "food"), 0);
+});
+
+test("when it posts, the posted charge (with its tip) replaces the pending one", () => {
+  const food = bill({ id: "food", name: "Food", amount: 150, dueDay: 1 });
+  const pend = tx({ id: "pend1", amount: 27.48, category: "FOOD_AND_DRINK", merchant: "Chipotle", pending: true, date: "2026-12-10" });
+  const a = syncMoney(fam([food]), { tx: [pend], pendingIds: ["pend1"] }, "2026-12-10").family;
+  const posted = tx({ id: "post1", pendingId: "pend1", amount: 32.48, category: "FOOD_AND_DRINK", merchant: "Chipotle", date: "2026-12-11" });
+  const b = syncMoney(a, { tx: [posted], pendingIds: [] }, "2026-12-11").family;
+  assert.equal(paidTo(b, "food"), 32.48);
+  assert.deepEqual(b.money.payments.map((p) => p.id), ["bank-post1"]);
+});
+
+test("a cancelled pending charge is taken back, and the bill is owed again", () => {
+  const food = bill({ id: "food", name: "Food", amount: 20, dueDay: 1 });
+  const pend = tx({ id: "pend1", amount: 25, category: "FOOD_AND_DRINK", merchant: "Diner", pending: true, date: "2026-12-10" });
+  const a = syncMoney(fam([food]), { tx: [pend], pendingIds: ["pend1"] }, "2026-12-10").family;
+  assert.equal(paidTo(a, "food"), 20);
+  assert.ok(a.bills[0].paid.includes("2026-12"), "covered");
+  assert.equal(a.expenses.find((e) => e.id === "bank-p-pend1")?.amount, 5, "the $5 past the bill is spending");
+  const b = syncMoney(a, { tx: [], pendingIds: [] }, "2026-12-11").family;
+  assert.equal(paidTo(b, "food"), 0);
+  assert.equal(b.expenses.length, 0);
+  assert.ok(!b.bills[0].paid.includes("2026-12"), "owed again");
+});
+
+test("a Food bill made after the food charges came in still counts them", () => {
+  // The charges came in first, as everyday spending in Food.
+  const a = syncMoney(fam([]), { tx: [
+    tx({ id: "t1", amount: 12.5, category: "FOOD_AND_DRINK", merchant: "Cafe", date: "2026-12-04" }),
+    tx({ id: "t2", amount: 14.98, category: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_GROCERIES", merchant: "Safeway", date: "2026-12-06" }),
+    tx({ id: "t3", amount: 40, category: "GENERAL_MERCHANDISE", merchant: "Target", date: "2026-12-06" }),
+    tx({ id: "t4", amount: 9, category: "FOOD_AND_DRINK", merchant: "Cafe", date: "2026-11-28" }),
+  ] }, TODAY).family;
+  assert.equal(a.expenses.length, 4);
+  // Then the Food bill: December's food (not November's, not Target) comes off it.
+  const withBill = { ...a, bills: [bill({ id: "food", name: "Food", amount: 150, dueDay: 1 })] } as Family;
+  const b = syncMoney(withBill, { tx: [] }, TODAY).family;
+  const dec = (f: Family) => Math.round(f.money.payments.filter((p) => p.month === "2026-12").reduce((s, p) => s + p.amount, 0) * 100) / 100;
+  assert.equal(dec(b), 27.48, "$122.52 left in December");
+  assert.deepEqual(b.money.payments.filter((p) => p.month === "2026-11").map((p) => p.amount), [9], "November's food went to November's Food bill");
+  assert.deepEqual(b.expenses.map((e) => e.id), ["bank-t3"], "Target is still shopping");
+  // And again: nothing counted twice.
+  assert.equal(dec(syncMoney(b, { tx: [] }, TODAY).family), 27.48);
+});
