@@ -142,7 +142,7 @@ test("a refresh tap gets live balances, and a card below zero shows as a credit"
   const ui = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
   assert.match(ui, /Math\.max\(0, a\.current \?\? 0\)/);
   assert.match(ui, /\(a\.current \?\? 0\) < 0 \? "credit"/);
-  assert.match(readFileSync("server/plaidBank.ts", "utf8"), /syncItem\(deps, u, String\(req\.params\.id\), \{ live: true \}\)/);
+  assert.match(readFileSync("server/plaidBank.ts", "utf8"), /syncItem\(deps, u, String\(req\.params\.id\), \{ live: true, tz \}\)/);
 });
 
 // Refresh said "Up to date" while the balance stayed old (the owner, Dec 5, 2026): when the live balance can't be had,
