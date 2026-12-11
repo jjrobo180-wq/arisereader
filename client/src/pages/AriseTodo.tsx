@@ -239,6 +239,7 @@ import { useLifeHubTrial } from "@/components/TodoGate";
 const Reader = lazy(() => import("@/components/family-hub/Reader"));
 const LifeTasksScreen = lazy(() => import("@/components/family-hub/LifeTasksScreen"));
 import "./todoNight.css";
+import "@/nightGaps.css";
 import "./hubThemes.css";
 import { HubWaiting } from "@/lib/hubBackdrop";
 import { LookTaskList, useHubLook } from "@/components/HubLook";
@@ -1085,7 +1086,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // shared/appThemes.ts's HubTheme.homeLayout) — "cards" (today's) for Classic/Sunrise/Forest,
   // a dense tap-chip wrap for Tile/Candy, bracketed text lines for Old Computer, and a quiet
   // thin-divider list for Minimalist.
-  const hubLook = useHubLook(layout.theme, night);
+  const hubLook = useHubLook(layout.theme, night, "todo-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id, setupOpen]);
   const taskLayout = hubThemeOf(layout.theme).homeLayout ?? "cards";

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Copy, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
+import { webOrigin } from "@/lib/nativeApp";
 import {
   REFERRAL_STATUSES, REFERRAL_STATUS_LABEL, SEVERITIES, countBySeverity, referralsCsv, sortReferrals,
   type Referral, type ReferralStatus, type Severity,
@@ -36,7 +37,7 @@ export default function HubRecovery({ say }: { say: (text: string) => void }) {
   }, [token, say]);
   useEffect(() => { void load(); }, [load]);
 
-  const link = formToken ? `${window.location.origin}/recovery/${formToken}` : "";
+  const link = formToken ? `${webOrigin()}/recovery/${formToken}` : "";
   const counts = useMemo(() => countBySeverity(list), [list]);
   const shown = useMemo(() => sortReferrals(list).filter((r) => (showDone || r.status !== "done") && (!filter || r.severity === filter)), [list, filter, showDone]);
   const waiting = counts[1] + counts[2] + counts[3];

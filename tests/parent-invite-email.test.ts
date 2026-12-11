@@ -317,7 +317,7 @@ test("both invitation boxes offer the copy, and the route needs a sign-in", () =
   assert.ok(read("client/src/components/FamilyEmailInvite.tsx").includes("<InviteCopy childName={child} note={note} to={email} />"));
   assert.ok(server.includes('app.post("/api/parent-invites/template", auth,'));
   assert.ok(lib.includes("'/api/parent-invites/template'"));
-  for (const part of ['data-testid="invite-copy-open"', "Or copy the message to send from my own email", 'data-testid="invite-copy-subject"', 'data-testid="invite-copy-text"', "Copy with logo and pictures", "Copy words only", 'data-testid="invite-copy-preview"', "richInviteHtml(text, window.location.origin)", "Open in my email app", "navigator.clipboard.writeText(value)", "mailto:"]) assert.ok(copy.includes(part), part);
+  for (const part of ['data-testid="invite-copy-open"', "Or copy the message to send from my own email", 'data-testid="invite-copy-subject"', 'data-testid="invite-copy-text"', "Copy with logo and pictures", "Copy words only", 'data-testid="invite-copy-preview"', "richInviteHtml(text, webOrigin())", "Open in my email app", "navigator.clipboard.writeText(value)", "mailto:"]) assert.ok(copy.includes(part), part);
 });
 
 test("no invitation says an account is not needed", () => {

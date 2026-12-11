@@ -134,6 +134,7 @@ import { cleanSenderName } from "@shared/hubMeetings";
 import { deadlineLabel, meetingDeadline } from "@shared/meetingDeadline";
 import { cleanGroupOrder, HUB_GROUPS, SUB_LABELS, groupLabel, groupOf, groupTabs, openGroup, visibleGroups, type HubGroupId } from "@shared/hubTabGroups";
 import "@/components/teacher-hub/hubNight.css";
+import "@/nightGaps.css";
 import "./hubThemes.css";
 import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import { useHubLook } from "@/components/HubLook";
@@ -964,7 +965,7 @@ function TeacherHubPage() {
       return tasks === p.tasks ? p : { ...p, tasks };
     });
   }), [setWorkspace]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hubLook = useHubLook(layout.theme, night);
+  const hubLook = useHubLook(layout.theme, night, "hub-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
   // WorkHub never scrolls sideways: a trackpad swipe used to slide the whole page left (the menu's icons and the
   // WorkHub name cut off), because "100vw" counts the scrollbar and anything a pixel too wide let the page move.

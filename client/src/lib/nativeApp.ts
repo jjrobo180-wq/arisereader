@@ -65,6 +65,10 @@ export const NATIVE_APPS: Record<NativeFlavor, { name: string; bundle: string; a
   undercover: (typeof __TODO_APP__ !== "undefined" && __TODO_APP__) ? (undefined as never) : { name: "Arise Undercover", bundle: "com.arisereader.undercover", api: "https://arisetodo.com" },
 };
 export const nativeAppInfo = () => NATIVE_APPS[nativeFlavor()];
+/** The website's own address, for links that someone opens somewhere else (a share link, an invite, a quiz or a
+ *  Drop code): this site on the web; the app's server in the iPhone apps, whose page lives at capacitor://localhost,
+ *  an address that opens nothing anywhere but inside the app (Dec 11, 2026). */
+export const webOrigin = (): string => (isNativeApp() ? nativeAppInfo().api.replace(/\/$/, "") : typeof window !== "undefined" ? window.location.origin : "");
 
 /** True when this build of the app has a native plugin whose name matches. */
 export const hasNativePlugin = (match: RegExp): boolean => isNativeApp() && !!bridge()?.PluginHeaders?.some((h) => match.test(h.name));

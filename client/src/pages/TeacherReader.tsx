@@ -27,6 +27,7 @@ import { ordinal } from "@shared/advisoryChallenge";
 import { nameWords } from "@shared/classTeachers";
 import { ADMIN_SECTIONS, type AdminSection, type SettingsSection } from "@/lib/adminSections";
 import "@/components/teacher-hub/hubNight.css";
+import "@/nightGaps.css";
 import "@/components/teacher-hub/hubPaper.css";
 import "./teacherReader.css";
 import "./readerCoast.css";
