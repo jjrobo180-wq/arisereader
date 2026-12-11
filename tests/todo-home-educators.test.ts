@@ -23,7 +23,7 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   // Dec 8, 2026 (later): Pick your job, the plugin preview, the store screens, A thousand things to track, One place,
   // Your day starts right here and the three steps came off too.
   for (const gone of ['id="jobs"', 'id="features"', 'id="life"', 'id="demo"', 'id="how"', 'id="showcaseLibrary"', 'class="mk-store"', "A thousand things to track", "Every kind of day", "Your day starts", "A smoother day"]) assert.ok(!home.includes(gone), gone);
-  assert.match(home, /Example prices\. Tap the apps you pay for today\./, "the savings figures say they are examples");
+  assert.match(home, /Example prices: what similar apps typically cost a month\. Tap the apps you pay for today\./, "the savings figures say they are examples");
   // The iPhone Duo page and the /for/ pages keep the previous look, kept in script/industry-home.html.
   const style = (h: string) => h.slice(h.indexOf("<style>"), h.indexOf("</style>"));
   assert.equal(style(read("script/industry-home.html")), style(duo), "the Duo page keeps the previous look");
@@ -106,4 +106,18 @@ test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with t
   for (const gone of ["Podster", "Both hubs", "the paid tier of", "<strong>Arise Notes</strong>", "<strong>Cooked Fitness by Arise</strong>"]) assert.ok(!sec.includes(gone), gone);
   assert.equal((home.match(/The free plan includes unlimited hubs \(Work, Life, Family and more\)/g) || []).length, 2, "the FAQ and its structured data agree");
   assert.ok(!home.includes("Podster"));
+});
+
+// Dec 11, 2026, the owner: "Add more than 8 apps, include many more that we offer and how much they save."
+test("the savings calculator has 26 apps Arise has plugins for, folded on phones", () => {
+  const html = read("client/public/educator.html");
+  const sec = html.slice(html.indexOf('<section class="mn-sec" id="savings"'), html.indexOf('</section>', html.indexOf('id="savings"')));
+  const chips = [...sec.matchAll(/<button type="button" class="mn-sv[^"]*" data-p="(\d+)"[^>]*><i><\/i><span>([^<]+)<\/span><b>\$(\d+)<\/b><\/button>/g)];
+  assert.equal(chips.length, 26);
+  for (const c of chips) assert.equal(c[1], c[3], `${c[2]}: the price shown is the price counted`);
+  for (const name of ["Meal tracker", "Workout app", "Budget app", "Office suite", "Team chat", "AI assistant", "Design app", "E-signature", "Meditation app", "Sleep tracker"]) assert.ok(chips.some((c) => c[2] === name), name);
+  assert.match(sec, /FOR 26 APPS\./);
+  assert.equal([...sec.matchAll(/class="mn-sv[^"]* mn-x"/g)].length, 16, "phones show 10, then Show 16 more apps");
+  assert.match(sec, /id="mnMore"[^>]*>Show 16 more apps</);
+  assert.match(html, /@media \(max-width:700px\)\{#mnSave\.mn-fold \.mn-x\{display:none\}/);
 });
