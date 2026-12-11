@@ -40,6 +40,7 @@ async function serve(ctx: BrowserContext, label: string, theme: string) {
       if (p === "/api/todo-plan") return json(plan);
       if (p === "/api/family-safety") return json(familySafetySample());
       if (p.startsWith("/api/family-safety/")) return json({ ok: true, settings: familySafetySample().settings, places: familySafetySample().places });
+      if (p === "/api/google/status") return json({ configured: false, connected: false, email: "", features: [] });
       if (p === "/api/teacher-hub/workspace") {
         if (req.method() === "PUT") { work = (req.postDataJSON() as any)?.workspace ?? work; return json({ ok: true, updatedAt: new Date().toISOString() }); }
         return json({ workspace: work, updatedAt: "2026-12-06T00:00:00.000Z" });
