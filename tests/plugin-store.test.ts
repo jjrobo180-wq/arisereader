@@ -160,7 +160,7 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
-    // Dec 11, 2026: room for the four premium plugins added that day (Notetaker, Sites, Family Safety, Memories).
+    // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026 (the owner asked for them).
     assert.ok(premium.size < 30 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
