@@ -8,6 +8,7 @@ import { extname, join, normalize } from "node:path";
 import { webkit, devices, type BrowserContext, type Page } from "playwright";
 import { FAMILY_SECTIONS } from "../shared/familyHub";
 import { HUB_TABS } from "../shared/teacherHub";
+import { familySafetySample } from "./familySafetySample";
 
 const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".mp3": "audio/mpeg" };
 const user = { id: 1, username: "jermaine", displayName: "Jermaine Robinson", role: "todo", isAdmin: false, email: "test@example.com" };
@@ -41,6 +42,7 @@ async function serve(ctx: BrowserContext, label: string, theme: string) {
         if (url.searchParams.get("since") === updatedAt) return json({ unchanged: true, updatedAt });
         return json({ workspace: saved, updatedAt });
       }
+      if (p === "/api/family-safety") return json(familySafetySample());
       if (p === "/api/arise-todo/asks") return json({ asks: [] });
       if (p === "/api/profile-links") return json({ mine: [], withMe: [], myEmail: user.email, requests: [] });
       if (req.method() !== "GET") return json({ ok: true });

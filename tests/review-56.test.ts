@@ -57,7 +57,9 @@ test("App Review: one paid plan, no ad stripping or trainer online-coaching paym
   assert.match(pay, /const payUrl = native \? "" : data\.payUrl;/);
   // Permission sentences say what the app really does.
   const plist = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
-  assert.match(plist, /only while you use it: in the plugins that need it, like weather and mileage/);
+  // Since Family Safety (Dec 11, 2026) location can also be used while the app is closed, after the person turns on
+  // sharing, so the sentence no longer says "only while you use it" (tests/family-safety.test.ts checks the Always one).
+  assert.match(plist, /uses your location in the plugins that need it, like weather and mileage, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety/);
   assert.doesNotMatch(plist, /apps in the App Store|speaking practice/);
   // The admin console isn't in the iPhone app.
   const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");

@@ -212,7 +212,7 @@ export type IepGuide = {
 };
 
 export const HUB_TABS = [
-  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "reader", "admin",
+  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "reader", "admin",
   "readerStudents", "readerApprovals", "readerParents", "readerQuizzes", "readerGames", "readerPrizes", "readerLive", "readerScenes",
   "readerAdvisory", "readerCatalog",
 ] as const;
@@ -228,7 +228,7 @@ export const WORK_BUILT_IN_TABS: readonly HubTab[] = ["overview", "start", "cale
  *  not by the App Store. */
 export const WORK_ADD_ON_TABS: readonly HubTab[] = [
   "caseload", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "arise", "behavior", "passes", "attendance",
-  "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin",
+  "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety",
 ];
 
 /** Whether a WorkHub screen shows. The built-in four unless switched off; an App Store screen only

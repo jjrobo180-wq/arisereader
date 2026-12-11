@@ -5,7 +5,7 @@ import { PLUGINS } from "./pluginStore";
  *  Plugin Store shows it. Built-in pages had no colour and showed as plain dark squares beside coloured plugins. */
 const BUILT_IN: Record<string, string> = {
   home: "#6a55dc", notifications: "#e11d48", settings: "#64748b", tasks: "#2563eb", calendar: "#dc2626", notes: "#ca8a04",
-  goals: "#ea580c", habits: "#16a34a", lifescore: "#7c3aed", links: "#0891b2", journal: "#9333ea", focus: "#0d9488", money: "#16a34a",
+  goals: "#ea580c", habits: "#16a34a", lifescore: "#7c3aed", safety: "#0f766e", links: "#0891b2", journal: "#9333ea", focus: "#0d9488", money: "#16a34a",
   grocery: "#22c55e", meals: "#f97316", chores: "#d97706", "app-store": "#6a55dc", search: "#475569", plan: "#2563eb", students: "#0f766e",
   family: "#d97706", school: "#4f46e5", work: "#0f766e", tools: "#475569", arise: "#6d28d9",
 };
