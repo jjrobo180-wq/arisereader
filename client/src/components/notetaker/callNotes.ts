@@ -11,7 +11,6 @@ import { NOTETAKER_FOLDER, defaultTitle, tagsFor } from "@shared/notetaker";
 
 export type CallNotesState = { phase: "idle" | "starting" | "recording" | "saving" | "done" | "error"; secs: number; noteId: string | null; message: string };
 
-export const canRecordCall = () => typeof window !== "undefined" && typeof (window as any).MediaRecorder !== "undefined" && !!((window as any).AudioContext || (window as any).webkitAudioContext);
 
 export class CallNotes {
   private ctx: AudioContext | null = null;

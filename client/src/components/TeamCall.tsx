@@ -7,8 +7,11 @@ import { Mic, MicOff, MonitorUp, MonitorX, NotebookPen, Phone, PhoneOff, Users, 
 import { API_BASE } from "@/lib/queryClient";
 import { callSignalsReady, onCallEvent, type CallEvent } from "@/lib/callSignals";
 import { initials, personColor } from "@shared/teamChat";
-import { CallNotes, canRecordCall, type CallNotesState } from "@/components/notetaker/callNotes";
+import type { CallNotes, CallNotesState } from "@/components/notetaker/callNotes";
 import { recordingLine } from "@shared/notetaker";
+
+/** The Take notes button shows where this device can mix and record the call's sound (Arise Notetaker loads when pressed). */
+const canRecordCall = () => typeof window !== "undefined" && typeof (window as any).MediaRecorder !== "undefined" && !!((window as any).AudioContext || (window as any).webkitAudioContext);
 
 /** `rec`: recording this call for notes with Arise Notetaker (everyone in the call sees it). */
 type Flags = { mic: boolean; cam: boolean; screen: boolean; rec: boolean };
@@ -166,7 +169,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
   const notes = useRef<CallNotes | null>(null);
   const notesOn = notesState.phase === "starting" || notesState.phase === "recording";
   const toggleNotes = async () => {
-    if (!notes.current) notes.current = new CallNotes(token, (st) => { setNotesState(st); if ((st.phase === "done" || st.phase === "error") && st.message && !left.current) setNote(st.message); });
+    if (!notes.current) { const { CallNotes } = await import("@/components/notetaker/callNotes"); notes.current = new CallNotes(token, (st) => { setNotesState(st); if ((st.phase === "done" || st.phase === "error") && st.message && !left.current) setNote(st.message); }); }
     if (notesOn) {
       setAndSend({ ...flagsRef.current, rec: false });
       await notes.current.stop();
