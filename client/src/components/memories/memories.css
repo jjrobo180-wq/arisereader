@@ -1,0 +1,91 @@
+/* Arise Memories: its own light and dark colors, so it looks right in every hub's day and night mode
+   (LifeHub and FamilyHub put .todo-night on the page, WorkHub .hub-night). Colors come only from the
+   variables below; the hubs' night safety nets never have to guess. */
+.memories-app {
+  --m-bg: #fbf8f4;
+  --m-card: #ffffff;
+  --m-sunk: #f3eee7;
+  --m-line: #e7dfd4;
+  --m-text: #24180f;
+  --m-soft: #6b5a4c;
+  --m-faint: #9a8a7c;
+  --m-accent: #c2410c;
+  --m-accent-text: #ffffff;
+  --m-accent-soft: #fde7da;
+  --m-accent-ink: #9a3412;
+  --m-fav: #e11d48;
+  --m-ok: #15803d;
+  --m-bad: #b91c1c;
+  --m-shadow: 0 1px 2px rgba(60, 40, 20, .06), 0 6px 18px rgba(60, 40, 20, .06);
+  --m-photo-bg: #ece5dc;
+  background: var(--m-bg);
+  color: var(--m-text);
+  border-radius: 24px;
+  color-scheme: light;
+}
+.todo-night .memories-app, .hub-night .memories-app, .dark .memories-app, .memories-app[data-night="1"] {
+  --m-bg: #15121b;
+  --m-card: #1f1a27;
+  --m-sunk: #2a2433;
+  --m-line: #3a3245;
+  --m-text: #f3eef8;
+  --m-soft: #c9bfd6;
+  --m-faint: #9488a3;
+  --m-accent: #fb8c4b;
+  --m-accent-text: #1c0f06;
+  --m-accent-soft: #3d2616;
+  --m-accent-ink: #ffc49e;
+  --m-fav: #fb7185;
+  --m-ok: #4ade80;
+  --m-bad: #f87171;
+  --m-shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 22px rgba(0, 0, 0, .35);
+  --m-photo-bg: #2a2433;
+  color-scheme: dark;
+}
+.memories-app .m-card { background: var(--m-card); border: 1px solid var(--m-line); border-radius: 20px; box-shadow: var(--m-shadow); }
+.memories-app .m-sunk { background: var(--m-sunk); }
+.memories-app .m-soft { color: var(--m-soft); }
+.memories-app .m-faint { color: var(--m-faint); }
+.memories-app .m-text { color: var(--m-text); }
+.memories-app .m-line { border-color: var(--m-line); }
+.memories-app .m-accent { color: var(--m-accent); }
+.memories-app .m-bad { color: var(--m-bad); }
+.memories-app .m-ok { color: var(--m-ok); }
+.memories-app .m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 40px; padding: 0 14px;
+  border-radius: 999px; font-weight: 700; font-size: 14px; border: 1px solid var(--m-line); background: var(--m-card); color: var(--m-text);
+  transition: transform .12s ease, background .12s ease;
+}
+.memories-app .m-btn:hover { background: var(--m-sunk); }
+.memories-app .m-btn:disabled { opacity: .55; cursor: default; }
+.memories-app .m-btn-primary { background: var(--m-accent); color: var(--m-accent-text); border-color: transparent; }
+.memories-app .m-btn-primary:hover { background: var(--m-accent); filter: brightness(1.06); }
+.memories-app .m-btn-danger { color: var(--m-bad); }
+.memories-app .m-tab { min-height: 40px; padding: 0 14px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--m-soft); background: transparent; border: 0; white-space: nowrap; }
+.memories-app .m-tab[aria-selected="true"] { background: var(--m-text); color: var(--m-bg); }
+.memories-app .m-chip { display: inline-flex; align-items: center; gap: .3rem; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--m-sunk); color: var(--m-text); border: 1px solid transparent; white-space: nowrap; }
+.memories-app .m-chip[aria-pressed="true"] { background: var(--m-accent-soft); color: var(--m-accent-ink); border-color: var(--m-accent); }
+.memories-app .m-input, .memories-app .m-input:focus {
+  width: 100%; min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 15px;
+  background: var(--m-card) !important; color: var(--m-text) !important; border: 1px solid var(--m-line); outline: none;
+}
+.memories-app .m-input::placeholder { color: var(--m-faint); }
+.memories-app .m-input:focus { border-color: var(--m-accent); box-shadow: 0 0 0 3px var(--m-accent-soft); }
+.memories-app textarea.m-input { padding: 10px 14px; min-height: 72px; resize: vertical; }
+.memories-app .m-search { border-radius: 999px; padding-left: 42px; }
+.memories-app .m-tile { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 14px; background: var(--m-photo-bg); border: 0; padding: 0; }
+.memories-app .m-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.memories-app .m-tile[aria-pressed="true"] { outline: 3px solid var(--m-accent); outline-offset: -3px; }
+.memories-app .m-tile .m-fav-dot { position: absolute; right: 6px; top: 6px; color: #fff; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+.memories-app .m-tile .m-check { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; border-radius: 999px; border: 2px solid #fff; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; color: #fff; }
+.memories-app .m-tile[aria-pressed="true"] .m-check { background: var(--m-accent); border-color: var(--m-accent); }
+.memories-app .m-meter { height: 8px; border-radius: 999px; background: var(--m-sunk); overflow: hidden; }
+.memories-app .m-meter > span { display: block; height: 100%; background: var(--m-accent); border-radius: 999px; }
+.memories-app .m-book-page { aspect-ratio: 1 / 1; border-radius: 10px; background: var(--m-card); border: 1px solid var(--m-line); overflow: hidden; display: flex; flex-direction: column; }
+/* The photo viewer covers the page; it is drawn inside .memories-app so it keeps the same colors. */
+.memories-app .m-overlay { position: fixed; inset: 0; z-index: 1400; background: rgba(10, 6, 14, .72); display: flex; align-items: flex-end; justify-content: center; }
+@media (min-width: 768px) { .memories-app .m-overlay { align-items: center; padding: 24px; } }
+.memories-app .m-sheet { background: var(--m-bg); color: var(--m-text); width: 100%; max-width: 980px; max-height: 94dvh; overflow: auto; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 768px) { .memories-app .m-sheet { border-radius: 24px; } }
+.memories-app .m-viewer-photo { background: #000; display: flex; align-items: center; justify-content: center; min-height: 40vh; max-height: 62dvh; }
+.memories-app .m-viewer-photo img { max-width: 100%; max-height: 62dvh; object-fit: contain; }
