@@ -25,6 +25,7 @@ import { cleanHubImport, mergeHubImport } from "@shared/teacherHub";
 import { checkinIdOf, checkinTasks, isCheckinTask } from "@shared/checkinTasks";
 import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
+import { TaggedYou } from "@/components/teacher-hub/TaskTags";
 
 /** "Julian Sikora + 2 more" for a to-do's links (the things still there). */
 function linkSummary(workspace: Workspace, links: HubLink[]): string {
@@ -231,6 +232,8 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
         edit: (id) => (isCheckinTask(id) ? setCheckinOpen(checkinIdOf(id)) : setEditing({ id })),
         act: checkinSafeActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
         customize: lookMenu, fill: () => setFilling(true), hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} />
+      {/* To-dos other people tagged you on (shared/taskTags.ts), on the design's own surface. */}
+      <TaggedYou design={design} view={view} today={today} search={search} toast={(t) => toast(t)} />
       {filling && <HubImport token={token} students={plain ? [] : workspace.students.map((x) => x.name)} only="tasks" onAdd={fillTasks} onClose={() => setFilling(false)} />}
       {daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
       {(view === "all" || view === "today") && extra && <DesignTail design={design}><div>{extra}</div></DesignTail>}

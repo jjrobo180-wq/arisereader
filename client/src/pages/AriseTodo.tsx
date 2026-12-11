@@ -252,6 +252,8 @@ import { inDuoPane, useAriseDuo, type DuoChoice } from "@/lib/useAriseDuo";
 import "@/components/teacher-hub/darkPalette.css";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { nextDue } from "@shared/hubTasks";
+import { applyWorkTasksToLife, lifeTasksToWork, workspaceFromLifeTasks } from "@shared/hubSwap";
+import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
 import { isNativeApp } from "@/lib/nativeApp";
 import { closeNativeTasks, nativeTasksAvailable, nativeTasksPluginThere, openNativeTasks, takeNativeTaskActions, tasksPayload, updateNativeTasks } from "@/lib/nativeTasks";
 import { isSampleMode } from "@/lib/sampleMode";
@@ -470,6 +472,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       return previous;
     });
   }, [rawSet, familySpace]);
+  // Tagging people on to-dos (shared/taskTags.ts): the to-dos tagged here are kept up to date on the server, and what
+  // tagged people did (a check, someone leaving) comes back onto them, whichever section is open.
+  const tagTasks = useMemo(() => lifeTasksToWork(data.tasks), [data.tasks]);
+  useTaskTagSync({ token: user ? token : null, me: user?.id, hub: custom ? tagHubKey("life", customSpace!.id) : familySpace ? "family" : "life", tasks: tagTasks, ready: !!user && sync.loaded && !sync.recovery,
+    setTasks: (fn) => setData((prev) => { const was = workspaceFromLifeTasks(prev); return applyWorkTasksToLife(prev, was, { ...was, tasks: fn(was.tasks) }, new Date().toISOString()); }) });
   const setFamily = useCallback((update: (family: Family) => Family) => {
     // Unchanged family (e.g. an Apple Health check with nothing new) is not saved again.
     setData(previous => { const family = update(previous.family); return family === previous.family ? previous : { ...previous, family }; });

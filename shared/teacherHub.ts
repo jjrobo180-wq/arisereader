@@ -74,6 +74,10 @@ export type Task = { id: string; /** Things it is linked to (shared/hubLinks.ts)
   status?: "doing";
   quad?: "now" | "plan" | "hand" | "later";
   color?: string;
+  /** People tagged on it (shared/taskTags.ts): it shows on their own Tasks too. */
+  tags?: { id: number; name: string }[];
+  /** Who tagged them (in a shared FamilyHub, the one whose app keeps the tags up to date). */
+  taggedBy?: number;
 };
 export type NoteItem = { id: string; /** Things it is linked to (shared/hubLinks.ts). */ links?: import("./hubLinks").HubLink[]; /** Needs the hub passcode to open (shared/privacyLock.ts). */ locked?: boolean; /** "" for a note that is not about one student (a staff meeting, a training). */ student: string; type: string; body: string; date: string; /** Formatted version from the note editor (shared/richNote.ts); body stays the plain text. */ html?: string; /** What the note is called, if it was given a name ("Staff meeting, Oct 7"). */ title?: string;
   /** More students the note is about (a group check-in, a meeting about several students). `student` stays the first. */
