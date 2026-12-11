@@ -67,7 +67,7 @@ test("a refresh tap asks Plaid for the newest purchases, and looks again by itse
   assert.ok(!calls.includes("/transactions/refresh"));
 });
 
-test("without Plaid's on-demand refresh, the tap says when purchases do come, and doesn't ask again for a day", async () => {
+test("without Plaid's on-demand refresh, the tap says when purchases do come, and asks again after 10 minutes", async () => {
   const { deps, calls } = await connected("off");
   const r = await syncItem(deps, 1, "item1", { live: true, tz: "America/Denver" });
   assert.match(String(r.note), /no new purchases yet\. Plaid last got purchases from Chime today at 6:12 AM\./);
@@ -76,6 +76,11 @@ test("without Plaid's on-demand refresh, the tap says when purchases do come, an
   calls.length = 0;
   await syncItem(deps, 1, "item1", { live: true });
   assert.ok(!calls.includes("/transactions/refresh"));
+  // Turned on in Plaid: the next tap 10 minutes on asks again.
+  deps.now = () => NOW + 11 * 60_000;
+  calls.length = 0;
+  await syncItem(deps, 1, "item1", { live: true });
+  assert.ok(calls.includes("/transactions/refresh"));
 });
 
 test("each new purchase sends one notification that opens Money's list; history and money in don't", async () => {
