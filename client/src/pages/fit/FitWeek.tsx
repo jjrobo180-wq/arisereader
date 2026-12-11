@@ -17,11 +17,12 @@ const mins = (secs: number) => `${Math.max(1, Math.round(secs / 60))} min`;
 export type WeekGo = "build" | "empty" | "templates" | "programs" | "types" | "library" | "videos" | "maxes" | "history" | "stats" | "extras" | "gym" | "scan" | "gyms" | "ask" | "coach" | "all";
 export const WEEK_GO_TITLE: Partial<Record<WeekGo, string>> = { programs: "Programs", types: "Train by type", videos: "Form videos", history: "History", stats: "Stats", extras: "Your split", all: "Everything in Workouts" };
 const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }[] = [
+  // Programs first (the owner, Dec 11, 2026: "move programs as the first one, right above build a workout").
   { title: "Train", items: [
+    ["programs", "Programs", `${PROGRAMS.length} plans for women, men and anyone, 4 to 16 weeks`, CalendarRange],
     ["build", "Build a workout", "Pick exercises, sets and reps, then start or save", SquarePen],
     ["empty", "Empty workout", "Start now and add exercises as you go", Plus],
     ["templates", "Templates", "Your saved workouts, one tap to start", ClipboardList],
-    ["programs", "Programs", "Plans for 6 to 12 weeks", CalendarRange],
     ["types", "Train by type", "Recovery map, runs, form check, HIIT, yoga", LayoutGrid],
     ["library", "Exercises", "Every exercise, with how to do it", Search],
     ["videos", "Form videos", "Watch the big lifts done right", Video],
