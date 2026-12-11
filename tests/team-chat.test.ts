@@ -302,7 +302,12 @@ test("calls: a 1:1 call rings, connects through our server only, and ends with a
   // Mute, camera, screen: everyone else hears.
   await h.call(1, "POST", `/api/team-chat/c/${conv}/call/state`, { callId, mic: false, screen: true });
   const mEvents = (await h.call(2, "GET", `/api/team-chat/rtc/poll?since=${start2}&wait=0`)).body.events;
-  assert.deepEqual(mEvents.find((e: any) => e.kind === "state").data, { mic: false, cam: true, screen: true });
+  assert.deepEqual(mEvents.find((e: any) => e.kind === "state").data, { mic: false, cam: true, screen: true, rec: false });
+  // Arise Notetaker: recording the call for notes is shown to everyone in it (Dec 11, 2026).
+  await h.call(1, "POST", `/api/team-chat/c/${conv}/call/state`, { callId, rec: true });
+  const rEvents = (await h.call(2, "GET", `/api/team-chat/rtc/poll?since=${mEvents.at(-1).n}&wait=0`)).body.events;
+  assert.equal(rEvents.find((e: any) => e.kind === "state")?.data.rec, true, "everyone in the call hears that it's being recorded");
+  assert.equal((await h.call(2, "GET", `/api/team-chat/c/${conv}/call`)).body.call.people.find((p: any) => p.id === 1).rec, true);
   assert.deepEqual(mEvents.filter((e: any) => e.kind === "ring-stop").length, 1, "answering stops the ring on his other devices");
   // Twelve minutes later both hang up: "Call ended · 12 min".
   h.tick(12 * 60_000);

@@ -3,12 +3,15 @@
 // sound and video go straight between people, or through our own TURN server when a school or phone network is in
 // the way. No outside meeting or calling service is used or linked (tests/team-chat.test.ts checks).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, MicOff, MonitorUp, MonitorX, Phone, PhoneOff, Users, Video, VideoOff, X } from "lucide-react";
+import { Mic, MicOff, MonitorUp, MonitorX, NotebookPen, Phone, PhoneOff, Users, Video, VideoOff, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { callSignalsReady, onCallEvent, type CallEvent } from "@/lib/callSignals";
 import { initials, personColor } from "@shared/teamChat";
+import { CallNotes, canRecordCall, type CallNotesState } from "@/components/notetaker/callNotes";
+import { recordingLine } from "@shared/notetaker";
 
-type Flags = { mic: boolean; cam: boolean; screen: boolean };
+/** `rec`: recording this call for notes with Arise Notetaker (everyone in the call sees it). */
+type Flags = { mic: boolean; cam: boolean; screen: boolean; rec: boolean };
 type PeerView = Flags & { id: number; name: string; stream: MediaStream | null; status: "connecting" | "connected" | "failed" };
 type Conn = { pc: RTCPeerConnection; ice: RTCIceCandidateInit[]; stream: MediaStream; starter: boolean; restarted: boolean };
 type Cfg = { iceServers: RTCIceServer[]; relay: boolean };
@@ -53,7 +56,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
   const [phase, setPhase] = useState<"starting" | "in" | "error">("starting");
   const [note, setNote] = useState("");
   const [peers, setPeers] = useState<PeerView[]>([]);
-  const [flags, setFlags] = useState<Flags>({ mic: true, cam: video, screen: false });
+  const [flags, setFlags] = useState<Flags>({ mic: true, cam: video, screen: false, rec: false });
   const [selfStream, setSelfStream] = useState<MediaStream | null>(null);
   const [showPeople, setShowPeople] = useState(false);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
@@ -71,7 +74,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
   const left = useRef(false);
 
   const patchPeer = (id: number, p: Partial<PeerView>) => setPeers((list) => list.map((x) => (x.id === id ? { ...x, ...p } : x)));
-  const addPeer = (p: { id: number; name: string } & Partial<Flags>) => setPeers((list) => (list.some((x) => x.id === p.id) ? list : [...list, { id: p.id, name: p.name, mic: p.mic ?? true, cam: p.cam ?? false, screen: p.screen ?? false, stream: null, status: "connecting" }]));
+  const addPeer = (p: { id: number; name: string } & Partial<Flags>) => setPeers((list) => (list.some((x) => x.id === p.id) ? list : [...list, { id: p.id, name: p.name, mic: p.mic ?? true, cam: p.cam ?? false, screen: p.screen ?? false, rec: p.rec ?? false, stream: null, status: "connecting" }]));
   const signal = (to: number, kind: "offer" | "answer" | "ice", data: unknown) => {
     if (!callId.current) return;
     void api("/signal", "POST", { callId: callId.current, to, kind, data }).catch(() => {});
@@ -158,9 +161,29 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
   const handleRef = useRef(handle);
   handleRef.current = handle;
 
+  // Arise Notetaker: everyone's voices mixed into one recording on this device, then a summary with action items.
+  const [notesState, setNotesState] = useState<CallNotesState>({ phase: "idle", secs: 0, noteId: null, message: "" });
+  const notes = useRef<CallNotes | null>(null);
+  const notesOn = notesState.phase === "starting" || notesState.phase === "recording";
+  const toggleNotes = async () => {
+    if (!notes.current) notes.current = new CallNotes(token, (st) => { setNotesState(st); if ((st.phase === "done" || st.phase === "error") && st.message && !left.current) setNote(st.message); });
+    if (notesOn) {
+      setAndSend({ ...flagsRef.current, rec: false });
+      await notes.current.stop();
+      return;
+    }
+    setAndSend({ ...flagsRef.current, rec: true });
+    await notes.current.start({ title, mic: tracks.current.mic, streams: peers.map((p) => p.stream) });
+    if (notes.current.state.phase !== "recording") setAndSend({ ...flagsRef.current, rec: false });
+  };
+  // People who join while it records, and new sound from people already there, join the mix.
+  useEffect(() => { if (notesState.phase === "recording") for (const p of peers) notes.current?.addStream(p.stream); }, [peers, notesState.phase]);
+
   const leave = useCallback((why?: string) => {
     if (left.current) return;
     left.current = true;
+    // Leaving ends the recording: what was recorded is still written down and summarized.
+    void notes.current?.stop();
     if (callId.current) void api("/leave", "POST", { callId: callId.current }, true).catch(() => {});
     for (const id of [...conns.current.keys()]) closeConn(id);
     for (const t of Object.values(tracks.current)) t?.stop();
@@ -180,7 +203,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
         tracks.current.mic = got?.getAudioTracks()[0] ?? null;
         tracks.current.cam = got?.getVideoTracks()[0] ?? null;
         for (const t of got?.getTracks() ?? []) local.current.addTrack(t);
-        const f = { mic: !!tracks.current.mic, cam: !!tracks.current.cam, screen: false };
+        const f = { mic: !!tracks.current.mic, cam: !!tracks.current.cam, screen: false, rec: false };
         setFlags(f);
         refreshSelf();
         stopListening = onCallEvent(token, (e) => void handleRef.current(e).catch(() => {}));
@@ -251,6 +274,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
   const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
   const everyone = useMemo(() => [{ id: me.id, name: me.name }, ...peers], [peers, me]);
   const failed = peers.filter((p) => p.status === "failed");
+  const recorders = [...(notesOn || flags.rec ? ["You"] : []), ...peers.filter((p) => p.rec).map((p) => p.name)];
   const ctl = "grid h-14 w-14 place-items-center rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
   const one = peers.length === 1 ? peers[0] : null;
   const selfShows = !!selfStream && (flags.cam || flags.screen);
@@ -264,6 +288,10 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
       </div>
       <button type="button" onClick={() => setShowPeople((v) => !v)} aria-expanded={showPeople} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-sm font-bold" data-testid="call-people"><Users className="h-4 w-4" />{everyone.length}</button>
     </header>
+
+    {recorders.length > 0 && <div className="mx-3 mb-2 flex items-center justify-center gap-2 rounded-xl bg-[#e5484d]/20 px-3 py-2 text-center text-[13px] font-bold text-rose-100" role="status" data-testid="call-recording">
+      <span className="h-2 w-2 shrink-0 rounded-full bg-[#ff6b70]" aria-hidden />{recordingLine(recorders)}{notesState.phase === "recording" && <span className="font-semibold text-white/70">· {clock(notesState.secs)}</span>}
+    </div>}
 
     <div className="relative flex min-h-0 flex-1 gap-3 px-3 pb-3">
       <main className="relative min-h-0 flex-1">
@@ -302,6 +330,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
       <button type="button" onClick={toggleMic} aria-pressed={!flags.mic} aria-label={flags.mic ? "Mute" : "Unmute"} className={`${ctl} ${flags.mic ? "bg-white/15 hover:bg-white/25" : "bg-white text-[#0f1019]"}`} data-testid="call-mic">{flags.mic ? <Mic className="h-6 w-6" /> : <MicOff className="h-6 w-6" />}</button>
       <button type="button" onClick={() => void toggleCam()} aria-pressed={flags.cam} aria-label={flags.cam ? "Turn camera off" : "Turn camera on"} className={`${ctl} ${flags.cam ? "bg-white/15 hover:bg-white/25" : "bg-white text-[#0f1019]"}`} data-testid="call-cam">{flags.cam ? <Video className="h-6 w-6" /> : <VideoOff className="h-6 w-6" />}</button>
       {canShareScreen() && <button type="button" onClick={() => void toggleShare()} aria-pressed={flags.screen} aria-label={flags.screen ? "Stop sharing your screen" : "Share your screen"} className={`${ctl} ${flags.screen ? "bg-[#6e5ae0]" : "bg-white/15 hover:bg-white/25"}`} data-testid="call-share">{flags.screen ? <MonitorX className="h-6 w-6" /> : <MonitorUp className="h-6 w-6" />}</button>}
+      {canRecordCall() && phase === "in" && <button type="button" onClick={() => void toggleNotes()} disabled={notesState.phase === "starting" || notesState.phase === "saving"} aria-pressed={notesOn} aria-label={notesOn ? "Stop taking notes" : "Take notes with Arise Notetaker"} title={notesOn ? "Stop taking notes" : "Take notes"} className={`${ctl} ${notesOn ? "bg-[#e5484d]" : "bg-white/15 hover:bg-white/25"} disabled:opacity-60`} data-testid="call-notes"><NotebookPen className="h-6 w-6" /></button>}
       <button type="button" onClick={() => leave()} aria-label="Leave the call" className={`${ctl} w-20 bg-[#e5484d] hover:bg-[#d23a3f]`} data-testid="call-leave"><PhoneOff className="h-6 w-6" /></button>
     </footer>
   </div>;
