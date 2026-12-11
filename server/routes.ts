@@ -153,6 +153,7 @@ import { bookKey, sameBook } from "../shared/bookIdentity";
 import { POTTY_TIMERS_KEY, registerPottyTimerRoutes } from "./pottyTimers";
 import { registerMeetingPollRoutes } from "./meetingPoll";
 import { registerAriseSignRoutes, supabaseSignStore } from "./ariseSign";
+import { hubsFor as sitesHubs, registerAriseSitesRoutes } from "./ariseSites";
 import { receiveMail, registerAriseMailRoutes, supabaseMailStore, type MailDeps, type OutgoingMail } from "./ariseMail";
 import { bankKey, registerBankRoutes } from "./plaidBank";
 import { registerMenuUseRoutes } from "./menuUse";
@@ -2266,6 +2267,14 @@ export async function registerRoutes(
     store: supabaseSignStore(getAdminSupabase), sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }),
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
     me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
+  });
+  // Arise Sites (shared/ariseSites.ts): each person's website at /s/<name> (and their own domain), built in any hub.
+  // Bookings go on the owner's LifeHub or WorkHub calendar; paid orders can be logged in Money.
+  registerAriseSitesRoutes(app, authMiddleware, raw as any, {
+    store: supabaseMailStore(getAdminSupabase, "arise-sites"), hubs: sitesHubs(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
+    siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
+    notify: (id, message) => notifyUser(id, message),
+    emailOwner: async (id, subject, html) => { const u: any = await storage.getUser(id); const to = String(u?.email || "").trim(); if (to) await sendEmail(to, subject, html, { brand: "Arise To Do" }); },
   });
   registerMeetingPollRoutes(app, authMiddleware, {
     gate: hubGate, sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }), appUrl: APP_URL, mailbox,
