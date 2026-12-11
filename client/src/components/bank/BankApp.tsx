@@ -8,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { useHubSpaces } from "@/lib/hubSpaces";
-import { BANK_UPDATED, useBankBridge } from "@/lib/bankBridge";
+import { BANK_UPDATED, timeZone, useBankBridge } from "@/lib/bankBridge";
 import { categoryWord, isBill, monthly, type BankItemView, type BankSubscription, type BankTx } from "@shared/bankFeed";
 import "./bank.css";
 
@@ -32,7 +32,7 @@ function useBankApi() {
       home: () => call<Home>("/api/bank"),
       link: (update?: string) => call<{ url: string }>("/api/bank/link", { method: "POST", body: JSON.stringify({ app: isNativeApp(), ...(update ? { update } : {}) }) }),
       finish: () => call<{ added: number }>("/api/bank/finish", { method: "POST", body: "{}" }),
-      sync: (id: string) => call<{ ok: true; note?: string }>(`/api/bank/items/${encodeURIComponent(id)}/sync`, { method: "POST", body: "{}" }),
+      sync: (id: string) => call<{ ok: true; note?: string }>(`/api/bank/items/${encodeURIComponent(id)}/sync`, { method: "POST", body: JSON.stringify({ tz: timeZone() }) }),
       remove: (id: string) => call<{ ok: true }>(`/api/bank/items/${encodeURIComponent(id)}`, { method: "DELETE" }),
       feedHubs: (hubs: string[]) => call<{ feedHubs: string[] }>("/api/bank/feed-hubs", { method: "PUT", body: JSON.stringify({ hubs }) }),
       adminGet: () => call<{ set: boolean; env: string; fromEnv: boolean; clientId: string }>("/api/admin/plaid"),
