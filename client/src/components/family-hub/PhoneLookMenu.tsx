@@ -10,7 +10,7 @@
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Home as HomeIcon, Plus, Search, Sparkles } from "lucide-react";
+import { Home as HomeIcon, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -134,7 +134,10 @@ function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left
   };
 }
 
-export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox }: {
+/** The Plugin Store's id in each hub's list: LifeHub and FamilyHub ("app-store"), WorkHub ("store"). */
+const STORE_IDS = new Set(["app-store", "store"]);
+
+export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = false, hubName, owner, current, canSwitch, onSearch, inbox, onStore }: {
   look: PhoneLook; open: boolean; onClose: () => void;
   /** Counts the opening (lib/menuUse.ts), for the menu's "Most recent" and "Most used" orders. */ onPick?: (item: PhoneMenuItem) => void;
   /** The items come ordered by use: iPad's full sheet keeps that order (A–Z only while searching). */ byUse?: boolean;
@@ -142,6 +145,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   hubName: string; /** The person's first name ("Jermaine's WorkHub"). */ owner: string;
   current: HubSwitchCurrent; /** Whether this person has more than one hub to switch between. */ canSwitch: boolean;
   onSearch: () => void; /** The Inbox row (the notification bell, drawn with the class given). */ inbox: (className: string) => ReactNode;
+  /** Opens the Plugin Store. It's pinned for good right under the Inbox row in every look, never folded into a group
+   *  (the owner, Dec 11, 2026: "the plugin store gets lost easily"). */ onStore?: () => void;
 }) {
   const [full, setFull] = useState(false);
   const [query, setQuery] = useState("");
@@ -183,7 +188,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
   const search = () => { onClose(); onSearch(); };
   const home = items.find((i) => i.id === "home");
-  const plugins = items.filter((i) => i.id !== "home");
+  // The Plugin Store has its own pinned row (below), so it isn't listed again among the plugins.
+  const storeItem = items.find((i) => STORE_IDS.has(i.id));
+  const openStore = onStore ?? storeItem?.onClick;
+  const plugins = items.filter((i) => i.id !== "home" && !(openStore && STORE_IDS.has(i.id)));
   const row = (item: PhoneMenuItem, i: number, cls = "quiet-row") => <button key={item.id} type="button" className={cls} aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
     <span aria-hidden style={{ background: dot(item, i) }} /><span className="truncate">{item.label}</span>{!!item.badge && <span className="plm-badge">{item.badge}</span>}
   </button>;
@@ -215,12 +223,17 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     </>;
   };
   const testId = `phone-look-${look}`;
+  /** The Plugin Store, pinned beside the Inbox (the notification button) in every look. */
+  const store = (cls: string, icon = true) => openStore ? <button type="button" className={`${cls} plm-store`} onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">
+    {icon && <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />}Plugin Store</button> : null;
+  /** The notification button with the Plugin Store pinned right under it. */
+  const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}</>;
 
   if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
-      {ws}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {ws}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
       {home && row(home, 0)}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
@@ -230,7 +243,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}>
       {searchRow}{label("Favorites")}
-      {home && row(home, 0)}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {home && row(home, 0)}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;
@@ -247,7 +260,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
         {!full && <>
           {canSwitch && <div className="plm-chips">{hubs.map((h) => <a key={h.id} href={h.href} onClick={(e) => go(h.href, e)} aria-current={h.on ? "page" : undefined}>{h.name}</a>)}</div>}
           {home && <button type="button" className="plm-irow" aria-current={home.active ? "page" : undefined} onClick={() => pick(home)} data-testid="phone-look-item-home">{home.label}</button>}
-          {inbox("plm-irow")}
+          {inboxAndStore("plm-irow", false)}
           {plugins.slice(0, 3).map((item) => <button key={item.id} type="button" className="plm-irow" aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>{item.label}{!!item.badge && <span className="plm-count">{item.badge}</span>}</button>)}
         </>}
         {full && <>
@@ -265,7 +278,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   if (look === "lilac") return <div className={`plm plm-lilac${closing ? " plm-closing" : ""}`} data-quiet-look="lilac" data-testid={testId}>
     <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
       <p className="plm-lilac-title">{hubName}</p>
-      {home && row(home, 0)}{searchRow}{aiRow}{inbox("quiet-row")}{hubList}{label("Plugins")}
+      {home && row(home, 0)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
     {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
@@ -278,7 +291,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}
       onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a[href^='#/']"); if (a && a.closest("nav[aria-label='Switch app']") && a.getAttribute("aria-current") !== "page") try { sessionStorage.setItem(REOPEN, "1"); } catch { /* not kept */ } }}>
       <p className="plm-rail-title">{hubName}</p>
-      {home && row(home, 0)}{searchRow}{inbox("quiet-row")}{aiRow}{canSwitch ? <HubSwitch current={current} list /> : null}{label("Plugins")}
+      {home && row(home, 0)}{searchRow}{inboxAndStore("quiet-row")}{aiRow}{canSwitch ? <HubSwitch current={current} list /> : null}{label("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;
@@ -292,7 +305,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
       {!query && <>
         <p className="plm-nlabel">Go to</p>
         {home && <button type="button" className="plm-nrow" aria-current={home.active ? "page" : undefined} onClick={() => pick(home)} data-testid="phone-look-item-home">{home.label}</button>}
-        {inbox("plm-nrow")}
+        {inboxAndStore("plm-nrow", false)}
         <button type="button" className="plm-nrow" onClick={() => { onClose(); openAi(); }} data-testid="phone-look-ai">Ask AI</button>
         <button type="button" className="plm-nrow" onClick={search} data-testid="phone-look-search">Search everything</button>
       </>}

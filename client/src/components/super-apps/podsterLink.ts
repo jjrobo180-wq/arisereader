@@ -1,7 +1,14 @@
 // Small pieces of Podster inside Arise To Do that To Do itself needs without loading Podster: this device's
 // Podster id, and turning off new-episode alerts when Podster is taken out of To Do.
 import { API_BASE } from "@/lib/queryClient";
-import { isNativeApp } from "@/lib/nativeApp";
+import { isNativeApp, nativeAppInfo } from "@/lib/nativeApp";
+
+/** Where Podster's requests go: the app's server in the iPhone app (its page lives at capacitor://localhost, where
+ *  there's no server), this site everywhere else. */
+export function podsterBase(): string {
+  if (isNativeApp()) return nativeAppInfo().api.replace(/\/$/, "");
+  return (API_BASE || (typeof location !== "undefined" ? location.origin : "")).replace(/\/$/, "");
+}
 
 /** This device's Podster id (the same one the Podster website keeps), sent with every Podster request. */
 export function podDevice(): string {
@@ -30,7 +37,7 @@ const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZo
 export function syncDuoPodPush(authToken: string | null | undefined, follows: string[]): void {
   const apns = duoPushToken();
   if (!apns || !duoPodAlertsOn()) return;
-  const base = (API_BASE || location.origin).replace(/\/$/, "");
+  const base = podsterBase();
   void fetch(`${base}/api/podscroll/push`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Podscroll-Device": podDevice(), ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },
@@ -48,7 +55,7 @@ export function setDuoPodAlerts(on: boolean, authToken: string | null | undefine
 export function forgetDuoPodPush(authToken: string | null | undefined): void {
   const apns = duoPushToken();
   if (!apns) return;
-  const base = (API_BASE || location.origin).replace(/\/$/, "");
+  const base = podsterBase();
   void fetch(`${base}/api/podscroll/push/forget`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Podscroll-Device": podDevice(), ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}) },

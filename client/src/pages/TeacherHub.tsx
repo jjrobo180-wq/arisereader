@@ -1641,6 +1641,8 @@ function TeacherHubPage() {
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
               {!osCore && bellFor("quiet-row", "Inbox")}
+          {/* The Plugin Store, pinned for good right under the Inbox (the owner, Dec 11, 2026). */}
+          <button type="button" onClick={() => setStore(true)} className="quiet-row" data-testid="hub-quiet-store"><ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />Plugin Store</button>
               <div className="quiet-label quiet-spaces-label">Hubs</div>
               <HubSwitch current={space ? `space:${space.id}` : "hub"} list />
               <div className="quiet-label">{space?.name ?? "Work"}</div>
