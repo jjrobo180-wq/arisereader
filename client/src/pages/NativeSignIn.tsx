@@ -6,7 +6,7 @@
 // sample accounts). Signing in here is the same account as the website's.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation } from "wouter";
-import { Apple as AppleIcon, Bell, BookOpen, Briefcase, Dumbbell, LineChart, ChevronLeft, Eye, EyeOff, FileText, GraduationCap, HeartHandshake, ListChecks, Loader2, Mail, MessageCircle, Mic, Sparkles, Trophy, Users } from "lucide-react";
+import { Apple as AppleIcon, Bell, BookOpen, Dumbbell, LayoutGrid, LineChart, ChevronLeft, Eye, EyeOff, FileText, GraduationCap, HeartHandshake, ListChecks, Loader2, Mail, MessageCircle, Mic, Sparkles, Trophy, Users } from "lucide-react";
 import ForgotSignIn from "@/components/auth/ForgotSignIn";
 import { useAuth } from "@/context/AuthContext";
 import { APPLE_LOGO_PATH, appleSignInAvailable, askApple } from "@/lib/appleSignIn";
@@ -14,6 +14,8 @@ import { LEGAL, NATIVE_APPS, nativeAppInfo, nativeFlavor, type NativeFlavor } fr
 import { API_BASE } from "@/lib/queryClient";
 import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
+import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
+import { haptic } from "@/lib/haptics";
 /** True only in the Arise To Do iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 
@@ -26,10 +28,11 @@ const showHubMenus = () => { try { localStorage.setItem("arise-hub-rail", "open"
  *  student app has no Sign in with Apple and no "free account" (an independent learner signs up on the
  *  same page the website uses). */
 const COPY: Record<NativeFlavor, { icon: string; tagline: string; features: { tint: string; icon: ReactNode; title: string; text: string }[]; apple: boolean; signInHint: string; create: string }> = {
-  todo: { icon: "/app-icons/todo-1024.png", tagline: "Your life and your work, side by side.", apple: true, signInHint: "Use your Arise To Do or Arise Reader account.", create: "Create a free account",
+  // The super app (Dec 10, 2026): every hub, the Plugin Store's count (rounded down, so it stays true) and reminders.
+  todo: { icon: "/app-icons/todo-1024.png", tagline: `The first super app, with ${PLUGIN_COUNT_LABEL} plugins.`, apple: true, signInHint: "Use your Arise To Do or Arise Reader account.", create: "Create a free account",
     features: [
-      { tint: "#6a55dc", icon: <HeartHandshake className="h-[22px] w-[22px]" />, title: "LifeHub", text: "Home, family, calendar, health and money." },
-      { tint: "#0f766e", icon: <Briefcase className="h-[22px] w-[22px]" />, title: "WorkHub", text: "Projects, meetings and to-dos for work." },
+      { tint: "#6a55dc", icon: <HeartHandshake className="h-[22px] w-[22px]" />, title: "LifeHub, FamilyHub and WorkHub", text: "Your life, your family and your work, side by side." },
+      { tint: "#0f766e", icon: <LayoutGrid className="h-[22px] w-[22px]" />, title: `${PLUGIN_COUNT_LABEL} plugins`, text: "Meals, workouts, banking, Docs, Sheets, Slides, Mail and Messenger." },
       { tint: "#e0465f", icon: <Bell className="h-[22px] w-[22px]" />, title: "Reminders", text: "A heads-up before what matters, on your iPhone." },
     ] },
   reader: { icon: "/app-icons/reader-1024.png", tagline: "Read, play and grow, one book at a time.", apple: false, signInHint: "Use the username and password from your teacher or parent.", create: "New here? A parent creates the account",
@@ -103,13 +106,21 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   const [busy, setBusy] = useState<"" | "apple" | "form">("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const go = (next: Screen) => { setScreen(next); setError(""); setNotice(""); setShow(false); if (next !== "code") setCode(""); };
+  /** Which way the next screen slides in: forward from the right, back from the left, like an iPhone app. */
+  const dir = useRef<"fwd" | "back">("fwd");
+  const ORDER: Screen[] = ["welcome", "signin", "forgot", "signup", "code"];
+  const go = (next: Screen) => {
+    dir.current = ORDER.indexOf(next) < ORDER.indexOf(screen) ? "back" : "fwd";
+    haptic("light");
+    setScreen(next); setError(""); setNotice(""); setShow(false); if (next !== "code") setCode("");
+  };
 
   const run = async (kind: "apple" | "form", fn: () => Promise<void>) => {
     if (busy) return;
     setBusy(kind); setError("");
     try { await fn(); }
     catch (e: any) {
+      haptic(e?.confirmEmail ? "light" : "error");
       if (e?.confirmEmail) { try { sessionStorage.setItem(TEACHER_CONFIRM_KEY, e.username || username.trim()); } catch { /* the page asks again */ } navigate("/teacher-signup"); return; }
       setError(e instanceof Error ? e.message : "That didn't work. Try again.");
     } finally { setBusy(""); }
@@ -117,13 +128,14 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
 
   // Sign in with Apple: signs in, or makes a free account the first time.
   const withApple = () => run("apple", async () => {
+    haptic("medium");
     const apple = await askApple(nativeAppInfo().bundle);
     if (!apple) return; // closed the Apple sheet
     await signInWithApple(apple);
-    showHubMenus();
+    haptic("success"); showHubMenus();
   });
 
-  const signIn = (e: FormEvent) => { e.preventDefault(); void run("form", async () => { await login(username.trim(), password); showHubMenus(); }); };
+  const signIn = (e: FormEvent) => { e.preventDefault(); void run("form", async () => { await login(username.trim(), password); haptic("success"); showHubMenus(); }); };
 
   /** Arise AAC: a plain account of its own. Just a name, a username and a password: no school,
    *  no teacher, no email code. It opens straight into the eye-gaze home with every feature. */
@@ -136,7 +148,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
       body: JSON.stringify({ username: clean, displayName: name.trim(), password, independent: true, isEyeGazeUser: true }) });
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(data?.message || "Couldn't create your account.");
-    await login(clean, password);
+    await login(clean, password); haptic("success");
     navigate("/eye-gaze-home");
   });
 
@@ -153,8 +165,8 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
       if (!res.ok) throw new Error(data?.message || "Couldn't create your account.");
       const clean = String(data?.username || email.trim().toLowerCase());
       // The account stays off until the emailed code is typed back (unless no code could be sent).
-      if (data?.confirmEmail) { setCodeFor(clean); setNotice(data?.message || ""); setScreen("code"); return; }
-      await login(clean, password); showHubMenus();
+      if (data?.confirmEmail) { haptic("success"); dir.current = "fwd"; setCodeFor(clean); setNotice(data?.message || ""); setScreen("code"); return; }
+      await login(clean, password); haptic("success"); showHubMenus();
     });
   };
 
@@ -164,7 +176,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
       const res = await fetch(`${API_BASE}/api/arise-todo/confirm-email`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: codeFor, code }) });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.message || "That code didn't work.");
-      await login(codeFor, password); showHubMenus();
+      await login(codeFor, password); haptic("success"); showHubMenus();
     });
   };
 
@@ -172,25 +184,25 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
     const res = await fetch(`${API_BASE}/api/arise-todo/resend-code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: codeFor }) });
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(data?.message || "Couldn't send another code.");
-    setNotice(data?.message || "A new code is on its way.");
+    haptic("success"); setNotice(data?.message || "A new code is on its way.");
   });
 
   const apple = copy.apple && appleSignInAvailable();
   /** The apps whose paid tier is part of Arise To Do Unlimited show the plan on sign-up. */
   /** Making an account: To Do has its own screen; the Reader apps use the website's sign-up pages. */
-  const create = () => (flavor === "reader" ? navigate("/parent-signup") :  flavor === "educator" ? setPicking(true) : go("signup"));
+  const create = () => { haptic("light"); return flavor === "reader" ? navigate("/parent-signup") : flavor === "educator" ? setPicking(true) : go("signup"); };
   const [picking, setPicking] = useState(false);
 
-  if (screen === "welcome") return <Shell>
+  if (screen === "welcome") return <Shell anim={screen} dir={dir.current}>
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-6 text-center">
-      <img src={copy.icon} alt="" width={88} height={88} className="h-[88px] w-[88px] rounded-[22px] shadow-[0_18px_40px_-16px_rgba(76,58,190,.55)] ring-1 ring-black/5" />
-      <h1 className="mt-6 text-[34px] font-bold leading-[1.1] tracking-[-.02em] text-[#111018] [text-wrap:balance]">{appName}</h1>
-      <p className="mt-2 max-w-[18rem] text-[17px] leading-snug text-[#6b6879] [text-wrap:balance]">{copy.tagline}</p>
+      <img src={copy.icon} alt="" width={88} height={88} className="nsi-pop h-[88px] w-[88px] rounded-[22px] shadow-[0_18px_40px_-16px_rgba(76,58,190,.55)] ring-1 ring-black/5" />
+      <h1 className="nsi-rise mt-6 text-[34px] font-bold leading-[1.1] tracking-[-.02em] text-[#111018] [text-wrap:balance]">{appName}</h1>
+      <p className="nsi-rise mt-2 max-w-[18rem] text-[17px] leading-snug text-[#6b6879] [text-wrap:balance]">{copy.tagline}</p>
       <ul className="mt-9 w-full max-w-[20rem] space-y-5 text-left">
-        {copy.features.map((f) => <Feature key={f.title} {...f} />)}
+        {copy.features.map((f, i) => <Feature key={f.title} {...f} delay={260 + i * 90} />)}
       </ul>
     </div>
-    <div className="shrink-0 space-y-3 px-6 pb-2">
+    <div className="nsi-rise shrink-0 space-y-3 px-6 pb-2" style={{ animationDelay: "560ms" }}>
       {apple && <button type="button" onClick={withApple} disabled={!!busy} data-testid="native-apple"
         className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-black text-[17px] font-semibold text-white transition active:opacity-80 disabled:opacity-60">
         {busy === "apple" ? <Loader2 className="h-5 w-5 animate-spin" /> : <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={APPLE_LOGO_PATH} /></svg>}
@@ -206,12 +218,12 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
             <button type="button" onClick={() => navigate("/parent-signup")} className="h-11 rounded-[12px] bg-white text-[15px] font-semibold text-[#5b4fe0] ring-1 ring-black/[.06]">I'm a parent</button>
           </div>
         : <button type="button" onClick={create} className="flex h-11 w-full items-center justify-center text-[15px] font-semibold text-[#5b4fe0]" data-testid="native-create">{copy.create}</button>}
-      {error && <p role="alert" className="text-center text-[14px] text-[#d0263e]">{error}</p>}
+      {error && <p key={error} role="alert" className="nsi-shake text-center text-[14px] text-[#d0263e]">{error}</p>}
       <Legal />
     </div>
   </Shell>;
 
-  if (screen === "forgot") return <Shell>
+  if (screen === "forgot") return <Shell anim={screen} dir={dir.current}>
     <NavBar title="Forgot sign-in" onBack={() => go("signin")} />
     <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-2">
       <p className="mb-4 text-[15px] leading-snug text-[#6b6879]">We'll email your username and a link to choose a new password.</p>
@@ -219,12 +231,12 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
     </div>
   </Shell>;
 
-  if (screen === "code") return <Shell>
+  if (screen === "code") return <Shell anim={screen} dir={dir.current}>
     <NavBar title="" onBack={() => go("signup")} />
     <form onSubmit={confirm} className="flex min-h-0 flex-1 flex-col px-5">
       <Heading title="Check your email" text={notice || `We sent a 6-digit code to ${email.trim()}. It can take a minute, so check your junk folder too.`} />
       <input aria-label="6-digit code" required autoFocus inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} data-testid="native-code"
+        onChange={(e) => { const next = e.target.value.replace(/\D/g, "").slice(0, 6); if (next.length > code.length) haptic(next.length === 6 ? "medium" : "selection"); setCode(next); }} data-testid="native-code"
         className="h-[60px] w-full rounded-[14px] bg-white text-center text-[28px] font-semibold tracking-[.45em] text-[#111018] outline-none ring-1 ring-black/[.06] focus:ring-2 focus:ring-[#5b4fe0]" />
       <Message error={error} notice="" />
       <div className="mt-auto space-y-2 pb-2 pt-6">
@@ -236,16 +248,16 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
 
   const signingUp = screen === "signup";
   const eyeGazer = flavor === "eyegaze";
-  return <Shell>
+  return <Shell anim={screen} dir={dir.current}>
     <NavBar title="" onBack={() => go("welcome")} />
     <form onSubmit={signingUp ? signUp : signIn} className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0 px-5">
-      <Heading title={signingUp ? (eyeGazer ? "Create an Arise AAC account" : "Create your account") : "Sign in"} text={signingUp ? (eyeGazer ? "No school or teacher needed. Just a name, a username and a password, and every Arise AAC game, lesson and the talker are ready." : flavor === "fit" || flavor === "trainer" ? "Free, for anyone. The same account works in Cooked Fitness by Arise and Arise To Do." : flavor === "notes" ? "Free, for anyone, with 60 minutes a month. The same account works in Arise To Do." : "Free, for anyone. You get LifeHub and WorkHub.") : copy.signInHint} />
+      <Heading title={signingUp ? (eyeGazer ? "Create an Arise AAC account" : "Create your account") : "Sign in"} text={signingUp ? (eyeGazer ? "No school or teacher needed. Just a name, a username and a password, and every Arise AAC game, lesson and the talker are ready." : flavor === "fit" || flavor === "trainer" ? "Free, for anyone. The same account works in Cooked Fitness by Arise and Arise To Do." : flavor === "notes" ? "Free, for anyone, with 60 minutes a month. The same account works in Arise To Do." : `Free to start, for anyone. You get LifeHub, FamilyHub and WorkHub, and ${PLUGIN_COUNT_LABEL} plugins to pick from.`) : copy.signInHint} />
       <Group>
         {signingUp && <Field label="Name" value={name} onChange={setName} autoComplete="name" placeholder="Your name" testId="native-name" />}
         {(!signingUp || eyeGazer) && <Field label="Username" value={username} onChange={setUsername} autoComplete="username" placeholder={signingUp ? "Choose a username" : "Username or email"} testId="native-username" plain />}
         {signingUp && !eyeGazer && <Field label="Email" value={email} onChange={setEmail} type="email" autoComplete="username" placeholder="you@example.com" testId="native-signup-email" plain />}
         <Field label="Password" value={password} onChange={setPassword} type={show ? "text" : "password"} autoComplete={signingUp ? "new-password" : "current-password"} placeholder={signingUp ? (eyeGazer ? "6 or more characters" : "8 or more characters") : "Required"} testId="native-password" plain
-          trailing={<button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} className="-mr-2 grid h-11 w-11 place-items-center text-[#8e8b9c]">{show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button>} />
+          trailing={<button type="button" onClick={() => { haptic("selection"); setShow((v) => !v); }} aria-label={show ? "Hide password" : "Show password"} className="-mr-2 grid h-11 w-11 place-items-center text-[#8e8b9c]">{show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}</button>} />
       </Group>
       {!signingUp && <button type="button" onClick={() => go("forgot")} className="mt-3 self-start px-1 py-2 text-[15px] font-semibold text-[#5b4fe0]">Forgot username or password?</button>}
       {signingUp && eyeGazer && <button type="button" onClick={() => navigate("/parent-signup")} className="mt-3 self-start px-1 py-2 text-[14px] font-semibold text-[#5b4fe0]">A parent who wants family controls? Make a parent account</button>}
@@ -267,7 +279,30 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
 }
 
 /** The whole screen: the iPhone's safe areas, a soft page colour, no page scroll behind it. */
-function Shell({ children }: { children: ReactNode }) {
+/** The screen's motion: each screen slides in from the side it came from, then its parts rise in turn; an error
+ *  shakes. Nothing moves for people who ask their device for less motion. */
+const MOTION = `
+@media (prefers-reduced-motion: no-preference) {
+  .nsi-fwd { animation: nsiFwd .42s cubic-bezier(.2,.85,.25,1) both; }
+  .nsi-back { animation: nsiBack .42s cubic-bezier(.2,.85,.25,1) both; }
+  .nsi-first .nsi-pop { animation: nsiPop .7s cubic-bezier(.3,1.5,.45,1) both; }
+  .nsi-rise { animation: nsiRise .55s cubic-bezier(.2,.85,.25,1) both; }
+  .nsi-shake { animation: nsiShake .42s cubic-bezier(.36,.07,.19,.97) both; }
+  [data-testid="native-signin"] button:not(:disabled) { transition: transform .14s ease, opacity .14s ease; }
+  [data-testid="native-signin"] button:not(:disabled):active { transform: scale(.97); }
+}
+@keyframes nsiFwd { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes nsiBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes nsiPop { 0% { opacity: 0; transform: scale(.6) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.06) rotate(1deg); } 100% { transform: none; } }
+@keyframes nsiRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes nsiShake { 0%, 100% { transform: none; } 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
+`;
+
+function Shell({ children, anim = "welcome", dir = "fwd" }: { children: ReactNode; anim?: string; dir?: "fwd" | "back" }) {
+  /** The first screen only pops its icon in; screens after it slide. */
+  const first = useRef(true);
+  const sliding = !first.current;
+  useEffect(() => { first.current = false; }, []);
   useEffect(() => {
     const was = document.documentElement.style.background; document.documentElement.style.background = "#f6f5fb";
     // The app paints the strip behind the clock itself; without this it stays the dark hub colour (a black bar).
@@ -276,7 +311,8 @@ function Shell({ children }: { children: ReactNode }) {
   }, []);
   return <main className="fixed inset-0 flex flex-col overflow-hidden bg-[#f6f5fb] pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[#111018]" style={font} data-testid="native-signin">
     <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[45%] bg-[radial-gradient(80%_70%_at_50%_0%,rgba(122,104,235,.16),transparent_70%)]" />
-    <div className="relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col">{children}</div>
+    <style>{MOTION}</style>
+    <div key={anim} className={`relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col ${sliding ? `nsi-${dir}` : "nsi-first"}`}>{children}</div>
   </main>;
 }
 
@@ -288,14 +324,14 @@ function NavBar({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 function Heading({ title, text }: { title: string; text: string }) {
-  return <div className="mb-6 mt-3 px-1">
+  return <div className="nsi-rise mb-6 mt-3 px-1" style={{ animationDelay: "60ms" }}>
     <h1 className="text-[30px] font-bold leading-tight tracking-[-.02em]">{title}</h1>
     <p className="mt-1.5 text-[15px] leading-snug text-[#6b6879]">{text}</p>
   </div>;
 }
 
-function Feature({ tint, icon, title, text }: { tint: string; icon: ReactNode; title: string; text: string }) {
-  return <li className="flex items-center gap-4">
+function Feature({ tint, icon, title, text, delay = 0 }: { tint: string; icon: ReactNode; title: string; text: string; delay?: number }) {
+  return <li className="nsi-rise flex items-center gap-4" style={{ animationDelay: `${delay}ms` }}>
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-white" style={{ background: tint }}>{icon}</span>
     <span className="min-w-0"><span className="block text-[16px] font-semibold leading-tight">{title}</span><span className="mt-0.5 block text-[14px] leading-snug text-[#6b6879]">{text}</span></span>
   </li>;
@@ -303,7 +339,7 @@ function Feature({ tint, icon, title, text }: { tint: string; icon: ReactNode; t
 
 /** Fields grouped like iPhone Settings: one white card, rows separated by hairlines. */
 function Group({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-black/[.07] overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[.04]">{children}</div>;
+  return <div style={{ animationDelay: "130ms" }} className="nsi-rise divide-y divide-black/[.07] overflow-hidden rounded-[14px] bg-white ring-1 ring-black/[.04]">{children}</div>;
 }
 
 function Field({ label, value, onChange, type = "text", autoComplete, placeholder, trailing, testId, plain }: {
@@ -329,7 +365,7 @@ function Primary({ busy, disabled, children }: { busy: boolean; disabled?: boole
 }
 
 function Message({ error, notice }: { error: string; notice: string }) {
-  if (error) return <p role="alert" className="mt-4 rounded-[12px] bg-[#fdecef] px-4 py-3 text-[14px] leading-snug text-[#b4182f]">{error}</p>;
+  if (error) return <p key={error} role="alert" className="nsi-shake mt-4 rounded-[12px] bg-[#fdecef] px-4 py-3 text-[14px] leading-snug text-[#b4182f]">{error}</p>;
   if (notice) return <p role="status" className="mt-4 rounded-[12px] bg-white px-4 py-3 text-[14px] leading-snug text-[#3d3a4b]">{notice}</p>;
   return null;
 }
