@@ -160,7 +160,8 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
-    assert.ok(premium.size < 25 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // Dec 11, 2026: room for the four premium plugins added that day (Notetaker, Sites, Family Safety, Memories).
+    assert.ok(premium.size < 30 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 
