@@ -56,3 +56,17 @@ test("vacation mode in LifeHub and FamilyHub: nothing is sent, on the server or 
   assert.match(server, /if \(onVacation\(cleanNotify\(notify\), today\)\) return 0;/);
   assert.match(read("client/src/components/family-hub/NotificationSettings.tsx"), /data-testid="life-vacation"/);
 });
+
+test("full plugin names: a row's tools take no room until hovered, and the menu can be dragged to any width, in every hub", async () => {
+  assert.match(css, /\.quiet-pinrow \.group\\\/navitem > :not\(:first-child\) \{ display: none !important; \}/);
+  assert.match(css, /\.quiet-pinrow \.menu-star:not\(\[aria-pressed="true"\]\) \{ display: none; \}/);
+  assert.match(life, /\{quiet && <QuietMenuResizer \/>\}/);
+  assert.match(work, /\{quiet && <QuietMenuResizer \/>\}/);
+  assert.match(life, /lg:w-\[var\(--quiet-menu-w,260px\)\]/);
+  assert.match(work, /md:grid-cols-\[var\(--quiet-menu-w,260px\)_minmax\(0,1fr\)\]/);
+  const r = read("client/src/components/QuietMenuResizer.tsx");
+  assert.match(r, /return <span ref=\{ref\} role="separator"/, "a span: WorkHub styles each div in its menu as the menu body");
+  (globalThis as any).localStorage = { getItem: () => null, setItem: () => {} };
+  const { clampWidth, MENU_WIDTH } = await import("../client/src/components/QuietMenuResizer");
+  assert.equal(clampWidth(50), MENU_WIDTH.min); assert.equal(clampWidth(9999), MENU_WIDTH.max); assert.equal(clampWidth(333.4), 333);
+});

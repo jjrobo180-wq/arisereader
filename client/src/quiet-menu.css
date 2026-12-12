@@ -114,7 +114,7 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 [data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span:not(.grid) { display: none; }
 [data-quiet-look="rail"] .quiet-spaces-label { display: none; }
 @media (min-width: 768px) { [data-quiet-look="rail"] [data-duo-grid] { grid-template-columns: 300px minmax(0, 1fr) !important; } }
-[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: 300px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: calc(var(--quiet-menu-w, 260px) + 40px) !important; }
 
 /* Simple list (Q05): no section headings, a little space instead; 30px rows. */
 [data-quiet-look="list"] .quiet-label { font-size: 0; padding: 7px 0; }
@@ -630,3 +630,22 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 [data-life-accent] button.bg-\[\#6e5ae0\]:hover { background: var(--hub-accent-deep) !important; }
 [data-life-accent] .text-violet-700, [data-life-accent] .text-\[\#6e5ce1\], [data-life-accent] .text-\[\#715fe3\] { color: var(--hub-accent-deep) !important; }
 [data-life-accent] .border-violet-600 { border-color: var(--hub-accent) !important; }
+
+/* Full plugin names in the computer's menu (the owner, Dec 12, 2026: "I should be able to read the full plugin").
+   A row's tools (⋯, ×, the arrows and an unpinned star) were invisible but still took ~110px, so every name was cut
+   short. They now take no room until the row is hovered or has focus; a pinned star stays. The menu can also be
+   dragged wider (QuietMenuResizer). */
+@media (hover: hover) {
+  .quiet-pinrow .group\/navitem > :not(:first-child) { display: none !important; }
+  .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > :not(:first-child),
+  .quiet-pinrow .group\/navitem > :has([aria-expanded="true"]) { display: flex !important; }
+  .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
+  .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
+}
+/* The menu's width: one setting for every hub, dragged from its right edge. */
+/* It stays at the top of the menu while the menu scrolls (sticky, no height of its own); its strip is full height. */
+.quiet-resizer { display: block; position: sticky !important; top: 0; align-self: flex-end; margin-left: auto; width: 0 !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; flex: none; z-index: 40; overflow: visible; }
+.quiet-resizer::before { content: ""; position: absolute; top: 0; right: 0; width: 8px; height: 100vh; height: 100dvh; cursor: col-resize; touch-action: none; }
+.quiet-resizer::after { content: ""; position: absolute; top: 0; right: 2px; width: 2px; height: 100vh; height: 100dvh; background: transparent; transition: background .15s; pointer-events: none; }
+.quiet-resizer:hover::after, .quiet-resizer[data-dragging]::after, .quiet-resizer:focus-visible::after { background: #6e5ae0; }
+html.quiet-resizing, html.quiet-resizing * { cursor: col-resize !important; user-select: none !important; }

@@ -164,6 +164,7 @@ import { collapseGroups, groupLabel, groupMembers, groupOf, leadOf } from "@shar
 import { LockButton, LockedApp, PrivacyLockProvider } from "@/components/lock/PrivacyLock";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import { takeGuestPlugin } from "@/lib/guestPlugin";
+import QuietMenuResizer from "@/components/QuietMenuResizer";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
 import { DEFAULT_ACCENT, HUB_ACCENTS, deepenAccent } from "@shared/hubAccent";
 import { textOn } from "@shared/hubPins";
@@ -1141,7 +1142,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const menuUse = useMenuUse(useHub, byUse);
   useEffect(() => { if (shown !== "home") noteMenuOpen(useHub, groupLabel(shown, sections, SECTION_INFO[shown]?.label ?? shown)); }, [shown, useHub]); // eslint-disable-line react-hooks/exhaustive-deps
   const quiet = wideLife && (dsk === "left" || dsk === "right") && !osOn && quietMenu(layout) && duo.mode !== "book";
-  const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[260px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
+  const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--quiet-menu-w,260px)] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
     : dsk === "drawer" ? "lg:hidden"
     : dsk === "top" ? "lg:sticky lg:top-16 lg:z-30 lg:block lg:w-full"
     : dsk === "compact" ? "lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
@@ -2078,6 +2079,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
       <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
+        {quiet && <QuietMenuResizer />}
         {quiet && <div className="quiet-top" data-testid="quiet-top">
           <div className="quiet-ws-row"><button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
             <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>
