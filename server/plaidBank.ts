@@ -10,7 +10,7 @@
 // each hub already got. The Plaid keys come from PLAID_CLIENT_ID / PLAID_SECRET / PLAID_ENV, or the admin's setup.
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
-import { BANK_LIMITS, cleanTx, findSubscriptions, type BankAccount, type BankCash, type BankItemView, type BankTx } from "../shared/bankFeed";
+import { BANK_LIMITS, BANK_REVIEW_FOCUS, cleanTx, findSubscriptions, type BankAccount, type BankCash, type BankItemView, type BankTx } from "../shared/bankFeed";
 import { serial, type MailStore } from "./ariseMail";
 import { decryptSecret, encryptSecret } from "./teacherMailbox";
 
@@ -373,7 +373,7 @@ async function sendPurchaseAlert(deps: BankDeps, u: number, list: BankTx[]): Pro
   const message = list.length === 1
     ? { title: `New purchase: ${usd(t.amount)}`, body: `${where}. Tap to confirm it and pick its category, or deny it.` }
     : { title: `${list.length} new purchases: ${usd(list.reduce((s, x) => s + x.amount, 0))}`, body: `${where} and ${list.length - 1} more. Tap to confirm them and pick their categories, or deny them.` };
-  await deps.notify(u, { ...message, url: `${hubLink(bank.feedHubs[0] ?? "life")}?go=money&focus=bank-review`, tag: "arise-bank" }).catch((e: any) => console.warn("[arise-bank] alert", e?.message));
+  await deps.notify(u, { ...message, url: `${hubLink(bank.feedHubs[0] ?? "life")}?go=money&focus=${BANK_REVIEW_FOCUS}`, tag: "arise-bank" }).catch((e: any) => console.warn("[arise-bank] alert", e?.message));
 }
 
 /** The purchases waiting for an OK, each with the charge as the bank has it now (the posted one once a pending one posts). */
