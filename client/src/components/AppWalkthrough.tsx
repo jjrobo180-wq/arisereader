@@ -24,6 +24,7 @@ import { lockPageScroll } from "@/lib/scrollLock";
 import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
 import { haptic, tapFeel } from "@/lib/haptics";
 import { aiOffNow } from "@/lib/aiOff";
+import { PLUGIN_COUNT_LABEL } from "@shared/pluginCount";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
@@ -99,7 +100,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
     { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Arise Intelligence",
       body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”, “make a packing list”. It knows your day. Try it free {"5"} times; after that it comes with To Do Unlimited.</> },
     { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
-      body: <>{"500+"} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
+      body: <>{PLUGIN_COUNT_LABEL} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
       action: { label: "Open the Plugin Store", run: () => { close(); onGallery(); } } },
     { id: "customize", icon: <MoreHorizontal />, tint: "#db2777", title: "Make it yours",
       body: <>Hold anything on Home to move it. <b>⋯ → Customize</b> changes your look and the menu.</>,

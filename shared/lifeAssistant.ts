@@ -18,6 +18,7 @@ import { CATALOG_BY_ID, PROGRAMS, nextProgramDay } from "./fit";
 import { digestForAi } from "./fitInsights";
 
 import { shares, DAYS_MAX, MEMORY_MAX, type Area, type AssistantPrefs } from "./assistantPrefs";
+import { PLUGIN_COUNT_LABEL } from "./pluginCount";
 export * from "./assistantPrefs";
 
 // ---- The person's things, as the app holds them ----
@@ -824,7 +825,7 @@ ABOUT ARISE TO DO (answer questions about the app from this):
 - Hubs: LifeHub (personal life), FamilyHub (shared with family members they invite), WorkHub (work and teaching). Switch at the top.
 - Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
-- Plugin Store (... menu or the bag icon): 400+ plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
+- Plugin Store (... menu or the bag icon): ${PLUGIN_COUNT_LABEL} plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
   Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Life Score, Pills,
   Cycle, Trips, Recipes and many trackers. Free has 3 plugins and 5 tries of the AI in all (they don't reset); Arise To Do Unlimited (monthly subscription) unlocks every plugin and AI.
 - Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.

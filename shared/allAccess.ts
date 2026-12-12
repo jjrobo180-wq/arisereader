@@ -1,5 +1,6 @@
 // Arise To Do Unlimited, as people see it: one $10-a-month plan for every Arise app (sold in server/plans.ts,
 // kind "all_access"). Shared by the website, the iPhone apps and Podster.
+import { PLUGIN_COUNT_LABEL } from "./pluginCount";
 export const ALL_ACCESS = {
   name: "Arise To Do Unlimited",
   price: "$10",
@@ -14,7 +15,7 @@ export const ALL_ACCESS = {
   freeAiTries: 5,
   /** What it includes, most important first, then what it adds in the other Arise apps (shown smaller). */
   perks: [
-    { app: "All 500+ plugins", detail: "Every plugin in the Plugin Store, in LifeHub, FamilyHub and WorkHub" },
+    { app: `All ${PLUGIN_COUNT_LABEL} plugins`, detail: "Every plugin in the Plugin Store, in LifeHub, FamilyHub and WorkHub" },
     { app: "Arise Intelligence", detail: "The AI that knows your day: adds tasks, plans your week, makes documents and answers anything" },
     { app: "50 GB of storage", detail: "For your files, photos and documents (Free has 1 GB)" },
     { app: "Notes", detail: "Notes Plus: 1,500 recording minutes a month" },
@@ -37,7 +38,7 @@ export function usRegion(lang?: string | null): boolean {
 /** The app a person came from: the To Do Unlimited page wears that app's name and colors and sends them back to it. */
 export type AllAccessApp = "todo" | "fit" | "notes" | "podster";
 export const ALL_ACCESS_APPS: Record<AllAccessApp, { name: string; from: string; to: string; site: string; perk: string }> = {
-  todo: { name: "Arise To Do", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: "All 500+ plugins" },
+  todo: { name: "Arise To Do", from: "#7c3aed", to: "#4f46e5", site: "https://arisetodo.com/", perk: `All ${PLUGIN_COUNT_LABEL} plugins` },
   fit: { name: "Cooked Fitness by Arise", from: "#ff5a1f", to: "#e0401a", site: "https://arisetodo.com/cooked/", perk: "Premium plugins" },
   notes: { name: "Arise Notes", from: "#5169ed", to: "#11b9af", site: "https://arisetodo.com/notes/", perk: "Notes" },
   podster: { name: "Podster", from: "#8b64e9", to: "#5169ed", site: "https://arisetodo.com/podster/", perk: "Arise Podcasts" },

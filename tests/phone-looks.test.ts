@@ -81,13 +81,13 @@ test("a phone look never recolors a page's own headers (the Tasks page's purple 
   assert.doesNotMatch(css, /\[data-phone-look[^\]]*\]\s+header\b/);
 });
 
-test("the Plugin Store on a phone is prototype 3: the hubs strip, Today, chips, and the bar kept on top", () => {
+test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with no hubs strip (Dec 12, 2026)", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.match(store, /const phoneStore = !wide && !!phoneLook;/);
   assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/);
-  assert.match(store, /const qNav = phoneStore \? "strip" : qNavPicked;/);
+  assert.doesNotMatch(store, /quiet-store-strip|quietStrip/);
   assert.match(store, /if \(phoneStore\) return <div className="space-y-5[^"]*" data-testid="phone-store-body">\{quietChips\(\)\}\{body\}<\/div>;/);
-  assert.match(store, /onClick=\{h === here && !inSpace \? undefined : \(\) => openStoreIn\(href\)\}/);
+  assert.match(store, /\{\(teacher \|\| familySpace \|\| hub === "life"\) && <nav aria-label="Which hub"/);
   assert.match(store, /data-testid="phone-store-where">Adding to/);
   assert.match(store, /window\.addEventListener\(CLOSE_STORE_EVENT, f\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
@@ -113,11 +113,10 @@ test("every phone menu animates closing, however it was closed", () => {
   assert.match(css, /\.plm-quiet\.plm-closing \.plm-panel, \.plm-ipad\.plm-closing \.plm-panel \{ animation: plm-down/);
 });
 
-test("in the store, only Home leaves it: a hub's letter opens that hub's store, on a computer too (Dec 5, 2026)", () => {
+test("in the store, Back is the way home and the hub switch picks where plugins go (Dec 12, 2026: no hubs strip)", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  const strip = store.slice(store.indexOf("const quietStrip = () =>"), store.indexOf("// Rendered on the page itself"));
-  assert.equal((strip.match(/onHome \? onHome\(\) : close\(\)/g) || []).length, 1, "only the Home button goes Home");
-  assert.ok(!/window\.location\.replace\(href\)/.test(strip), "no letter opens a hub without its store");
+  assert.doesNotMatch(store, /const quietStrip = \(\) =>/);
+  assert.match(store, /onClick=\{h === here \? undefined : \(\) => switchHub\(h\)\}/);
 });
 
 // Lilac's page jumped at the end of closing (the owner, Dec 5, 2026): a drawing of the page slid, then the real page

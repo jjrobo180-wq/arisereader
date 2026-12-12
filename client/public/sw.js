@@ -72,7 +72,11 @@ self.addEventListener("notificationclick", (event) => {
     for (const client of windows) {
       if (new URL(client.url).origin === self.location.origin && "focus" in client) {
         await client.focus();
-        if ("navigate" in client) { try { await client.navigate(target); } catch (e) {} }
+        // navigate() fails on a tab this worker doesn't control (one that was hard-refreshed), so the page is told
+        // the address and goes there itself (client/src/lib/notificationTap.ts).
+        let moved = false;
+        if ("navigate" in client) { try { moved = !!(await client.navigate(target)); } catch (e) {} }
+        if (!moved) client.postMessage({ type: "arise-open", url: target });
         return;
       }
     }

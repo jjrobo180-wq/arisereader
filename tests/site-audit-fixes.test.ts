@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import express from "express";
 import { serveStatic } from "../server/static";
+import http from "node:http";
 import { LETTERS, choiceOrder, filledLetters, shuffleChoices, storedLetter } from "../server/quizShuffle";
 import { clientAddress, createAttemptLimiter, waitWords } from "../server/attemptLimiter";
 import { monthStartMs, nextYearMonth } from "../server/schoolTime";
@@ -138,4 +139,42 @@ test("monthly leaderboard months start at midnight Mountain Time", () => {
   // a quiz at 7pm on September 30 in Denver belongs to September
   const evening = Date.parse("2026-10-01T01:00:00Z");
   assert.ok(evening < monthStartMs("2026-10"));
+});
+
+test("a mistyped address on arisetodo.com gets a real 404 page; the app's own addresses still open it (Dec 12, 2026)", async () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), "arise-dist-"));
+  fs.mkdirSync(path.join(dist, "not-found"));
+  fs.writeFileSync(path.join(dist, "index.html"), "<!doctype html><title>app</title>");
+  fs.copyFileSync(path.join(process.cwd(), "client/public/not-found/index.html"), path.join(dist, "not-found", "index.html"));
+  const app = express();
+  serveStatic(app, dist);
+  const server = app.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", () => resolve()));
+  try {
+    const port = (server.address() as any).port;
+    // fetch can't set the Host header, so a plain request does.
+    const get = (p: string, host = "arisetodo.com") => new Promise<{ status: number; robots: string; body: string }>((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port, path: p, headers: { host } }, (res) => {
+        let body = ""; res.setEncoding("utf8"); res.on("data", (c) => { body += c; });
+        res.on("end", () => resolve({ status: res.statusCode || 0, robots: String(res.headers["x-robots-tag"] || ""), body }));
+      }).on("error", reject);
+    });
+    for (const p of ["/asdfgh", "/lifehubb", "/pricingg/old", "/some-page.html"]) {
+      const r = await get(p);
+      assert.equal(r.status, 404, p);
+      assert.match(r.body, /We can't find that page/, p);
+      assert.match(r.robots, /noindex/);
+    }
+    for (const p of ["/", "/app", "/lifehub", "/workhub", "/buddy", "/tv?code=AB12", "/sign/abc", "/drop/ABCDEF", "/podster/x", "/fyp/share/0a1b", "/parent-signup?code=a.b"]) {
+      const r = await get(p);
+      assert.equal(r.status, 200, p);
+      assert.ok(r.body.includes("<title>app</title>"), `${p} opens the app`);
+    }
+    // Arise Reader keeps opening the app on any address, as before.
+    assert.equal((await get("/asdfgh", "arisereader.com")).status, 200);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+    fs.rmSync(dist, { recursive: true, force: true });
+  }
 });

@@ -195,9 +195,9 @@ html[data-hub-look] [data-testid="notification-bell"] > span { background: var(-
   --nf-font: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --nf-title-font: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
   --nf-accent: #0a84ff; --nf-chip: #eef4ff; --nf-chip-ink: #0a84ff; --nf-dot-needs: #ff9f0a; --nf-dot-upd: #0a84ff; --nf-radius: 12px;
 }
-.hub-notif[data-skin="quiet"][data-quiet-look="lilac"] { --nf-ink: #2a1f5a; --nf-muted: #5d5385; --nf-line: #ece7fb; --nf-hover: #f5f2fe; --nf-chip: #efeafd; --nf-chip-ink: #5b4bc4; --nf-accent: #5b4bc4; --nf-radius: 14px; }
+/* Lilac panel: the plain panel too, white by day and the standard dark at night, not lilac (the owner, Dec 12, 2026). */
+.hub-notif[data-skin="quiet"][data-quiet-look="lilac"] { --nf-radius: 14px; }
 
 /* The quiet styles at night (data-quiet-night, from the hub page). */
 .hub-notif[data-skin="quiet"][data-quiet-night] { --nf-bg: #202020; --nf-head: #202020; --nf-ink: #e3e3e1; --nf-muted: #9b9a97; --nf-line: #2f2f2f; --nf-hover: #2c2c2c; --nf-accent: #e3e3e1; --nf-chip: #2c2c2c; --nf-chip-ink: #e3e3e1; --nf-alert: #3a2222; --nf-alert-ink: #ff8a80; --nf-sec: rgba(32,32,32,.96); --nf-shadow: 0 16px 40px rgba(0,0,0,.55); --nf-border: 1px solid #2f2f2f; }
 .hub-notif[data-skin="quiet"][data-quiet-night]:is([data-quiet-look="finder"], [data-quiet-look="ipad"]) { --nf-bg: #2b2b2e; --nf-head: #2b2b2e; --nf-ink: #f5f5f7; --nf-muted: #a1a1a6; --nf-line: #3a3a3c; --nf-hover: #323235; --nf-accent: #0a84ff; --nf-chip: #1d2b3d; --nf-chip-ink: #4aa3ff; }
-.hub-notif[data-skin="quiet"][data-quiet-night][data-quiet-look="lilac"] { --nf-bg: #2a2446; --nf-head: #2a2446; --nf-ink: #ece8ff; --nf-muted: #a9a1d0; --nf-line: #3a3260; --nf-hover: #332c55; --nf-chip: #332c55; --nf-chip-ink: #c9bfff; --nf-accent: #c9bfff; }

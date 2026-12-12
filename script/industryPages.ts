@@ -842,7 +842,7 @@ export function audiencePage(a: Audience): string {
     ["teal", "i-calendar", "Your calendar, right there", "Connect Google Calendar from the Calendar page, or add your iPhone calendar or any calendar link."],
     ["purple", "i-cloud", "Email to to-do", "Forward an email to WorkHub and it lands on your list, with the email attached."],
     ["orange", "i-users", "Work and home, one tap apart", "WorkHub for the job and LifeHub for everything else, with one sign-in."],
-    ["pink", "i-target", "Hide what you don't use", "Turn on the tools you need, hide the rest, and add more from 575+ plugins any time."],
+    ["pink", "i-target", "Hide what you don't use", "Turn on the tools you need, hide the rest, and add more from 550+ plugins any time."],
     ["indigo", "i-repeat", "On every device", "Saved to your account, on your phone, tablet and computer, with Home Screen widgets on iPhone."],
   ] : [
     ["blue", "i-list", "To-dos that remind you", "Due dates, repeats and reminders, so the little things get done without living in your head."],
@@ -933,7 +933,7 @@ ${tools.length ? `
   <div class="toolkit-grid">
 ${tools.map((t, i) => `   <div class="showcase-card" style="--app-accent:${ACCENTS[i % ACCENTS.length]}"><span class="showcase-icon"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="#${iconFor(t.name + " " + t.tagline)}"></use></svg></span><span class="showcase-card-copy"><strong>${esc(t.name)}</strong><small>${esc(t.tagline)}</small></span></div>`).join("\n")}
   </div>
-  <div class="toolkit-foot"><span>Keep the tools you use and hide the rest. 575+ more are in the Plugin Store.</span><a href="/app#/signin?create">Get the ${esc(pack!.name)} bundle free <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg></a></div>
+  <div class="toolkit-foot"><span>Keep the tools you use and hide the rest. 550+ more are in the Plugin Store.</span><a href="/app#/signin?create">Get the ${esc(pack!.name)} bundle free <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg></a></div>
  </div>
 </section>` : ""}
 <section class="section" id="features"><div class="container"><div class="features-header center"><div class="section-kicker">Everything in its place</div><h2 class="section-heading">${a.bundle ? "Plus everything in" : "Everything you need,"}<br /><span class="gradient-text">${a.bundle ? "Arise To Do." : "nothing you don't."}</span></h2><p class="section-desc">${a.bundle ? "Your job's tools sit next to the everyday ones: reminders, your calendar, email to to-do, and a hub you shape yourself." : "Not a template, a hub you build. Turn on the sections you need, hide the rest, and add more from the Plugin Store."}</p></div>
@@ -977,7 +977,7 @@ export function audienceIndex(): string {
   return `${head(title, desc, path, ld)}
 <body>
 ${SPRITE()}
-<div class="educator-ribbon"><b>Bundles by job</b> · Everything your work needs, added in one tap · 575+ plugins in the Plugin Store · Free to start</div>
+<div class="educator-ribbon"><b>Bundles by job</b> · Everything your work needs, added in one tap · 550+ plugins in the Plugin Store · Free to start</div>
 ${header([["/", "Home"], ["#jobs", "Choose your job"], ["/for/everyone/", "For everyone"], ["#how", "How it works"], ["#pricing", "Pricing"]])}
 <main id="top">
 <section class="hero for-hero">

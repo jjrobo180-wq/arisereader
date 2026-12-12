@@ -36,6 +36,7 @@ import {
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
 import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
+import { PLUGIN_COUNT_LABEL } from "../shared/pluginCount";
 
 /** The Reader's own data, locked for a new account without a Reader plan (see readerGate). */
 export const READER_LOCKED = ["/api/books", "/api/student", "/api/custom-quizzes", "/api/reading-assessment", "/api/quiz-review", "/api/quiz-requests", "/api/instant-quiz", "/api/iarise-course", "/api/fyp", "/api/reading-profile", "/api/avatar-world", "/api/news/books", "/api/reads/books", "/api/leaderboard", "/api/parent", "/api/teacher"];
@@ -1083,7 +1084,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     return ALL_ACCESS.trialDays;
   };
   const ALL_ACCESS_NAME = "Arise To Do Unlimited";
-  const ALL_ACCESS_ABOUT = "Everything in Arise To Do for one person: all 500+ plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and every premium plugin, fitness and health included. On the website, Podster is ad-free too.";
+  const ALL_ACCESS_ABOUT = `Everything in Arise To Do for one person: all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence (AI), 50 GB of storage, Notes Plus (1,500 minutes a month), and every premium plugin, fitness and health included. On the website, Podster is ad-free too.`;
   /** Opens Stripe's payment page for To Do Unlimited. `returnPath` (in the body) says which app to come back to. */
   const allAccessCheckout = async (req: any): Promise<string> => {
     const buyer: AnyUser = req.user;

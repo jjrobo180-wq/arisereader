@@ -16,7 +16,6 @@ import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
-import { Home as HomeIcon } from "lucide-react";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft } from "lucide-react";
 import { Images as ImagesTile } from "lucide-react";
@@ -73,8 +72,6 @@ export const STORE_NAME = "Plugin Store";
 /** How the store looks on a computer: "today" (prototype 1) or "sidebar" (prototype 2). Kept on the device. */
 export type StoreLayout = "today" | "sidebar";
 export const LAYOUT_KEY = "arise-store-layout";
-/** The quiet store's way back to the hub: "menu" (the hub's own side menu) or "strip" (Home and the hubs). Kept on the device. */
-export const QUIET_NAV_KEY = "arise-store-quiet-nav";
 
 /**
  * Scrolls to a connection's setup box once the hub has drawn it (the tab or section opens first),
@@ -144,6 +141,9 @@ export type PluginStoreProps = {
   onHome?: () => void;
   /** Open straight on one app's page (search's "In the Plugin Store" results). */
   initialOpen?: string;
+  /** Who shared the plugin it opens on (a share notification, shared/sharedStoreLink.ts): the plugin's page says so,
+   *  and that adding it is how to see what they shared (the owner, Dec 12, 2026). */
+  sharedBy?: string;
   /** Open on the Connections tab (⋯ / You → Connections). */
   initialSection?: "connections";
   /** Teachers (and admins) have both hubs and see the teacher-only apps. */
@@ -194,7 +194,7 @@ const TIER_BLURB: Record<PluginTier, string> = {
   mini: "Small tools that each do one job, like a grade calculator, gift dates or a chore chart.",
 };
 
-export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
+export default function PluginStore({ hub, teacher, teacherApps, arise, isInstalled, onToggle, onOpen, onClose, kit, notesApp, night = false, accent, initialOpen, sharedBy, initialSection, familySpace = false, onUseTemplate, onHome }: PluginStoreProps & { /** Opened from FamilyHub (which uses LifeHub's plugins). */ familySpace?: boolean }) {
   const { token, user } = useAuth();
   /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
@@ -660,18 +660,19 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const phoneStore = !wide && !!phoneLook;
   const quietStore = (wide && !!quietLook) || phoneStore;
   const storeLook = phoneStore ? (phoneLook === "night" ? "quiet" : phoneLook) : quietLook;
-  const [qNavPicked, setQNavState] = useState<"menu" | "strip">(() => { try { return localStorage.getItem(QUIET_NAV_KEY) === "strip" ? "strip" : "menu"; } catch { return "menu"; } });
-  const qNav = phoneStore ? "strip" : qNavPicked;
-  const setQNav = (v: "menu" | "strip") => { setQNavState(v); try { localStorage.setItem(QUIET_NAV_KEY, v); } catch { /* this visit only */ } };
+  // The quiet store's way back to the hub is the hub's own side menu beside it on a computer, and Back on a phone. The
+  // "Hubs strip" (Home and the hubs down the far left) is gone on both (the owner, Dec 12, 2026: "get rid of the hub
+  // strip"); the hub and sub-hub switches in the header pick where plugins go instead.
+  const qNav = "menu" as const;
   /** Where the hub's side menu ends, so the store sits beside it ("menu"). */
   const [hubMenuRight, setHubMenuRight] = useState(0);
   useLayoutEffect(() => {
-    if (!quietStore || qNav !== "menu") { setHubMenuRight(0); return; }
+    if (!quietStore || phoneStore) { setHubMenuRight(0); return; }
     const measure = () => setHubMenuRight(Math.round(document.querySelector<HTMLElement>("aside[data-quiet-menu]")?.getBoundingClientRect().right || 0));
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, [quietStore, qNav, quietLook]);
+  }, [quietStore, phoneStore, quietLook]);
   /** In the sidebar layout: show everything, only what isn't added yet, or only what's added; and A–Z or the store's order. */
   const [sbShow, setSbShow] = useState<"all" | "new" | "added">("all");
   const [sbAz, setSbAz] = useState(false);
@@ -754,7 +755,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const gridCard = (p: Plugin) => <li key={p.id} className="min-w-0">
     <div onClick={() => setOpenId(p.id)}
       className="flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)]" data-testid={`plugin-card-${p.id}`}>
-      <span className="flex items-start justify-between gap-2"><Tile p={p} /><span onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
+      <span className="flex min-w-0 items-start justify-between gap-2"><Tile p={p} /><span className="shrink-0" onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
       <span className="min-w-0">
         <span className="flex items-center gap-1.5">{openName(p.id, p.name, "truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]")}
           {p.tier === "premium" && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Premium</span>}</span>
@@ -817,11 +818,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </div>}
         </div>
         {q || gridKind
-          ? (list.length ? <ul className="grid grid-cols-3 gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
+          ? (list.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
             : <p className="rounded-[1.2rem] bg-[var(--s-surface)] p-10 text-center text-[15px] font-semibold text-[var(--s-sub)] ring-1 ring-[var(--s-line)]">{sideSel === "added" && !q ? "Nothing added here yet." : "Nothing matches that."}</p>)
           : sideSel === "tpl" && onUseTemplate ? <TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} />
           : sideSel === "conn" ? rows(connections)
-          : sideSel === "packs" ? <ul className="grid grid-cols-2 gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
+          : sideSel === "packs" ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
           : sideSel === "creators" && creators ? marketBody()
           : null}
       </div>;
@@ -889,35 +890,13 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const quietBody = () => {
     const body = !query.trim() && sideSel === "discover" ? quietHome() : sidebarView("main");
     if (phoneStore) return <div className="space-y-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]" data-testid="phone-store-body">{quietChips()}{body}</div>;
-    return qNav === "strip"
-      ? <div className="flex items-start gap-8"><aside className="sticky top-0 w-[15rem] shrink-0 space-y-5 pb-6" aria-label="Store sections" data-testid="quiet-store-sections">{sidebarView("nav")}</aside><div className="min-w-0 flex-1 pb-6">{body}</div></div>
-      : <div className="space-y-6 pb-6">{quietChips()}{body}</div>;
-  };
-  /** "strip": Home and the hubs, down the far left. Only Home leaves the store; a hub's letter opens the store for
-   *  that hub, on a phone and on a computer, and the hub already open does nothing (the owner, Dec 5, 2026). */
-  const quietStrip = () => {
-    const hubs = [["work", "#/workhub", "W", "WorkHub"], ["life", "#/lifehub", "L", "LifeHub"], ["family", "#/familyhub", "F", "FamilyHub"]] as const;
-    return <nav aria-label="Hubs" className={`absolute inset-y-0 left-0 flex ${phoneStore ? "w-14" : "w-16"} flex-col items-center gap-1.5 border-r border-[#e9e9e7] bg-[#efefed] py-3.5`} data-testid="quiet-store-strip"
-      style={phoneStore ? { paddingTop: "calc(var(--sat, env(safe-area-inset-top, 0px)) + 0.875rem)" } : undefined}>
-      <button type="button" onClick={() => (onHome ? onHome() : close())} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]} Home`} data-testid="quiet-store-home-button"
-        className={`flex w-12 flex-col items-center gap-0.5 rounded-[10px] py-1.5 text-[10px] font-semibold text-[#37352f] hover:bg-[#e3e3e0] ${ring}`}><HomeIcon className="h-5 w-5" aria-hidden />Home</button>
-      <span className="my-1 h-px w-8 bg-[#dcdcd8]" aria-hidden />
-      {hubs.map(([h, href, letter, name]) => <Fragment key={h}>
-        <button type="button" onClick={h === here && !inSpace ? undefined : () => openStoreIn(href)} aria-current={h === here && !inSpace ? "page" : undefined} aria-label={name} title={name}
-          className={`grid h-10 w-10 place-items-center rounded-[10px] text-[14px] font-bold ${ring} ${h === here && !inSpace ? "bg-[#37352f] text-[#f7f7f5]" : h === here ? "bg-[#e3e3e0] text-[#37352f]" : "text-[#6b6a66] hover:bg-[#e3e3e0]"}`}>{letter}</button>
-        {/* The hub's sub-hubs, under it (the owner, Dec 3, 2026): picking one keeps the store open, adding plugins there. */}
-        {h === subRoot && subKids.map((k) => { const on = subOpenId === k.id;
-          return <button key={k.id} type="button" onClick={on ? undefined : () => openStoreIn(hubHash(k.id))} aria-current={on ? "page" : undefined} aria-label={`${k.name}, a sub-hub of ${name}`} title={`${k.name} (plugins you add go here)`} data-testid={`quiet-store-subhub-${k.id}`}
-            className={`grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold text-white ${ring} ${on ? "ring-2 ring-[#37352f] ring-offset-2 ring-offset-[#efefed]" : "opacity-80 hover:opacity-100"}`} style={{ background: k.color }}>{k.name.slice(0, 1).toUpperCase()}</button>; })}
-      </Fragment>)}
-    </nav>;
+    return <div className="space-y-6 pb-6">{quietChips()}{body}</div>;
   };
 
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
-    style={quietStore ? { ...vars, ...(qNav === "menu" && hubMenuRight ? { left: hubMenuRight } : {}), ...(qNav === "strip" ? { paddingLeft: phoneStore ? 56 : 64 } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
-    {quietStore && qNav === "strip" && quietStrip()}
+    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className="shrink-0 border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 pt-[var(--sat,env(safe-area-inset-top,0px))] backdrop-blur-xl">
       <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
@@ -927,14 +906,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             className={`-ml-2.5 inline-flex h-11 min-w-0 shrink items-center gap-0.5 rounded-full pl-1 pr-3 text-[17px] font-semibold lg:order-1 lg:h-9 lg:shrink-0 lg:text-[15px] text-[var(--s-accent-text)] transition-colors hover:bg-[var(--s-raised)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
             <ChevronLeft className="h-7 w-7 shrink-0" strokeWidth={2.2} aria-hidden />{/* On a phone the hub's name is said once, in "Adding to" just below (the owner, Dec 5, 2026), so this is just Back. */}<span className="truncate">{phoneStore ? "Back" : familySpace ? "FamilyHub" : HUB_NAME[hub]}</span>
           </button>
-          {(teacher || familySpace || hub === "life") && !quietStore && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
+          {(teacher || familySpace || hub === "life") && <nav aria-label="Which hub" className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[8] ${sidebarOn ? "lg:ml-0" : "lg:ml-auto"}`}>
             {(["work", "life", "family"] as const).map((h) => <button key={h} type="button" onClick={h === here ? undefined : () => switchHub(h)} aria-current={h === here ? "page" : undefined} aria-label={h === "family" ? "FamilyHub" : HUB_NAME[h]} data-testid={`plugin-store-hub-${h}`}
               className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${ring} ${h === here ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`}>
               <HubMark tone={h} className="h-4 w-4 shrink-0" />{h === "family" ? "Family" : h === "work" ? "Work" : "Life"}
             </button>)}
           </nav>}
         </div>
-        {subKids.length > 0 && !quietStore && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">
+        {subKids.length > 0 && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">
           <nav aria-label="Add plugins to" title={`Plugins you add go into ${inSpace ? inSpace.name : `all of ${subRootName}`}`} className="flex min-w-0 items-end gap-5 overflow-x-auto border-b border-[var(--s-line)] [scrollbar-width:none] lg:gap-4 lg:border-b-0">
             {[{ id: subRoot, name: "All", href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => {
               const on = t.id === subOpenId;
@@ -944,7 +923,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
               </button>;
             })}
           </nav>
-          <p className="pt-2 text-[12.5px] font-medium text-[var(--s-faint)] lg:hidden">Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
+          <p className={`pt-2 text-[12.5px] font-medium text-[var(--s-faint)] lg:hidden ${phoneStore ? "hidden" : ""}`}>Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
         </div>}
         {phoneStore && <p className="mb-3 rounded-[10px] bg-[var(--s-raised)] px-3 py-2.5 text-[13px] text-[var(--s-text)]" data-testid="phone-store-where">Adding to <b>{inSpace ? inSpace.name : familySpace ? "FamilyHub" : HUB_NAME[hub]}</b>{inSpace ? `, a sub-hub of ${subRootName}` : ""}</p>}
         {/* On a computer the title, the tabs and search share one row (the "Today" design, prototype 1, Dec 3, 2026). */}
@@ -981,12 +960,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         </div>
         </div>
         {/* Today or Sidebar: the two ways to see the store on a computer. */}
-        {quietStore && <div role="group" aria-label="Way back to the hub" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[#f1f1ef] p-0.5 lg:order-[5] lg:inline-flex" data-testid="quiet-store-nav-switch">
-          {(["menu", "strip"] as const).map((v) => <button key={v} type="button" onClick={() => setQNav(v)} aria-pressed={qNav === v} title={v === "menu" ? "Keep your hub's side menu beside the store" : "Home and your hubs in a strip on the left"}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${ring} ${qNav === v ? "bg-white text-[#37352f] shadow-sm" : "text-[#6b6a66]"}`} data-testid={`quiet-store-nav-${v}`}>
-            {v === "menu" ? <PanelLeft className="h-4 w-4" aria-hidden /> : <LayoutGrid className="h-4 w-4" aria-hidden />}{v === "menu" ? "Hub menu" : "Hubs strip"}
-          </button>)}
-        </div>}
         {wide && !quietStore && <div role="group" aria-label="Store layout" className="hidden shrink-0 items-center gap-0.5 rounded-full bg-[var(--s-raised)] p-0.5 lg:order-[5] lg:inline-flex" data-testid="store-layout-switch">
           {(["today", "sidebar"] as const).map((l) => <button key={l} type="button" onClick={() => setLayout(l)} aria-pressed={layout === l} title={l === "today" ? "Today: the magazine-style home" : "Sidebar: shelves on the left, a grid of plugins"}
             className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold transition-colors ${ring} ${layout === l ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-sm" : "text-[var(--s-sub)]"}`} data-testid={`store-layout-${l}`}>
@@ -1133,6 +1106,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         </div>
         <div className="-mt-11 space-y-5 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6">
           <span className="inline-block rounded-[1.5rem] bg-[var(--s-surface)] p-1.5 shadow-[0_8px_20px_-8px_rgba(0,0,0,.35)]"><Tile p={open} size="lg" /></span>
+          {sharedBy && open.id === initialOpen && <p role="note" className="rounded-2xl bg-[var(--s-raised)] px-4 py-3 text-[14px] leading-snug text-[var(--s-text)]" data-testid="plugin-detail-shared">
+            <b>{sharedBy}</b> shared {open.name} with you. {isInstalled(open)
+              ? <>It's already in your {HUB_NAME[hub]}. Open Linked profiles to see what {sharedBy} shared.</>
+              : <>You don't have it yet, so we brought you here to add it. Add {open.name} to your {HUB_NAME[hub]} below, then open Linked profiles to see their data.</>}
+          </p>}
           <div>
             <h3 className="text-2xl font-black tracking-tight text-[var(--s-text)]">{open.name}</h3>
             <p className="mt-0.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[.14em] text-[var(--s-faint)]" data-testid="plugin-detail-kind">{open.tier ? TIER_NAME[open.tier].replace(/s$/, "") : open.category}{open.shelf && <><span aria-hidden className="text-[var(--s-line)]">•</span>{open.shelf}</>}</p>

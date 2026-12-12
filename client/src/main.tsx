@@ -25,6 +25,7 @@ import { installMediaUnlock, voiceElement } from "./lib/mediaUnlock";
 import { configureAiVoice } from "@/lib/aiVoice";
 import { API_BASE } from "@/lib/queryClient";
 import { AI_OFF_MESSAGE, askAiConsent, isAiRequest } from "@/lib/aiConsent";
+import { listenForNotificationTaps } from "@/lib/notificationTap";
 
 // Cooked draws edge to edge (contentInset "never" in fit/ios-app/capacitor.config.json). Without
 // viewport-fit=cover the page stops short of the home indicator and env(safe-area-inset-*) reads 0, so titles
@@ -155,6 +156,7 @@ if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
 // The service worker is what lets the Home Screen app show notifications.
 if ("serviceWorker" in navigator && window.location.protocol === "https:") {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+  listenForNotificationTaps();
 }
 
 // In the iPhone apps, iOS closes an app in the background to free memory, so coming back starts it over.

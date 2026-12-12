@@ -119,7 +119,8 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
 };
 const blank = (id: string, n: number): Member => ({ id, name: "", emoji: EMOJI[n % EMOJI.length], color: MEMBER_COLORS[n % MEMBER_COLORS.length], kind: "kid" });
 
-export default function Members({ family, setFamily, makeId, say }: SectionProps) {
+/** `personal` is LifeHub, which is yours alone: it is titled for you, not "your family". */
+export default function Members({ family, setFamily, makeId, say, personal }: SectionProps & { personal?: boolean }) {
   const [editing, setEditing] = useState<Member | null>(null);
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -147,7 +148,7 @@ export default function Members({ family, setFamily, makeId, say }: SectionProps
   };
 
   return <div className="space-y-6">
-    <PageHead eyebrow="Family & settings" title="Your family" blurb="Add everyone once, then assign tasks, chores, events and votes to them. Turn off any part of the hub you don't need." />
+    <PageHead eyebrow={personal ? "People & settings" : "Family & settings"} title={personal ? "Your people" : "Your family"} blurb={personal ? "Add the people in your life once, then share tasks, events and plans with them. Turn off any part of the hub you don't need." : "Add everyone once, then assign tasks, chores, events and votes to them. Turn off any part of the hub you don't need."} />
     {/* Sharing with other people (their own accounts) is all on one page, the Sharing page. */}
     <a href="#/lifehub?go=linked" className="flex items-center gap-3 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm hover:border-violet-300" data-testid="settings-sharing">
       <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-600 text-white"><Users size={20} /></span>

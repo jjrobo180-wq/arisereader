@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Page not found | Arise To Do</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#ffffff" />
+<link rel="icon" href="/todo-favicon.svg" type="image/svg+xml" />
+<style>
+:root{color-scheme:light dark;--fg:#16151a;--muted:#5b5966;--line:#e6e4ec;--bg:#fff;--card:#f7f6fa;--accent:#5b4fd6}
+@media (prefers-color-scheme:dark){:root{--fg:#f1f0f5;--muted:#a9a6b5;--line:#2c2a33;--bg:#121116;--card:#1b1a21;--accent:#8a7ff0}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%;display:flex;flex-direction:column}
+header{max-width:760px;width:100%;margin:0 auto;padding:max(24px,env(safe-area-inset-top)) 20px 0}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:800;color:var(--fg);text-decoration:none;letter-spacing:-.01em}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--accent)}
+main{flex:1;display:grid;place-items:center;padding:24px 20px max(48px,env(safe-area-inset-bottom))}
+.card{max-width:460px;width:100%;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:32px 24px}
+.code{font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{font-size:clamp(26px,6vw,32px);line-height:1.15;letter-spacing:-.02em;margin:10px 0 8px}
+p{color:var(--muted);margin:0 0 22px;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:999px;font-weight:700;text-decoration:none;font-size:15px}
+.primary{background:var(--accent);color:#fff}
+.secondary{border:1px solid var(--line);color:var(--fg);background:var(--bg)}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/"><span class="dot"></span>Arise To Do</a></header>
+<main>
+  <div class="card">
+    <p class="code">Error 404</p>
+    <h1>We can't find that page</h1>
+    <p>The address may be mistyped, or the page has moved.<span id="was"></span></p>
+    <div class="actions">
+      <a class="primary" href="/">Go to the home page</a>
+      <a class="secondary" href="/app#/signin">Open Arise To Do</a>
+      <a class="secondary" href="/support/">Get help</a>
+    </div>
+  </div>
+</main>
+<script>
+// Show the address they tried, as plain text (never as HTML).
+try { var w = document.getElementById("was"); w.textContent = " You tried " + decodeURI(location.pathname).slice(0, 80) + "."; } catch (e) {}
+</script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 // The guide that keeps going after the first-run tour (components/AppWalkthrough.tsx): the first time someone opens
 // WorkHub or FamilyHub, the Plugin Store, or any plugin, a short card says what it is and what to try first.
 // Each tip shows once per account (on any device), and "Turn off tips" stops them (⋯ → How to use starts them again).
-// The words for a plugin come from the Plugin Store itself, so every plugin (500+) has one and it never goes stale.
+// The words for a plugin come from the Plugin Store itself, so every plugin has one and it never goes stale.
 import type { Plugin } from "./pluginStore";
+import { PLUGIN_COUNT_LABEL } from "./pluginCount";
 
 export type GuideSpace = "life" | "family" | "work";
 export type GuideTip = { key: string; title: string; body: string; points: string[]; icon: string; color: string };
@@ -21,7 +22,7 @@ const HUB_TIPS: Record<GuideSpace, GuideTip> = {
 };
 
 const GALLERY_TIP: GuideTip = { key: "store", icon: "LayoutGrid", color: "#0f766e", title: "The Plugin Store",
-  body: "500+ plugins for every part of life and work. Tap one to see what it does before you add it.",
+  body: `${PLUGIN_COUNT_LABEL} plugins for every part of life and work. Tap one to see what it does before you add it.`,
   points: ["Free includes 3 plugins; ones marked Included don't count", "Remove a plugin any time; its data is kept", "Free also has 5 tries of the AI; To Do Unlimited unlocks every plugin and the AI"] };
 
 /** A plugin's own words, cut to fit a small card. */

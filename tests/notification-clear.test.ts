@@ -76,3 +76,13 @@ test("the bell saves a clear in the browser first and on the account, and merges
   assert.match(bell, /addEventListener\("storage"/);
   assert.match(bell, /body: JSON\.stringify\(\{ local: missing \}\)/, "anything only this browser knows is passed on to the account");
 });
+
+test("every notification opens something: its app, or the whole notification in the panel (Dec 12, 2026)", () => {
+  const bell = read("client/src/components/NotificationBell.tsx");
+  assert.ok(bell.includes('onNavigate(item.target.type, item.target.id) !== false'), "a hub can say it has nowhere to take it");
+  assert.ok(bell.includes("setDetail(item);"), "then the bell opens the notification itself");
+  assert.ok(bell.includes('data-testid="notification-detail"'));
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.ok(life.includes("window.location.hash = `${base}?go=${encodeURIComponent(type.slice(5))}`; return true;"), "LifeHub opens the app the way a tapped reminder does");
+  assert.ok(!life.includes('navigate(user.isAdmin ? "/admin" : "/profile")'), "no more sending LifeHub notifications to the profile page");
+});
