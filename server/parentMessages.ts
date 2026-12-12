@@ -3,6 +3,7 @@
 // parent gets their own copy ({first_name} and {child_names} filled in), never a shared list of addresses.
 import type { Express } from "express";
 import { renderParentEmail, fillParentEmail, cleanDraft, type ParentRecipient } from "../shared/parentMessages";
+import { plainError } from "./plainError";
 
 type Deps = {
   auth: (req: any, res: any, next: any) => void;
@@ -45,7 +46,7 @@ export function registerParentMessages(app: Express, deps: Deps) {
       const [parents, schools, log] = await Promise.all([deps.parents(), deps.schools(), deps.readLog().catch(() => "")]);
       let history: unknown[] = []; try { history = log ? JSON.parse(log) : []; } catch { history = []; }
       res.json({ parents, schools, history });
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't load the parents." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't load the parents.") }); }
   });
 
   app.post("/api/admin/parent-messages/draft", deps.auth, deps.admin, async (req: any, res) => {
@@ -57,7 +58,7 @@ export function registerParentMessages(app: Express, deps: Deps) {
       const draft = cleanDraft(parsed);
       if (!draft) return res.status(502).json({ message: "The AI's draft didn't come through. Try again." });
       res.json(draft);
-    } catch (e: any) { res.status(502).json({ message: e?.message || "The AI couldn't write a draft right now." }); }
+    } catch (e: any) { res.status(502).json({ message: plainError(e, "The AI couldn't write a draft right now.") }); }
   });
 
   app.post("/api/admin/parent-messages/send", deps.auth, deps.admin, async (req: any, res) => {
@@ -89,6 +90,6 @@ export function registerParentMessages(app: Express, deps: Deps) {
         await deps.saveLog(JSON.stringify(history)).catch(() => {});
       }
       res.json({ sent, failed });
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't send the emails." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't send the emails.") }); }
   });
 }
