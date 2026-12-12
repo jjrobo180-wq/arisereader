@@ -70,3 +70,12 @@ test("full plugin names: a row's tools take no room until hovered, and the menu 
   const { clampWidth, MENU_WIDTH } = await import("../client/src/components/QuietMenuResizer");
   assert.equal(clampWidth(50), MENU_WIDTH.min); assert.equal(clampWidth(9999), MENU_WIDTH.max); assert.equal(clampWidth(333.4), 333);
 });
+
+test("the menu doesn't jump: a hovered row's tools fit in the row and its name stays on one line, in every hub", () => {
+  // Both hubs' rows sit in .quiet-pinrow, so one set of rules covers LifeHub, FamilyHub and WorkHub.
+  assert.match(css, /\.quiet-pinrow \.group\\\/navitem > :not\(:first-child\), \.quiet-pinrow \.menu-star \{ max-height: 28px; align-self: center; \}/);
+  assert.match(css, /\.quiet-pinrow \.group\\\/navitem > span\.flex-col > button \{ height: 14px !important; \}/);
+  assert.match(css, /\.quiet-pinrow \.group\\\/navitem > :first-child \* \{ white-space: nowrap; \}/);
+  assert.match(life, /className="quiet-pinrow"/);
+  assert.match(work, /className="quiet-pinrow"/);
+});

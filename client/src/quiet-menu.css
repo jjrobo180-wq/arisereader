@@ -641,6 +641,17 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
   .quiet-pinrow .group\/navitem > :has([aria-expanded="true"]) { display: flex !important; }
   .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
   .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
+  /* Showing the tools must not move the menu (the owner's video, Dec 12, 2026: "Fix the jumping menu"). The ⋯ and
+     the stacked arrows are taller than a row, so a hovered row grew and pushed everything under it down, and a long
+     name squeezed by the tools wrapped onto a second line. The pointer then left the row, the tools hid, and it
+     jumped back, over and over. Now the tools fit inside the row's own height and the name stays on one line. */
+  .quiet-pinrow .group\/navitem > :not(:first-child), .quiet-pinrow .menu-star { max-height: 28px; align-self: center; }
+  .quiet-pinrow .group\/navitem > :not(:first-child) > button { max-height: 28px; }
+  .quiet-pinrow .group\/navitem > span.flex-col > button { height: 14px !important; }
+  .quiet-pinrow .group\/navitem > :first-child { overflow: hidden; }
+  .quiet-pinrow .group\/navitem > :first-child,
+  .quiet-pinrow .group\/navitem > :first-child * { white-space: nowrap; }
+  .quiet-pinrow .group\/navitem > :first-child :is(button, a) > span:not(:first-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 /* The menu's width: one setting for every hub, dragged from its right edge. */
 /* It stays at the top of the menu while the menu scrolls (sticky, no height of its own); its strip is full height. */
