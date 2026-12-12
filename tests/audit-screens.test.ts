@@ -17,7 +17,7 @@ test("no Plugin Store card is a button with its Add button inside it", () => {
 
 test("a dark hub gives the page dark scrollbars, and puts them back after", () => {
   const src = read("client/src/lib/nativeBackdrop.ts");
-  assert.match(src, /html\.style\.scrollbarColor = isDarkHex\(hex\) \? "rgba\(255,255,255,\.28\) transparent" : before\[2\]/);
+  assert.match(src, /html\.style\.scrollbarColor = isDarkHex\(hex\) \? `rgba\(255,255,255,\.28\) \$\{hex\}` : before\[2\]/);
   assert.match(src, /html\.style\.scrollbarColor = before\[2\];/);
 });
 

@@ -122,7 +122,8 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       html.style.setProperty("--page-bg", hex);
       // Night mode on a computer: the page's scrollbars sat in a bright white strip down the right edge,
       // because only the hub was dark, not the page. A dark page gets a see-through track and a soft thumb.
-      html.style.scrollbarColor = isDarkHex(hex) ? "rgba(255,255,255,.28) transparent" : before[2];
+      // The track is the page's own color, not see-through: inside a frame (the Duo viewer) a see-through track showed white.
+      html.style.scrollbarColor = isDarkHex(hex) ? `rgba(255,255,255,.28) ${hex}` : before[2];
       sendBackdrop(hex);
     }
     let shown = "";
