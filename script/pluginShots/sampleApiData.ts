@@ -1,0 +1,294 @@
+import { DEFAULT_SETTINGS } from "../../shared/ariseMail";
+import { SITE_TEMPLATES, emptySite } from "../../shared/ariseSites";
+import { emptyGradebook } from "../../shared/classRecords";
+import { emptyClassGoals } from "../../shared/classGoals";
+import { emptyLibrary } from "../../shared/coach";
+import { defaultSettings as behaviorDefaults } from "../../shared/classBehavior";
+import { DEFAULT_SETTINGS as NOTES_DEFAULTS, NOTES_TEMPLATES, newAccount, usageView } from "../../shared/ariseNotes";
+
+// The server's answers for the premium apps while their screenshots are taken (sampleApi.mjs looks a path up
+// here). The mini apps (client/src/components/pro) save through /api/app-data/pro-<app>: { data, updatedAt }.
+const pad = (n: number) => String(n).padStart(2, "0");
+const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const at = (offset: number, h: number, m = 0) => { const d = new Date(); d.setDate(d.getDate() + offset); d.setHours(h, m, 0, 0); return d.getTime(); };
+let n = 0;
+const id = () => `x${(++n).toString(36)}`;
+const days = (...o: number[]) => o.map(day);
+
+const PRO: Record<string, unknown> = {
+  kanban: { active: "b1", boards: [{ id: "b1", name: "Classroom projects", columns: [
+    { id: "c1", name: "To do", cards: [
+      { id: id(), title: "Plan the science fair", notes: "", label: "School", due: day(9), checklist: [{ t: "Book the gym", done: false }, { t: "Judge sign-ups", done: false }] },
+      { id: id(), title: "Order flexible seating", notes: "", label: "Classroom", due: day(14), checklist: [] },
+      { id: id(), title: "Update the reading corner", notes: "", label: "Classroom", due: "", checklist: [] } ] },
+    { id: "c2", name: "Doing", cards: [
+      { id: id(), title: "Write winter newsletter", notes: "", label: "Families", due: day(2), checklist: [{ t: "Photos", done: true }, { t: "Dates", done: false }] },
+      { id: id(), title: "Progress reports", notes: "", label: "IEP", due: day(4), checklist: [] } ] },
+    { id: "c3", name: "Done", cards: [
+      { id: id(), title: "Parent conference sign-ups", notes: "", label: "Families", due: day(-3), checklist: [] },
+      { id: id(), title: "Set up math centers", notes: "", label: "Classroom", due: day(-6), checklist: [] } ] },
+  ] }] },
+  invoice: { me: { name: "Alex Rivera Tutoring", addr: "1420 Maple Ave, Boulder, CO", email: "alex@example.com", phone: "(303) 555-0101", currency: "USD" }, next: 1046, invoices: [
+    { id: id(), num: "1045", date: day(-3), due: day(11), client: "The Kim Family", clientAddr: "1418 Maple Ave", lines: [{ d: "Reading tutoring (4 sessions)", qty: 4, price: 55 }], tax: 0, discount: 0, notes: "Thank you!", paid: false },
+    { id: id(), num: "1044", date: day(-20), due: day(-6), client: "Patel Family", clientAddr: "900 Pine St", lines: [{ d: "Math tutoring (6 sessions)", qty: 6, price: 55 }], tax: 0, discount: 20, notes: "", paid: false },
+    { id: id(), num: "1043", date: day(-35), due: day(-21), client: "The Kim Family", clientAddr: "1418 Maple Ave", lines: [{ d: "Reading tutoring (4 sessions)", qty: 4, price: 55 }], tax: 0, discount: 0, notes: "", paid: true } ] },
+  "time-tracker": { projects: [{ name: "Lesson planning", color: "#2563eb", rate: 0 }, { name: "Grading", color: "#16a34a", rate: 0 }, { name: "Tutoring", color: "#f59e0b", rate: 55 }],
+    entries: [[0, 7, 7.75, "Lesson planning", "Fractions unit"], [0, 15.5, 16.5, "Grading", "Spelling tests"], [-1, 16, 17, "Tutoring", "Kim family"], [-2, 7, 8, "Lesson planning", "Reading groups"], [-3, 15.5, 17, "Grading", "Book reports"], [-4, 16, 17, "Tutoring", "Patel family"]]
+      .map(([o, s, e, project, task]) => ({ id: id(), project, task, start: at(o as number, Math.floor(s as number), ((s as number) % 1) * 60), end: at(o as number, Math.floor(e as number), ((e as number) % 1) * 60) })) },
+  "mind-map": { active: "m1", maps: [{ id: "m1", name: "Science fair", nodes: [
+    { id: "r", text: "Science fair", x: 0, y: 0, parent: null, color: "#4f46e5" },
+    { id: "a", text: "Projects", x: -190, y: -110, parent: "r", color: "#16a34a" }, { id: "a1", text: "Volcanoes", x: -320, y: -180, parent: "a", color: "#16a34a" }, { id: "a2", text: "Plant growth", x: -330, y: -60, parent: "a", color: "#16a34a" },
+    { id: "b", text: "Judges", x: 200, y: -110, parent: "r", color: "#f59e0b" }, { id: "b1", text: "PTA volunteers", x: 330, y: -170, parent: "b", color: "#f59e0b" },
+    { id: "c", text: "Schedule", x: -170, y: 140, parent: "r", color: "#db2777" }, { id: "c1", text: "Set up Friday", x: -300, y: 210, parent: "c", color: "#db2777" },
+    { id: "d", text: "Supplies", x: 190, y: 140, parent: "r", color: "#0891b2" }, { id: "d1", text: "Tri-fold boards", x: 320, y: 210, parent: "d", color: "#0891b2" },
+  ] }] },
+  citations: { style: "apa", sources: [
+    { id: id(), kind: "book", authors: "Robert Pondiscio", title: "How the Other Half Learns", container: "", publisher: "Avery", city: "New York", date: "2019", accessed: "", url: "", volume: "", issue: "", pages: "", edition: "" },
+    { id: id(), kind: "article", authors: "Natalie Wexler", title: "Why American students haven't gotten better at reading in 20 years", container: "MIT Technology Review", publisher: "", city: "", date: "2019-04-13", accessed: "", url: "https://www.technologyreview.com", volume: "", issue: "", pages: "", edition: "" },
+    { id: id(), kind: "website", authors: "{National Center for Learning Disabilities}", title: "The State of Learning Disabilities", container: "NCLD", publisher: "", city: "", date: "2017", accessed: day(-2), url: "https://www.ncld.org", volume: "", issue: "", pages: "", edition: "" },
+  ] },
+  "study-planner": { plans: [
+    { id: id(), title: "Biology unit test", subject: "Science", kind: "test", due: day(6), sessions: 4, minutes: 30, created: day(-2), done: [day(-1)] },
+    { id: id(), title: "History essay", subject: "Social studies", kind: "assignment", due: day(10), sessions: 5, minutes: 40, created: day(-3), done: [day(-2), day(-1)] },
+    { id: id(), title: "Spanish vocab quiz", subject: "Spanish", kind: "test", due: day(3), sessions: 3, minutes: 20, created: day(-1), done: [] } ] },
+  poll: { polls: [{ id: id(), q: "Where should we go for the field trip?", choices: ["Science museum", "Zoo", "Planetarium"], votes: [11, 7, 5], hidden: false, date: day(0) },
+    { id: id(), q: "Which book should we read next?", choices: ["Wonder", "The Wild Robot", "Holes"], votes: [9, 12, 4], hidden: false, date: day(-2) }] },
+  retro: { retros: [{ id: id(), title: "Fall semester retro", date: day(-1), actions: ["Start reading groups 5 minutes earlier", "Share the behavior chart with families"],
+    cards: [[0, "Reading groups are working", 4], [0, "Kids love the new class jobs", 3], [1, "Transitions after lunch", 5], [1, "Too many copies", 2], [2, "Try a visual timer", 4], [2, "Weekly parent email", 3]].map(([col, text, votes]) => ({ id: id(), col, text, votes })) }] },
+  minutes: { list: [{ id: id(), title: "Grade-level team meeting", date: day(-1), attendees: "Alex, Dana, Marcus, Priya", notes: "Reviewed reading data and planned the testing window.",
+    decisions: ["Regroup reading groups after break", "Use the shared testing calendar"], actions: [
+      { id: id(), task: "Send accommodations lists", owner: "Alex", due: day(2), done: false }, { id: id(), task: "Book the library for testing", owner: "Priya", due: day(4), done: true }, { id: id(), task: "Pull new fluency probes", owner: "Dana", due: day(5), done: false } ] }] },
+  agenda: { agendas: [{ id: id(), title: "IEP meeting: Noah Garcia", goal: "Agree on next year's goals and services", date: day(5), items: [
+    { id: id(), topic: "Welcome and introductions", minutes: 5, owner: "Alex", notes: "" }, { id: id(), topic: "Present levels", minutes: 15, owner: "Alex", notes: "" },
+    { id: id(), topic: "Speech update", minutes: 10, owner: "Dana", notes: "" }, { id: id(), topic: "Goals and services", minutes: 20, owner: "Team", notes: "" }, { id: id(), topic: "Questions from family", minutes: 10, owner: "Garcia family", notes: "" } ] }] },
+  gpa: { sems: [{ id: "s1", name: "Fall", classes: [["English 10", 1, "A", "honors"], ["Algebra II", 1, "B+", "regular"], ["Biology", 1, "A-", "ap"], ["World History", 1, "A", "regular"], ["Spanish II", 1, "B", "regular"]].map(([name, credits, grade, level]) => ({ id: id(), name, credits, grade, level })) },
+    { id: "s2", name: "Spring", classes: [["English 10", 1, "A-", "honors"], ["Algebra II", 1, "A-", "regular"], ["Chemistry", 1, "B+", "regular"]].map(([name, credits, grade, level]) => ({ id: id(), name, credits, grade, level })) }] },
+  "final-grade": { current: 86.4, weight: 25, target: 90, useCats: false, cats: [] },
+  flashcards: { log: Object.fromEntries(days(0, -1, -2, -4).map((d, i) => [d, [18, 12, 20, 9][i]])), decks: [
+    { id: id(), name: "Spanish: food", color: "#f59e0b", cards: [["la manzana", "apple"], ["el pan", "bread"], ["la leche", "milk"], ["el queso", "cheese"], ["el pollo", "chicken"]].map(([front, back], i) => ({ id: id(), front, back, box: i % 3 + 1, due: day(i - 2) })) },
+    { id: id(), name: "Biology: cells", color: "#16a34a", cards: [["Mitochondria", "Makes energy for the cell"], ["Nucleus", "Holds the DNA"], ["Ribosome", "Makes proteins"]].map(([front, back], i) => ({ id: id(), front, back, box: 1 + i, due: day(i) })) },
+    { id: id(), name: "State capitals", color: "#2563eb", cards: [["Colorado", "Denver"], ["Texas", "Austin"], ["New York", "Albany"], ["California", "Sacramento"]].map(([front, back], i) => ({ id: id(), front, back, box: 2, due: day(i + 1) })) } ] },
+  vocab: { words: [["persevere", "verb", "To keep trying even when it's hard", "She persevered until she solved the puzzle.", "persist", 4, 1], ["enormous", "adjective", "Very, very big", "An enormous whale swam by.", "huge", 5, 0], ["reluctant", "adjective", "Not wanting to do something", "Leo was reluctant to jump in the pool.", "hesitant", 2, 2], ["observe", "verb", "To watch carefully", "We observed the caterpillar every day.", "notice", 3, 1]]
+    .map(([word, pos, meaning, example, synonym, right, wrong]) => ({ id: id(), word, pos, meaning, example, synonym, right, wrong })) },
+  habits: { habits: [["Read 20 minutes", "📖", "#7c3aed", [0, 1, 2, 3, 4, 5, 6], [0, -1, -2, -3, -5, -6, -7, -8]], ["Drink 8 glasses", "💧", "#0ea5e9", [0, 1, 2, 3, 4, 5, 6], [0, -1, -3, -4, -5, -7]], ["Walk", "🚶", "#16a34a", [1, 2, 3, 4, 5], [-1, -2, -3, -6, -7]], ["Stretch", "🧘", "#f59e0b", [0, 2, 4, 6], [0, -2, -4]]]
+    .map(([name, emoji, color, ds, log]) => ({ id: id(), name, emoji, color, days: ds, log: (log as number[]).map(day) })) },
+  goals: { goals: [
+    { id: id(), title: "Run a spring 10K", why: "Feel strong and sleep better", due: day(110), color: "#16a34a", krs: [{ id: id(), title: "Longest run", start: 3, target: 10, current: 6.5, unit: "km" }, { id: id(), title: "Runs per week", start: 1, target: 3, current: 3, unit: "runs" }] },
+    { id: id(), title: "Save for the beach trip", why: "Family vacation in June", due: day(180), color: "#0ea5e9", krs: [{ id: id(), title: "Saved", start: 0, target: 3000, current: 1250, unit: "$" }] },
+    { id: id(), title: "Finish my reading list", why: "", due: day(20), color: "#7c3aed", krs: [{ id: id(), title: "Books read", start: 0, target: 20, current: 17, unit: "books" }] } ] },
+  journal: { entries: [
+    { id: id(), date: day(0), prompt: "What made you smile today?", text: "Leo read a whole chapter book by himself tonight. He was so proud.", mood: 5 },
+    { id: id(), date: day(-1), prompt: "What's one thing you'd do differently?", text: "Start the morning with ten quiet minutes before checking my phone.", mood: 3 },
+    { id: id(), date: day(-3), prompt: "Who helped you this week?", text: "Dana covered my recess duty when Maya was sick.", mood: 4 } ] },
+  mood: { entries: [0, -1, -2, -3, -4, -5, -6, -7].map((o, i) => ({ id: id(), date: day(o), time: "20:30", mood: [4, 3, 5, 3, 4, 2, 4, 5][i], tags: [["family"], ["work"], ["exercise"], ["tired"], ["friends"], ["stress"], ["outdoors"], ["rest"]][i], note: "" })) },
+  "reading-log": { goal: 600, reader: "Maya", books: [
+    { id: "bk1", title: "Wings of Fire", author: "Tui T. Sutherland", status: "reading", rating: 0, color: "#ea580c", finished: "" },
+    { id: "bk2", title: "The Wild Robot", author: "Peter Brown", status: "done", rating: 5, color: "#16a34a", finished: day(-8) },
+    { id: "bk3", title: "Wonder", author: "R. J. Palacio", status: "done", rating: 5, color: "#2563eb", finished: day(-25) },
+    { id: "bk4", title: "Front Desk", author: "Kelly Yang", status: "want", rating: 0, color: "#db2777", finished: "" } ],
+    reads: [0, -1, -2, -3, -4, -6, -7, -8].map((o, i) => ({ id: id(), day: day(o), minutes: [25, 30, 20, 35, 15, 30, 40, 20][i], pages: [18, 22, 14, 26, 10, 21, 30, 15][i], bookId: o > -5 ? "bk1" : "bk2" })) },
+  matrix: { items: [["Finish progress reports", "do", false], ["Reply to Mrs. Thompson", "do", false], ["Plan next unit", "plan", false], ["Exercise 3x a week", "plan", false], ["Book the field trip bus", "delegate", false], ["Laminate center cards", "delegate", true], ["Reorganize the closet", "drop", false]]
+    .map(([t, q, done]) => ({ id: id(), t, q, done })) },
+  split: { active: "g1", groups: [{ id: "g1", name: "Lake cabin weekend", people: ["Alex", "Jordan", "Sarah", "David"], expenses: [
+    { id: id(), what: "Cabin rental", amount: 640, paidBy: "Alex", split: ["Alex", "Jordan", "Sarah", "David"] }, { id: id(), what: "Groceries", amount: 186.4, paidBy: "Sarah", split: ["Alex", "Jordan", "Sarah", "David"] },
+    { id: id(), what: "Gas", amount: 72, paidBy: "David", split: ["Alex", "Jordan", "Sarah", "David"] }, { id: id(), what: "Kayak rental", amount: 90, paidBy: "Jordan", split: ["Jordan", "Sarah"] } ] }] },
+  meds: { meds: [
+    { id: "md1", name: "Vitamin D", dose: "2,000 IU", times: ["08:00"], withFood: true, left: 48, perDose: 1, notes: "", who: "Alex" },
+    { id: "md2", name: "Allergy (cetirizine)", dose: "10 mg", times: ["21:00"], withFood: false, left: 9, perDose: 1, notes: "Running low", who: "Alex" },
+    { id: "md3", name: "Albuterol inhaler", dose: "2 puffs", times: ["07:30"], withFood: false, left: "", perDose: 2, notes: "Before recess", who: "Leo" } ],
+    taken: { [day(0)]: ["md1@08:00"], [day(-1)]: ["md1@08:00", "md2@21:00", "md3@07:30"] } },
+  appointments: { visits: [
+    { id: id(), date: day(3), time: "09:30", who: "Leo", doctor: "Bright Smiles Dental", reason: "Cleaning", questions: [{ q: "Does he need sealants?", a: "" }], notes: "", followUp: "" },
+    { id: id(), date: day(12), time: "14:00", who: "Alex", doctor: "Dr. Chen", reason: "Annual physical", questions: [{ q: "Ask about the knee", a: "" }, { q: "Flu shot?", a: "" }], notes: "", followUp: "" },
+    { id: id(), date: day(-20), time: "10:00", who: "Maya", doctor: "Dr. Patel", reason: "Well-child visit", questions: [], notes: "All good, growing well.", followUp: "Next year" } ] },
+  worry: { time: "17:00", worries: [
+    { id: id(), date: day(0), text: "Progress reports aren't done", status: "act", step: "Do two tonight after dinner" },
+    { id: id(), date: day(0), text: "What if the trip gets rained out?", status: "letgo", step: "" },
+    { id: id(), date: day(-1), text: "Leo's dentist visit", status: "parked", step: "" } ] },
+  thoughts: { records: [{ id: id(), date: day(-1), situation: "Principal asked to talk after school", thought: "I'm in trouble", feelings: "Anxious", before: 7, traps: ["Jumping to conclusions"], forT: "She sounded serious", against: "My observation went well; she often checks in", balanced: "It's probably a normal check-in", after: 3 }] },
+  countdowns: { list: [["Winter break", 10, "❄️", "#0ea5e9"], ["Denver trip", 14, "✈️", "#2563eb"], ["Maya's birthday", 23, "🎂", "#db2777"], ["Spring 10K", 110, "🏃", "#16a34a"]].map(([name, o, emoji, color]) => ({ id: id(), name, date: day(o as number), time: "", emoji, color })) },
+  challenges: { list: [
+    { id: id(), name: "30-day squat challenge", unit: "squats", start: 20, step: 5, restEvery: 4, startDate: day(-11), done: [1, 2, 3, 5, 6, 7, 9, 10, 11], emoji: "🏋️" },
+    { id: id(), name: "Plank a day", unit: "seconds", start: 20, step: 5, restEvery: 7, startDate: day(-6), done: [1, 2, 3, 4, 5, 6], emoji: "⏱️" } ] },
+  lifts: { exercises: ["Squat", "Bench press", "Deadlift", "Overhead press", "Barbell row", "Pull-ups"],
+    sets: [[-1, "Squat", 135, 8], [-1, "Squat", 145, 6], [-3, "Bench press", 105, 8], [-3, "Bench press", 105, 7], [-5, "Deadlift", 185, 5], [-8, "Squat", 135, 8], [-10, "Bench press", 100, 8], [-12, "Deadlift", 175, 5]].map(([o, ex, lb, reps]) => ({ id: id(), date: day(o as number), ex, lb, reps })) },
+  gratitude: { days: { [day(0)]: ["Leo's big reading win", "A sunny walk at lunch", "Jordan made dinner"], [day(-1)]: ["Coffee with Dana", "A quiet morning"], [day(-2)]: ["Maya's first goal"] } },
+  kindness: { acts: [["Left a thank-you note for the custodian", "Alex", 0], ["Helped a neighbor carry groceries", "Maya", -1], ["Shared his snack with a friend", "Leo", -2]].map(([text, who, o]) => ({ id: id(), date: day(o as number), text, who })) },
+  "calm-corner": { checkins: [[0, "10:15", 2, "Liam"], [0, "13:40", 3, "Elijah"], [-1, "09:50", 1, "Ava"], [-1, "14:05", 2, "Liam"]].map(([o, time, zone, name]) => ({ date: day(o as number), time, zone, name })) },
+  spelling: { tricky: { necessary: 3, because: 2, friend: 2 }, tests: [{ day: day(-1), list: "sp1", score: 9, total: 10 }, { day: day(-8), list: "sp1", score: 7, total: 10 }], lists: [
+    { id: "sp1", name: "Week 14: long a", words: ["train", "plate", "great", "eight", "weigh", "chain", "stay", "break", "neighbor", "afraid"].map((w) => ({ w, s: "" })) },
+    { id: "sp2", name: "Tricky words", words: ["because", "friend", "necessary", "Wednesday", "said"].map((w) => ({ w, s: "" })) } ] },
+  typing: { level: "medium", misses: { b: 4, y: 3, p: 2 }, history: [0, -1, -2, -4, -6, -8].map((o, i) => ({ day: day(o), wpm: [42, 40, 39, 36, 35, 31][i], acc: [96, 95, 95, 93, 94, 91][i] })) },
+  pomodoro: { work: 25, short: 5, long: 15, every: 4, current: "t1", log: Object.fromEntries(days(0, -1, -2, -3).map((d, i) => [d, [3, 5, 4, 2][i]])), tasks: [
+    { id: "t1", title: "Write progress reports", est: 4, done: 2, finished: false }, { id: id(), title: "Plan fractions unit", est: 3, done: 3, finished: true }, { id: id(), title: "Reply to parent emails", est: 1, done: 0, finished: false } ] },
+  "med-card": { people: [{ id: id(), name: "Leo Rivera", dob: "2019-04-03", blood: "O+", allergies: "Peanuts (severe)", conditions: "Mild asthma", meds: "Albuterol as needed", contact1: "Alex (303) 555-0101", contact2: "Jordan (303) 555-0102", doctor: "Dr. Patel (303) 555-0142", insurance: "Blue Cross PPO", notes: "EpiPen in backpack" }] },
+  essay: { list: [{ id: id(), title: "Should school start later?", type: "Argument", hook: "Most teenagers are asleep on their feet at 7:30 AM.", thesis: "Schools should start after 8:30 so students can learn while they're awake.", counter: "Later starts make after-school jobs and sports harder.", conclusion: "A later bell is a small change with a big payoff.", updated: day(-1),
+    body: [{ id: id(), point: "Teens' sleep clocks shift later", evidence: "The AAP recommends start times of 8:30 or later.", explain: "Early starts fight biology." }, { id: id(), point: "Grades and attendance improve", evidence: "Districts that moved later saw fewer tardies.", explain: "Rested students show up." }] }] },
+  decision: { question: "Which car should we buy?", options: ["Honda CR-V", "Toyota RAV4", "Subaru Forester"], criteria: [{ name: "Price", weight: 3 }, { name: "Safety", weight: 5 }, { name: "Cargo space", weight: 2 }, { name: "Gas mileage", weight: 4 }],
+    scores: { "Honda CR-V|Price": 4, "Honda CR-V|Safety": 5, "Honda CR-V|Cargo space": 4, "Honda CR-V|Gas mileage": 4, "Toyota RAV4|Price": 4, "Toyota RAV4|Safety": 5, "Toyota RAV4|Cargo space": 3, "Toyota RAV4|Gas mileage": 5, "Subaru Forester|Price": 3, "Subaru Forester|Safety": 5, "Subaru Forester|Cargo space": 5, "Subaru Forester|Gas mileage": 3 } },
+  "find-time": { days: ["Mon", "Tue", "Wed", "Thu", "Fri"], from: 8, to: 17, people: [{ name: "Me", free: ["Mon 15", "Tue 15", "Wed 10", "Thu 15", "Fri 13", "Tue 8", "Thu 8"] }, { name: "Dana", free: ["Tue 15", "Wed 10", "Thu 15", "Tue 8"] }, { name: "Marcus", free: ["Mon 15", "Thu 15", "Fri 13", "Thu 8"] }] },
+  "step-challenge": { name: "December step challenge", start: day(-6), end: day(7), people: [{ id: "p1", name: "Alex", team: "Teachers" }, { id: "p2", name: "Dana", team: "Teachers" }, { id: "p3", name: "Marcus", team: "Staff" }, { id: "p4", name: "Priya", team: "Staff" }],
+    log: Object.fromEntries(["p1", "p2", "p3", "p4"].flatMap((p, k) => [0, -1, -2, -3, -4, -5].map((o, i) => [`${p}|${day(o)}`, 6000 + ((k * 7 + i * 3) % 9) * 850]))) },
+  "math-facts": { ops: ["×"], max: 10, seconds: 60, stats: {}, history: [0, -1, -3, -5].map((o, i) => ({ day: day(o), right: [28, 25, 22, 19][i], total: [30, 28, 26, 24][i], ops: "×" })) },
+  workouts: { routines: [], log: [0, -2, -4].map((o, i) => ({ id: id(), date: day(o), name: ["7-minute workout", "Core blast", "7-minute workout"][i], sec: [420, 600, 420][i] })) },
+  meditate: { interval: 0, log: [0, -1, -2, -4, -5].map((o, i) => ({ date: day(o), min: [10, 5, 10, 15, 10][i] })) },
+  breathe: { log: Object.fromEntries(days(0, -1, -2, -3).map((d, i) => [d, [3, 2, 4, 1][i]])) },
+  "eye-break": { every: 20, breakSec: 20, log: Object.fromEntries(days(0, -1, -2).map((d, i) => [d, [6, 9, 7][i]])) },
+  toothbrush: { kids: ["Maya", "Leo"], chart: Object.fromEntries(["Maya", "Leo"].flatMap((k) => [0, -1, -2, -3].map((o) => [`${day(o)}|${k}`, o ? ["AM", "PM"] : ["AM"]]))) },
+  "self-care": { card: [], done: [0, 4, 7, 12], week: day(-2), mine: [], bingos: 0 },
+  icebreakers: { mine: ["What's the best snack of all time?"], used: [] },
+  affirmations: { mine: [], favs: ["I can do hard things."], deck: "adult" },
+  intervals: { mine: [], log: [-1, -3].map((o) => ({ date: day(o), sec: 1200 })) },
+  "couch-5k": { done: ["w1d1", "w1d2", "w1d3", "w2d1", "w2d2"] },
+  standup: { teams: [{ id: "t", name: "Grade 4 team", people: ["Alex", "Dana", "Marcus", "Priya", "Tom"] }], sec: 60 },
+  scoreboard: { a: "Tigers", b: "Hawks", ca: "#ea580c", cb: "#2563eb", sa: 24, sb: 21, fa: 2, fb: 3, period: 3, clockSec: 312 },
+  "meeting-cost": { people: [{ role: "Teachers", count: 6, rate: 38 }, { role: "Administrators", count: 2, rate: 62 }], salary: false },
+};
+
+// ── Arise Mail ──
+const isoAt = (offset: number, h: number, m = 0) => new Date(at(offset, h, m)).toISOString();
+const mail = (o: number, h: number, from: [string, string], subject: string, snippet: string, extra: Record<string, unknown> = {}) => ({
+  id: id(), thread: id(), folder: "inbox", from: { name: from[0], email: from[1] }, to: ["alex.rivera@arisetodo.com"], cc: [], subject, snippet, at: isoAt(o, h),
+  read: o < 0, starred: false, labels: [], files: 0, category: "primary", size: 4200, ...extra });
+const MAIL_LIST = [
+  mail(0, 7, ["Jenna Thompson", "jenna.t@example.com"], "Ava's reading at home", "Ava has been so excited about her new chapter book! Any tips for practicing fluency at home?", { read: false }),
+  mail(0, 6, ["Tom Rivera", "trivera@maplegrove.example"], "Testing accommodations due Friday", "Please send your accommodations lists by Friday so we can plan rooms and proctors.", { starred: true, pinned: true, read: false }),
+  mail(-1, 18, ["Dana Lee", "dlee@maplegrove.example"], "Speech schedule change", "Can we move Elijah's speech session to Tuesdays at 1:30? Let me know what works.", { account: "alex@gmail.example" }),
+  mail(-1, 14, ["Maple Grove District", "news@maplegrove.example"], "Winter break reminders", "School will be closed Dec 21 to Jan 5. Here's what families need to know.", { category: "updates" }),
+  mail(-1, 9, ["Sarah Kim", "sarah@example.com"], "Carpool next week?", "Hi! Want to swap Wednesdays and Fridays next week? Ella has an early dentist appointment.", { account: "alex@gmail.example" }),
+  mail(-2, 16, ["Scholastic Book Clubs", "orders@scholastic.example"], "Your class order has shipped", "Good news! Order #448812 is on its way and should arrive Thursday.", { category: "updates", files: 1 }),
+  mail(-2, 11, ["Target", "deals@target.example"], "Up to 40% off holiday decor", "Deck the halls for less. Plus, free shipping on orders over $35.", { category: "promotions" }),
+  mail(-3, 19, ["Coach Mike", "coachmike@example.com"], "Soccer: end-of-season party", "We'll celebrate Saturday at 3 at Westside Park. Bring a snack to share!"),
+  mail(-4, 8, ["Priya Shah", "pshah@maplegrove.example"], "Re: Liam's reevaluation", "Thanks, Alex. I've finished the cognitive testing and will send the draft report Monday.", { labels: ["IEP"] }),
+];
+const MAIL = {
+  "GET /api/mail": { ready: true, domain: "arisetodo.com", address: "alex.rivera@arisetodo.com", accountEmail: "alex@example.com", admin: false, list: MAIL_LIST,
+    settings: { ...DEFAULT_SETTINGS, name: "Alex Rivera", accounts: ["alex@gmail.example"], labels: [{ id: "IEP", name: "IEP", color: "#7c3aed" }, { id: "Families", name: "Families", color: "#16a34a" }] } },
+  "GET /api/mail/accounts": { accounts: [], microsoft: false },
+};
+
+// ── Arise Classroom ──
+const CLASSROOM = {
+  "GET /api/classroom/courses": { courses: [
+    { id: "c1", name: "4th Grade Reading", section: "Period 2", color: "#4f46e5", code: "RDG-4821", students: 24, assignments: 18, toGrade: 7, next: { title: "Book report: final draft", due: isoAt(2, 23, 59) }, updatedAt: isoAt(0, 8) },
+    { id: "c2", name: "Math Intervention", section: "Small group", color: "#16a34a", code: "MTH-1193", students: 8, assignments: 12, toGrade: 2, next: { title: "Fractions exit ticket", due: isoAt(1, 15) }, updatedAt: isoAt(-1, 15) },
+    { id: "c3", name: "Writing Workshop", section: "Period 5", color: "#ea580c", code: "WRT-5530", students: 22, assignments: 9, toGrade: 0, next: { title: "Personal narrative: opening", due: isoAt(5, 23, 59) }, updatedAt: isoAt(-2, 10) },
+  ] },
+};
+
+// ── Arise Sign ──
+const rcp = (name: string, email: string, status: string, order: number, extra: Record<string, unknown> = {}) => ({ id: id(), name, email, role: "signer", order, status, ...extra });
+const env = (title: string, status: string, o: number, recipients: unknown[], extra: Record<string, unknown> = {}) => ({
+  id: id(), ownerId: 4242, senderName: "Alex Rivera", senderEmail: "alex@example.com", title, message: "", status, createdAt: isoAt(o - 1, 9), updatedAt: isoAt(o, 10),
+  ...(status !== "draft" ? { sentAt: isoAt(o, 10) } : {}), sequential: false, reminderDays: 3, expireDays: 30, docName: `${title}.pdf`, docType: "pdf", docHash: "", pages: [{ w: 612, h: 792 }],
+  recipients, fields: [], audit: [], links: {}, ...extra });
+const SIGN = {
+  "GET /api/sign/envelopes": { me: { name: "Alex Rivera", email: "alex@example.com" }, inbox: [
+    { id: id(), title: "Field trip permission: Science Museum", sender: "Maple Grove Elementary", status: "sent", line: "Waiting for you", at: isoAt(0, 8), url: "#", yourTurn: true } ],
+    envelopes: [
+      env("Field trip permission slip", "sent", -1, [rcp("Jenna Thompson", "jenna.t@example.com", "signed", 1, { signedAt: isoAt(0, 7) }), rcp("Luis Garcia", "luis@example.com", "viewed", 2), rcp("Wei Chen", "wei@example.com", "sent", 3)]),
+      env("Tutoring agreement: Kim family", "completed", -4, [rcp("Sarah Kim", "sarah@example.com", "signed", 1, { signedAt: isoAt(-3, 20) })], { completedAt: isoAt(-3, 20) }),
+      env("Classroom volunteer form", "sent", -2, [rcp("Ana Martinez", "ana@example.com", "sent", 1), rcp("Grace Wilson", "grace@example.com", "signed", 2, { signedAt: isoAt(-1, 18) })]),
+      env("Lease renewal", "completed", -9, [rcp("Jordan Rivera", "jordan@example.com", "signed", 1, { signedAt: isoAt(-8, 12) }), rcp("Maple Properties", "leasing@maple.example", "signed", 2, { signedAt: isoAt(-7, 9) })], { completedAt: isoAt(-7, 9) }),
+      env("Media release form", "draft", 0, []),
+    ] },
+};
+
+// ── Arise Sites ──
+const SITES = {
+  "GET /api/sites/mine": { url: "https://arisetodo.com/s/alex-tutoring", linksUrl: "https://arisetodo.com/s/alex-tutoring/links", waiting: 2, problems: [], site: {
+    ...emptySite(), published: true, slug: "alex-tutoring", template: SITE_TEMPLATES[0].id, accent: "#4f46e5", name: "Alex Rivera Tutoring", tagline: "Reading and math help for grades K-6",
+    about: "I'm a special education teacher with 12 years of experience helping kids love reading and feel confident in math. Sessions are in person in Boulder or online.",
+    email: "alex@example.com", phone: "(303) 555-0101", address: "Boulder, CO",
+    links: [{ id: "l1", label: "Instagram", url: "https://instagram.com/example" }, { id: "l2", label: "Reviews", url: "https://example.com/reviews" }],
+    items: [
+      { id: "i1", kind: "book", name: "Reading session", text: "One-on-one reading help: phonics, fluency and comprehension.", price: 55, priceNote: "", minutes: 50, image: "" },
+      { id: "i2", kind: "book", name: "Math session", text: "Number sense, facts and problem solving.", price: 55, priceNote: "", minutes: 50, image: "" },
+      { id: "i3", kind: "book", name: "Free consultation", text: "A 20-minute call to talk about your child's needs.", price: 0, priceNote: "", minutes: 20, image: "" } ] } },
+  "GET /api/sites/mine/inbox": { entries: [
+    { id: id(), at: isoAt(0, 7), kind: "booking", status: "new", name: "Priya Patel", email: "priya@example.com", phone: "(303) 555-0177", message: "Owen is in 2nd grade and struggling with reading.", itemId: "i1", itemName: "Reading session", date: day(3), time: "16:00", minutes: 50, total: 55 },
+    { id: id(), at: isoAt(-1, 19), kind: "message", status: "new", name: "Mark Lewis", email: "mark@example.com", phone: "", message: "Do you offer summer sessions?" } ] },
+};
+
+// ── Arise Notes / Notetaker ──
+const notesAcct = newAccount(4242, Date.now());
+const NOTES = {
+  "GET /api/notes/me": {
+    user: { id: 4242, name: "Alex Rivera", role: "teacher", teacher: true, admin: false, workHub: true, email: true },
+    plan: "plus", planName: "Plus", usage: { ...usageView({ ...notesAcct, used: 214 } as typeof notesAcct, { ...notesAcct, used: 214 } as typeof notesAcct, "plus") }, settings: NOTES_DEFAULTS,
+    features: { speakers: true, iep: true, parent: true, study: true, ask: true, family: true }, templates: NOTES_TEMPLATES.map((t) => ({ id: t.id, label: t.label, emoji: t.emoji, blurb: t.blurb, allowed: true })),
+    services: { speech: true, speakers: true, ai: true }, limits: { pieceSecs: 300, pieceBytes: 24 * 1024 * 1024, maxSecs: 7200, memoSecs: 120 }, family: null },
+  "GET /api/notes": { notes: [
+    ["Noah Garcia: annual IEP meeting", "general", 2840, -1, "Agreed on new reading and math goals; speech moves to Tuesdays.", 5],
+    ["Grade-level team meeting", "general", 1920, -2, "Regroup reading groups after break; accommodations lists due Friday.", 3],
+    ["Parent conference: Thompson family", "general", 1210, -4, "Ava is reading at level M; practice fluency 10 minutes a night.", 2],
+    ["PD: Science of Reading, session 3", "lecture", 3560, -7, "Phonemic awareness drills and decodable text routines.", 1],
+  ].map(([title, template, secs, o, gist, actions]) => ({ id: id(), title, template, source: "record", status: "done", durationSecs: secs, createdAt: isoAt(o as number, 15), folder: "", tags: [], familyShared: false, mine: true, gist, actions, minutes: Math.ceil((secs as number) / 60) })) },
+};
+
+// ── Docs, Sheets, Slides, Design ──
+const doc = (kind: string, name: string, o: number, extra: Record<string, unknown> = {}) => ({ id: id(), kind, name, createdAt: isoAt(o - 3, 9), updatedAt: isoAt(o, 14), size: 18000, ...extra });
+const DOCS = {
+  "GET /api/docs": { docs: [
+    doc("doc", "Winter newsletter", 0, { starred: true }), doc("doc", "Noah: present levels draft", -1), doc("doc", "Field trip letter to families", -3), doc("doc", "Sub plans: Friday", -6),
+    doc("sheet", "Reading fluency tracker", 0, { starred: true }), doc("sheet", "Classroom budget 2026", -2), doc("sheet", "Book club sign-ups", -5),
+    doc("slides", "Back to school night", -4), doc("slides", "Fractions mini-lesson", -1, { starred: true }), doc("slides", "Science fair kickoff", -8),
+    doc("design", "Read-a-thon poster", -2), doc("design", "Classroom jobs chart", -5), doc("design", "Instagram post: book fair", -9),
+  ] },
+  "GET /api/docs-folders": { folders: [{ id: "f1", name: "IEP" }, { id: "f2", name: "Families" }] },
+};
+
+// ── Google, Memories, Para Team ──
+const OTHER = {
+  "GET /api/google/status": { configured: true, connected: true, email: "alex.rivera@gmail.example", features: ["docs", "calendar", "classroom"] },
+  "GET /api/memories": { vault: { photos: [], albums: [], people: [], updatedAt: "" }, space: { kind: "family", name: "Rivera family", members: [{ id: 4242, name: "Alex" }, { id: 4243, name: "Jordan" }], owner: true }, usedBytes: 0, limitBytes: 50 * 1024 ** 3, me: 4242 },
+  "GET /api/para-teams": [],
+};
+
+// ── WorkHub class records (Gradebook, Attendance, Behavior, Hall passes, Student wall) ──
+const KIDS = ["Ava Thompson", "Noah Garcia", "Liam Chen", "Sofia Martinez", "Elijah Brooks", "Mia Johnson", "Lucas Nguyen", "Harper Wilson"].map((name, i) => ({ id: 101 + i, name }));
+const short = (n: string) => `${n.split(" ")[0]} ${n.split(" ")[1][0]}.`;
+const book = emptyGradebook();
+book.assignments = [["Spelling test 12", "tests", 20, -1], ["Fractions exit ticket", "classwork", 10, -2], ["Reading log week 14", "homework", 10, -3], ["Book report", "tests", 50, -6], ["Area model practice", "classwork", 15, -8]]
+  .map(([title, categoryId, points, o]) => ({ id: id(), title: title as string, categoryId: categoryId as string, points: points as number, due: day(o as number), published: true, createdAt: isoAt((o as number) - 5, 8) }));
+for (const k of KIDS) book.scores[String(k.id)] = Object.fromEntries(book.assignments.map((a, j) => [a.id, (k.id + j) % 9 === 0 ? { missing: true } : { score: Math.round(a.points * (0.64 + (((k.id * 7) + j * 5) % 10) * 0.037)) }]));
+const RECORDS = {
+  "GET /api/records/setup": { share: { parents: {}, staff: {} }, students: KIDS, links: {} },
+  "GET /api/records/grades": { book, students: KIDS },
+  "GET /api/records/attendance": { day: day(0), today: day(0), marks: Object.fromEntries(KIDS.map((k, i) => [String(k.id), { status: i === 3 ? "absent" : i === 6 ? "tardy" : "present", ...(i === 6 ? { minutesLate: 7 } : {}) }])),
+    students: KIDS.map((k, i) => ({ ...k, present: 58 - (i % 4), tardy: i % 3, absent: i === 3 ? 4 : i % 2, excused: i === 5 ? 1 : 0, days: 60, rate: Math.round((1 - (i === 3 ? 4 : i % 2) / 60) * 1000) / 10, last: [] })) },
+  "GET /api/behavior/class": { settings: behaviorDefaults(), serverNow: Date.now(),
+    students: KIDS.map((k, i) => ({ id: k.id, name: k.name, short: short(k.name), all: [42, 31, 18, 37, 25, 40, 22, 35][i], week: [8, 5, 2, 7, 4, 9, 3, 6][i], today: [3, 1, -1, 2, 1, 2, 0, 1][i], pos: [44, 33, 24, 38, 27, 41, 25, 36][i], neg: [2, 2, 6, 1, 2, 1, 3, 1][i] })),
+    recent: [[101, 2, "On task", 0], [105, 1, "Kindness", 0], [103, -1, "Off task", 0], [104, 2, "Participation", -1], [106, 1, "Teamwork", -1]].map(([studentId, points, label, o]) => ({ id: id(), studentId, points, label, note: "", share: false, at: isoAt(o as number, 10) })),
+    passes: [{ id: id(), studentId: 102, place: "restroom", status: "out", limit: 5, askedAt: new Date(Date.now() - 180_000).toISOString(), outAt: new Date(Date.now() - 180_000).toISOString(), backAt: null }, { id: id(), studentId: 105, place: "nurse", status: "back", limit: 10, askedAt: isoAt(0, 9, 30), outAt: isoAt(0, 9, 31), backAt: isoAt(0, 9, 44) }] },
+  "GET /api/records/wall": { students: KIDS, inbox: [], posts: [
+    { id: id(), teacherId: 4242, kind: "post", title: "Science fair is next Friday!", body: "Projects come home this week. Boards are due Thursday morning. Families are welcome from 1 to 3 PM.", audience: { kind: "class" }, photos: [], pinned: true, createdAt: isoAt(0, 7) },
+    { id: id(), teacherId: 4242, kind: "post", title: "Reading log reminder", body: "Please read 20 minutes a night and sign the log. Thank you!", audience: { kind: "class" }, photos: [], pinned: false, createdAt: isoAt(-2, 15) },
+  ] },
+  "GET /api/google/calendar/events": { events: [] },
+  "GET /api/google/classroom/assignments": { items: [], teacherClasses: [], studentClasses: [] },
+};
+
+// ── Weather, news, quizzes, forms, Accountability, Family Safety, Chat, class goals ──
+const LIFE = {
+  "GET /api/lifehub/weather": { place: "Boulder, CO", unit: "F", current: { temp: 41, feels: 36, code: 2, wind: 8, humidity: 46 },
+    days: [[0, 2, 47, 28, 5], [1, 0, 52, 30, 0], [2, 3, 44, 27, 20], [3, 71, 35, 22, 70], [4, 1, 40, 24, 10], [5, 0, 49, 29, 0], [6, 2, 51, 31, 5]].map(([o, code, high, low, rain]) => ({ date: day(o), code, high, low, rain })) },
+  "GET /api/arise-todo/news": { items: [], updatedAt: isoAt(0, 7) },
+  "GET /api/quizzes": { quizzes: [] },
+  "GET /api/hub-forms": { forms: [] },
+  "GET /api/google/drive/files": { files: [] },
+  "GET /api/accountability": { me: 4242, spaces: [], tasks: [], checkins: [] },
+  "GET /api/family-safety": { __status: 404, code: "NO_FAMILY", message: "Family Safety is for families: start or join one first." },
+  "GET /api/team-chat/state": { me: { id: 4242, name: "Alex Rivera", status: "", presence: "auto" }, teams: [], chats: [], summaries: {}, muted: [], saved: [], activityUnread: 0, presence: {}, people: [] },
+  "GET /api/team-chat/rtc/poll": { signals: [], now: Date.now() },
+  "GET /api/class-goals": { state: emptyClassGoals() },
+  // Cooked PT: a trainer who's set up, with no clients yet (its clients are real people's own accounts).
+  "GET /api/coach/trainer": { listed: false, paidUntil: null, subscribed: false, problems: [], library: emptyLibrary(), clients: [], reviews: [], price: { cents: 1999, trialDays: 14, name: "Listing" }, payments: true,
+    profile: { name: "Alex Rivera", headline: "Strength coach for busy parents", bio: "Short, effective workouts that fit around real life.", photo: "", specialties: ["Strength", "Fat loss"], certifications: ["NASM-CPT"], years: 6, languages: ["English", "Spanish"],
+      city: "Boulder", state: "CO", zip: "80302", modes: ["online", "inPerson"], prices: [], website: "", instagram: "", email: "alex@example.com", phone: "", bookingUrl: "", payUrl: "", accepting: true, welcome: "Welcome! Let's get you stronger." } },
+};
+
+export const SAMPLE_API: Record<string, unknown> = {
+  ...Object.fromEntries(Object.entries(PRO).map(([app, data]) => [`GET /api/app-data/pro-${app}`, { data, updatedAt: "2026-12-11T12:00:00.000Z" }])),
+  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE,
+};
