@@ -34,3 +34,9 @@ test("the hub menu is named for the hub it belongs to, not always Family Hub", (
   assert.match(src, /<nav aria-label=\{hubTitle\}/);
   assert.doesNotMatch(src, /<nav aria-label="Family Hub"/);
 });
+
+// A menu row that shows "Inbox" was read out as "Notifications": the spoken name now matches the shown one.
+test("a labelled notifications row is read by the name it shows", () => {
+  const src = readFileSync("client/src/components/NotificationBell.tsx", "utf8");
+  assert.match(src, /aria-label=\{`\$\{label \|\| "Notifications"\}\$\{badge \? `, \$\{badge\} new` : ""\}`\}/);
+});
