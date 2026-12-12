@@ -1,0 +1,7 @@
+ok   quiet  (phone look: quiet)
+ok   lilac  (phone look: lilac)
+ok   rail  (phone look: rail)
+ok   side  (phone look: side)
+ok   classic  (phone look: none)
+ok   desktop  (phone look: none)
+ok   tile  (phone look: none)
