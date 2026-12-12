@@ -1,0 +1,15 @@
+iphone-safari: 2 task checkboxes on screen
+iphone-safari: on top at the checkbox before tapping: BUTTON.min-w-0 rounded-2xl border p-2 text-left transition active:scale-[.98] border-[#5b4fe0] bg 
+iphone-safari: tap Done: Task 155 -> saves sent: 1; open tasks saved 2 → 2 (NOT TICKED)
+iphone-safari: no quick-add box visible
+iphone-safari: page errors: TypeError: undefined is not an object (evaluating 'b.withMe')
+phone-chrome: 2 task checkboxes on screen
+phone-chrome: on top at the checkbox before tapping: BUTTON.min-w-0 rounded-2xl border p-2 text-left transition active:scale-[.98] border-[#5b4fe0] bg 
+phone-chrome: tap Done: Task 155 -> saves sent: 1; open tasks saved 2 → 2 (NOT TICKED)
+phone-chrome: no quick-add box visible
+phone-chrome: page errors: b.withMe is not iterable
+desktop: 2 task checkboxes on screen
+desktop: on top at the checkbox before tapping: IMG.block aspect-[390/600] w-full object-cover object-top 
+desktop: tap Done: Task 155 -> saves sent: 1; open tasks saved 2 → 2 (NOT TICKED)
+desktop: no quick-add box visible
+desktop: page errors: b.withMe is not iterable
