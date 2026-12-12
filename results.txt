@@ -1,0 +1,24 @@
+life-day-people: all text readable
+life-day-places: all text readable
+life-day-drives: all text readable
+life-day-sos: all text readable
+life-day-add-place: all text readable
+life-night-people: all text readable
+life-night-places: all text readable
+life-night-drives: all text readable
+life-night-sos: all text readable
+life-night-add-place: all text readable
+life-studio-people: all text readable
+life-studio-places: all text readable
+life-studio-drives: all text readable
+life-studio-sos: all text readable
+work-day-people: all text readable
+work-day-places: all text readable
+work-day-drives: all text readable
+work-day-sos: all text readable
+work-night-people: all text readable
+work-night-places: all text readable
+work-night-drives: all text readable
+work-night-sos: all text readable
+
+Done: 22 screenshots, 0 hard-to-read bits of text, 0 crashes.
