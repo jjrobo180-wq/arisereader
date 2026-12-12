@@ -84,6 +84,7 @@ export default function AllAccessPage() {
               : <button type="button" disabled={busy} onClick={() => void go("/api/all-access/checkout")} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-sm hover:opacity-90 disabled:opacity-60" style={{ background: brand.from }} data-testid="all-access-buy">{busy ? "Opening checkout…" : s.trialDays ? `Start your ${s.trialDays}-day free trial` : `Get To Do Unlimited · ${price} a month`}</button>}
             {s && !s.live && !native && s.canBuy && s.payment && !!s.trialDays && <p className="mt-2 text-center text-[13px] text-slate-600" data-testid="all-access-trial">Free for {s.trialDays} days, then {price} a month. Cancel before the trial ends and you pay nothing.</p>}
           </div>
+          {!s?.live && <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-[13px] leading-5 text-slate-600" data-testid="all-access-free"><b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders, 3 plugins of your choice and {ALL_ACCESS.freeAiTries} free tries of the AI, like a calorie count from a photo of your meal.</p>}
           <p className="mt-4 text-xs text-slate-500">Cancel any time. Already paying for To Do Unlimited, a Notes plan or Fit+? You keep it. If you switch to To Do Unlimited, those end at the close of their current period so you're never charged twice.</p>
         </div>
       </div>

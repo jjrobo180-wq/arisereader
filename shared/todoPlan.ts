@@ -13,6 +13,7 @@
 // Nothing is ever taken away: someone over 3 (an account from before) keeps every app they have;
 // they just can't add another until they're back under 3 or on Unlimited. The page and the server
 // both count with these functions, so they always agree.
+import { ALL_ACCESS } from "./allAccess";
 import { isSuperApp } from "./superApps";
 import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family } from "./familyHub";
 import { parentOf } from "./appBundles";
@@ -26,7 +27,7 @@ export const FREE_APPS = 3;
  *  setup; "AI Reminders" in the Plugin Store) is part of the app (the owner, Nov 30, 2026). */
 export const INCLUDED_SECTIONS: ReadonlySet<string> = new Set(["lifeplan"]);
 /** Free accounts can try the AI: this many uses in all (not each month), then it's part of To Do Unlimited (Nov 30, 2026). */
-export const FREE_AI_TRIES = 5;
+export const FREE_AI_TRIES = ALL_ACCESS.freeAiTries;
 /** Unlimited's AI is for everyday use; this ceiling only stops runaway use (see FAIR_USE). */
 export const UNLIMITED_AI_PER_MONTH = 300;
 export { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS, UNLIMITED_YEARLY_OFFER } from "./todoPrices";

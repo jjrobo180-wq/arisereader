@@ -169,3 +169,15 @@ test("storage: Free has 1 GB, To Do Unlimited has 50 GB in all, and no more stor
   assert.match(read("server/routes.ts"), /unlimited \? PLANS\.allAccess\.storageGb \* 1024 \* 1024 \* 1024 : 0/);
   assert.doesNotMatch(read("server/driveApp.ts"), /add more storage in Billing/);
 });
+
+test("the pricing pages say Free comes with 5 tries of the AI, from one number", async () => {
+  const { ALL_ACCESS } = await import("../shared/allAccess");
+  assert.equal(ALL_ACCESS.freeAiTries, FREE_AI_TRIES);
+  const read = (p: string) => readFileSync(p, "utf8");
+  assert.match(read("client/src/pages/AllAccess.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  assert.match(read("client/src/components/AllAccessOffer.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  assert.match(read("client/src/components/NativePlans.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  // every hub's welcome popup
+  for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /free with 3 plugins and 5 free tries of the AI/);
+  assert.match(read("shared/lifeAssistant.ts"), /5 tries of the AI in all \(they don't reset\)/);
+});

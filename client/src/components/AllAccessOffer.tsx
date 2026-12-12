@@ -80,7 +80,7 @@ export default function AllAccessOffer({ dark = false, className = "", note, aut
       <p className={`text-[16px] font-bold ${ink}`}>{ALL_ACCESS.name}</p>
       {shownPrice && <p className={`text-[15px] font-bold ${ink}`}>{shownPrice}<span className={`ml-1 text-[13px] font-medium ${soft}`}>{ALL_ACCESS.per}</span></p>}
     </div>
-    <p className={`mt-0.5 text-[13px] ${soft}`}>Everything in Arise To Do. Signing up is free.</p>
+    <p className={`mt-0.5 text-[13px] ${soft}`}>Everything in Arise To Do. Signing up is free, with 3 plugins and {ALL_ACCESS.freeAiTries} free tries of the AI.</p>
     <ul className={compact ? "mt-2.5 grid grid-cols-1 gap-1.5" : "mt-3 space-y-2.5"} data-compact={compact ? "" : undefined}>{ALL_ACCESS.perks.filter((p) => !(isNativeApp() && p.app === "Arise Podcasts")).map((p) => isNativeApp() ? { ...p, detail: p.detail.replace(/, with a guest pass for a friend/, "") } : p).map((p) => <li key={p.app} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#5b4fe0]" aria-hidden /><span className="min-w-0"><span className={`block text-[14px] font-semibold leading-snug ${ink}`}>{p.app}</span>{!compact && <span className={`block text-[12px] leading-snug ${soft}`}>{p.detail}</span>}</span></li>)}</ul>
     {inApp && (authToken
       ? <>

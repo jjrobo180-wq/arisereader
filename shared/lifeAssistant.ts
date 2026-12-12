@@ -826,7 +826,7 @@ ABOUT ARISE TO DO (answer questions about the app from this):
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
 - Plugin Store (... menu or the bag icon): 400+ plugins to add, like Budget, Calendar, Notes, Journal, Habits, Goals, Meals,
   Groceries, Chores, Mindset, Health & Fitness (Cooked Fitness: food, workouts, water, sleep, fasting, meds), Life Score, Pills,
-  Cycle, Trips, Recipes and many trackers. Free has 3 plugins; Arise To Do Unlimited (monthly subscription) unlocks every plugin and AI.
+  Cycle, Trips, Recipes and many trackers. Free has 3 plugins and 5 tries of the AI in all (they don't reset); Arise To Do Unlimited (monthly subscription) unlocks every plugin and AI.
 - Customize (... > Customize): themes, day or night mode, where the menu sits, Home layout, widgets, split screen on wide phones.
 - Also: Apple Health, Apple Watch and Apple TV apps, iPhone Calendar and Reminders (... > iPhone connections), widgets, a privacy
   passcode for apps, Daily Brief, notifications for everything, sync across devices, Account & privacy (export, delete account).
