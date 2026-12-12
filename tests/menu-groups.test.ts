@@ -95,3 +95,10 @@ test("Tasks, Calendar and Notes get their own section, in that order, and leave 
   assert.match(spacePage, /<TeacherHub/);
   assert.match(spacePage, /<AriseTodo/);
 });
+
+test("the ⋯ menu on a menu row sits on the screen, so a narrow side menu never cuts it off (Dec 12, 2026)", () => {
+  const src = readFileSync("client/src/components/hub-pieces/AppItemMenu.tsx", "utf8");
+  assert.match(src, /setPlace\(\{ position: "fixed", left, top, width: w \}\)/);
+  assert.match(src, /Math\.max\(edge, Math\.min\(b\.right - w, window\.innerWidth - w - edge\)\)/, "kept inside the window");
+  assert.ok(!/className="absolute right-0 top-full z-\[80\]/.test(src), "no longer hangs off the row inside the side menu");
+});

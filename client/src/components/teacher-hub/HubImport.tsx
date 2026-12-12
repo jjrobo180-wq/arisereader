@@ -222,7 +222,7 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
             <p className="mt-1 text-[13.5px] leading-snug text-slate-500">
               {found
                 ? found.summary || (total ? `${total} ${total === 1 ? "thing" : "things"} to add.` : "")
-                : only ? `Type, paste, add a photo or upload a file. Everything goes into ${what}, and you check it before it's added.` : "Everything found is sorted where it belongs, and you check it before it's added."}
+                : only ? `Type, paste, or add a photo or a file. You check everything before it goes into ${what}.` : "Everything found is sorted where it belongs, and you check it before it's added."}
             </p>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close" className="-mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 disabled:opacity-40"><X className="h-[18px] w-[18px]" /></button>
@@ -230,7 +230,7 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
 
         {!found && (
           <>
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-4 sm:px-6">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pb-4 pt-1 sm:px-6">
               <div className="rounded-[20px] bg-slate-50 p-1 ring-1 ring-slate-200/80 focus-within:bg-white focus-within:ring-2 focus-within:ring-violet-400">
                 <TextArea
                   ref={textRef}
@@ -247,11 +247,11 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => photoRef.current?.click()} className="flex min-h-[60px] items-center gap-3 rounded-[18px] bg-slate-50 px-3.5 text-left ring-1 ring-slate-200/80 transition hover:bg-violet-50 active:scale-[.99]" data-testid="hub-import-photo-btn">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-100 text-violet-700"><ImagePlus className="h-[18px] w-[18px]" /></span>
-                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">Photo</span><span className="block truncate text-[12px] text-slate-500">or a screenshot</span></span>
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">Photo</span><span className="block text-[12px] leading-snug text-slate-500">or a screenshot</span></span>
                 </button>
                 <button type="button" onClick={() => fileRef.current?.click()} className="flex min-h-[60px] items-center gap-3 rounded-[18px] bg-slate-50 px-3.5 text-left ring-1 ring-slate-200/80 transition hover:bg-violet-50 active:scale-[.99]" data-testid="hub-import-file-btn">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><Upload className="h-[18px] w-[18px]" /></span>
-                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">File</span><span className="block truncate text-[12px] text-slate-500">Excel, Word, PDF, CSV</span></span>
+                  <span className="min-w-0"><span className="block text-[14px] font-semibold text-slate-900">File</span><span className="block text-[12px] leading-snug text-slate-500">PDF, Word, Excel, CSV</span></span>
                 </button>
               </div>
               <input ref={photoRef} type="file" accept="image/*" multiple hidden onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} data-testid="hub-import-photo" />
@@ -272,7 +272,7 @@ export default function HubImport({ token, students, onAdd, onClose, start, prel
               )}
 
               {error && <div className="rounded-2xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700" role="alert">{error}</div>}
-              <p className="px-1 text-[11.5px] leading-[1.5] text-slate-400">
+              <p className="px-1 text-[12px] leading-[1.5] text-slate-500">
                 Sent to an AI service to be read; A.R.I.S.E. doesn't keep it. Leave out anything you're not allowed to share. You can paste a screenshot into the box too.
               </p>
             </div>

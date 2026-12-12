@@ -689,12 +689,22 @@ export function clock12(time: string): string {
 
 const joined = (...parts: unknown[]) => parts.map((p) => (p === null || p === undefined || p === "" ? "" : String(p))).filter(Boolean).join(" · ");
 
+/** "2026-12-17" → "Thu, Dec 17" (the year too when it isn't this year's). */
+function dayWords(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return day;
+  const thisYear = new Date().getUTCFullYear() === d.getUTCFullYear();
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(thisYear ? {} : { year: "numeric" }), timeZone: "UTC" });
+}
+
 /** Two short lines that say what a suggested item is, for the review screen. */
 export function describeHubItem(kind: HubImportKind, item: HubImportItem): { title: string; detail: string } {
   const s = (name: string) => String(item[name] ?? "");
   const clock = s("start") ? (s("end") ? `${clock12(s("start"))} – ${clock12(s("end"))}` : clock12(s("start"))) : "";
   switch (kind) {
-    case "tasks": return { title: s("title"), detail: joined(s("dueDate") ? `Due ${s("dueDate")}` : "No due date", s("recurring")) };
+    // "Due Thu, Dec 17 · 3:00 PM": a readable day, and the reminder's time shown before it's added (Dec 12, 2026: it
+    // showed "Due 2026-12-17" and left the time out).
+    case "tasks": return { title: s("title"), detail: joined(s("dueDate") ? `Due ${dayWords(s("dueDate"))}` : "No due date", s("dueTime") && clock12(s("dueTime")), s("recurring")) };
     case "events": return { title: s("title"), detail: joined(s("date"), clock || "All day", s("location")) };
     case "meetings": return { title: joined(s("student") || "No student yet", s("type")), detail: joined(s("date") || "No date", s("notes")) };
     case "goals": return { title: joined(s("student"), s("area") || "Goal"), detail: joined(s("text"), `${s("baseline") || 0} → ${s("target") || "?"}${s("unit") ? ` ${s("unit")}` : ""}`, s("targetDate") && `by ${s("targetDate")}`) };
