@@ -27,6 +27,11 @@ export type BankItemView = { id: string; institution: string; accounts: BankAcco
 export type BankFrequency = "weekly" | "monthly" | "yearly";
 export type BankSubscription = { key: string; name: string; amount: number; frequency: BankFrequency; last: string; next: string; count: number; dueDay: number; category: string; logo?: string; accountId: string };
 
+/** A purchase notification's link opens the confirm or deny pop-up: "#/lifehub?go=money&focus=bank-review"
+ *  (server/plaidBank.ts sends it; client/src/pages/AriseTodo.tsx opens components/bank/BankReview.tsx BankReviewSheet). */
+export const BANK_REVIEW_FOCUS = "bank-review";
+export const opensBankReview = (go: string | null, focus: string | null): boolean => go === "money" && focus === BANK_REVIEW_FOCUS;
+
 export const BANK_LIMITS = { tx: 8000, items: 10, feedDays: 90, fed: 20000, review: 100, noticed: 3000 };
 
 /** Money moving between your own accounts, paying a card or loan, pay coming in and rent or utilities (those are bills) aren't spending. */
