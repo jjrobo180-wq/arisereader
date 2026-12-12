@@ -3,7 +3,7 @@
 // sound and video go straight between people, or through our own TURN server when a school or phone network is in
 // the way. No outside meeting or calling service is used or linked (tests/team-chat.test.ts checks).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Mic, MicOff, MonitorUp, MonitorX, NotebookPen, Phone, PhoneOff, Users, Video, VideoOff, X } from "lucide-react";
+import { ChevronDown, Mic, MicOff, MonitorUp, MonitorX, NotebookPen, Phone, PhoneOff, Users, Video, VideoOff, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { callSignalsReady, onCallEvent, type CallEvent } from "@/lib/callSignals";
 import { initials, personColor } from "@shared/teamChat";
@@ -45,8 +45,9 @@ function Tile({ name, id, stream, showVideo, me, mic, status, big, screen }: { n
   </div>;
 }
 
-export default function TeamCall({ token, conv, title, me, video, isDm, onClose }: {
+export default function TeamCall({ token, conv, title, me, video, isDm, onClose, onMinimize }: {
   token: string | null; conv: string; title: string; me: { id: number; name: string }; video: boolean; isDm: boolean; onClose: (why?: string) => void;
+  /** Step away with the call still going (components/CallHost.tsx shows a bar to come back). */ onMinimize?: () => void;
 }) {
   const enc = encodeURIComponent(conv);
   const api = useCallback(async <T,>(path: string, method = "GET", body?: unknown, keepalive = false): Promise<T> => {
@@ -284,6 +285,7 @@ export default function TeamCall({ token, conv, title, me, video, isDm, onClose 
 
   return <div className="fixed inset-0 z-[700] flex flex-col bg-[#0f1019] text-white" role="dialog" aria-modal="true" aria-label={`Call: ${title}`} data-testid="team-call">
     <header className="flex items-center gap-3 px-4 pb-2 pt-[max(.75rem,env(safe-area-inset-top))]">
+      {onMinimize && <button type="button" onClick={onMinimize} aria-label="Back to the app (the call keeps going)" title="Back to the app (the call keeps going)" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/15" data-testid="call-minimize"><ChevronDown className="h-5 w-5" /></button>}
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10">{video ? <Video className="h-4 w-4" /> : <Phone className="h-4 w-4" />}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-extrabold">{title}</p>

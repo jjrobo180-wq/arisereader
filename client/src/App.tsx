@@ -169,6 +169,7 @@ import { HubWaiting } from "@/lib/hubBackdrop";
 import { ReaderAdminToTodoRedirect, ReaderToHubHandoff, TodoAdminHandoff } from "@/components/AdminDomainHandoff";
 import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
 import NativePlans from "@/components/NativePlans";
+import CallHost from "@/components/CallHost";
 import { todoNativeAllows } from "@shared/todoNativeRoutes";
 import { isEyeGazerApp, isFitApp, isNativeApp, isNotesApp, isReaderApp, isTalkApp, isTrainerApp, isUndercoverApp, nativeFlavor } from "@/lib/nativeApp";
 const TeacherScenes = lazyPage(() => import("./pages/TeacherScenes"));
@@ -1326,6 +1327,8 @@ function App() {
         <AuthProvider>
           <ErrorBoundary>
             <AppInner />
+            {/* The call you're in, on every page (components/CallHost.tsx). */}
+            <CallHost />
           </ErrorBoundary>
         </AuthProvider>
       </TooltipProvider>

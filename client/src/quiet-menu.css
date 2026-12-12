@@ -335,7 +335,7 @@ html.plm-lilac-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 
 /* Lilac at night (the owner, Dec 8, 2026: "in the dark it just pulls up a lame plugin app menu"): the same menu that
    slides the page aside, in Lilac's night colors (the desktop Lilac night palette). The hub root carries data-phone-night. */
 html:has([data-phone-look="lilac"][data-phone-night]), html:has([data-phone-look="lilac"][data-phone-night]) body, [data-phone-look="lilac"][data-phone-night] { background: #17132a !important; }
-[data-phone-look="lilac"][data-phone-night] main { background: #221d3a; color: #ece8ff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] { background: #221d3a; color: #ece8ff; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
 html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac { background: #17132a !important; color: #ece8ff; color-scheme: dark; }
 html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac-title { color: #ece8ff; }
 html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .quiet-label { color: #a9a1d0; }
@@ -400,8 +400,10 @@ html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px
 /* Lilac on a phone (the owner, Dec 4, 2026: "a huge layout fix"): the page is a white panel with room inside it, on
    lilac reaching the top and bottom of the screen; nothing in it reaches the panel's edge or spills past it. */
 html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { background: #e7e1fb !important; }
-[data-phone-look="lilac"] main { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; overflow-x: clip; }
-[data-phone-look="lilac"] main > * { max-width: 100%; }
+/* The hub's own page only (main[data-tour]): an app with its own <main> inside it, like Arise Messenger's open chat,
+   became a second card with 7.5rem of empty space under it (the owner, Dec 12, 2026). */
+[data-phone-look="lilac"] main[data-tour] { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(42,31,90,.10); color: #2a1f5a; overflow-x: clip; }
+[data-phone-look="lilac"] main[data-tour] > * { max-width: 100%; }
 .plm-railstrip { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; }
 /* The hub line (prototype 2, Dec 6, 2026): "[L] LifeHub ⌄" in the page's font and grays, and its menu of hubs. */
 .plm-hubline { position: relative; margin: 0 0 6px; }
@@ -441,7 +443,7 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 .plm-pagehead { padding: 0 4px 4px; margin-top: 0 !important; }
 .plm-pagehead .quiet-crumbs { display: none; }
 .plm-pagehead .quiet-title { margin: 4px 0 10px; font-size: 32px; }
-[data-phone-look] main > .plm-side + * { margin-top: 0 !important; }
+[data-phone-look] main[data-tour] > .plm-side + * { margin-top: 0 !important; }
 [data-phone-look="finder"] .plm-pagehead .quiet-title { font: 700 30px/1.2 var(--quiet-apple); margin-top: 8px; }
 [data-phone-look="ipad"] .plm-pagehead .quiet-title { font: 700 34px/1.15 var(--quiet-apple); letter-spacing: -0.02em; }
 [data-phone-look="lilac"] .plm-pagehead .quiet-title { color: #2a1f5a; }
@@ -451,7 +453,7 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 body:has([data-phone-store]) .plm { z-index: 82; }
 body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 /* LifeHub's page has no padding around it on a phone, so its Lilac panel keeps its own 10px from the screen's edges. */
-[data-phone-hub="life"][data-phone-look="lilac"] main { margin: 6px 10px 0 !important; }
+[data-phone-hub="life"][data-phone-look="lilac"] main[data-tour] { margin: 6px 10px 0 !important; }
 
 /* ─── Side hubs (the owner, Dec 5, 2026; components/family-hub/PhoneLookMenu.tsx PhoneSideRail) ─────────────────
    The hubs always down the left side of a phone: a letter in a square or a circle, or the hub's name. */
@@ -480,7 +482,7 @@ body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 .plm-side-add { display: grid; place-items: center; width: 44px; height: 40px; flex-shrink: 0; border: 0; background: none; color: var(--side-ink); }
 /* The page sits beside the strip. */
 @media (max-width: 1023px) {
-  [data-phone-look="side"] main { padding-left: 76px !important; }
+  [data-phone-look="side"] main[data-tour] { padding-left: 76px !important; }
 }
 
 /* Closing (components/family-hub/PhoneLookMenu.tsx, Dec 5, 2026): each look leaves the way it came in. */

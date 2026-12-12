@@ -15,7 +15,7 @@ import { TEAM_CHAT_OPEN, takeTeamChatOpen } from "@/lib/teamChatLink";
 import "@/messengerLooks.css";
 import { DEFAULT_MESSENGER_LOOK, MESSENGER_LOOKS, MESSENGER_LOOK_KEY, isMessengerLook, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
 import { useNight } from "@/lib/useNight";
-import TeamCall from "./TeamCall";
+import { startCall, useActiveCall } from "@/lib/activeCall";
 import {
   CHAT_LIMITS, PRESENCE_LABEL, REACTIONS, REACTION_LABEL, TEAM_COLORS, callLine, channelConv, fileSize, initials, isImage, mergeMsgs, msgHtml, personColor, preview, threads,
   type Activity, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type Member, type Msg, type Presence, type Reaction, type Summary, type Team,
@@ -363,8 +363,10 @@ function Conversation({ proto = false, api, token, autoCall, callStarted, state,
   const [quote, setQuote] = useState<Msg | null>(null);
   const [editing, setEditing] = useState<Msg | null>(null);
   const [lit, setLit] = useState<string | null>(focusMsg);
-  /** The call open on this screen (video or voice), and the call happening in this chat (from the server). */
-  const [calling, setCalling] = useState<null | { video: boolean }>(null);
+  /** The call you're in, if it's this chat's (lib/activeCall.ts: it carries on across the app), and the call
+   *  happening in this chat (from the server). */
+  const active = useActiveCall();
+  const calling = active && active.conv === conv ? active : null;
   const [live, setLive] = useState<LiveCall | null>(null);
   const since = useRef("");
   const readN = useRef(0);
@@ -409,8 +411,13 @@ function Conversation({ proto = false, api, token, autoCall, callStarted, state,
   const makeTask = async (m: Msg) => { try { await api(`/c/${enc}/tasks`, "POST", { title: preview(m).slice(0, 200), fromMsg: m.id }); say("Added to this chat's To-dos."); } catch (e: any) { say(e?.message); } };
   // Meet now (video) and Call (voice): the call opens right here, inside Arise. Joining a call already going on
   // takes the kind it is.
-  const meetNow = (video = true) => setCalling({ video: live ? live.video : video });
-  useEffect(() => { if (autoCall) { callStarted(); setCalling({ video: true }); } }, [autoCall, callStarted]);
+  const openCall = (video: boolean) => {
+    const ok = startCall({ token, conv, title: other ? other.name : where.title, me: { id: me.id, name: me.name }, video, isDm: !!other,
+      onEnded: (why) => { if (why) say(why); void fetchMsgs().catch(() => {}); } });
+    if (!ok) say("You're already in a call. Hang up there first.");
+  };
+  const meetNow = (video = true) => openCall(live ? live.video : video);
+  useEffect(() => { if (autoCall) { callStarted(); openCall(true); } }, [autoCall, callStarted]); // eslint-disable-line react-hooks/exhaustive-deps
   const inThisCall = !!live && live.people.some((p) => p.id === me.id);
 
   const { roots, replies } = useMemo(() => threads(msgs), [msgs]);
@@ -514,8 +521,7 @@ function Conversation({ proto = false, api, token, autoCall, callStarted, state,
             : <p className="p-2 text-sm text-slate-600">Nothing pinned. Pin a message from its ⋯ menu so everyone can find it.</p>}</div>
         : <CatchUp api={api} conv={conv} />}
     </aside>}
-    {calling && <TeamCall token={token} conv={conv} title={other ? other.name : where.title} me={{ id: me.id, name: me.name }} video={calling.video} isDm={!!other}
-      onClose={(why) => { setCalling(null); if (why) say(why); void fetchMsgs().catch(() => {}); }} />}
+    {/* The call screen itself is components/CallHost.tsx, for the whole app. */}
   </div>;
 }
 

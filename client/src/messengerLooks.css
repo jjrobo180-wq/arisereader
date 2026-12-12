@@ -50,6 +50,13 @@ html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-p
   html[data-msg-full] :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amsg-bg) !important; }
   html[data-msg-full] [data-msg-look]:not([data-msg-look="original"]) { margin-left: calc(var(--amsg-ml, 0px) * -1) !important; margin-right: calc(var(--amsg-mr, 0px) * -1) !important; height: var(--amsg-h, calc(100dvh - 9.5rem - env(safe-area-inset-bottom))) !important; min-height: 320px !important; padding-bottom: var(--amsg-pb, 0px) !important; }
 }
+/* The Lilac phone look draws the hub's page as a white card on lilac. While the Messenger fills the page, the lilac,
+   the card and the strip under the clock all take the Messenger's color instead, edge to edge: one color, as in every
+   other look (the owner, Dec 12, 2026: "multiple background colors"). */
+@media (max-width: 1023px) {
+  html[data-msg-full]:has([data-phone-look="lilac"]), html[data-msg-full]:has([data-phone-look="lilac"]) body, html[data-msg-full] [data-phone-look="lilac"] { background: var(--amsg-bg, #ffffff) !important; }
+  html[data-msg-full] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--amsg-bg, #ffffff) !important; }
+}
 /* No rail: its Activity, Chats, Teams and Saved are the pills under the search. */
 [data-msg-look]:not([data-msg-look="original"]) nav[data-tc-rail] { display: none !important; }
 /* The chat list: 340px, "Messages" 22px, a chip search, pills, 44px pictures. */

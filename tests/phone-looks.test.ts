@@ -32,7 +32,7 @@ test("Lilac keeps its slide-aside menu at night, in its night colors, in every h
   assert.match(bar, /darkYou = look === "night" \|\| \(night && look === "lilac"\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: #17132a/);
-  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main \{ background: #221d3a/);
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] \{ background: #221d3a/);
 });
 
 test("Finder and iPad use Apple's blue for the + button", () => {
@@ -98,9 +98,9 @@ test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with n
 
 test("Lilac on a phone: the page is a padded white panel on lilac, nothing reaching its edge", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /\[data-phone-look="lilac"\] main \{ margin: 6px 0 0 !important; padding: 18px 14px [^;]+!important;[^}]*overflow-x: clip; \}/);
+  assert.match(css, /\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 0 0 !important; padding: 18px 14px [^;]+!important;[^}]*overflow-x: clip; \}/);
   assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: #e7e1fb !important; \}/);
-  assert.match(css, /\[data-phone-hub="life"\]\[data-phone-look="lilac"\] main \{ margin: 6px 10px 0 !important; \}/);
+  assert.match(css, /\[data-phone-hub="life"\]\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 10px 0 !important; \}/);
 });
 
 // Opening was smooth and closing snapped shut (the owner, Dec 5, 2026): every look leaves the way it came in.
@@ -143,7 +143,7 @@ test("no Hub / Page line on any page, and no gap above the page title on a phone
   assert.ok(!/plm-railstrip-crumb/.test(readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8")));
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-pagehead \{ padding: 0 4px 4px; margin-top: 0 !important; \}/);
-  assert.match(css, /\[data-phone-look\] main > \.plm-side \+ \* \{ margin-top: 0 !important; \}/);
+  assert.match(css, /\[data-phone-look\] main\[data-tour\] > \.plm-side \+ \* \{ margin-top: 0 !important; \}/);
 });
 
 // A split-screen side showed the old look (the owner, Dec 5, 2026): each side now has the phone look picked, with its
@@ -288,4 +288,14 @@ test("on a phone the page behind Mail and Messenger takes the color at the app's
   assert.match(fill, /document\.elementFromPoint\(r\.left \+ r\.width \/ 2, y\)/);
   assert.match(fill, /inside\.observe\(el, \{ childList: true, subtree: true/);
   assert.match(fill, /html\.style\.setProperty\(`--\$\{prefix\}-bg`, bg\);\n      window\.dispatchEvent\(new Event\(BACKDROP_REFRESH\)\);/);
+});
+
+
+test("a phone look styles the hub's own page only, not an app's <main> inside it (Dec 12, 2026)", () => {
+  // Arise Messenger's open chat is a <main>: "[data-phone-look] main" made it a second card with empty space under it.
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  for (const line of css.split("\n")) {
+    const box = /\[data-phone-look[^\]]*\](?:\[[^\]]*\])* main(?![\w[-])[^{]*\{[^}]*\b(margin|padding|background|border-radius|box-shadow)\b/.exec(line);
+    assert.equal(box, null, `box rules aim at main[data-tour]: ${line.slice(0, 120)}`);
+  }
 });
