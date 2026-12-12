@@ -16,7 +16,7 @@ import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMe
 import AriseFeed from "@/components/family-hub/AriseFeed";
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
-import { noteMenuOpen, useMenuUse } from "@/lib/menuUse";
+import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
@@ -103,7 +103,7 @@ import { addDriveFile, cleanDriveFiles } from "@shared/driveApp";
 import { AI_LINK_EVENT, openAi } from "@/lib/duoLinks";
 import { FillWithAiButton } from "@/components/FillWithAi";
 import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle";
-import { OPEN_STORE_KEY, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
+import { OPEN_STORE_KEY, PLUGIN_COUNT_LABEL, PLUGINS, driveAppPlugin, dropAppPlugin, isAddable, isConnection, notesAppPlugin, pluginOpens, pluginsFor, setKitInstalled, setWorkKit, setWorkNotesApp, setWorkPlugin, setWorkSheetsApp, sheetsAppPlugin, officeAppPlugin, splitEssentials, workInstalled, type Plugin } from "@shared/pluginStore";
 import { cleanNotesApp } from "@shared/notesApp";
 import { cleanKit, kitDef, type KitRecord } from "@shared/pluginKit";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -1531,7 +1531,7 @@ function TeacherHubPage() {
           return events.length;
         }} />}
       {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins and 5 free tries of the AI. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 50 GB of storage." />}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Arise To Do is free with 3 plugins and 5 free tries of the AI. To Do Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
@@ -1641,7 +1641,7 @@ function TeacherHubPage() {
             </div>
           </div>
         )}
-        <aside data-tour="hub-menu" data-hub-side="" data-duo-chrome="" data-quiet-menu={quiet ? "work" : undefined} onClickCapture={quiet && store ? () => setStore(false) : undefined} className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
+        <aside data-tour="hub-menu" data-hub-side="" data-duo-chrome="" data-quiet-menu={quiet ? "work" : undefined} onScroll={keepMenuStill} onClickCapture={quiet && store ? () => setStore(false) : undefined} className={`fixed z-30 min-w-0 transition-transform duration-200 ${asidePhone} border-slate-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] md:sticky md:left-auto md:right-auto md:w-auto md:translate-x-0 md:translate-y-0 md:border-0 md:px-0 md:pt-0 md:inset-x-auto md:bottom-auto md:z-30 md:border-0 md:bg-transparent md:p-0 ${deskAside}`} aria-hidden={menuOpen ? undefined : true}>
           {quiet && <QuietMenuResizer />}
           <div className={`flex ${listPhone} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${deskList}`}>
             {canHide && <button type="button" onClick={() => setRail(false)} aria-label="Hide menu" className={`flex min-h-11 ${across ? "min-w-11 px-2" : "w-full"} shrink-0 flex-col items-center justify-center rounded-xl text-[10px] font-semibold text-slate-500 hover:bg-slate-100 md:hidden`} data-testid="hub-rail-hide">{side === "top" ? <ChevronUp className="h-5 w-5" /> : side === "bottom" ? <ChevronDown className="h-5 w-5" /> : side === "right" ? <RailShow className="h-5 w-5" /> : <RailHide className="h-5 w-5" />}Hide</button>}

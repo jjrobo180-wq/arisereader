@@ -15,11 +15,13 @@ import PrivacyPage from "@/components/arise-notes/PrivacyPage";
 import { notesApi } from "@/components/arise-notes/api";
 import { fmtClock, speakerName, templateOf, type NoteSummary, type Segment } from "@shared/ariseNotes";
 import "@/components/arise-notes/notes.css";
+import { listenForNotificationTaps } from "@/lib/notificationTap";
 
 installMediaUnlock();
 configureAiVoice({ base: API_BASE, element: voiceElement });
 if ("serviceWorker" in navigator && window.location.protocol === "https:") {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+  listenForNotificationTaps();
 }
 
 const shareToken = () => /^#\/s\/([A-Za-z0-9_-]{16,64})/.exec(window.location.hash)?.[1] ?? "";

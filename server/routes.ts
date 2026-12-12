@@ -126,6 +126,7 @@ import { createCleaner as createPodcastCleaner, supabaseCleanStore } from "./pod
 import { createAdLibrary } from "./podcastAdLibrary";
 import { registerPassLockRoutes } from "./passLock";
 import { registerProfileLinkRoutes } from "./profileLinks";
+import { TODO_APP_STORE_URL } from "../shared/sharedStoreLink";
 import { registerHubChatRoutes } from "./hubChat";
 import { registerAssistantRoutes } from "./lifeAssistant";
 import { registerAppleHealthRoutes } from "./appleHealth";
@@ -2109,9 +2110,9 @@ export async function registerRoutes(
     notify: (userId, m) => notifyUser(userId, { title: m.title, body: m.body, url: m.url, tag: "sharing" }),
     inviteEmail: async (email, ownerName) => {
       const { data } = await getAdminSupabase().from("users").select("id").ilike("email", email).limit(1).maybeSingle();
-      if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared Kitchen with you`, body: "Tap to open it and accept.", url: "/#/pro?hub=life", tag: "sharing" }); return; }
+      if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared an app with you`, body: "Tap to see it and accept.", url: "/#/lifehub?go=linked", tag: "sharing" }); return; }
       const site = APP_URL.replace(/\/$/, "");
-      await sendEmail(email, `${ownerName} shared an app with you on Arise To Do`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Do.</p><p>Download Arise To Do, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${site}">Get Arise To Do</a></p>`, { brand: "Arise To Do" });
+      await sendEmail(email, `${ownerName} shared an app with you on Arise To Do`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Do.</p><p>To see what they shared and keep it up to date together, you need the Arise To Do app. This email guides you to download it: get it on the App Store or open it on the web, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${TODO_APP_STORE_URL}">Download Arise To Do on the App Store</a></p><p><a href="${site}/app#/lifehub?go=linked">Or open it on the web</a></p>`, { brand: "Arise To Do" });
     },
     // Accountability turned on for a linked person: the two share an Accountability space (server/accountability.ts).
     lifeWorkspace: {

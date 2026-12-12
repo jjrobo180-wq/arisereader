@@ -65,3 +65,9 @@ export function useMenuUse(hub: string, on: boolean): MenuUse {
   }, [hub, on, auth.token]);
   return use;
 }
+
+/** A side menu's scroll: up and down only. Anything that nudges it sideways (a trackpad swipe, a focused row) is put
+ *  straight back, so its words never slide off its left edge (the owner, Dec 12, 2026; quiet-menu.css stops the rest). */
+export function keepMenuStill(event: { currentTarget: HTMLElement }) {
+  if (event.currentTarget.scrollLeft !== 0) event.currentTarget.scrollLeft = 0;
+}

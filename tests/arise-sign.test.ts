@@ -306,7 +306,7 @@ test("Arise To Do's emails say Arise To Do, not Arise Reader: Arise Sign, meetin
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
   assert.match(routes, /supabaseSignStore\(getAdminSupabase\), sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Arise To Do" \}\)/);
   assert.match(routes, /gate: hubGate, sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Arise To Do" \}\)/);
-  assert.match(routes, /Get Arise To Do<\/a><\/p>`, \{ brand: "Arise To Do" \}\);/);
+  assert.match(routes, /Or open it on the web<\/a><\/p>`, \{ brand: "Arise To Do" \}\);/);
   assert.match(routes, /email: async \(to, subject, html\) => \(await sendEmail\(to, subject, html, \{ brand: "Arise To Do" \}\)\)\.sent/);
   assert.match(readFileSync(new URL("../server/meetingPoll.ts", import.meta.url), "utf8"), /fromName: senderFor\(req, poll\), brand: "Arise To Do" \}/);
   assert.match(readFileSync(new URL("../server/teacherMailbox.ts", import.meta.url), "utf8"), /emailDocument\(message\.subject, message\.html, deps\.appUrl, message\.brand \|\| ""\)/);

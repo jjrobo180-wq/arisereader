@@ -123,12 +123,12 @@ test("the Inbox panel opens beside the side menu and matches the quiet styles", 
   assert.match(read("client/src/components/notifSkins.css"), /\.hub-notif\[data-skin="quiet"\] \{/);
 });
 
-test("the Plugin Store in a quiet style: design 9 home, design 1 pages, hub menu or hubs strip", () => {
+test("the Plugin Store in a quiet style: design 9 home, design 1 pages, the hub menu beside it", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/); // on a phone too, in a phone look (tests/phone-looks.test.ts)
   assert.match(store, /const body = !query\.trim\(\) && sideSel === "discover" \? quietHome\(\) : sidebarView\("main"\);/);
-  assert.ok(store.includes('data-testid="quiet-store-nav-switch"') && store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
-  assert.match(store, /export const QUIET_NAV_KEY = "arise-store-quiet-nav";/);
+  // The hubs strip and its switch are gone (the owner, Dec 12, 2026): the hub's own menu sits beside the store.
+  assert.ok(!store.includes('data-testid="quiet-store-nav-switch"') && !store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
   assert.match(work, /onHome=\{\(\) => \{ setStore\(false\); closeApps\(\); setTab\("overview"\); \}\}/);
   assert.match(life, /onHome=\{\(\) => \{ setStore\(false\); setSection\("home"\); \}\}/);
   assert.ok(work.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}') && life.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}'));
@@ -149,18 +149,19 @@ test("each sub-hub has a ⋯ menu (edit, share, move, archive, delete) and can b
 
 test("dark mode for every quiet style: hub, store and Inbox", () => {
   for (const page of [work, life]) assert.ok(page.includes('data-quiet-night={quiet && night ? "" : undefined}'));
-  for (const id of ["finder", "ipad", "lilac"]) assert.ok(css.includes(`[data-quiet-night][data-quiet-look="${id}"] { --qn-page:`), id);
+  for (const id of ["finder", "ipad"]) assert.ok(css.includes(`[data-quiet-night][data-quiet-look="${id}"] { --qn-page:`), id);
+  // Lilac panel on a computer: the plain neutral dark, not violet (the owner, Dec 12, 2026).
+  assert.ok(!css.includes('[data-quiet-night][data-quiet-look="lilac"] { --qn-page:'), "lilac takes the neutral night colors");
   assert.match(css, /\[data-quiet-night\]\[data-quiet-look\] \{\n  --qn-page: #191919;/);
-  assert.ok(css.includes('[data-quiet-store][data-quiet-night] {') && css.includes('[data-quiet-store="lilac"][data-quiet-night]'));
+  assert.ok(css.includes('[data-quiet-store][data-quiet-night] {') && !css.includes('[data-quiet-store="lilac"][data-quiet-night]'));
   assert.ok(read("client/src/components/plugin-store/PluginStore.tsx").includes('data-quiet-night={quietStore && night ? "" : undefined}'));
   assert.ok(read("client/src/components/notifSkins.css").includes('.hub-notif[data-skin="quiet"][data-quiet-night]'));
 });
 
-test("quiet store: no sub-hub tabs in the header; sub-hubs sit in the hubs strip under their hub", () => {
+test("quiet store: the sub-hubs are tabs in the header, as everywhere else (the hubs strip went, Dec 12, 2026)", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.ok(store.includes('{subKids.length > 0 && !quietStore && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">'));
-  assert.match(store, /\{h === subRoot && subKids\.map\(\(k\) => \{ const on = subOpenId === k\.id;/);
-  assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(hubHash(k.id))}"));
+  assert.ok(store.includes('{subKids.length > 0 && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">'));
+  assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(t.href)}"));
 });
 
 test("the quiet store keeps its look after a hub or sub-hub switch (the look is watched, not read once)", () => {
@@ -183,4 +184,12 @@ test("Side hubs shows its strip of hubs on a computer too, in every hub (Dec 8, 
   assert.match(css, /\[data-quiet-look="side"\] \{ padding-left: 64px; \}/);
   assert.match(css, /\[data-quiet-look="side"\] aside\[data-quiet-menu\] nav\[aria-label="Switch app"\],/);
   assert.ok(!MENU_LOOKS.find((m) => m.id === "side")!.detail.includes("On a computer, the Quiet menu"));
+});
+
+test("the computer's side menu: no lilac wash, one left edge, and it never slides sideways (Dec 12, 2026)", () => {
+  assert.ok(css.includes('[data-quiet-look="lilac"] { background: #f7f7f5 !important; }'), "the menu around the page is the plain quiet gray");
+  assert.ok(!/hub-notif\[data-skin="quiet"\]\[data-quiet-look="lilac"\] \{[^}]*--nf-(ink|hover|chip)/.test(read("client/src/components/notifSkins.css")), "the notifications panel is plain white / plain dark");
+  assert.match(css, /aside\[data-quiet-menu\], aside\[data-quiet-menu="work"\] > div, aside\[data-hub-side\][^{]*\{\n  overflow-x: hidden !important; overscroll-behavior-x: none;/);
+  assert.match(css, /aside\[data-quiet-menu\] button\.quiet-group > svg \{ order: -1; width: 14px; height: 14px; margin: 0 3px; \}/);
+  for (const page of [work, life]) assert.ok(page.includes("onScroll={keepMenuStill}"));
 });

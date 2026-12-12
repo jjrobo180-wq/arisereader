@@ -334,7 +334,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
       .then(function (j) {
         items = (j.items || []).filter(function (p) { return p && p.name; });
         byId = {}; items.forEach(function (p) { byId[p.id] = p; });
-        $("#q").placeholder = "Search " + items.length + " plugins";
+        var nPlug = items.filter(function (p) { return p.kind === "plugin"; }).length;
+        $("#q").placeholder = nPlug === items.length ? "Search " + nPlug + " plugins" : "Search " + nPlug + " plugins and templates";
         draw();
         var want = decodeURIComponent(location.hash.slice(1)); if (want && byId[want]) openDetail(byId[want]);
       })
