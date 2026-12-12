@@ -123,9 +123,12 @@ export type LifeTaskShape = {
   repeatDays?: string;
   /** The Tasks designs' steps, Doing, box and card color (shared/taskDesigns.ts), kept both ways. */
   steps?: Task["steps"]; status?: Task["status"]; quad?: Task["quad"]; color?: string;
+  /** People tagged on it and who tagged them (shared/taskTags.ts), kept both ways. */
+  tags?: Task["tags"]; taggedBy?: number;
 };
-const designFields = (t: Pick<Task, "steps" | "status" | "quad" | "color">) => ({
+const designFields = (t: Pick<Task, "steps" | "status" | "quad" | "color" | "tags" | "taggedBy">) => ({
   ...(t.steps?.length ? { steps: t.steps } : {}), ...(t.status ? { status: t.status } : {}), ...(t.quad ? { quad: t.quad } : {}), ...(t.color ? { color: t.color } : {}),
+  ...(t.tags?.length ? { tags: t.tags, ...(t.taggedBy ? { taggedBy: t.taggedBy } : {}) } : {}),
 });
 const RECUR_OUT: Record<LifeTaskShape["repeat"], string> = { none: "", daily: "Daily", weekly: "Weekly", monthly: "Monthly" };
 const RECUR_IN: Record<string, LifeTaskShape["repeat"]> = { Daily: "daily", Weekly: "weekly", Monthly: "monthly" };

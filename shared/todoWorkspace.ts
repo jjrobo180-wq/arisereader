@@ -42,7 +42,10 @@ export function validateWorkspace(input: unknown): input is Record<string, any> 
       || (row.steps !== undefined && (!Array.isArray(row.steps) || row.steps.length > 50 || row.steps.some((s: any) => !s || typeof s !== "object" || typeof s.id !== "string" || s.id.length > 40 || typeof s.title !== "string" || s.title.length > 200 || typeof s.done !== "boolean")))
       || (row.status !== undefined && row.status !== "doing")
       || (row.quad !== undefined && !["now", "plan", "hand", "later"].includes(row.quad))
-      || (row.color !== undefined && (typeof row.color !== "string" || !/^#[0-9a-f]{6}$/i.test(row.color)))) return false;
+      || (row.color !== undefined && (typeof row.color !== "string" || !/^#[0-9a-f]{6}$/i.test(row.color)))
+      // People tagged on it (shared/taskTags.ts).
+      || (row.tags !== undefined && (!Array.isArray(row.tags) || row.tags.length > 20 || row.tags.some((p: any) => !p || typeof p !== "object" || !Number.isSafeInteger(p.id) || typeof p.name !== "string" || p.name.length > 60)))
+      || (row.taggedBy !== undefined && !Number.isSafeInteger(row.taggedBy))) return false;
     taskIds.add(row.id);
   }
   return true;

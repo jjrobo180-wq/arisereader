@@ -43,6 +43,23 @@ const K = {
 const hubUrl = (hub: ChatHub, conv: string, msg?: string) =>
   `/#/${hub === "work" ? "workhub" : hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(conv)}${msg ? `&m=${msg}` : ""}`;
 
+/**
+ * Everyone this person shares a chat or a team with, in any hub (tagging people on to-dos, server/taskTags.ts).
+ * Read straight from Chat's own records, so it is always who they talk to now.
+ */
+export async function chatPeopleOf(kv: KV, userId: number): Promise<Person[]> {
+  const me = cleanMe((await kv.get(K.me(userId)))?.value);
+  const keys = [...me.teams.map(K.team), ...me.chats.map(K.chat)];
+  const rows = kv.getMany ? await kv.getMany(keys) : new Map((await Promise.all(keys.map(async (k) => [k, await kv.get(k)] as const))).filter((r) => r[1]) as [string, { value: any; at: number }][]);
+  const people = new Map<number, string>();
+  for (const k of keys) {
+    const v = rows.get(k)?.value as Team | Chat | undefined;
+    if (!v || !Array.isArray(v.members) || !v.members.some((m) => m.id === userId)) continue;
+    for (const m of v.members) if (m.id !== userId && Number.isSafeInteger(m.id)) people.set(m.id, String(m.name || "Someone").slice(0, 60));
+  }
+  return [...people].map(([id, name]) => ({ id, name }));
+}
+
 export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps: TeamChatDeps) {
   const kv = deps.kv;
   const nowMs = () => (deps.now ?? Date.now)();

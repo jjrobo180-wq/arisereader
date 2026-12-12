@@ -119,6 +119,7 @@ import { setTheme as setHubTheme } from "@shared/hubLayout";
 import WidgetBoard from "@/components/widgets/WidgetBoard";
 import { cleanWidgets } from "@shared/widgets";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
+import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
 import { useAuth } from "@/context/AuthContext";
 import { Redirect, useLocation } from "wouter";
 import { appHref, goToReader, goToSignIn, isHubAccount, rememberHub } from "@/lib/hubs";
@@ -732,6 +733,9 @@ function TeacherHubPage() {
     if (!appsBlocked(plan, "work", appsIn("work", prev), appsIn("work", value))) return value;
     return prev;
   }), [setWorkspaceRaw]);
+  // Tagging people on to-dos (shared/taskTags.ts): kept up to date on the server whichever screen is open.
+  useTaskTagSync({ token, me: user?.id, hub: tagHubKey("work", space?.id), tasks: workspace.tasks, ready: canUseHub && loaded && !loadError && !needsPlan,
+    setTasks: (fn) => setWorkspace((p) => ({ ...p, tasks: fn(p.tasks) })) });
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */
   /** The plugin open now, when it can be filled with AI (shared/teacherHub.ts HUB_IMPORT: each list and its screen). */
   const fillKind: HubImportKind | null = HUB_IMPORT_KINDS.find((k) => k !== "emails" && k !== "tasks" && HUB_IMPORT[k].tab === tab) ?? null; // Tasks has its own, beside Customize
