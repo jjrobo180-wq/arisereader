@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       - name: Bundle
         run: |
-          if [[ "${{ matrix.flavor }}" == "fit" ]]; then VITE_NATIVE_APP=fit npx vite build; else npx vite build; fi
+          if [[ "${{ matrix.flavor }}" == "fit" ]]; then VITE_NATIVE_APP=fit NODE_OPTIONS=--max-old-space-size=6144 npx vite build; else NODE_OPTIONS=--max-old-space-size=6144 npx vite build; fi
           rm -rf ${{ matrix.dir }}/ios-app/www && mkdir -p ${{ matrix.dir }}/ios-app/www && cp -R dist/public/. ${{ matrix.dir }}/ios-app/www/
       - working-directory: ${{ matrix.dir }}/ios-app
         run: npm install --no-audit --no-fund

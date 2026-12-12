@@ -32,7 +32,7 @@ jobs:
       - run: npm ci
       - name: Build (for the app's stylesheet) and the preview page
         run: |
-          npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build
           mkdir -p dist/public/office-preview
           npx esbuild script/officePreview.tsx --bundle --format=esm --jsx=automatic --loader:.css=css --define:process.env.NODE_ENV='"production"' --define:import.meta.env='{"VITE_NATIVE_APP":""}' --alias:@=./client/src --alias:@shared=./shared --outdir=dist/public/office-preview --entry-names=main
           CSS=$(ls -S dist/public/assets/*.css | head -1 | sed 's#^dist/public##')

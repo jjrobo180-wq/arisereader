@@ -40,7 +40,7 @@ jobs:
       - name: Bundle A.R.I.S.E. application locally
         run: |
           # To Duo alone: no other product's pages, apps or files (vite.todo.config.ts; App Review 2.5.19).
-          npx vite build --config vite.todo.config.ts
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config vite.todo.config.ts
           bash .github/scripts/prune_todo_bundle.sh dist/public
           rm -rf arisetodo/ios-app/www
           mkdir -p arisetodo/ios-app/www
@@ -79,7 +79,7 @@ jobs:
           xcrun simctl launch "$DEVICE" com.arisereader.arisetodo
           sleep 12
           # Still running after launch (iOS stops an app that can't start, e.g. without the UIScene life cycle).
-          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep -q "UIKitApplication:com.arisereader.arisetodo"; then
+          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep "UIKitApplication:com.arisereader.arisetodo" >/dev/null; then
             echo "::error title=Launch::The app quit right after it opened on the iOS simulator"
             xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS[c] "com.arisereader.arisetodo"' | tail -40 || true
             exit 1

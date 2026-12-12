@@ -1,6 +1,7 @@
 # Is the website running the latest master? Asks arisetodo.com/api/version (server/version.ts) which commit it runs
 # and compares it with master, checking again every 30 seconds for up to 20 minutes while a deploy finishes.
 # Run it from the Actions tab (or `gh workflow run live-version.yml`) after a merge. Dec 3, 2026.
+# A newer commit going live first also counts (Dec 12, 2026): it holds the wanted one, so the site is up to date.
 name: Is the website up to date
 on:
   workflow_dispatch:
@@ -9,6 +10,8 @@ on:
         description: "The commit to wait for (blank: the newest master)"
         required: false
         default: ""
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -17,6 +20,8 @@ jobs:
       - name: Compare the live site with master
         env:
           WANT: ${{ inputs.commit || github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           echo "Waiting for the website to run ${WANT:0:8}"
           for i in $(seq 1 40); do
@@ -27,6 +32,14 @@ jobs:
             if [ -n "$live" ] && [ "${live:0:8}" = "${WANT:0:8}" ]; then
               echo "::notice::The website is up to date: it runs ${live:0:8} (started $started)."
               exit 0
+            fi
+            # A newer master commit went live first: it contains the wanted one, so that counts as up to date.
+            if [ -n "$live" ] && echo "$live" | grep -E '^[0-9a-f]{7,40}$' >/dev/null; then
+              rel=$(gh api "repos/$REPO/compare/${WANT}...${live}" --jq .status 2>/dev/null || true)
+              if [ "$rel" = "ahead" ] || [ "$rel" = "identical" ]; then
+                echo "::notice::The website is up to date: it runs ${live:0:8}, which is newer than ${WANT:0:8} and includes it (started $started)."
+                exit 0
+              fi
             fi
             sleep 30
           done
