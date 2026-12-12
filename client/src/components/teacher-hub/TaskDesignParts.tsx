@@ -5,7 +5,8 @@
 import { isCheckinTask } from "@shared/checkinTasks";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, Plus, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
+import { Check, MapPin, MoreHorizontal, Plus, Sparkles, Trash2, WandSparkles, X } from "lucide-react";
+import { AddDetails, draftFields, type AddDraft } from "./TaskAddDetails";
 import { friendlyDate, addDays } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { repeatLabel, type TaskView } from "@shared/hubTasks";
@@ -45,6 +46,8 @@ export type DesignProps = {
   empty: string;
   /** The app is in night mode (Compact follows it). */
   night: boolean;
+  /** Names to tag on a to-do while adding it: students in WorkHub, the family in LifeHub and FamilyHub. */
+  people?: string[];
 };
 
 // ─── Each prototype's colors and type ────────────────────────────────────────
@@ -111,28 +114,41 @@ export function addFromText(p: DesignProps, text: string, extra: Partial<Task> =
   });
 }
 
-/** The add row; `highlight` shows the words it read (design 1) and what they became, as you type. */
+/** The add row; `highlight` shows the words it read (design 1) and what they became, as you type. Its ⋯ button
+ *  (Dec 12, 2026) opens the details (TaskAddDetails.tsx): date, time, person, place and more, set before adding. */
 export function AddRow({ p, k, placeholder, extra, highlight = false, className = "", style, onAdded, autoFocus = false, inputClass = "" }: {
   p: DesignProps; k: Tokens; placeholder?: string; extra?: Partial<Task>; highlight?: boolean; className?: string; style?: CSSProperties; onAdded?: (id: string | null) => void; autoFocus?: boolean; inputClass?: string;
 }) {
   const [text, setText] = useState("");
-  const q = highlight && text ? parseQuickTask(text, p.today, p.lists) : null;
-  const submit = (e: FormEvent) => { e.preventDefault(); const id = addFromText(p, text, extra); if (text.trim()) { setText(""); onAdded?.(id); } };
+  const [more, setMore] = useState(false);
+  const [draft, setDraft] = useState<AddDraft>({});
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const q = (highlight || more) && text ? parseQuickTask(text, p.today, p.lists) : null;
+  const shown = highlight ? q : null;
+  const reset = () => { setText(""); setDraft({}); setMore(false); };
+  const submit = (e: FormEvent) => { e.preventDefault(); const id = addFromText(p, text, { ...extra, ...draftFields(draft, p.today) }); if (text.trim()) { reset(); onAdded?.(id); } };
   const tint: Record<string, CSSProperties> = { date: { background: "var(--tdc-eef2ff,#eef2ff)", color: "#3b5bdb" }, time: { background: "var(--tdc-eef2ff,#eef2ff)", color: "#3b5bdb" }, priority: { background: "var(--tdc-fbe4e2,#fbe4e2)", color: "#b42318" }, list: { background: "var(--tdc-def7ec,#def7ec)", color: "#0f766e" } };
   return <form onSubmit={submit} className={className} style={style} data-testid="design-add">
-    <div className="relative">
-      {q && q.parts.length > 0 && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre ${inputClass}`} style={{ color: "transparent" }}>
-        {(() => { const out: ReactNode[] = []; let at = 0; q.parts.forEach((x, i) => { out.push(text.slice(at, x.start)); out.push(<mark key={i} className="rounded px-0" style={{ ...tint[x.kind], color: "transparent" }}>{text.slice(x.start, x.end)}</mark>); at = x.end; }); out.push(text.slice(at)); return out; })()}
-      </div>}
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder ?? p.quickPlaceholder} aria-label="Add a to-do" data-testid="tasks-quick-add" autoFocus={autoFocus}
-        className={`relative w-full bg-transparent outline-none ${inputClass}`} style={{ color: k.ink, fontFamily: k.font }} />
+    <div className="flex items-center gap-1">
+      <div className="relative min-w-0 flex-1">
+        {shown && shown.parts.length > 0 && <div aria-hidden="true" className={`pointer-events-none absolute inset-0 overflow-hidden whitespace-pre ${inputClass}`} style={{ color: "transparent" }}>
+          {(() => { const out: ReactNode[] = []; let at = 0; shown.parts.forEach((x, i) => { out.push(text.slice(at, x.start)); out.push(<mark key={i} className="rounded px-0" style={{ ...tint[x.kind], color: "transparent" }}>{text.slice(x.start, x.end)}</mark>); at = x.end; }); out.push(text.slice(at)); return out; })()}
+        </div>}
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder ?? p.quickPlaceholder} aria-label="Add a to-do" data-testid="tasks-quick-add" autoFocus={autoFocus}
+          className={`relative w-full bg-transparent outline-none ${inputClass}`} style={{ color: k.ink, fontFamily: k.font }} />
+      </div>
+      <button type="button" onClick={() => { setMore((m) => !m); inputRef.current?.focus(); }} aria-expanded={more} aria-label="Add details: date, time, person, place and more" title="Date, time, person, place and more"
+        data-testid="add-more" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style={more ? { background: k.raised, color: k.ink } : { color: k.muted }}>
+        <MoreHorizontal className="h-4 w-4" /></button>
     </div>
-    {q && (q.dueDate || q.priority || q.listId) && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="design-add-read">
-      {q.dueDate && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>{friendlyDate(q.dueDate, p.today)}{q.dueTime ? ` · ${clock12(q.dueTime)}` : ""}</span>}
-      {q.priority && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>High</span>}
-      {q.listId && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>{p.lists.find((l) => l.id === q.listId)?.name}</span>}
+    {shown && !more && (shown.dueDate || shown.priority || shown.listId) && <div className="mt-2 flex flex-wrap gap-1.5" data-testid="design-add-read">
+      {shown.dueDate && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>{friendlyDate(shown.dueDate, p.today)}{shown.dueTime ? ` · ${clock12(shown.dueTime)}` : ""}</span>}
+      {shown.priority && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>High</span>}
+      {shown.listId && <span className="rounded-full px-2.5 py-1 text-[12px]" style={{ background: k.raised, color: k.ink }}>{p.lists.find((l) => l.id === shown.listId)?.name}</span>}
     </div>}
-    {q && text.trim() && <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={() => setText("")} className="min-h-9 rounded-lg px-3.5 text-[13px] font-semibold" style={{ background: k.raised, color: k.ink }}>Cancel</button><button type="submit" className="min-h-9 rounded-lg px-3.5 text-[13px] font-semibold" style={{ background: k.accent, color: k.accentInk }}>Add</button></div>}
+    {more && <AddDetails p={p} k={k} draft={draft} setDraft={setDraft} read={q ? { dueDate: q.dueDate || undefined, dueTime: q.dueTime || undefined, priority: !!q.priority, listId: q.listId || undefined } : undefined} />}
+    {(more || (highlight && text.trim())) && <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={reset} className="min-h-9 rounded-lg px-3.5 text-[13px] font-semibold" style={{ background: k.raised, color: k.ink }}>Cancel</button>
+      <button type="submit" disabled={!text.trim()} data-testid="add-submit" className="min-h-9 rounded-lg px-3.5 text-[13px] font-semibold disabled:opacity-50" style={{ background: k.accent, color: k.accentInk }}>Add</button></div>}
   </form>;
 }
 
@@ -202,6 +218,10 @@ export function DetailBody({ p, task, k, onDone, actions = "quiet" }: { p: Desig
       <div className={row}><span className={label} style={{ color: k.muted }}>{whoLabel(p)}</span>
         <input key={`${task.id}-${task.student || ""}`} defaultValue={task.student || ""} placeholder="No one" aria-label={whoLabel(p)} onBlur={(e) => { const v = e.target.value.trim().slice(0, 100); if (v !== (task.student || "")) p.act.patch(task.id, { student: v || undefined }); }}
           className="min-h-9 min-w-0 flex-1 rounded-md bg-transparent outline-none placeholder:opacity-60" style={field} /></div>
+      <div className={row}><span className={label} style={{ color: k.muted }}>Place</span>
+        <input key={`${task.id}-${task.location || ""}`} defaultValue={task.location || ""} placeholder="Nowhere set" aria-label="Place" onBlur={(e) => { const v = e.target.value.trim().slice(0, 160); if (v !== (task.location || "")) p.act.patch(task.id, { location: v || undefined }); }}
+          className="min-h-9 min-w-0 flex-1 rounded-md bg-transparent outline-none placeholder:opacity-60" style={field} />
+        {task.location && <a href={`https://maps.apple.com/?q=${encodeURIComponent(task.location)}`} target="_blank" rel="noreferrer" aria-label={`Open ${task.location} in Maps`} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded" style={{ color: k.muted }}><MapPin className="h-4 w-4" /></a>}</div>
     </div>
     <p className="mb-1.5 mt-4 text-[12px] font-semibold" style={{ color: k.muted }}>Steps{steps.length ? ` · ${steps.filter((s) => s.done).length} of ${steps.length}` : ""}</p>
     <ul>{steps.map((s) => <li key={s.id} className="group flex min-h-10 items-center gap-2.5 text-[14px]">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEven
 import { addDays, friendlyDate } from "@shared/hubDates";
 import { clock12, type Task } from "@shared/teacherHub";
 import { CARD_COLORS, cardColor, focusQueue, nextStep, shortId, statusOf } from "@shared/taskDesigns";
+import { AddDetails, draftFields, type AddDraft } from "./TaskAddDetails";
 import { AddRow, Check2, DesignTools, DetailBody, PopMenu, Sheet, TOKENS, tok, addFromText, isLate, useHoldMenu, useKeys, type DesignProps, type MenuItem, type Tokens } from "./TaskDesignParts";
 
 const open = (xs: Task[]) => xs.filter((t) => !t.archived && !t.done);
@@ -293,6 +294,7 @@ export function Notes({ p }: { p: DesignProps }) {
   const hold = useHoldMenu();
   const [detail, setDetail] = useState<string | null>(null);
   const [taking, setTaking] = useState(false);
+  const [draft, setDraft] = useState<AddDraft>({});
   const [title, setTitle] = useState("");
   const [lines, setLines] = useState<string[]>([]);
   const [line, setLine] = useState("");
@@ -301,7 +303,7 @@ export function Notes({ p }: { p: DesignProps }) {
   const cards = open(p.tasks.filter(inList(p))).sort((a, b) => (isLate(b, p.today) ? 1 : 0) - (isLate(a, p.today) ? 1 : 0) || (a.priority === "high" ? -1 : 0) - (b.priority === "high" ? -1 : 0) || byDue(a, b));
   const legend = p.lists.slice(0, 4).map((l, i) => ({ name: l.name, color: CARD_COLORS[1 + (i % 4)] }));
   const take = (e?: FormEvent) => { e?.preventDefault(); const tt = title.trim(); const extraLine = line.trim(); const steps = [...lines, ...(extraLine ? [extraLine] : [])].filter(Boolean).map((s) => ({ id: newId(), title: s.slice(0, 200), done: false }));
-    if (tt) { const id = addFromText(p, tt); if (id && steps.length) p.act.patch(id, { steps }); } setTitle(""); setLines([]); setLine(""); setTaking(false); };
+    if (tt) { const id = addFromText(p, tt, draftFields(draft, p.today)); const all = [...(draft.steps || []), ...steps]; if (id && steps.length) p.act.patch(id, { steps: all }); } setTitle(""); setLines([]); setLine(""); setDraft({}); setTaking(false); };
   const toggleStep = (t: Task, sid: string) => p.act.patch(t.id, { steps: (t.steps || []).map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) });
   const card = (t: Task) => { const l = isLate(t, p.today); const label = [l ? "LATE" : "", t.priority === "high" ? "HIGH" : ""].filter(Boolean).join(" · ");
     return <div key={t.id} {...hold.bind(t.id)} className="rounded-[14px] p-3 lg:rounded-[16px] lg:p-3.5" style={{ background: cardColor(t, p.lists, p.today) }} data-testid="task-row" data-task-id={t.id}>
@@ -331,7 +333,8 @@ export function Notes({ p }: { p: DesignProps }) {
         {taking && <>
           {lines.map((x, i) => <p key={i} className="m-0 flex items-center gap-1.5 py-1 text-[13px]"><span aria-hidden="true">☐</span><span className="flex-1">{x}</span><button type="button" onClick={() => setLines(lines.filter((_, j) => j !== i))} aria-label={`Remove ${x}`} className="h-7 w-7" style={{ color: k.muted }}>×</button></p>)}
           <input value={line} onChange={(e) => setLine(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (line.trim()) { setLines([...lines, line.trim()]); setLine(""); } } }} placeholder="☐ Add a checklist item" aria-label="Checklist item" className="min-h-9 w-full bg-transparent text-[13px] outline-none placeholder:text-[color:#8a83a8]" />
-          <div className="flex justify-end gap-2 pb-2 pt-1"><button type="button" onClick={() => { setTitle(""); setLines([]); setLine(""); setTaking(false); }} className="min-h-9 rounded-full px-3.5 text-[13px] font-semibold" style={{ background: k.raised }}>Cancel</button><button type="submit" className="min-h-9 rounded-full px-3.5 text-[13px] font-semibold text-white" style={{ background: k.accent }}>Add</button></div></>}
+          <AddDetails p={p} k={k} draft={draft} setDraft={setDraft} />
+          <div className="flex justify-end gap-2 pb-2 pt-1"><button type="button" onClick={() => { setTitle(""); setLines([]); setLine(""); setDraft({}); setTaking(false); }} className="min-h-9 rounded-full px-3.5 text-[13px] font-semibold" style={{ background: k.raised }}>Cancel</button><button type="submit" className="min-h-9 rounded-full px-3.5 text-[13px] font-semibold text-white" style={{ background: k.accent }}>Add</button></div></>}
       </form>
       <div className="grid items-start gap-2 lg:gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {columns.map((xs, c) => <div key={c} className="flex flex-col gap-2 lg:gap-3">{xs.map(card)}{c === (cards.length % cols) && newCard}</div>)}

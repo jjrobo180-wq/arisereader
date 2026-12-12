@@ -229,7 +229,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
       <TaskDesignView p={{ design, tasks: daily?.settings.on ? [...workspace.tasks, ...checkinTasks(daily.items, today)] : workspace.tasks, lists, today, listId, setList: setListPick, listName, view, setView, views, search, setSearch,
         toggle: (t) => { if (!isCheckinTask(t.id)) return toggle(t); const c = daily?.items.find((x) => x.id === checkinIdOf(t.id)); if (c && daily!.toggle(c) === "open") setCheckinOpen(c.id); },
         edit: (id) => (isCheckinTask(id) ? setCheckinOpen(checkinIdOf(id)) : setEditing({ id })),
-        act: checkinSafeActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
+        people: [...(plain ? [] : workspace.students.map((x) => x.name)), ...(arise?.people || [])], act: checkinSafeActs, submitAsk: (text) => sendAsk(text, listId !== "all" ? { listId } : {}), quickPlaceholder, newAsks, onArise: arise ? () => { setAiTab(true); openAsk(null); } : undefined,
         customize: lookMenu, fill: () => setFilling(true), hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} />
       {filling && <HubImport token={token} students={plain ? [] : workspace.students.map((x) => x.name)} only="tasks" onAdd={fillTasks} onClose={() => setFilling(false)} />}
       {daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
