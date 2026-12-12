@@ -3,6 +3,7 @@
 // print or present). Students, the teacher's notes and answer keys go out only when the teacher turns each on for
 // the link (Nov 30, 2026: "allow the viewer to have access to the links and documents, the notes, students");
 // each is off until then.
+import { ownedPath } from "./ownedPath";
 import {
   BEHAVIOR_LABEL, CHECK_LABEL, PARTICIPATION_LABEL, abDayOf, addDays, cleanAbCalendar, cleanClasses, cleanLessons, rosterOf, withCalendar, type AbType,
   type GenSlide, type GenWorksheet, type LessonClass, type LessonMaterial, type LessonPlan, MATERIAL_LABEL,
@@ -99,5 +100,5 @@ export function sharePlans(workspace: any, teacher: string, from: string, to: st
 export function sharedFilePath(workspace: any, userId: number, lessonId: string, materialId: string, show: ShareShow = SHARE_SHOW_NONE): { path: string; name: string } | null {
   const l = cleanLessons(workspace?.lessons).find((x) => x.id === lessonId && x.status !== "idea");
   const f = l?.files?.find((x) => x.id === materialId && (show.keys || x.kind !== "answerKey"));
-  return f?.path && f.path.startsWith(`${userId}/`) ? { path: f.path, name: f.name } : null;
+  return f?.path && ownedPath(f.path, `${userId}/`) ? { path: f.path, name: f.name } : null;
 }

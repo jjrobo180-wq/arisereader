@@ -43,3 +43,16 @@ export function togglePin(pins: string[], id: string): string[] | null {
   if (pins.includes(id)) return pins.filter((x) => x !== id);
   return pins.length >= MAX_PINS ? null : [...pins, id];
 }
+
+/** Tasks, Calendar and Notes (the owner, Dec 12, 2026: "tasks, calendar and notes need to be in their separate section
+ * so it's easily accessible all the time"). Every hub's menu shows them in their own section right under Home, always
+ * open, in this order, and leaves them out of Pinned and the folded groups so each shows once. */
+export const ESSENTIAL_IDS = ["tasks", "calendar", "notes"] as const;
+const essentialRank = (id: string) => (ESSENTIAL_IDS as readonly string[]).indexOf(id.replace(/^x:/, ""));
+/** True for Tasks, Calendar and Notes. */
+export const isEssential = (id: string) => essentialRank(id) >= 0;
+/** The menu split into Tasks, Calendar and Notes (in that order, those the hub has) and everything else. */
+export function splitMenuEssentials<T>(items: T[], idOf: (t: T) => string): { essentials: T[]; rest: T[] } {
+  const essentials = items.filter((t) => isEssential(idOf(t))).sort((a, b) => essentialRank(idOf(a)) - essentialRank(idOf(b)));
+  return { essentials, rest: items.filter((t) => !isEssential(idOf(t))) };
+}

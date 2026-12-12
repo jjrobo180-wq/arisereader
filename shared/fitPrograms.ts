@@ -2,12 +2,19 @@
 // goals, experience, length, using YouTube videos, instructions"). 30 for women, 30 for men, 40 for anyone.
 // Every exercise is from the catalog, so each one plays its YouTube form video and shows its cues; each
 // program has "how" instructions (warm-up, progression, deloads). Programs' filters are below.
+// Dec 12, 2026 (the owner: "add 200 more different, quality, fill in every category"): 50 more for women,
+// 50 more for men and 100 more for anyone, across every goal, level and length.
 import type { Program, ProgramFor, ProgramGoal } from "./fit";
 import { WOMEN_PROGRAMS } from "./fitProgramsWomen";
 import { MEN_PROGRAMS } from "./fitProgramsMen";
 import { ANYONE_PROGRAMS } from "./fitProgramsAnyone";
+import { WOMEN_PROGRAMS_2 } from "./fitProgramsWomen2";
+import { MEN_PROGRAMS_2 } from "./fitProgramsMen2";
+import { ANYONE_PROGRAMS_2 } from "./fitProgramsAnyone2";
+import { ANYONE_PROGRAMS_3 } from "./fitProgramsAnyone3";
 
-export const MORE_PROGRAMS: Program[] = [...WOMEN_PROGRAMS, ...MEN_PROGRAMS, ...ANYONE_PROGRAMS];
+export const MORE_PROGRAMS: Program[] = [...WOMEN_PROGRAMS, ...MEN_PROGRAMS, ...ANYONE_PROGRAMS,
+  ...WOMEN_PROGRAMS_2, ...MEN_PROGRAMS_2, ...ANYONE_PROGRAMS_2, ...ANYONE_PROGRAMS_3];
 
 /** The goal the first 13 programs (written before the library) are filed under. */
 const FIRST_GOALS: Record<string, ProgramGoal> = {

@@ -17,7 +17,7 @@ import { lockPageScroll } from "@/lib/scrollLock";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
-import { groupMenu } from "@shared/menuGroups";
+import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
 import type { PhoneMenuItem } from "./PhoneMenu";
 import { CLOSE_STORE_EVENT } from "./PhoneTabBar";
@@ -205,12 +205,16 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const starred = (item: PhoneMenuItem, node: ReactNode) => <div key={item.id} className="plm-pinrow">{node}
     <PinStar on={pins.includes(item.id)} label={item.label} onToggle={() => togglePinned(item.id)} className="plm-star" /></div>;
   const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") => {
-    const pinned = pins.map((id) => list.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
+    // Tasks, Calendar and Notes in their own section on top, always open (Dec 12, 2026); not repeated below.
+    const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
+    const pinned = pins.map((id) => rest.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
     return <>
+      {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
+      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{draw(item, list.indexOf(item))}</Fragment>)}
       {/* Pinned: the starred plugins, on top and always open (20 at most). */}
       {pinned.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-pinned">Pinned</div>}
       {pinned.map((item) => starred(item, draw(item, list.indexOf(item))))}
-      {groupMenu(list, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
+      {groupMenu(rest, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
       const on = openGroups.has(group) || inGroup.some((x) => x.active);
       return <Fragment key={group}>
         <button type="button" className={headClass} aria-expanded={on} onClick={() => toggleGroup(group)} data-testid={`phone-look-group-${group}`}>

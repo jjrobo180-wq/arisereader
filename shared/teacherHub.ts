@@ -60,6 +60,8 @@ export type Task = { id: string; /** Things it is linked to (shared/hubLinks.ts)
   notes?: string;
   /** The student it is an action step for (IEP student cards, shared/studentTodos.ts). */
   student?: string;
+  /** Where it happens: a store, an address, a room (set while adding, Dec 12, 2026). */
+  location?: string;
   /** Set when the to-do came from the Apple Reminders app (see shared/appleReminders.ts): which reminder it is. */
   appleId?: string;
   /** Set when the to-do was made from a saved email (see shared/hubEmails.ts). */

@@ -29,7 +29,7 @@ jobs:
       - name: Build the app's pages with the "inside the iPhone app" checks on
         run: |
           grep -rl 'window.location.protocol === "capacitor:"' client/src | xargs sed -i 's/window.location.protocol === "capacitor:"/true/g'
-          VITE_NATIVE_APP=${{ matrix.flavor }} npx vite build
+          VITE_NATIVE_APP=${{ matrix.flavor }} NODE_OPTIONS=--max-old-space-size=6144 npx vite build
       - name: Install Playwright and Chromium
         run: |
           npm i --no-save playwright@1.49.1

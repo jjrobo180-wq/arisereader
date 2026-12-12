@@ -115,7 +115,7 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
     await page.getByTestId("plugin-search-clear").click(); await page.waitForTimeout(400);
     note(`${label}: cleared: search empty ${await search.inputValue() === ""}, back to browsing ${await page.getByTestId("plugin-tier-premium").isVisible()}`);
     await search.fill("final grade"); await page.waitForTimeout(400);
-    await page.getByTestId("plugin-results-mini").locator('[role="button"]').first().click(); await page.waitForTimeout(800);
+    await page.getByTestId("plugin-results-mini").locator('li button').first().click(); await page.waitForTimeout(800);
     note(`${label}: detail: ${(await page.getByTestId("plugin-detail").locator("h3").textContent().catch(() => ""))} · ${(await page.getByTestId("plugin-detail-kind").textContent().catch(() => ""))}`);
     await shot("6-detail");
     // Escape closes the page, then clears the search.

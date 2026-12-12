@@ -4,6 +4,7 @@
 import type { Express } from "express";
 import { storage } from "./storage";
 import { CGMS_TOP_READER_NOV_2026, DEFAULT_LOOK, cleanChallenges, topReaderForSchool, topReaderPhase, type TopReaderChallenge } from "../shared/topReader";
+import { plainError } from "./plainError";
 
 export const READER_CHALLENGES_KEY = "reader_challenges";
 
@@ -31,7 +32,7 @@ export function registerReaderChallengeAdmin(app: Express, deps: Deps) {
       const list = saved ?? [{ ...CGMS_TOP_READER_NOV_2026, schoolIds: schools.filter((s) => topReaderForSchool(s.name)).map((s) => s.id), on: true, look: DEFAULT_LOOK }];
       res.json({ challenges: list.map((c) => ({ ...c, phase: topReaderPhase(c) })), schools: schools.map((s) => ({ id: s.id, name: s.name })), saved: !!saved });
     } catch (e: any) {
-      res.status(500).json({ message: e?.message || "Couldn't load the challenges." });
+      res.status(500).json({ message: plainError(e, "Couldn't load the challenges.") });
     }
   });
   app.put("/api/admin/reader-challenges", deps.auth, deps.admin, async (req: any, res) => {
@@ -40,7 +41,7 @@ export function registerReaderChallengeAdmin(app: Express, deps: Deps) {
       await deps.save(list);
       res.json({ challenges: list.map((c) => ({ ...c, phase: topReaderPhase(c) })) });
     } catch (e: any) {
-      res.status(500).json({ message: e?.message || "Couldn't save the challenges." });
+      res.status(500).json({ message: plainError(e, "Couldn't save the challenges.") });
     }
   });
 }

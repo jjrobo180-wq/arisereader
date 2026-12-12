@@ -66,7 +66,7 @@ jobs:
               xcrun simctl terminate "$W" com.arisereader.podplus.watchkitapp; xcrun simctl launch "$W" com.arisereader.podplus.watchkitapp -pwSwipe YES; sleep 22; xcrun simctl io "$W" screenshot out/watch-2-swipe.png
               # Still running after it started playing? (A crash shows up here and fails the check.)
               sleep 20
-              if xcrun simctl spawn "$W" launchctl list | grep -q podplus.watchkitapp; then echo "::notice title=Podster Watch::still playing after 40 s"; else echo "::error title=Podster Watch::stopped while playing"; echo CRASHED > out/watch-crashed.txt; fi
+              if xcrun simctl spawn "$W" launchctl list | grep podplus.watchkitapp >/dev/null; then echo "::notice title=Podster Watch::still playing after 40 s"; else echo "::error title=Podster Watch::stopped while playing"; echo CRASHED > out/watch-crashed.txt; fi
               xcrun simctl io "$W" screenshot out/watch-3-playing.png
             }
             find ~/Library/Logs/DiagnosticReports -iname "*PodPlus*" -newer d -exec sh -c 'echo "== $1"; head -80 "$1"' _ {} \; 2>/dev/null | tee out/watch-crashes.txt | head -120

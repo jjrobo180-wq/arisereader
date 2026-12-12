@@ -137,7 +137,7 @@ try {
   clearInterval(watch); clearInterval(watchBlank);
   check(await page.evaluate(() => (window).__samePage === 1).catch(() => false), "signing up doesn't reload the page");
   await writeFile("screens/blank-frames.txt", blanks.join("\n\n"));
-  const leftForm = seen.findIndex((t) => /Start your A\.R\.I\.S\.E\. Reader plan/.test(t));
+  const leftForm = seen.findIndex((t) => /Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/.test(t));
   check(!seen.some((t) => /account is ready/i.test(t)), "no 'your account is ready' box in between");
   check(leftForm < 0 || !seen.slice(leftForm).some((t) => /Parent Sign Up/.test(t)), "the sign-up form never flashes back");
   check(!seen.some((t) => t.trim() === ""), "no blank or spinner-only screen in between", `${seen.length} frames`);
@@ -145,7 +145,7 @@ try {
   await shot("3-after-signup");
   const after = await text();
   check(page.url().includes("#/subscribe"), "after sign-up the parent lands on the plan page", page.url());
-  check(/Start your A\.R\.I\.S\.E\. Reader plan/i.test(after), "plan page shows");
+  check(/Start your (?:A\.R\.I\.S\.E\.|Arise) Reader plan/i.test(after), "plan page shows");
   check(!/A reminder to read|Watch yourself grow|Find your next book/i.test(after), "no student tour for a parent");
   check(!/Add to Home Screen|Home Screen/i.test(after), "no 'add to Home Screen' shortcut pop-up");
   check([...users.values()].some((r) => r.user.username === "testparent"), "username made from the email (testparent)");
@@ -159,7 +159,7 @@ try {
   const opened = page.waitForURL(/www\.arisereader\.com/, { timeout: 15000 }).then(() => true).catch(() => false);
   const safariSeen = [];
   const watchSafari = setInterval(() => { page.evaluate(() => location.host + " | " + document.body.innerText.slice(0, 120)).then((t) => safariSeen.push(t)).catch(() => {}); }, 80);
-  await page.getByTestId("reader-subscribe-plan-families").click();
+  await page.getByTestId("reader-subscribe-site").click();
   const wentToSite = await opened;
   check(wentToSite, "tapping a plan opens arisereader.com", page.url().slice(0, 80));
   check(/[?&]signin=[a-f0-9]{64}/.test(page.url()) || calls.includes("POST /api/auth/web-handoff/consume"), "it carries a one-use sign-in code (no password)");

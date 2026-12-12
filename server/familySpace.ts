@@ -3,6 +3,7 @@
 // saved only over the version the phone last saw, or the phone is told to merge first (HUB_CONFLICT).
 import type { Express, RequestHandler } from "express";
 import { getAdminSupabase } from "./supabase";
+import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { HUB_CONFLICT } from "../shared/hubSave";
 import { cleanFamily } from "../shared/familyHub";
 import { FAMILY_MAX_MEMBERS, canLeave, cleanFamilyCode, cleanFamilyName, makeFamilyCode, type FamilyInfo } from "../shared/familySpace";
@@ -71,6 +72,10 @@ export async function saveFamilyWorkspace(userId: number, workspace: any, baseUp
 }
 
 export function registerFamilySpaceRoutes(app: Express, authMiddleware: RequestHandler) {
+  // Joining a family opens its whole hub, so a family code can't be guessed: wrong codes are counted per
+  // person and per address, and after too many the next try has to wait.
+  const wrongByPerson = createAttemptLimiter({ max: 10, windowMs: 15 * 60_000 });
+  const wrongByPlace = createAttemptLimiter({ max: 30, windowMs: 15 * 60_000 });
   const me = (req: any, res: any): number | null => {
     const id = Number(req.user?.id);
     if (!req.user || req.adminPreview || !Number.isSafeInteger(id)) { res.status(403).json({ message: "Sign in to your own account to use FamilyHub." }); return null; }
@@ -111,12 +116,15 @@ export function registerFamilySpaceRoutes(app: Express, authMiddleware: RequestH
     const id = me(req, res); if (id === null) return;
     const code = cleanFamilyCode(req.body?.code);
     if (!code) return res.status(400).json({ message: "A family code is 6 letters and numbers." });
+    const place = clientAddress(req);
+    const wait = Math.max(wrongByPerson.retryAfter(String(id)), wrongByPlace.retryAfter(place));
+    if (wait) return res.status(429).json({ message: `Too many wrong codes. Try again in ${waitWords(wait)}.` });
     try {
       if ((await familyOf(id)) !== null) return res.status(409).json({ message: "You're already in a family. Leave it first to join another." });
       const db = getAdminSupabase();
       const { data: space, error } = await db.from(SPACES).select("owner_id").eq("code", code).maybeSingle();
       if (error) throw error;
-      if (!space) return res.status(404).json({ message: "No family has that code. Check it with the person who sent it." });
+      if (!space) { wrongByPerson.fail(String(id)); wrongByPlace.fail(place); return res.status(404).json({ message: "No family has that code. Check it with the person who sent it." }); }
       const owner = Number(space.owner_id);
       const { count } = await db.from(MEMBERS).select("user_id", { count: "exact", head: true }).eq("owner_id", owner);
       if ((count ?? 0) >= FAMILY_MAX_MEMBERS) return res.status(409).json({ message: `A family can have up to ${FAMILY_MAX_MEMBERS} people.` });

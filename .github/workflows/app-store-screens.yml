@@ -25,8 +25,8 @@ jobs:
       - run: npm ci
       - name: Build Arise and Podster
         run: |
-          npx vite build
-          npx vite build --config podscroll/vite.config.ts
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config podscroll/vite.config.ts
       - name: Build the Arise Notes looks preview (Notes needs an account, so its looks are drawn here)
         run: |
           mkdir -p dist/public/notes-looks

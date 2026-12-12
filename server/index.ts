@@ -58,7 +58,6 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
-  // Who it's for (script/industryPages.ts): the list, one page per job and one for everyone.
 ];
 /** Arise To Do's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
 const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/" && p.path !== "/notes/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
@@ -371,7 +370,9 @@ app.use((req, res, next) => {
 
   app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // A crash's own words can name tables, files or keys, so people only see them for their own
+    // mistakes (a bad request, a file too big). Anything on our side gets a plain message.
+    const message = status < 500 && err.message ? err.message : "Something went wrong on our side. Try again.";
     console.error("Internal Server Error:", err);
     if (res.headersSent) return next(err);
     return res.status(status).json({ message });

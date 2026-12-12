@@ -3,6 +3,7 @@
 // written from templates; this asks the AI to shorten and humanize one of them, or to merge both into ONE email so the
 // family gets a single message with both sets of details. Only facts in the drafts are used; nothing is invented.
 import type { Express, RequestHandler } from "express";
+import { plainError } from "./plainError";
 
 export type DraftIn = { label: string; subject: string; body: string };
 const clip = (v: unknown, n: number) => String(v ?? "").replace(/\r/g, "").trim().slice(0, n);
@@ -57,7 +58,7 @@ export function registerParentEmailAiRoutes(app: Express, authMiddleware: Reques
       return res.json(out);
     } catch (e: any) {
       console.error("[parent-email-ai] failed:", e?.message || e);
-      return res.status(502).json({ message: e?.message || "The AI couldn't write the email. Try again." });
+      return res.status(502).json({ message: plainError(e, "The AI couldn't write the email. Try again.") });
     }
   });
 }

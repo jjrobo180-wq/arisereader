@@ -119,7 +119,7 @@ jobs:
           # on for the App ID in the developer website. Once it is, use a profile that has it; until then, build without it.
           cp "$RUNNER_TEMP/profile.mobileprovision" "$RUNNER_TEMP/carplay.mobileprovision"
           python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/carplay.mobileprovision" HEALTHKIT APPLE_ID_AUTH PUSH_NOTIFICATIONS APP_GROUPS CARPLAY_AUDIO || true
-          if security cms -D -i "$RUNNER_TEMP/carplay.mobileprovision" 2>/dev/null | grep -q 'com.apple.developer.carplay-audio'; then
+          if security cms -D -i "$RUNNER_TEMP/carplay.mobileprovision" 2>/dev/null | grep 'com.apple.developer.carplay-audio' >/dev/null; then
             cp "$RUNNER_TEMP/carplay.mobileprovision" "$RUNNER_TEMP/profile.mobileprovision"
           fi
           security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
@@ -201,8 +201,8 @@ jobs:
           # through a keychain group the two share, which every App Store profile allows (<team>.*).
           SEED_PROFILE="$RUNNER_TEMP/profile.mobileprovision" CREATE_APP_ID="Arise To Do Share" python3 .github/scripts/apple_signing.py com.arisereader.arisetodo.share "$RUNNER_TEMP/share.mobileprovision" || true
           if [[ -s "$RUNNER_TEMP/share.mobileprovision" ]] && security cms -D -i "$RUNNER_TEMP/share.mobileprovision" > "$RUNNER_TEMP/share.plist" 2>/dev/null \
-             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/share.plist" 2>/dev/null | grep -q '6TYWWNKX6P\.\*' \
-             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/profile.plist" 2>/dev/null | grep -q '6TYWWNKX6P\.\*'; then
+             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/share.plist" 2>/dev/null | grep '6TYWWNKX6P\.\*' >/dev/null \
+             && /usr/libexec/PlistBuddy -c 'Print :Entitlements:keychain-access-groups' "$RUNNER_TEMP/profile.plist" 2>/dev/null | grep '6TYWWNKX6P\.\*' >/dev/null; then
             cp "$RUNNER_TEMP/share.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/share.plist").mobileprovision"
             # The app's own keychain group stays first (where it keeps things, as before); the shared one is second.
             /usr/libexec/PlistBuddy -c 'Delete :keychain-access-groups' "$ENT" 2>/dev/null || true
@@ -308,7 +308,7 @@ jobs:
           APP="$RUNNER_TEMP/ARISEToDo.xcarchive/Products/Applications/App.app"
           ENT=$(codesign -d --entitlements :- "$APP" 2>/dev/null || true)
           for k in com.apple.developer.healthkit com.apple.developer.applesignin aps-environment; do
-            if printf '%s' "$ENT" | grep -q "$k"; then echo "::notice title=Entitlement::$k is ON in the signed app"; else echo "::warning title=Entitlement::$k is OFF in the signed app"; fi
+            if printf '%s' "$ENT" | grep "$k" >/dev/null; then echo "::notice title=Entitlement::$k is ON in the signed app"; else echo "::warning title=Entitlement::$k is OFF in the signed app"; fi
           done
       - name: Export App Store Connect IPA
         shell: bash

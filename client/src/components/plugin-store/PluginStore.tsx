@@ -421,6 +421,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   };
 
   const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--s-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--s-bg)]";
+  /** A card with an Add button inside it: the card opens the details with a click, and its name is the button for
+   *  keyboards and screen readers. (A card that was itself a button held the Add button inside it, so a screen reader
+   *  read the whole card as "Add …" and the two could not be told apart.) */
+  const openName = (id: string, name: string, className: string) =>
+    <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(id); }} className={`${className} min-w-0 max-w-full rounded-md text-left ${ring}`}>{name}</button>;
   const solid = "bg-[var(--s-accent)] text-[var(--s-on-accent)] shadow-[0_4px_12px_-4px_var(--s-accent)]";
   const solidBtn = solid;
   const soft = "bg-[var(--s-accent-soft)] text-[var(--s-accent-text)]";
@@ -498,14 +503,14 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
    *  The whole row opens its details. A hairline under the words (not the icon) separates rows. */
   const row = (p: Plugin) => (
     <li key={p.id} className="group/li min-w-0">
-      <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-        className={`group flex min-w-0 cursor-pointer items-center gap-3.5 rounded-2xl py-2 text-left transition-colors active:bg-[var(--s-raised)] ${ring}`}
+      <div onClick={() => setOpenId(p.id)}
+        className="group flex min-w-0 cursor-pointer items-center gap-3.5 rounded-2xl py-2 text-left transition-colors active:bg-[var(--s-raised)]"
         data-testid={`plugin-${p.id}`}>
         <Tile p={p} />
         <span className="flex min-w-0 flex-1 items-center gap-3 self-stretch border-b border-[var(--s-line)] py-1.5 group-last/li:border-transparent">
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]">{p.name}</span>
+              {openName(p.id, p.name, "truncate text-[16px] font-semibold leading-tight text-[var(--s-text)] lg:text-[15px]")}
               {p.tier === "premium" && tier === "all" && !browsing && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]" data-testid="plugin-premium-badge">Premium</span>}
               {p.recommendedFor && <span title={`Recommended for Arise ${HUB_NAME[p.recommendedFor]}`} className="shrink-0 rounded-md bg-[var(--s-raised)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-faint)]">{HUB_NAME[p.recommendedFor]}</span>}
             </span>
@@ -523,8 +528,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
    *  share one left edge, and the card's height comes from its padding, so nothing is ever clipped. */
   const spotlightCard = (p: Plugin) => {
     const deep = mix(p.color, "#000000", 0.42);
-    return <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-      className={`group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-[1.5rem] p-5 text-left text-white shadow-[0_18px_40px_-24px_rgba(0,0,0,.55)] sm:p-7 ${ring}`}
+    return <div onClick={() => setOpenId(p.id)}
+      className="group relative flex w-full cursor-pointer flex-col overflow-hidden rounded-[1.5rem] p-5 text-left text-white shadow-[0_18px_40px_-24px_rgba(0,0,0,.55)] sm:p-7"
       style={{ background: `linear-gradient(145deg, ${mix(p.color, "#ffffff", 0.12)}, ${p.color} 45%, ${deep})` }}
       data-testid="plugin-spotlight">
       <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden />
@@ -532,7 +537,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <span className="relative mt-4 flex items-center gap-4">
         <span className="rounded-[1.5rem] bg-white/15 p-1 shadow-[0_10px_24px_-12px_rgba(0,0,0,.5)]"><Tile p={p} size="xl" /></span>
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 block text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]">{p.name}</span>
+          {openName(p.id, p.name, "line-clamp-2 block text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]")}
           <span className="mt-1 line-clamp-2 block text-[15px] leading-snug text-white/85">{p.tagline}</span>
         </span>
       </span>
@@ -542,12 +547,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
   /** A featured app as a card in the side-scrolling rail: same height, same edges, button on the same line. */
   const railCard = (p: Plugin) => (
-    <div role="button" tabIndex={0} key={p.id} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
+    <div key={p.id} onClick={() => setOpenId(p.id)}
       className={`group relative flex h-full w-[10.5rem] shrink-0 cursor-pointer snap-start flex-col overflow-hidden rounded-[1.35rem] bg-[var(--s-surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,.05),0_10px_24px_-16px_rgba(0,0,0,.35)] ring-1 ring-[var(--s-line)] transition-transform active:scale-[.98] sm:w-[11.5rem] ${ring}`}
       data-testid={`plugin-rail-${p.id}`}>
       <span className="pointer-events-none absolute inset-x-0 top-0 h-[3.4rem]" style={{ background: `linear-gradient(135deg, ${mix(p.color, "#ffffff", 0.55)}, ${mix(p.color, "#ffffff", 0.78)})` }} aria-hidden />
       <span className="relative"><Tile p={p} /></span>
-      <span className="mt-3 block truncate text-[15px] font-semibold leading-tight text-[var(--s-text)]">{p.name}</span>
+      <span className="mt-3 block">{openName(p.id, p.name, "block truncate text-[15px] font-semibold leading-tight text-[var(--s-text)]")}</span>
       <span className="mt-1 line-clamp-2 min-h-[2.5em] text-[12.5px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
       <span className="mt-3" onClick={(e) => e.stopPropagation()}>{action(p)}</span>
     </div>
@@ -688,8 +693,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** The Plugin of the day, large, in a deep shade of its own colour. */
   const todayHero = (p: Plugin) => {
     const deep = mix(p.color, "#000000", 0.62), glow = mix(p.color, "#ffffff", 0.35);
-    return <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-      className={`relative flex min-h-[16.5rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[1.5rem] p-7 text-left text-white ${ring}`} style={{ background: deep }} data-testid="today-hero">
+    return <div onClick={() => setOpenId(p.id)}
+      className="relative flex min-h-[16.5rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[1.5rem] p-7 text-left text-white" style={{ background: deep }} data-testid="today-hero">
       <span className="pointer-events-none absolute -right-14 -top-14 h-[17rem] w-[17rem] rounded-full opacity-25" style={{ background: glow }} aria-hidden />
       <span className="pointer-events-none absolute right-12 top-11" aria-hidden><Tile p={p} size="lg" /></span>
       <span className="relative text-[12px] font-extrabold uppercase tracking-[.16em]" style={{ color: mix(p.color, "#ffffff", 0.6) }}>Plugin of the day</span>
@@ -747,11 +752,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // ── The sidebar layout (prototype 2, Dec 3, 2026) ──────────────────────────────
   /** One plugin as a card in the grid: icon and button on top, then its name and one line about it. */
   const gridCard = (p: Plugin) => <li key={p.id} className="min-w-0">
-    <div role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
-      className={`flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)] ${ring}`} data-testid={`plugin-card-${p.id}`}>
+    <div onClick={() => setOpenId(p.id)}
+      className="flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)]" data-testid={`plugin-card-${p.id}`}>
       <span className="flex items-start justify-between gap-2"><Tile p={p} /><span onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
       <span className="min-w-0">
-        <span className="flex items-center gap-1.5"><span className="truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]">{p.name}</span>
+        <span className="flex items-center gap-1.5">{openName(p.id, p.name, "truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]")}
           {p.tier === "premium" && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Premium</span>}</span>
         <span className="mt-1 line-clamp-2 text-[13.5px] leading-snug text-[var(--s-sub)]">{p.tagline}</span>
       </span>
@@ -840,10 +845,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <div><p className="text-[14px] text-[var(--s-sub)]">{todayLabel}</p><h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Today</h2></div>
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {creators && CREATOR_STORE_OPEN && <MarketPromo onOpen={() => goSide({ view: "creators" })} ring={ring} />}
-        {!(creators && CREATOR_STORE_OPEN) && spotlight && <div role="button" tabIndex={0} onClick={() => setOpenId(spotlight.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(spotlight.id); } }}
-          className={`flex cursor-pointer flex-col items-start gap-3 rounded-[14px] bg-[#37352f] p-5 text-left text-white lg:min-h-[180px] lg:flex-row lg:items-end lg:gap-4 lg:p-6 ${ring}`} data-testid="quiet-store-hero">
+        {!(creators && CREATOR_STORE_OPEN) && spotlight && <div onClick={() => setOpenId(spotlight.id)}
+          className="flex cursor-pointer flex-col items-start gap-3 rounded-[14px] bg-[#37352f] p-5 text-left text-white lg:min-h-[180px] lg:flex-row lg:items-end lg:gap-4 lg:p-6" data-testid="quiet-store-hero">
           <span className="min-w-0 flex-1"><span className="block text-[12px] uppercase tracking-[.12em] text-white/80">Plugin of the day</span>
-            <span className="mt-1.5 block text-[24px] font-bold leading-tight lg:text-[30px]">{spotlight.name}</span>
+            <span className="mt-1.5 block">{openName(spotlight.id, spotlight.name, "block text-[24px] font-bold leading-tight lg:text-[30px]")}</span>
             <span className="mt-1 line-clamp-2 text-[15px] text-white/85">{spotlight.tagline || spotlight.description}</span></span>
           <span onClick={(e) => e.stopPropagation()}>{action(spotlight, true, true)}</span>
         </div>}

@@ -127,3 +127,25 @@ test("Stop paying for eight apps comes right after the top of the page, and says
   assert.match(home, /<small>Your apps cost you<\/small><strong><span id="mnNow">/);
   assert.ok(!home.includes("You pay now"));
 });
+
+test("the reading-gift banner and the 'actually get done' list are on the homepage, in its dark-and-amber look", () => {
+  // Prototypes 92 and 100 (the banner, right under the hero) and 7 (the list, right after Stop paying for 26 apps).
+  const hero = home.indexOf('id="hero"'), gift = home.indexOf('id="reading-gift"'), savings = home.indexOf('id="savings"');
+  const done = home.indexOf('id="get-done"'), plugins = home.indexOf('id="plugins"');
+  assert.ok(hero < gift && gift < savings && savings < done && done < plugins, "in that order");
+  assert.match(home, /<strong>\$4,800\+<\/strong><p>of reading tools, on us, this school year\.<\/p>/);
+  assert.match(home, /WE GAVE 555 KIDS FREE READING TOOLS\.<br><span>NOW LET US ORGANIZE YOUR LIFE\.<\/span>/);
+  assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
+  assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
+  assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do get checked off\.<\/h3>/);
+  assert.equal((home.match(/class="af-done"/g) || []).length, 4, "4 of 5 done");
+  const bands = home.slice(home.indexOf('<style id="arise-family-bands">'), home.indexOf("</style>", home.indexOf('<style id="arise-family-bands">')));
+  assert.ok(bands.includes("#f59e0b") && bands.includes("#121215"), "the page's amber and dark cards");
+  for (const c of ["#5b4be0", "#eeebff", "#17162b"]) assert.ok(!bands.toLowerCase().includes(c), `no prototype purple ${c}`);
+  assert.match(bands, /@media \(max-width:860px\)/, "stacks on a phone");
+});
+
+test("the big headlines have room between letters and words (Dec 12, 2026)", () => {
+  assert.match(polish, /\.mn-h2,\.mn-huge\{letter-spacing:-\.02em;word-spacing:\.06em;line-height:\.95\}/, "STOP PAYING, THINGS ON AN ARISE LIST, ONE DOWNLOAD.");
+  assert.match(polish, /\.af-give-copy h2\{letter-spacing:-\.015em;word-spacing:\.06em;line-height:1\}/, "WE GAVE 555 KIDS…");
+});

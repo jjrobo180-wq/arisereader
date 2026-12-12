@@ -43,10 +43,10 @@ jobs:
       - name: Build
         run: |
           if [ "${{ matrix.build }}" = "todo-app" ]; then
-            npx vite build --config vite.todo.config.ts
+            NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config vite.todo.config.ts
             bash .github/scripts/prune_todo_bundle.sh dist/public
           else
-            npx vite build
+            NODE_OPTIONS=--max-old-space-size=6144 npx vite build
           fi
       - name: Install a browser
         run: |

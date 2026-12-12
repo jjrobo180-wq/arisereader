@@ -199,6 +199,7 @@ import { lookupPages } from "./bookPages";
 import { ARISE_POINTS, cleanBookPoints, cleanPages, pointsForBook } from "../shared/bookPoints";
 import { createAdminAlerts, type Alert } from "./adminAlerts";
 import { addDismissals, cleanKeys, dismissedKeys, parseDismissals } from "../shared/notificationDismiss";
+import { plainError } from "./plainError";
 import { cleanTeacherChoices, sortInvites, studentsToPrint } from "../shared/parentLetters";
 import { buildAdminFeed, buildMemberFeed, buildTeacherFeed, keyAction, legacyKey, splitReport, type Conversation } from "./notificationFeed";
 import { ALERT_EVENTS } from "../shared/adminAlerts";
@@ -219,6 +220,7 @@ import { confirmPicked, lookupBook, type LookupDeps } from "./bookLookup";
 import type { BookCandidate, QuizVerification } from "../shared/bookMatch";
 import { checkBookContent, contentNotice, isKidSafeSuggestion } from "../shared/bookContent";
 import { answeredWithoutWeb, webFirst } from "./aiChatBackup";
+import { ownedPath } from "../shared/ownedPath";
 
 // Email helper using Resend REST API
 // Supports both direct API key and custom-cred proxy (for published sites)
@@ -3257,7 +3259,7 @@ export async function registerRoutes(
         user: { id: user.id, username: user.username, displayName: user.displayName, isAdmin: user.isAdmin, is_eye_gaze_user: user.is_eye_gaze_user, role: user.role, teacherId: user.teacherId, approvedByTeacher: user.approvedByTeacher, accountApproved: user.accountApproved, schoolId: user.school_id, totalPoints: user.totalPoints || 0 },
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3278,7 +3280,7 @@ export async function registerRoutes(
         return { ...r, advisory: p?.advisory_teacher_name || null, elaTeacher: p?.lit_teacher_name || null };
       }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))));
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3348,7 +3350,7 @@ export async function registerRoutes(
       await storage.upsertSetting(UNLISTED_SIGNUPS_KEY, JSON.stringify(requests));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3486,7 +3488,7 @@ export async function registerRoutes(
         message: "Your account was created, but we couldn't email your confirmation code just now. The site admin has been told and will turn your account on. You can also try sending the code again.",
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3729,7 +3731,7 @@ export async function registerRoutes(
         user: { id: user.id, username: user.username, displayName: user.displayName, isAdmin: user.isAdmin, assessmentPromptShown: popupShown, is_eye_gaze_user: user.is_eye_gaze_user, role: user.role, teacherId: user.teacherId, approvedByTeacher: user.approvedByTeacher, accountApproved: user.accountApproved, email: user.email, schoolId: user.school_id, totalPoints: user.totalPoints || 0, loginCount, mustChangePassword: !!user.mustChangePassword },
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -3920,7 +3922,7 @@ export async function registerRoutes(
         .sort((a: any, b: any) => String(a.title).localeCompare(String(b.title)));
       res.json({ books });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load the catalog." });
+      res.status(500).json({ message: plainError(error, "Could not load the catalog.") });
     }
   });
 
@@ -3948,7 +3950,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "private, max-age=300");
       res.json(quizTakers.counts);
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not count quiz takers." });
+      res.status(500).json({ message: plainError(error, "Could not count quiz takers.") });
     }
   });
 
@@ -4079,7 +4081,7 @@ export async function registerRoutes(
       
       res.json({ grade: userGrade, band, bookCount });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -4160,7 +4162,7 @@ export async function registerRoutes(
       }
       res.json({ success: true, updated, total: missing.length });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -5529,7 +5531,7 @@ export async function registerRoutes(
         band: effectiveBand || userBand,
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6189,7 +6191,7 @@ export async function registerRoutes(
       const [settings, status] = await Promise.all([adminAlerts.getSettings(), adminAlerts.status()]);
       res.json({ settings, events: ALERT_EVENTS, ...status });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load alert settings." });
+      res.status(500).json({ message: plainError(error, "Could not load alert settings.") });
     }
   });
 
@@ -6199,7 +6201,7 @@ export async function registerRoutes(
       const status = await adminAlerts.status();
       res.json({ settings, events: ALERT_EVENTS, ...status, message: "Notification settings saved." });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not save alert settings." });
+      res.status(500).json({ message: plainError(error, "Could not save alert settings.") });
     }
   });
 
@@ -6210,7 +6212,7 @@ export async function registerRoutes(
       if (!result.sent) return res.status(400).json({ ...status, message: result.error || "The test email could not be sent." });
       res.json({ ...status, message: `Test email sent to ${result.to.join(", ")}. It can take a minute to arrive — check spam too.` });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not send the test email." });
+      res.status(500).json({ message: plainError(error, "Could not send the test email.") });
     }
   });
 
@@ -6546,7 +6548,7 @@ export async function registerRoutes(
         totalEyeGazeInBand: eyeGazeInBand.length
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -6607,7 +6609,7 @@ export async function registerRoutes(
       }));
       res.json(result);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6621,7 +6623,7 @@ export async function registerRoutes(
       }
       res.json({ bookIds: Array.isArray(ids) ? ids : [] });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6634,7 +6636,7 @@ export async function registerRoutes(
       const grade = grades[String(req.user.id)] || null;
       res.json({ grade, band: grade ? gradeToBand(grade) : null });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6676,7 +6678,7 @@ export async function registerRoutes(
         }));
       res.json([...registered, ...pending]);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6692,7 +6694,7 @@ export async function registerRoutes(
       await storage.upsertSetting('user_grades', JSON.stringify(grades));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6708,7 +6710,7 @@ export async function registerRoutes(
       await storage.upsertSetting('teacher_grades', JSON.stringify(teacherGrades));
       res.json({ success: true });
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6720,7 +6722,7 @@ export async function registerRoutes(
       if (raw) { try { bands = JSON.parse(raw); } catch {} }
       res.json(bands);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6739,7 +6741,7 @@ export async function registerRoutes(
       }
       res.json(course);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
   app.get("/api/i-arise-est-times", async (_req, res) => {
@@ -6751,7 +6753,7 @@ export async function registerRoutes(
       }
       res.json(times);
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -6771,7 +6773,7 @@ export async function registerRoutes(
       const entry = await schoolPicker.link(parseInt(req.params.id), key);
       res.json({ success: true, usList: entry });
     } catch (err: any) {
-      res.status(err instanceof SchoolPickError ? 400 : 500).json({ message: err.message });
+      res.status(err instanceof SchoolPickError ? 400 : 500).json({ message: err instanceof SchoolPickError ? err.message : plainError(err) });
     }
   });
 
@@ -6866,7 +6868,7 @@ export async function registerRoutes(
       await storage.upsertSetting(directoryTeacherKey(schoolId), JSON.stringify(directory));
       res.status(201).json({ id: directoryId(schoolId, name), display_name: name, directory: true, grades });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not add teacher." });
+      res.status(500).json({ message: plainError(error, "Could not add teacher.") });
     }
   });
 
@@ -6914,7 +6916,7 @@ export async function registerRoutes(
       res.json({ success: true, teacherId: data.teacher_id, directoryTeacherName: data.directory_teacher_name,
         teacherName: directoryTeacherName || (teacherId ? (await storage.getUser(teacherId))?.displayName : null) || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save teacher assignment." });
+      res.status(500).json({ message: plainError(error, "Could not save teacher assignment.") });
     }
   });
 
@@ -6924,10 +6926,10 @@ export async function registerRoutes(
     const { schoolId } = req.body;
     try {
       const { error } = await supabase.from("users").update({ school_id: schoolId || null }).eq("id", userId).eq("role", "teacher");
-      if (error) return res.status(500).json({ message: error.message });
+      if (error) return res.status(500).json({ message: plainError(error) });
       res.json({ message: "School updated" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -6990,7 +6992,7 @@ export async function registerRoutes(
       await markConversationRead(senderId);
       res.json({ message: "Conversation marked as read" });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not mark the conversation as read" });
+      res.status(500).json({ message: plainError(error, "Could not mark the conversation as read") });
     }
   });
 
@@ -7074,7 +7076,7 @@ export async function registerRoutes(
       const byAdmin = await adminBookPoints(bookPointsStore).catch(() => ({} as Record<string, number>));
       res.json(allBooks.map((b: any) => ({ ...b, pointsSetByAdmin: String(b.id) in byAdmin })));
     } catch (err: any) {
-      res.status(500).json({ message: err.message });
+      res.status(500).json({ message: plainError(err) });
     }
   });
 
@@ -7152,7 +7154,7 @@ export async function registerRoutes(
     const { data, error } = await supabase.from("books").update(update).eq("id", bookId).select().single();
     if (error) {
       console.error("Book update error:", error.message);
-      return res.status(500).json({ message: "Failed to update book: " + error.message });
+      return res.status(500).json({ message: plainError(error, "Failed to update book.") });
     }
     clearCache('allBooks');
     res.json(data);
@@ -7214,7 +7216,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "no-store");
       res.json(await lookupBook(bookLookupDeps, title, author, { quick: req.query.quick === "1" }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Lookup failed" });
+      res.status(500).json({ message: plainError(error, "Lookup failed") });
     }
   });
 
@@ -7349,7 +7351,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate quiz") });
     }
   });
 
@@ -7369,7 +7371,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds, onboarded: !!favRaw });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7394,7 +7396,7 @@ export async function registerRoutes(
       await storage.upsertSetting(cacheKey, JSON.stringify([]));
       res.json({ topics: cleanTopics, message: "Favorites saved!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7469,7 +7471,7 @@ export async function registerRoutes(
       await storage.upsertSetting(cacheKey, JSON.stringify(suggestions));
       res.json({ books: suggestions });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7616,7 +7618,7 @@ export async function registerRoutes(
         }
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7715,7 +7717,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate quiz") });
     }
   });
 
@@ -7734,7 +7736,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds, onboarded: !!favRaw });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7752,7 +7754,7 @@ export async function registerRoutes(
       await storage.upsertSetting(favKey, JSON.stringify(cleanTopics));
       res.json({ topics: cleanTopics, message: "Favorites updated!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7772,7 +7774,7 @@ export async function registerRoutes(
       if (booksRaw) { try { bookIds = JSON.parse(booksRaw); } catch {} }
       res.json({ topics, bookIds });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7794,7 +7796,7 @@ export async function registerRoutes(
       await storage.upsertSetting(topicsKey, JSON.stringify(cleanTopics));
       res.json({ topics: cleanTopics, message: "iArise topics saved!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -7886,7 +7888,7 @@ export async function registerRoutes(
         questions: result.questions 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate iArise quiz" });
+      res.status(500).json({ message: plainError(error, "Failed to generate iArise quiz") });
     }
   });
 
@@ -7927,7 +7929,7 @@ export async function registerRoutes(
         message: `Your eye gaze quiz about "${topic.trim()}" is ready!` 
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to generate eye gaze quiz. Please try again." });
+      res.status(500).json({ message: plainError(error, "Failed to generate eye gaze quiz. Please try again.") });
     }
   });
 
@@ -7960,7 +7962,7 @@ export async function registerRoutes(
       }));
       res.json({ pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8042,7 +8044,7 @@ export async function registerRoutes(
         .eq('id', req.params.id);
       res.json({ message: "Quiz approved and published! The student has been told it's ready.", quiz: ready });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8071,7 +8073,7 @@ export async function registerRoutes(
       });
       res.json({ message: "Quiz rejected and student notified." });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8122,7 +8124,7 @@ export async function registerRoutes(
 
       res.json({ message: `Quiz generated with ${result.questions.length} questions!`, questions: result.questions });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8162,7 +8164,7 @@ export async function registerRoutes(
       });
       res.status(201).json({ message: "Request sent! We'll add it to Clever soon." });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8400,7 +8402,7 @@ export async function registerRoutes(
         proctorName: identity.name,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not verify the proctor." });
+      res.status(500).json({ message: plainError(error, "Could not verify the proctor.") });
     }
   });
 
@@ -8765,7 +8767,7 @@ export async function registerRoutes(
       const result = await storage.startComprehensiveAssessment(req.user.id, proctor);
       res.json({ ...result, proctorType: proctor?.type || null, proctorName: proctor?.name || null });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to start assessment" });
+      res.status(500).json({ message: plainError(err, "Failed to start assessment") });
     }
   });
 
@@ -8800,7 +8802,7 @@ export async function registerRoutes(
         extra: timeUsedSeconds ? [["Time used", `${Math.round(Number(timeUsedSeconds) / 60)} min`]] : [],
       });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to submit assessment" });
+      res.status(500).json({ message: plainError(err, "Failed to submit assessment") });
     }
   });
 
@@ -8848,7 +8850,7 @@ export async function registerRoutes(
       const result = await storage.requestRetake(req.user.id, reason);
       res.json({ message: "Retake request sent", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to request retake" });
+      res.status(500).json({ message: plainError(err, "Failed to request retake") });
     }
   });
 
@@ -8869,7 +8871,7 @@ export async function registerRoutes(
       const result = await storage.approveRetake(parseInt(req.params.id), adminResponse);
       res.json({ message: "Retake approved", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to approve retake" });
+      res.status(500).json({ message: plainError(err, "Failed to approve retake") });
     }
   });
 
@@ -8880,7 +8882,7 @@ export async function registerRoutes(
       const result = await storage.denyRetake(parseInt(req.params.id), adminResponse);
       res.json({ message: "Retake denied", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to deny retake" });
+      res.status(500).json({ message: plainError(err, "Failed to deny retake") });
     }
   });
 
@@ -8890,7 +8892,7 @@ export async function registerRoutes(
       const result = await storage.sendRetakeToStudent(parseInt(req.params.id));
       res.json({ message: "Retake sent to student", ...result });
     } catch (err: any) {
-      res.status(500).json({ message: err.message || "Failed to send retake" });
+      res.status(500).json({ message: plainError(err, "Failed to send retake") });
     }
   });
 
@@ -8929,7 +8931,7 @@ export async function registerRoutes(
         return { ...quiz, hasCompleted: !!finished, score: finished?.score ?? null, total: finished?.total ?? null };
       }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8946,7 +8948,7 @@ export async function registerRoutes(
         hasCompleted: !!finished, score: finished?.score ?? null, total: finished?.total ?? null,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -8991,7 +8993,7 @@ export async function registerRoutes(
       const attempt = await storage.startEyeGazeAttempt(req.user.id, quizId, proctor);
       res.json({ ...quiz, questions: withoutAnswers(quiz.questions), attemptId: attempt.id, proctorType: proctor.type, proctorName: proctor.name });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -9059,7 +9061,7 @@ export async function registerRoutes(
         });
       })();
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -9072,7 +9074,7 @@ export async function registerRoutes(
       const history = await storage.getEyeGazeAttemptHistory(req.user.id);
       res.json({ ...profile, history });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -9098,7 +9100,7 @@ export async function registerRoutes(
       res.set("Cache-Control", "no-store");
       res.json({ imageData: imageData || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load profile picture." });
+      res.status(500).json({ message: plainError(error, "Could not load profile picture.") });
     }
   });
 
@@ -9122,7 +9124,7 @@ export async function registerRoutes(
       await storage.upsertSetting(key, imageData);
       res.json({ imageData });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save profile picture." });
+      res.status(500).json({ message: plainError(error, "Could not save profile picture.") });
     }
   });
 
@@ -9220,7 +9222,7 @@ export async function registerRoutes(
       if (!name) throw new Error('Every My World place needs a name.');
 
       const backgroundPath = raw?.backgroundPath ? String(raw.backgroundPath) : null;
-      if (backgroundPath && !backgroundPath.startsWith(`${studentId}/`)) throw new Error('A room picture does not belong to this child.');
+      if (backgroundPath && !ownedPath(backgroundPath, `${studentId}/`)) throw new Error('A room picture does not belong to this child.');
 
       const itemsRaw = Array.isArray(raw?.items) ? raw.items : [];
       if (itemsRaw.length > 20) throw new Error('Use up to 20 learning items in each place.');
@@ -9232,7 +9234,7 @@ export async function registerRoutes(
         const mediaPath = item?.mediaPath ? String(item.mediaPath) : null;
         const mediaType = item?.mediaType === 'video' ? 'video' : item?.mediaType === 'image' ? 'image' : null;
         if (!label) throw new Error('Every My World item needs a word.');
-        if (mediaPath && !mediaPath.startsWith(`${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
+        if (mediaPath && !ownedPath(mediaPath, `${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
         const x = Math.max(0, Math.min(96, Number(item?.x) || 41));
         const y = Math.max(0, Math.min(96, Number(item?.y) || 41));
         const w = Math.max(4, Math.min(60, Number(item?.w) || 18));
@@ -9302,7 +9304,7 @@ export async function registerRoutes(
 
       const backgroundPath = String(req.body?.backgroundPath || '');
       const worldName = String(req.body?.worldName || 'room').trim().slice(0, 40);
-      if (!backgroundPath || !backgroundPath.startsWith(`${child.id}/`)) {
+      if (!backgroundPath || !ownedPath(backgroundPath, `${child.id}/`)) {
         return res.status(400).json({ message: 'Upload the room photo first.' });
       }
 
@@ -9529,7 +9531,7 @@ Important:
       res.json({ path, mediaType: format.type, url: data?.signedUrl || null });
     } catch (error: any) {
       console.error('[my-world] upload:', error?.message);
-      res.status(503).json({ message: error?.message || 'Could not upload that family picture or video.' });
+      res.status(503).json({ message: plainError(error, 'Could not upload that family picture or video.') });
     }
   });
 
@@ -10613,7 +10615,7 @@ Important:
         return res.json({ type: "preset", preset: "puppy", name: "Buddy", imageData: null, voiceEnabled: true, calmMode: false });
       }
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not load Learning Buddy." });
+      res.status(500).json({ message: plainError(error, "Could not load Learning Buddy.") });
     }
   });
 
@@ -10647,7 +10649,7 @@ Important:
       await storage.upsertSetting(`learning_buddy_${req.user.id}`, JSON.stringify(value));
       res.json(value);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Could not save Learning Buddy." });
+      res.status(500).json({ message: plainError(error, "Could not save Learning Buddy.") });
     }
   });
 
@@ -10668,7 +10670,7 @@ Important:
       await storage.upsertSetting(`celebration_style_${req.user.id}`, String(style).slice(0, 40));
       res.json({ success: true, style });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10729,7 +10731,7 @@ Important:
 
       res.json({ success: true, message: `Your request to ${requested ? "enable" : "disable"} eye gaze mode has been submitted for approval.` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10743,7 +10745,7 @@ Important:
       const myRequest = requests.find((r: any) => r.userId === req.user.id && r.status === 'pending');
       res.json({ request: myRequest || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10769,7 +10771,7 @@ Important:
 
       res.json({ requests: pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10827,7 +10829,7 @@ Important:
       await storage.upsertSetting('eye_gaze_change_requests', JSON.stringify(requests));
       res.json({ success: true, request });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10880,7 +10882,7 @@ Important:
 
       res.json({ success: true, message: `Your request to ${requested ? "enable" : "disable"} eye gaze mode has been submitted for approval.` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10909,7 +10911,7 @@ Important:
       await storage.upsertSetting('login_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10946,7 +10948,7 @@ Important:
       await storage.upsertSetting('donation_settings', JSON.stringify(data));
       res.json({ success: true, data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10971,7 +10973,7 @@ Important:
       }
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10983,7 +10985,7 @@ Important:
       await storage.upsertSetting('student_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -10995,7 +10997,7 @@ Important:
       await storage.upsertSetting('teacher_banner', JSON.stringify(banner));
       res.json({ success: true, banner });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11012,7 +11014,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11027,7 +11029,7 @@ Important:
       const raw = await storage.getSetting('proctor_password');
       res.json({ password: raw || '' });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11053,7 +11055,7 @@ Important:
       
       res.json({ success: true, password: password.trim() });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11110,7 +11112,7 @@ Important:
       
       res.json({ success: true, message: 'Grade change request submitted' });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11124,7 +11126,7 @@ Important:
       const myRequest = requests.find((r: any) => r.userId === req.user.id && r.status === 'pending');
       res.json({ request: myRequest || null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11146,7 +11148,7 @@ Important:
       }
       res.json({ requests: pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11159,7 +11161,7 @@ Important:
       if (rawGrades) { try { userGrades = JSON.parse(rawGrades); } catch {} }
       res.json(userGrades);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11172,7 +11174,7 @@ Important:
       if (rawBands) { try { bookBands = JSON.parse(rawBands); } catch {} }
       res.json(bookBands);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11236,7 +11238,7 @@ Important:
       await storage.upsertSetting('grade_change_requests', JSON.stringify(requests));
       res.json({ success: true, request });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11268,7 +11270,7 @@ Important:
       const bandsText = bands.join(' / ');
       res.json({ bands, bandsText });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -11280,7 +11282,7 @@ Important:
       const session = await sessionFromRequest(req);
       res.json(session?.user?.isAdmin ? teachers : teachers.map(publicTeacher));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12167,7 +12169,7 @@ Important:
       res.json({ students });
     } catch (error: any) {
       console.error('[teacher-parent-connections]', error?.message);
-      res.status(500).json({ message: error?.message || 'Could not load parent connections.' });
+      res.status(500).json({ message: plainError(error, 'Could not load parent connections.') });
     }
   });
 
@@ -12233,7 +12235,7 @@ Important:
         message: "Connect a parent or guardian to unlock book quizzes and reading tests.",
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not check parent connection." });
+      res.status(500).json({ message: plainError(error, "Could not check parent connection.") });
     }
   });
 
@@ -12265,7 +12267,7 @@ Important:
       parentInviteSends.fail(inviteKey);
       res.json({ success: true, message: "Parent invitation sent." });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not send the parent invitation." });
+      res.status(500).json({ message: plainError(error, "Could not send the parent invitation.") });
     }
   });
 
@@ -12281,7 +12283,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ password, linkedStudentCount: linkedIds.length });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load your Parent Proctor Code." });
+      res.status(500).json({ message: plainError(error, "Could not load your Parent Proctor Code.") });
     }
   });
 
@@ -12490,7 +12492,7 @@ Important:
       });
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12524,7 +12526,7 @@ Important:
       if (!placed.ok) return res.status(placed.status).json({ message: placed.message });
       res.json({ ok: true, advisory: placed.advisory, message: `${placed.name} is now in ${placed.advisory}.` });
     } catch (e: any) {
-      res.status(500).json({ message: e?.message || "The advisory could not be changed." });
+      res.status(500).json({ message: plainError(e, "The advisory could not be changed.") });
     }
   });
 
@@ -12538,7 +12540,7 @@ Important:
         .map((t: any) => (req.user.isAdmin ? { id: t.id, displayName: t.displayName, username: t.username } : { id: t.id, displayName: t.displayName }));
       res.json(teachers);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12561,7 +12563,7 @@ Important:
       }));
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12579,7 +12581,7 @@ Important:
       try { clearCache('allUsers'); } catch {}
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12597,7 +12599,7 @@ Important:
       await unlockSignIn(studentId);
       res.json({ success: true, message: "Password reset successfully" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12612,7 +12614,7 @@ Important:
       if (raw) { try { rewards = JSON.parse(raw); } catch {} }
       res.json({ rewards });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12643,7 +12645,7 @@ Important:
       await storage.upsertSetting(key, JSON.stringify(rewards));
       res.status(201).json({ reward, message: "Reward added!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12661,7 +12663,7 @@ Important:
       await storage.upsertSetting(key, JSON.stringify(rewards));
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12698,7 +12700,7 @@ Important:
       await storage.createMessage(studentId, "teacher", `You have been moved to ${teacherName}'s class.`);
       res.json({ success: true, message: `Student reassigned to ${teacherName}` });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12732,7 +12734,7 @@ Important:
       }).sort((a: any, b: any) => Number(b.mine) - Number(a.mine));
       res.json({ pending });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12751,7 +12753,7 @@ Important:
       await supabase.from('pending_ai_quizzes').update({ status: 'approved', reviewer_id: req.user.id, reviewed_at: new Date().toISOString() }).eq('id', req.params.id);
       res.json({ success: true, quiz: ready });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12773,7 +12775,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12800,7 +12802,7 @@ Important:
 
       res.json({ requests });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12825,7 +12827,7 @@ Important:
         return row ? { ...s, totalPoints: row.totalPoints, quizzesTaken: row.quizzesTaken, quizzesPassed: row.quizzesPassed, quizzesMastered: row.quizzesPassed } : s;
       }));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -12837,7 +12839,7 @@ Important:
         : await storage.getAllUsers().then((all: any[]) => all.filter(u => !u.approvedByTeacher));
       res.json(students.map(({ password: _password, ...s }: any) => s));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13011,7 +13013,7 @@ Important:
       try { clearCache("allUsers"); } catch {}
       res.json({ success: true, created: created.map(({ id, ...c }) => c), skipped: skipped.map(({ id, ...k }) => k), advisory: advisory?.name ?? null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to add students." });
+      res.status(500).json({ message: plainError(error, "Failed to add students.") });
     }
   });
 
@@ -13038,7 +13040,7 @@ Important:
       try { clearCache('allUsers'); } catch {}
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13052,7 +13054,7 @@ Important:
       await unlockSignIn(studentId);
       res.json({ success: true, tempPassword });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13072,7 +13074,7 @@ Important:
         isEyeGazeUser: c.is_eye_gaze_user || false,
       })));
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13126,7 +13128,7 @@ Important:
         readingAssessments,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13142,7 +13144,7 @@ Important:
       const messages = await storage.getUserMessages(studentId);
       res.json(messages);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13162,7 +13164,7 @@ Important:
       const msg = await storage.createMessage(studentId, "teacher", messageText.trim(), linkUrl || undefined);
       res.status(201).json(msg);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13197,7 +13199,7 @@ Important:
         certificates: passed,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13238,7 +13240,7 @@ Important:
       });
     } catch (error: any) {
       console.error("[teacher-approve] Error:", error);
-      res.status(500).json({ message: error.message || "Failed to approve teacher" });
+      res.status(500).json({ message: plainError(error, "Failed to approve teacher") });
     }
   });
 
@@ -13265,7 +13267,7 @@ Important:
 
       res.json(parentsWithStudents);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch pending parents" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch pending parents") });
     }
   });
 
@@ -13300,7 +13302,7 @@ Important:
 
       res.json(parentsWithStudents);
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch parents" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch parents") });
     }
   });
 
@@ -13325,7 +13327,7 @@ Important:
       });
     } catch (error: any) {
       console.error("[parent-approve] Error:", error);
-      res.status(500).json({ message: error.message || "Failed to approve parent" });
+      res.status(500).json({ message: plainError(error, "Failed to approve parent") });
     }
   });
 
@@ -13346,7 +13348,7 @@ Important:
       }
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to reject parent" });
+      res.status(500).json({ message: plainError(error, "Failed to reject parent") });
     }
   });
 
@@ -13366,7 +13368,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ students });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to load linked students" });
+      res.status(500).json({ message: plainError(error, "Failed to load linked students") });
     }
   });
 
@@ -13423,7 +13425,7 @@ Important:
         quizResults,
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to load student profile" });
+      res.status(500).json({ message: plainError(error, "Failed to load student profile") });
     }
   });
 
@@ -13464,7 +13466,7 @@ Important:
         },
       });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load parent controls." });
+      res.status(500).json({ message: plainError(error, "Could not load parent controls.") });
     }
   });
 
@@ -13504,7 +13506,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ success: true, control: data });
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not save parent controls." });
+      res.status(500).json({ message: plainError(error, "Could not save parent controls.") });
     }
   });
 
@@ -13576,7 +13578,7 @@ Important:
 
       res.status(201).json({ success: true, message: "You're signed up for the Reading Club!", signup: data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to sign up" });
+      res.status(500).json({ message: plainError(error, "Failed to sign up") });
     }
   });
 
@@ -13600,7 +13602,7 @@ Important:
       if (error) throw new Error(error.message);
       res.json({ signup: data && data.length > 0 ? data[0] : null });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to check sign-up status" });
+      res.status(500).json({ message: plainError(error, "Failed to check sign-up status") });
     }
   });
 
@@ -13615,7 +13617,7 @@ Important:
       if (error) throw new Error(error.message);
       res.json({ signups: data || [] });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to fetch sign-ups" });
+      res.status(500).json({ message: plainError(error, "Failed to fetch sign-ups") });
     }
   });
 
@@ -13662,7 +13664,7 @@ Important:
 
       res.json({ success: true, signup: data });
     } catch (error: any) {
-      res.status(500).json({ message: error.message || "Failed to update status" });
+      res.status(500).json({ message: plainError(error, "Failed to update status") });
     }
   });
 
@@ -13695,7 +13697,7 @@ Important:
           email: email || null,
         });
       } catch (createErr) {
-        return res.status(500).json({ message: 'Failed to create user: ' + createErr.message });
+        return res.status(500).json({ message: plainError(createErr, 'Failed to create user.') });
       }
       res.status(201).json({ success: true, hasEmail: !!user.email, user: { id: user.id, username: user.username, displayName: user.displayName, email: user.email } });
       setImmediate(() => {
@@ -13709,7 +13711,7 @@ Important:
         }
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13727,7 +13729,7 @@ Important:
       const pending = (data || []).filter((t: any) => !t.account_approved);
       res.json(pending);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -13870,7 +13872,7 @@ Important:
       res.json({ success: true, deletedRole: target.role || (target.isAdmin ? "admin" : "student") });
     } catch (error: any) {
       console.error("[admin-delete] Failed:", error?.message);
-      res.status(500).json({ message: error?.message || "Failed to delete user." });
+      res.status(500).json({ message: plainError(error, "Failed to delete user.") });
     }
   });
 
@@ -13903,7 +13905,7 @@ Important:
       const list = kinds.length ? await bulkTargets(kinds, req.user.id) : [];
       const byKind = Object.fromEntries(BULK_KINDS.map((k) => [k, list.filter((x) => x.kind === k).length]));
       res.json({ count: list.length, byKind, sample: list.slice(0, 8).map((x) => x.name) });
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't count the accounts." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't count the accounts.") }); }
   });
   app.post("/api/admin/accounts/bulk-delete", authMiddleware, adminMiddleware, async (req: any, res) => {
     try {
@@ -13925,7 +13927,7 @@ Important:
         job.running = false;
         console.warn(`[admin-bulk-delete] finished: ${job.deleted} deleted, ${job.blocked.length} blocked, ${job.failed.length} failed`);
       })();
-    } catch (e: any) { res.status(500).json({ message: e?.message || "Couldn't start the delete." }); }
+    } catch (e: any) { res.status(500).json({ message: plainError(e, "Couldn't start the delete.") }); }
   });
   app.get("/api/admin/accounts/bulk-delete", authMiddleware, adminMiddleware, (_req: any, res) => {
     res.json(bulkJob ? { ...bulkJob, blocked: bulkJob.blocked.slice(0, 50), failed: bulkJob.failed.slice(0, 50) } : { running: false, total: 0, done: 0 });
@@ -13944,7 +13946,7 @@ Important:
       res.json({ success: true, archived: archive });
     } catch (error: any) {
       console.error("[admin-archive] Failed:", error?.message);
-      res.status(500).json({ message: error?.message || "Could not change the profile." });
+      res.status(500).json({ message: plainError(error, "Could not change the profile.") });
     }
   };
   app.post("/api/admin/users/:userId/archive", authMiddleware, adminMiddleware, setArchived(true));
@@ -13978,7 +13980,7 @@ Important:
         archivedBy: r.archived_by ? nameOf.get(Number(r.archived_by)) || null : null,
       })));
     } catch (error: any) {
-      res.status(500).json({ message: error?.message || "Could not load archived profiles." });
+      res.status(500).json({ message: plainError(error, "Could not load archived profiles.") });
     }
   });
 
@@ -14195,7 +14197,7 @@ Important:
 
       res.json({ success: true, count: createdIds.length, bookIds: createdIds });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14219,7 +14221,7 @@ Important:
       }
       res.json(quizzesWithStatus);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14237,7 +14239,7 @@ Important:
       res.set("Cache-Control", "no-store");
       res.json({ ...quiz, questions: staff ? questions : withoutAnswers(questions), hasCompleted: completed });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14265,7 +14267,7 @@ Important:
       );
       res.status(201).json({ success: true, quiz });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14281,7 +14283,7 @@ Important:
       const quiz = await storage.updateCustomEyeGazeQuiz(quizId, req.user.id, title, description || "", level || "Custom", questions);
       res.json({ success: true, quiz });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14292,7 +14294,7 @@ Important:
       await storage.deleteCustomEyeGazeQuiz(quizId, req.user.id, isAdmin);
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14324,7 +14326,7 @@ Important:
       await storage.updateCustomEyeGazeQuiz(quizId, quiz.creator_user_id, quiz.title, quiz.description, quiz.level || `Level ${levelNum}`, result.questions);
       res.json({ success: true, quizId, message: "Quiz regenerated with new questions!" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14366,7 +14368,7 @@ Important:
       const attempt = await storage.startCustomEyeGazeAttempt(req.user.id, quizId, proctor);
       res.json({ ...quiz, questions: withoutAnswers(quiz.questions), attemptId: attempt.id, proctorType: proctor.type, proctorName: proctor.name });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14414,7 +14416,7 @@ Important:
         });
       })();
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14514,7 +14516,7 @@ Important:
       });
       res.json(result);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14545,7 +14547,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to save poll" });
       res.json({ success: true, poll: newPoll });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14598,7 +14600,7 @@ Important:
       }
       res.status(500).json({ message: "Failed to submit vote after retries" });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14614,7 +14616,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to close poll" });
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14628,7 +14630,7 @@ Important:
       if (!ok) return res.status(500).json({ message: "Failed to delete poll" });
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14674,7 +14676,7 @@ Important:
       res.json({ items: feed, nextCursor: null });
     } catch (error: any) {
       console.error('FYP feed error:', error);
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14689,7 +14691,7 @@ Important:
       const counts = await storage.setFypReaction(req.user.id, parseInt(bookId), reaction);
       res.json(counts);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14705,7 +14707,7 @@ Important:
       await storage.logFypEvent(req.user.id, parseInt(bookId), eventType, dwellMs, feedSessionId, metadata);
       res.json({ success: true });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14718,7 +14720,7 @@ Important:
       const shareUrl = `${APP_URL}/fyp/share/${token}`;
       res.json({ shareUrl });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14730,7 +14732,7 @@ Important:
       await storage.setFypSave(req.user.id, parseInt(bookId), saved);
       res.json({ success: true, saved });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14740,7 +14742,7 @@ Important:
       const data = await storage.getFypMyBooks(req.user.id);
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14855,7 +14857,7 @@ Important:
         message: `Request sent to your teacher${teacher.display_name ? ' ' + teacher.display_name : ''} for "${bookTitle}"! They'll help you find it.`
       });
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -14867,7 +14869,7 @@ Important:
       if (!data) return res.status(404).json({ message: 'Share link not found' });
       res.json(data);
     } catch (error: any) {
-      res.status(500).json({ message: error.message });
+      res.status(500).json({ message: plainError(error) });
     }
   });
 
@@ -15712,7 +15714,7 @@ Important:
       });
     } catch (e) {
       console.error("Get growth check current error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15737,7 +15739,7 @@ Important:
       res.json({ attempt: started });
     } catch (e) {
       console.error("Start growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15818,7 +15820,7 @@ Important:
       });
     } catch (e) {
       console.error("Submit growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15831,7 +15833,7 @@ Important:
       res.json({ available: true, ...summary });
     } catch (e) {
       console.error("Get growth check results error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15842,7 +15844,7 @@ Important:
       res.json({ attempts: allAttempts });
     } catch (e) {
       console.error("Teacher growth check overview error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15856,7 +15858,7 @@ Important:
       res.json({ assignment });
     } catch (e) {
       console.error("Assign growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15873,7 +15875,7 @@ Important:
       res.json({ available: true, ...summary });
     } catch (e) {
       console.error("Family growth check error:", e);
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15883,7 +15885,7 @@ Important:
       const forms = await storage.getAllGrowthCheckForms();
       res.json({ forms });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15893,7 +15895,7 @@ Important:
       const windows = await storage.getAllGrowthCheckWindows();
       res.json({ windows });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15917,7 +15919,7 @@ Important:
       // the admin page reads the saved row itself; older callers read { window }
       res.json({ ...window, window });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
@@ -15945,7 +15947,7 @@ Important:
       }
       res.json({ assigned, total: assigned });
     } catch (e) {
-      res.status(500).json({ error: (e as Error).message });
+      res.status(500).json({ error: plainError(e) });
     }
   });
 
