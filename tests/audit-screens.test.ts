@@ -28,3 +28,9 @@ test("the sample profile never says it saved to an account", () => {
 test("the not-found page names Arise Reader only on Arise Reader", () => {
   assert.match(read("client/src/pages/not-found.tsx"), /isReaderHost\(\) \? "Go to Arise Reader" : "Go back home"/);
 });
+
+test("the hub menu is named for the hub it belongs to, not always Family Hub", () => {
+  const src = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.match(src, /<nav aria-label=\{hubTitle\}/);
+  assert.doesNotMatch(src, /<nav aria-label="Family Hub"/);
+});

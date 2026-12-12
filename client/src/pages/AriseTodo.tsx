@@ -2095,7 +2095,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} list /></>}
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
-        <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
+        <nav aria-label={hubTitle} className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
           {quiet ? <>
             {renderSectionItems(["home"], true)}
             {/* Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026). */}
