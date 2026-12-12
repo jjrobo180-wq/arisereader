@@ -9,6 +9,7 @@
 //   <user>/_hubspaces.json     the hubs this person is in
 import type { Express, RequestHandler } from "express";
 import type { DocStore } from "./userDocs";
+import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { HUB_CONFLICT, MAX_WORKSPACE_BYTES } from "../shared/hubSave";
 import { cleanFamily } from "../shared/familyHub";
 import { validateWorkspace } from "../shared/todoWorkspace";
@@ -33,6 +34,10 @@ function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHandler, store: DocStore, names: Names, now: () => number = Date.now) {
+  // A hub code opens the whole hub, so it can't be guessed: wrong codes are counted per person and per
+  // address, and after too many the next try has to wait.
+  const wrongByPerson = createAttemptLimiter({ max: 10, windowMs: 15 * 60_000, now });
+  const wrongByPlace = createAttemptLimiter({ max: 30, windowMs: 15 * 60_000, now });
   const me = (req: any, res: any): number | null => {
     const id = Number(req.user?.id);
     if (!req.user || req.adminPreview || !Number.isSafeInteger(id)) { res.status(403).json({ message: "Sign in to your own account to use your hubs." }); return null; }
@@ -101,10 +106,13 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
     const u = me(req, res); if (u === null) return;
     const code = cleanHubCode(req.body?.code);
     if (!code) return res.status(400).json({ message: "A hub code is 6 letters and numbers." });
+    const place = clientAddress(req);
+    const wait = Math.max(wrongByPerson.retryAfter(String(u)), wrongByPlace.retryAfter(place));
+    if (wait) return res.status(429).json({ message: `Too many wrong codes. Try again in ${waitWords(wait)}.` });
     try {
       const at = await readJson(codePath(code));
       const s = at && isHubSpaceId(at.id) ? await meta(at.id) : null;
-      if (!s || s.code !== code) return res.status(404).json({ message: "No hub has that code. Check it with the person who sent it." });
+      if (!s || s.code !== code) { wrongByPerson.fail(String(u)); wrongByPlace.fail(place); return res.status(404).json({ message: "No hub has that code. Check it with the person who sent it." }); }
       if (member(s, u)) return res.json({ space: view(await withNames(s), u) });
       if (s.members.length >= HUB_MAX_MEMBERS) return res.status(409).json({ message: `A hub can have up to ${HUB_MAX_MEMBERS} people.` });
       const next = await withLock(`space:${s.id}`, async () => { const cur = (await meta(s.id))!; const n = { ...cur, members: [...cur.members, { id: u, name: "Member", owner: false }] }; await saveMeta(n); return n; });
