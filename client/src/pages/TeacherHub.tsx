@@ -294,6 +294,10 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
+import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
+import { runOnChange } from "@shared/automations";
+import { hubToast, useAiOff } from "@/lib/aiOff";
+import { AI_OFF_MESSAGE } from "@shared/aiOff";
 // Arise Notes and the premium apps (Potty Training, Water…) open inside WorkHub with the menu beside them, like any
 // plugin, not on a page of their own.
 const NotesInWork = lazy(() => import("@/components/super-apps/NotesInWork"));
@@ -713,10 +717,14 @@ function TeacherHubPage() {
   // change that would add a 4th is held back here (so a save never fails over it), and the
   // upgrade box opens, at most once every ten minutes so a background refresh can't keep popping it.
   const todoPlan = useTodoPlan();
+  // AI off (lib/aiOff.ts): the assistant, its tab and Fill with AI are hidden, and opening the AI says why.
+  const aiOff = useAiOff();
   const todoPlanRef = useRef(todoPlan);
   todoPlanRef.current = todoPlan;
   const setWorkspace = useCallback((next: Workspace | ((prev: Workspace) => Workspace)) => setWorkspaceRaw((prev) => {
-    const value = typeof next === "function" ? next(prev) : next;
+    let value = typeof next === "function" ? next(prev) : next;
+    // Automations: a to-do just finished or added runs its rules here, the moment it happens (shared/automations.ts).
+    if (value !== prev) { const ran = runOnChange("work", prev, value, localToday()); if (ran.fired.length) { value = ran.workspace; announceFired(ran.fired); } }
     const plan = todoPlanRef.current;
     if (value === prev || !plan || plan.unlimited) return value;
     // Held back quietly: the upgrade box opens only when the person taps Add on a 4th plugin, never from a background save.
@@ -726,7 +734,7 @@ function TeacherHubPage() {
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */
   /** The plugin open now, when it can be filled with AI (shared/teacherHub.ts HUB_IMPORT: each list and its screen). */
   const fillKind: HubImportKind | null = HUB_IMPORT_KINDS.find((k) => k !== "emails" && k !== "tasks" && HUB_IMPORT[k].tab === tab) ?? null; // Tasks has its own, beside Customize
-  const startAdding = (x: { start?: any; only?: HubImportKind; preload?: any; links?: any }) => { if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
+  const startAdding = (x: { start?: any; only?: HubImportKind; preload?: any; links?: any }) => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (todoPlan && !todoPlan.unlimited && todoPlan.ai.left <= 0) openUpgrade("ai"); else setAdding(x); };
   // The teacher's accent, handed to the stylesheet as a pair of custom properties.
   const accent = cleanAccent(workspace.profile.accent) || DEFAULT_ACCENT;
   // Left for pages outside the hub (the Reader page reads it as ACCENT_KEY) so they can match.
@@ -1259,7 +1267,7 @@ function TeacherHubPage() {
   /** Adds or removes a Plugin Store app: used by the gallery and by the menu's "Remove app". */
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri while WorkHub doesn't have it yet:
   // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
-  aiAdd.current = () => { if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
+  aiAdd.current = () => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
           if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
@@ -1507,6 +1515,7 @@ function TeacherHubPage() {
     <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
       <UpgradeHost hub="work" />
+      <AutomationsHost hub="work" lists={workspace.taskLists ?? []} set={(workspace as any).automations} onChange={(automations) => setWorkspace((prev) => ({ ...prev, automations }))} />
       {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}
         place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : tab === "overview" ? "home" : `tab:${tab}`}
         onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomize(true); }} onNotificationSettings={() => setNotifyOpen(true)}
@@ -1971,7 +1980,7 @@ function TeacherHubPage() {
           </div>}
           {/* Fill with AI (the owner, Dec 5, 2026): on a plugin that can be filled, one button reads a paste, a photo or a
               file into that plugin's own list. It took the place of the hub-wide "Add with AI". */}
-          {fillKind && tab !== "calendar" && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row"><FillWithAiButton onClick={() => startAdding({ only: fillKind })} label={HUB_IMPORT[fillKind].label} /></div>}
+          {fillKind && !aiOff && tab !== "calendar" && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row"><FillWithAiButton onClick={() => startAdding({ only: fillKind })} label={HUB_IMPORT[fillKind].label} /></div>}
           {/* Vacation mode (shared/hubNotify.ts): a quiet note while WorkHub's notifications are paused. */}
           {(() => { const v = cleanHubNotify(workspace.notify).vacation; const d = new Date(); const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
             if (!v.on || (v.until && v.until < today)) return null;
@@ -2325,7 +2334,7 @@ function TeacherHubPage() {
 
           {false && tab === "start" && <GettingStarted hub="work" startRole={startingRole(user, "work")} canOpen={guideCanOpen} onOpen={guideOpen}
             onRemove={() => { setWorkspace((p) => ({ ...p, visibleTabs: { ...p.visibleTabs, start: false } })); setTab("overview"); toasts.show("Getting started removed. Add it back any time from the Plugin Store.", [{ label: "Open Plugin Store", run: () => setStore(true) }]); }} />}
-          {tab === "calendar" && <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind ? () => startAdding({ only: fillKind }) : undefined} />}
+          {tab === "calendar" && <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind && !aiOff ? () => startAdding({ only: fillKind }) : undefined} />}
           {tab === "goals" && <>{boardGoals(workspace).length > 0 && <HubGoalBoard workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} />}{(isTabOn("caseload", visible, seeAll) || workspace.goals.length > 0 || !boardGoals(workspace).length) && <GoalsTab workspace={workspace} setWorkspace={setWorkspace} remove={remove} makeId={id} today={TODAY()} />}</>}
           {(tab === "iep" || tab === "caseload" || tab === "minutes") && <IepPage key={tab} start={tab === "caseload" ? "profile" : tab === "minutes" ? "minutes" : "overview"} startStudent={tab === "caseload" ? profileStudent : null} workspace={workspace} setWorkspace={setWorkspace} makeId={id} today={TODAY()} token={token}
             meetings={<Meetings workspace={workspace} setWorkspace={setWorkspace} remove={remove} seats={seats} studentOptions={studentOptions} token={token} makeId={id} account={{ name: cleanSenderName(String((user as any)?.displayName || (user as any)?.username || "")), email: String((user as any)?.email || "") }} />}
@@ -2384,7 +2393,7 @@ function TeacherHubPage() {
         things={linkables(((workspace as any).kitInstalled as string[] | undefined) ?? [], Array.isArray((workspace as any).tables) ? (workspace as any).tables : [])} say={(t) => toasts.show(t, [])} />}
       {/* Arise Intelligence, WorkHub edition: its to-dos and notes, meetings, lessons, emails and schedule (students' records
           only when turned on), night mode, theme and opening tabs (shared/workAssistant.ts). */}
-      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}
+      {canUseHub && loaded && !loadError && !needsPlan && (workspace as any).aiChat && !aiOff && <LifeAssistant hub="work" token={token} accent="bg-teal-700" lift raiseRem={(side === "bottom" && menuOpen) || tabBar ? 4.9 : 0}
         name={user?.displayName || ""} data={workToLife(workspace) as any} syncNow={sync.syncNow}
         setData={(fn) => setWorkspace((p) => lifeToWork(p, fn(workToLife(p))))}
         app={{
@@ -2450,7 +2459,7 @@ function TeacherHubPage() {
       {osCore && hubLook.look && <LookOS bell={workBell} hubName={space?.name ?? "WorkHub"} hubSwitch={<HubSwitch current={space ? `space:${space.id}` : "hub"} night={night} />} look={hubLook.look} name={osFirst} dateLabel={new Date(`${osToday}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
         screen={osTab!} go={osGo} openApps={osApps} add={osAdd} addTask={() => { setHomeQuick(""); setHomeTask(NEW_TASK); }} tasks={osTasks} days={osDays} notes={osNotes} shortcuts={osShortcuts} off={osOff} lockedApps={workspace.lock?.apps} onYou={() => setYouOpen(true)}
         toggle={(tid) => setWorkspace((p) => ({ ...p, tasks: toggleTask(p.tasks, tid, TODAY()).tasks }))} openTask={setHomeTask}
-        content={<LockedApp locked={appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>{tab === "calendar" ? <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind ? () => startAdding({ only: fillKind }) : undefined} /> : tab === "notes" ? <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : tab === "journal" ? <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : null}</LockedApp>} />}
+        content={<LockedApp locked={appLocked(workspace.lock, tab)} name={TAB_META.find((m) => m.id === tab)?.label || "This screen"}>{tab === "calendar" ? <HubLifeScreen which="calendar" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} openTasks={() => setTab("tasks")} onFill={fillKind && !aiOff ? () => startAdding({ only: fillKind }) : undefined} /> : tab === "notes" ? <HubLifeScreen key={notesKey} which="notes" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : tab === "journal" ? <HubLifeScreen which="journal" workspace={workspace} setWorkspace={setWorkspace} today={TODAY()} makeId={id} say={(text) => toasts.show(text, [])} /> : null}</LockedApp>} />}
       {osReady && !osCore && hubLook.look && <LookDock inApp look={hubLook.look} screen={null} go={osGo} openApps={osApps} add={osAdd} off={osOff} you={() => setYouOpen(true)} initial={(osFirst || "Y").charAt(0).toUpperCase()} />}
       {osReady && youOpen && hubLook.look && <LookYou look={hubLook.look} onClose={() => setYouOpen(false)} top={<><HubTrialNote trial={trial} which="work" upgradeHref="#/billing" /></>}
         items={[{ id: "search", label: "Search", detail: "Everything in WorkHub", onClick: () => setSearching(true) }, ...moreGroups.flatMap((g) => g.items)]} />}

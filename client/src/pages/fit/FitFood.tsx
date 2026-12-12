@@ -16,6 +16,7 @@ import { DIET_BY_ID, DIET_PLANS, amountText, pointsBudget, pointsOf } from "@sha
 import type { Update } from "./fitStore";
 import { FastingCard, FastingSheet } from "./FitFasting";
 import { Bar, Btn, C, Card, Chips, Ring, Sheet, Title, display, fmtNum, inputCls, inputStyle, stagger } from "./fitUi";
+import { aiOffNow } from "@/lib/aiOff";
 
 const MEALS: { id: Meal; label: string }[] = [{ id: "breakfast", label: "Breakfast" }, { id: "lunch", label: "Lunch" }, { id: "dinner", label: "Dinner" }, { id: "snack", label: "Snacks" }];
 type Picked = { name: string; kcal: number; p: number; c: number; f: number; serving?: string };
@@ -27,7 +28,9 @@ type AddTab = "search" | "recent" | "saved" | "meals" | "scan" | "ai" | "quick";
 /** `sink`: where added food goes instead of the diary (meal prep). */
 export function AddFood({ token, meal, date, data, update, onClose, say, start, sink, verb = "Add to" }: { token: string | null; meal: Meal; date: string; data: FitData; update: Update; onClose: () => void; say: (m: string) => void; start?: AddTab; sink?: (entries: FoodEntry[]) => void; verb?: string }) {
   // Opens on the foods you use most, once there are some.
-  const [tab, setTab] = useState<AddTab>(start ?? (data.recentFoods.length ? "recent" : "search"));
+  // AI off (lib/aiOff.ts): no AI photo tab.
+  const aiOff = aiOffNow();
+  const [tab, setTab] = useState<AddTab>(start && !(aiOff && start === "ai") ? start : (data.recentFoods.length ? "recent" : "search"));
   const [note, setNote] = useState("");
   const isFav = (name: string) => (data.favFoods ?? []).some((x) => x.name === name);
   const toggleFav = (p: Picked) => { const on = isFav(p.name); update((d) => ({ ...d, favFoods: on ? (d.favFoods ?? []).filter((x) => x.name !== p.name) : [{ name: p.name, kcal: p.kcal, p: p.p, c: p.c, f: p.f, servings: 1, ...(p.serving ? { serving: p.serving } : {}) }, ...(d.favFoods ?? [])].slice(0, 100) })); say(on ? "Removed from Saved foods." : "Saved. Find it under Saved foods."); };
@@ -89,7 +92,7 @@ export function AddFood({ token, meal, date, data, update, onClose, say, start, 
     </Sheet>;
   }
   return <Sheet title={`${verb} ${MEALS.find((m) => m.id === meal)?.label}`} onClose={onClose} testId="fit-add-food" tall top={<>
-    <Chips label="How to add" value={tab} onChange={(t) => { setTab(t); setErr(""); }} items={[{ id: "ai", label: "AI photo" }, { id: "search", label: "Search" }, { id: "recent", label: "Recently used" }, { id: "saved", label: "Saved foods" }, { id: "meals", label: "My meals" }, { id: "scan", label: "Barcode" }, { id: "quick", label: "Quick add" }]} />
+    <Chips label="How to add" value={tab} onChange={(t) => { setTab(t); setErr(""); }} items={[...(aiOff ? [] : [{ id: "ai" as const, label: "AI photo" }]), { id: "search", label: "Search" }, { id: "recent", label: "Recently used" }, { id: "saved", label: "Saved foods" }, { id: "meals", label: "My meals" }, { id: "scan", label: "Barcode" }, { id: "quick", label: "Quick add" }]} />
     {tab === "search" && <div className="relative mt-3"><Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2" style={{ color: C.dim }} />
       <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, brands and restaurants" className={`${inputCls} pl-10`} style={inputStyle} data-testid="fit-food-search" /></div>}
   </>} footer={tab === "quick" ? <Btn type="submit" form="fit-quick-form" className="w-full" disabled={!(Number(quick.kcal) > 0)} testId="fit-quick-add"><Zap className="h-5 w-5" />Add</Btn> : undefined}>

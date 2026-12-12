@@ -14,13 +14,15 @@ import AllAccessOffer from "@/components/AllAccessOffer";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
 import { ALL_ACCESS } from "@shared/allAccess";
 import { AI_LIMIT, APPS_FULL, FREE_AI_TRIES, FREE_APPS, growsPastFree } from "@shared/todoPlan";
+import { AUTOMATIONS_FULL, FREE_AUTOMATIONS } from "@shared/automations";
 
 export type TodoPlan = {
   unlimited: boolean; via: string | null; endsAt: string | null; apps: { work: number; life: number; limit: number | null };
   ai: { limit: number; used: number; left: number }; priceCents: number; yearlyCents: number | null; payment: boolean; paidByYou: boolean; paidProduct: "unlimited" | "unlimited_year" | "all_access" | null; allAccess?: boolean; fairUse: string;
   /** The website's free trial this account can still start (0 = none). */ trialDays?: number;
+  /** Automations switched on in each hub (shared/automations.ts); limit null on Unlimited. */ automations?: { work: number; life: number; limit: number | null };
 };
-type Reason = "apps" | "ai" | "plan";
+type Reason = "apps" | "ai" | "plan" | "automations";
 
 const OPEN = "arise-upgrade";
 const REFRESH = "arise-plan:refresh";
@@ -77,6 +79,7 @@ function watchForLimits() {
       res.clone().json().then((d: any) => {
         if (d?.code === AI_LIMIT) { refreshTodoPlan(); openUpgrade("ai"); }
         else if (d?.code === APPS_FULL) { refreshTodoPlan(); openUpgrade("apps"); }
+        else if (d?.code === AUTOMATIONS_FULL) { refreshTodoPlan(); openUpgrade("automations"); }
       }).catch(() => {});
     }
     return res;
@@ -140,10 +143,12 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
   const title = plan?.unlimited ? "You have Arise To Do Unlimited"
     : reason === "apps" ? `You're using your ${FREE_APPS} free plugins`
     : reason === "ai" ? "AI comes with Arise To Do Unlimited"
+    : reason === "automations" ? `You're using your ${FREE_AUTOMATIONS} free automations`
     : "Arise To Do Unlimited";
   const lead = plan?.unlimited ? "Everything below is on your account, in LifeHub, FamilyHub and WorkHub."
     : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with To Do Unlimited.`
     : reason === "ai" ? `You've used your ${FREE_AI_TRIES} free tries. Arise Intelligence, Add with AI and meal estimates are part of To Do Unlimited, along with every plugin.`
+    : reason === "automations" ? `Free includes ${FREE_AUTOMATIONS} automations switched on. Switch one off to make room, or get as many as you like with To Do Unlimited.`
     : "One plan for everything in Arise To Do.";
   // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website it's listed here.
   const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
@@ -223,4 +228,12 @@ export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: numb
     </div>
     <p className="mt-1.5 text-xs text-slate-500">{used > limit ? "You can keep every plugin you have. To add another, remove one or get To Do Unlimited." : "Plugins from the Plugin Store, shared by WorkHub and LifeHub. Built-in sections are always free."} · {plan.ai.left > 0 ? `${plan.ai.left} of ${FREE_AI_TRIES} free AI tries left` : "Free AI tries used"}</p>
   </div>;
+}
+
+/** Is there room to switch on another automation in this hub? (`here`: switched on in this hub now.) FamilyHub's
+ *  don't count. Before the plan loads, Free's allowance is kept locally; the server checks every save too. */
+export function automationsRoom(plan: TodoPlan | null, hub: "work" | "life", here: number): boolean {
+  if (plan?.unlimited) return true;
+  const other = plan?.automations ? (hub === "work" ? plan.automations.life : plan.automations.work) : 0;
+  return here + other < (plan?.automations?.limit ?? FREE_AUTOMATIONS);
 }

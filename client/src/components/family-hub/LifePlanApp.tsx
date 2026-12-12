@@ -13,6 +13,7 @@ import {
 } from "@shared/lifePlan";
 import { SECTION_INFO } from "./Members";
 import { Empty, FormGroup, FormRow, PageHead, Panel, PickField, danger, inputClass, plain, primary, soft, type SectionProps } from "./ui";
+import { aiOffNow } from "@/lib/aiOff";
 
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -56,6 +57,8 @@ function Builder({ family, today, say, start, onBuilt, onCancel }: Props & { sta
   const build = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!ready || busy) return;
+    // AI off (lib/aiOff.ts): the built-in planner makes it, and nothing is sent to the AI.
+    if (aiOffNow()) { offline("Plan made with the built-in planner (the AI is off)"); return; }
     setBusy(true); setProblem("");
     try {
       const res = await fetch(`${API_BASE}/api/life-plan/build`, { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ ...request, today: new Date().toISOString().slice(0, 10) }) });

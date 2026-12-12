@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { LayoutGrid, Plus, Search, Sparkles, Upload } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { greetingFor } from "@shared/office/greeting";
+import { aiOffNow } from "@/lib/aiOff";
 const OPEN_AI = "arise-ai-open"; // LifeAssistant.tsx listens for it (kept as text so Office does not load the assistant)
 
 
@@ -22,7 +23,8 @@ export function OfficeGreeting({ title, icon, color, noun, q, setQ, busy, onBlan
   const tiles: { id: string; label: string; sub: string; icon: ReactNode; go: () => void; main?: boolean; on?: boolean }[] = [
     { id: "blank", label: `Blank ${noun}`, sub: "Start from nothing", icon: <Plus size={20} />, go: onBlank, main: true },
     { id: "templates", label: "From a template", sub: "Ready to fill in", icon: <LayoutGrid size={20} />, go: onTemplates, on: templatesOn },
-    { id: "ai", label: "Write it with AI", sub: "Describe it, get a first draft", icon: <Sparkles size={20} />, go: () => askAiToMake(noun) },
+    // AI off (lib/aiOff.ts): no "Write it with AI".
+    ...(aiOffNow() ? [] : [{ id: "ai", label: "Write it with AI", sub: "Describe it, get a first draft", icon: <Sparkles size={20} />, go: () => askAiToMake(noun) }]),
     { id: "import", label: "Open a file", sub: importHint, icon: <Upload size={20} />, go: onImport },
   ];
   return <div className="space-y-5" data-testid="office-greeting">

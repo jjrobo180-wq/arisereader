@@ -23,6 +23,7 @@ import { nativeRemindersAvailable, nativeRemindersOn, turnOnNativeReminders } fr
 import { lockPageScroll } from "@/lib/scrollLock";
 import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
 import { haptic, tapFeel } from "@/lib/haptics";
+import { aiOffNow } from "@/lib/aiOff";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
@@ -120,7 +121,8 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
   ];
   void looksLikeDuoInner;
   // The iPhone has no "notifications" card in the tour (App Review 5.1.1(iv)); the website has no iPhone card.
-  const pages = steps.filter((st) => (native ? st.id !== "notify" : st.id !== "connect"));
+  // AI off (lib/aiOff.ts): the tour skips Arise Intelligence.
+  const pages = steps.filter((st) => (native ? st.id !== "notify" : st.id !== "connect") && !(st.id === "ai" && aiOffNow()));
   if (setupOnly) return <NativeTour steps={pages} hub={hub} onClose={close} setupOnly onConnectCalendar={onConnectCalendar} before={0} note={note} />;
   return <NativeTour steps={pages} hub={hub} onClose={close} setupOnly={false} onConnectCalendar={onConnectCalendar} before={before} note={note} />;
 }
@@ -134,7 +136,7 @@ function NativeTour({ steps, hub, onClose, setupOnly, onConnectCalendar, before 
   // App Review 5.1.1(iv), Nov 27, 2026: a page shown before iOS's permission prompts must always lead to
   // the prompt, never offer a way to put it off. So the first-run tour doesn't show the setup page at all: it opens
   // only when someone picks ⋯ → iPhone connections, and each row's button goes straight to iOS's prompt.
-  const pages = steps;
+  const pages = steps.filter((st) => !(st.id === "ai" && aiOffNow()));
   const [asking, setAsking] = useState(setupOnly);
   const [i, setI] = useState(0);
   const touch = useRef<number | null>(null);

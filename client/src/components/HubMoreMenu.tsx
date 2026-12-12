@@ -2,7 +2,8 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sun } from "lucide-react";
+import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
+import { aiOffNow } from "@/lib/aiOff";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
 
@@ -11,6 +12,10 @@ export type MoreGroup = { title: string; items: MoreItem[] };
 
 /** Opens the first-run walkthrough again (components/AppWalkthrough.tsx). */
 export const WALKTHROUGH_EVENT = "arise:walkthrough";
+/** Opens Automations (components/AutomationsHost.tsx, in every hub). */
+export const OPEN_AUTOMATIONS_EVENT = "arise:automations-open";
+/** Asks to switch the AI off or on (AutomationsHost does it, with the account's sign-in). */
+export const TOGGLE_AI_EVENT = "arise:ai-toggle";
 /** Opens the iPhone setup (notifications, iPhone Calendar, Apple Reminders) on its own, from the ⋯ menu. */
 export const IPHONE_SETUP_EVENT = "arise:iphone-setup";
 
@@ -31,6 +36,10 @@ export function hubMoreGroups(o: {
     { title: "Settings", items: [
       { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },
       { id: "customize", label: "Customize", detail: "Menu, Home, theme and split screen", icon: <Settings2 />, onClick: o.customize },
+      // Automations and the AI switch (the owner, Dec 11, 2026): rules that run themselves, without AI, and AI off for
+      // anyone who'd rather not use it. Every hub, and the phone's You sheet, since they all use these groups.
+      { id: "automations", label: "Automations", detail: "When something happens, do something. No AI.", icon: <Workflow />, onClick: () => window.dispatchEvent(new Event(OPEN_AUTOMATIONS_EVENT)) },
+      { id: "ai-switch", label: aiOffNow() ? "Turn the AI on" : "Turn the AI off", detail: aiOffNow() ? "The AI is off: nothing is sent to it" : "Hide Arise Intelligence and every AI feature", icon: <Sparkles />, onClick: () => window.dispatchEvent(new Event(TOGGLE_AI_EVENT)) },
       // Arise Link (Dec 2, 2026, lib/ariseLink.tsx): keep Notes, Journal, plugins and Templates the same in your hubs.
       { id: "arise-link", label: "Arise Link", detail: "Keep notes and plugins the same in your hubs", icon: <Link2 />, onClick: () => window.dispatchEvent(new Event("arise:link-open")) },
       { id: "night", label: o.night ? "Day mode" : "Night mode", icon: o.night ? <Sun /> : <Moon />, onClick: o.toggleNight },

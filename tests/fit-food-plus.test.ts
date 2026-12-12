@@ -13,7 +13,7 @@ test("saved meals are kept, cleaned and capped", () => {
 test("the food tab: AI photo first, barcode, copy yesterday, save a meal, weekly report", () => {
   const s = readFileSync("client/src/pages/fit/FitFood.tsx", "utf8");
   for (const id of ["fit-snap-meal", "fit-scan-quick", "fit-copy-", "fit-save-", "fit-open-report", "fit-ai-add-each"]) assert.ok(s.includes(id), id);
-  assert.match(s, /items=\{\[\{ id: "ai", label: "AI photo" \}/, "AI photo is the first way to add food");
+  assert.match(s, /items=\{\[\.\.\.\(aiOff \? \[\] : \[\{ id: "ai" as const, label: "AI photo" \}\]\)/, "AI photo is the first way to add food (unless the AI is switched off)");
   assert.match(s, /export function weekStats/);
 });
 

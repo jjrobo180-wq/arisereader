@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from "react";
 import { openAi } from "@/lib/duoLinks";
 import { CheckSquare, Home, LayoutGrid, Plus, Sparkles, X } from "lucide-react";
 import { PHONE_ACCENT, type PhoneLook } from "@shared/hubLayout";
+import { useAiOff } from "@/lib/aiOff";
 
 /** Opens the app drawer in PhoneMenu from anywhere. */
 export const OPEN_APPS_EVENT = "arise:open-apps";
@@ -36,6 +37,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** Night's You sheet picks the look: which one is on, and picking another. */
   lookNow?: "quiet" | "finder" | "lilac" | "night" | "other"; onPickLook?: (id: "quiet" | "finder" | "lilac" | "night") => void;
 }) {
+  const aiOff = useAiOff(); // AI off (lib/aiOff.ts): no AI tab
   const work = hub === "work";
   const id = (x: string) => `${work ? "hub" : "life"}-${x}`;
   const phoneOnly = work ? "md:hidden" : "lg:hidden";
@@ -63,7 +65,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       </button>
       <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
         className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
-      {ai && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
+      {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => setYouOpen(look ? !youOpen : true)} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
         <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You
       </button>
