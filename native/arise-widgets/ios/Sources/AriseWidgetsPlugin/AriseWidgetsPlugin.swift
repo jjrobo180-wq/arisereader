@@ -99,7 +99,7 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    override public func load() { AriseZoomLock.install(on: bridge?.webView) }
+    override public func load() { AriseZoomLock.install(on: bridge?.webView); AriseEdgeEffects.install(on: bridge?.webView) }
 
     private var defaults: UserDefaults? { UserDefaults(suiteName: "group." + (Bundle.main.bundleIdentifier ?? "")) }
 
@@ -114,10 +114,7 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             webView.isOpaque = false
             // iOS draws a soft fade under the clock and the Home bar over scrolling pages; on a dark page it showed as a
             // grey band (the owner, Dec 5, 2026). The strips are the page's own colour, so the fade is turned off.
-            if #available(iOS 26.0, *) {
-                webView.scrollView.topEdgeEffect.isHidden = true
-                webView.scrollView.bottomEdgeEffect.isHidden = true
-            }
+            AriseEdgeEffects.hide(webView.scrollView)
             webView.backgroundColor = color
             webView.scrollView.backgroundColor = color
             webView.underPageBackgroundColor = color
