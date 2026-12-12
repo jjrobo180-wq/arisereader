@@ -10,7 +10,9 @@
   html[data-td-page] main { background: var(--td-page) !important; }
   html[data-td-page] main .quiet-page-head, html[data-td-page] main .quiet-page-head * { color: var(--td-muted) !important; }
 
-  [data-task-design] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); width: 100vw; max-width: 100vw; }
+  /* Not on the iPhone Duo held open: there the list has the right half of the screen, and reaching both edges of
+     the whole screen pushed it over the left half and off the right edge. */
+  :where(:root:not([data-duo="book"])) [data-task-design] { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); width: 100vw; max-width: 100vw; }
   [data-task-design] > * { zoom: 0.86; border-radius: 0 !important; box-shadow: none !important; }
   /* Lilac board: its white page sits on lilac with a little lilac showing, not a box inside a box inside a box. */
   [data-task-design="lilacBoard"] > * { padding-left: 8px !important; padding-right: 8px !important; }
@@ -18,7 +20,7 @@
 
   .task-design-tail { zoom: 0.86; }
   /* Less empty space at the top (Dec 5, 2026): no line or band under the clock, the crumb close to the top, the design close under it. */
-  html[data-td-page] body aside.w-full.border-b { background: var(--td-page) !important; border-color: transparent !important; }
+  html[data-td-page]:not([data-duo="book"]) body aside.w-full.border-b { background: var(--td-page) !important; border-color: transparent !important; }
   html[data-td-page] main { padding-top: 6px !important; }
   html[data-td-page] main .quiet-page-head .quiet-crumbs { min-height: 34px; }
   html[data-td-page] main .quiet-page-head { padding-top: 0 !important; margin-bottom: 0 !important; }
