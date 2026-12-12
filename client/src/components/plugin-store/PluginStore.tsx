@@ -755,7 +755,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const gridCard = (p: Plugin) => <li key={p.id} className="min-w-0">
     <div onClick={() => setOpenId(p.id)}
       className="flex h-full cursor-pointer flex-col gap-3 rounded-[1.1rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 text-left transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)]" data-testid={`plugin-card-${p.id}`}>
-      <span className="flex items-start justify-between gap-2"><Tile p={p} /><span onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
+      <span className="flex min-w-0 items-start justify-between gap-2"><Tile p={p} /><span className="shrink-0" onClick={(e) => e.stopPropagation()}>{action(p)}</span></span>
       <span className="min-w-0">
         <span className="flex items-center gap-1.5">{openName(p.id, p.name, "truncate text-[15.5px] font-bold leading-tight text-[var(--s-text)]")}
           {p.tier === "premium" && <span className="shrink-0 rounded-md bg-[var(--s-accent-soft)] px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Premium</span>}</span>
@@ -818,11 +818,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </div>}
         </div>
         {q || gridKind
-          ? (list.length ? <ul className="grid grid-cols-3 gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
+          ? (list.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
             : <p className="rounded-[1.2rem] bg-[var(--s-surface)] p-10 text-center text-[15px] font-semibold text-[var(--s-sub)] ring-1 ring-[var(--s-line)]">{sideSel === "added" && !q ? "Nothing added here yet." : "Nothing matches that."}</p>)
           : sideSel === "tpl" && onUseTemplate ? <TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} />
           : sideSel === "conn" ? rows(connections)
-          : sideSel === "packs" ? <ul className="grid grid-cols-2 gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
+          : sideSel === "packs" ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
           : sideSel === "creators" && creators ? marketBody()
           : null}
       </div>;

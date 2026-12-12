@@ -328,5 +328,11 @@ test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switche
   for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
   assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
   // Cards use the same Add / Added button as everywhere else.
-  assert.match(s, /<Tile p=\{p\} \/><span onClick=\{\(e\) => e\.stopPropagation\(\)\}>\{action\(p\)\}<\/span>/);
+  assert.match(s, /<Tile p=\{p\} \/><span className="shrink-0" onClick=\{\(e\) => e\.stopPropagation\(\)\}>\{action\(p\)\}<\/span>/);
+});
+
+test("on a phone the store's grid is two across, so no card is cut off at the right (Dec 12, 2026)", () => {
+  const src = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(src, /className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid"/);
+  assert.doesNotMatch(src, /"grid grid-cols-3 gap-4 xl:grid-cols-4"/);
 });
