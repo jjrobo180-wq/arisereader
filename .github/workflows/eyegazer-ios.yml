@@ -53,7 +53,7 @@ jobs:
       - name: Build and bundle local frontend
         run: |
           npm ci
-          VITE_NATIVE_APP=eyegaze npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=eyegaze npx vite build
           rm -rf eyegazer/ios-app/www
           mkdir -p eyegazer/ios-app/www
           cp -R dist/public/. eyegazer/ios-app/www/

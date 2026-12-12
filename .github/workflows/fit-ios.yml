@@ -59,7 +59,7 @@ jobs:
       - name: Build and bundle local frontend
         run: |
           npm ci
-          VITE_NATIVE_APP=fit npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=fit npx vite build
           bash .github/scripts/prune_own_app_bundle.sh fit dist/public
           rm -rf fit/ios-app/www
           mkdir -p fit/ios-app/www

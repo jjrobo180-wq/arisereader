@@ -39,7 +39,7 @@ jobs:
         run: npm ci
       - name: Bundle A.R.I.S.E. application locally
         run: |
-          VITE_NATIVE_APP=${{ matrix.flavor }} npx vite build
+          VITE_NATIVE_APP=${{ matrix.flavor }} NODE_OPTIONS=--max-old-space-size=6144 npx vite build
           rm -rf ${{ matrix.dir }}/ios-app/www
           mkdir -p ${{ matrix.dir }}/ios-app/www
           cp -R dist/public/. ${{ matrix.dir }}/ios-app/www/

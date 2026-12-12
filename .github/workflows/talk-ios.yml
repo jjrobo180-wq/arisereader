@@ -54,7 +54,7 @@ jobs:
       - name: Build and bundle local frontend
         run: |
           npm ci
-          VITE_NATIVE_APP=talk npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=talk npx vite build
           bash .github/scripts/prune_own_app_bundle.sh talk dist/public
           rm -rf talk/ios-app/www
           mkdir -p talk/ios-app/www

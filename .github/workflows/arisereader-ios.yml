@@ -56,7 +56,7 @@ jobs:
       - name: Build and bundle local frontend
         run: |
           npm ci
-          VITE_NATIVE_APP=reader npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=reader npx vite build
           rm -rf reader/ios-app/www
           mkdir -p reader/ios-app/www
           cp -R dist/public/. reader/ios-app/www/

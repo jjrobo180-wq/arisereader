@@ -53,7 +53,7 @@ jobs:
       - name: Build and bundle local frontend
         run: |
           npm ci
-          VITE_NATIVE_APP=educator npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=educator npx vite build
           bash .github/scripts/prune_educator_bundle.sh dist/public
           rm -rf educator/ios-app/www
           mkdir -p educator/ios-app/www
