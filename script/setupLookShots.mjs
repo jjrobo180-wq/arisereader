@@ -65,7 +65,7 @@ for (const look of LOOKS) {
     const brief = f.getByRole("button", { name: "Close the brief" });
     if (await brief.count()) { await brief.first().click(); await page.waitForTimeout(800); }
     // The sample's name reads "Jordan", and the web-only "Get the iPhone app" card is left out (the app never shows it).
-    await frame().evaluate(() => {
+    const tidy = () => frame().evaluate(() => {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) if (/\bSample\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\bSample\b/g, "Jordan");
       // The web-only "Arise To Do app · Free for iPhone · Get" banner: its outermost small box goes.
@@ -73,9 +73,11 @@ for (const look of LOOKS) {
       for (const el of document.querySelectorAll("div,section,a,aside")) { const r = el.getBoundingClientRect(); if (/Free for iPhone/.test(el.textContent || "") && r.height > 0 && r.height < 140 && r.width > 250) banner = banner && banner.contains(el) ? banner : el; }
       banner?.remove();
     }).catch(() => {});
+    await tidy();
     if (look.menu) {
       const plugins = f.getByRole("button", { name: /^Plugins$/ }).or(f.getByTestId("life-tab-apps")).first();
       await plugins.click({ timeout: 15000 }); await page.waitForTimeout(1800);
+      await tidy(); await page.waitForTimeout(300);
     }
     const phoneLook = await frame().evaluate(() => document.querySelector("[data-phone-look]")?.getAttribute("data-phone-look") || "").catch(() => "");
     await page.screenshot({ path: `${out}/${look.id}.jpg`, type: "jpeg", quality: 82 });
