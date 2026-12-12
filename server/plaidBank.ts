@@ -263,6 +263,40 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
   });
 }
 
+// ─── Plaid's webhooks are checked (Dec 12, 2026) ──────────────────────────────
+// Plaid signs each webhook: the Plaid-Verification header is a JWT (ES256) whose key comes from
+// /webhook_verification_key/get, issued in the last 5 minutes, with the SHA-256 of the exact body it was sent with.
+const hookKeys = new Map<string, { key: crypto.KeyObject; at: number }>();
+const b64url = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+export async function verifyPlaidWebhook(deps: BankDeps, cfg: PlaidConfig, jwt: string, rawBody: Buffer): Promise<boolean> {
+  try {
+    const parts = jwt.split(".");
+    if (parts.length !== 3 || jwt.length > 4096) return false;
+    const head = JSON.parse(b64url(parts[0]).toString("utf8"));
+    if (head?.alg !== "ES256" || typeof head.kid !== "string" || !/^[\w-]{1,200}$/.test(head.kid)) return false;
+    let cached = hookKeys.get(head.kid);
+    if (!cached || cached.at < deps.now() - 24 * 3600e3) {
+      const r = await plaid<any>(deps, cfg, "/webhook_verification_key/get", { key_id: head.kid });
+      const k = r?.key;
+      if (!k || k.kty !== "EC" || k.crv !== "P-256" || (k.expired_at !== null && k.expired_at !== undefined)) return false;
+      cached = { key: crypto.createPublicKey({ key: { kty: "EC", crv: "P-256", x: String(k.x), y: String(k.y) }, format: "jwk" }), at: deps.now() };
+      hookKeys.set(head.kid, cached);
+      if (hookKeys.size > 20) hookKeys.delete(hookKeys.keys().next().value as string);
+    }
+    const signed = crypto.verify("sha256", Buffer.from(`${parts[0]}.${parts[1]}`), { key: cached.key, dsaEncoding: "ieee-p1363" }, b64url(parts[2]));
+    if (!signed) return false;
+    const claims = JSON.parse(b64url(parts[1]).toString("utf8"));
+    const iat = Number(claims?.iat);
+    if (!Number.isFinite(iat) || iat * 1000 < deps.now() - 5 * 60_000 || iat * 1000 > deps.now() + 60_000) return false;
+    const want = Buffer.from(String(claims?.request_body_sha256 || ""), "utf8");
+    const got = Buffer.from(crypto.createHash("sha256").update(rawBody).digest("hex"), "utf8");
+    return want.length === got.length && crypto.timingSafeEqual(want, got);
+  } catch (e: any) {
+    console.warn("[arise-bank] webhook check", e?.code, e?.message);
+    return false;
+  }
+}
+
 /** Plaid's /item/get: when it last got transactions from the bank, and when its last try failed (ISO times). */
 async function plaidUpdates(deps: BankDeps, cfg: PlaidConfig, token: string): Promise<{ ok?: string; failed?: string } | null> {
   try {
@@ -489,6 +523,13 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
   // bank is checked at most once in 20 seconds this way.
   const lastHook = new Map<string, number>();
   app.post("/api/bank/webhook", async (req: any, res) => {
+    // Only a message Plaid really signed is acted on (Dec 12, 2026): anyone can post to this address.
+    const cfg = await plaidConfig(deps).catch(() => null);
+    const raw: Buffer | undefined = Buffer.isBuffer(req.rawBody) ? req.rawBody : undefined;
+    if (!cfg || !raw || !(await verifyPlaidWebhook(deps, cfg, String(req.get?.("plaid-verification") || req.headers?.["plaid-verification"] || ""), raw))) {
+      console.warn("[arise-bank] webhook not from Plaid, ignored");
+      return res.status(401).json({ message: "Not verified." });
+    }
     res.json({ ok: true });
     const type = String(req.body?.webhook_type || ""), code = String(req.body?.webhook_code || ""), id = String(req.body?.item_id || "");
     if (!/^[\w-]{6,120}$/.test(id) || !(type === "TRANSACTIONS" || (type === "ITEM" && /ERROR|LOGIN_REPAIRED|PENDING_EXPIRATION/.test(code)))) return;
