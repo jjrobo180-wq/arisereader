@@ -13,3 +13,11 @@ test("the phone's edge-to-edge task designs leave the iPhone Duo's open screen a
   // Side hubs' own rule still wins over it (the :where keeps the phone rule's weight the same).
   assert.match(css, /\[data-phone-look="side"\] \[data-task-design\] \{ margin-left: -12px/);
 });
+
+// The same audit: "Open, turned" (626 x 890) in a window shorter than the phone was cut off at the bottom, because the
+// scaled phone was laid out at full height from the top of the stage instead of centred in it.
+test("the Duo viewer centres the phone, so a scaled-down phone fits the window", () => {
+  const html = readFileSync("client/public/duo-preview.html", "utf8");
+  assert.match(html, /\.scaler\{position:absolute;top:50%;left:50%/);
+  assert.match(html, /scaler\.style\.transform = "translate\(-50%, -50%\) scale\("/);
+});
