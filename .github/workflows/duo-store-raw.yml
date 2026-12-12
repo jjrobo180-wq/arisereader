@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - name: Build the site and the two preview pages
         run: |
-          npx vite build
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build
           CSS=$(ls -S dist/public/assets/*.css | head -1 | sed 's#^dist/public##')
           for p in office store; do
             mkdir -p dist/public/$p-preview

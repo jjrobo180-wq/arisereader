@@ -61,7 +61,7 @@ jobs:
           PODPLUS_IOS: '1'
         run: |
           npm ci
-          npx vite build --config podscroll/vite.config.ts
+          NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config podscroll/vite.config.ts
           node podscroll/ios-app/prepare-web.mjs
       - name: Install native dependencies and generate iOS project
         working-directory: podscroll/ios-app

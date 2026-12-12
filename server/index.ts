@@ -58,7 +58,6 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
-  // Who it's for (script/industryPages.ts): the list, one page per job and one for everyone.
 ];
 /** Arise To Do's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
 const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/" && p.path !== "/notes/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));

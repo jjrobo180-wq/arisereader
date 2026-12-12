@@ -36,8 +36,8 @@ jobs:
       - name: Build the app's pages (as inside the iPhone apps)
         run: |
           grep -rl 'window.location.protocol === "capacitor:"' client/src | xargs sed -i 's/window.location.protocol === "capacitor:"/true/g'
-          VITE_NATIVE_APP=reader npx vite build && mv dist/public dist-app
-          VITE_NATIVE_APP=todo npx vite build && mv dist/public dist-todo
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=reader npx vite build && mv dist/public dist-app
+          NODE_OPTIONS=--max-old-space-size=6144 VITE_NATIVE_APP=todo npx vite build && mv dist/public dist-todo
           git checkout -- client/src
       - name: Install a browser
         run: |

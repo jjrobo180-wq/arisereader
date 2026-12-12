@@ -144,3 +144,8 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
   for (const c of ["#5b4be0", "#eeebff", "#17162b"]) assert.ok(!bands.toLowerCase().includes(c), `no prototype purple ${c}`);
   assert.match(bands, /@media \(max-width:860px\)/, "stacks on a phone");
 });
+
+test("the big headlines have room between letters and words (Dec 12, 2026)", () => {
+  assert.match(polish, /\.mn-h2,\.mn-huge\{letter-spacing:-\.02em;word-spacing:\.06em;line-height:\.95\}/, "STOP PAYING, THINGS ON AN ARISE LIST, ONE DOWNLOAD.");
+  assert.match(polish, /\.af-give-copy h2\{letter-spacing:-\.015em;word-spacing:\.06em;line-height:1\}/, "WE GAVE 555 KIDS…");
+});
