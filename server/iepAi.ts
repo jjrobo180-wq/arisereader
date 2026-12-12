@@ -3,6 +3,7 @@
 // in the same order, under the same headings, using only the facts in the template's text. The teacher then picks
 // the template's or the AI's wording for each section (client/src/components/teacher-hub/HubIepWriter.tsx).
 import type { Express, RequestHandler } from "express";
+import { plainError } from "./plainError";
 
 type InSection = { id?: unknown; title?: unknown; paragraphs?: unknown; bullets?: unknown };
 export type AiSection = { id: string; paragraphs: string[]; bullets: string[] };
@@ -57,7 +58,7 @@ export function registerIepAiRoutes(app: Express, authMiddleware: RequestHandler
       return res.json({ sections: sectionsOut });
     } catch (e: any) {
       console.error("[iep-ai] failed:", e?.message || e);
-      return res.status(502).json({ message: e?.message || "The AI could not write the IEP. Try again." });
+      return res.status(502).json({ message: plainError(e, "The AI could not write the IEP. Try again.") });
     }
   });
 }
