@@ -173,3 +173,22 @@ test("on a computer the hub banner and its sub-hub tabs are one row; phones keep
   assert.match(b, /-mt-1 lg:mt-0 lg:min-w-0 lg:flex-1/);
   assert.match(s, /ml-auto inline-flex h-10 w-10 lg:ml-0/, "the + sits right after the tabs on a computer");
 });
+
+test("a hub code can't be guessed: after 10 wrong codes the next try waits, even with the right code", async () => {
+  const a = fakeApp();
+  const made = await a.send(1, "POST", "/api/hub-spaces", { name: "Home", color: "#db2777", base: "life", parent: "life", workspace: null });
+  const code = made.data.space.code as string;
+  const wrong = code === "AAAAAA" ? "BBBBBB" : "AAAAAA";
+  for (let i = 0; i < 10; i++) assert.equal((await a.send(3, "POST", "/api/hub-spaces/join", { code: wrong })).status, 404);
+  const blocked = await a.send(3, "POST", "/api/hub-spaces/join", { code });
+  assert.equal(blocked.status, 429);
+  assert.match(blocked.data.message, /Too many wrong codes/);
+});
+
+test("family and Drop codes are guarded the same way", () => {
+  const family = read("server/familySpace.ts"), drop = read("server/dropApp.ts");
+  assert.match(family, /wrongByPerson\.fail\(String\(id\)\); wrongByPlace\.fail\(place\)/);
+  assert.match(family, /status\(429\)/);
+  assert.equal((drop.match(/missed\(req\)/g) || []).length >= 5, true, "every Drop lookup counts a wrong code");
+  assert.equal((drop.match(/tooMany\(req\)/g) || []).length >= 4, true, "every Drop lookup checks the count first");
+});
