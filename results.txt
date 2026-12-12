@@ -1,0 +1,519 @@
+ok   arise-signin
+ok   arise-privacy
+ok   arise-support
+ok   arise-terms-dark
+ok   lifehub-home
+ok   lifehub-tasks
+ok   lifehub-calendar
+ok   lifehub-notifications
+FAIL lifehub-more-menu: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('life-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="life-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+FAIL lifehub-account-privacy: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('life-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="life-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+FAIL lifehub-account-delete: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('life-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="life-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+ok   duo-split
+ok   podplus-home
+ok   podplus-home-dark
+ok   podplus-menu
+ok   podplus-account-privacy
+ok   podplus-account-delete
+ok   podplus-social
+ok   podplus-music
+ok   podplus-tab-you
+ok   podplus-tab-create
+ok   lifehub-add-menu
+ok   lifehub-tab-you
+ok   lifehub-tab-apps
+ok   podplus-study-pod
+ok   podplus-meeting-pod
+ok   podplus-create-sheet
+ok   workhub-home
+ok   workhub-tab-you
+ok   podplus-continue
+ok   podplus-import
+ok   todo-walkthrough
+ok   todo-walkthrough-split
+FAIL workhub-more-menu: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('hub-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="hub-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+FAIL workhub-gallery: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('hub-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="hub-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+FAIL lifehub-gallery-search: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('life-more')
+    - locator resolved to <button type="button" aria-label="More" aria-haspopup="menu" aria-expanded="false" data-testid="life-more" class="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#6b6a66] transition hover:bg-[#ebebea]">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not visible
+    - retrying click action
+      - waiting 100ms
+    58 × waiting for element to be visible, enabled and stable
+       - element is not visible
+     - retrying click action
+       - waiting 500ms
+
+ok   podplus-could-save
+ok   podplus-privacy
+ok   podplus-support-dark
+ok   look-spinner-app
+ok   look-spinner-calendar
+ok   look-spinner-notes
+ok   look-spinner-tasks
+ok   look-spinner-home
+ok   look-work-spinner-home
+ok   look-bubbles-home
+ok   look-bubbles-tasks
+ok   look-bubbles-calendar
+FAIL look-work-spinner-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-spinner-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-spinner-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+ok   look-bubbles-app
+ok   look-bubbles-notes
+ok   look-work-bubbles-home
+FAIL look-work-bubbles-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-bubbles-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-bubbles-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+ok   look-lava-home
+ok   look-lava-calendar
+ok   look-lava-notes
+ok   look-work-lava-home
+ok   look-lava-tasks
+ok   look-lava-app
+ok   look-marbles-home
+ok   look-marbles-calendar
+ok   look-marbles-tasks
+FAIL look-work-lava-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-lava-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-lava-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+ok   look-marbles-app
+ok   look-marbles-notes
+ok   look-work-marbles-home
+FAIL look-work-marbles-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-marbles-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-marbles-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+ok   look-synth-tasks
+ok   look-synth-calendar
+ok   look-synth-app
+ok   look-synth-home
+ok   look-synth-notes
+ok   look-work-synth-home
+ok   look-jelly-calendar
+ok   look-jelly-tasks
+ok   look-jelly-home
+FAIL look-work-synth-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-synth-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-synth-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+ok   look-jelly-notes
+ok   look-jelly-app
+ok   look-work-jelly-home
+FAIL look-work-jelly-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-jelly-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-jelly-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+ok   look-orrery-calendar
+ok   look-work-orrery-home
+ok   look-orrery-home
+ok   look-orrery-notes
+ok   look-orrery-tasks
+ok   look-orrery-app
+ok   look-dial-calendar
+ok   look-dial-tasks
+ok   look-dial-home
+FAIL look-work-orrery-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-orrery-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-orrery-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+ok   look-dial-app
+ok   look-work-dial-home
+ok   look-dial-notes
+FAIL look-work-dial-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-dial-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-dial-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+ok   look-ferro-notes
+ok   look-ferro-home
+ok   look-ferro-calendar
+ok   look-work-ferro-home
+ok   look-ferro-tasks
+ok   look-ferro-app
+ok   look-slots-home
+ok   look-slots-tasks
+ok   look-slots-calendar
+FAIL look-work-ferro-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-ferro-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-ferro-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+ok   look-slots-notes
+ok   look-work-slots-home
+ok   look-slots-app
+FAIL look-work-slots-tasks: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="tasks"]')
+
+FAIL look-work-slots-notes: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="notes"]')
+
+FAIL look-work-slots-calendar: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="calendar"]')
+
+FAIL look-work-frost-add: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="add"]')
+
+FAIL look-studio-apps: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="apps"]')
+
+FAIL look-studio-add: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="add"]')
+
+FAIL look-work-studio-apps: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="apps"]')
+
+FAIL look-work-studio-add: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="add"]')
+
+FAIL look-studio-you: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="you"]')
+
+ok   look-bubbles-ainotes
+ok   look-synth-ainotes
+ok   look-marbles-ainotes
+ok   look-lava-ainotes
+ok   look-spinner-ainotes
+FAIL look-work-frost-apps: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="apps"]')
+
+ok   look-spinner-notes-home
+ok   look-orrery-ainotes
+ok   look-slots-ainotes
+ok   look-ferro-ainotes
+ok   look-jelly-ainotes
+ok   look-dial-ainotes
+ok   look-bubbles-notes-night
+ok   look-spinner-notes-night
+ok   look-bubbles-notes-rec
+ok   look-bubbles-notes-home
+ok   look-lava-notes-home
+ok   look-spinner-notes-rec
+ok   look-marbles-notes-rec
+ok   look-marbles-notes-night
+ok   look-marbles-notes-home
+ok   look-synth-notes-home
+ok   look-lava-notes-night
+ok   look-lava-notes-rec
+ok   look-synth-notes-rec
+ok   look-synth-notes-night
+ok   look-jelly-notes-home
+ok   look-jelly-notes-night
+ok   look-jelly-notes-rec
+ok   look-orrery-notes-home
+ok   look-dial-notes-home
+ok   look-dial-notes-night
+ok   look-orrery-notes-rec
+ok   look-dial-notes-rec
+ok   look-orrery-notes-night
+ok   look-ferro-notes-home
+ok   look-slots-notes-night
+ok   look-ferro-notes-rec
+ok   look-ferro-notes-night
+ok   look-slots-notes-rec
+ok   look-slots-notes-home
+ok   notes-pages-folders
+ok   notes-pages-list
+ok   notes-pages-folders-bubbles
+ok   notes-pages-grid
+ok   notes-pages-folders-dark
+ok   notes-pages-list-dark
+ok   notes-pages-new-folder
+FAIL look-orrery-day: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-orrery-days button').nth(2)
+
+FAIL look-synth-key: locator.dispatchEvent: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-keys button').nth(3)
+
+FAIL look-spinner-spin: locator.boundingBox: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-spinner').first()
+
+FAIL look-bubbles-pop: locator.dispatchEvent: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-bubble').nth(13)
+
+FAIL look-dial-turn: locator.boundingBox: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-dialwrap').first()
+
+FAIL look-slots-pull: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('ty-lever')
+
+ok   night-bubbles-app
+ok   night-bubbles-tasks
+ok   night-bubbles-work
+ok   night-bubbles-calendar
+ok   night-bubbles-home
+FAIL look-marbles-shake: locator.boundingBox: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('.ty-jar').first()
+
+ok   night-jelly-calendar
+ok   night-jelly-tasks
+ok   night-jelly-app
+ok   night-jelly-home
+FAIL night-bubbles-bell: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('notification-bell')
+
+FAIL night-bubbles-you: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="you"]')
+
+ok   night-dial-tasks
+ok   night-jelly-work
+ok   night-dial-home
+ok   night-dial-calendar
+FAIL night-jelly-you: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="you"]')
+
+FAIL night-jelly-bell: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('notification-bell')
+
+ok   night-dial-app
+ok   fit-tide-dark
+ok   night-dial-work
+ok   fit-tide-light
+FAIL night-dial-you: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().locator('[data-nav="you"]')
+
+FAIL night-dial-bell: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('notification-bell')
+
+ok   classes-classic
+ok   classes-studio
+FAIL classes-add-studio: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-delete-classic: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
+FAIL classes-add-classic: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-delete-studio: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
+ok   classes-punch
+ok   classes-tide
+FAIL classes-delete-tide: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
+FAIL classes-add-punch: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-add-tide: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-delete-punch: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
+ok   classes-hush
+ok   classes-gazette
+FAIL classes-add-gazette: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-add-hush: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-add').first()
+
+FAIL classes-delete-gazette: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
+FAIL classes-delete-hush: locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('#f').contentFrame().getByTestId('class-delete').first()
+
