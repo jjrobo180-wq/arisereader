@@ -156,8 +156,10 @@ test("every hub has the Automations screen, runs change rules on save, and the s
 });
 
 test("AI off: one switch per account; the server refuses AI routes and every hub hides the AI", async () => {
-  const { aiOffGuard } = await import("../server/aiOff");
-  assert.equal(typeof aiOffGuard, "function");
+  // Read, not imported: loading the server's database client needs its keys, which tests don't have.
+  const guard = read("server/aiOff.ts");
+  assert.match(guard, /export const aiOffGuard: RequestHandler/);
+  assert.match(guard, /return res\.status\(403\)\.json\(\{ code: AI_OFF, message: AI_OFF_MESSAGE \}\)/);
   const routes = read("server/routes.ts");
   assert.match(routes, /"\/api\/sleep-finder\/ask", "\/api\/comprehension\/review\/:id\/suggest"\], authMiddleware, aiOffGuard\);/);
   assert.ok(routes.indexOf("authMiddleware, aiOffGuard)") < routes.indexOf("authMiddleware, plans.aiMeter)"), "refused before a try is counted");
