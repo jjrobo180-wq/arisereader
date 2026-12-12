@@ -136,6 +136,7 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
   assert.match(home, /<strong>\$4,800\+<\/strong><p>of reading tools, on us, this school year\.<\/p>/);
   assert.match(home, /WE GAVE 555 KIDS FREE READING TOOLS\.<br><span>NOW LET US ORGANIZE YOUR LIFE\.<\/span>/);
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
+  assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
   assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do get checked off\.<\/h3>/);
   assert.equal((home.match(/class="af-done"/g) || []).length, 4, "4 of 5 done");
   const bands = home.slice(home.indexOf('<style id="arise-family-bands">'), home.indexOf("</style>", home.indexOf('<style id="arise-family-bands">')));
