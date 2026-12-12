@@ -935,11 +935,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <label className="relative block pb-3 lg:order-4 lg:ml-auto lg:min-w-[170px] lg:max-w-[320px] lg:flex-1 lg:pb-0">
           <span className="sr-only">Search apps</span>
           <Search className="pointer-events-none absolute left-3 top-[1.1rem] h-[18px] w-[18px] text-[var(--s-faint)] lg:top-[0.6rem]" />
-          {/* 16px text, so an iPhone doesn't zoom the page when the box is tapped. */}
+          {/* 16px text, so an iPhone doesn't zoom the page when the box is tapped. In the store's own colors, day and night: the
+              hub's night rule for every text box (.todo-night input) made it a navy box on the store's grey (Dec 12, 2026). */}
           <input value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
             placeholder={tier === "all" ? `Search ${live.length.toLocaleString()} apps and plugins` : `Search ${tier === "premium" ? premiumCount : miniCount} ${TIER_NAME[tier].toLowerCase()}`}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-            className={`h-11 w-full rounded-xl border-0 bg-[var(--s-raised)] pl-10 pr-11 text-base lg:h-9 lg:rounded-full lg:text-[14px] text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`}
+            className={`h-11 w-full rounded-xl border-0 !bg-[var(--s-raised)] pl-10 pr-11 text-base lg:h-9 lg:rounded-full lg:text-[14px] !text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`}
             data-testid="plugin-search" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 lg:top-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>

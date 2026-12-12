@@ -807,7 +807,8 @@ redo or repeat changes you already made. If they say you did something they didn
 already undone for them). Changes you only offered or that they turned down earlier happen only if they say so now ("yes", "do it").
 Only offer what your actions can do. A reminder IS an add_task with a due date and a time: the app sends a notification then.
 Plugins: before you suggest one, look at "gallery" and use its exact name; add it with its exact id from there, to the
-hub they're in now (never offer to add it somewhere else). When they say yes to adding or opening one, send the
+hub they're in now (never offer to add it somewhere else). Never suggest, name or add a plugin that isn't in "gallery",
+and never use a plugin data key ("kit-...") or a setting name (like "fitInstalled") as a plugin id. When they say yes to adding or opening one, send the
 add_plugin or open_app action in that same answer.
 When they say yes ("sure", "ok", "yes please") to something you offered, DO it in this answer with the action, never
 just talk about it; if no time was named, pick a sensible one (about two hours from Now, or 8:00 the next morning when
@@ -916,6 +917,31 @@ export function findPlugin<T extends { id: string; name: string }>(gallery: T[],
 /** "Yes" to the AI's own offer to add, open or switch to something, when the AI then sent no change: the change it
  *  offered, found in what it said (a name in quotes first, else the longest plugin or theme name it mentions), so a
  *  yes is never met with "I couldn't do that". */
+/** The plugins listed in the "gallery" text the app sends ("Category: id=Name; id=Name*"), as id and name. */
+export function galleryEntries(text: string | undefined): { id: string; name: string }[] {
+  const out: { id: string; name: string }[] = [];
+  for (const line of String(text || "").split("\n").slice(1)) {
+    const body = line.slice(line.indexOf(":") + 1);
+    for (const bit of body.split(";")) { const m = /^\s*([\w:.-]+)=(.+?)\*?\s*$/.exec(bit); if (m) out.push({ id: m[1], name: m[2].trim() }); }
+  }
+  return out;
+}
+/** Is this message about plugins (asking for some, or saying yes to adding ones just offered)? Then the AI is given the
+ *  real Plugin Store list up front, so it only names and adds plugins that exist (the owner, Dec 12, 2026: it suggested
+ *  "Meal Prep" and "Cooked Fitness" and tried to add "fitInstalled"). */
+export function aboutPlugins(q: string, lastReply = ""): boolean {
+  const t = q.toLowerCase();
+  if (/\b(plugins?|apps?|gallery|plugin store|install|recommend|suggest|what should i add|add (a|an|some|the|more)?\s*\w*\s*(plugin|app|tracker))\b/.test(t)) return true;
+  const yes = /^\s*(yes|yeah|yep|sure|ok(ay)?|please|do it|go ahead|add (them|it|those|all)|all of them|sounds good)\b/.test(t);
+  return yes && /\b(plugins?|add (any|one|some|these|them)|in the plugin store)\b/i.test(lastReply);
+}
+/** add_plugin and remove_plugin actions whose id isn't a plugin in the Plugin Store (even by name). */
+export function unknownPlugins(actions: Action[], gallery: { id: string; name: string }[]): string[] {
+  if (!gallery.length) return [];
+  return actions.filter((a): a is Extract<Action, { type: "add_plugin" | "remove_plugin" }> => a.type === "add_plugin" || a.type === "remove_plugin")
+    .filter((a) => !findPlugin(gallery, a.id)).map((a) => a.id);
+}
+
 export function agreedAppAction(q: string, lastReply: string, app: Pick<AppInfo, "gallery" | "themes" | "apps"> | undefined, actions: Action[]): Action | null {
   if (!app || !saidYes(q) || actions.some(isAppAction)) return null;
   const quoted = [...lastReply.matchAll(/["“]([^"”]{2,50})["”]/g)].map((m) => m[1]);

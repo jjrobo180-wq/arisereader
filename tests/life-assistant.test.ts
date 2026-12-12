@@ -505,3 +505,21 @@ test("Ari's chat slides up on a phone and doesn't pop the keyboard on open", asy
   assert.match(src, /className="ari-sheet flex/);
   assert.match(readFileSync("client/src/keyboard-inset.css", "utf8"), /\.ari-sheet \{ animation: ari-sheet-up/);
 });
+
+// Ari suggested plugins that don't exist and tried to add "fitInstalled" (the owner, Dec 12, 2026).
+test("plugin talk gets the real Plugin Store list, and made-up plugin ids are caught", async () => {
+  const { galleryEntries, aboutPlugins, unknownPlugins } = await import("../shared/lifeAssistant");
+  const text = "Plugin Store (id=name, * means added; add or remove by id):\nMoney: life-budget=Budget*; life-bills=Bills\nFood: life-meals=Meals";
+  const g = galleryEntries(text);
+  assert.deepEqual(g.map((x) => x.id), ["life-budget", "life-bills", "life-meals"]);
+  assert.equal(g[0].name, "Budget");
+  assert.equal(aboutPlugins("what plugins should I add?"), true);
+  assert.equal(aboutPlugins("recommend something for my health"), true);
+  assert.equal(aboutPlugins("Sure", "Would you like me to add any of these plugins for you?"), true);
+  assert.equal(aboutPlugins("Sure", "Want me to remind you at 5?"), false);
+  assert.equal(aboutPlugins("move my dentist to Friday"), false);
+  assert.deepEqual(unknownPlugins([{ type: "add_plugin", id: "fitInstalled" }, { type: "add_plugin", id: "kit-fit:life-fit-food" }, { type: "add_plugin", id: "life-meals" }, { type: "add_plugin", id: "Meals" }], g), ["fitInstalled", "kit-fit:life-fit-food"]);
+  const server = readFileSync("server/lifeAssistant.ts", "utf8");
+  assert.match(server, /aboutPlugins\(lastText, lastReply\)/);
+  assert.match(server, /unknownPlugins\(answer\.actions, gallery\)/);
+});

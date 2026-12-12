@@ -13,7 +13,7 @@ import { fetchPageText } from "./pageText";
 import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
-import { ASSISTANT_SYSTEM, agreedReminder, claimsWithoutDoing, isKnowledgeQuestion, isQuestion, readAnswer, type Action } from "@shared/lifeAssistant";
+import { ASSISTANT_SYSTEM, aboutPlugins, agreedReminder, claimsWithoutDoing, galleryEntries, isKnowledgeQuestion, isQuestion, readAnswer, unknownPlugins, type Action } from "@shared/lifeAssistant";
 import { isAiApp } from "@shared/appActions";
 import { FACT_CHECK_SYSTEM, aboutTheirData, knownFacts, madeUpFacts, readVerdict } from "./factCheck";
 
@@ -215,10 +215,16 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     };
     try {
       let extra = "";
+      const looked: string[] = [];
+      // About plugins: the real Plugin Store list goes in from the start, so it never suggests or adds one that
+      // doesn't exist (it skipped looking and made names and ids up, Dec 12, 2026).
+      const beforeTurn = turns[turns.length - 2];
+      const lastReply = beforeTurn?.role === "assistant" && typeof beforeTurn.content === "string" ? beforeTurn.content : "";
+      const gallery = galleryEntries(more.gallery);
+      if (more.gallery && last?.role === "user" && aboutPlugins(lastText, lastReply)) { extra = `\n\nTheir gallery:\n${more.gallery.slice(0, 30000)}\nSuggest and add ONLY plugins from this list, by these exact names and ids.`; looked.push("gallery"); }
       let answer = readAnswer(await call(extra));
       let searched = "";
       let found = "";
-      const looked: string[] = [];
       // Up to two more rounds: looking at plugin data and/or one web search, then the real answer.
       for (let round = 0; round < 2 && (answer.look.length || answer.search); round++) {
         const parts: string[] = [];
@@ -263,6 +269,17 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         const fixed = readAnswer(await call(`${extra}\n\nIMPORTANT: your answer had things their data doesn't back:\n${wrong.map((w) => `- ${w}`).join("\n")}\nAnswer again using ONLY what's written above about them (copy numbers, dates, times and names exactly; don't add, subtract or estimate). If what they want isn't there, look at the right data or say you don't have it. Reply with the JSON object only.`).catch(() => ""));
         if (!fixed.reply && !fixed.actions.length) break;
         answer = { ...fixed, search: "", look: [] };
+      }
+      // A plugin it tried to add or remove that isn't in the Plugin Store: asked once more with the real list, and anything
+      // still made up is dropped, so it never says "I'll add X" for something that doesn't exist.
+      if (gallery.length && unknownPlugins(answer.actions, gallery).length) {
+        const bad = unknownPlugins(answer.actions, gallery);
+        console.error(`[assistant] made-up plugin ids: ${bad.join(", ").slice(0, 200)}`);
+        const withList = looked.includes("gallery") ? extra : `${extra}\n\nTheir gallery:\n${more.gallery.slice(0, 30000)}`;
+        const again = readAnswer(await call(`${withList}\n\nIMPORTANT: these plugin ids aren't in the Plugin Store: ${bad.join(", ")}. Answer again: add only plugins from the gallery above, by their exact id, and only name plugins that are in it. If nothing there fits, say so.`).catch(() => ""));
+        if (again.reply || again.actions.length) answer = { ...again, search: "", look: [] };
+        const still = unknownPlugins(answer.actions, gallery);
+        if (still.length) answer = { ...answer, actions: answer.actions.filter((x) => !((x.type === "add_plugin" || x.type === "remove_plugin") && still.includes(x.id))) };
       }
       // It said it did something but sent no change, or said nothing at all: asked once more, plainly.
       if (claimsWithoutDoing(answer.reply, answer.actions) || (!answer.reply && !answer.actions.length)) {
