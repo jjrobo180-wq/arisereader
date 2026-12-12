@@ -13,6 +13,7 @@ import {
   type AcctTask, type Checkin, type Member, type NotifyKind, type Proof, type Space,
 } from "../shared/accountability";
 import { goUrl } from "../shared/todoReminders";
+import { ownedPath } from "../shared/ownedPath";
 
 type Db = { from: (table: string) => any; storage: { from: (bucket: string) => any } };
 type Push = (userId: number, message: { title: string; body: string; url?: string; tag?: string }) => Promise<number>;
@@ -337,7 +338,7 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       const day = String(req.body?.day || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return res.status(400).json({ message: "Which day is this for?" });
       const proof: Proof[] = (Array.isArray(req.body?.proof) ? req.body.proof : []).slice(0, LIMITS.proofs)
-        .filter((p: any) => typeof p?.path === "string" && p.path.startsWith(`${t.spaceId}/${userId}/`) && /^[A-Za-z0-9_/.-]+$/.test(p.path))
+        .filter((p: any) => typeof p?.path === "string" && ownedPath(p.path, `${t.spaceId}/${userId}/`) && /^[A-Za-z0-9_/.-]+$/.test(p.path))
         .map((p: any) => ({ path: p.path, type: p.type === "video" ? "video" : "photo" }));
       if (t.proof !== "none" && !proof.length && t.kind === "task") return res.status(400).json({ message: t.proof === "video" ? "Add a video of the finished work." : "Add a photo of the finished work." });
       const answers = cleanAnswers(req.body?.answers);
@@ -371,7 +372,7 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       const asked = cleanDoneAlready(req.body, members.find((m) => m.userId === userId)?.tz || "", now());
       if (!asked) return res.status(400).json({ message: "Say what you did." });
       const proof: Proof[] = (Array.isArray(req.body?.proof) ? req.body.proof : []).slice(0, LIMITS.proofs)
-        .filter((p: any) => typeof p?.path === "string" && p.path.startsWith(`${spaceId}/${userId}/`) && /^[A-Za-z0-9_/.-]+$/.test(p.path))
+        .filter((p: any) => typeof p?.path === "string" && ownedPath(p.path, `${spaceId}/${userId}/`) && /^[A-Za-z0-9_/.-]+$/.test(p.path))
         .map((p: any) => ({ path: p.path, type: p.type === "video" ? "video" : "photo" }));
       if (!proof.length) return res.status(400).json({ message: "Add a photo or video of it." });
       const others = members.filter((m) => m.userId !== userId);
