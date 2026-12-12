@@ -2109,7 +2109,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
               {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
-            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home" && !isMenuEssential(k)).sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
+            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort).filter((k) => !isMenuEssential(k)), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
               const on = menuGroupsOpen.has(group) || keys.includes(shown);
               return <Fragment key={group}>
                 <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>
