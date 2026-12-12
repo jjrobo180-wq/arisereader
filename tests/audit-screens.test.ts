@@ -17,7 +17,7 @@ test("no Plugin Store card is a button with its Add button inside it", () => {
 
 test("a dark hub gives the page dark scrollbars, and puts them back after", () => {
   const src = read("client/src/lib/nativeBackdrop.ts");
-  assert.match(src, /html\.style\.scrollbarColor = isDarkHex\(hex\) \? "rgba\(255,255,255,\.28\) transparent" : before\[2\]/);
+  assert.match(src, /html\.style\.scrollbarColor = isDarkHex\(hex\) \? `rgba\(255,255,255,\.28\) \$\{hex\}` : before\[2\]/);
   assert.match(src, /html\.style\.scrollbarColor = before\[2\];/);
 });
 
@@ -33,4 +33,10 @@ test("the hub menu is named for the hub it belongs to, not always Family Hub", (
   const src = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(src, /<nav aria-label=\{hubTitle\}/);
   assert.doesNotMatch(src, /<nav aria-label="Family Hub"/);
+});
+
+// A menu row that shows "Inbox" was read out as "Notifications": the spoken name now matches the shown one.
+test("a labelled notifications row is read by the name it shows", () => {
+  const src = readFileSync("client/src/components/NotificationBell.tsx", "utf8");
+  assert.match(src, /aria-label=\{`\$\{label \|\| "Notifications"\}\$\{badge \? `, \$\{badge\} new` : ""\}`\}/);
 });

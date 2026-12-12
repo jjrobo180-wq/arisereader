@@ -2224,7 +2224,7 @@ function TeacherHubPage() {
                     const eventsToday = workspace.events.filter((e) => e.date === today).length + workspace.meetings.filter((m) => !m.done && m.date === today).length;
                     const tile = (label: string, value: number, icon: ReactNode, tint: string, go: () => void, testid: string) =>
                       <button type="button" onClick={go} className="text-left" data-testid={testid}><LifeStat label={label} value={value} icon={icon} tint={tint} /></button>;
-                    return <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+                    return <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 duo-book:grid-cols-2">
                       {tile("To-dos open", openTasks, <CheckSquare size={17} />, "bg-violet-50 text-violet-600", () => setTab("tasks"), "home-stat-tasks")}
                       {tile("Events today", eventsToday, <CalendarDays size={17} />, "bg-sky-50 text-sky-600", () => setTab("calendar"), "home-stat-events")}
                       {/* Students and meetings only once those screens are added (nothing assumes a teacher). */}

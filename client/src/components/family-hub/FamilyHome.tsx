@@ -77,7 +77,9 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
     </header></>,
     widgets: family.widgets.board ? <WidgetBoard items={family.widgetBoard} makeId={makeId} accent="bg-[#292446]"
       setItems={(update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) }))} /> : null,
-    stats: <><div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+    // As many columns as there are tiles (two tiles were squeezed into half of a four-column row), and two in
+    // half of the open iPhone Duo, where the screen is wide but the pane isn't.
+    stats: <><div className={`grid grid-cols-2 gap-2 sm:gap-3 ${[on("chores"), on("calendar"), on("money")].filter(Boolean).length >= 3 ? "md:grid-cols-4" : [on("chores"), on("calendar"), on("money")].filter(Boolean).length === 2 ? "md:grid-cols-3" : ""} duo-book:grid-cols-2`}>
       <button onClick={() => go("tasks")} className="text-left"><Stat label="Tasks due" value={dueTasks.length} icon={<ListTodo size={17} />} tint="bg-violet-50 text-violet-600" /></button>
       {on("chores") && <button onClick={() => go("chores")} className="text-left"><Stat label="Chores left today" value={choresLeft.length} icon={<Sparkles size={17} />} tint="bg-emerald-50 text-emerald-600" /></button>}
       {on("calendar") && <button onClick={() => go("calendar")} className="text-left"><Stat label="Events today" value={events.length} icon={<CalendarDays size={17} />} tint="bg-sky-50 text-sky-600" /></button>}

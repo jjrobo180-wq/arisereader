@@ -440,7 +440,8 @@ export function NotificationBell({
         onClick={toggle}
         data-testid="notification-bell"
         className={triggerClassName ?? "relative grid grid-cols-1 h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted"}
-        aria-label={badge ? `Notifications, ${badge} new` : "Notifications"}
+        // A labelled row ("Inbox") is read by the name it shows, so voice control and screen readers agree with the screen.
+        aria-label={`${label || "Notifications"}${badge ? `, ${badge} new` : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"
       >
