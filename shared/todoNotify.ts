@@ -46,6 +46,9 @@ export type NotifyPrefs = {
   pills: { on: boolean; loud: boolean; refill: boolean };
   /** A heads-up a few days before a period is expected. */
   period: { on: boolean; daysBefore: number };
+  /** Vacation mode, like WorkHub's (Dec 11, 2026, every hub): no notification from this hub while it's on, through
+   *  `until` ("YYYY-MM-DD", the last day off; "" = until it's turned off). The other hubs carry on. */
+  vacation: { on: boolean; until: string };
 };
 
 export const HEADS_UP_CHOICES = [5, 10, 15, 30, 60];
@@ -72,6 +75,7 @@ export const defaultNotify = (): NotifyPrefs => ({
   mood: { on: false, time: "20:30" },
   pills: { on: true, loud: true, refill: true },
   period: { on: false, daysBefore: 2 },
+  vacation: { on: false, until: "" },
 });
 
 /* ---------------- sanitizing ---------------- */
@@ -89,7 +93,7 @@ export function cleanNotify(input: unknown): NotifyPrefs {
   const r = obj(input);
   const q = obj(r.quiet), m = obj(r.morning), h = obj(r.headsUp), b = obj(r.bills), e = obj(r.evening);
   const w = obj(r.water), ml = obj(r.meals), mt = obj(ml.times), wo = obj(r.workout), wi = obj(r.weighIn), n = obj(r.news), mo = obj(r.mood), pl = obj(r.pills), pe = obj(r.period);
-  const tn = obj(r.todoNudge), fn = obj(r.foodNudge);
+  const tn = obj(r.todoNudge), fn = obj(r.foodNudge), va = obj(r.vacation);
   return {
     level: r.level === "important" || r.level === "persistent" ? r.level : "standard",
     todoNudge: { on: bool(tn.on, d.todoNudge.on), times: Array.isArray(tn.times) ? [...new Set(tn.times.filter((t: unknown) => typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)) as Clock[])].sort().slice(0, 6) : d.todoNudge.times },
@@ -113,6 +117,7 @@ export function cleanNotify(input: unknown): NotifyPrefs {
     mood: { on: bool(mo.on, d.mood.on), time: clock(mo.time, d.mood.time) },
     pills: { on: bool(pl.on, d.pills.on), loud: bool(pl.loud, d.pills.loud), refill: bool(pl.refill, d.pills.refill) },
     period: { on: bool(pe.on, d.period.on), daysBefore: count(pe.daysBefore, 1, 7, d.period.daysBefore) },
+    vacation: { on: bool(va.on, false), until: typeof va.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(va.until) ? va.until : "" },
   };
 }
 

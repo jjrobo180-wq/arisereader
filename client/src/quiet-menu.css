@@ -591,6 +591,13 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 /* Pinned (Dec 7, 2026): a star beside every plugin in the menu; starred ones sit in Pinned on top, 20 at most. */
 .plm-pinrow, .quiet-pinrow { position: relative; display: flex; align-items: center; min-width: 0; }
 .plm-pinrow > :first-child, .quiet-pinrow > :first-child { flex: 1; min-width: 0; }
+/* A plugin's row (Arise Mail, Workouts, Form Check…) comes wrapped in a "contents" box, so the rule above reached
+   nothing and the row kept its full width: its × and arrows pushed the star past the menu's edge, and plugins had no
+   star at all on a computer (the owner, Dec 11, 2026). The row itself takes the room left, and long names shorten. */
+.plm-pinrow > .contents > *, .quiet-pinrow > .contents > * { flex: 1 1 0%; min-width: 0; width: auto; }
+.plm-pinrow > :first-child > button:first-child, .quiet-pinrow > :first-child > button:first-child,
+.plm-pinrow > .contents > * > button:first-child, .quiet-pinrow > .contents > * > button:first-child { min-width: 0; }
+.quiet-pinrow .whitespace-nowrap, .plm-pinrow .whitespace-nowrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .plm-star, .menu-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #c4c3bf !important; }
 .plm-star[aria-pressed="true"], .menu-star[aria-pressed="true"] { color: #d9a514 !important; }
 .menu-star:not([aria-pressed="true"]) { opacity: 0; }
@@ -612,3 +619,14 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 [data-quiet-look="side"] aside[data-quiet-menu] .quiet-spaces-label { display: none !important; }
 /* The Marketplace banner at night (Dec 11, 2026): its button is the style's accent, not a bright white pill. */
 [data-quiet-store][data-quiet-night] [data-testid="market-promo-slide"] .rounded-full.bg-white { background: var(--s-chip-on) !important; color: var(--s-chip-on-text) !important; box-shadow: none !important; }
+
+/* LifeHub's and FamilyHub's accent colour (Customize → Look, Dec 11, 2026, like WorkHub's): set only when someone
+   picks one, so the usual purple stays as it was. It tints the parts that carry the hub's colour. */
+[data-life-accent] [data-testid="life-add-button"],
+[data-life-accent] button.bg-\[\#6e5ce1\], [data-life-accent] button.bg-\[\#6e5ae0\], [data-life-accent] .bg-\[\#7968e5\],
+[data-life-accent] .quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn,
+[data-life-accent] .los-fab, [data-life-accent] [data-testid="life-tab-add"] { background: var(--hub-accent) !important; }
+[data-life-accent] [data-testid="life-add-button"]:hover, [data-life-accent] button.bg-\[\#6e5ce1\]:hover,
+[data-life-accent] button.bg-\[\#6e5ae0\]:hover { background: var(--hub-accent-deep) !important; }
+[data-life-accent] .text-violet-700, [data-life-accent] .text-\[\#6e5ce1\], [data-life-accent] .text-\[\#715fe3\] { color: var(--hub-accent-deep) !important; }
+[data-life-accent] .border-violet-600 { border-color: var(--hub-accent) !important; }

@@ -1687,6 +1687,8 @@ function TeacherHubPage() {
                     className={deskTop || deskCompact ? "md:hidden" : ""}
                     actions={[
                       { label: "Open", onPick: () => { goGroup(item.id); afterPick(); } },
+                      // Pin from the ⋯ too, in every hub (Dec 11, 2026), so it's there wherever the star isn't.
+                      { label: menuPins.includes(item.id) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(item.id) },
                       ...(canMove(item.id, -1) ? [{ label: "Move up", onPick: () => moveMenuBy(item.id, -1) }] : []),
                       ...(canMove(item.id, 1) ? [{ label: "Move down", onPick: () => moveMenuBy(item.id, 1) }] : []),
                       isStoreGroup(item) ? { label: "Remove app", danger: true, onPick: () => dropGroup(item, true) } : { label: "Hide from menu", onPick: () => dropGroup(item, false) },
@@ -1847,7 +1849,7 @@ function TeacherHubPage() {
                 onDrop={draggingGroup && draggingGroup !== k ? (e) => { e.preventDefault(); moveMenuTo(draggingGroup, k); setDraggingGroup(null); } : undefined}>
                 <div className="min-w-0 flex-1" onClickCapture={(e) => { if (wasHeld()) { e.stopPropagation(); e.preventDefault(); } }}>{x.node}</div>
                 <AppItemMenu name={x.label} open={itemMenu === `x:${x.key}`} setOpen={(o) => setItemMenu(o ? `x:${x.key}` : null)} className={deskTop || deskCompact ? "md:hidden" : ""}
-                  actions={[...(canMove(k, -1) ? [{ label: "Move up", onPick: () => moveMenuBy(k, -1) }] : []), ...(canMove(k, 1) ? [{ label: "Move down", onPick: () => moveMenuBy(k, 1) }] : []), ...(x.remove ? [{ label: "Remove app", danger: true, onPick: x.remove }] : []), { label: "Customize menu", onPick: () => setCustomize(true) }]} />
+                  actions={[{ label: menuPins.includes(k) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(k) }, ...(canMove(k, -1) ? [{ label: "Move up", onPick: () => moveMenuBy(k, -1) }] : []), ...(canMove(k, 1) ? [{ label: "Move down", onPick: () => moveMenuBy(k, 1) }] : []), ...(x.remove ? [{ label: "Remove app", danger: true, onPick: x.remove }] : []), { label: "Customize menu", onPick: () => setCustomize(true) }]} />
                 {x.remove && !deskTop && !deskCompact && <button type="button" onClick={x.remove} aria-label={`Remove ${x.label} from the menu`} title="Remove from the menu" data-testid={`hub-remove-${x.key}`}
                   className="hidden shrink-0 items-center justify-center self-center rounded-lg px-1.5 py-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover/navitem:opacity-100 focus:opacity-100 md:flex"><X className="h-4 w-4" /></button>}
                 {!deskTop && !deskCompact && <span className="hidden shrink-0 flex-col justify-center opacity-0 transition group-hover/navitem:opacity-100 focus-within:opacity-100 md:flex">

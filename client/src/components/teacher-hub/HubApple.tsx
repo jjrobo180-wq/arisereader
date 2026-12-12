@@ -75,7 +75,7 @@ function ShortcutRemindersCard(_props: { token: string | null; check: () => Prom
     <Card title="Apple Reminders">
       <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4" data-testid="apple-steps">
         <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-        <p className="text-sm leading-6 text-slate-700">Apple Reminders connects in the <b>Arise To Do iPhone app</b>. Open it on your iPhone, then in WorkHub open <b>⋯ More › Google &amp; Apple Reminders</b> and tap <b>Connect Apple Reminders</b>. Your reminders then come in as to-dos, and checking one off in either place checks it off in both.</p>
+        <p className="text-sm leading-6 text-slate-700">Apple Reminders connects in the <b>Arise To Do iPhone app</b>. Open it on your iPhone, then in any hub open <b>⋯ More › Google &amp; Apple Reminders</b> and tap <b>Connect Apple Reminders</b>. Your reminders then come in as to-dos, and checking one off in either place checks it off in both.</p>
       </div>
     </Card>
   );
