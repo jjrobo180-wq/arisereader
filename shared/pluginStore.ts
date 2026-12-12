@@ -1228,6 +1228,8 @@ export type HubTemplate = {
   plugins: readonly string[];
   /** Only teachers (and admins) see it. */
   teacherOnly?: boolean;
+  /** A bundle for one line of work ("Bundles by job"), shown before the other packs. */
+  industry?: boolean;
 };
 
 export const HUB_TEMPLATES: readonly HubTemplate[] = [
