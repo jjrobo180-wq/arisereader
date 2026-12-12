@@ -242,23 +242,9 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-store="finder"][data-quiet-night] { --s-bg: #1e1e1e !important; --s-surface: #262628 !important; --s-raised: #323235 !important; --s-line: #3a3a3c !important; --s-text: #f5f5f7 !important; --s-sub: #a1a1a6 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
 [data-quiet-store="ipad"][data-quiet-night] { --s-bg: #000000 !important; --s-surface: #1c1c1e !important; --s-raised: #2c2c2e !important; --s-line: #38383a !important; --s-text: #ffffff !important; --s-sub: #8e8e93 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
 [data-quiet-store="lilac"][data-quiet-night] { --s-bg: #221d3a !important; --s-surface: #2a2446 !important; --s-raised: #332c55 !important; --s-line: #3a3260 !important; --s-text: #ece8ff !important; --s-sub: #a9a1d0 !important; --s-accent: #b9adff !important; --s-on-accent: #17132a !important; --s-accent-text: #c9bfff !important; --s-accent-soft: #332c55 !important; --s-chip-on: #6d55d9 !important; --s-chip-on-text: #ffffff !important; }
-/* The hubs strip down the left takes each style's own night side color (Dec 11, 2026: a gray strip sat beside the
-   violet Lilac store), and its picked hub the style's picked-chip colors rather than a white tile. */
-[data-quiet-store][data-quiet-night] { --qs-strip: #252525; --qs-strip-hover: #2f2f2f; }
-[data-quiet-store="finder"][data-quiet-night] { --qs-strip: #2b2b2e; --qs-strip-hover: #3a3a3c; }
-[data-quiet-store="ipad"][data-quiet-night] { --qs-strip: #1c1c1e; --qs-strip-hover: #2c2c2e; }
-[data-quiet-store="lilac"][data-quiet-night] { --qs-strip: #17132a; --qs-strip-hover: #2a2446; }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] { background: var(--qs-strip); border-color: var(--s-line); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button { color: var(--s-sub); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button:hover { background: var(--qs-strip-hover); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button[aria-current="page"] { background: var(--s-raised); color: var(--s-text); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-strip"] button[data-testid="quiet-store-home-button"] { color: var(--s-text); }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button { background: var(--s-raised); color: var(--s-text); }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button[aria-pressed="true"] { background: var(--s-chip-on); color: var(--s-chip-on-text); }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-hero"] { background: #2c2c2c; box-shadow: inset 0 0 0 1px #3a3a3a; }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] { background: var(--s-raised); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] button { color: var(--s-sub); }
-[data-quiet-store][data-quiet-night] [data-testid="quiet-store-nav-switch"] button[aria-pressed="true"] { background: var(--s-surface); color: var(--s-text); }
 /* The App Store card at night: a dark card in the style's colors (it's a light island in the classic night look). */
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] { background: var(--qn-card) !important; border-color: var(--qn-line) !important; box-shadow: none !important; }
 [data-quiet-night][data-quiet-look] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
@@ -277,7 +263,6 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] [role="menuitem"]:hover, [data-quiet-night][data-quiet-look][data-quiet-page] .quiet-crumbs [role="menu"] button:hover { background: color-mix(in srgb, var(--qn-text) 9%, transparent) !important; }
 /* The same in day: plain buttons beside "Work / Home". */
 [data-quiet-page] .quiet-crumbs.quiet-crumbs :is(button, a) { border-color: transparent !important; box-shadow: none !important; }
-[data-quiet-store][data-quiet-night] [data-testid^="quiet-store-subhub-"][aria-current="page"] { --tw-ring-color: var(--s-text); --tw-ring-offset-color: var(--qs-strip); }
 
 /* ══ The phone looks (the owner, Dec 3, 2026: the six phone prototypes, "exactly") ════════════════════════════════
    components/family-hub/PhoneLookMenu.tsx (.plm) is the menu the bottom bar's Plugins button opens in each look; the

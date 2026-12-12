@@ -604,6 +604,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (app) { dismissOverlays(); setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false); setKitOpenState(`pro:${app}`); }
         params.delete("app");
       }
+      // Something shared with them (server/profileLinks.ts, shared/sharedStoreLink.ts): the Plugin Store, open on that
+      // plugin, saying who shared it, so they can add it if they don't have it yet (the owner, Dec 12, 2026).
+      if (go === "store") {
+        const plugin = (params.get("plugin") || "").replace(/[^a-z0-9-]/gi, "").slice(0, 80);
+        dismissOverlays();
+        setStoreSharedBy((params.get("by") || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60));
+        setStoreOpenApp(plugin || null);
+        setStore(true);
+      }
       // An "@arise" ask is ready (a notification from server/todoAsks.ts): Tasks, on the Arise tab, opened on it.
       if (go === "asks") {
         dismissOverlays();
@@ -612,7 +621,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         openAsk(askId && isAskId(askId) ? askId : "");
       }
       // Accountability reads its own "task" (the to-do a notification is about) once its data is in, so it stays.
-      params.delete("go"); params.delete("view"); params.delete("ask"); params.delete("c"); params.delete("m"); if (go !== "accountability") params.delete("task"); for (const k of ["page", "s", "e", "coach", "focus", "log", "who", "date"]) params.delete(k);
+      params.delete("go"); params.delete("view"); params.delete("ask"); params.delete("plugin"); params.delete("by"); params.delete("c"); params.delete("m"); if (go !== "accountability") params.delete("task"); for (const k of ["page", "s", "e", "coach", "focus", "log", "who", "date"]) params.delete(k);
       const rest = params.toString();
       try { window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}${hash.slice(0, q)}${rest ? `?${rest}` : ""}`); } catch { /* fine */ }
     };
@@ -1277,6 +1286,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     return out;
   };
   const [storeOpenApp, setStoreOpenApp] = useState<string | null>(null);
+  /** Who shared the plugin the store was opened on, from a share notification (shared/sharedStoreLink.ts). */
+  const [storeSharedBy, setStoreSharedBy] = useState("");
   // A plugin a visitor picked in the public Plugin Store before signing up opens here (lib/guestPlugin.ts).
   useEffect(() => { const g = takeGuestPlugin("life"); if (!g) return; if (g.id) setStoreOpenApp(g.id); setStore(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [more, setMore] = useState(false);
@@ -1878,7 +1889,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       hub="life"
       onHome={() => { setStore(false); setSection("home"); }}
       familySpace={familySpace}
-      initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
+      initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} sharedBy={storeSharedBy || undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
       night={night}
       teacher={user.role === "teacher" || !!user.isAdmin}
       arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
@@ -1903,7 +1914,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         setStore(false);
         if (p.target.kind === "assistant") setMessage("Tap the ✦ button at the bottom right to chat.");
       }}
-      onClose={() => { setStore(false); setStoreOpenApp(null); }}
+      onClose={() => { setStore(false); setStoreOpenApp(null); setStoreSharedBy(""); }}
       onUseTemplate={(t) => { const copy = tableFromTemplate(t); setFamily((f) => ({ ...f, tables: [copy, ...cleanTables(f.tables)] })); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); setMessage(`${t.name} added. It's yours to change.`); }}
       notesApp={{
         notes: family.notesApps,

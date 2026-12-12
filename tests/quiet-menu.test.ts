@@ -123,12 +123,12 @@ test("the Inbox panel opens beside the side menu and matches the quiet styles", 
   assert.match(read("client/src/components/notifSkins.css"), /\.hub-notif\[data-skin="quiet"\] \{/);
 });
 
-test("the Plugin Store in a quiet style: design 9 home, design 1 pages, hub menu or hubs strip", () => {
+test("the Plugin Store in a quiet style: design 9 home, design 1 pages, the hub menu beside it", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/); // on a phone too, in a phone look (tests/phone-looks.test.ts)
   assert.match(store, /const body = !query\.trim\(\) && sideSel === "discover" \? quietHome\(\) : sidebarView\("main"\);/);
-  assert.ok(store.includes('data-testid="quiet-store-nav-switch"') && store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
-  assert.match(store, /export const QUIET_NAV_KEY = "arise-store-quiet-nav";/);
+  // The hubs strip and its switch are gone (the owner, Dec 12, 2026): the hub's own menu sits beside the store.
+  assert.ok(!store.includes('data-testid="quiet-store-nav-switch"') && !store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
   assert.match(work, /onHome=\{\(\) => \{ setStore\(false\); closeApps\(\); setTab\("overview"\); \}\}/);
   assert.match(life, /onHome=\{\(\) => \{ setStore\(false\); setSection\("home"\); \}\}/);
   assert.ok(work.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}') && life.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}'));
@@ -156,11 +156,10 @@ test("dark mode for every quiet style: hub, store and Inbox", () => {
   assert.ok(read("client/src/components/notifSkins.css").includes('.hub-notif[data-skin="quiet"][data-quiet-night]'));
 });
 
-test("quiet store: no sub-hub tabs in the header; sub-hubs sit in the hubs strip under their hub", () => {
+test("quiet store: the sub-hubs are tabs in the header, as everywhere else (the hubs strip went, Dec 12, 2026)", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
-  assert.ok(store.includes('{subKids.length > 0 && !quietStore && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">'));
-  assert.match(store, /\{h === subRoot && subKids\.map\(\(k\) => \{ const on = subOpenId === k\.id;/);
-  assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(hubHash(k.id))}"));
+  assert.ok(store.includes('{subKids.length > 0 && <div className="mb-2 lg:order-[9] lg:mb-0" data-testid="plugin-store-subhubs">'));
+  assert.ok(store.includes("onClick={on ? undefined : () => openStoreIn(t.href)}"));
 });
 
 test("the quiet store keeps its look after a hub or sub-hub switch (the look is watched, not read once)", () => {

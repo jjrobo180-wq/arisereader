@@ -20,6 +20,7 @@ import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { JOIN_LINK_EMAIL, LINK_LIMITS, LIFE_SHARES, fullGrants, accessFor, allows, appIdFromKey, appShareId, cleanGrants, cleanLinks, isHealthShareId, normalEmail, type Access, type ProfileLink } from "../shared/profileLinks";
 import { parseTarget, sharedView } from "../shared/todoShare";
 import { applyParts, pickParts, sharedAppById, sharedAppFor, sharedAppLabel } from "../shared/sharedApps";
+import { sharedNotifyUrl } from "../shared/sharedStoreLink";
 import { merge3 } from "../shared/mergeJson";
 import { cleanFamily, emptyFamily } from "../shared/familyHub";
 
@@ -87,20 +88,21 @@ export function registerProfileLinkRoutes(app: Express, authMiddleware: RequestH
   const me = (req: any): { id: number; email: string } | null => { const u = req.adminPreview && req.realUser ? req.realUser : req.user; return u?.id ? { id: Number(u.id), email: normalEmail(u.email) } : null; };
   const nameOf = async (id: number) => { const u = await deps.getUser(id).catch(() => null); return String(u?.displayName || "").trim() || "Someone"; };
 
-  const tell = (userId: number, title: string, body: string) => { void Promise.resolve(deps.notify?.(userId, { title, body, url: "/#/pro?hub=life" })).catch((e: any) => console.error("[profile-links] notify:", e?.message)); };
+  // A share opens what it's about (the owner, Dec 12, 2026: it opened the Arise Apps list): Linked profiles, where
+  // shares are listed and accepted, or the Plugin Store on the one plugin shared (shared/sharedStoreLink.ts).
+  const tell = (userId: number, title: string, body: string, url = "/#/lifehub?go=linked") => { void Promise.resolve(deps.notify?.(userId, { title, body, url })).catch((e: any) => console.error("[profile-links] notify:", e?.message)); };
   const tellOwnerAccepted = async (link: ProfileLink | null | undefined, who: { id: number }) => { if (link) tell(link.ownerId, "Sharing accepted", `${await nameOf(who.id)} accepted your invite. They can open what you shared now.`); };
 
   /** What a change of access newly opens to them ("Kitchen", "Kitchen and Calendar"), or "" when nothing new. */
   const newlyShared = (before: Record<string, string> | undefined, after: Record<string, string>) => {
-    const names = Object.keys(after).filter((id) => !before?.[id] || (before[id] === "view" && after[id] === "edit"))
-      .map((id) => sharedAppLabel(id)).filter((x): x is string => !!x);
-    const uniq = [...new Set(names)];
-    return uniq.length <= 2 ? uniq.join(" and ") : `${uniq.slice(0, 2).join(", ")} and ${uniq.length - 2} more`;
+    const ids = Object.keys(after).filter((id) => (!before?.[id] || (before[id] === "view" && after[id] === "edit")) && !!sharedAppLabel(id));
+    const uniq = [...new Set(ids.map((id) => sharedAppLabel(id)!))];
+    return { ids, what: uniq.length <= 2 ? uniq.join(" and ") : `${uniq.slice(0, 2).join(", ")} and ${uniq.length - 2} more` };
   };
-  const tellShared = async (ownerId: number, link: ProfileLink, what: string) => {
+  const tellShared = async (ownerId: number, link: ProfileLink, { ids, what }: { ids: string[]; what: string }) => {
     if (!what) return;
     const owner = await nameOf(ownerId);
-    if (link.viewerId) tell(link.viewerId, `${owner} shared ${what} with you`, "Tap to open it.");
+    if (link.viewerId) tell(link.viewerId, `${owner} shared ${what} with you`, "Tap to open it.", sharedNotifyUrl(ids, owner));
     else if (link.email && !link.email.endsWith(".invalid")) void Promise.resolve(deps.inviteEmail?.(link.email, owner)).catch(() => {});
   };
 
