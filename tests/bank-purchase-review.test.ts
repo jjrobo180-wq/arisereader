@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { confirmCharge, denyCharge, pendingEntryId, suggestedFor, syncMoney, whereInMoney, type BankTx } from "../shared/bankFeed";
+import { BANK_REVIEW_FOCUS, confirmCharge, opensBankReview, denyCharge, pendingEntryId, suggestedFor, syncMoney, whereInMoney, type BankTx } from "../shared/bankFeed";
 import { emptyFamily, type Family } from "../shared/familyHub";
 import { memoryMailStore } from "../server/ariseMail";
 import { REFRESH_LOOKS_MS, whenFor, answerReview, feedFor, finishLinks, queueForReview, reviewList, startLink, syncItem, type BankDeps } from "../server/plaidBank";
@@ -188,12 +188,35 @@ test("the app: Money's list to confirm or deny (where the notification opens), a
   assert.match(card, /Check for new purchases/);
   assert.match(readFileSync("client/src/components/family-hub/Money.tsx", "utf8"), /<BankReview family=\{family\}/);
   const hub = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
-  assert.match(hub, /<BankReviewBanner open=/);
+  assert.match(hub, /<BankReviewBanner hidden=\{bankReview\} open=\{\(\) => setBankReview\(true\)\}/);
   assert.match(readFileSync("client/src/lib/bankBridge.tsx", "utf8"), /if \(!token \|\| !ready\) return;/);
   const server = readFileSync("server/plaidBank.ts", "utf8");
   assert.match(server, /app\.get\("\/api\/bank\/review"/);
   assert.match(server, /app\.post\("\/api\/bank\/review\/:key"/);
   assert.match(readFileSync("server/routes.ts", "utf8"), /notify: \(u, m\) => notifyUser\(u, m\)/);
+});
+
+test("tapping a purchase notification or the hub notice opens the confirm or deny pop-up, on any Money tab", () => {
+  // The link the server sends is the one the app opens the pop-up for, and nothing else opens it.
+  const q = new URLSearchParams("/#/lifehub?go=money&focus=bank-review".split("?")[1]);
+  assert.equal(opensBankReview(q.get("go"), q.get("focus")), true);
+  assert.equal(opensBankReview("money", "bill:abc"), false);
+  assert.equal(opensBankReview("money", null), false);
+  assert.equal(opensBankReview("chores", BANK_REVIEW_FOCUS), false);
+  const hub = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  // In the "?go=" handler, after the section opens; and the pop-up is drawn by the hub itself, not inside Money
+  // (money is a page of the Money bundle, so its panel isn't there on the Arise Bank tab).
+  const handler = hub.slice(hub.indexOf("const params = new URLSearchParams(hash.slice(q + 1));"), hub.indexOf("// A premium app (Potty Training's timer"));
+  assert.match(handler, /if \(opensBankReview\(go, focus\)\) setBankReview\(true\);/);
+  assert.match(hub, /\{user && bankReview && <BankReviewSheet family=\{family\} setFamily=\{setFamily\} say=\{setMessage\} onClose=\{\(\) => setBankReview\(false\)\} \/>\}/);
+  const card = readFileSync("client/src/components/bank/BankReview.tsx", "utf8");
+  const sheet = card.slice(card.indexOf("export function BankReviewSheet"), card.indexOf("const SEEN = "));
+  assert.match(sheet, /<Modal title=\{title\} eyebrow="From your bank" onClose=\{onClose\}>/);
+  assert.match(sheet, /<ReviewItems family=\{family\}/);
+  assert.match(sheet, /useEffect\(\(\) => \{ void load\(\); \}, \[load\]\)/);
+  // The Money page's panel and the pop-up share one list, so Confirm and Deny do the same in both.
+  assert.match(card.slice(card.indexOf("export default function BankReview("), card.indexOf("export function BankReviewSheet")), /<ReviewItems family=\{family\}/);
+  assert.match(readFileSync("server/plaidBank.ts", "utf8"), /\?go=money&focus=\$\{BANK_REVIEW_FOCUS\}`/);
 });
 
 test("when Plaid last got purchases, in the person's own time", () => {

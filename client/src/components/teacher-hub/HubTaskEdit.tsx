@@ -14,6 +14,9 @@ import { WEEKDAY_NAMES, repeatDays, weekdayRepeat } from "@shared/hubTasks";
 import { LinkEditor, useHubLinks } from "./HubLinks";
 import { cleanLinks, type HubLink } from "@shared/hubLinks";
 import { TaskFocus } from "./HubTaskFocus";
+import { TagPicker } from "./TaskTags";
+import { useAuth } from "@/context/AuthContext";
+import { cleanTags, type TagPerson } from "@shared/taskTags";
 
 export function TaskModal({ task, startTitle = "", today, onSave, onClose, onDelete, lists, startList = "", workspace, onOpenLink }: {
   /** The to-do being changed, or null for a new one. */
@@ -35,6 +38,11 @@ export function TaskModal({ task, startTitle = "", today, onSave, onClose, onDel
 }) {
   const ctx = useHubLinks();
   workspace = workspace ?? ctx?.workspace;
+  // Tagging people (shared/taskTags.ts): only with an account, and only sent on save when the people changed.
+  const { user } = useAuth();
+  const startTags = cleanTags(task?.tags);
+  const [tags, setTags] = useState<TagPerson[]>(startTags);
+  const tagsChanged = tags.length !== startTags.length || tags.some((p, i) => p.id !== startTags[i]?.id);
   const [draft, setDraft] = useState<TaskFields>(() => (task
     ? { title: task.title, dueDate: task.dueDate, dueTime: task.dueTime || "", recurring: task.recurring, priority: task.priority === "high", notes: task.notes || "", links: cleanLinks(task.links), ...(lists ? { listId: task.listId || "" } : {}) }
     : { title: startTitle, dueDate: "", dueTime: "", recurring: "", priority: false, notes: "", links: [], ...(lists ? { listId: startList } : {}) }));
@@ -53,7 +61,8 @@ export function TaskModal({ task, startTitle = "", today, onSave, onClose, onDel
   function save(e?: FormEvent) {
     e?.preventDefault();
     if (!draft.title.trim()) return;
-    onSave(smart ? { ...draft, title: smart.title } : draft);
+    const tagFields = tagsChanged && user ? { tags, taggedBy: Number(user.id) || undefined } : {};
+    onSave({ ...(smart ? { ...draft, title: smart.title } : draft), ...tagFields });
     onClose();
   }
   const chip = (active: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[15px] font-medium ${active ? "bg-[#6e5ae0] text-white" : "bg-[#f2f2f7] text-slate-800 dark:bg-white/10 dark:text-white"}`;
@@ -113,6 +122,7 @@ export function TaskModal({ task, startTitle = "", today, onSave, onClose, onDel
         </SheetGroup>
 
         {workspace && <SheetGroup caption="Linked"><div className="p-3"><LinkEditor workspace={workspace} links={draft.links || []} onChange={(links) => setDraft({ ...draft, links })} text={`${draft.title} ${draft.notes || ""}`} self={task ? { kind: "task", id: task.id } : undefined} onOpen={onOpenLink} /></div></SheetGroup>}
+        {user && <TagPicker value={tags} onChange={setTags} />}
         {task && <TaskFocus task={task} />}
         {task && onDelete && <SheetGroup><button type="button" onClick={() => { onDelete(); onClose(); }} className="flex min-h-[44px] w-full items-center justify-center gap-2 text-[17px] text-[#ff3b30] active:bg-black/5" data-testid="task-delete"><Trash2 className="h-4 w-4" /> Delete To-do</button></SheetGroup>}
         <button type="submit" hidden />

@@ -12,7 +12,8 @@ import ShareNews from "@/components/family-hub/ShareNews";
 import { Redirect, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { BankBridgeContext, useBankFeed } from "@/lib/bankBridge";
-import { BankReviewBanner } from "@/components/bank/BankReview";
+import { BankReviewBanner, BankReviewSheet } from "@/components/bank/BankReview";
+import { opensBankReview } from "@shared/bankFeed";
 import { useTodoCloud } from "@/lib/useTodoCloud";
 import { smartDate, smartLabel } from "@shared/smartDate";
 import { REMINDERS_CONNECTED, appleRemindersAvailable, appleRemindersOn, readAppleReminders, rememberReminders, seenReminders, setAppleReminderDone, type PhoneReminder } from "@/lib/nativeAppleReminders";
@@ -265,6 +266,8 @@ import { inDuoPane, useAriseDuo, type DuoChoice } from "@/lib/useAriseDuo";
 import "@/components/teacher-hub/darkPalette.css";
 import AccountPrivacy from "@/components/AccountPrivacy";
 import { nextDue } from "@shared/hubTasks";
+import { applyWorkTasksToLife, lifeTasksToWork, workspaceFromLifeTasks } from "@shared/hubSwap";
+import { tagHubKey, useTaskTagSync } from "@/lib/taskTags";
 import { isNativeApp } from "@/lib/nativeApp";
 import { closeNativeTasks, nativeTasksAvailable, nativeTasksPluginThere, openNativeTasks, takeNativeTaskActions, tasksPayload, updateNativeTasks } from "@/lib/nativeTasks";
 import { isSampleMode } from "@/lib/sampleMode";
@@ -490,6 +493,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       return previous;
     });
   }, [rawSet, familySpace]);
+  // Tagging people on to-dos (shared/taskTags.ts): the to-dos tagged here are kept up to date on the server, and what
+  // tagged people did (a check, someone leaving) comes back onto them, whichever section is open.
+  const tagTasks = useMemo(() => lifeTasksToWork(data.tasks), [data.tasks]);
+  useTaskTagSync({ token: user ? token : null, me: user?.id, hub: custom ? tagHubKey("life", customSpace!.id) : familySpace ? "family" : "life", tasks: tagTasks, ready: !!user && sync.loaded && !sync.recovery,
+    setTasks: (fn) => setData((prev) => { const was = workspaceFromLifeTasks(prev); return applyWorkTasksToLife(prev, was, { ...was, tasks: fn(was.tasks) }, new Date().toISOString()); }) });
   const setFamily = useCallback((update: (family: Family) => Family) => {
     // Unchanged family (e.g. an Apple Health check with nothing new) is not saved again.
     setData(previous => { const family = update(previous.family); return family === previous.family ? previous : { ...previous, family }; });
@@ -558,6 +566,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Cooked, Cooked PT, Arise Notes and Podster opened from a link or a notification: the page, episode or
   // trainer's invite to open them on (#/to-do?go=podster&s=…&e=…, go=cooked&coach=…, go=arisenotes&page=record).
   const [superStart, setSuperStart] = useState<{ app: SuperAppId; page: string | null; s: string | null; e: string | null; coach: string | null; at: number } | null>(null);
+  /** A purchase notification's pop-up to confirm or deny new bank purchases (components/bank/BankReview.tsx). */
+  const [bankReview, setBankReview] = useState(false);
   /** The sections that are on (read by the "?go=" handler below, which is set up once). */
   const sectionsNow = useRef<readonly string[]>([]);
   // A tapped reminder opens "#/lifehub?go=<section>[&view=today]" (shared/todoReminders.ts goUrl):
@@ -603,6 +613,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         const focus = params.get("focus") || "", log = params.get("log") || "", who = params.get("who") || "", day = params.get("date") || "";
         if (log || who || day || focus) setIntent({ section: go, ...(log ? { log } : {}), ...(who ? { who } : {}), ...(day ? { date: day } : {}), ...(focus ? { focus } : {}) });
         if (focus) scrollToFocus(focus);
+        // A new bank purchase (server/plaidBank.ts sendPurchaseAlert): its confirm or deny pop-up opens on top,
+        // whichever Money tab was showing.
+        if (opensBankReview(go, focus)) setBankReview(true);
       }
       // A premium app (Potty Training's timer, a widget): opened inside LifeHub, menu and all.
       if (go === "pro") {
@@ -2250,7 +2263,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           </div>}
           {!osCore && !notesAppOpen && !sheetsAppOpen && !driveOpen && !dropOpen && !kitOpen && shown !== "tasks" && <div className="mt-2">{appGroupStrip}{shown !== "home" && shown !== "linked" && shown !== "family" && sharedApp.bar}{/* The App Store app card on every hub's home, like WorkHub's (Dec 5, 2026). */}{shown === "home" && <GetTodoApp className="mb-4" />}{shown === "home" && <Recaps family={family} setFamily={setFamily} tasks={data.tasks} go={goSection} />}{familySpace && shown === "home" && <FamilyShared go={goSection} openApp={(app) => { dismissOverlays(); setKitOpenState(`pro:${app}`); }} turnOn={(id) => { if ((FAMILY_SECTIONS as readonly string[]).includes(id)) setFamily((f) => (f.sections[id as FamilySection] ? f : { ...f, sections: { ...f.sections, [id]: true } })); }} />}{shown === "home" && linkInvites.length > 0 && <button type="button" onClick={() => setSection("linked")} className="mb-4 flex w-full items-center gap-3 rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-left text-sm text-violet-900 hover:bg-violet-100" data-testid="link-invite-home"><Users size={18} className="shrink-0" /><span className="min-w-0 flex-1"><span className="font-bold">{linkInvites[0].ownerName}{linkInvites.length > 1 ? ` and ${linkInvites.length - 1} more` : ""}</span> {linkInvites.length > 1 ? "want" : "wants"} to share with you.</span><span className="font-bold">See it →</span></button>}{shown === "home" && family.widgets.stickies ? <StickyBoard family={family} setFamily={setFamily} makeId={makeId}>{familyContent}</StickyBoard> : familyContent}</div>}
           {/* A new bank purchase to confirm or deny (Dec 11, 2026): a notice anywhere in the hub but Money, where the list is. */}
-          {user && isOn("money", family) && shown !== "money" && <BankReviewBanner open={() => { setSection("money"); scrollToFocus("bank-review"); }} />}
+          {user && isOn("money", family) && shown !== "money" && <BankReviewBanner hidden={bankReview} open={() => setBankReview(true)} />}
+          {user && bankReview && <BankReviewSheet family={family} setFamily={setFamily} say={setMessage} onClose={() => setBankReview(false)} />}
           {/* Someone calling in Arise Chat (a 1:1 chat): it rings anywhere in the hub while the app is open. */}
           {user && isOn("teamchat", family) && <CallRinger token={token} hub={familySpace ? "family" : "life"} answer={(r) => { window.location.hash = `#/${r.hub === "work" ? "workhub" : r.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(r.conv)}&call=1`; }} />}
           {/* Today's check-ins keep their done list current everywhere in LifeHub, so a meal logged in Health & Fitness

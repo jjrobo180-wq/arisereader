@@ -173,7 +173,8 @@ import { createSupabaseKv } from "./fitKv";
 import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
-import { registerTeamChatRoutes } from "./teamChat";
+import { chatPeopleOf, registerTeamChatRoutes } from "./teamChat";
+import { registerTaskTagRoutes } from "./taskTags";
 import { familyOf, familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
 import { registerAutomationRoutes } from "./hubAutomations";
 import { FREE_AUTOMATIONS, automationsOf, automationsOn } from "../shared/automations";
@@ -2647,6 +2648,20 @@ export async function registerRoutes(
       },
       ai: (system, user) => askOpenAiJson(system, user),
       aiMeter: plans.aiMeter,
+    });
+  }
+  // Tagging people on to-dos (shared/taskTags.ts): anyone you share a Chat or team with, and your family.
+  {
+    const tagKv = supabaseKV(getAdminSupabase);
+    registerTaskTagRoutes(app, authMiddleware, {
+      kv: tagKv,
+      peopleOf: async (userId) => {
+        const [chat, fam] = await Promise.all([chatPeopleOf(tagKv, userId).catch(() => []), familyPeople(userId).catch(() => null)]);
+        const out = new Map<number, string>();
+        for (const p of [...(fam?.members ?? []), ...chat]) if (p.id !== userId && !out.has(p.id)) out.set(p.id, p.name);
+        return [...out].map(([id, name]) => ({ id, name }));
+      },
+      notify: (userId, message) => notifyUser(userId, message),
     });
   }
   // Class behavior (WorkHub's Behavior tab): points, hall passes, and what parents see. See server/classBehavior.ts.
