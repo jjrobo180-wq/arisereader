@@ -1,0 +1,20 @@
+iphone: gallery open: true; count "26 premium · 495 mini"
+iphone: tier buttons: Discover / Premium / Mini / Templates / ConnectConnections
+iphone: premium heading: false, mini heading: false
+iphone: premium rail: 
+iphone: mini shelves: 
+iphone: FAILED locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('plugin-tier-btn-premium')
+    - locator resolved to <button type="button" aria-pressed="false" data-testid="plugin-tier-btn-premium" class="h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] focus-vi
+iphone: page errors: none
+desktop: gallery open: true; count "26 premium · 495 mini"
+desktop: tier buttons: Discover / Premium / Mini / Templates / ConnectConnections
+desktop: premium heading: false, mini heading: false
+desktop: premium rail: 
+desktop: mini shelves: 
+desktop: FAILED locator.click: Timeout 30000ms exceeded.
+Call log:
+  - waiting for getByTestId('plugin-tier-btn-premium')
+    - locator resolved to <button type="button" aria-pressed="false" data-testid="plugin-tier-btn-premium" class="h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] focus-vi
+desktop: page errors: none
