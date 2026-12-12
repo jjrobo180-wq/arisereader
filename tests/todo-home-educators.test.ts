@@ -9,9 +9,9 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 test("the home page is the dark super-app page (Dec 7, 2026), and still has every section and sign-up", () => {
   const home = read("client/public/educator.html");
   const duo = read("client/public/iphone-duo/index.html");
-  assert.match(home, /<title>Arise To Do: The Free Super App with 575\+ Plugins<\/title>/);
+  assert.match(home, /<title>Arise To Do: The Free Super App with 550\+ Plugins<\/title>/);
   assert.match(home, /<h1 class="mn-h1">/);
-  assert.match(home, /THE FIRST SUPER APP · 575\+ PLUGINS/);
+  assert.match(home, /THE FIRST SUPER APP · 550\+ PLUGINS/);
   for (const w of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(home.includes(w), w);
   assert.match(home, /href="\/app#\/signin\?create">Start free/);
   assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make an Arise To Do account, not an Arise Reader one");
@@ -68,18 +68,18 @@ test("the home page's Marketplace section: a wall of file types the store really
   assert.match(sec, /@media\(max-width:900px\)\{\.mk-wall\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)\}\}/);
   // No made-up ratings, reviews or sellers.
   assert.ok(!/mk-[^"]*star|★|@[a-z]/.test(sec.replace(/<style>[\s\S]*?<\/style>/g, "")), "no stars, ratings or handles in the markup");
-  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 575+ plugins heading");
+  assert.ok(home.indexOf('id="creators"') > home.indexOf('id="app-showcase"') && home.indexOf('id="creators"') < home.indexOf('id="founder"'), "right after the 550+ plugins heading");
   for (const gone of ["mk-steps", "mk-buyers", "mk-fine", "mk-tiers"]) assert.ok(!sec.includes(`class="${gone}"`), gone);
 });
 
-// Dec 8, 2026: the owner kept the "575+ plugins" heading and had it made again in the new look (the big capitals of
+// Dec 8, 2026: the owner kept the "550+ plugins" heading and had it made again in the new look (the big capitals of
 // STOP PAYING FOR EIGHT APPS.), with a way into the Plugin Store; the plugin preview under it came off.
-test("the 575+ plugins heading is made again in the new look", () => {
+test("the 550+ plugins heading is made again in the new look", () => {
   const html = read("client/public/educator.html");
   const sec = html.slice(html.indexOf('id="app-showcase"'), html.indexOf('id="creators"'));
   assert.match(html, /<section class="mn-sec mn-plugs" id="app-showcase"/);
   assert.match(sec, /<div class="mn-kick">BUILD YOUR OWN SPACE<\/div>/);
-  assert.match(sec, /<h2 class="mn-h2" id="app-showcase-title"[^>]*>575\+ PLUGINS\.<br><span style="color:#f59e0b">YOUR STYLE\.<\/span><\/h2>/);
+  assert.match(sec, /<h2 class="mn-h2" id="app-showcase-title"[^>]*>550\+ PLUGINS\.<br><span style="color:#f59e0b">YOUR STYLE\.<\/span><\/h2>/);
   assert.match(sec, /<a class="mn-btn" href="\/plugin-store\/">Browse the Plugin Store →<\/a>/);
   assert.ok(!sec.includes("showcase-filter") && !sec.includes("<img"), "just the heading, no preview");
 });
@@ -93,14 +93,14 @@ test("the app chapters go Meal tracking, then Arise Docs", () => {
   assert.match(kin, /<b style="font-size:15px">Arise Docs<\/b>/);
 });
 
-// Dec 10, 2026, the owner: free has unlimited hubs (Work, Life, Family); All Access is the 575+ plugins (premium fitness
+// Dec 10, 2026, the owner: free has unlimited hubs (Work, Life, Family); All Access is the 550+ plugins (premium fitness
 // and health apps among them) and AI with its real minutes, and no longer lists Notes, Cooked and Podster one by one.
 test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with the real AI minutes", async () => {
   const home = read("client/public/educator.html");
   const { NOTES_PLANS } = await import("../shared/ariseNotes");
   const sec = home.slice(home.indexOf('id="pricing-title"'), home.indexOf('data-testid="pricing-schools"'));
   assert.ok(sec.includes("<li>Unlimited hubs: Work, Life, Family and more</li>"));
-  assert.ok(sec.includes('<li><strong>575+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium apps for fitness and health</small></li>'));
+  assert.ok(sec.includes('<li><strong>550+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium apps for fitness and health</small></li>'));
   assert.ok(sec.includes("1,500 minutes of AI note taking a month"));
   assert.equal(NOTES_PLANS.plus.minutes, 1500, "the page states the real minutes");
   for (const gone of ["Podster", "Both hubs", "the paid tier of", "<strong>Arise Notes</strong>", "<strong>Cooked Fitness by Arise</strong>"]) assert.ok(!sec.includes(gone), gone);

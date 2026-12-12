@@ -1363,9 +1363,15 @@ export function setLifeTemplate<F extends Pick<Family, "sections" | "layers"> & 
   return templatePlugins(t).reduce((f, p) => setLifePlugin(f, p, on), family);
 }
 
-/** "450+": how many plugins the Plugin Store has, rounded down to the nearest 50 so it stays true.
- *  The one place that says it; the upgrade sheet, the setup screen and the pop-ups all use this. */
-export const PLUGIN_COUNT_LABEL = `${Math.floor(Math.max(
-  pluginsFor("life", { teacher: true, arise: true }).length,
-  pluginsFor("work", { teacher: true, arise: true }).length,
-) / 50) * 50}+`;
+/** How many different plugins the Plugin Store has across LifeHub and WorkHub (the same plugin in both counts
+ *  once, as on the public Plugin Store page). */
+export function pluginTotal(): number {
+  const names = new Set<string>();
+  for (const hub of ["life", "work"] as const) {
+    for (const p of pluginsFor(hub, { teacher: true, arise: true })) if (!p.retired) names.add(galleryName(p.name).toLowerCase());
+  }
+  return names.size;
+}
+/** "550+": that total rounded down to the nearest 50, so it stays true. The one count the app and the website
+ *  show (Dec 12, 2026, the owner: one plugin count everywhere); tests/plugin-count.test.ts keeps every page on it. */
+export const PLUGIN_COUNT_LABEL = `${Math.floor(pluginTotal() / 50) * 50}+`;
