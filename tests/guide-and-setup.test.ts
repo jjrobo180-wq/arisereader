@@ -96,7 +96,7 @@ test("FamilyHub's start page uses the same header as the other hubs", () => {
   assert.doesNotMatch(f, /pt-\[max\(1rem,var\(--sat/);
 });
 
-test("setup: starters are the owner's list, goal picks don't tick other starting points, themes show a preview", () => {
+test("setup: starters are the owner's list, goal picks don't tick other starting points, themes show a real screenshot", () => {
   const setup = read("client/src/components/DuoSetup.tsx");
   const block = setup.slice(setup.indexOf("const STARTER_APPS"), setup.indexOf("];", setup.indexOf("const STARTER_APPS")));
   const ids = [...block.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
@@ -106,7 +106,8 @@ test("setup: starters are the owner's list, goal picks don't tick other starting
   for (const id of ids) assert.ok(ids2.has(id), `${id} is a LifeHub plugin`);
   // Picked starting points are kept on their own, so two that share goals don't make a third look ticked.
   assert.match(setup, /const on = presets\.includes\(p\.id\)/);
-  assert.match(setup, /<HubLookPreview colors=\{t\.look \?\? CLASSIC_COLORS\}/);
+  // Real screenshots of each look that can still be picked (tests/setup-polish-dec11.test.ts), not drawn previews.
+  assert.match(setup, /src=\{`\/setup-looks\/\$\{t\.id\}\.jpg`\}/);
   // Every kind of plugin is really added (Health & Fitness trackers and Docs were silently skipped before).
   assert.match(setup, /fitInstalled: setFitInstalled\(f\.fitInstalled, p\.id, true\)/);
   assert.match(setup, /sheetsInstalled: setLifeSheetsApp\(f\.sheetsInstalled, p, true\)/);

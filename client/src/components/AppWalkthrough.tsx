@@ -22,6 +22,7 @@ import { TourArt } from "@/components/TourArt";
 import { nativeRemindersAvailable, nativeRemindersOn, turnOnNativeReminders } from "@/lib/nativeReminders";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { accountTips, fetchSeen, forgetAccountTips, markSeen, saveTips } from "@/lib/seenOnce";
+import { haptic, tapFeel } from "@/lib/haptics";
 
 const DONE_KEY = (id: number | string) => `arise-walkthrough-v1:${id}`;
 /** True once this person has finished (or skipped) the first-run walkthrough on this phone. */
@@ -183,6 +184,8 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
     const target = sel ? Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.getBoundingClientRect().width > 0) : null;
     if (target) { const r = target.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) target.scrollIntoView({ block: "center" }); }
     measure();
+    // A soft tick as the ring moves onto the next thing (felt even when the page was swiped, not tapped).
+    if (target) window.setTimeout(() => haptic("selection"), 320);
     const t = window.setInterval(measure, 400);
     window.addEventListener("resize", measure);
     return () => { window.clearInterval(t); window.removeEventListener("resize", measure); };
@@ -192,9 +195,9 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
   }, []);
   const pad = 8;
   const high = rect && rect.top < window.innerHeight / 2; // the lit thing is in the top half: card goes below
-  return <div className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Arise To Do" data-testid="app-walkthrough"
+  return <div onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Arise To Do" data-testid="app-walkthrough"
     onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
-    onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x == null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -60) next(); else if (dx > 60) back(); }}>
+    onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x == null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -60) { haptic(last ? "success" : "medium"); next(); } else if (dx > 60) { haptic("light"); back(); } }}>
     {rect
       ? <div aria-hidden className="pointer-events-none fixed rounded-2xl transition-all duration-300" style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(17,16,24,.62), 0 0 0 3px #fff" }} />
       : <div aria-hidden className="fixed inset-0 bg-[#111018]/60" />}
@@ -204,7 +207,7 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
       <div className="flex items-center justify-between">
         {/* One count for setup and the tour together: setup's pages come first, already done. */}
         <div className="flex items-center gap-1.5" aria-label={`Getting started, ${before + i + 1} of ${before + count}`} data-testid="walkthrough-progress">{Array.from({ length: before + count }, (_, k) => <span key={k} className={`h-1.5 rounded-full transition-all ${k === before + i ? "w-5 bg-[#111018]" : k < before + i ? "w-1.5 bg-[#5b4fe0]" : "w-1.5 bg-black/15"}`} />)}</div>
-        {!last && <button type="button" onClick={onClose} className="h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
+        {!last && <button type="button" data-haptic="light" onClick={onClose} className="h-9 px-1 text-[15px] font-medium text-[#6b6879]" data-testid="walkthrough-skip">Skip</button>}
       </div>
       <div className="mt-3"><TourArt id={step.id} tint={step.tint} /></div>
       <h1 className="mt-3 text-[22px] font-bold leading-tight tracking-[-.01em]">{step.title}</h1>
@@ -212,8 +215,8 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
       {step.action && <button type="button" onClick={() => void step.action!.run()} className="mt-3 inline-flex h-10 items-center rounded-full bg-[#f1f0f7] px-4 text-[14px] font-semibold text-[#3f35c9] active:opacity-80" data-testid={`walkthrough-action-${step.id}`}>{step.action.label}</button>}
       {note && step.id === "notify" && <p role="status" className="mt-2 text-[13px] text-[#3d3a4b]">{note}</p>}
       <div className="mt-4 flex gap-2">
-        {i > 0 && <button type="button" onClick={back} className="h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
-        <button type="button" onClick={next} className="h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white active:opacity-85" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
+        {i > 0 && <button type="button" data-haptic="light" onClick={back} className="h-12 rounded-2xl bg-[#f1f0f7] px-5 text-[16px] font-semibold">Back</button>}
+        <button type="button" data-haptic={last ? "success" : "medium"} onClick={next} className="h-12 flex-1 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white active:opacity-85" data-testid="walkthrough-next">{last ? "Get started" : "Continue"}</button>
       </div>
     </div>
   </div>;
@@ -253,7 +256,7 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
       go: async () => { await connectAppleReminders(); } },
   ];
   const shown = rows.filter((r) => r.show);
-  return <div className={shell} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
+  return <div onClickCapture={(e) => tapFeel(e.target)} className={shell} style={font} data-light-island role="dialog" aria-modal="true" aria-label="Set up your iPhone" data-testid="native-notify-ask">
     <div className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col px-6">
       <div className="flex min-h-0 flex-1 flex-col justify-center overflow-y-auto py-6">
         <div className="text-center">

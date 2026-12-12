@@ -53,11 +53,11 @@ export function lifeApps(workspace: unknown): string[] {
   return [
     // A bundled plugin (Health Lite, Kitchen…) is one app, however many pages it holds (shared/appBundles.ts).
     ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isSuperApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`),
-    // The App Store also offers independent widgets, the AI toggle and a
-    // WorkHub calendar layer. They count just like any other installed app.
+    // The App Store also offers independent widgets and a WorkHub calendar layer. They count just like
+    // any other installed app. Arise Intelligence (the AI tab) doesn't: Free's AI is its 5 tries, not a plugin
+    // (the owner, Dec 11, 2026), so opening the AI tab never uses one of the 3.
     ...(family.widgets?.board ? ["widget:board"] : []),
     ...(family.widgets?.stickies ? ["widget:stickies"] : []),
-    ...(family.widgets?.chat ? ["assistant"] : []),
     ...(family.layers?.hub ? ["layer:hub"] : []),
     ...uniq(family.notesInstalled).filter((id) => !!notesAppPlugin("life", id)).map((id) => `notes:${id}`),
     ...uniq(uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
@@ -79,7 +79,6 @@ export function workApps(workspace: unknown): string[] {
   return [
     ...WORK_ADD_ON_TABS.filter((tab) => isTabOn(tab, visible)).map((tab) => `tab:${tab}`),
     ...(w.widgetsOn ? ["widget:board"] : []),
-    ...(w.aiChat ? ["assistant"] : []),
     ...uniq(w.notesInstalled).filter((id) => !!notesAppPlugin("work", id)).map((id) => `notes:${id}`),
     ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
     ...(w.driveInstalled ? ["drive"] : []),
@@ -92,7 +91,8 @@ export function workApps(workspace: unknown): string[] {
 export function countsAsApp(hub: "work" | "life", p: Plugin): boolean {
   const t = p.target;
   if (t.kind === "notesApp" || t.kind === "sheetsApp" || t.kind === "officeApp" || t.kind === "driveApp" || t.kind === "dropApp" || t.kind === "kit") return true;
-  if (t.kind === "widget" || t.kind === "assistant" || t.kind === "layer" || t.kind === "fitPart") return true;
+  // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
+  if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;
   if (hub === "work" && t.kind === "tab") return WORK_ADD_ON_TABS.includes(t.tab);
   // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version.
   return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isSuperApp(t.section) && !INCLUDED_SECTIONS.has(t.section);

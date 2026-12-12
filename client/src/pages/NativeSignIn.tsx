@@ -15,7 +15,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
-import { haptic } from "@/lib/haptics";
+import { haptic, tapFeel } from "@/lib/haptics";
 /** True only in the Arise To Do iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 
@@ -309,8 +309,10 @@ function Shell({ children, anim = "welcome", dir = "fwd" }: { children: ReactNod
     document.body.style.backgroundColor = "#f6f5fb"; sendBackdrop("#f6f5fb");
     return () => { document.documentElement.style.background = was; window.dispatchEvent(new Event(BACKDROP_REFRESH)); };
   }, []);
-  return <main className="fixed inset-0 flex flex-col overflow-hidden bg-[#f6f5fb] pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[#111018]" style={font} data-testid="native-signin">
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[45%] bg-[radial-gradient(80%_70%_at_50%_0%,rgba(122,104,235,.16),transparent_70%)]" />
+  return <main onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 flex flex-col overflow-hidden bg-[#f6f5fb] pb-[max(12px,env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] text-[#111018]" style={font} data-testid="native-signin">
+    {/* The glow sits behind the icon and fades out before the top edge, so the page meets the strip the app paints behind
+        the clock (#f6f5fb) with no line (the owner, Dec 11, 2026: a lighter band showed at the top). */}
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[60%] bg-[radial-gradient(70%_42%_at_50%_42%,rgba(122,104,235,.14),transparent_100%)]" />
     <style>{MOTION}</style>
     <div key={anim} className={`relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col ${sliding ? `nsi-${dir}` : "nsi-first"}`}>{children}</div>
   </main>;

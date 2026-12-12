@@ -715,13 +715,12 @@ function TeacherHubPage() {
   const todoPlan = useTodoPlan();
   const todoPlanRef = useRef(todoPlan);
   todoPlanRef.current = todoPlan;
-  const upgradeShownAt = useRef(0);
   const setWorkspace = useCallback((next: Workspace | ((prev: Workspace) => Workspace)) => setWorkspaceRaw((prev) => {
     const value = typeof next === "function" ? next(prev) : next;
     const plan = todoPlanRef.current;
     if (value === prev || !plan || plan.unlimited) return value;
+    // Held back quietly: the upgrade box opens only when the person taps Add on a 4th plugin, never from a background save.
     if (!appsBlocked(plan, "work", appsIn("work", prev), appsIn("work", value))) return value;
-    if (Date.now() - upgradeShownAt.current > 10 * 60_000) { upgradeShownAt.current = Date.now(); queueMicrotask(() => openUpgrade("apps")); }
     return prev;
   }), [setWorkspaceRaw]);
   /** "Add with AI" is part of Unlimited: on Free it opens the upgrade box instead. */

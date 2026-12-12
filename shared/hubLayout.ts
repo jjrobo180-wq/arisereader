@@ -349,3 +349,23 @@ export function phoneMenuAZ<T extends { label: string }>(items: readonly T[], qu
   const q = query.trim().toLowerCase();
   return items.filter((i) => !q || i.label.toLowerCase().includes(q)).sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
 }
+
+/**
+ * The looks setup's "Pick your look" offers: exactly what Customize › Look offers (MENU_LOOKS without Classic, then
+ * SHOWN_THEMES), each with a real screenshot in client/public/setup-looks/<id>.jpg (script/setupLookShots.mjs).
+ * The owner, Dec 11, 2026: only looks that can still be picked, shown as they really look.
+ */
+export type SetupLook = { id: string; label: string; tagline: string; kind: "menu" | "theme" };
+const SETUP_TAGLINES: Record<string, string> = {
+  quiet: "Soft gray, with everything in one menu.", lilac: "Your page floats on soft lilac.",
+  rail: "Your spaces in a strip beside the menu.", side: "Your hubs down the side, one tap away.",
+  classic: "The hub as it first looked.", desktop: "Windows and a dock, like a computer.", tile: "Bold, flat blocks of color.",
+};
+const THEME_LABELS: Record<string, string> = { classic: "Original", desktop: "Desktop", tile: "Tile" };
+export const SETUP_LOOKS: SetupLook[] = [
+  ...MENU_LOOKS.filter((m) => m.id !== "classic").map((m): SetupLook => ({ id: m.id, label: m.label, tagline: SETUP_TAGLINES[m.id] ?? m.detail, kind: "menu" })),
+  ...SHOWN_THEMES.map((id): SetupLook => ({ id, label: THEME_LABELS[id] ?? id, tagline: SETUP_TAGLINES[id] ?? "", kind: "theme" })),
+];
+/** Is this setup look the one the layout is on now? */
+export const onSetupLook = (layout: { menuLook?: MenuLook; theme?: string }, look: SetupLook): boolean =>
+  look.kind === "menu" ? quietMenu(layout) && (layout.menuLook ?? "quiet") === look.id : !quietMenu(layout) && (layout.theme || "classic") === look.id;

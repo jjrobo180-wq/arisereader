@@ -454,19 +454,18 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   }, [user]);
   const rawSet = sync.setWorkspace;
   // Arise To Do Free: up to 3 App Store apps across LifeHub and WorkHub (shared/todoPlan.ts). A
-  // change that would add a 4th is held back here (so a save never fails over it), and the
-  // upgrade box opens, at most once every ten minutes so a background sync can't keep popping it.
+  // change that would add a 4th is held back here, quietly (so a save never fails over it). The upgrade
+  // box only opens when the person taps Add on a 4th plugin (togglePlugin) or runs out of AI tries:
+  // never from a background save (the owner, Dec 11, 2026).
   const todoPlan = useTodoPlan();
   const todoPlanRef = useRef(todoPlan);
   todoPlanRef.current = todoPlan;
-  const upgradeShownAt = useRef(0);
   const setData = useCallback((next: Data | ((previous: Data) => Data)) => {
     rawSet(previous => {
       const value = typeof next === "function" ? next(upgrade(previous)) : next;
       const plan = todoPlanRef.current;
       if ((value as unknown) === previous || !plan || plan.unlimited || familySpace) return value; // FamilyHub's plugins don't count against anyone's free plan
       if (!appsBlocked(plan, "life", appsIn("life", previous), appsIn("life", value))) return value;
-      if (Date.now() - upgradeShownAt.current > 10 * 60_000) { upgradeShownAt.current = Date.now(); queueMicrotask(() => openUpgrade("apps")); }
       return previous;
     });
   }, [rawSet, familySpace]);
