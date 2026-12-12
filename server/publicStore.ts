@@ -82,7 +82,7 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
   const json = JSON.stringify(ld).replace(/</g, "\\u003c");
   return html
     .replace(/<title>[^<]*<\/title>/, () => `<title>Plugin Store: ${n} Plugins and Templates · Arise To Do</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Arise To Do plugins, Premium apps and Templates, from meal tracking and budgets to Docs, Sheets, Slides and classroom tools. No account needed to look.">`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Arise To Do plugins, Premium apps and Templates: meal tracking, budgets, Docs, Sheets, Slides and classroom tools. No account needed.">`)
     .replace("</head>", () => `<script type="application/ld+json">${json}</script>\n</head>`)
     .replace('<p class="wait">Opening the Plugin Store…</p>', () => list)
     .replace('placeholder="Search plugins"', `placeholder="Search ${n} plugins"`);

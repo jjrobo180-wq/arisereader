@@ -324,11 +324,11 @@ function WebHandoff({ app }: { app?: AllAccessApp } = {}) {
   return <div className="min-h-screen flex items-center justify-center bg-background"><div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" /></div>;
 }
 
-/** Signed out on the To Do Unlimited page: the sign-in of the app they came from (Cooked's, Notes', Podster's),
+/** Signed out on the All Access page: the sign-in of the app they came from (Cooked's, Notes', Podster's),
  *  in its colors, never the To Do homepage. Signed in, the page shows the plan right here. */
 function AllAccessSignIn({ app }: { app: AllAccessApp }) {
   const brand = ALL_ACCESS_APPS[app];
-  const banner = <p className="px-4 py-3 text-center text-sm font-bold text-white" style={{ background: brand.from }} data-testid="all-access-signin-first">{app === "podster" ? "Sign in with the same email as your Podster account. Arise To Do Unlimited ($10 a month) opens right here." : `Sign in with your ${brand.name} account. Arise To Do Unlimited ($10 a month) opens right here.`}</p>;
+  const banner = <p className="px-4 py-3 text-center text-sm font-bold text-white" style={{ background: brand.from }} data-testid="all-access-signin-first">{app === "podster" ? "Sign in with the same email as your Podster account. All Access is $10 a month and opens right here." : `Sign in with your ${brand.name} account. All Access is $10 a month and opens right here.`}</p>;
   return app === "fit" || app === "notes"
     ? <div className="relative"><div className="fixed inset-x-0 top-0 z-[60]">{banner}</div><NativeSignIn flavor={app} /></div>
     : <div>{banner}<SignIn /></div>;
