@@ -19,7 +19,7 @@ export const WEEK_GO_TITLE: Partial<Record<WeekGo, string>> = { programs: "Progr
 const SECTIONS: { title: string; items: [WeekGo, string, string, LucideIcon][] }[] = [
   // Programs first (the owner, Dec 11, 2026: "move programs as the first one, right above build a workout").
   { title: "Train", items: [
-    ["programs", "Programs", `${PROGRAMS.length} plans for women, men and anyone, 4 to 16 weeks`, CalendarRange],
+    ["programs", "Programs", "Step-by-step plans for every goal and level", CalendarRange],
     ["build", "Build a workout", "Pick exercises, sets and reps, then start or save", SquarePen],
     ["empty", "Empty workout", "Start now and add exercises as you go", Plus],
     ["templates", "Templates", "Your saved workouts, one tap to start", ClipboardList],
