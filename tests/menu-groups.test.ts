@@ -75,3 +75,23 @@ test("a full device storage makes room: plugin copies the server has go first, b
   assert.ok(m.has("arise-hub-look"), "settings are never removed");
   assert.throws(() => saveWithRoom(area, "big", () => set("big", "q".repeat(5000))), /QuotaExceededError/, "nothing left to remove: the first error");
 });
+
+test("Tasks, Calendar and Notes get their own section, in that order, and leave the groups", async () => {
+  const { splitMenuEssentials, isEssential } = await import("../shared/menuGroups");
+  const ids = ["budget", "notes", "x:habits", "calendar", "tasks", "meals"];
+  const { essentials, rest } = splitMenuEssentials(ids, (x) => x);
+  assert.deepEqual(essentials, ["tasks", "calendar", "notes"]);
+  assert.deepEqual(rest, ["budget", "x:habits", "meals"]);
+  assert.equal(isEssential("x:notes"), true);
+  assert.equal(isEssential("notes-pro"), false);
+  // A hub without Calendar still gets Tasks and Notes.
+  assert.deepEqual(splitMenuEssentials(["notes", "tasks"], (x) => x).essentials, ["tasks", "notes"]);
+  // Every hub's menu uses it: LifeHub and FamilyHub, WorkHub, and the phone menu.
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx", "client/src/components/family-hub/PhoneLookMenu.tsx"]) {
+    assert.match(readFileSync(f, "utf8"), /splitMenuEssentials\(/, f);
+  }
+  // Hubs you make (and their sub-hubs) open in the same two pages, so they get it too, now and later.
+  const spacePage = readFileSync("client/src/pages/HubSpacePage.tsx", "utf8");
+  assert.match(spacePage, /<TeacherHub/);
+  assert.match(spacePage, /<AriseTodo/);
+});

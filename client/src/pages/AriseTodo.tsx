@@ -2,7 +2,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
-import { groupMenu } from "@shared/menuGroups";
+import { groupMenu, isEssential as isMenuEssential, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { fillDaily } from "@shared/dailySettings";
 import { AI_LINK_EVENT, listenForDuoLinks, openAi } from "@/lib/duoLinks";
@@ -2098,13 +2098,18 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
           {quiet ? <>
             {renderSectionItems(["home"], true)}
+            {/* Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026). */}
+            {(() => { const { essentials } = splitMenuEssentials(lifeMenuKeys, (k) => k); return essentials.length > 0 && <>
+              <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
+              {renderSectionItems(essentials, true)}
+            </>; })()}
             {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its name
                 (shared/menuGroups.ts, Dec 7, 2026). */}
-            {(() => { const pinned = menuPins.filter((k) => lifeMenuKeys.includes(k)); return pinned.length > 0 && <>
+            {(() => { const pinned = menuPins.filter((k) => lifeMenuKeys.includes(k) && !isMenuEssential(k)); return pinned.length > 0 && <>
               <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
               {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
-            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
+            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home" && !isMenuEssential(k)).sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
               const on = menuGroupsOpen.has(group) || keys.includes(shown);
               return <Fragment key={group}>
                 <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>

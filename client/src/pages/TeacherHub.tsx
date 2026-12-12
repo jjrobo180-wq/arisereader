@@ -2,7 +2,7 @@ import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
-import { groupMenu } from "@shared/menuGroups";
+import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "@/components/family-hub/MenuGroupHead";
 import { scrollToFocus } from "@/lib/deepLink";
 import { WithDaily } from "@/components/daily/WithDaily";
@@ -1896,15 +1896,21 @@ function TeacherHubPage() {
                   });
                 });
                 rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: "base" }));
+                // Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026).
+                const { essentials, rest } = splitMenuEssentials(rows, (r) => r.id ?? "");
                 return <>
                   {home && navItem(home, menu.indexOf(home))}
+                  {essentials.length > 0 && <>
+                    <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
+                    {essentials.map((r) => <div key={`ess-${r.id}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                  </>}
                   {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its
                       name (shared/menuGroups.ts, Dec 7, 2026). */}
-                  {(() => { const pinned = menuPins.map((id) => rows.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
+                  {(() => { const pinned = menuPins.map((id) => rest.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
                     <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
                     {pinned.map((r) => <div key={`pin-${r.id ?? r.label}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
                   </>; })()}
-                  {groupMenu(sortByUse(rows, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
+                  {groupMenu(sortByUse(rest, (r) => r.label, menuUse, layout.menuSort), (r) => r.id ?? r.label, (r) => r.label).map(({ group: name, items: inGroup }) => {
                     const on = menuGroupsOpen.has(name) || inGroup.some((r) => r.on);
                     return <Fragment key={name}>
                       <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(name)} data-testid={`quiet-group-${name}`}>
