@@ -2068,7 +2068,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       look={phoneLook} night={night} pluginsOpen={lookMenu} onPlugins={() => { setAddMenu(false); setYouOpen(false); setLookMenu(!lookMenu); }}
       lookNow={night ? "night" : layout.menuLook === "finder" || layout.menuLook === "lilac" ? layout.menuLook : layout.menuLook === "quiet" || !layout.menuLook ? "quiet" : "other"}
       onPickLook={(id) => { if (id === "night") { setNightMode("night"); return; } setLayout(setMenuLook(layout, id)); if (night) setNightMode("day"); }}
-      status={sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
+      status={isSampleMode() ? "Sample profile: nothing is saved" : sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
     {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")} />}
@@ -2095,7 +2095,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <HubSwitch current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} list /></>}
           <div className="quiet-label">{custom ? customSpace!.name : familySpace ? "Family" : "Life"}</div>
         </div>}
-        <nav aria-label="Family Hub" className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
+        <nav aria-label={hubTitle} className={`duo-book:flex duo-book:flex-col duo-book:gap-0.5 duo-book:overflow-visible duo-book:px-3 duo-book:pt-4 hidden gap-1 overflow-x-auto px-3 pb-2.5 pt-4 [scrollbar-width:none] sm:px-4 sm:pb-3 [&::-webkit-scrollbar]:hidden ${dsk === "top" ? "lg:flex lg:px-4 lg:py-2" : "lg:block lg:space-y-0.5 lg:px-3 lg:pb-0 lg:pt-6"}`}>
           {quiet ? <>
             {renderSectionItems(["home"], true)}
             {/* Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026). */}

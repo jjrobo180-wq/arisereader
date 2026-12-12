@@ -92,7 +92,7 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
   useLayoutEffect(() => {
     const me = ++painter;
     const html = document.documentElement, body = document.body;
-    const before = [html.style.backgroundColor, body.style.backgroundColor];
+    const before = [html.style.backgroundColor, body.style.backgroundColor, html.style.scrollbarColor];
     // No rubber-band past the page edge, so no strip of another colour shows when you scroll.
     const bounce = html.style.overscrollBehaviorY;
     // The viewport is never touched here. Arise To Do's "a touch smaller" scale is set once at start, locked
@@ -120,6 +120,9 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       body.style.backgroundColor = hex;
       // The side panel takes it too, so the clock strip, the side panel and the page are one color (quiet-menu.css).
       html.style.setProperty("--page-bg", hex);
+      // Night mode on a computer: the page's scrollbars sat in a bright white strip down the right edge,
+      // because only the hub was dark, not the page. A dark page gets a see-through track and a soft thumb.
+      html.style.scrollbarColor = isDarkHex(hex) ? "rgba(255,255,255,.28) transparent" : before[2];
       sendBackdrop(hex);
     }
     let shown = "";
@@ -139,7 +142,7 @@ export function useNativeBackdrop(ref: RefObject<HTMLElement | null>, deps: unkn
       window.removeEventListener(BACKDROP_REFRESH, refresh);
       html.style.overscrollBehaviorY = bounce;
       // Put the old color back a moment later, and only if no other hub has painted since (switching hubs).
-      window.setTimeout(() => { if (painter === me) { html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1]; html.style.removeProperty("--page-bg"); } }, 400);
+      window.setTimeout(() => { if (painter === me) { html.style.backgroundColor = before[0]; body.style.backgroundColor = before[1]; html.style.scrollbarColor = before[2]; html.style.removeProperty("--page-bg"); } }, 400);
     };
   }, deps); // eslint-disable-line react-hooks/exhaustive-deps
 }
