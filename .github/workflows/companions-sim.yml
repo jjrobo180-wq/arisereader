@@ -96,11 +96,11 @@ jobs:
             xcrun simctl install "$W" $P/Debug-watchsimulator/DuoWatch.app && {
               xcrun simctl launch "$W" com.arisereader.arisetodo.watchkitapp -watchSample YES -duoHub life; sleep 12; xcrun simctl io "$W" screenshot out/duo-watch-1-life.png
               xcrun simctl terminate "$W" com.arisereader.arisetodo.watchkitapp; xcrun simctl launch "$W" com.arisereader.arisetodo.watchkitapp -watchSample YES -duoHub work; sleep 10; xcrun simctl io "$W" screenshot out/duo-watch-2-work.png
-              xcrun simctl spawn "$W" launchctl list | grep -q arisetodo.watchkitapp || { echo "::error title=Duo Watch::closed by itself"; echo DuoWatch >> out/crashed.txt; }
+              xcrun simctl spawn "$W" launchctl list | grep arisetodo.watchkitapp >/dev/null || { echo "::error title=Duo Watch::closed by itself"; echo DuoWatch >> out/crashed.txt; }
             }
             xcrun simctl install "$W" $P/Debug-watchsimulator/NotesWatch.app && {
               xcrun simctl launch "$W" com.arisereader.notes.watchkitapp; sleep 10; xcrun simctl io "$W" screenshot out/notes-watch-1-home.png
-              xcrun simctl spawn "$W" launchctl list | grep -q notes.watchkitapp || { echo "::error title=Notes Watch::closed by itself"; echo NotesWatch >> out/crashed.txt; }
+              xcrun simctl spawn "$W" launchctl list | grep notes.watchkitapp >/dev/null || { echo "::error title=Notes Watch::closed by itself"; echo NotesWatch >> out/crashed.txt; }
             }
             xcrun simctl install "$W" $P/Debug-watchsimulator/FitWatch.app && {
               xcrun simctl launch "$W" com.arisereader.fit.watchkitapp -fitScreen guided; sleep 12; xcrun simctl io "$W" screenshot out/fit-watch-1-guided-list.png

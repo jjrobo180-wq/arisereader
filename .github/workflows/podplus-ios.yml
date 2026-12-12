@@ -90,7 +90,7 @@ jobs:
           xcrun simctl launch "$DEVICE" com.arisereader.podplus
           sleep 12
           # Still running after launch (iOS stops an app that can't start, e.g. without the UIScene life cycle).
-          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep -q "UIKitApplication:com.arisereader.podplus"; then
+          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep "UIKitApplication:com.arisereader.podplus" >/dev/null; then
             echo "::error title=Launch::The app quit right after it opened on the iOS simulator"
             xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS[c] "com.arisereader.podplus"' | tail -40 || true
             exit 1
@@ -112,7 +112,7 @@ jobs:
           xcrun simctl install "$IPAD" derived/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl launch "$IPAD" com.arisereader.podplus
           sleep 15
-          if ! xcrun simctl spawn "$IPAD" launchctl list | grep -q "UIKitApplication:com.arisereader.podplus"; then
+          if ! xcrun simctl spawn "$IPAD" launchctl list | grep "UIKitApplication:com.arisereader.podplus" >/dev/null; then
             echo "::error title=iPad::The app quit right after it opened on the iPad simulator"; exit 1
           fi
           echo "::notice title=iPad::Opened and still running on $(xcrun simctl list devices | grep "$IPAD" | head -1 | xargs)"

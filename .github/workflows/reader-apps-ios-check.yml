@@ -74,7 +74,7 @@ jobs:
           xcrun simctl launch "$DEVICE" ${{ matrix.bundle }}
           sleep 12
           # Still running after launch (iOS stops an app that can't start, e.g. without the UIScene life cycle).
-          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep -q "UIKitApplication:${{ matrix.bundle }}"; then
+          if ! xcrun simctl spawn "$DEVICE" launchctl list | grep "UIKitApplication:${{ matrix.bundle }}" >/dev/null; then
             echo "::error title=Launch::The app quit right after it opened on the iOS simulator"
             xcrun simctl spawn "$DEVICE" log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "scene" OR eventMessage CONTAINS[c] "${{ matrix.bundle }}"' | tail -40 || true
             exit 1

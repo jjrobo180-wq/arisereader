@@ -171,7 +171,7 @@ jobs:
           APP="$RUNNER_TEMP/AriseUndercover.xcarchive/Products/Applications/App.app"
           ENT=$(codesign -d --entitlements :- "$APP" 2>/dev/null || true)
           for k in com.apple.developer.healthkit com.apple.developer.applesignin aps-environment; do
-            if printf '%s' "$ENT" | grep -q "$k"; then echo "::notice title=Entitlement::$k is ON in the signed app"; else echo "::warning title=Entitlement::$k is OFF in the signed app"; fi
+            if printf '%s' "$ENT" | grep "$k" >/dev/null; then echo "::notice title=Entitlement::$k is ON in the signed app"; else echo "::warning title=Entitlement::$k is OFF in the signed app"; fi
           done
       - name: Export App Store Connect IPA
         shell: bash

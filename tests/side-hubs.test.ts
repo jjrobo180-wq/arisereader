@@ -21,7 +21,7 @@ test("Side hubs is a style with a Square, Circle or Words choice that is kept", 
 test("every hub draws the strip, and its menu opens Quiet's way (Night's at night)", () => {
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = readFileSync(f, "utf8");
-    assert.match(s, /phoneLook === "side" && <PhoneSideRail [^>]*mark=\{layout\.sideMark \?\? "circle"\} night=\{night\} onHome=/, f);
+    assert.match(s, /\(?phoneLook === "side"(?: \|\| \(quiet && layout\.menuLook === "side"\)\))? && <PhoneSideRail [^>]*mark=\{layout\.sideMark \?\? "circle"\} night=\{night\} onHome=/, f);
     assert.match(s, /look=\{phoneLook === "side" \? \(night \? "night" : "quiet"\) : phoneLook\}/, f);
   }
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
