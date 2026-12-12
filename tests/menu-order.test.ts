@@ -57,7 +57,7 @@ test("LifeHub's computer menu is one list too: plugins have arrows, and the orde
   assert.match(page, /const lifeOrder = orderMenu\(lifeNatural, family\.menuOrder\);/);
   assert.match(page, /groupMenu\(sortByUse\(lifeMenuKeys\.filter\(\(k\) => k !== "home"\)\.sort\(.*\)[\s\S]*: renderSectionItems\(lifeMenuKeys, false\)\}/); // in groups (Dec 7, 2026)
   assert.match(page, /if \(raw\.startsWith\("x:"\)\) return <div key=\{`use-\$\{raw\}`\} className="contents" onClickCapture=\{[^}]*\}>\{lifeExtraRow\(raw\)\}<\/div>;/);
-  assert.match(page, /\{x\.body\}\{lifeArrows\(key, x\.label\)\}/);
+  assert.match(page, /\{x\.body\}[^]*?\{lifeArrows\(key, x\.label\)\}/);
   assert.doesNotMatch(page, /data-testid="lifehub-my-apps"/, "no separate My plugins list");
   for (const id of ["lifehub-remove-notes-app-", "lifehub-remove-office-app-", "lifehub-remove-sheets-app-", "lifehub-remove-drive-app", "lifehub-remove-drop-app", "lifehub-remove-kit-"]) assert.ok(page.includes(id), id);
 });

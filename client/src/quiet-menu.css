@@ -114,7 +114,7 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 [data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] .quiet-row > span:not(.grid) { display: none; }
 [data-quiet-look="rail"] .quiet-spaces-label { display: none; }
 @media (min-width: 768px) { [data-quiet-look="rail"] [data-duo-grid] { grid-template-columns: 300px minmax(0, 1fr) !important; } }
-[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: 300px !important; }
+[data-quiet-look="rail"] aside[data-quiet-menu="life"] { width: calc(var(--quiet-menu-w, 260px) + 40px) !important; }
 
 /* Simple list (Q05): no section headings, a little space instead; 30px rows. */
 [data-quiet-look="list"] .quiet-label { font-size: 0; padding: 7px 0; }
@@ -591,6 +591,13 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 /* Pinned (Dec 7, 2026): a star beside every plugin in the menu; starred ones sit in Pinned on top, 20 at most. */
 .plm-pinrow, .quiet-pinrow { position: relative; display: flex; align-items: center; min-width: 0; }
 .plm-pinrow > :first-child, .quiet-pinrow > :first-child { flex: 1; min-width: 0; }
+/* A plugin's row (Arise Mail, Workouts, Form Check…) comes wrapped in a "contents" box, so the rule above reached
+   nothing and the row kept its full width: its × and arrows pushed the star past the menu's edge, and plugins had no
+   star at all on a computer (the owner, Dec 11, 2026). The row itself takes the room left, and long names shorten. */
+.plm-pinrow > .contents > *, .quiet-pinrow > .contents > * { flex: 1 1 0%; min-width: 0; width: auto; }
+.plm-pinrow > :first-child > button:first-child, .quiet-pinrow > :first-child > button:first-child,
+.plm-pinrow > .contents > * > button:first-child, .quiet-pinrow > .contents > * > button:first-child { min-width: 0; }
+.quiet-pinrow .whitespace-nowrap, .plm-pinrow .whitespace-nowrap { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .plm-star, .menu-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #c4c3bf !important; }
 .plm-star[aria-pressed="true"], .menu-star[aria-pressed="true"] { color: #d9a514 !important; }
 .menu-star:not([aria-pressed="true"]) { opacity: 0; }
@@ -612,3 +619,33 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 [data-quiet-look="side"] aside[data-quiet-menu] .quiet-spaces-label { display: none !important; }
 /* The Marketplace banner at night (Dec 11, 2026): its button is the style's accent, not a bright white pill. */
 [data-quiet-store][data-quiet-night] [data-testid="market-promo-slide"] .rounded-full.bg-white { background: var(--s-chip-on) !important; color: var(--s-chip-on-text) !important; box-shadow: none !important; }
+
+/* LifeHub's and FamilyHub's accent colour (Customize → Look, Dec 11, 2026, like WorkHub's): set only when someone
+   picks one, so the usual purple stays as it was. It tints the parts that carry the hub's colour. */
+[data-life-accent] [data-testid="life-add-button"],
+[data-life-accent] button.bg-\[\#6e5ce1\], [data-life-accent] button.bg-\[\#6e5ae0\], [data-life-accent] .bg-\[\#7968e5\],
+[data-life-accent] .quiet-page-head .quiet-crumbs > button.hub-store-btn.hub-store-btn,
+[data-life-accent] .los-fab, [data-life-accent] [data-testid="life-tab-add"] { background: var(--hub-accent) !important; }
+[data-life-accent] [data-testid="life-add-button"]:hover, [data-life-accent] button.bg-\[\#6e5ce1\]:hover,
+[data-life-accent] button.bg-\[\#6e5ae0\]:hover { background: var(--hub-accent-deep) !important; }
+[data-life-accent] .text-violet-700, [data-life-accent] .text-\[\#6e5ce1\], [data-life-accent] .text-\[\#715fe3\] { color: var(--hub-accent-deep) !important; }
+[data-life-accent] .border-violet-600 { border-color: var(--hub-accent) !important; }
+
+/* Full plugin names in the computer's menu (the owner, Dec 12, 2026: "I should be able to read the full plugin").
+   A row's tools (⋯, ×, the arrows and an unpinned star) were invisible but still took ~110px, so every name was cut
+   short. They now take no room until the row is hovered or has focus; a pinned star stays. The menu can also be
+   dragged wider (QuietMenuResizer). */
+@media (hover: hover) {
+  .quiet-pinrow .group\/navitem > :not(:first-child) { display: none !important; }
+  .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > :not(:first-child),
+  .quiet-pinrow .group\/navitem > :has([aria-expanded="true"]) { display: flex !important; }
+  .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
+  .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
+}
+/* The menu's width: one setting for every hub, dragged from its right edge. */
+/* It stays at the top of the menu while the menu scrolls (sticky, no height of its own); its strip is full height. */
+.quiet-resizer { display: block; position: sticky !important; top: 0; align-self: flex-end; margin-left: auto; width: 0 !important; height: 0 !important; min-height: 0 !important; padding: 0 !important; flex: none; z-index: 40; overflow: visible; }
+.quiet-resizer::before { content: ""; position: absolute; top: 0; right: 0; width: 8px; height: 100vh; height: 100dvh; cursor: col-resize; touch-action: none; }
+.quiet-resizer::after { content: ""; position: absolute; top: 0; right: 2px; width: 2px; height: 100vh; height: 100dvh; background: transparent; transition: background .15s; pointer-events: none; }
+.quiet-resizer:hover::after, .quiet-resizer[data-dragging]::after, .quiet-resizer:focus-visible::after { background: #6e5ae0; }
+html.quiet-resizing, html.quiet-resizing * { cursor: col-resize !important; user-select: none !important; }

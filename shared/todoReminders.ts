@@ -8,6 +8,7 @@
 //  - Workout and weigh-in reminders on the chosen days, a mood check-in, and an evening recap.
 //  - News headlines, as many a day as chosen. These carry `news`; the server fills in the headline.
 // Nothing is sent during quiet hours.
+import { onVacation } from "./hubNotify";
 import { fitTrackersOn } from "./fitGroups";
 import { billLink, checkinLink, eventLink, healthLink, logLink, pillLink, taskLink } from "./notifyLinks";
 import { addDays, billDue, choreDueOn, choreDoneOn, cleanFamily, eventsOn, isOn, type Meal } from "./familyHub";
@@ -68,6 +69,8 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
   const tasks: any[] = ws.openTasks;
   const prefs = family.notify;
   const { date, minutes } = localParts(nowMs, timeZone);
+  // On vacation (shared/todoNotify.ts): nothing from LifeHub, not even pills, until it's back.
+  if (onVacation(prefs, date)) return [];
   const out: TodoReminder[] = [];
   const nameOf = (memberId: string) => family.members.find((m) => m.id === memberId)?.name || "";
   const quiet = inQuiet(prefs, minutes);
@@ -313,7 +316,7 @@ export function dueFamilyReminders(workspace: unknown, nowMs: number, timeZone: 
   const family = ws.family as ReturnType<typeof cleanFamily>;
   const prefs = family.notify;
   const { date, minutes } = localParts(nowMs, timeZone);
-  if (inQuiet(prefs, minutes)) return [];
+  if (onVacation(prefs, date) || inQuiet(prefs, minutes)) return [];
   const plan = dailyReminderPlan({ settings: family.daily, cooked: false, family, habits: isOn("habits", family), routines: isOn("routines", family), chores: isOn("chores", family) ? family : null }, date);
   return dueDailyReminders(plan, { date, minutes, sent, keyPrefix: "todo:fam:", url: `${FAMILY_REMINDER_URL}?go=tasks&view=today`, link: (id) => checkinLink(FAMILY_REMINDER_URL, id), followUps: prefs.level === "persistent" ? FOLLOW_UPS : 0, every: FOLLOW_UP_EVERY, window: SEND_WINDOW_MINUTES });
 }

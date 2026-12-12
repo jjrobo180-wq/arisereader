@@ -18,8 +18,9 @@ LEFT_OUT=(
   teacher-guide advisory-kit reading-rewards reading-quizzes special-education-reading accelerated-reader-alternative
   teacher-workspace family-to-do-app foldable-phone-to-do-app iphone-duo iphone-duo-split-screen-guide
   iphone-duo-to-do-app split-screen-to-do-app teacher-to-do-app to-do-list-with-notes for
-  # The Plugin Store for visitors (the app has its own store inside).
-  plugin-store
+  # The Plugin Store for visitors (the app has its own store inside), and the plugins' screenshots, which the app
+  # loads from arisetodo.com like book covers (client/src/main.tsx SERVER_FILES).
+  plugin-store plugin-shots
   ab-days.json app-links.json robots.txt sitemap.xml google298ee7b3cd657a24.html 9cdb74bc86132db459cb5c8432f3214b.txt
   og-image.png todo-og.png reader-app-icon.png
   # Other apps' pages, in case a build made them.

@@ -164,6 +164,9 @@ export type AnyLayout = {
   menuSort?: MenuSort;
   /** How Side hubs shows each hub on a phone (the owner, Dec 5, 2026): a letter in a square or a circle, or its name. */
   sideMark?: SideMark;
+  /** LifeHub's and FamilyHub's accent colour (Dec 11, 2026, like WorkHub's, which keeps its own with the workspace):
+   *  a six-digit hex, or not set for the usual purple. */
+  accent?: string;
 };
 
 export type MenuSort = "set" | "recent" | "used";
@@ -289,7 +292,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const menuSort: MenuSort = r.menuSort === "recent" || r.menuSort === "used" || r.menuSort === "set" ? r.menuSort : DEFAULT_MENU_SORT;
   const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
   return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
-    ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}) };
+    ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
+    ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}) };
 }
 
 /** WorkHub's saved layout made safe. `pinnable`: installed Kit-plugin/Notes-app ids (see pinId) that may be pinned to Home. */

@@ -3,6 +3,7 @@
 // The choices are saved with the account (family.notify), so they apply on every device.
 import { useAuth } from "@/context/AuthContext";
 import type { ReactNode } from "react";
+import { Palmtree } from "lucide-react";
 import { Bell, CalendarHeart, ListChecks, UtensilsCrossed, X, Droplet, Dumbbell, Pill, Minus, Moon, Newspaper, Plus, Receipt, Scale, SmilePlus, Sun, Sunset, Timer, Utensils } from "lucide-react";
 import { MEALS, isOn, type Meal } from "@shared/familyHub";
 import { NEWS_TOPICS } from "@shared/todoNews";
@@ -172,6 +173,22 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       </ul>
       <p className="mt-3 text-xs leading-5 text-slate-500">They arrive as To Do notifications and open the app right here in To Do.</p>
     </Panel>}
+
+    {/* Vacation mode, as in WorkHub (Dec 11, 2026: every hub gets every hub feature). */}
+    {(() => { const v = prefs.vacation, over = v.on && !!v.until && v.until < today, on = v.on && !over;
+      const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const setV = (vacation: NotifyPrefs["vacation"]) => set((p) => ({ ...p, vacation }));
+      return <Panel eyebrow="Time off" title="Vacation mode"><ul className="divide-y divide-slate-100" data-testid="life-vacation">
+        <Row icon={<Palmtree size={18} />} tint="bg-teal-50 text-teal-600" title="On vacation"
+          detail={on ? (v.until ? `No notifications from this hub through ${day(v.until)}` : "No notifications from this hub until you turn this off") : "Pause every notification from this hub while you're off"}
+          on={on} onChange={(next) => setV({ on: next, until: next ? v.until : "" })}>
+          <label className="flex flex-wrap items-center gap-3 text-sm font-semibold text-slate-600" data-testid="life-vacation-until">
+            <span>Back after</span>
+            <input type="date" min={today} value={v.until} onChange={(e) => setV({ on: true, until: e.target.value })} className={timeInput + " !w-auto"} />
+            {v.until && <button type="button" onClick={() => setV({ on: true, until: "" })} className="text-xs font-semibold text-slate-500 underline">No end date</button>}
+          </label>
+          <p className="text-xs leading-5 text-slate-500">Reminders, pills, the morning summary and everything else from this hub stay quiet on every device. Your other hubs still notify you.</p>
+        </Row></ul></Panel>; })()}
 
     <Panel eyebrow="Do not disturb" title="Quiet hours">
       <ul className="divide-y divide-slate-100">

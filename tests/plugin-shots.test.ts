@@ -31,3 +31,37 @@ test("the gallery page shows the screenshots in every hub", () => {
   const src = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.match(src, /<PluginShots plugin=\{open\}/);
 });
+
+// Real screenshots (Dec 11, 2026): taken from the real app by script/pluginShots/capture.mjs, listed in
+// shared/pluginShotFiles.ts, served from arisetodo.com and left out of the To Duo app (loaded from the server there).
+import { existsSync, statSync } from "node:fs";
+import { pluginsFor } from "../shared/pluginStore";
+import { PLUGIN_SHOT_COUNT, pluginShotUrls } from "../shared/pluginShotFiles";
+
+test("every plugin the store shows has real screenshots, and every file is there", () => {
+  const shown = [...pluginsFor("life", { teacher: true, arise: true }), ...pluginsFor("work", { teacher: true, arise: true })];
+  const missing = shown.filter((p) => !pluginShotUrls(p.id).length).map((p) => p.id);
+  assert.deepEqual(missing, [], `no real screenshots: ${missing.join(", ")}`);
+  for (const [key, n] of Object.entries(PLUGIN_SHOT_COUNT)) {
+    assert.ok(n >= 1 && n <= 3, key);
+    for (let i = 1; i <= n; i++) {
+      const file = new URL(`../client/public/plugin-shots/${key}/${i}.webp`, import.meta.url);
+      assert.ok(existsSync(file), `${key}/${i}.webp`);
+      assert.ok(statSync(file).size < 150_000, `${key}/${i}.webp is small`);
+    }
+  }
+  // The same plugin in both hubs shows the same pictures.
+  const google = pluginShotUrls("work-google");
+  assert.ok(google.length && google[0] === pluginShotUrls("life-google")[0]);
+});
+
+test("the store shows real screenshots first, and the iPhone app loads them from arisetodo.com", () => {
+  const ui = readFileSync(new URL("../client/src/components/plugin-store/PluginShots.tsx", import.meta.url), "utf8");
+  assert.match(ui, /const real = useMemo\(\(\) => pluginShotUrls\(plugin\.id\)/);
+  assert.match(ui, /data-testid="plugin-shot-real"/);
+  const main = readFileSync(new URL("../client/src/main.tsx", import.meta.url), "utf8");
+  assert.match(main, /SERVER_FILES = \/\^\\\/\([^)]*plugin-shots/);
+  assert.match(main, /img\[src\^="\/plugin-shots\/"\]/);
+  const prune = readFileSync(new URL("../.github/scripts/prune_todo_bundle.sh", import.meta.url), "utf8");
+  assert.match(prune, /plugin-store plugin-shots/);
+});

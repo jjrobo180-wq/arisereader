@@ -164,6 +164,13 @@ import { collapseGroups, groupLabel, groupMembers, groupOf, leadOf } from "@shar
 import { LockButton, LockedApp, PrivacyLockProvider } from "@/components/lock/PrivacyLock";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import { takeGuestPlugin } from "@/lib/guestPlugin";
+import QuietMenuResizer from "@/components/QuietMenuResizer";
+import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
+import { DEFAULT_ACCENT, HUB_ACCENTS, deepenAccent } from "@shared/hubAccent";
+import { textOn } from "@shared/hubPins";
+import { HubModal } from "@/components/teacher-hub/HubModal";
+import AppleRemindersCard from "@/components/teacher-hub/HubApple";
+import GoogleCard, { GoogleRecentDocs, useGoogleStatus } from "@/components/teacher-hub/HubGoogle";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
 import { SHARED_LOOK_EVENT, followAccountNight, nightAuto, pushAccountNight, readNight, stampLook, systemDark, withNight, withSharedLook, writeNight, writeNightAuto } from "@/lib/sharedLook";
@@ -1142,7 +1149,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const menuUse = useMenuUse(useHub, byUse);
   useEffect(() => { if (shown !== "home") noteMenuOpen(useHub, groupLabel(shown, sections, SECTION_INFO[shown]?.label ?? shown)); }, [shown, useHub]); // eslint-disable-line react-hooks/exhaustive-deps
   const quiet = wideLife && (dsk === "left" || dsk === "right") && !osOn && quietMenu(layout) && duo.mode !== "book";
-  const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[260px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
+  const deskAside = quiet ? "lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[var(--quiet-menu-w,260px)] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0"
     : dsk === "drawer" ? "lg:hidden"
     : dsk === "top" ? "lg:sticky lg:top-16 lg:z-30 lg:block lg:w-full"
     : dsk === "compact" ? "lg:sticky lg:top-16 lg:flex lg:h-[calc(100vh_-_4rem_-_var(--hub-banner-left,0px))] lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-r"
@@ -1282,6 +1289,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const [more, setMore] = useState(false);
   const headerHidden = useAutoHideHeader(!more && !searching && !customizing);
   const [privacy, setPrivacy] = useState(false);
+  // Google & Apple Reminders in ⋯, as in WorkHub (Dec 11, 2026: every hub gets every hub feature).
+  const [linksOpen, setLinksOpen] = useState(false);
+  // The ⋯ on a plugin in the computer's menu (open, pin, move, remove), as in WorkHub (Dec 11, 2026).
+  const [itemMenu, setItemMenu] = useState<string | null>(null);
+  const google = useGoogleStatus(token && !isSampleMode() ? token : null);
   /** A Notes-app install (see shared/notesApp.ts; e.g. Work Notes, added from the App Store) open
    *  full-page, by its App Store plugin id. Not a FamilySection, so it sits alongside `section`. */
   const [notesAppOpen, setNotesAppOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-notes-app" : "life-notes-app", null);
@@ -1714,7 +1726,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       onDragOver={draggingSection && draggingSection !== key ? (e) => e.preventDefault() : undefined}
       onDrop={draggingSection && draggingSection !== key ? (e) => { e.preventDefault(); moveSectionTo(draggingSection, key); setDraggingSection(null); } : undefined}
       className={`group/navitem flex shrink-0 items-stretch gap-0.5 rounded-xl transition ${dsk === "top" ? "" : "lg:w-full"} ${draggingSection === key ? "opacity-40" : ""}`}>
-      {x.body}{lifeArrows(key, x.label)}
+      {x.body}
+      {dsk !== "compact" && dsk !== "top" && <AppItemMenu name={x.label} open={itemMenu === key} setOpen={(o) => setItemMenu(o ? key : null)} className="max-lg:hidden"
+        actions={[{ label: menuPins.includes(key) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(key) },
+          ...(canMoveLife(key, -1) ? [{ label: "Move up", onPick: () => moveSectionBy(key, -1) }] : []),
+          ...(canMoveLife(key, 1) ? [{ label: "Move down", onPick: () => moveSectionBy(key, 1) }] : []),
+          { label: "Customize menu", onPick: () => setCustomizing(true) }]} />}
+      {lifeArrows(key, x.label)}
     </div>;
   };
   /** The computer's side menu: sections and plugins in one list (lifeOrder), folders holding built-in apps.
@@ -1760,6 +1778,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                       ? <span className="ml-auto rounded-full bg-rose-600 px-1.5 text-xs font-bold text-white" aria-label={`${badge(id)} left to track today`}>{badge(id)}</span>
                       : <span className={`ml-auto rounded-lg px-1.5 text-xs font-semibold ${shown === id ? "text-white/70" : "opacity-65"}`}>{badge(id)}</span>)}
                 </button>
+                {dsk !== "compact" && dsk !== "top" && id !== "home" && <AppItemMenu name={SECTION_INFO[id].label} open={itemMenu === `s:${id}`} setOpen={(o) => setItemMenu(o ? `s:${id}` : null)} className="max-lg:hidden"
+                  actions={[{ label: "Open", onPick: () => { closeApps(); goSection(id); } },
+                    { label: menuPins.includes(id) ? "Unpin" : "Pin to the top", onPick: () => toggleMenuPin(id) },
+                    ...(movable && canMoveLife(id, -1) ? [{ label: "Move up", onPick: () => moveSectionBy(id, -1) }] : []),
+                    ...(movable && canMoveLife(id, 1) ? [{ label: "Move down", onPick: () => moveSectionBy(id, 1) }] : []),
+                    { label: "Customize menu", onPick: () => setCustomizing(true) },
+                    ...(movable ? [{ label: "Remove from menu", danger: true, onPick: () => removeFromMenu(id) }] : [])]} />}
                 {movable && dsk !== "compact" && (
                   <button type="button" onClick={() => removeFromMenu(id)} aria-label={`Remove ${SECTION_INFO[id].label} from the menu`} title="Remove from the menu"
                     className="hidden shrink-0 items-center justify-center self-center rounded-lg px-1.5 py-1 text-slate-400 opacity-0 transition hover:bg-rose-50 hover:text-rose-600 group-hover/navitem:opacity-100 focus:opacity-100 lg:flex" data-testid={`life-remove-${id}`}>
@@ -1781,6 +1806,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     customize: () => setCustomizing(true), night, toggleNight, lock: () => setLockSettings(true),
     gallery: () => setStore(true), privacy: () => setPrivacy(true), signOut: () => void signOut(),
     connections: () => { setStoreOpenApp("@connections"); setStore(true); },
+    googleApple: () => setLinksOpen(true),
     extra: [
       { id: "sharing", label: "Sharing", detail: "Everyone you share with, and what", icon: <Users />, onClick: () => { closeApps(); goSection("linked"); } },
       { id: "family", label: "Family & settings", detail: "People, linked children and sections", icon: <Users />, onClick: () => { closeApps(); goSection("family"); } },
@@ -1833,7 +1859,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             onSettings={() => setSection("notifications")}
             triggerClassName={triggerClassName} />;
   const lifeBell = bellFor(`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`);
-  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "life" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} style={hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
+  return <PrivacyLockProvider lock={family.lock} setLock={(lock) => setFamily((f) => ({ ...f, lock }))} apps={lockableApps} settings={lockSettings} onSettings={setLockSettings}><div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "life" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} data-life-accent={layout.accent ? "" : undefined} style={layout.accent ? { ...hubLook.style, "--hub-accent": layout.accent, "--hub-accent-deep": deepenAccent(layout.accent) } as React.CSSProperties : hubLook.style} className={`min-h-screen bg-[#f6f7fc] text-slate-900 ${night && !hubLook.look ? "todo-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}>
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
     <UpgradeHost hub="life" />
@@ -1903,6 +1929,21 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             </div>
           </CustomizeGroup>
           <ThemePicker layout={layout} setLayout={setLayout} />
+          {/* The accent colour, as in WorkHub (Dec 11, 2026: every hub gets every hub feature). Kept with this hub. */}
+          <CustomizeGroup title="Accent colour" help="The one colour this hub is tinted with: the Add button, the Plugin Store button, Save buttons and anything chosen.">
+            <div role="radiogroup" aria-label="Accent colour" className="flex flex-wrap items-center gap-2" data-testid="life-accent">
+              {HUB_ACCENTS.map((c) => { const on = (layout.accent || DEFAULT_ACCENT) === c.hex;
+                return <button key={c.hex} type="button" role="radio" aria-checked={on} aria-label={c.name} title={c.name}
+                  onClick={() => setLayout({ ...layout, accent: c.hex === DEFAULT_ACCENT ? undefined : c.hex })} data-testid={`life-accent-${c.name.toLowerCase()}`}
+                  className={`inline-flex h-11 w-11 items-center justify-center rounded-full border-2 ${on ? "border-slate-900" : "border-white ring-1 ring-slate-300"}`} style={{ backgroundColor: c.hex }}>
+                  {on && <Check className="h-4 w-4" style={{ color: textOn(c.hex) }} />}
+                </button>; })}
+              <label className="flex min-h-11 items-center gap-2 text-sm text-slate-700">Any colour
+                <input type="color" value={layout.accent || DEFAULT_ACCENT} aria-label="Pick any accent colour" data-testid="life-accent-any"
+                  onChange={(e) => setLayout({ ...layout, accent: e.target.value })} className="h-11 w-14 cursor-pointer rounded-lg border border-slate-200 bg-white p-1" />
+              </label>
+            </div>
+          </CustomizeGroup>
         </> },
         { id: "duo", label: "Split screen", icon: <Columns2 />, content: <div data-testid="life-duo-choice"><DuoControls canWork={user.role === "teacher" || !!user.isAdmin} onClose={() => { setCustomizing(false); setCustomizeTab(undefined); }} /></div> },
         { id: "layout", label: "Layout", icon: <PanelLeft />, content: <>
@@ -1980,6 +2021,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {family.widgets.chat && !aiOff && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
+    {linksOpen && <HubModal title="Google & Apple Reminders" onClose={() => setLinksOpen(false)} closeOnBackdrop size="lg"><div className="space-y-4" data-testid="life-google-apple-settings">
+      <AppleRemindersCard token={token} check={async () => { await pullReminders(true); return 0; }} />
+      <GoogleCard token={token} bridge={tasksBridge} status={google.status} check={google.check} />
+      <GoogleRecentDocs token={token} status={google.status} />
+    </div></HubModal>}
     {/* One floating button that adds anything, mirroring WorkHub. It sits clear of the phone menu
         when that menu is along the bottom or the right, so it never covers the menu's own buttons. */}
     <div ref={addRef} data-duo-chrome="" className={`${osOn && hubLook.look ? "los-addwrap " : ""}fixed z-50 lg:bottom-[max(1.25rem,env(safe-area-inset-bottom))] lg:right-4 ${tabBar ? "max-lg:bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] max-lg:left-1/2 max-lg:right-auto" : layout.menuSide === "bottom" && phone.open ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"} ${tabBar ? "lg:left-auto" : layout.menuSide === "right" && phone.open ? "right-[88px]" : "right-4"}`}>
@@ -2040,6 +2086,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
       <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
+        {quiet && <QuietMenuResizer />}
         {quiet && <div className="quiet-top" data-testid="quiet-top">
           <div className="quiet-ws-row"><button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">
             <span className="quiet-ws-mark" aria-hidden>{hubTitle.slice(0, 1).toUpperCase()}</span>

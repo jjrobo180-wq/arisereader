@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { mix } from "@shared/coachBrand";
 import { pluginShots, type Shot } from "@shared/pluginShots";
+import { pluginShotUrls } from "@shared/pluginShotFiles";
 import type { Plugin } from "@shared/pluginStore";
 
 const W = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -63,10 +64,21 @@ function Screen({ s, color, icon, name }: { s: Shot; color: string; icon: ReactN
   </div>;
 }
 
-/** The screenshots row: tall cards that scroll sideways, like a listing in the App Store. */
+/** The screenshots row: tall cards that scroll sideways, like a listing in the App Store. Real screenshots of the
+ *  plugin when there are some (Dec 11, 2026; the owner: "i want all my plugins screenshots pics to actually be real
+ *  screenshots of the plugins"); the drawn cards only for one that has none yet (a creator's template, say). */
 export default function PluginShots({ plugin, icon }: { plugin: Plugin; icon: ReactNode }) {
+  const real = useMemo(() => pluginShotUrls(plugin.id), [plugin.id]);
   const shots = useMemo(() => pluginShots(plugin), [plugin]);
   const c = plugin.color;
+  if (real.length) return <section aria-label={`${plugin.name} screenshots`} data-testid="plugin-shots" className="-mx-5 sm:-mx-6">
+    <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
+      {real.map((src, i) => <li key={src} className="snap-start">
+        <img src={src} alt={`${plugin.name}, screen ${i + 1} of ${real.length}`} loading={i ? "lazy" : "eager"} decoding="async" width={172} height={372} data-testid="plugin-shot-real"
+          className="block h-[372px] w-[172px] shrink-0 rounded-[22px] bg-[#f6f6f9] object-cover object-top shadow-[0_10px_24px_-14px_rgba(0,0,0,.5)] ring-1 ring-black/10" />
+      </li>)}
+    </ul>
+  </section>;
   return <section aria-label={`${plugin.name} screenshots`} data-testid="plugin-shots" className="-mx-5 sm:-mx-6">
     <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
       {shots.map((s, i) => <li key={i} className="snap-start">

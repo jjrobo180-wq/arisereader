@@ -9,6 +9,7 @@ import { generateVapidKeys, isPushServiceUrl, sendWebPush, type PushMessage, typ
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { dueHubReminders, HUB_REMINDER_URL, localParts } from "../shared/hubReminders";
 import { cleanHubNotify, onVacation } from "../shared/hubNotify";
+import { cleanNotify } from "../shared/todoNotify";
 import { normalizeWorkspace } from "../shared/teacherHub";
 import { dueFamilyReminders, dueTodoReminders, goUrl, TODO_REMINDER_URL, type TodoReminder } from "../shared/todoReminders";
 import { NEWS_TOPICS } from "../shared/todoNews";
@@ -84,6 +85,21 @@ export async function notifyUser(userId: number, message: PushMessage, only?: Pu
     const { data: space } = await supabase.from("teacher_hub_workspaces").select("workspace").eq("teacher_id", userId).maybeSingle();
     const tz = ((data || []) as Row[])[0]?.time_zone || "America/Denver";
     if (space?.workspace && onVacation(cleanHubNotify((space.workspace as any).notify), localParts(Date.now(), tz).date)) return 0;
+  }
+  // LifeHub and FamilyHub on vacation too (Dec 11, 2026): their own setting, under Notifications.
+  else if (only === "todo" || /#\/(lifehub|familyhub)\b/.test(String((message as any)?.url || ""))) {
+    const tz = ((data || []) as Row[])[0]?.time_zone || "America/Denver";
+    const today = localParts(Date.now(), tz).date;
+    const family = /#\/familyhub\b/.test(String((message as any)?.url || ""));
+    let notify: unknown = null;
+    if (family) {
+      const { data: member } = await supabase.from("family_space_members").select("owner_id").eq("user_id", userId).maybeSingle();
+      if (member) { const { data: fam } = await supabase.from("family_spaces").select("workspace").eq("owner_id", Number((member as any).owner_id)).maybeSingle(); notify = (fam as any)?.workspace?.family?.notify; }
+    } else {
+      const { data: life } = await supabase.from("arise_todo_workspaces").select("workspace").eq("user_id", userId).maybeSingle();
+      notify = (life as any)?.workspace?.family?.notify;
+    }
+    if (onVacation(cleanNotify(notify), today)) return 0;
   }
   let delivered = 0;
   for (const row of (data || []) as Row[]) {
