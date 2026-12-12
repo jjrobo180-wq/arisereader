@@ -58,8 +58,9 @@ for (const look of LOOKS) {
     await page.evaluate(() => { document.body.innerHTML = ""; });
     await page.waitForTimeout(300);
     await open();
-    await ready();
-    await page.waitForTimeout(2500);
+    // The hub takes a while to draw after it opens again: wait until it has, then a little more for it to settle.
+    await ready().catch(() => {});
+    await page.waitForTimeout(12000);
     const f = page.frameLocator("#f");
     const brief = f.getByRole("button", { name: "Close the brief" });
     if (await brief.count()) { await brief.first().click(); await page.waitForTimeout(800); }
@@ -67,9 +68,15 @@ for (const look of LOOKS) {
     await frame().evaluate(() => {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) if (/\bSample\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\bSample\b/g, "Jordan");
-      for (const el of document.querySelectorAll("div,section,a")) if (el.children.length < 8 && /Free for iPhone/.test(el.textContent || "") && /Arise To Do app/.test(el.textContent || "")) el.remove();
+      // The web-only "Arise To Do app · Free for iPhone · Get" banner: its outermost small box goes.
+      let banner = null;
+      for (const el of document.querySelectorAll("div,section,a,aside")) { const r = el.getBoundingClientRect(); if (/Free for iPhone/.test(el.textContent || "") && r.height > 0 && r.height < 140 && r.width > 250) banner = banner && banner.contains(el) ? banner : el; }
+      banner?.remove();
     }).catch(() => {});
-    if (look.menu) { await f.getByTestId("life-tab-apps").click(); await page.waitForTimeout(1500); }
+    if (look.menu) {
+      const plugins = f.getByRole("button", { name: /^Plugins$/ }).or(f.getByTestId("life-tab-apps")).first();
+      await plugins.click({ timeout: 15000 }); await page.waitForTimeout(1800);
+    }
     const phoneLook = await frame().evaluate(() => document.querySelector("[data-phone-look]")?.getAttribute("data-phone-look") || "").catch(() => "");
     await page.screenshot({ path: `${out}/${look.id}.jpg`, type: "jpeg", quality: 82 });
     note(`ok   ${look.id}  (phone look: ${phoneLook || "none"})${errors.length ? `  errors: ${errors.slice(0, 2).join(" | ")}` : ""}`);
