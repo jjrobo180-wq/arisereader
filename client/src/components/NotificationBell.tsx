@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import {
   AlertTriangle, BarChart3, Bell, BookPlus, Brain, CheckCircle2, ChevronRight, Eye, FileSearch, Gift,
-  GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, ShieldCheck, TrendingUp, UserPlus, Users, X,
+  ChevronLeft, GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, ShieldCheck, TrendingUp, UserPlus, Users, X,
   Palmtree,
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -72,7 +72,9 @@ export function NotificationBell({
   label,
 }: {
   refreshKey?: number;
-  onNavigate?: (type: ActionableType, id: number) => void;
+  /** Opens what an item is about. Return false when this hub has nowhere to take it: the bell then shows the whole
+   *  notification itself, so a tap always opens something (the owner, Dec 12, 2026: "most notifications don't open"). */
+  onNavigate?: (type: ActionableType, id: number) => void | boolean;
   onCounts?: (counts: NotificationCounts) => void;
   /** More items for this hub, listed with the account's own (see shared/lifeAlerts.ts). */
   extraItems?: FeedItem[];
@@ -93,6 +95,8 @@ export function NotificationBell({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  // A notification with nowhere to go, opened in the panel itself: its whole title and message.
+  const [detail, setDetail] = useState<FeedItem | null>(null);
   // Items already read or dismissed here, hidden at once while the server catches up.
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   // Cleared "life:" / "work:" items: this browser's copy, joined by the account's copy on every load.
@@ -274,22 +278,24 @@ export function NotificationBell({
   const toggle = () => {
     const next = !open;
     setOpen(next);
+    setDetail(null);
     if (next) { setActionError(""); void load(); }
   };
 
+  // The hub opens it; when it can't (no link, or nowhere in this hub for it), the notification opens here instead.
+  const goTo = (item: FeedItem) => {
+    if (item.target && onNavigate && onNavigate(item.target.type, item.target.id) !== false) { setDetail(null); setOpen(false); return; }
+    setDetail(item);
+  };
   const openItem = (item: FeedItem) => {
-    if (item.kind === "action") {
-      // Opening a task keeps it in the list until the task itself is done.
-      setOpen(false);
-      if (item.target) onNavigate?.(item.target.type, item.target.id);
-      return;
-    }
+    // Opening a task keeps it in the list until the task itself is done.
+    if (item.kind === "action") { goTo(item); return; }
     void markSeen([item.key]);
     // Connect is its own page outside this app, so it opens with a full page load (same sign-in).
     if (item.target?.type === "connect") { setOpen(false); window.location.assign(CONNECT_INVITE_URL); return; }
     const quiz = quizLink(item.target);
     if (quiz) { setOpen(false); navigate(quiz); return; }
-    if (item.target) { setOpen(false); onNavigate?.(item.target.type, item.target.id); }
+    goTo(item);
   };
 
   const clearAll = async () => {
@@ -304,7 +310,7 @@ export function NotificationBell({
   const renderItem = (item: FeedItem) => {
     const style = CATEGORY_STYLE[item.category] || CATEGORY_STYLE.info;
     const Icon = style.icon;
-    const linked = item.kind === "action" ? !!item.target && !!onNavigate : true;
+    const linked = true;
     return (
       <li key={item.key} className="nf-row group flex items-stretch" data-cat={item.category} data-kind={item.kind}>
         <button
@@ -399,6 +405,16 @@ export function NotificationBell({
             <div className="mt-4 flex justify-center gap-2">
               <button type="button" onClick={() => { paused!.onResume(); setOpen(false); }} className="nf-btn px-3 py-1.5 text-xs font-bold">I'm back</button>
               {items.length > 0 && <button type="button" onClick={() => setPeek(true)} className="nf-btn px-3 py-1.5 text-xs font-bold">Show them anyway ({items.length})</button>}
+            </div>
+          </div>
+        ) : detail ? (
+          <div className="px-4 py-4" data-testid="notification-detail">
+            <button type="button" onClick={() => setDetail(null)} className="nf-btn inline-flex items-center gap-1 px-2 py-1.5 text-xs font-bold"><ChevronLeft className="h-3.5 w-3.5" /> All notifications</button>
+            <p className="nf-h mt-3 text-[15px] font-black leading-snug [overflow-wrap:anywhere]">{detail.title}</p>
+            <p className="nf-time mt-1 text-[11px] font-semibold">{relativeTime(detail.createdAt)}</p>
+            {detail.body ? <p className="nf-body mt-3 whitespace-pre-wrap text-sm leading-6 [overflow-wrap:anywhere]">{detail.body}</p> : null}
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={() => { void markSeen([detail.key]); setDetail(null); }} className="nf-btn px-3 py-1.5 text-xs font-bold">{detail.kind === "action" ? "Dismiss" : "Done"}</button>
             </div>
           </div>
         ) : !loaded ? (

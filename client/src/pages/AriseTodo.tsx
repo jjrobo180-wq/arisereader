@@ -160,6 +160,12 @@ import { applyLifeWatch, lifeWatchPart } from "@shared/watchDuo";
 import { applyDuoWidgetTaps, duoWidgetSlots } from "@/lib/duoWidgets";
 import { FOCUS_MINUTES, focusSupported, listenForFocusLinks, readFocus, startFocus, stopFocus, type FocusNow } from "@/lib/duoFocus";
 import Members, { SECTION_INFO } from "@/components/family-hub/Members";
+
+/** LifeHub is yours alone, so its Notes and Calendar are titled for you; FamilyHub keeps "Family notes" and "Family calendar". */
+const LIFE_HEADINGS = {
+  notes: { title: "My notes", blurb: "Everything you keep needing to look up: codes, contacts, lists and ideas. Pinned notes also show on Home." },
+  calendar: { title: "My calendar", blurb: "Your plans, appointments and reminders in one place. Switch calendars on or off to see just what you need." },
+};
 import { collapseGroups, groupLabel, groupMembers, groupOf, leadOf } from "@shared/appGroups";
 import { LockButton, LockedApp, PrivacyLockProvider } from "@/components/lock/PrivacyLock";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
@@ -207,7 +213,7 @@ import { FIT_PLUGIN_BY_ID, allFitPlugins, combinedFitInMenu, fitBundleOn, fitIns
 import { PhoneMenu, usePhoneMenu, type PhoneMenuItem } from "@/components/family-hub/PhoneMenu";
 import { OPEN_APPS_EVENT, PhoneTabBar } from "@/components/family-hub/PhoneTabBar";
 import { DeskSidePicker, FolderEditor, MenuSortPicker, ThemePicker } from "@/components/HubCustomizeExtras";
-import { noteMenuOpen, useMenuUse } from "@/lib/menuUse";
+import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import { foldMenu } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
 import { hubThemeOf } from "@shared/appThemes";
@@ -1524,7 +1530,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     onMoveTask={(id, due) => setData((previous) => ({ ...previous, tasks: previous.tasks.map((row) => (row.id === id ? { ...row, due } : row)) }))}
     go={(next) => setSection(next as FamilySection)} onEditTheme={() => { setCustomizeTab("look"); setCustomizing(true); }} />;
   const familyContent: ReactNode = shown === "home" && layout.theme === "feed" ? feedHome : shown === "home" ? <FamilyHome {...common} setupFamily={familySpace} openFitness={!familySpace && fitTrackersOn(family) ? () => openFit(null) : undefined} tasks={calendarTasks} go={setSection} name={(user?.displayName || "").split(" ")[0]} onToggleTask={id => { const task = data.tasks.find(row => row.id === id); if (task) toggleDone(task); }} openNotesApp={setNotesAppOpen} appTiles={phoneItems.filter((i) => i.id !== "home").map((i) => ({ id: `app-${i.id}`, label: i.label, icon: i.icon, color: i.color, badge: i.badge, onClick: i.onClick }))} />
-    : shown === "calendar" ? <FamilyCalendar {...appProps} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
+    : shown === "calendar" ? <FamilyCalendar {...appProps} heading={familySpace ? undefined : LIFE_HEADINGS.calendar} tasks={calendarTasks} onOpenTasks={() => { setSection("tasks"); setView("today"); }} />
     : shown === "reader" ? <Suspense fallback={<div className="grid grid-cols-1 min-h-[40vh] place-items-center"><RefreshCw className="animate-spin text-violet-600" size={30} /></div>}><Reader say={setMessage} night={night} /></Suspense>
     : shown === "lifeplan" ? <LifePlanApp {...common} go={setSection} openStore={() => setStore(true)} />
     // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts): their own screens, signed in with this account, in To Do's look.
@@ -1547,7 +1553,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "wartime" ? <Wartime say={appProps.say} token={token} userId={user?.id} today={currentDay} daily={family.daily} setDaily={(fn) => setFamily((f) => ({ ...f, daily: fn(f.daily) }))} />
     // Arise Feed is a theme (Home above), not a section any more.
     // Family & settings ends with "Move between hubs" (LifeHub ⇄ FamilyHub).
-    : shown === "family" ? <div className="space-y-6">{LIFE_VIEWS.family!(appProps)}{!familySpace && <HubAutoOpenSettings family={family} setFamily={setFamily} say={setMessage} />}<MoveBetweenHubs space={familySpace ? "family" : "life"} token={token} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} /></div>
+    : shown === "notes" && !familySpace ? <Notes {...appProps} heading={LIFE_HEADINGS.notes} />
+    : shown === "family" ? <div className="space-y-6">{familySpace ? LIFE_VIEWS.family!(appProps) : <Members {...appProps} personal />}{!familySpace && <HubAutoOpenSettings family={family} setFamily={setFamily} say={setMessage} />}<MoveBetweenHubs space={familySpace ? "family" : "life"} token={token} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} /></div>
     : LIFE_VIEWS[shown] ? <BankBridgeContext.Provider value={bankBridge}>{LIFE_VIEWS[shown]!(appProps)}</BankBridgeContext.Provider>
     : isKitLifeId(shown) && kitDef(shown) ? <KitPlugin key={shown} def={kitDef(shown)!} records={family.kit} setRecords={(update) => setFamily((f) => ({ ...f, kit: update(f.kit) }))} today={currentDay} makeId={makeId} say={setMessage} />
     : null;
@@ -1859,7 +1866,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The bell: in the header, or in the themed top bar beside the Work/Life switch.
   const bellFor = (triggerClassName: string, label?: string) => <NotificationBell label={label}
             extraItems={lifeAlerts(family, calendarTasks, currentDay, Date.now(), pillsDue)}
-            onNavigate={(type) => { if (type.startsWith("life:")) setSection(type.slice(5) as FamilySection); else navigate(user.isAdmin ? "/admin" : "/profile"); }}
+            onNavigate={(type) => {
+              // The same way in as a tapped reminder ("?go=<app>", read above): whatever is open on top closes and the
+              // app opens, turned on if it needs to be. Before, only the section underneath changed (Dec 12, 2026).
+              if (type.startsWith("life:")) { const base = (window.location.hash.split("?")[0] || "#/lifehub").replace(/^#/, ""); window.location.hash = `${base}?go=${encodeURIComponent(type.slice(5))}`; return true; }
+              if (user.isAdmin) { navigate("/admin"); return true; }
+              // Nowhere in LifeHub for it: the bell shows the whole notification instead.
+              return false;
+            }}
             onSettings={() => setSection("notifications")}
             triggerClassName={triggerClassName} />;
   const lifeBell = bellFor(`relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 ${shown === "notifications" ? "bg-[#292446] text-white" : "bg-white text-slate-700 hover:bg-slate-50"}`);
@@ -2089,7 +2103,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 lg:hidden inline-flex h-14 items-center gap-1.5 rounded-full bg-[#292446] pl-4 pr-5 text-sm font-extrabold text-white shadow-xl transition active:scale-90"><ArrowLeft className="h-5 w-5" /> Start</button>}
     {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
-      <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
+      <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onScroll={keepMenuStill} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
         {quiet && <QuietMenuResizer />}
         {quiet && <div className="quiet-top" data-testid="quiet-top">
           <div className="quiet-ws-row"><button type="button" onClick={() => setSection("home")} className="quiet-ws" data-testid="quiet-workspace">

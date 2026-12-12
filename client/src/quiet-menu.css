@@ -87,16 +87,17 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 @media (min-width: 768px) { [data-quiet-look="ipad"] [data-duo-grid] { grid-template-columns: 290px minmax(0, 1fr) !important; } }
 [data-quiet-look="ipad"] aside[data-quiet-menu="life"] { width: 290px !important; }
 
-/* Lilac panel (Q16): soft lilac all round, the page as a floating white panel. */
-[data-quiet-look="lilac"] { background: #e7e1fb !important; }
+/* Lilac panel (Q16): the page as a floating white panel. On a computer the menu around it is the plain quiet gray now,
+   not lilac (the owner, Dec 12, 2026: "change the color on the lilac"); the phone's lilac look keeps its color. */
+[data-quiet-look="lilac"] { background: #f7f7f5 !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
-[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: #2a1f5a !important; }
-[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: rgba(255,255,255,.5) !important; }
-[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; box-shadow: 0 1px 4px rgba(42,31,90,.12) !important; }
-[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] .quiet-crumbs { color: #5d5385; }
-[data-quiet-look="lilac"] .quiet-main { max-width: none; margin: 14px 14px 14px 0; background: #ffffff; border-radius: 18px; box-shadow: 0 10px 40px rgba(42,31,90,.08); padding: 20px 48px 112px !important; }
-[data-quiet-look="lilac"] .quiet-title, [data-quiet-look="lilac"] .quiet-ws { color: #2a1f5a; }
+[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: #37352f !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: #ebebea !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; box-shadow: 0 1px 4px rgba(15,15,15,.1) !important; }
+[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] .quiet-crumbs { color: #6b6a66; }
+[data-quiet-look="lilac"] .quiet-main { max-width: none; margin: 14px 14px 14px 0; background: #ffffff; border-radius: 18px; box-shadow: 0 1px 3px rgba(15,15,15,.06), 0 10px 40px rgba(15,15,15,.06); padding: 20px 48px 112px !important; }
+[data-quiet-look="lilac"] .quiet-title, [data-quiet-look="lilac"] .quiet-ws { color: #37352f; }
 
 /* Menu on the right (Q18). */
 @media (min-width: 768px) {
@@ -168,7 +169,7 @@ aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
 [data-quiet-store] [class*="rounded-[1.1rem]"], [data-quiet-store] [class*="rounded-[1.4rem]"] { border-radius: 10px !important; }
 [data-quiet-store] [class*="shadow-[0_10px_24px"]:hover { box-shadow: none !important; background: #f7f7f5; }
 [data-quiet-store="finder"], [data-quiet-store="ipad"] { font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --s-accent: #0a84ff !important; --s-accent-text: #0a84ff !important; --s-accent-soft: #eef4ff !important; }
-[data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #2a1f5a !important; --s-sub: #5d5385 !important; --s-raised: #f1edfd !important; --s-line: #ece7fb !important; --s-accent: #5b4bc4 !important; --s-accent-text: #5b4bc4 !important; --s-accent-soft: #efeafd !important; --s-chip-on: #2a1f5a !important; }
+[data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important; --s-accent: #37352f !important; --s-accent-text: #37352f !important; --s-accent-soft: #f1f1ef !important; --s-chip-on: #37352f !important; }
 
 /* Each sub-hub's ⋯ menu (edit, share, move, archive, delete) and dragging them into order (the owner, Dec 3, 2026). */
 .quiet-sub-item { position: relative; display: flex; align-items: center; border-radius: 6px; }
@@ -196,7 +197,6 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 }
 [data-quiet-night][data-quiet-look="finder"] { --qn-page: #1e1e1e; --qn-side: #2b2b2e; --qn-card: #262628; --qn-raised: #323235; --qn-text: #f5f5f7; --qn-muted: #a1a1a6; --qn-line: #3a3a3c; --qn-hover: rgba(255,255,255,.06); --qn-active: #0a84ff; --qn-active-text: #ffffff; --qn-hero: #2b2b2e; }
 [data-quiet-night][data-quiet-look="ipad"] { --qn-page: #000000; --qn-side: #1c1c1e; --qn-card: #1c1c1e; --qn-raised: #2c2c2e; --qn-text: #ffffff; --qn-muted: #8e8e93; --qn-line: #38383a; --qn-hover: #2c2c2e; --qn-active: #2c2c2e; --qn-active-text: #0a84ff; --qn-hero: #1c1c1e; }
-[data-quiet-night][data-quiet-look="lilac"] { --qn-page: #221d3a; --qn-side: #17132a; --qn-card: #2a2446; --qn-raised: #332c55; --qn-text: #ece8ff; --qn-muted: #a9a1d0; --qn-line: #3a3260; --qn-hover: rgba(255,255,255,.06); --qn-active: #332c55; --qn-active-text: #ffffff; --qn-hero: #2f2852; }
 
 /* The page and the side menu. */
 [data-quiet-night][data-quiet-look][data-quiet-page] { background: var(--qn-page) !important; color: var(--qn-text); }
@@ -241,7 +241,6 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 }
 [data-quiet-store="finder"][data-quiet-night] { --s-bg: #1e1e1e !important; --s-surface: #262628 !important; --s-raised: #323235 !important; --s-line: #3a3a3c !important; --s-text: #f5f5f7 !important; --s-sub: #a1a1a6 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
 [data-quiet-store="ipad"][data-quiet-night] { --s-bg: #000000 !important; --s-surface: #1c1c1e !important; --s-raised: #2c2c2e !important; --s-line: #38383a !important; --s-text: #ffffff !important; --s-sub: #8e8e93 !important; --s-accent: #0a84ff !important; --s-on-accent: #ffffff !important; --s-accent-text: #4aa3ff !important; --s-accent-soft: #1d2b3d !important; }
-[data-quiet-store="lilac"][data-quiet-night] { --s-bg: #221d3a !important; --s-surface: #2a2446 !important; --s-raised: #332c55 !important; --s-line: #3a3260 !important; --s-text: #ece8ff !important; --s-sub: #a9a1d0 !important; --s-accent: #b9adff !important; --s-on-accent: #17132a !important; --s-accent-text: #c9bfff !important; --s-accent-soft: #332c55 !important; --s-chip-on: #6d55d9 !important; --s-chip-on-text: #ffffff !important; }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button { background: var(--s-raised); color: var(--s-text); }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-chips"] button[aria-pressed="true"] { background: var(--s-chip-on); color: var(--s-chip-on-text); }
 [data-quiet-store][data-quiet-night] [data-testid="quiet-store-hero"] { background: #2c2c2c; box-shadow: inset 0 0 0 1px #3a3a3a; }
@@ -645,3 +644,21 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
 .quiet-resizer::after { content: ""; position: absolute; top: 0; right: 2px; width: 2px; height: 100vh; height: 100dvh; background: transparent; transition: background .15s; pointer-events: none; }
 .quiet-resizer:hover::after, .quiet-resizer[data-dragging]::after, .quiet-resizer:focus-visible::after { background: #6e5ae0; }
 html.quiet-resizing, html.quiet-resizing * { cursor: col-resize !important; user-select: none !important; }
+
+/* ══ Side menus never slide sideways (the owner, Dec 12, 2026: a sideways swipe on a computer's trackpad moved the menu's
+   words off its left edge, "lan & organize"). Every side menu and the phone's menu panels scroll up and down only:
+   nothing in them is wider than the menu, and a name too long for its row ends in "…". ══ */
+aside[data-quiet-menu], aside[data-quiet-menu="work"] > div, aside[data-hub-side], aside[data-hub-side] > nav, .plm-panel, .plm-side {
+  overflow-x: hidden !important; overscroll-behavior-x: none; touch-action: pan-y pinch-zoom;
+}
+aside[data-quiet-menu] :is(nav, .quiet-top, .quiet-pinrow, .quiet-group, .group\/navitem), .plm-panel :is(.plm-pinrow, .plm-group) { max-width: 100%; min-width: 0; }
+aside[data-quiet-menu] :is(.quiet-row, [data-hub-nav], .quiet-group) > span:not(:first-child),
+aside[data-quiet-menu] .quiet-group > .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* One left edge for every row of the computer's side menu (the owner, Dec 12, 2026): a group's name (Messages & mail,
+   Learn & read…) starts where the plugins' names start, with its arrow in the place of their colored dot, and its
+   count at the far right like the plugins' badges. */
+aside[data-quiet-menu] button.quiet-group { gap: 12px; padding: 0 10px; font-size: 14px; }
+aside[data-quiet-menu] button.quiet-group > svg { order: -1; width: 14px; height: 14px; margin: 0 3px; }
+aside[data-quiet-menu] button.quiet-group > .plm-group-count { margin-left: auto; padding-right: 2px; }
+aside[data-quiet-menu] div.quiet-group { padding-left: 10px; }
