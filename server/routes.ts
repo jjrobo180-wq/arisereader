@@ -174,7 +174,10 @@ import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
 import { chatPeopleOf, registerTeamChatRoutes } from "./teamChat";
 import { registerTaskTagRoutes } from "./taskTags";
-import { familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
+import { familyOf, familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
+import { registerAutomationRoutes } from "./hubAutomations";
+import { FREE_AUTOMATIONS, automationsOf, automationsOn } from "../shared/automations";
+import { aiOffGuard, registerAiOffRoutes } from "./aiOff";
 import { registerClassBehaviorRoutes, createSupabaseBehaviorStore } from "./classBehavior";
 import { registerClassRecordsRoutes, createSupabaseRecordFiles, recordShareKey } from "./classRecords";
 import { cleanShare } from "../shared/classRecords";
@@ -1715,16 +1718,47 @@ export async function registerRoutes(
   // How many App Store apps each hub has, for the plan card: kept a few minutes, and forgotten as
   // soon as that hub is saved, so opening a page doesn't download both whole workspaces each time.
   // (The free-plan check on saving below always reads the saved hubs fresh.)
-  const appCounts = new Map<string, { n: number; at: number }>();
+  const appCounts = new Map<string, { n: number; auto: number; at: number }>();
   const appsCount = async (hub: "work" | "life", userId: number): Promise<number> => {
     const key = `${hub}:${userId}`, hit = appCounts.get(key);
     if (hit && Date.now() - hit.at < 5 * 60_000) return hit.n;
-    const n = appsIn(hub, await savedHub(hub, userId));
-    appCounts.set(key, { n, at: Date.now() });
+    const ws = await savedHub(hub, userId);
+    const n = appsIn(hub, ws);
+    // Automations switched on there, for Free's limit (shared/automations.ts), read from the same copy.
+    appCounts.set(key, { n, auto: automationsOn(automationsOf(hub, ws)), at: Date.now() });
     if (appCounts.size > 5000) appCounts.delete(appCounts.keys().next().value!);
     return n;
   };
+  // AI off (shared/aiOff.ts): an account that switched the AI off is never sent to it, from any hub or phone.
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/arise-todo/grade/label", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, aiOffGuard);
+  registerAiOffRoutes(app, authMiddleware);
   app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
+  // Automations (shared/automations.ts, server/hubAutomations.ts): Free's limit on every LifeHub and WorkHub save, and the
+  // once-a-minute runner for time, overdue and calendar rules. Registered before the hubs' own save routes.
+  const workStore = createSupabaseWorkspaceStore();
+  const changeSaved = async <T,>(read: () => Promise<{ workspace: any; updatedAt: string | null } | null>, save: (ws: any, at: string | null) => Promise<boolean>, change: (ws: any) => { workspace: any; result: T } | null): Promise<T | null> => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const row = await read();
+      if (!row?.workspace) return null;
+      const out = change(JSON.parse(JSON.stringify(row.workspace)));
+      if (!out) return null;
+      if (await save(out.workspace, row.updatedAt)) return out.result;
+    }
+    return null;
+  };
+  registerAutomationRoutes(app, authMiddleware, {
+    unlimited: async (user) => (await plans.todoUnlimited(user)).unlimited,
+    savedHub,
+    update: (hub, ownerId, change) => hub === "life" ? updateTodoWorkspace(ownerId, change)
+      : hub === "work" ? changeSaved(() => workStore.get(ownerId), async (ws, at) => !!(await workStore.save(ownerId, ws, at)), change)
+      : changeSaved(() => readFamilyWorkspace(ownerId), (ws, at) => saveFamilyWorkspace(ownerId, ws, at), change),
+    read: async (hub, ownerId) => hub === "life" ? (await readTodoWorkspace(ownerId))?.workspace ?? null
+      : hub === "work" ? (await workStore.get(ownerId))?.workspace ?? null
+      : (await readFamilyWorkspace(ownerId))?.workspace ?? null,
+    familyMembers: async (ownerId) => { const f = await familyPeople(ownerId); return f ? Array.from(new Set([ownerId, ...f.members.map((m) => m.id)])) : [ownerId]; },
+    familyOwner: (userId) => familyOf(userId),
+    notify: (userId, message) => notifyUser(userId, message, "todo"),
+  }, { ticker: process.env.NODE_ENV !== "test" });
   app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace"], authMiddleware, async (req: any, res, next) => {
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
@@ -1763,6 +1797,7 @@ export async function registerRoutes(
       res.json({
         unlimited: plan.unlimited, via: plan.via, endsAt: plan.endsAt,
         apps: { work, life, limit: plan.unlimited ? null : FREE_APPS },
+        automations: { work: appCounts.get(`work:${id}`)?.auto ?? 0, life: appCounts.get(`life:${id}`)?.auto ?? 0, limit: plan.unlimited ? null : FREE_AUTOMATIONS },
         ai: { limit: ai.limit, used: ai.used, left: ai.left },
         // One paid plan, Arise To Do Unlimited ($10 a month on the website; the Apple subscription in the app).
         priceCents: PLANS.allAccess.monthlyCents, yearlyCents: null, allAccess: true,

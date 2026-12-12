@@ -10,6 +10,8 @@ export const ALL_ACCESS = {
   trialDays: 3,
   /** Storage that comes with it (Drive, files and photos). Free accounts have 1 GB (shared/driveApp.ts). */
   storageGb: 50,
+  /** Free accounts can try the AI this many times in all, never reset (enforced in server/plans.ts aiMeter). */
+  freeAiTries: 5,
   /** What it includes, most important first, then what it adds in the other Arise apps (shown smaller). */
   perks: [
     { app: "All 500+ plugins", detail: "Every plugin in the Plugin Store, in LifeHub, FamilyHub and WorkHub" },

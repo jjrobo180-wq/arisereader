@@ -44,7 +44,7 @@ test("App Review: one paid plan, no ad stripping or trainer online-coaching paym
   assert.match(plans, /for \(const kind of \["todo_unlimited", "todo_unlimited_year"\] as PlanKind\[\]\) \{\n\s+const g = await current\(kind, userId\);\n\s+if \(grantLive\(g, now\(\)\)\) return \{ live: true, admin: false, grant: g \};/);
   assert.doesNotMatch(plans, /Every Arise app's paid tier/);
   const offer = readFileSync("client/src/components/AllAccessOffer.tsx", "utf8");
-  assert.match(offer, />Everything in Arise To Do\. Signing up is free\.</);
+  assert.match(offer, />Everything in Arise To Do\. Signing up is free, with 3 plugins and \{ALL_ACCESS\.freeAiTries\} free tries of the AI\.</);
   assert.doesNotMatch(offer, /every Arise app/i);
   assert.match(offer, /ALL_ACCESS\.perks\.filter\(\(p\) => !\(isNativeApp\(\) && p\.app === "Arise Podcasts"\)\)/);
   // Podster plays episodes as published in the iPhone app: no ad skipping, no ad-free copies, nothing selling it.

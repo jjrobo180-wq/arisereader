@@ -23,6 +23,7 @@ import type { Vault } from "@shared/arisePages";
 import { InkEditor, blankInk, inkOf, newInkId, photoForInk } from "./docsInk";
 import type { InkPage } from "@shared/arisePages";
 import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, aiTextToHtml, docsAi, newRecordingsSince, noteIdOfHref, recordingHtmlFor, sendToPlanner, takeTypedCommands, useDocRecording, type DocsAiAction, type NotesScreen } from "./docsNotes";
+import { aiOffNow } from "@/lib/aiOff";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
 /** Locking this document (docsLock.tsx), for the File menu. */
@@ -462,9 +463,9 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
                 className="inline-flex h-8 items-center gap-1.5 rounded-l-full pl-2.5 pr-1 text-[13px] font-semibold"><MicIcon size={16} /><span className="hidden md:inline">Record</span></button>
               <button type="button" onClick={(e) => setBarMenu({ id: "record", el: e.currentTarget })} aria-label="More ways to record" className="inline-flex h-8 items-center rounded-r-full pl-0.5 pr-2"><ChevronDown size={13} /></button>
             </span>}
-            <button type="button" onClick={() => { saveSel(); setDialog("ask"); }} title="Ask AI about this document" aria-label="Ask AI" data-testid="docs-ask"
+            <button type="button" style={aiOffNow() ? { display: "none" } : undefined} onClick={() => { saveSel(); setDialog("ask"); }} title="Ask AI about this document" aria-label="Ask AI" data-testid="docs-ask"
               className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><MessageCircleQuestion size={16} /><span className="hidden md:inline">Ask AI</span></button>
-            <button type="button" onClick={(e) => setBarMenu({ id: "ai", el: e.currentTarget })} title="AI tools: summarize, tidy up, find to-dos, a title…" aria-label="AI tools" data-testid="docs-ai-tools"
+            <button type="button" style={aiOffNow() ? { display: "none" } : undefined} onClick={(e) => setBarMenu({ id: "ai", el: e.currentTarget })} title="AI tools: summarize, tidy up, find to-dos, a title…" aria-label="AI tools" data-testid="docs-ai-tools"
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-violet-700 hover:bg-white"><WandSparkles size={16} /><span className="hidden lg:inline">AI tools</span><ChevronDown size={13} className="hidden lg:block" /></button>
             <button type="button" onClick={(e) => setBarMenu({ id: "ink", el: e.currentTarget })} title="Handwrite or draw, or write on a photo" aria-label="Handwrite" data-testid="docs-handwrite"
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-sky-700 hover:bg-white"><PenLine size={16} /><span className="hidden lg:inline">Handwrite</span><ChevronDown size={13} className="hidden lg:block" /></button>
@@ -553,7 +554,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
         { k: "ai", label: "AI tools", icon: <WandSparkles size={20} />, cls: "text-violet-700", go: (e: React.MouseEvent<HTMLButtonElement>) => setBarMenu({ id: "ai", el: e.currentTarget }) },
         { k: "ink", label: "Handwrite", icon: <PenLine size={20} />, cls: "text-sky-700", go: (e: React.MouseEvent<HTMLButtonElement>) => setBarMenu({ id: "ink", el: e.currentTarget }) },
         { k: "lock", label: lock.locked ? "Locked" : "Lock", icon: <LockIcon size={19} />, cls: lock.locked ? "text-emerald-700" : "text-slate-600", go: () => { flushHtml(); if (lock.locked) lock.lockNow(); else lock.lock(); } },
-      ].map((b) => <button key={b.k} type="button" onClick={(e) => b.go(e)} className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-semibold active:bg-slate-100 ${b.cls}`} data-testid={`docs-dock-${b.k}`}>{b.icon}{b.label}</button>)}
+      ].filter((b) => !(aiOffNow() && (b.k === "ask" || b.k === "ai"))).map((b) => <button key={b.k} type="button" onClick={(e) => b.go(e)} className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-semibold active:bg-slate-100 ${b.cls}`} data-testid={`docs-dock-${b.k}`}>{b.icon}{b.label}</button>)}
     </div>
     <div className="flex items-center gap-3 border-t border-slate-200 bg-slate-50 px-3 py-1 text-[12px] text-slate-600">
       <button type="button" onClick={() => setDialog("words")} className="font-semibold hover:text-slate-900" data-testid="docs-words">{stats.words.toLocaleString()} words</button>

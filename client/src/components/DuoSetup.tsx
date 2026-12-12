@@ -14,9 +14,8 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Apple, ArrowLeft, Check, Clapperboard, CloudSun, Droplets, Dumbbell, FileText, Globe, Loader2, Moon, Plane, Sparkles, Table, Target, Timer, UtensilsCrossed, Wallet, type LucideIcon } from "lucide-react";
-import HubLookPreview, { type PreviewColors } from "@/components/looks/HubLookPreview";
-import { HUB_THEMES } from "@shared/appThemes";
-import { setTheme, type AnyLayout } from "@shared/hubLayout";
+import { SETUP_LOOKS, onSetupLook, setMenuLook, setTheme, type AnyLayout, type MenuLook } from "@shared/hubLayout";
+import type { HubThemeId } from "@shared/appThemes";
 import { PLUGIN_COUNT_LABEL, setLifePlugin, setLifeNotesApp, setLifeSheetsApp, setKitInstalled, type Plugin } from "@shared/pluginStore";
 import { setFitInstalled } from "@shared/fitGroups";
 import { countsAsApp } from "@shared/todoPlan";
@@ -28,6 +27,7 @@ import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { markSeen } from "@/lib/seenOnce";
 import { SETUP_HANDOFF } from "@/components/AppWalkthrough";
+import { haptic, tapFeel } from "@/lib/haptics";
 
 /** Day mode, whatever the hub looks like: the page body can carry a theme's classes (so pop-ups match the
  *  hub), and their rules read these variables, so setting them here keeps every page of setup light. */
@@ -48,9 +48,7 @@ export const duoSetupDone = (id: number | string) => { try { return localStorage
 export const rememberDuoSetupDone = (id: number | string) => { try { localStorage.setItem(DONE_KEY(id), "1"); } catch { /* asked again next time */ } };
 
 /** Twelve looks to start from; the rest are in Customize. */
-const STARTER_THEMES = ["classic", "studio", "bloom", "frost", "aurora", "zen", "tide", "grove", "glass", "cassette", "vinyl", "console"];
 /** Classic isn't a Notes look, so its preview colors are its own. */
-const CLASSIC_COLORS: PreviewColors = { bg: "#f6f7fc", card: "#ffffff", line: "#e2e8f0", ink: "#0f172a", muted: "#64748b", accent: "#7566e8", onAccent: "#ffffff", font: SYSTEM_FONT, display: SYSTEM_FONT, radius: 16 };
 /** Everyday plugins most people want first, in this order (the owner's list, Nov 30, 2026). */
 const STARTER_APPS: { id: string; icon: LucideIcon }[] = [
   { id: "life-fit-food", icon: Apple }, { id: "life-moneyhub", icon: Wallet },
@@ -147,7 +145,6 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     const label = out.filter((a) => fit.has(a.id)).length <= 4;
     return [...out.filter((a) => fit.has(a.id)), ...out.filter((a) => !fit.has(a.id))].map((a) => ({ ...a, fits: label && fit.has(a.id) }));
   }, [byId, plugins, focuses]);
-  const themes = STARTER_THEMES.map((id) => HUB_THEMES.find((t) => t.id === id)).filter((t): t is (typeof HUB_THEMES)[number] => !!t);
   // Only plugins that use one of Free's 3 count against it (Health & Fitness trackers and Reminders don't).
   const uses = (p: Plugin) => !unlimited && countsAsApp("life", p);
   const usedNow = picked.map((id) => byId.get(id)).filter((p): p is Plugin => !!p && uses(p)).length;
@@ -171,6 +168,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     const lifeplan = byId.get("life-lifeplan");
     setFamily((f) => { const withApp = lifeplan ? setLifePlugin(f, lifeplan, true) : f; return { ...withApp, lifePlan: plan }; });
     setMade(true);
+    haptic("success");
   };
   const build = async (useAi: boolean) => {
     if (busy || (!focuses.length && !vision.trim())) return;
@@ -212,34 +210,44 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
   useEffect(() => {
     return lockPageScroll({ fixed: true });
   }, []);
-  const page = <div data-backdrop-hold className="fixed inset-0 z-[9000] flex flex-col overflow-hidden bg-white pb-[max(14px,env(safe-area-inset-bottom))] pt-[var(--sat,env(safe-area-inset-top,0px))] text-[#111018] [color-scheme:light]"
+  const page = <div onClickCapture={(e) => tapFeel(e.target)} data-backdrop-hold className="fixed inset-0 z-[9000] flex flex-col overflow-hidden bg-white pb-[max(14px,env(safe-area-inset-bottom))] pt-[var(--sat,env(safe-area-inset-top,0px))] text-[#111018] [color-scheme:light]"
     style={SETUP_STYLE} data-light-island role="dialog" aria-modal="true" aria-label="Set up Arise To Do" data-testid="duo-setup">
     <style>{`
       .duo-time { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 7.25rem; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #ebeaf2; color: #111018; font: 600 16px/36px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; text-align: center; }
       .duo-time::-webkit-date-and-time-value { text-align: center; }
       .duo-time::-webkit-calendar-picker-indicator { display: none; }
+      /* Each page rises in, its parts one after another (never sideways). */
+      @keyframes duo-page-in { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+      @keyframes duo-part-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+      .duo-page { animation: duo-page-in .42s cubic-bezier(.2,.8,.2,1) both; }
+      .duo-page > * { animation: duo-part-in .5s cubic-bezier(.2,.8,.2,1) both; }
+      .duo-page > *:nth-child(2) { animation-delay: .06s; } .duo-page > *:nth-child(3) { animation-delay: .12s; }
+      .duo-page > *:nth-child(4) { animation-delay: .18s; } .duo-page > *:nth-child(n+5) { animation-delay: .24s; }
+      .duo-dots > span { transition: width .35s cubic-bezier(.2,.8,.2,1), background-color .35s; }
+      @media (prefers-reduced-motion: reduce) { .duo-page, .duo-page > * { animation: none; } }
     `}</style>
     <div className="mx-auto flex w-full max-w-md min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-between px-3">
-        {i > 0 ? <button type="button" onClick={back} className="grid h-11 w-11 place-items-center rounded-full text-[#5d5a6b] active:bg-black/5" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button> : <span className="h-11 w-11" />}
-        <div className="flex gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((s, k) => <span key={s} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-[#111018]" : "w-1.5 bg-black/15"}`} />)}</div>
-        <button type="button" onClick={() => finish(true)} className="h-11 w-11 text-[15px] font-medium text-[#5d5a6b]" data-testid="duo-setup-skip">Skip</button>
+        {i > 0 ? <button type="button" data-haptic="light" onClick={back} className="grid h-11 w-11 place-items-center rounded-full text-[#5d5a6b] active:bg-black/5" aria-label="Back"><ArrowLeft className="h-5 w-5" /></button> : <span className="h-11 w-11" />}
+        <div className="duo-dots flex gap-1.5" aria-label={`Step ${i + 1} of ${STEPS.length}`}>{STEPS.map((s, k) => <span key={s} className={`h-1.5 rounded-full transition-all ${k === i ? "w-6 bg-[#111018]" : "w-1.5 bg-black/15"}`} />)}</div>
+        <button type="button" data-haptic="light" onClick={() => finish(true)} className="h-11 w-11 text-[15px] font-medium text-[#5d5a6b]" data-testid="duo-setup-skip">Skip</button>
       </div>
 
       {/* Only up and down, never sideways; each page is laid out to fit without scrolling. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-3 pt-1" key={step}>
+      <div className="duo-page min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-3 pt-1" key={step}>
         {step === "theme" && <>
           {head("Pick your look", <>Arise To Do is the only app with themes like these. <b className="font-semibold text-[#111018]">New ones arrive every month</b>, and you can change yours any time.</>)}
-          <div role="radiogroup" aria-label="Theme" className="mt-5 grid grid-cols-2 gap-2.5">
-            {themes.map((t) => { const on = (layout.theme || "classic") === t.id; return <button key={t.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, t.id))} data-testid={`setup-theme-${t.id}`}
+          <div role="radiogroup" aria-label="Look" className="mt-5 grid grid-cols-2 gap-2.5">
+            {SETUP_LOOKS.map((t) => { const on = onSetupLook(layout, t); return <button key={t.id} type="button" role="radio" aria-checked={on} data-testid={`setup-theme-${t.id}`}
+              onClick={() => setLayout(t.kind === "menu" ? setMenuLook(layout, t.id as MenuLook) : setTheme(layout, t.id as HubThemeId))}
               className={`min-w-0 rounded-2xl border p-2 text-left transition active:scale-[.98] ${on ? "border-[#5b4fe0] bg-[#f4f2ff] ring-2 ring-[#5b4fe0]/25" : "border-black/10 bg-white"}`}>
-              {/* A small Tasks screen in this look: what the hub will really look like. */}
-              <span className="block overflow-hidden rounded-[12px] ring-1 ring-black/10"><HubLookPreview colors={t.look ?? CLASSIC_COLORS} crop={430} hubName="LifeHub" /></span>
-              <span className="mt-2 flex items-center justify-between gap-1 px-0.5 text-[15px] font-bold leading-tight">{t.name}{on && <Check className="h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
-              <span className="mt-0.5 block px-0.5 text-[12px] leading-snug text-[#5d5a6b]">{t.tagline}</span>
+              {/* A real screenshot of the hub in this look (script/setupLookShots.mjs), not a drawing of one. */}
+              <span className="block overflow-hidden rounded-[12px] bg-[#f3f2f8] ring-1 ring-black/10"><img src={`/setup-looks/${t.id}.jpg`} alt={`LifeHub in the ${t.label} look`} loading={t.id === "quiet" || t.id === "lilac" ? "eager" : "lazy"} decoding="async" className="block aspect-[390/600] w-full object-cover object-top" /></span>
+              <span className="mt-2 flex items-center justify-between gap-1 px-0.5 text-[15px] font-bold leading-tight">{t.label}{on && <Check className="h-4 w-4 shrink-0 text-[#5b4fe0]" strokeWidth={3} />}</span>
+              <span className="mt-0.5 block px-0.5 text-[12px] leading-snug text-[#5d5a6b]">{t.id === "quiet" ? "The default. " : ""}{t.tagline}</span>
             </button>; })}
           </div>
-          <p className="mt-3 text-center text-[13px] text-[#77748a]">{HUB_THEMES.length - themes.length} more in ⋯ → Customize</p>
+          <p className="mt-3 text-center text-[13px] text-[#77748a]">Change it any time in ⋯ → Customize › Look</p>
         </>}
 
         {step === "goals" && <>
@@ -304,7 +312,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
       </div>
 
       <div className="shrink-0 px-5 pt-2">
-        <button type="button" onClick={primary.run} disabled={primary.disabled} className={`flex h-[52px] w-full items-center justify-center rounded-2xl text-[16px] font-semibold active:opacity-85 ${step === "day" && !made ? "bg-transparent text-[#5d5a6b]" : "bg-[#111018] text-white"}`} data-testid="duo-setup-next">{primary.text}</button>
+        <button type="button" data-haptic={i >= STEPS.length - 1 ? "success" : "medium"} onClick={primary.run} disabled={primary.disabled} className={`flex h-[52px] w-full items-center justify-center rounded-2xl text-[16px] font-semibold active:opacity-85 ${step === "day" && !made ? "bg-transparent text-[#5d5a6b]" : "bg-[#111018] text-white"}`} data-testid="duo-setup-next">{primary.text}</button>
       </div>
     </div>
   </div>;

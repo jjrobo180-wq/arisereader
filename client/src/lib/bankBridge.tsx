@@ -9,6 +9,9 @@ export type BankBridge = { space: string; hubName: string; bills: Bill[]; addBil
 export const BankBridgeContext = createContext<BankBridge | null>(null);
 export const useBankBridge = () => useContext(BankBridgeContext);
 
+/** This device's time zone, so the server can say when Plaid last got purchases in the person's own time. */
+export const timeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+
 /** Tells the hub to check for new bank spending now (after connecting or refreshing a bank). */
 export const BANK_UPDATED = "arise:bank-updated";
 
@@ -97,7 +100,7 @@ export function useBankReview(token: string | null) {
   const refresh = useCallback(async (): Promise<string> => {
     if (!token) return "";
     const home = await call<{ items: BankItemView[] }>(token, "/api/bank");
-    const notes = await Promise.all(home.items.filter((i) => !i.reconnect).map((i) => call<{ note?: string }>(token, `/api/bank/items/${encodeURIComponent(i.id)}/sync`, { method: "POST", body: "{}" }).then((r) => r?.note || "", (e) => String(e?.message || "That bank couldn't be reached."))));
+    const notes = await Promise.all(home.items.filter((i) => !i.reconnect).map((i) => call<{ note?: string }>(token, `/api/bank/items/${encodeURIComponent(i.id)}/sync`, { method: "POST", body: JSON.stringify({ tz: timeZone() }) }).then((r) => r?.note || "", (e) => String(e?.message || "That bank couldn't be reached."))));
     window.dispatchEvent(new Event(BANK_UPDATED));
     return notes.find(Boolean) || "Up to date";
   }, [token]);

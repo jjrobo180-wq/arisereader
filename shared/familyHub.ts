@@ -28,6 +28,7 @@ import { cleanLock, type PrivacyLock } from "./privacyLock";
 import { cleanSleepApp, emptySleepApp, type SleepApp } from "./sleepApp";
 import { cleanSleepFinder, emptySleepFinder, type SleepFinder } from "./sleepFinder";
 import { cleanEarshot, emptyEarshot, type Earshot } from "./earshot";
+import { cleanAutomations } from "./automations";
 
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
 const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
@@ -304,6 +305,8 @@ export type Family = {
   linkPage: LinkPage;
   /** AI Reminders: the life plan and its reminders (shared/lifePlan.ts). Not set until one is made. */
   lifePlan?: LifePlan;
+  /** Automations: "When … then …" rules (shared/automations.ts). */
+  automations?: import("./automations").AutomationSet;
   /** Life Score: daily check-ins, Apple Health by day and its settings (shared/lifeScore.ts). Not set until used. */
   lifeScore?: LifeScoreData;
   /** Mindset, the self-help feed: answers, dream board, wins, reflections, time by day (shared/mindset.ts). Not set until set up. */
@@ -736,6 +739,7 @@ export function cleanFamily(input: unknown): Family {
       return { id: id(r.id), url, title: typedEnd(str(r.title, BROWSER_LIMITS.title)) || hostOf(url) };
     }),
     ...(() => { const plan = cleanLifePlan(raw.lifePlan); return plan ? { lifePlan: plan } : {}; })(),
+    ...(() => { const automations = cleanAutomations(raw.automations); return automations ? { automations } : {}; })(),
     ...(() => { const ls = cleanLifeScore(raw.lifeScore); return ls ? { lifeScore: ls } : {}; })(),
     ...(() => { const ms = cleanMindset(raw.mindset); return ms ? { mindset: ms } : {}; })(),
     ...(() => { const rs = cleanRise(raw.rise); return rs ? { rise: rs } : {}; })(),

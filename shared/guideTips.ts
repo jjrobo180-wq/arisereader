@@ -22,7 +22,7 @@ const HUB_TIPS: Record<GuideSpace, GuideTip> = {
 
 const GALLERY_TIP: GuideTip = { key: "store", icon: "LayoutGrid", color: "#0f766e", title: "The Plugin Store",
   body: "500+ plugins for every part of life and work. Tap one to see what it does before you add it.",
-  points: ["Free includes 3 plugins; ones marked Included don't count", "Remove a plugin any time; its data is kept", "To Do Unlimited unlocks every plugin and the AI"] };
+  points: ["Free includes 3 plugins; ones marked Included don't count", "Remove a plugin any time; its data is kept", "Free also has 5 tries of the AI; To Do Unlimited unlocks every plugin and the AI"] };
 
 /** A plugin's own words, cut to fit a small card. */
 const short = (s: string, max: number) => {

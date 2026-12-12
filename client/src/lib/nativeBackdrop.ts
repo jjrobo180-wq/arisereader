@@ -23,6 +23,15 @@ export function isDarkHex(hex: string): boolean {
 }
 
 let last = "";
+// Coming back from the background, the app can show its strips blank or in an old color (the owner, Dec 11, 2026:
+// the top looked unfinished after closing and reopening). The last color is sent again, and every screen that works
+// out its own color is asked to (BACKDROP_REFRESH).
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !last) return;
+  const again = last; last = "";
+  sendBackdrop(again);
+  window.dispatchEvent(new Event(BACKDROP_REFRESH));
+});
 /** Paints the strips (and sets the status bar text) to `hex`. Repeats are skipped. */
 export function sendBackdrop(hex: string): void {
   if (!isNativeApp() || !/^#[0-9a-f]{6}$/i.test(hex) || hex === last) return;

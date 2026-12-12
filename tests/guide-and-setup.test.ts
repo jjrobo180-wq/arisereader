@@ -96,7 +96,7 @@ test("FamilyHub's start page uses the same header as the other hubs", () => {
   assert.doesNotMatch(f, /pt-\[max\(1rem,var\(--sat/);
 });
 
-test("setup: starters are the owner's list, goal picks don't tick other starting points, themes show a preview", () => {
+test("setup: starters are the owner's list, goal picks don't tick other starting points, themes show a real screenshot", () => {
   const setup = read("client/src/components/DuoSetup.tsx");
   const block = setup.slice(setup.indexOf("const STARTER_APPS"), setup.indexOf("];", setup.indexOf("const STARTER_APPS")));
   const ids = [...block.matchAll(/id: "([^"]+)"/g)].map((m) => m[1]);
@@ -106,7 +106,8 @@ test("setup: starters are the owner's list, goal picks don't tick other starting
   for (const id of ids) assert.ok(ids2.has(id), `${id} is a LifeHub plugin`);
   // Picked starting points are kept on their own, so two that share goals don't make a third look ticked.
   assert.match(setup, /const on = presets\.includes\(p\.id\)/);
-  assert.match(setup, /<HubLookPreview colors=\{t\.look \?\? CLASSIC_COLORS\}/);
+  // Real screenshots of each look that can still be picked (tests/setup-polish-dec11.test.ts), not drawn previews.
+  assert.match(setup, /src=\{`\/setup-looks\/\$\{t\.id\}\.jpg`\}/);
   // Every kind of plugin is really added (Health & Fitness trackers and Docs were silently skipped before).
   assert.match(setup, /fitInstalled: setFitInstalled\(f\.fitInstalled, p\.id, true\)/);
   assert.match(setup, /sheetsInstalled: setLifeSheetsApp\(f\.sheetsInstalled, p, true\)/);
@@ -168,4 +169,16 @@ test("storage: Free has 1 GB, To Do Unlimited has 50 GB in all, and no more stor
   assert.equal(ALL_ACCESS.storageGb, 50);
   assert.match(read("server/routes.ts"), /unlimited \? PLANS\.allAccess\.storageGb \* 1024 \* 1024 \* 1024 : 0/);
   assert.doesNotMatch(read("server/driveApp.ts"), /add more storage in Billing/);
+});
+
+test("the pricing pages say Free comes with 5 tries of the AI, from one number", async () => {
+  const { ALL_ACCESS } = await import("../shared/allAccess");
+  assert.equal(ALL_ACCESS.freeAiTries, FREE_AI_TRIES);
+  const read = (p: string) => readFileSync(p, "utf8");
+  assert.match(read("client/src/pages/AllAccess.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  assert.match(read("client/src/components/AllAccessOffer.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  assert.match(read("client/src/components/NativePlans.tsx"), /\{ALL_ACCESS\.freeAiTries\} free tries of the AI/);
+  // every hub's welcome popup
+  for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(read(hub), /free with 3 plugins and 5 free tries of the AI/);
+  assert.match(read("shared/lifeAssistant.ts"), /5 tries of the AI in all \(they don't reset\)/);
 });

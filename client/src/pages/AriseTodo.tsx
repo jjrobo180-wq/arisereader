@@ -258,6 +258,10 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { closeNativeTasks, nativeTasksAvailable, nativeTasksPluginThere, openNativeTasks, takeNativeTaskActions, tasksPayload, updateNativeTasks } from "@/lib/nativeTasks";
 import { isSampleMode } from "@/lib/sampleMode";
 import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from "@/lib/nativeReminders";
+import AutomationsHost, { announceFired } from "@/components/AutomationsHost";
+import { runOnChange } from "@shared/automations";
+import { hubToast, useAiOff } from "@/lib/aiOff";
+import { AI_OFF_MESSAGE } from "@shared/aiOff";
 
 type Priority = "low" | "normal" | "high";
 type Repeat = "none" | "daily" | "weekly" | "monthly";
@@ -456,19 +460,22 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   }, [user]);
   const rawSet = sync.setWorkspace;
   // Arise To Do Free: up to 3 App Store apps across LifeHub and WorkHub (shared/todoPlan.ts). A
-  // change that would add a 4th is held back here (so a save never fails over it), and the
-  // upgrade box opens, at most once every ten minutes so a background sync can't keep popping it.
+  // change that would add a 4th is held back here, quietly (so a save never fails over it). The upgrade
+  // box only opens when the person taps Add on a 4th plugin (togglePlugin) or runs out of AI tries:
+  // never from a background save (the owner, Dec 11, 2026).
   const todoPlan = useTodoPlan();
+  // AI off (lib/aiOff.ts): the assistant, its tab and AI buttons are hidden, and opening the AI says why.
+  const aiOff = useAiOff();
   const todoPlanRef = useRef(todoPlan);
   todoPlanRef.current = todoPlan;
-  const upgradeShownAt = useRef(0);
   const setData = useCallback((next: Data | ((previous: Data) => Data)) => {
     rawSet(previous => {
-      const value = typeof next === "function" ? next(upgrade(previous)) : next;
+      let value = typeof next === "function" ? next(upgrade(previous)) : next;
+      // Automations: a task just finished or added runs its rules here, the moment it happens (shared/automations.ts).
+      if ((value as unknown) !== previous) { const ran = runOnChange("life", previous, value, today()); if (ran.fired.length) { value = ran.workspace; announceFired(ran.fired); } }
       const plan = todoPlanRef.current;
       if ((value as unknown) === previous || !plan || plan.unlimited || familySpace) return value; // FamilyHub's plugins don't count against anyone's free plan
       if (!appsBlocked(plan, "life", appsIn("life", previous), appsIn("life", value))) return value;
-      if (Date.now() - upgradeShownAt.current > 10 * 60_000) { upgradeShownAt.current = Date.now(); queueMicrotask(() => openUpgrade("apps")); }
       return previous;
     });
   }, [rawSet, familySpace]);
@@ -1558,7 +1565,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Adds or removes a Plugin Store app: used by the gallery and by the menu's remove buttons. */
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri in a hub that doesn't have it yet:
   // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
-  aiAdd.current = () => { if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
+  aiAdd.current = () => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (!family.widgets.chat) { const p = PLUGINS.find((x) => x.id === "life-assistant"); if (p) togglePlugin(p, true); } };
   /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
   const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
@@ -1830,13 +1837,14 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {/* The iPhone Link page widget (Home Screen), kept up to date while there's a page with links. */}
     {isNativeApp() && family.linkPage.links.length > 0 && <LinkPageWidgetFeed page={family.linkPage} />}
     <UpgradeHost hub="life" />
+    <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
     {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn("life", data) - (todoPlan?.apps.work ?? 0))} lifeplanOn={isOn("lifeplan", family)} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}
       onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} />}
     {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). */}
-    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 50 GB of storage." />
+    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro="Arise To Do is free with 3 plugins and 5 free tries of the AI. To Do Unlimited unlocks all 500+ plugins, Arise Intelligence and 50 GB of storage." />
     {removing && <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="life-remove-title" data-testid="life-remove-confirm" onClick={() => setRemoving(null)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 id="life-remove-title" className="text-base font-bold text-slate-900">Remove {removing.label} from your menu?</h2>
@@ -1969,7 +1977,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {!custom && <AriseLink hub={familySpace ? "family" : "life"} ready={sync.loaded && !sync.recovery} doc={family} setDoc={setFamily} get={lifeItems} set={setLifeItems}
       things={linkables(family.kitInstalled ?? [], family.tables ?? [])} say={setMessage} />}
     {/* Arise Intelligence in LifeHub and in a shared FamilyHub (there, what it remembers is the family's; it says so). */}
-    {family.widgets.chat && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
+    {family.widgets.chat && !aiOff && <LifeAssistant hub={familySpace ? "family" : "life"} token={token} accent="bg-[#7968e5]" lift raiseRem={(layout.menuSide === "bottom" && phone.open) || tabBar ? 4.9 : 0} name={user?.displayName || ""} data={data} setData={setData as any} app={assistantApp()} syncNow={sync.syncNow} />}
     {searching && <HubSearch entries={buildSearchEntries()} hubName={hubTitle} accent="bg-[#292446]" onClose={() => setSearching(false)} />}
     {privacy && <AccountPrivacy onClose={() => setPrivacy(false)} />}
     {/* One floating button that adds anything, mirroring WorkHub. It sits clear of the phone menu

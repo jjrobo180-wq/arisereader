@@ -255,6 +255,8 @@ export type Workspace = {
   incidents?: import("./hubIncidents").Incident[];
   /** 1-on-1 meetings with students (shared/hubOneOnOne.ts). */
   oneOnOnes?: import("./hubOneOnOne").OneOnOne[];
+  /** Automations: "When … then …" rules (shared/automations.ts). */
+  automations?: import("./automations").AutomationSet;
   /** Makeup tests (shared/hubMakeups.ts). */
   makeups?: import("./hubMakeups").Makeup[];
   /** Grade Plans: plans for missing and failed work, and its settings (shared/gradePlans.ts). */

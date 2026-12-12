@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { confirmCharge, denyCharge, pendingEntryId, suggestedFor, syncMoney, whereInMoney, type BankTx } from "../shared/bankFeed";
 import { emptyFamily, type Family } from "../shared/familyHub";
 import { memoryMailStore } from "../server/ariseMail";
-import { REFRESH_LOOKS_MS, answerReview, feedFor, finishLinks, queueForReview, reviewList, startLink, syncItem, type BankDeps } from "../server/plaidBank";
+import { REFRESH_LOOKS_MS, whenFor, answerReview, feedFor, finishLinks, queueForReview, reviewList, startLink, syncItem, type BankDeps } from "../server/plaidBank";
 
 const NOW = Date.parse("2026-12-11T20:00:00Z");
 const ptx = (id: string, o: Record<string, unknown> = {}) => ({ transaction_id: id, account_id: "acc1", amount: 12.5, date: "2026-12-11", name: "STARBUCKS 123", merchant_name: "Starbucks", pending: false, personal_finance_category: { primary: "FOOD_AND_DRINK", detailed: "FOOD_AND_DRINK_COFFEE" }, ...o });
@@ -29,6 +29,7 @@ function bank(refresh: "ok" | "off" = "ok") {
     "/accounts/get": () => ({ accounts: [{ account_id: "acc1", name: "Checking", mask: "0000", type: "depository", subtype: "checking", balances: { current: 110, available: 100 } }] }),
     "/accounts/balance/get": () => ({ accounts: [{ account_id: "acc1", name: "Checking", mask: "0000", type: "depository", subtype: "checking", balances: { current: 90, available: 80 } }] }),
     "/transactions/sync": () => { const added = plaid.next; const removed = plaid.removed.map((id) => ({ transaction_id: id })); plaid.next = []; plaid.removed = []; return { added, modified: [], removed, next_cursor: `c${calls.length}`, has_more: false }; },
+    "/item/get": () => ({ item: { item_id: "item1" }, status: { transactions: { last_successful_update: "2026-12-11T13:12:00Z", last_failed_update: null } } }),
     "/transactions/refresh": () => { if (refresh === "off") throw Object.assign(new Error("off"), { off: true }); return { request_id: "r" }; },
   };
   const deps: BankDeps = {
@@ -66,14 +67,20 @@ test("a refresh tap asks Plaid for the newest purchases, and looks again by itse
   assert.ok(!calls.includes("/transactions/refresh"));
 });
 
-test("without Plaid's on-demand refresh, the tap says when purchases do come, and doesn't ask again for a day", async () => {
+test("without Plaid's on-demand refresh, the tap says when purchases do come, and asks again after 10 minutes", async () => {
   const { deps, calls } = await connected("off");
-  const r = await syncItem(deps, 1, "item1", { live: true });
+  const r = await syncItem(deps, 1, "item1", { live: true, tz: "America/Denver" });
+  assert.match(String(r.note), /no new purchases yet\. Plaid last got purchases from Chime today at 6:12 AM\./);
   assert.match(String(r.note), /a few times a day/);
   assert.match(String(r.note), /on-demand refresh isn't turned on/);
   calls.length = 0;
   await syncItem(deps, 1, "item1", { live: true });
   assert.ok(!calls.includes("/transactions/refresh"));
+  // Turned on in Plaid: the next tap 10 minutes on asks again.
+  deps.now = () => NOW + 11 * 60_000;
+  calls.length = 0;
+  await syncItem(deps, 1, "item1", { live: true });
+  assert.ok(calls.includes("/transactions/refresh"));
 });
 
 test("each new purchase sends one notification that opens Money's list; history and money in don't", async () => {
@@ -187,4 +194,12 @@ test("the app: Money's list to confirm or deny (where the notification opens), a
   assert.match(server, /app\.get\("\/api\/bank\/review"/);
   assert.match(server, /app\.post\("\/api\/bank\/review\/:key"/);
   assert.match(readFileSync("server/routes.ts", "utf8"), /notify: \(u, m\) => notifyUser\(u, m\)/);
+});
+
+test("when Plaid last got purchases, in the person's own time", () => {
+  assert.equal(whenFor("2026-12-11T13:12:00Z", NOW, "America/Denver"), "today at 6:12 AM");
+  assert.equal(whenFor("2026-12-10T23:40:00Z", NOW, "America/Denver"), "yesterday at 4:40 PM");
+  assert.equal(whenFor("2026-12-09T15:05:00Z", NOW, "America/Denver"), "on Dec 9 at 8:05 AM");
+  assert.match(whenFor("2026-12-11T13:12:00Z", NOW, "Not/AZone"), /at/);
+  assert.match(readFileSync("client/src/components/bank/BankApp.tsx", "utf8"), /JSON\.stringify\(\{ tz: timeZone\(\) \}\)/);
 });

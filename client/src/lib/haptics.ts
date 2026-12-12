@@ -30,3 +30,18 @@ export function haptic(kind: HapticKind = "light"): void {
     void Promise.resolve(call).catch(() => {});
   } catch { /* no haptics here */ }
 }
+
+/**
+ * A tap you can feel for whatever button inside a screen was tapped (used as onClickCapture on setup, sign-in, the
+ * walkthrough and the Unlimited card; the owner, Dec 11, 2026: more haptics through setup). A button can ask for its
+ * own kind with data-haptic ("medium" for Continue, "success" for the last step, "none" to stay still); a disabled one
+ * (a 4th plugin on Free, say) gives a "warning".
+ */
+export function tapFeel(target: EventTarget | null): void {
+  const el = target instanceof Element ? target.closest("button,[role=radio],[role=checkbox],[role=switch],a[href]") : null;
+  if (!el) return;
+  const asked = (el as HTMLElement).dataset?.haptic as HapticKind | "none" | undefined;
+  if (asked === "none") return;
+  const off = (el as HTMLButtonElement).disabled || el.getAttribute("aria-disabled") === "true";
+  haptic(off ? "warning" : asked || "selection");
+}

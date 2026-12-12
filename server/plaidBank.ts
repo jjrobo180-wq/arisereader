@@ -56,7 +56,7 @@ export async function plaidConfig(deps: BankDeps): Promise<PlaidConfig | null> {
   return null;
 }
 
-class PlaidError extends Error { constructor(message: string, public code = "", public reconnect = false) { super(message); } }
+class PlaidError extends Error { constructor(message: string, public code = "", public reconnect = false, public requestId = "") { super(message); } }
 
 async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, body: Record<string, unknown>): Promise<T> {
   const res = await (deps.fetch ?? fetch)(`${base(cfg.env)}${route}`, {
@@ -67,7 +67,7 @@ async function plaid<T = any>(deps: BankDeps, cfg: PlaidConfig, route: string, b
   if (!res.ok) {
     const code = String(j.error_code || "");
     const reconnect = /ITEM_LOGIN_REQUIRED|PENDING_EXPIRATION|ACCESS_NOT_GRANTED|USER_PERMISSION_REVOKED|NO_ACCOUNTS/.test(code);
-    throw new PlaidError(reconnect ? "Your bank asks you to log in again." : String(j.display_message || j.error_message || `Plaid said ${res.status}`).slice(0, 300), code, reconnect);
+    throw new PlaidError(reconnect ? "Your bank asks you to log in again." : String(j.display_message || j.error_message || `Plaid said ${res.status}`).slice(0, 300), code, reconnect, String(j.request_id || "").slice(0, 60));
   }
   return j as T;
 }
@@ -187,7 +187,7 @@ export async function finishLinks(deps: BankDeps, u: number): Promise<{ added: n
 /** Fresh balances and new transactions for one connection. */
 /** `live`: a tap on refresh asks the bank itself for today's balances (/accounts/balance/get); the hourly check
  *  takes Plaid's saved ones (/accounts/get), which can be a day old (Dec 5, 2026). */
-export async function syncItem(deps: BankDeps, u: number, id: string, opts: { live?: boolean } = {}): Promise<{ error?: string; note?: string }> {
+export async function syncItem(deps: BankDeps, u: number, id: string, opts: { live?: boolean; tz?: string } = {}): Promise<{ error?: string; note?: string }> {
   return serial(`banksync${u}:${id}`, async () => {
     const cfg = await plaidConfig(deps);
     const item = (await readBank(deps, u)).items.find((i) => i.id === id);
@@ -227,6 +227,9 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
         cursor = r.next_cursor || cursor;
         if (!r.has_more) break;
       }
+      // When Plaid last got purchases from the bank (and whether its last try failed), so a refresh that brings
+      // nothing new can say why: Plaid hadn't been back to the bank yet (Dec 11, 2026).
+      const seen = opts.live ? await plaidUpdates(deps, cfg, token) : null;
       const alert = await change(deps, u, (b) => {
         const i = b.items.find((x) => x.id === id);
         if (!i) return [] as BankTx[];
@@ -241,13 +244,17 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
       });
       if (alert.length) await sendPurchaseAlert(deps, u, alert);
       // What the bank actually sent, without amounts or names: tells "no balance given" apart from a real $0 (Dec 7, 2026).
-      console.log("[arise-bank] synced", JSON.stringify({ env: cfg.env, live: !!opts.live, note: note ? note.slice(0, 60) : undefined, status, tx: added.length,
+      console.log("[arise-bank] synced", JSON.stringify({ env: cfg.env, live: !!opts.live, note: note ? note.slice(0, 60) : undefined, status, tx: added.length, plaidGot: seen?.ok, plaidFailed: seen?.failed,
         accounts: (acc.accounts ?? []).map((a: any) => ({ type: a.type, subtype: a.subtype, current: a.balances?.current === null || a.balances?.current === undefined ? "none" : a.balances.current === 0 ? "zero" : "set",
           available: a.balances?.available === null || a.balances?.available === undefined ? "none" : a.balances.available === 0 ? "zero" : "set", updated: a.balances?.last_updated_datetime ?? null })) }));
       if (!note && status === "NOT_READY") note = `${item.institution} is still sending your transactions to Plaid. They show up here by themselves, usually within a few minutes.`;
-      if (!note && opts.live && !added.length) note = asked === "yes"
-        ? `Your balance is up to date. ${item.institution} is sending Plaid your newest purchases now; they show up in Money by themselves in a minute or two.`
-        : `Your balance is up to date. Your newest purchases show up in Money when ${item.institution} sends them to Plaid, which happens a few times a day${asked === "off" ? " (Plaid's on-demand refresh isn't turned on for Arise, so a tap can't ask for them sooner)" : ""}.`;
+      if (!note && opts.live && !added.length) {
+        const got = seen?.ok ? ` Plaid last got purchases from ${item.institution} ${whenFor(seen.ok, deps.now(), opts.tz)}.` : "";
+        const failed = seen?.failed && (!seen.ok || seen.failed > seen.ok) ? ` Plaid's last try to reach ${item.institution} (${whenFor(seen.failed, deps.now(), opts.tz)}) didn't work; it tries again by itself.` : "";
+        note = asked === "yes"
+          ? `Your balance is up to date. ${item.institution} is sending Plaid your newest purchases now; they show up in Money by themselves in a minute or two.`
+          : `Your balance is up to date, but there are no new purchases yet.${got}${failed} Newer ones show up in Money by themselves when Plaid next gets them, a few times a day${asked === "off" ? " (Plaid's on-demand refresh isn't turned on for Arise, so a tap can't ask for them sooner)" : ""}.`;
+      }
       return note ? { note } : {};
     } catch (e: any) {
       await change(deps, u, (b) => { const i = b.items.find((x) => x.id === id); if (i) { i.error = String(e?.message || "Couldn't reach your bank."); if (e?.reconnect) i.reconnect = true; } });
@@ -256,8 +263,32 @@ export async function syncItem(deps: BankDeps, u: number, id: string, opts: { li
   });
 }
 
+/** Plaid's /item/get: when it last got transactions from the bank, and when its last try failed (ISO times). */
+async function plaidUpdates(deps: BankDeps, cfg: PlaidConfig, token: string): Promise<{ ok?: string; failed?: string } | null> {
+  try {
+    const r = await plaid<any>(deps, cfg, "/item/get", { access_token: token });
+    const t = r?.status?.transactions ?? {};
+    const iso = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : undefined);
+    return { ok: iso(t.last_successful_update), failed: iso(t.last_failed_update) };
+  } catch (e: any) {
+    console.warn("[arise-bank] item get", e?.code, e?.message);
+    return null;
+  }
+}
+/** "today at 6:12 AM", "yesterday at 9:40 PM" or "on Dec 9 at 8:05 AM", in the person's own time zone. */
+export function whenFor(iso: string, now: number, tz?: string): string {
+  let zone: string | undefined;
+  try { if (tz) { new Intl.DateTimeFormat("en-US", { timeZone: tz }); zone = tz; } } catch { zone = undefined; }
+  const day = (ms: number) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(ms);
+  const at = Date.parse(iso);
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }).format(at);
+  if (day(at) === day(now)) return `today at ${time}`;
+  if (day(at) === day(now - 864e5)) return `yesterday at ${time}`;
+  return `on ${new Intl.DateTimeFormat("en-US", { timeZone: zone, month: "short", day: "numeric" }).format(at)} at ${time}`;
+}
+
 /** The refresh tap's /transactions/refresh. Plaid's on-demand refresh is a product Plaid turns on per app: without it the
- *  call fails, and it isn't tried again for a day. When it works, the server looks again a few times by itself too,
+ *  call fails, and it isn't tried again for 10 minutes. When it works, the server looks again a few times by itself too,
  *  in case Plaid's webhook doesn't get through. */
 const refreshOff = new Map<string, number>();
 export const REFRESH_LOOKS_MS = [20_000, 60_000, 3 * 60_000, 8 * 60_000];
@@ -266,8 +297,10 @@ async function askForNewPurchases(deps: BankDeps, cfg: PlaidConfig, u: number, i
   try {
     await plaid(deps, cfg, "/transactions/refresh", { access_token: token });
   } catch (e: any) {
-    console.warn("[arise-bank] transactions refresh", e?.code, e?.message);
-    if (/PRODUCT|NOT_AUTHORIZED|NOT_ENABLED|INVALID_PRODUCT|ADDON/i.test(`${e?.code || ""} ${e?.message || ""}`)) { refreshOff.set(cfg.clientId, deps.now() + 864e5); return "off"; }
+    // Everything Plaid support needs to look it up: the environment, which Plaid app (the client id's last 4), and the request id.
+    console.warn("[arise-bank] transactions refresh", JSON.stringify({ env: cfg.env, client: cfg.clientId.slice(-4), code: e?.code, message: String(e?.message || "").slice(0, 200), request: e?.requestId }));
+    // Not turned on: not asked again for 10 minutes, so turning it on in Plaid works on the next tap after that.
+    if (/PRODUCT|NOT_AUTHORIZED|NOT_ENABLED|INVALID_PRODUCT|ADDON/i.test(`${e?.code || ""} ${e?.message || ""}`)) { refreshOff.set(cfg.clientId, deps.now() + 10 * 60_000); return "off"; }
     return "";
   }
   for (const ms of REFRESH_LOOKS_MS) runLater(deps, ms, () => { void syncItem(deps, u, id).catch(() => undefined); });
@@ -394,7 +427,8 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
   });
   app.post("/api/bank/items/:id/sync", auth, async (req: any, res) => {
     const u = who(req, res); if (!u) return;
-    const r = await syncItem(deps, u, String(req.params.id), { live: true });
+    const tz = typeof req.body?.tz === "string" ? req.body.tz.slice(0, 64) : undefined;
+    const r = await syncItem(deps, u, String(req.params.id), { live: true, tz });
     res.status(r.error ? 502 : 200).json(r.error ? { message: r.error } : { ok: true, ...(r.note ? { note: r.note } : {}) });
   });
   app.delete("/api/bank/items/:id", auth, async (req: any, res) => {

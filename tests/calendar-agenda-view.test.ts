@@ -27,8 +27,8 @@ test("Agenda is the first view, kept on the device; it has a mini month and two 
 
 test("WorkHub's Fill with AI moves into the calendar's row instead of a row of its own", () => {
   const hub = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
-  assert.match(hub, /\{fillKind && tab !== "calendar" && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row">/);
-  assert.equal((hub.match(/which="calendar" [^\n]*onFill=\{fillKind \? \(\) => startAdding\(\{ only: fillKind \}\) : undefined\}/g) || []).length, 2);
+  assert.match(hub, /\{fillKind && !aiOff && tab !== "calendar" && !kitOpen && !store && <div className="flex justify-end" data-testid="fill-with-ai-row">/);
+  assert.equal((hub.match(/which="calendar" [^\n]*onFill=\{fillKind && !aiOff \? \(\) => startAdding\(\{ only: fillKind \}\) : undefined\}/g) || []).length, 2);
   assert.match(readFileSync("client/src/components/teacher-hub/HubLifeScreens.tsx", "utf8"), /onFill=\{onFill\} heading=\{\{ title: "My calendar"/);
 });
 

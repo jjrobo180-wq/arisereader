@@ -2,6 +2,7 @@
 // the app and the server: the data saved for each person, the built-in exercise catalog and
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
+import { MORE_PROGRAMS } from "./fitPrograms";
 
 export type Units = "lb" | "kg";
 export type Goal = "lose" | "maintain" | "gain";
@@ -446,8 +447,15 @@ export const CATALOG_BY_ID = new Map(CATALOG.map((e) => [e.id, e]));
 
 // ——— Programs (written for Cooked; standard training structures) ————————————————————————
 
-export type ProgramDay = { id: string; name: string; items: { exId: string; sets: number; reps: string; rest: number }[] };
-export type Program = { id: string; name: string; blurb: string; level: "Beginner" | "Intermediate" | "Advanced"; goal: string; daysPerWeek: number; weeks: number; equipment: string; premium?: boolean; days: ProgramDay[] };
+export type ProgramItem = { exId: string; sets: number; reps: string; rest: number; /** A cue for this lift in this program ("each leg", "pause 1s at the bottom"). */ note?: string };
+export type ProgramDay = { id: string; name: string; items: ProgramItem[] };
+/** Who a program was written for; none means anyone. */
+export type ProgramFor = "Women" | "Men";
+/** The goals programs are sorted by (Programs' filter). */
+export const PROGRAM_GOALS = ["Build muscle", "Get stronger", "Lose fat", "Glutes & legs", "Athletic", "Cardio", "Mobility & core", "Get fit"] as const;
+export type ProgramGoal = (typeof PROGRAM_GOALS)[number];
+export type Program = { id: string; name: string; blurb: string; level: "Beginner" | "Intermediate" | "Advanced"; goal: string; daysPerWeek: number; weeks: number; equipment: string; premium?: boolean; days: ProgramDay[];
+  for?: ProgramFor; /** The goal it's filed under (the first programs below are filed in shared/fitPrograms.ts). */ focus?: ProgramGoal; /** How to run it, one point per line. */ how?: string[] };
 const I = (exId: string, sets: number, reps: string, rest = 90) => ({ exId, sets, reps, rest });
 
 export const PROGRAMS: Program[] = [
@@ -528,6 +536,8 @@ export const PROGRAMS: Program[] = [
       { id: "a", name: "Core", items: [I("dead-bug", 3, "10", 45), I("side-plank", 3, "30s", 30), I("bicycle-crunch", 3, "20", 45), I("plank", 3, "45s", 45)] },
       { id: "b", name: "Mobility", items: [I("cat-cow", 2, "45s", 15), I("worlds-greatest", 2, "60s", 15), I("hip-flexor-stretch", 2, "45s", 15), I("hamstring-stretch", 2, "45s", 15), I("childs-pose", 1, "60s", 0)] },
     ] },
+  // The program library (Dec 11, 2026): 100 more, for women, men and anyone (shared/fitPrograms.ts).
+  ...MORE_PROGRAMS,
 ];
 export const PROGRAM_BY_ID = new Map(PROGRAMS.map((p) => [p.id, p]));
 

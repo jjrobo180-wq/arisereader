@@ -83,7 +83,12 @@ export function ArtTile({ kind, size = 48, className = "" }: { kind: ArtKind; si
 
 const hash = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); };
 /** A program's art: from its goal, varied a little by its name. */
-export function programArt(p: Pick<Program, "id" | "goal" | "equipment">): ArtKind {
+export function programArt(p: Pick<Program, "id" | "goal" | "equipment" | "focus">): ArtKind {
+  // The program library (shared/fitPrograms.ts) is filed by goal; the first programs keep their art below.
+  if (p.focus === "Mobility & core") return /mat|none|band/i.test(p.equipment) ? "mobility" : "core";
+  if (p.focus === "Cardio") return /run|walk|treadmill|outdoors|shoes|stairs/i.test(p.equipment) ? "run" : "hiit";
+  if (p.focus === "Glutes & legs") return "legs";
+  if (p.focus === "Athletic") return (["power", "full"] as const)[hash(p.id) % 2];
   const g = `${p.goal} ${p.equipment}`.toLowerCase();
   if (/home|bodyweight|no equipment/.test(g)) return "home";
   if (/fat|condition|cardio|hiit|endurance/.test(g)) return "hiit";

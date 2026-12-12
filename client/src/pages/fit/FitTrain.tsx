@@ -26,6 +26,8 @@ import { gymLabel } from "@shared/fitGym";
 import { saveMindful, saveToHealth } from "./fitNative";
 import type { LibraryExercise, Update } from "./fitStore";
 import { CoverCard, VideoPlayer, VideoThumb } from "./FitVideo";
+import { ProgramBrowser } from "./FitProgramList";
+import { fmtReps, programTag } from "@shared/fitPrograms";
 import { PlusTag, usePlus } from "./FitPlus";
 import { Btn, C, Card, Chips, FitPlainCtx, Sheet, Spark, Title, fmtDur, fmtNum, glowBg, inputCls, inputStyle, display, stagger, Layer, font, haptic} from "./fitUi";
 
@@ -415,10 +417,10 @@ export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { 
   const plain = useContext(FitPlainCtx);
   return <Sheet title={p.name} onClose={onClose} testId="fit-program">
     {plain ? <div className="-mt-2 px-1" data-testid="fit-program-about">
-      <p className="text-[13.5px] font-medium" style={{ color: C.lime }}>{p.level} · {p.goal}</p>
+      <p className="text-[13.5px] font-medium" style={{ color: C.lime }}>{programTag(p)}</p>
       <p className="mt-1 text-[15px] leading-relaxed" style={{ color: C.steel }}>{p.blurb}</p>
     </div> : <CoverCard art={programArt(p)} tall className="!p-5">
-      <span className="text-[12px] font-bold uppercase tracking-[.14em]" style={{ color: C.lime }}>{p.level} · {p.goal}</span>
+      <span className="text-[12px] font-bold uppercase tracking-[.14em]" style={{ color: C.lime }}>{programTag(p)}</span>
       <span className="mt-1 block text-[26px] font-extrabold leading-tight tracking-tight" style={display}>{p.name}</span>
       <span className="mt-2 block text-[14px] leading-snug" style={{ color: C.steel }}>{p.blurb}</span>
     </CoverCard>}
@@ -426,10 +428,14 @@ export function ProgramDetail({ p, data, update, onClose, onStartDay, list }: { 
       {([[p.daysPerWeek, "days / wk"], [p.weeks, "weeks"], [videos, "videos"], [p.days.length, "workouts"]] as const).map(([n, l]) => <Card key={l} className="!px-1 !py-3"><p className="text-[20px] font-bold">{n}</p><p className="text-[11px]" style={{ color: C.dim }}>{l}</p></Card>)}
     </div>
     <p className="mt-2 px-1 text-[12px]" style={{ color: C.dim }}>Equipment: {p.equipment}</p>
+    {/* How to run it (the program library, Dec 11, 2026): warm-up, progression, deloads. */}
+    {p.how?.length ? <><Title>How it works</Title><Card className="!p-4" testId="fit-program-how"><ol className="space-y-2.5">{p.how.map((h, k) => <li key={k} className="flex gap-3 text-[14px] leading-snug">
+      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-bold" style={{ background: C.card2, color: C.lime }}>{k + 1}</span><span style={{ color: C.steel }}>{h}</span></li>)}</ol></Card></> : null}
+    <p className="mt-3 px-1 text-[12.5px]" style={{ color: C.dim }}>Tap any exercise to watch its form video and read how to do it.</p>
     {p.days.map((d) => <div key={d.id}><Title>{d.name}</Title><Card className="!p-1.5"><ul>{d.items.map((it, k) => { const ex = find(it.exId); return <li key={k} style={k ? { borderTop: `1px solid ${C.line}` } : undefined}>
       <button type="button" disabled={!ex} onClick={() => ex && setWatch(ex)} className="flex w-full items-center gap-3 rounded-[10px] px-1.5 py-2 text-left active:bg-white/[.03]" data-testid={`fit-program-ex-${it.exId}`}>
         {videoFor(it.exId) ? <VideoThumb exId={it.exId} className="h-12 w-[76px] rounded-[10px]" /> : <span className="grid h-12 w-[76px] shrink-0 place-items-center rounded-[10px]" style={{ background: C.card2 }}><Dumbbell className="h-5 w-5" style={{ color: C.lime }} /></span>}
-        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name(it.exId)}</span><span className="block text-[12px] tabular-nums" style={{ color: C.dim }}>{it.sets} × {it.reps} · rest {it.rest}s</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{name(it.exId)}</span><span className="block text-[12px] tabular-nums" style={{ color: C.dim }}>{it.sets} × {fmtReps(it.reps)}{it.rest ? ` · rest ${it.rest}s` : ""}</span>{it.note && <span className="block truncate text-[12px]" style={{ color: C.steel }}>{it.note}</span>}</span>
         <ChevronRight className="h-4 w-4 shrink-0" style={{ color: C.dim }} />
       </button></li>; })}</ul></Card></div>)}
     {watch && <ExerciseDetail ex={watch} data={data} onClose={() => setWatch(null)} />}
@@ -567,13 +573,7 @@ export function TrainTab({ data, update, list, onStart, say, onCoach, onGyms, on
       <Btn kind="soft" className="!px-3 !text-[16px] whitespace-nowrap" onClick={() => setLib(true)} testId="fit-open-library"><Search className="h-5 w-5 shrink-0" />Exercises</Btn>
     </div>
     <div id="fit-train-programs" className="scroll-mt-4" />
-    <Title>Programs</Title>
-    <div className="-mx-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">{PROGRAMS.map((p) => <CoverCard key={p.id} art={programArt(p)} onClick={() => setProg(p)} className={`!w-[250px] shrink-0 snap-start ${data.program?.id === p.id ? "!ring-2 !ring-[var(--fit-accent)]" : ""}`} tall testId={`fit-program-${p.id}`}>
-      <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.14em]" style={{ color: C.lime }}>{p.level}{data.program?.id === p.id && <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ background: C.lime, color: "var(--fit-on-accent)" }}>Current</span>}</span>
-      <span className="mt-1 block text-[18px] font-bold leading-tight">{p.name}</span>
-      <span className="mt-1 line-clamp-2 block text-[13px] leading-snug" style={{ color: C.steel }}>{p.blurb}</span>
-      <span className="mt-2 block text-[12px] font-semibold" style={{ color: C.steel }}>{p.daysPerWeek}×/week · {p.weeks} wk · {p.equipment}</span>
-    </CoverCard>)}</div>
+    <ProgramBrowser programs={PROGRAMS} data={data} onOpen={setProg} open={goto === "programs"} />
     <div id="fit-train-videos" className="scroll-mt-4" />
     <Title right={<button type="button" onClick={() => setLib(true)} className="text-[14px] font-semibold" style={{ color: C.lime }}>See all</button>}>Form videos</Title>
     <Chips label="Video group" value={group} onChange={setGroup} items={FORM_GROUPS.map((g) => ({ id: g.id, label: g.label }))} />
