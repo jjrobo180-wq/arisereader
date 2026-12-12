@@ -219,6 +219,7 @@ import { confirmPicked, lookupBook, type LookupDeps } from "./bookLookup";
 import type { BookCandidate, QuizVerification } from "../shared/bookMatch";
 import { checkBookContent, contentNotice, isKidSafeSuggestion } from "../shared/bookContent";
 import { answeredWithoutWeb, webFirst } from "./aiChatBackup";
+import { ownedPath } from "../shared/ownedPath";
 
 // Email helper using Resend REST API
 // Supports both direct API key and custom-cred proxy (for published sites)
@@ -9206,7 +9207,7 @@ export async function registerRoutes(
       if (!name) throw new Error('Every My World place needs a name.');
 
       const backgroundPath = raw?.backgroundPath ? String(raw.backgroundPath) : null;
-      if (backgroundPath && !backgroundPath.startsWith(`${studentId}/`)) throw new Error('A room picture does not belong to this child.');
+      if (backgroundPath && !ownedPath(backgroundPath, `${studentId}/`)) throw new Error('A room picture does not belong to this child.');
 
       const itemsRaw = Array.isArray(raw?.items) ? raw.items : [];
       if (itemsRaw.length > 20) throw new Error('Use up to 20 learning items in each place.');
@@ -9218,7 +9219,7 @@ export async function registerRoutes(
         const mediaPath = item?.mediaPath ? String(item.mediaPath) : null;
         const mediaType = item?.mediaType === 'video' ? 'video' : item?.mediaType === 'image' ? 'image' : null;
         if (!label) throw new Error('Every My World item needs a word.');
-        if (mediaPath && !mediaPath.startsWith(`${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
+        if (mediaPath && !ownedPath(mediaPath, `${studentId}/`)) throw new Error('A learning picture or video does not belong to this child.');
         const x = Math.max(0, Math.min(96, Number(item?.x) || 41));
         const y = Math.max(0, Math.min(96, Number(item?.y) || 41));
         const w = Math.max(4, Math.min(60, Number(item?.w) || 18));
@@ -9288,7 +9289,7 @@ export async function registerRoutes(
 
       const backgroundPath = String(req.body?.backgroundPath || '');
       const worldName = String(req.body?.worldName || 'room').trim().slice(0, 40);
-      if (!backgroundPath || !backgroundPath.startsWith(`${child.id}/`)) {
+      if (!backgroundPath || !ownedPath(backgroundPath, `${child.id}/`)) {
         return res.status(400).json({ message: 'Upload the room photo first.' });
       }
 

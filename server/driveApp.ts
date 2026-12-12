@@ -11,6 +11,7 @@
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { FREE_STORAGE_BYTES } from "@shared/driveApp";
+import { ownedPath } from "../shared/ownedPath";
 
 const BUCKET = "life-drive-photos";
 /** Small files can still come through this server (the old route). */
@@ -160,7 +161,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
     try {
       const userId = req.user?.id;
       const path = String(req.body?.path || "");
-      if (!userId || !path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!userId || !ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const name = String(req.body?.name || "").slice(0, 120) || undefined;
       const { data, error } = await deps.getAdminSupabase().storage.from(BUCKET).createSignedUrl(path, 3600, { download: name || true });
       if (error) throw error;
@@ -181,7 +182,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ message: "Sign in required." });
       const path = String(req.body?.path || "");
-      if (!path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const adminDb = deps.getAdminSupabase();
       const { data, error } = await adminDb.storage.from(BUCKET).createSignedUrl(path, 3600);
       if (error) throw error;
@@ -196,7 +197,7 @@ export function registerDriveAppRoutes(app: Express, authMiddleware: RequestHand
       const userId = req.user?.id;
       if (!userId) return res.status(401).json({ message: "Sign in required." });
       const path = String(req.body?.path || "");
-      if (!path.startsWith(`${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
+      if (!ownedPath(path, `${userId}/`)) return res.status(403).json({ message: "That file does not belong to this account." });
       const adminDb = deps.getAdminSupabase();
       const { error } = await adminDb.storage.from(BUCKET).remove([path]);
       if (error) throw error;

@@ -568,6 +568,8 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
 
   app.get("/api/mail/m/:id", auth, route(async (req, res, u) => {
     const id = String(req.params.id);
+    // An id is one name, never a path: "%2F.." in the address must not reach another account's mail.
+    if (!ids([id]).length) return res.status(404).json({ message: "That email is gone." });
     const m = await deps.store.getJson<Stored>(msgPath(u, id));
     if (!m) return res.status(404).json({ message: "That email is gone." });
     if (!m.read) await changeMail(deps, u, [id], { read: true });
@@ -636,6 +638,7 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
   /** One file of an email. */
   app.get("/api/mail/file/:id/:file", auth, route(async (req, res, u) => {
     const id = String(req.params.id), fileId = String(req.params.file);
+    if (!ids([id]).length || !ids([fileId]).length) return res.status(404).json({ message: "That file is gone." });
     const m = await deps.store.getJson<Stored>(msgPath(u, id));
     const f = m?.fileList.find((x) => x.id === fileId);
     if (!m || !f) return res.status(404).json({ message: "That file is gone." });

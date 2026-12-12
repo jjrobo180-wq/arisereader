@@ -12,6 +12,7 @@ import { cleanPage, type GuestEntry } from "../shared/earshotPage";
 import { cleanMedia, cleanPoll, cleanWebsite, forYouScore, hashtags, mentions, pollView, type Media, type PollData, type PollView } from "../shared/socialKit";
 import { cleanReason, moderateImages, moderateText, refusedWords, reportFiled } from "./socialModeration";
 import { registerSocialPlus } from "./podcastSocialPlus";
+import { ownedPath } from "../shared/ownedPath";
 
 export class SocialUnavailable extends Error {}
 export type Profile = { handle: string; name: string; bio: string; avatar: string; photo?: string; cover?: string; website?: string; location?: string; verified?: boolean; joined?: string };
@@ -863,7 +864,7 @@ export function registerSocialRoutes(app: Express, auth: RequestHandler, o: {
     const title = text(req.body?.title, 120), about = text(req.body?.about, 1200), path = text(req.body?.path, 200), artPath = text(req.body?.artPath, 200);
     const secs = Math.max(0, Math.min(86_400, Math.floor(Number(req.body?.secs) || 0)));
     const voter = o.voterOf(req);
-    const mineOnly = (p: string) => !p || p.startsWith(`${voter.replace(/[^A-Za-z0-9_-]/g, "")}/`);
+    const mineOnly = (p: string) => !p || ownedPath(p, `${voter.replace(/[^A-Za-z0-9_-]/g, "")}/`);
     if (notCreator(req, res)) return;
     if (!title) return res.status(400).json({ message: "Give your episode a title." });
     if (!path || !mineOnly(path) || !mineOnly(artPath)) return res.status(400).json({ message: "Upload the audio first." });
