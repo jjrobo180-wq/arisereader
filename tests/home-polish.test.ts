@@ -129,12 +129,14 @@ test("Stop paying for eight apps comes right after the top of the page, and says
 });
 
 test("the reading-gift banner and the 'actually get done' list are on the homepage, in its dark-and-amber look", () => {
-  // Prototypes 92 and 100 (the banner, right under the hero) and 7 (the list, right after Stop paying for 26 apps).
-  const hero = home.indexOf('id="hero"'), gift = home.indexOf('id="reading-gift"'), savings = home.indexOf('id="savings"');
+  // The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site". The gift is a thin strip
+  // above the site header; the list (prototype 7) comes right after Stop paying for 26 apps.
+  const strip = home.indexOf('id="reading-gift"'), header = home.indexOf('<header class="site-header">'), hero = home.indexOf('id="hero"'), savings = home.indexOf('id="savings"');
   const done = home.indexOf('id="get-done"'), plugins = home.indexOf('id="plugins"');
-  assert.ok(hero < gift && gift < savings && savings < done && done < plugins, "in that order");
-  assert.match(home, /<strong>\$4,800\+<\/strong><p>of reading tools, on us, this school year\.<\/p>/);
-  assert.match(home, /WE GAVE 555 KIDS FREE READING TOOLS\.<br><span>NOW LET US ORGANIZE YOUR LIFE\.<\/span>/);
+  assert.ok(strip > 0 && strip < header && header < hero && hero < savings && savings < done && done < plugins, "in that order");
+  assert.match(home, /<aside class="af-strip" id="reading-gift"/);
+  assert.ok(!home.includes("af-give"), "no big gift section any more");
+  assert.match(home, /We gave 555 kids <b>\$4,800\+<\/b> of free reading tools\.<span class="af-strip-later"> Now let us organize your life\.<\/span>/);
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
   assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
   assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do get checked off\.<\/h3>/);
@@ -147,5 +149,4 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
 
 test("the big headlines have room between letters and words (Dec 12, 2026)", () => {
   assert.match(polish, /\.mn-h2,\.mn-huge\{letter-spacing:-\.02em;word-spacing:\.06em;line-height:\.95\}/, "STOP PAYING, THINGS ON AN ARISE LIST, ONE DOWNLOAD.");
-  assert.match(polish, /\.af-give-copy h2\{letter-spacing:-\.015em;word-spacing:\.06em;line-height:1\}/, "WE GAVE 555 KIDS…");
 });
