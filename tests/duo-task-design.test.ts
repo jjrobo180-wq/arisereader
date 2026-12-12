@@ -21,3 +21,12 @@ test("the Duo viewer centres the phone, so a scaled-down phone fits the window",
   assert.match(html, /\.scaler\{position:absolute;top:50%;left:50%/);
   assert.match(html, /scaler\.style\.transform = "translate\(-50%, -50%\) scale\("/);
 });
+
+// The same audit: Home's number tiles ("Tasks due", "Events today") were four to a row by the screen's width, so in
+// half of the open Duo, or with only two tiles on, each tile was squeezed and its label wrapped under its icon.
+test("Home's number tiles fit the pane they're in, in every hub", () => {
+  const life = readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
+  assert.match(life, /md:grid-cols-3" : ""\} duo-book:grid-cols-2`\}>/);
+  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  assert.match(work, /md:grid-cols-4 duo-book:grid-cols-2">\n\s*\{tile\("To-dos open"/);
+});
