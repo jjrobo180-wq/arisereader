@@ -41,10 +41,13 @@ for (const look of LOOKS) {
   const errors = []; page.on("pageerror", (e) => errors.push(String(e?.message || e).slice(0, 160)));
   try {
     await page.goto(`${A}/duo-preview.html?sample=1`, { waitUntil: "domcontentloaded", timeout: 45000 });
-    await page.evaluate(() => { document.body.innerHTML = `<iframe id="f" src="/#/lifehub?pane=home" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`; document.body.style.margin = "0"; });
-    await page.waitForTimeout(7000);
+    const open = () => page.evaluate(() => { document.body.innerHTML = `<iframe id="f" src="/#/lifehub?pane=home" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>`; document.body.style.margin = "0"; });
     const frame = () => page.frames().find((x) => x !== page.mainFrame());
-    // Save the look into the sample's own workspace, the way Customize does, then open it again.
+    const ready = () => page.frameLocator("#f").locator("[data-phone-look], [data-testid=life-tab-apps], [data-testid=quiet-page-head]").first().waitFor({ state: "attached", timeout: 40000 });
+    await open();
+    await ready().catch(() => {});
+    await page.screenshot({ path: `${out}/${look.id}-before.jpg`, type: "jpeg", quality: 60 });
+    // Save the look into the sample's own workspace, the way Customize does, then open a fresh copy of it.
     await frame().evaluate(async (layoutPart) => {
       const r = await fetch("/api/arise-todo/workspace"); const b = await r.json();
       const workspace = b.workspace || {}; workspace.family = workspace.family || {};
@@ -52,8 +55,11 @@ for (const look of LOOKS) {
       workspace.family.layout = { ...(workspace.family.layout || {}), ...layoutPart, lookAt: at };
       sessionStorage.setItem("arise-sample:workspace:todo", JSON.stringify({ workspace, updatedAt: at }));
     }, look.layout);
-    await frame().evaluate(() => location.reload());
-    await page.waitForTimeout(7000);
+    await page.evaluate(() => { document.body.innerHTML = ""; });
+    await page.waitForTimeout(300);
+    await open();
+    await ready();
+    await page.waitForTimeout(2500);
     const f = page.frameLocator("#f");
     const brief = f.getByRole("button", { name: "Close the brief" });
     if (await brief.count()) { await brief.first().click(); await page.waitForTimeout(800); }
