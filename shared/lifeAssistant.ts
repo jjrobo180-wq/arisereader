@@ -931,7 +931,9 @@ export function galleryEntries(text: string | undefined): { id: string; name: st
  *  "Meal Prep" and "Cooked Fitness" and tried to add "fitInstalled"). */
 export function aboutPlugins(q: string, lastReply = ""): boolean {
   const t = q.toLowerCase();
-  if (/\b(plugins?|apps?|gallery|plugin store|install|recommend|suggest|what should i add|add (a|an|some|the|more)?\s*\w*\s*(plugin|app|tracker))\b/.test(t)) return true;
+  // Only plugin talk: a recipe or a book recommendation isn't (Dec 13, 2026: "recommend"/"suggest" alone was too wide).
+  if (/\b(plugins?|plugin store|gallery)\b/.test(t)) return true;
+  if (/\b(add|install|get|recommend|suggest|which|what|any|more|new|best|good)\b[^.?!]{0,40}\bapps?\b/.test(t)) return true;
   const yes = /^\s*(yes|yeah|yep|sure|ok(ay)?|please|do it|go ahead|add (them|it|those|all)|all of them|sounds good)\b/.test(t);
   return yes && /\b(plugins?|add (any|one|some|these|them)|in the plugin store)\b/i.test(lastReply);
 }

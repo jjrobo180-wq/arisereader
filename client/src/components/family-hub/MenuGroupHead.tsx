@@ -1,6 +1,6 @@
 // Which Plugins menu groups are open (shared/menuGroups.ts), kept on this device and the same in every hub and look.
 // Groups start folded, so the menu is a short list of group names; the group of the open plugin is always open.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { MAX_PINS, togglePin } from "@shared/menuGroups";
 
@@ -32,15 +32,38 @@ const pinsFromDevice = (hub: string): string[] => { try { const v = JSON.parse(l
 const pinsNow = new Map<string, string[]>();
 const readPins = (hub: string): string[] => { if (!pinsNow.has(hub)) pinsNow.set(hub, pinsFromDevice(hub)); return pinsNow.get(hub)!; };
 
-/** This hub's Pinned plugins (starred, in the order starred), kept on this device and the same on phone and computer. */
-export function usePinnedPlugins(hub: string): [string[], (id: string) => void] {
+/** This hub's Pinned plugins (starred, in the order starred). With `synced` (the hub's saved layout: its pins and a
+ *  way to save them) they're kept with the hub on the account, the same on every device and in the iPhone app (Dec 13,
+ *  2026: stars kept disappearing because they lived only in this browser's storage). Without it (the phone menu) the
+ *  stars are shared with the hub page through memory, and the hub page saves them. */
+export function usePinnedPlugins(hub: string, synced?: { pins?: string[]; save: (pins: string[]) => void }): [string[], (id: string) => void] {
   const [pins, setPins] = useState(() => readPins(hub));
-  useEffect(() => { setPins(readPins(hub)); const f = () => setPins(readPins(hub)); window.addEventListener(PIN_EVENT, f); return () => window.removeEventListener(PIN_EVENT, f); }, [hub]);
+  const sync = useRef(synced);
+  sync.current = synced;
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+  const keep = (next: string[]) => { pinsNow.set(hub, next); try { localStorage.setItem(PIN_KEY + hub, JSON.stringify(next)); } catch { /* kept for this visit */ } };
+  useEffect(() => {
+    setPins(readPins(hub));
+    const f = () => {
+      const now = readPins(hub); setPins(now);
+      const s = sync.current; if (s && !same(now, s.pins ?? [])) s.save(now);
+    };
+    window.addEventListener(PIN_EVENT, f); return () => window.removeEventListener(PIN_EVENT, f);
+  }, [hub]);
+  // The saved stars win over this device's; a hub saved before stars were kept with it takes this device's once.
+  const saved = synced?.pins;
+  const savedKey = saved ? saved.join("\n") : null;
+  useEffect(() => {
+    const s = sync.current; if (!s) return;
+    const device = readPins(hub);
+    if (saved) { if (!same(device, saved)) { keep(saved.slice(0, MAX_PINS)); setPins(saved.slice(0, MAX_PINS)); window.dispatchEvent(new Event(PIN_EVENT)); } }
+    else if (device.length) s.save(device);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hub, savedKey, !!synced]);
   const toggle = (id: string) => {
     const next = togglePin(readPins(hub), id);
     if (!next) { window.alert(`Pinned is full: ${MAX_PINS} plugins at most. Unstar one first.`); return; }
-    pinsNow.set(hub, next);
-    try { localStorage.setItem(PIN_KEY + hub, JSON.stringify(next)); } catch { /* kept for this visit */ }
+    keep(next);
     setPins(next); window.dispatchEvent(new Event(PIN_EVENT));
   };
   return [pins, toggle];

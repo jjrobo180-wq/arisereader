@@ -607,7 +607,6 @@ function TeacherHubPage() {
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
-  const [menuPins, toggleMenuPin] = usePinnedPlugins(space ? `space:${space.id}` : "hub");
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
   /** Sheets, Drive and Drop: built for LifeHub, offered here too (App Store). Each opens full-page
@@ -994,6 +993,8 @@ function TeacherHubPage() {
   }, []);
   useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id]);
   const setLayout = (next: HubLayout) => { const stamped = stampLook(layout, next); setWorkspace((p) => ({ ...p, layout: stamped })); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
+  // Stars are saved with this hub (after setLayout, which they use).
+  const [menuPins, toggleMenuPin] = usePinnedPlugins(space ? `space:${space.id}` : "hub", { pins: layout.menuPins, save: (pins) => setLayout({ ...layout, menuPins: pins }) });
   /** A look runs as its own system, everywhere but the Duo's book view and split-screen panes. */
   const osOn = !!hubLook.look && duo.mode !== "book" && !inDuoPane();
   const workHeaderHidden = useAutoHideHeader(true);
@@ -1908,11 +1909,11 @@ function TeacherHubPage() {
                   {home && navItem(home, menu.indexOf(home))}
                   {essentials.length > 0 && <>
                     <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
-                    {essentials.map((r) => <div key={`ess-${r.id}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}</div>)}
+                    {essentials.map((r) => <div key={`ess-${r.id}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on={menuPins.includes(r.id ?? r.label)} label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
                   </>}
                   {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its
                       name (shared/menuGroups.ts, Dec 7, 2026). */}
-                  {(() => { const pinned = menuPins.map((id) => rest.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
+                  {(() => { const pinned = menuPins.map((id) => rows.find((r) => (r.id ?? r.label) === id)).filter((r): r is (typeof rows)[number] => !!r); return pinned.length > 0 && <>
                     <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
                     {pinned.map((r) => <div key={`pin-${r.id ?? r.label}`} className="quiet-pinrow" onClickCapture={() => noteMenuOpen(useHub, r.label)}>{r.node}<PinStar on label={r.label} onToggle={() => toggleMenuPin(r.id ?? r.label)} /></div>)}
                   </>; })()}
@@ -1931,8 +1932,16 @@ function TeacherHubPage() {
               }
               // Home, then Arise Learning (teachers and admins; parents have it in LifeHub), then everything else in
               // one list, in the order you set: no line between built-in apps and plugins.
+              // Classic menu on a computer: starred plugins in their own Pinned list on top too (Dec 13, 2026).
+              const classicPins = !across && !deskTop && !deskCompact ? menuPins.filter((k) => k !== "home" && (extraByKey.has(k) || byId.has(k))) : [];
               return <>
                 {home && <Fragment key="home-and-learning">{navItem(home, menu.indexOf(home))}{(user.role === "teacher" || user.isAdmin) && learning}{adminBlock}</Fragment>}
+                {classicPins.length > 0 && <div key="classic-pinned" className="hidden w-full md:block" data-testid="classic-pinned">
+                  <div className="classic-pinned-head">Pinned</div>
+                  {classicPins.map((k) => { const x = extraByKey.get(k); const g = byId.get(k); const label = x ? x.label : g ? groupLabel(g.id, visible) : k;
+                    return <div key={`cpin-${k}`} className="classic-pinrow">{x ? extraRow(x) : g ? navItem(g, menu.indexOf(g)) : null}<PinStar on label={label} onToggle={() => toggleMenuPin(k)} /></div>; })}
+                  <div className="classic-pinned-head">All plugins</div>
+                </div>}
                 {foldMenu(menuOrder.map((id) => ({ id })), menuFolders)
                   .filter((entry) => entry.kind === "item" || entry.items.length > 0 || entry.folder.items.length === 0)
                   .map((entry) => {

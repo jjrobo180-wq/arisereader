@@ -167,6 +167,9 @@ export type AnyLayout = {
   menuSort?: MenuSort;
   /** How Side hubs shows each hub on a phone (the owner, Dec 5, 2026): a letter in a square or a circle, or its name. */
   sideMark?: SideMark;
+  /** The menu's starred plugins (Pinned), in the order starred (Dec 13, 2026). Saved with the hub, so stars are the
+   *  same on every device and in the iPhone app, and don't disappear when a browser clears its storage. */
+  menuPins?: string[];
   /** LifeHub's and FamilyHub's accent colour (Dec 11, 2026, like WorkHub's, which keeps its own with the workspace):
    *  a six-digit hex, or not set for the usual purple. */
   accent?: string;
@@ -296,7 +299,8 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   const sideMark: SideMark | null = SIDE_MARKS.some((m) => m.id === r.sideMark) ? r.sideMark : null;
   return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
-    ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}) };
+    ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
+    ...(Array.isArray(r.menuPins) ? { menuPins: cleanIds(r.menuPins, 20) } : {}) };
 }
 
 /** WorkHub's saved layout made safe. `pinnable`: installed Kit-plugin/Notes-app ids (see pinId) that may be pinned to Home. */

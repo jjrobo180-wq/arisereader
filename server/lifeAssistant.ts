@@ -221,7 +221,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       const beforeTurn = turns[turns.length - 2];
       const lastReply = beforeTurn?.role === "assistant" && typeof beforeTurn.content === "string" ? beforeTurn.content : "";
       const gallery = galleryEntries(more.gallery);
-      if (more.gallery && last?.role === "user" && aboutPlugins(lastText, lastReply)) { extra = `\n\nTheir gallery:\n${more.gallery.slice(0, 30000)}\nSuggest and add ONLY plugins from this list, by these exact names and ids.`; looked.push("gallery"); }
+      if (more.gallery && last?.role === "user" && aboutPlugins(lastText, lastReply)) { extra = `\n\nTheir gallery:\n${more.gallery.slice(0, 30000)}\nIf you suggest or add any plugin, use ONLY plugins from this list, by these exact names and ids.`; looked.push("gallery"); }
       let answer = readAnswer(await call(extra));
       let searched = "";
       let found = "";

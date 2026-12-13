@@ -216,10 +216,10 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const grouped = (list: PhoneMenuItem[], draw: (item: PhoneMenuItem, i: number) => ReactNode, headClass = "plm-group") => {
     // Tasks, Calendar and Notes in their own section on top, always open (Dec 12, 2026); not repeated below.
     const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
-    const pinned = pins.map((id) => rest.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
+    const pinned = pins.map((id) => list.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
     return <>
       {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
-      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{draw(item, list.indexOf(item))}</Fragment>)}
+      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)))}</Fragment>)}
       {/* Pinned: the starred plugins, on top and always open (20 at most). */}
       {pinned.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-pinned">Pinned</div>}
       {pinned.map((item) => starred(item, draw(item, list.indexOf(item))))}

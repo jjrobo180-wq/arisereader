@@ -514,7 +514,10 @@ test("plugin talk gets the real Plugin Store list, and made-up plugin ids are ca
   assert.deepEqual(g.map((x) => x.id), ["life-budget", "life-bills", "life-meals"]);
   assert.equal(g[0].name, "Budget");
   assert.equal(aboutPlugins("what plugins should I add?"), true);
-  assert.equal(aboutPlugins("recommend something for my health"), true);
+  assert.equal(aboutPlugins("recommend an app for my health"), true);
+  assert.equal(aboutPlugins("recommend a dinner recipe"), false);
+  assert.equal(aboutPlugins("suggest a book to read"), false);
+  assert.equal(aboutPlugins("which apps can track sleep?"), true);
   assert.equal(aboutPlugins("Sure", "Would you like me to add any of these plugins for you?"), true);
   assert.equal(aboutPlugins("Sure", "Want me to remind you at 5?"), false);
   assert.equal(aboutPlugins("move my dentist to Friday"), false);

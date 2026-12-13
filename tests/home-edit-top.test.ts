@@ -11,3 +11,11 @@ test("Home has a small Edit button at the top that opens the same editing (move,
   // Both hubs' Home pages are this component.
   for (const f of ["client/src/components/family-hub/FamilyHome.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<HomeParts /, f);
 });
+
+test("the top Edit button has its own row and isn't hidden behind Home's first card (Dec 13, 2026)", () => {
+  const src = readFileSync("client/src/components/teacher-hub/HubHomeEdit.tsx", "utf8");
+  const top = src.indexOf('data-testid="home-edit-top"');
+  const row = src.lastIndexOf("<div", top);
+  assert.match(src.slice(row, top), /^<div className="relative z-10 flex justify-end">/);
+  assert.ok(!/-mb-2 flex justify-end/.test(src));
+});

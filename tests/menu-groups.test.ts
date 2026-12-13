@@ -103,12 +103,39 @@ test("the ⋯ menu on a menu row sits on the screen, so a narrow side menu never
   assert.ok(!/className="absolute right-0 top-full z-\[80\]/.test(src), "no longer hangs off the row inside the side menu");
 });
 
-test("a hovered menu row shows only its ⋯, so the plugin's name isn't cut short (Dec 12, 2026)", () => {
+test("a hovered menu row shows its ⋯ and its star, not the × and arrows (Dec 12–13, 2026)", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.quiet-pinrow:is\(:hover, :focus-within\) \.group\\\/navitem > \[data-item-menu\],/);
   assert.match(css, /\.quiet-pinrow \.group\\\/navitem > \[data-item-menu\]:has\(\[aria-expanded="true"\]\) \{ display: flex !important; \}/);
-  assert.ok(!/\.quiet-pinrow:is\(:hover, :focus-within\) \.menu-star \{ display: inline-flex; \}/.test(css), "the unpinned star stays hidden (Pin is in the ⋯ menu)");
+  assert.match(css, /\.quiet-pinrow:is\(:hover, :focus-within\) \.menu-star \{ display: inline-flex; \}/, "the star shows on hover again (Dec 13, 2026)");
   assert.match(readFileSync("client/src/components/hub-pieces/AppItemMenu.tsx", "utf8"), /data-item-menu=""/);
   // Tasks, Calendar and Notes rows get the same treatment.
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /essentials\.map\(\(k\) => <div key=\{`ess-\$\{k\}`\} className="quiet-pinrow">/);
+});
+
+// "I want to be able to star a plugin so that it will show up separately in the menu… all hubs, all profiles, all
+// themes, period" (the owner, Dec 13, 2026).
+test("stars: on every row, in Pinned, in the Classic menu too, and saved with the hub", () => {
+  const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  const phone = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  const hook = readFileSync("client/src/components/family-hub/MenuGroupHead.tsx", "utf8");
+  // Tasks, Calendar and Notes can be starred too, and a starred one shows in Pinned.
+  assert.match(life, /className="quiet-pinrow">\{renderSectionItems\(\[k\], true\)\}<PinStar on=\{menuPins\.includes\(k\)\}[^\n]*\n[\s\S]*?const pinned = menuPins\.filter\(\(k\) => lifeMenuKeys\.includes\(k\) && k !== "home"\)/);
+  assert.match(work, /const pinned = menuPins\.map\(\(id\) => rows\.find/);
+  assert.match(phone, /const pinned = pins\.map\(\(id\) => list\.find/);
+  assert.match(phone, /essentials\.map\(\(item\) => <Fragment key=\{`ess-\$\{item\.id\}`\}>\{starred\(item,/);
+  // The Classic menu gets a Pinned list too, in both kinds of hub.
+  assert.match(life, /data-testid="classic-pinned"/);
+  assert.match(work, /data-testid="classic-pinned"/);
+  // Saved with the hub's layout, so they're the same on every device and the iPhone app.
+  assert.match(life, /usePinnedPlugins\([^\n]*\{ pins: layout\.menuPins, save: \(pins\) => setLayout\(\{ \.\.\.layout, menuPins: pins \}\) \}\)/);
+  assert.match(work, /usePinnedPlugins\([^\n]*\{ pins: layout\.menuPins, save: \(pins\) => setLayout\(\{ \.\.\.layout, menuPins: pins \}\) \}\)/);
+  assert.match(hook, /synced\?: \{ pins\?: string\[\]; save: \(pins: string\[\]\) => void \}/);
+});
+
+test("a hub's layout keeps its stars", async () => {
+  const { cleanLifeLayout } = await import("../shared/lifeLayout");
+  assert.deepEqual(cleanLifeLayout({ menuPins: ["tasks", "x:habits", 4, "notes"] }).menuPins, ["tasks", "x:habits", "notes"]);
+  assert.equal(cleanLifeLayout({}).menuPins, undefined);
 });

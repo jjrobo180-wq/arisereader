@@ -642,12 +642,14 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
    short. They now take no room until the row is hovered or has focus; a pinned star stays. The menu can also be
    dragged wider (QuietMenuResizer). */
 @media (hover: hover) {
-  /* Hovered or with its ⋯ open, a row shows only the ⋯ (Dec 12, 2026: the ×, the arrows and the star all appeared
-     and cut the name to "Bills & …"). Pin, Move up/down and Remove are all in the ⋯ menu; a pinned star stays. */
+  /* Hovered or with its ⋯ open, a row shows its ⋯ and its star (the owner, Dec 13, 2026: "I want to be able to star
+     a plugin… all hubs, all profiles, all themes, period"). The × and the move arrows stay in the ⋯ menu, so names
+     still have room. A starred plugin's star always shows. */
   .quiet-pinrow .group\/navitem > :not(:first-child) { display: none !important; }
   .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > [data-item-menu],
   .quiet-pinrow .group\/navitem > [data-item-menu]:has([aria-expanded="true"]) { display: flex !important; }
   .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
+  .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
   /* Showing the tools must not move the menu (Dec 12, 2026: "Fix the jumping menu"): the ⋯ and arrows fit inside
      the row's own height and the name stays on one line, so a hovered row no longer grows and jumps. */
   .quiet-pinrow .group\/navitem > :not(:first-child), .quiet-pinrow .menu-star { max-height: 28px; align-self: center; }
@@ -685,3 +687,8 @@ aside[data-quiet-menu] button.quiet-group > .plm-group-count { margin-left: auto
 aside[data-quiet-menu] div.quiet-group { padding-left: 10px; }
 /* Night: a tapped, pressed or hovered card, tile or row never turns white (Dec 13, 2026: "can't see through the white"). */
 html[data-hub-night="1"] :is([class*="hover:bg-white"],[class*="hover:bg-slate-5"],[class*="hover:bg-slate-1"],[class*="hover:bg-gray-"],[class*="hover:bg-[#f"],[class*="hover:bg-[#e"]):not([data-light-island] *):hover,html[data-hub-night="1"] :is([class*="active:bg-white"],[class*="active:bg-slate-"],[class*="active:bg-gray-"],[class*="active:bg-[#f"]):not([data-light-island] *):active{background-color:var(--qn-hover,#2c2c2c)!important}
+
+/* The Classic menu's Pinned list (Dec 13, 2026): starred plugins above the rest, each with its star. */
+.classic-pinrow { display: flex; align-items: center; gap: 2px; width: 100%; }
+.classic-pinrow > :first-child { flex: 1 1 0%; min-width: 0; }
+.classic-pinned-head { padding: 10px 16px 4px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #64748b; }

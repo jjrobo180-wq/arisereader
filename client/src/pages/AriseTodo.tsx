@@ -984,7 +984,6 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
   useBankFeed(space, token, setFamily, sync.loaded && !sync.recovery, !!data.family.sections.money);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
-  const [menuPins, toggleMenuPin] = usePinnedPlugins(space === "life" ? "todo" : space === "family" ? "family" : `space:${space.slice(7)}`);
   const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,
     addBill: (b: Omit<Family["bills"][number], "id" | "paid">) => setFamily((f) => ({ ...f, bills: [...f.bills, { ...b, id: uid(), paid: [] }] })) }), [space, hubTitle, family.bills, setFamily]);
   // Open hubs automatically (lib/hubAutoOpen.ts): this device keeps a copy of LifeHub's rules for every hub.
@@ -1129,6 +1128,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     return () => { gone = true; };
   }, [user?.id, setupChecked]);
   const setLayout = (next: LifeLayout) => { const stamped = stampLook(layout, next); setFamily((f) => ({ ...f, layout: stamped })); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
+  // Stars are saved with this hub (after setLayout, which they use).
+  const [menuPins, toggleMenuPin] = usePinnedPlugins(space === "life" ? "todo" : space === "family" ? "family" : `space:${space.slice(7)}`, { pins: layout.menuPins, save: (pins) => setLayout({ ...layout, menuPins: pins }) });
   // The current theme's structural feel, reused for the task list's row style below (see
   // shared/appThemes.ts's HubTheme.homeLayout) — "cards" (today's) for Classic/Sunrise/Forest,
   // a dense tap-chip wrap for Tile/Candy, bracketed text lines for Old Computer, and a quiet
@@ -2149,11 +2150,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             {/* Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026). */}
             {(() => { const { essentials } = splitMenuEssentials(lifeMenuKeys, (k) => k); return essentials.length > 0 && <>
               <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
-              {essentials.map((k) => <div key={`ess-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}</div>)}
+              {essentials.map((k) => <div key={`ess-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on={menuPins.includes(k)} label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
             {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its name
                 (shared/menuGroups.ts, Dec 7, 2026). */}
-            {(() => { const pinned = menuPins.filter((k) => lifeMenuKeys.includes(k) && !isMenuEssential(k)); return pinned.length > 0 && <>
+            {(() => { const pinned = menuPins.filter((k) => lifeMenuKeys.includes(k) && k !== "home"); return pinned.length > 0 && <>
               <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
               {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
@@ -2167,7 +2168,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
                 {on && keys.map((k) => <div key={k} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on={menuPins.includes(k)} label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
               </Fragment>;
             })}
-          </> : renderSectionItems(lifeMenuKeys, false)}
+          </> : <>
+            {/* Classic menu: starred plugins in their own Pinned list on top too (Dec 13, 2026). Star one from its ⋯. */}
+            {(() => { const pinned = (dsk === "left" || dsk === "right") ? menuPins.filter((k) => lifeMenuKeys.includes(k) && k !== "home") : []; return pinned.length > 0 && <div className="hidden w-full lg:block" data-testid="classic-pinned">
+              <div className="classic-pinned-head">Pinned</div>
+              {pinned.map((k) => <div key={`cpin-${k}`} className="classic-pinrow">{renderSectionItems([k], false)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
+              <div className="classic-pinned-head">All plugins</div>
+            </div>; })()}
+            {renderSectionItems(lifeMenuKeys, false)}
+          </>}
 
         </nav>
         {quiet && <div className="quiet-label">Settings</div>}
