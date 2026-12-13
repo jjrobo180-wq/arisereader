@@ -104,7 +104,7 @@ test("it runs from LifeHub and FamilyHub, and every app page and Family & settin
   assert.match(todo, /useFamilyTransfer\(\{ space: familySpace \? "family" : "life", on: sync\.loaded && !sync\.recovery/);
   assert.match(todo, /shown === "family" \? <div className="space-y-6">\{familySpace \? LIFE_VIEWS\.family!\(appProps\) : <Members \{\.\.\.appProps\} personal \/>\}\{!familySpace && <HubAutoOpenSettings [^\n]*\/>\}<MoveBetweenHubs /);
   // Move is in a ··· menu since Dec 6, 2026 (the owner picked prototype 2), on the hub line's row since Dec 7.
-  assert.match(todo, /<PhoneRailStrip className="min-w-0 flex-1" [^\n]*\/>\{!osCore && !isSuperApp\(shown\) && moveButton\}/);
+  assert.match(todo, /<PhoneRailStrip className="min-w-0 flex-1" [^\n]*\/>\{!osCore && !isPluginApp\(shown\) && moveButton\}/);
   assert.match(todo, /<SuperHeadExtra\.Provider value=\{moveButton\}>/, "a plugin's Move button sits in its heading row");
   assert.match(todo, /banner=\{<>\{moveButton && <div className="flex justify-end">\{moveButton\}<\/div>\}/);
   const hook = readFileSync("client/src/lib/useFamilyTransfer.ts", "utf8");
