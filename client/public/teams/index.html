@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arise To Do for Teams · Pick your team size and pay</title>
+<meta name="description" content="Arise All Access for everyone at your company: $12 a person a month, or $10 a person a month paid yearly. Pick how many people, pay, and invite your team.">
+<link rel="canonical" href="https://arisetodo.com/teams/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arise To Do">
+<meta property="og:url" content="https://arisetodo.com/teams/">
+<meta property="og:title" content="Arise To Do for Teams">
+<meta property="og:description" content="Arise All Access for your whole team, on one bill. Pick how many people and pay.">
+<meta property="og:image" content="https://arisetodo.com/todo-og.png">
+<meta name="theme-color" content="#0b0b0d">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Arise To Do Team","description":"Arise All Access for everyone at your company, on one bill: every plugin, AI and 1,500 minutes of AI note taking a month for each person.","brand":{"@type":"Brand","name":"Arise To Do"},"url":"https://arisetodo.com/teams/","offers":[{"@type":"Offer","name":"Team, monthly","price":"12.00","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"12.00","priceCurrency":"USD","unitText":"person per month"},"url":"https://arisetodo.com/teams/"},{"@type":"Offer","name":"Team, yearly","price":"120.00","priceCurrency":"USD","priceSpecification":{"@type":"UnitPriceSpecification","price":"120.00","priceCurrency":"USD","unitText":"person per year"},"url":"https://arisetodo.com/teams/"}]}</script>
+
+<link rel="icon" type="image/svg+xml" href="/todo-favicon.svg?v=20261012" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap">
+<!-- Arise To Do Team checkout (Dec 12, 2026; the owner: "build checkout where a company picks how many people and
+     pays"). A Business Hub company's owner or admin picks 3 to 50 people and monthly or yearly, and pays with Stripe
+     (server/plans.ts /api/team/*). Its people (not guests) each get Arise All Access, first to join first.
+     Prices: shared/teams.ts. Signed out, the choice is kept and the page opens again after signing in
+     (client/src/lib/teamCheckout.ts). -->
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#0b0b0d;color:#f4f4f5;font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{font:800 18px/1 Poppins,Inter,sans-serif;text-decoration:none}
+.logo b{color:#f59e0b}
+.nav a{margin-left:18px;font-size:14px;color:#a1a1aa;text-decoration:none}
+.nav a:hover{color:#fff}
+.hero{padding:40px 0 26px;text-align:center}
+.kick{font:800 12px/1 Inter,sans-serif;letter-spacing:.18em;color:#f59e0b;text-transform:uppercase}
+h1{font:900 clamp(34px,6vw,58px)/1.02 Poppins,Inter,sans-serif;letter-spacing:-.02em;margin:14px 0 12px}
+.sub{color:#a1a1aa;font-size:17px;line-height:1.55;max-width:620px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:22px;margin:30px 0 60px;align-items:start}
+.card{background:#151518;border:1px solid #26262b;border-radius:24px;padding:28px}
+.card h2{font:800 22px/1.2 Poppins,Inter,sans-serif;margin:0 0 6px}
+.muted{color:#a1a1aa}
+.lbl{display:block;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#a1a1aa;margin:22px 0 10px}
+.toggle{display:inline-flex;background:#0b0b0d;border:1px solid #26262b;border-radius:999px;padding:4px}
+.toggle button{border:0;background:transparent;color:#d4d4d8;font:700 14px Inter,sans-serif;padding:10px 16px;border-radius:999px;cursor:pointer;min-height:42px}
+.toggle button[aria-pressed=true]{background:#f59e0b;color:#111}
+.save{font-size:11px;font-weight:800;margin-left:6px;padding:2px 6px;border-radius:999px;background:rgba(0,0,0,.18)}
+.stepper{display:flex;align-items:center;gap:14px}
+.stepper button{width:52px;height:52px;border-radius:16px;border:1px solid #333;background:#1f1f23;color:#fff;font-size:26px;cursor:pointer}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper input{width:110px;height:52px;border-radius:16px;border:1px solid #333;background:#0b0b0d;color:#fff;font:800 26px Poppins,Inter,sans-serif;text-align:center}
+.range{width:100%;margin-top:14px;accent-color:#f59e0b}
+select{width:100%;min-height:48px;border-radius:14px;border:1px solid #333;background:#0b0b0d;color:#fff;font:600 15px Inter,sans-serif;padding:0 12px}
+.total{margin-top:24px;padding:18px;border-radius:18px;background:linear-gradient(135deg,rgba(245,158,11,.16),rgba(245,158,11,.04));border:1px solid rgba(245,158,11,.4)}
+.total .big{font:900 40px/1 Poppins,Inter,sans-serif}
+.total .big small{font:600 15px Inter,sans-serif;color:#d4d4d8}
+.total p{margin:8px 0 0;color:#d4d4d8;font-size:14px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:54px;margin-top:18px;border:0;border-radius:16px;background:#f59e0b;color:#111;font:800 16px Inter,sans-serif;cursor:pointer;text-decoration:none}
+.btn:hover{background:#fbbf24}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.ghost{background:#1f1f23;color:#fff;border:1px solid #333}
+.btn.ghost:hover{background:#26262b}
+.err{margin-top:12px;color:#fca5a5;font-size:14px;line-height:1.45}
+.ok{margin:0 0 18px;padding:14px 16px;border-radius:16px;background:#052e1a;border:1px solid #14532d;color:#bbf7d0;font-size:15px;line-height:1.5}
+ul.inc{list-style:none;margin:14px 0 0;padding:0}
+ul.inc li{position:relative;padding:8px 0 8px 28px;color:#e4e4e7;font-size:15px;line-height:1.45;border-top:1px solid #222}
+ul.inc li:first-child{border-top:0}
+ul.inc li::before{content:"";position:absolute;left:2px;top:13px;width:14px;height:8px;border-left:3px solid #f59e0b;border-bottom:3px solid #f59e0b;transform:rotate(-45deg)}
+.stat{display:flex;gap:12px;margin-top:16px}
+.stat div{flex:1;background:#0b0b0d;border:1px solid #26262b;border-radius:16px;padding:14px}
+.stat b{display:block;font:800 26px Poppins,Inter,sans-serif}
+.stat span{font-size:12px;color:#a1a1aa}
+.small{font-size:13px;line-height:1.5;color:#8b8b93;margin-top:14px}
+footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:13px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}.nav a:not(:last-child){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header><a class="logo" href="/">Arise <b>To Do</b></a><nav class="nav"><a href="/#pricing">Pricing</a><a href="/plugin-store/">Plugin Store</a><a href="/app#/signin">Sign in</a></nav></header>
+ <section class="hero">
+  <div class="kick">Arise To Do for Teams</div>
+  <h1>Your whole team,<br>one bill.</h1>
+  <p class="sub">Pick how many people, pay, and invite your team. Everyone gets Arise All Access: every plugin, AI and 1,500 minutes of AI note taking a month.</p>
+ </section>
+ <div class="grid">
+  <section class="card" id="buy" aria-live="polite">
+   <div id="notice"></div>
+   <div id="box"><p class="muted">Loading…</p></div>
+  </section>
+  <aside class="card">
+   <h2>What each person gets</h2>
+   <ul class="inc">
+    <li>All 550+ plugins, including premium fitness and health apps</li>
+    <li>AI built in, and 1,500 minutes of AI note taking a month</li>
+    <li>WorkHub, Business Hub, tasks, calendars, Docs, Sheets and Slides</li>
+    <li>Works on iPhone, Mac, Windows and the web</li>
+    <li>Add or remove people anytime; the bill follows</li>
+   </ul>
+   <p class="small">Over 50 people? <a href="mailto:support@arisetodo.com?subject=Arise%20To%20Do%20Enterprise">Talk to us</a> about Enterprise pricing and paying by invoice.</p>
+  </aside>
+ </div>
+</div>
+<footer><div class="wrap">© Arise To Do · <a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · Payments by Stripe. Cancel anytime.</div></footer>
+<script>
+(() => {
+  const T = { month: 1200, year: 12000, min: 3, max: 50 };
+  const $ = (id) => document.getElementById(id);
+  const box = $("box"), notice = $("notice");
+  const money = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const clamp = (n) => Math.min(T.max, Math.max(T.min, Math.floor(Number(n)) || T.min));
+  const token = () => {
+    try {
+      const m = /(?:^|;\s*)arise_session=([^;]+)/.exec(document.cookie);
+      const raw = (m && decodeURIComponent(m[1])) || localStorage.getItem("arise_session_backup");
+      const t = raw && JSON.parse(atob(raw)).token;
+      return typeof t === "string" && t ? t : null;
+    } catch { return null; }
+  };
+  const api = async (path, body) => {
+    const r = await fetch(path, { method: body ? "POST" : "GET", headers: { ...(body ? { "Content-Type": "application/json" } : {}), Authorization: "Bearer " + token() }, body: body ? JSON.stringify(body) : undefined, credentials: "same-origin" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || "Something went wrong. Please try again."); e.status = r.status; throw e; }
+    return j;
+  };
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("arise_team_pick") || "{}"); } catch { return {}; } })();
+  const st = { people: clamp(saved.people || 5), yearly: saved.yearly === true, ws: saved.ws || "", busy: false, data: null };
+  const keep = () => { try { localStorage.setItem("arise_team_pick", JSON.stringify({ people: st.people, yearly: st.yearly, ws: st.ws })); } catch {} };
+
+  // The picker: billing, people and the total.
+  const picker = (minPeople) => {
+    const per = st.yearly ? T.year : T.month;
+    const total = per * st.people;
+    return `
+    <span class="lbl">Billing</span>
+    <div class="toggle" role="group" aria-label="Billing"><button type="button" data-bill="month" aria-pressed="${!st.yearly}">Monthly</button><button type="button" data-bill="year" aria-pressed="${st.yearly}">Yearly<span class="save">Save 17%</span></button></div>
+    <label class="lbl" for="people">How many people</label>
+    <div class="stepper"><button type="button" data-step="-1" aria-label="One fewer person" ${st.people <= Math.max(T.min, minPeople) ? "disabled" : ""}>−</button>
+     <input id="people" type="number" inputmode="numeric" min="${Math.max(T.min, minPeople)}" max="${T.max}" value="${st.people}" aria-label="People">
+     <button type="button" data-step="1" aria-label="One more person" ${st.people >= T.max ? "disabled" : ""}>+</button></div>
+    <input class="range" type="range" min="${T.min}" max="${T.max}" value="${st.people}" aria-label="People" data-range>
+    <div class="total" data-testid="team-total"><div class="big">${money(total)} <small>/ ${st.yearly ? "year" : "month"}</small></div>
+     <p>${st.people} people × ${money(per)} a person a ${st.yearly ? "year" : "month"}${st.yearly ? ` (${money(per / 12)} a month each)` : ""}. Tax may be added. Cancel anytime.</p></div>`;
+  };
+  const wire = (minPeople, onChange) => {
+    box.querySelectorAll("[data-bill]").forEach((b) => b.onclick = () => { st.yearly = b.dataset.bill === "year"; keep(); onChange(); });
+    box.querySelectorAll("[data-step]").forEach((b) => b.onclick = () => { st.people = Math.max(minPeople, clamp(st.people + Number(b.dataset.step))); keep(); onChange(); });
+    const inp = $("people"); if (inp) inp.onchange = () => { st.people = Math.max(minPeople, clamp(inp.value)); keep(); onChange(); };
+    const rg = box.querySelector("[data-range]"); if (rg) rg.oninput = () => { st.people = Math.max(minPeople, clamp(rg.value)); keep(); onChange(true); };
+  };
+  const err = (e) => { const el = box.querySelector(".err") || box.appendChild(Object.assign(document.createElement("p"), { className: "err" })); el.textContent = e.message || String(e); };
+
+  const signedOut = () => {
+    const draw = (fromRange) => {
+      box.innerHTML = `<h2>Pick your team</h2><p class="muted">You can change the number of people anytime.</p>${picker(T.min)}
+        <button class="btn" type="button" id="go">Continue</button>
+        <p class="small">Next, sign in or make a free account (pick <b>For my business</b>). You'll come straight back here to pay.</p>`;
+      wire(T.min, draw);
+      if (fromRange) box.querySelector("[data-range]").focus();
+      $("go").onclick = () => { keep(); try { localStorage.setItem("arise_team_return", JSON.stringify({ url: "/teams/", at: Date.now() })); } catch {} location.href = "/app#/signin?create"; };
+    };
+    draw();
+  };
+
+  const signedIn = (d) => {
+    const mine = d.companies || [];
+    if (!mine.length) {
+      box.innerHTML = `<h2>Set up your company first</h2><p class="muted">A Team plan pays for the people in your company in Arise Business Hub. Set up your company there, then come back to pick your team size.</p>
+        <a class="btn" href="/app#/businesshub">Open Business Hub</a>`;
+      try { localStorage.setItem("arise_team_return", JSON.stringify({ url: "/teams/", at: Date.now() })); } catch {}
+      return;
+    }
+    const pick = mine.find((c) => c.id === st.ws) || mine.find((c) => c.plan && c.plan.live) || mine.find((c) => c.canBuy) || mine[0];
+    st.ws = pick.id;
+    const chooser = mine.length > 1 ? `<label class="lbl" for="ws">Company</label><select id="ws">${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === pick.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>` : "";
+    const wireChooser = () => { const s = $("ws"); if (s) s.onchange = () => { st.ws = s.value; keep(); signedIn(d); }; };
+    const p = pick.plan;
+    if (p && p.live) {
+      const per = p.interval === "year" ? T.year : T.month;
+      const ends = p.endsAt ? new Date(p.endsAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }) : "";
+      if (!p.canManage) {
+        box.innerHTML = `<h2>${esc(pick.name)} has a Team plan</h2>${chooser}<div class="stat"><div><b>${pick.people}</b><span>people</span></div><div><b>${p.seats}</b><span>seats paid for</span></div></div>
+          <p class="small">${p.paidBy === "you" ? "" : "Another admin pays for it, so only they can change it."} ${d.seat === pick.id ? "You have a seat: All Access is on for you." : pick.people > p.seats ? "Every seat is taken. Ask whoever pays to add more." : ""}</p>`;
+        wireChooser(); return;
+      }
+      // Start at what's paid for now; the stepper changes it from there.
+      if (st.planFor !== pick.id + p.seats) { st.planFor = pick.id + p.seats; st.people = p.seats; }
+      st.people = Math.max(pick.people, st.people);
+      const draw = (fromRange) => {
+        const changed = st.people !== p.seats;
+        box.innerHTML = `<h2>${esc(pick.name)}'s Team plan</h2>${chooser}
+          <div class="stat"><div><b>${pick.people}</b><span>people in your company</span></div><div><b>${p.seats}</b><span>seats paid for</span></div></div>
+          <p class="small">${money(per * p.seats)} a ${p.interval === "year" ? "year" : "month"}${ends ? ` · ${p.cancelAtPeriodEnd ? "ends" : "renews"} ${ends}` : ""}. ${pick.people > p.seats ? `${pick.people - p.seats} ${pick.people - p.seats === 1 ? "person is" : "people are"} waiting for a seat.` : `${p.seats - pick.people} seat${p.seats - pick.people === 1 ? "" : "s"} free for new people.`}</p>
+          <label class="lbl" for="people">Change the number of people</label>
+          <div class="stepper"><button type="button" data-step="-1" aria-label="One fewer person" ${st.people <= Math.max(T.min, pick.people) ? "disabled" : ""}>−</button><input id="people" type="number" min="${Math.max(T.min, pick.people)}" max="${T.max}" value="${st.people}" aria-label="People"><button type="button" data-step="1" aria-label="One more person" ${st.people >= T.max ? "disabled" : ""}>+</button></div>
+          <input class="range" type="range" min="${T.min}" max="${T.max}" value="${st.people}" aria-label="People" data-range>
+          ${changed ? `<p class="small">New total: <b>${money(per * st.people)}</b> a ${p.interval === "year" ? "year" : "month"}. You're charged (or credited) the difference for the rest of this ${p.interval === "year" ? "year" : "month"}.</p>` : ""}
+          <button class="btn" type="button" id="seats" ${changed ? "" : "disabled"}>${changed ? `Change to ${st.people} people` : "Pick a new number of people"}</button>
+          <a class="btn ghost" href="/app#/businesshub">Invite people in Business Hub</a>
+          <button class="btn ghost" type="button" id="portal">Billing, receipts and card</button>`;
+        wireChooser();
+        wire(Math.max(T.min, pick.people), draw);
+        if (fromRange) box.querySelector("[data-range]").focus();
+        $("seats").onclick = async () => { const b = $("seats"); b.disabled = true; b.textContent = "Changing…"; try { await api("/api/team/seats", { workspaceId: pick.id, people: st.people }); notice.innerHTML = `<p class="ok">Done: ${pick.name ? esc(pick.name) : "your team"} now has ${st.people} seats.</p>`; await load(); } catch (e) { err(e); b.disabled = false; b.textContent = `Change to ${st.people} people`; } };
+        $("portal").onclick = async () => { try { location.href = (await api("/api/team/portal", {})).url; } catch (e) { err(e); } };
+      };
+      draw();
+      return;
+    }
+    if (!pick.canBuy) {
+      box.innerHTML = `<h2>Ask your company's owner</h2>${chooser}<p class="muted">Only the owner or an admin of ${esc(pick.name)} can buy its Team plan.</p>`;
+      wireChooser(); return;
+    }
+    const minPeople = Math.max(T.min, pick.people);
+    if (st.people < minPeople) st.people = minPeople;
+    const draw = (fromRange) => {
+      box.innerHTML = `<h2>Pick your team</h2>${chooser}<p class="muted">${pick.people} ${pick.people === 1 ? "person is" : "people are"} in ${esc(pick.name)} now. Pick room for everyone you'll invite.</p>${picker(minPeople)}
+        <button class="btn" type="button" id="pay" ${d.payment ? "" : "disabled"}>${d.payment ? "Continue to payment" : "Payments aren't set up yet"}</button>
+        <p class="small">You'll pay on Stripe's secure page. Each person you invite to ${esc(pick.name)} in Business Hub gets All Access.</p>`;
+      wireChooser();
+      wire(minPeople, draw);
+      if (fromRange) box.querySelector("[data-range]").focus();
+      $("pay").onclick = async () => {
+        const b = $("pay"); b.disabled = true; b.textContent = "Opening the payment page…";
+        try { location.href = (await api("/api/team/checkout", { workspaceId: pick.id, people: st.people, yearly: st.yearly })).url; }
+        catch (e) { err(e); b.disabled = false; b.textContent = "Continue to payment"; }
+      };
+    };
+    draw();
+  };
+
+  const load = async () => {
+    if (!token()) return signedOut();
+    try { st.data = await api("/api/team"); signedIn(st.data); }
+    catch (e) { if (e.status === 401) return signedOut(); box.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+  };
+
+  // Back from Stripe: confirm the payment, then show the plan.
+  const paid = new URLSearchParams(location.search).get("paid");
+  (async () => {
+    if (paid && /^cs_[A-Za-z0-9_]{8,200}$/.test(paid) && token()) {
+      try { await api("/api/billing/confirm", { sessionId: paid }); notice.innerHTML = '<p class="ok"><b>You\'re all set.</b> Your Team plan is on. Invite your people in Business Hub and each of them gets All Access.</p>'; }
+      catch { notice.innerHTML = '<p class="ok">Thanks! Your payment is going through. This page shows your plan as soon as it does.</p>'; }
+      history.replaceState(null, "", "/teams/");
+    }
+    await load();
+  })();
+})();
+</script>
+</body>
+</html>

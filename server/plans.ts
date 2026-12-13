@@ -32,11 +32,13 @@ import {
   todoUnlimitedFor, stripeMode, cleanVipEmail, cleanVipList, onVipList, VIP_MAX, type VipEntry,
   NOTES_PLAN_KINDS, isNotesKind, notesKindOf, notesProductOf,
   readerAccessFor, READER_FREE_FOR_ALL, type ReaderAccess, type ReaderFacts,
+  isTeamKind,
 } from "../shared/plans";
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
 import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
 import { PLUGIN_COUNT_LABEL } from "../shared/pluginCount";
+import { TEAM, clampPeople, teamPrice } from "../shared/teams";
 
 /** The Reader's own data, locked for a new account without a Reader plan (see readerGate). */
 export const READER_LOCKED = ["/api/books", "/api/student", "/api/custom-quizzes", "/api/reading-assessment", "/api/quiz-review", "/api/quiz-requests", "/api/instant-quiz", "/api/iarise-course", "/api/fyp", "/api/reading-profile", "/api/avatar-world", "/api/news/books", "/api/reads/books", "/api/leaderboard", "/api/parent", "/api/teacher"];
@@ -64,6 +66,11 @@ export type PlanDeps = {
   /** The signed-in user for a session token, or null. Used to check teachers before a route runs. */
   userForToken(token: string): Promise<AnyUser | null>;
   getUser(id: number): Promise<AnyUser | null | undefined>;
+  /** Arise To Do Team (shared/teams.ts) pays for a Business Hub company: the companies this person is in (active,
+   *  not as a guest), with their role. Left out, nobody gets All Access from a team. */
+  bizMemberships?(userId: number): Promise<{ workspaceId: string; name: string; role: string }[]>;
+  /** A company's people who take seats (active, not guests), the first to join first. */
+  bizSeatOrder?(workspaceId: string): Promise<number[]>;
   /** A parent account by its email (Reader scholarships). */
   findParentByEmail?(email: string): Promise<{ id: number; username?: string; display_name?: string } | null>;
   sendEmail?(to: string, subject: string, html: string): Promise<{ sent: boolean; error?: string }>;
@@ -378,7 +385,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     if (status === "past_due") endsAt = Math.min(endsAt, at + 7 * DAY);
     return {
       kind: m.kind, ownerId: m.ownerId, source: "stripe", status,
-      seats: priceOf(m.kind).seats(clampBlocks(item?.quantity ?? 1)),
+      seats: isTeamKind(m.kind) ? clampPeople(item?.quantity ?? 1) : priceOf(m.kind).seats(clampBlocks(item?.quantity ?? 1)),
       endsAt: iso(endsAt), updatedAt: iso(at), buyerId: m.buyerId || undefined,
       stripeCustomerId: typeof sub.customer === "string" ? sub.customer : sub.customer?.id,
       stripeSubscriptionId: sub.id, stripeItemId: typeof item?.id === "string" ? item.id : undefined,
@@ -1035,6 +1042,8 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   };
   /** Runs after a plan is saved. A teacher's new class add-on may take over some families' plans. */
   const afterGrant = async (grant: PlanGrant) => {
+    // A Team plan that started, grew or ended changes who has a seat right away (teamSeatOf remembers for a minute).
+    if (isTeamKind(grant.kind)) { teamCache.clear(); forget(); return; }
     if (grant.kind === "all_access" && grantLive(grant, now()) && grant.source === "stripe") {
       // To Do Unlimited includes them: they end at the end of what's already paid (no double billing).
       for (const k of ["todo_unlimited", "todo_unlimited_year", "notes_basic", "notes_plus", "notes_plus_year", "fit_plus"] as PlanKind[]) {
@@ -1072,6 +1081,9 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const g = await current(kind, userId);
       if (grantLive(g, now())) return { live: true, admin: false, grant: g };
     }
+    // A seat on a company's Arise To Do Team plan (Dec 12, 2026).
+    const team = await teamSeatOf(userId).catch((e: any) => { console.error("[plans] team check failed:", e?.message); return null; });
+    if (team) return { live: true, admin: false, grant: team.grant };
     return { live: false, admin: false, grant };
   };
   /** The website's free trial (shared/allAccess.ts ALL_ACCESS.trialDays): only for someone who has never paid for
@@ -1146,6 +1158,142 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The billing page could not be opened.", 502);
       res.json({ url: session.url });
     } catch (e) { fail(res, e, "all access portal"); }
+  });
+
+
+  // ─── Arise To Do Team: a company pays for a number of people (shared/teams.ts) ─────────────────────────────────
+  // Bought on arisetodo.com/teams/ by an owner or admin of a Business Hub company. The plan is kept with the buyer
+  // (kind "team" monthly, "team_year" yearly); TEAM_KEY.ws says which company it pays for. The company's people
+  // (not guests) take the seats in the order they joined, so a full team's newest person waits for a seat.
+  const TEAM_KEY = { ws: (wsId: string) => `team_ws_${wsId}`, buyer: (buyerId: number) => `team_buyer_${buyerId}` };
+  const WS_ID = /^[A-Za-z0-9_-]{4,64}$/;
+  const teamCache = new Map<number, { at: number; value: { grant: PlanGrant; workspaceId: string } | null }>();
+  /** The buyer's live Team plan, if any, monthly or yearly. */
+  const liveTeamGrant = async (buyerId: number): Promise<PlanGrant | null> => {
+    for (const k of ["team", "team_year"] as PlanKind[]) { const g = await current(k, buyerId); if (grantLive(g, now())) return g; }
+    return null;
+  };
+  /** The buyer's Team plan as it stands, live or not (monthly first). */
+  const teamGrantOf = async (buyerId: number): Promise<PlanGrant | null> => (await liveTeamGrant(buyerId)) ?? (await readGrant("team", buyerId)) ?? (await readGrant("team_year", buyerId));
+  /** Which company a buyer's plan pays for, and who pays for a company. */
+  const teamBuyerOf = async (wsId: string): Promise<number> => posInt(Number(await read(TEAM_KEY.ws(wsId)))) || 0;
+  const teamWsOf = async (buyerId: number): Promise<string> => { const v = await read(TEAM_KEY.buyer(buyerId)); return WS_ID.test(v) ? v : ""; };
+  /** This person's seat on a company's Team plan, if they have one. Remembered for a minute. */
+  const teamSeatOf = async (userId: number): Promise<{ grant: PlanGrant; workspaceId: string } | null> => {
+    if (!deps.bizMemberships || !deps.bizSeatOrder) return null;
+    const hit = teamCache.get(userId);
+    if (hit && now() - hit.at < 60_000) return hit.value;
+    let value: { grant: PlanGrant; workspaceId: string } | null = null;
+    for (const m of await deps.bizMemberships(userId)) {
+      if (m.role === "guest" || !WS_ID.test(m.workspaceId)) continue;
+      const buyerId = await teamBuyerOf(m.workspaceId);
+      if (!buyerId || (await teamWsOf(buyerId)) !== m.workspaceId) continue;
+      const grant = await liveTeamGrant(buyerId);
+      if (!grant) continue;
+      const order = await deps.bizSeatOrder(m.workspaceId);
+      const at = order.indexOf(userId);
+      if (at >= 0 && at < grant.seats) { value = { grant, workspaceId: m.workspaceId }; break; }
+    }
+    teamCache.set(userId, { at: now(), value });
+    return value;
+  };
+  /** A company this person may buy or manage the Team plan for (its owner or an admin). */
+  const managedWs = async (user: AnyUser, wsId: unknown) => {
+    const id = String(wsId || "");
+    if (!WS_ID.test(id) || !deps.bizMemberships) throw new Refused("Pick your company.", 400);
+    const m = (await deps.bizMemberships(user.id)).find((x) => x.workspaceId === id);
+    if (!m || (m.role !== "owner" && m.role !== "admin")) throw new Refused("Only the company's owner or an admin can buy or change its Team plan.", 403);
+    return m;
+  };
+  app.get("/api/team", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const mine = deps.bizMemberships ? (await deps.bizMemberships(user.id)).filter((m) => m.role !== "guest") : [];
+      const companies = [];
+      for (const m of mine) {
+        const buyerId = await teamBuyerOf(m.workspaceId);
+        const g = buyerId && (await teamWsOf(buyerId)) === m.workspaceId ? await teamGrantOf(buyerId) : null;
+        const people = deps.bizSeatOrder ? (await deps.bizSeatOrder(m.workspaceId)).length : 0;
+        const manage = m.role === "owner" || m.role === "admin";
+        companies.push({
+          id: m.workspaceId, name: m.name, role: m.role, people, canBuy: manage,
+          plan: g ? { live: grantLive(g, now()), seats: g.seats, interval: g.kind === "team_year" ? "year" : "month", status: g.status, endsAt: g.endsAt, cancelAtPeriodEnd: !!g.cancelAtPeriodEnd, canManage: manage && g.buyerId === user.id, paidBy: g.buyerId === user.id ? "you" : "another admin" } : null,
+        });
+      }
+      res.set("Cache-Control", "no-store");
+      res.json({ team: TEAM, payment: !!(await stripeKey()), companies, seat: (await teamSeatOf(user.id))?.workspaceId ?? null });
+    } catch (e) { fail(res, e, "team"); }
+  });
+  app.post("/api/team/checkout", auth, async (req: any, res: any) => {
+    try {
+      const buyer: AnyUser = req.user;
+      if (req.adminPreview || !buyer) throw new Refused("Sign in to your own account to buy a Team plan.", 403);
+      if (buyer.role === "student") throw new Refused("Ask a grown-up at your company to buy the Team plan.", 403);
+      const m = await managedWs(buyer, req.body?.workspaceId);
+      const yearly = req.body?.yearly === true;
+      const kind: PlanKind = yearly ? "team_year" : "team";
+      const people = clampPeople(req.body?.people);
+      const order = deps.bizSeatOrder ? await deps.bizSeatOrder(m.workspaceId) : [];
+      const other = await teamBuyerOf(m.workspaceId);
+      if (other && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This company already has a Team plan. Change its number of people instead.", 409, "has_plan");
+      if (await liveTeamGrant(buyer.id)) throw new Refused("You already pay for a Team plan. One plan per person who pays.", 409, "has_plan");
+      const pending = await readPending(kind, buyer.id);
+      if (pending && now() - Date.parse(pending.at) < 2 * 60_000) throw new Refused("A payment page for this was just opened. Finish it there, or try again in two minutes.", 409);
+      const price = teamPrice(people, yearly ? "year" : "month");
+      const metadata: Record<string, string> = { kind, ownerId: String(buyer.id), buyerId: String(buyer.id), workspaceId: m.workspaceId };
+      const email = typeof buyer.email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email) ? buyer.email : undefined;
+      let customer: string | undefined;
+      for (const k of PLAN_KINDS) { const g = await readGrant(k, buyer.id); if (g?.buyerId === buyer.id && g.stripeCustomerId) { customer = g.stripeCustomerId; break; } }
+      const origin = new URL(siteOf(req)).origin;
+      const session = await stripe("POST", "/checkout/sessions", {
+        mode: "subscription",
+        client_reference_id: `${kind}:${buyer.id}`,
+        ...(customer ? { customer } : email ? { customer_email: email } : {}),
+        line_items: [{
+          quantity: people,
+          price_data: { currency: "usd", unit_amount: price.perPerson, recurring: { interval: yearly ? "year" : "month" }, product_data: { name: `${TEAM.name} (${m.name})`.slice(0, 120), description: "Arise All Access for each person on your team: every plugin, AI and 1,500 minutes of AI note taking a month." } },
+          adjustable_quantity: { enabled: true, minimum: Math.max(TEAM.minPeople, order.length), maximum: TEAM.maxPeople },
+        }],
+        metadata,
+        subscription_data: { metadata },
+        allow_promotion_codes: true,
+        success_url: `${origin}/teams/?paid={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/teams/`,
+      });
+      if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The payment page could not be opened. Nothing was charged.", 502);
+      if (typeof session.id === "string" && /^cs_[A-Za-z0-9_]{8,200}$/.test(session.id)) await write(KEY.pending(kind, buyer.id), JSON.stringify({ sessionId: session.id, buyerId: buyer.id, at: iso(now()) }));
+      // Which company it pays for (only counts once the plan is paid and live).
+      await write(TEAM_KEY.ws(m.workspaceId), String(buyer.id));
+      await write(TEAM_KEY.buyer(buyer.id), m.workspaceId);
+      res.json({ url: session.url });
+    } catch (e) { fail(res, e, "team checkout"); }
+  });
+  /** More or fewer people: Stripe charges or credits the difference for the rest of the period. */
+  app.post("/api/team/seats", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const m = await managedWs(user, req.body?.workspaceId);
+      if ((await teamBuyerOf(m.workspaceId)) !== user.id || (await teamWsOf(user.id)) !== m.workspaceId) throw new Refused("Only the person who pays for the Team plan can change it.", 403);
+      const g = await liveTeamGrant(user.id);
+      if (!g?.stripeSubscriptionId || !g.stripeItemId) throw new Refused("There is no Team plan to change.", 409);
+      const people = clampPeople(req.body?.people);
+      const order = deps.bizSeatOrder ? await deps.bizSeatOrder(m.workspaceId) : [];
+      if (people < order.length) throw new Refused(`Your company has ${order.length} people. Remove some in Business Hub first, or pick ${order.length} or more.`, 409);
+      await stripe("POST", subscriptionPath(g.stripeSubscriptionId), { items: [{ id: g.stripeItemId, quantity: people }], proration_behavior: "create_prorations" });
+      const next = await syncSubscription(g.stripeSubscriptionId);
+      teamCache.clear(); forget();
+      res.json({ ok: true, seats: next?.seats ?? people });
+    } catch (e) { fail(res, e, "team seats"); }
+  });
+  app.post("/api/team/portal", auth, async (req: any, res: any) => {
+    try {
+      const user: AnyUser = req.user;
+      const g = await teamGrantOf(user.id);
+      if (!g?.stripeCustomerId || g.buyerId !== user.id) throw new Refused("Only the person who pays for the Team plan can manage its billing.", 403);
+      const session = await stripe("POST", "/billing_portal/sessions", { customer: g.stripeCustomerId, return_url: `${new URL(siteOf(req)).origin}/teams/` });
+      if (typeof session?.url !== "string" || !session.url.startsWith("https://")) throw new Refused("The billing page could not be opened.", 502);
+      res.json({ url: session.url });
+    } catch (e) { fail(res, e, "team portal"); }
   });
 
   // ─── To Do Unlimited bought in an iPhone app (Apple in-app purchase; server/appleStore.ts) ───────────

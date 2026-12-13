@@ -1474,6 +1474,16 @@ export async function registerRoutes(
   // Plans and billing. Registered first: its teacher check has to run before every other route.
   // It locks nothing until the admin turns plan rules on, and takes no payment until a Stripe key is set.
   const plans = registerPlanRoutes(app, authMiddleware, adminMiddleware, {
+    // Arise To Do Team pays for a Business Hub company's people (shared/teams.ts). bizDb is set up further down;
+    // these only run once a request comes in.
+    bizMemberships: async (userId) => {
+      const rows = await bizDb.select<{ workspace_id: string; role: string; status: string }>("biz_members", { user_id: userId, status: "active" });
+      if (!rows.length) return [];
+      const ws = await bizDb.select<{ id: string; name: string }>("biz_workspaces", {}, { in: ["id", rows.map((r) => r.workspace_id)] });
+      return rows.map((r) => ({ workspaceId: r.workspace_id, role: r.role, name: ws.find((w) => w.id === r.workspace_id)?.name || "Your company" }));
+    },
+    bizSeatOrder: async (workspaceId) => (await bizDb.select<{ user_id: number; role: string }>("biz_members", { workspace_id: workspaceId, status: "active" }, { order: ["joined_at", "asc"] }))
+      .filter((r) => r.role !== "guest").map((r) => Number(r.user_id)),
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
     // storage.getSetting turns a database error into "", which would read as "no plan" and lock a paying teacher out.

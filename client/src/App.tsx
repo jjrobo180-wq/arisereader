@@ -171,6 +171,7 @@ import { HubWaiting } from "@/lib/hubBackdrop";
 import { ReaderAdminToTodoRedirect, ReaderToHubHandoff, TodoAdminHandoff } from "@/components/AdminDomainHandoff";
 import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
 import { bizWelcomePending, joinInAddress, pendingBizJoin, rememberBizJoin } from "@/lib/business";
+import { takeTeamReturn } from "@/lib/teamCheckout";
 import NativePlans from "@/components/NativePlans";
 import CallHost from "@/components/CallHost";
 import { todoNativeAllows } from "@shared/todoNativeRoutes";
@@ -509,6 +510,9 @@ function AfterSignIn({ onReaderDomain, onTodoDomain }: { onReaderDomain: boolean
   // Signed in from a Para Team invite link: straight back to join that team.
   const paraJoin = pendingParaJoin();
   if (paraJoin && isHubAccount(user)) return <Redirect to={`/para-team/join/${paraJoin}`} replace />;
+  // Started buying a Team plan on arisetodo.com/teams/ before signing in: back there to pay (website only).
+  const teamReturn = isHubAccount(user) ? takeTeamReturn() : null;
+  if (teamReturn) { window.location.replace(teamReturn); return null; }
   // Signed in (or signed up) from a Business Hub invite, or just signed up as a business: the Business Hub opens.
   if ((pendingBizJoin() || bizWelcomePending()) && isHubAccount(user)) return <Redirect to="/businesshub" replace />;
   // Signed in to finish signing in an Apple TV (pages/TvLink.tsx): straight back to type the code.

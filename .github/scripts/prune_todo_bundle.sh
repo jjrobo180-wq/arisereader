@@ -21,6 +21,8 @@ LEFT_OUT=(
   # The Plugin Store for visitors (the app has its own store inside), and the plugins' screenshots, which the app
   # loads from arisetodo.com like book covers (client/src/main.tsx SERVER_FILES).
   plugin-store plugin-shots
+  # The website's Team checkout (companies pay on the website; the app never opens it).
+  teams
   ab-days.json app-links.json robots.txt sitemap.xml google298ee7b3cd657a24.html 9cdb74bc86132db459cb5c8432f3214b.txt
   og-image.png todo-og.png reader-app-icon.png
   # Other apps' pages, in case a build made them.

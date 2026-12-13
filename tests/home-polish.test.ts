@@ -165,5 +165,5 @@ test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterpri
   assert.match(co, /<h3>Team<\/h3>\s*<div class="price">\$12 <span>\/ person \/ month<\/span><\/div>/);
   assert.match(co, /\$10 a person a month<\/strong> paid yearly\. For teams of 3 to 50\./);
   assert.match(co, /<h3>Enterprise<\/h3>\s*<div class="price">Custom<\/div>/);
-  assert.match(co, /mailto:support@arisetodo\.com\?subject=Arise%20To%20Do%20Team%20plan/);
+  assert.match(co, /<a class="button button-primary" href="\/teams\/">Start a Team plan<\/a>/, "Team opens the checkout");
 });
