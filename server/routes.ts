@@ -145,6 +145,7 @@ import { registerWartimeRoutes } from "./wartime";
 import { registerWartimeDayRoutes } from "./wartimeDay";
 import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
+import { registerLiveDocs } from "./liveDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
 import { registerCollabRoutes, teamChatTeams } from "./collab";
 import { registerProAppsAI } from "./proAppsAI";
@@ -2182,9 +2183,12 @@ export async function registerRoutes(
   });
   // Sharing a Docs, Sheets, Slides or Designs file with people or one of Chat's teams (Dec 13, 2026). Set up further
   // down (with Chat); only used once a request comes in.
-  registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP, {
+  const userDocs = registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP, {
     findUser: (who) => docSharing.findUser(who), teamsOf: (u) => docSharing.teamsOf(u), peopleOf: (u) => docSharing.peopleOf(u), notify: (u, m) => docSharing.notify(u, m),
   });
+  // Live editing: everyone in an open Docs, Sheets, Slides or Designs file sees the others' changes as they happen.
+  const liveDocs = registerLiveDocs(app, authMiddleware, httpServer, { store: userDocStore, access: userDocs.access });
+  userDocs.setAfterPlainSave(liveDocs.dropLive);
   // Health Nudges (a premium plugin) sends phone notifications from the settings it saved with the person's app data.
   // Arise Reader app: a message to a reader (from their teacher, being added to a class, a reward) is also a
   // notification on their iPhone. Its link opens the inbox (Library.tsx reads ?inbox=1).

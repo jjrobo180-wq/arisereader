@@ -118,6 +118,7 @@ export type OwnerAppAccess = (req: any, ownerId: number, appKey: string, need: "
 export type AppSaved = { app: string; ownerId: number; editorId: number; before: unknown; after: unknown };
 export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandler, store: DocStore, now: () => number = Date.now, ownerAccess?: OwnerAppAccess, onSaved?: (s: AppSaved) => Promise<void> | void, watched: (app: string) => boolean = () => false, sharing?: DocSharing) {
   const uid = (req: any) => (req.user?.id ? String(req.user.id) : "");
+  let afterPlainSave: ((owner: string, id: string) => Promise<void>) | null = null;
   const indexPath = (u: string) => `${u}/_index.json`;
   const docPath = (u: string, id: string) => `${u}/docs/${id}.json`;
   const verDir = (u: string, id: string) => `${u}/versions/${id}`;
@@ -217,7 +218,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
       if (!s) return res.status(404).json({ message: "This file isn't shared with you anymore." });
       if (s.access !== "edit") return res.status(403).json({ message: "You can view this file but not change it. Ask its owner for edit access.", code: "doc_view_only" });
       u = String(req.query.owner);
-      req.body = { ...(req.body && "content" in req.body ? { content: req.body.content } : {}), ...(req.body?.name !== undefined ? { name: req.body.name } : {}), baseUpdatedAt: req.body?.baseUpdatedAt, force: req.body?.force };
+      req.body = { ...(req.body && "content" in req.body ? { content: req.body.content } : {}), ...(req.body?.name !== undefined ? { name: req.body.name } : {}), baseUpdatedAt: req.body?.baseUpdatedAt, force: req.body?.force, live: req.body?.live };
     }
     const hasContent = req.body && "content" in req.body;
     const body = hasContent ? JSON.stringify(req.body.content) : "";
@@ -271,6 +272,8 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
         for (const k of ["folder", "pinned", "color", "locked"] as const) if (next[k] === undefined) delete next[k];
         await store.write(docPath(u, id), JSON.stringify({ ...next, content }));
         await writeIndex(u, [next, ...list.filter((e) => e.id !== id)]);
+        // Saved some other way than live editing (an older app, a restored version, AI): the live copy is dropped.
+        if (hasContent && req.body?.live !== true) await afterPlainSave?.(u, id);
         return next;
       });
       res.json({ doc: out });
@@ -547,4 +550,14 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
       res.status(500).json({ message: "Couldn't save. It's kept on this device and will save when you're back online." });
     }
   });
+
+  /** Live editing (server/liveDocs.ts): may `me` open this file, and how. "owner" for my own file. */
+  const setAfterPlainSave = (fn: (owner: string, id: string) => Promise<void>) => { afterPlainSave = fn; };
+  const access = async (me: string, owner: string, id: string): Promise<{ kind: DocKind; access: "owner" | ShareLevel } | null> => {
+    if (!me || !isId(id)) return null;
+    if (owner === me) { const e = (await readIndex(me)).find((x) => x.id === id && !x.trashedAt); return e ? { kind: e.kind, access: "owner" } : null; }
+    const s = await sharedAccess(me, owner, id).catch(() => null);
+    return s ? { kind: s.entry.kind, access: s.access } : null;
+  };
+  return { access, setAfterPlainSave };
 }
