@@ -15,3 +15,12 @@ test("Accountability is Premium, on the Premium plugins shelf, wherever it's lis
   assert.ok(all.length >= 1);
   for (const p of all) { assert.equal(p.tier, "premium", p.id); assert.equal(p.shelf, "Super apps", p.id); }
 });
+
+// Chores and Arise Design too (the owner, Dec 13, 2026: "make it premium in plugin store").
+test("Chores and Arise Design are Premium wherever they're listed", () => {
+  for (const name of ["Chores", "Arise Designs"]) {
+    const all = [...pluginsFor("life", {}), ...pluginsFor("work", {})].filter((p) => p.name === name);
+    assert.ok(all.length >= 1, name);
+    for (const p of all) assert.equal(p.tier, "premium", p.id);
+  }
+});
