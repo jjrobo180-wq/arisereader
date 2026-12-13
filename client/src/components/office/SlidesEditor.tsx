@@ -9,7 +9,7 @@ import {
 import { ArrowDownToLine, ArrowUpToLine, BringToFront, MoveVertical, Redo2, SendToBack, Shapes, Undo2, Baseline, PaintBucket } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
-import { ShareFileButton } from "./ShareFile";
+import { LiveBadge, ShareFileButton } from "./ShareFile";
 import { sanitizeHtml } from "@shared/office/docModel";
 import {
   CH, CW, LAYOUTS, THEMES, blankDeck, cleanDeck, deckFromOutline, elId, makeSlide, readPptx, shapePath, slideTitle, themeOf, writePptx,
@@ -70,7 +70,7 @@ const SLIDE_CSS = `
 // ─── Editor ──────────────────────────────────────────────────────────────────
 
 export default function SlidesEditor({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen?: (id: string) => void }) {
-  const doc = useCloudDoc<Deck>(id, cleanDeck);
+  const doc = useCloudDoc<Deck>(id, cleanDeck, { live: {} });
   useEffect(() => { loadOfficeFonts(); }, []);
   if (!doc.content) return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-white text-slate-600">
     {doc.loading ? <><div className="h-8 w-8 animate-spin rounded-full border-4 border-amber-200 border-t-amber-600" /><p className="text-sm font-semibold">Opening presentation…</p></>
@@ -95,6 +95,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const si = Math.min(cur, deck.slides.length - 1);
   const slide = deck.slides[si];
   const [sel, setSel] = useState<string[]>([]);
+  const liveOn = !!doc.live;
+  useEffect(() => { if (liveOn && slide) doc.live?.setWhere(slide.id); }, [liveOn, slide?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState<string | null>(null);
   const editRef = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState<number | null>(null);
@@ -344,6 +346,7 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
           <button type="button" onClick={() => { const n2 = !starred; setStarred(n2); void api.save(id, { starred: n2 }).catch(() => setStarred(!n2)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
           <ShareFileButton id={id} kind="slides" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
+          {doc.live && <LiveBadge people={doc.live.people} status={doc.live.status} />}
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={() => setDialog("ai")} className="hidden items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-sm font-bold text-violet-800 hover:bg-violet-200 sm:inline-flex"><Sparkles size={15} />AI deck</button>
@@ -400,7 +403,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     <div className="flex min-h-0 flex-1 flex-col border-t border-slate-200 md:flex-row">
       {/* Slide list */}
       <div className="order-2 flex shrink-0 gap-2 overflow-x-auto border-t border-slate-200 bg-slate-50 p-2 md:order-1 md:w-48 md:flex-col md:overflow-y-auto md:overflow-x-hidden md:border-r md:border-t-0" data-testid="slides-list">
-        {deck.slides.map((s, i) => <SlideThumb key={s.id} slide={s} theme={theme} index={i} active={i === si} onClick={() => { finishEdit(); setCur(i); setSel([]); }} onMove={moveSlide} onMenu={(el) => setThumbMenu({ i, el })} />)}
+        {/* Live (Dec 13, 2026): who's on which slide. */}
+        {deck.slides.map((s, i) => <div key={s.id} className="relative shrink-0 md:w-full"><SlideThumb slide={s} theme={theme} index={i} active={i === si} onClick={() => { finishEdit(); setCur(i); setSel([]); }} onMove={moveSlide} onMenu={(el) => setThumbMenu({ i, el })} />{(doc.live?.people ?? []).filter((p) => !p.you && p.where === s.id).slice(0, 3).map((p, k) => <span key={p.clientId} className="pointer-events-none absolute -right-1 z-[2] inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-white" style={{ top: -4 + k * 14, background: p.color }} title={`${p.name} is here`} data-testid="live-here">{p.name.slice(0, 1).toUpperCase()}</span>)}</div>)}
         <button type="button" onClick={() => addSlide("content")} className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-slate-300 text-slate-500 hover:bg-white md:h-auto md:w-full md:py-3"><Plus size={18} /></button>
       </div>
       {/* Canvas */}

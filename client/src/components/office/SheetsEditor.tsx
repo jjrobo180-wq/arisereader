@@ -11,7 +11,7 @@ import { ArrowDownToLine, ArrowUpToLine, BarChart3, Combine, DollarSign, MoveVer
 import { flushSync } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
-import { ShareFileButton } from "./ShareFile";
+import { LiveBadge, ShareFileButton } from "./ShareFile";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { FUNCTION_HELP, FUNCTION_NAMES, colName, formulaRefs, isErr, parseAddr, parseRangeAddr, shiftFormula, type Scalar } from "@shared/office/formula";
 import {
@@ -38,7 +38,7 @@ function indexAt(a: Float64Array, pos: number): number {
 }
 
 export default function SheetsEditor({ id, onBack, onOpen }: { id: string; onBack: () => void; onOpen?: (id: string) => void }) {
-  const doc = useCloudDoc<Workbook>(id, cleanWorkbook);
+  const doc = useCloudDoc<Workbook>(id, cleanWorkbook, { live: { skip: ["active"] } });
   useEffect(() => { loadOfficeFonts(); }, []);
   if (!doc.content) {
     return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 bg-white text-slate-600">
@@ -1139,6 +1139,10 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
 
   const ddRule = validationAt(sheet, anchor.r, anchor.c);
   const activeBox = cellBox(anchor.r, anchor.c);
+  // Live (Dec 13, 2026): everyone sees which cell the others are on, in their colour with their name.
+  const liveOn = !!doc.live;
+  useEffect(() => { if (liveOn) doc.live?.setWhere(`${sheet.id}|${anchor.r}|${anchor.c}`); }, [liveOn, sheet.id, anchor.r, anchor.c]); // eslint-disable-line react-hooks/exhaustive-deps
+  const othersHere = (doc.live?.people ?? []).filter((p) => !p.you && p.where?.startsWith(`${sheet.id}|`));
   const am = mergeAt(sheet, anchor.r, anchor.c);
   const activeW = am ? colX[am.c2 + 1] - colX[am.c1] : activeBox.w, activeH = am ? rowY[am.r2 + 1] - rowY[am.r1] : activeBox.h;
   const activeOnScreen = activeBox.x >= HEAD_W - 2 && activeBox.y >= HEAD_H - 2 && activeBox.x < vw && activeBox.y < vh;
@@ -1154,6 +1158,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
           <button type="button" onClick={() => void toggleStar()} aria-label={starred ? "Unstar" : "Star"} title={starred ? "Starred" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
           <ShareFileButton id={id} kind="sheet" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
+          {doc.live && <LiveBadge people={doc.live.people} status={doc.live.status} />}
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`} data-testid="sheets-save">{saveLabel(doc.state)}</span>
           {sheet.locked && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800"><Lock size={11} />Protected</span>}
         </div>
@@ -1199,6 +1204,9 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
           {colHeads(bodyCols, false)}{colHeads(frozenCols, true)}
           {rowHeads(bodyRows, false)}{rowHeads(frozenRows, true)}
           <div className="absolute left-0 top-0 z-10 border-b border-r border-slate-300 bg-slate-100" style={{ width: HEAD_W, height: HEAD_H }} title="Select all" />
+          {othersHere.map((p) => { const [, r, c] = p.where!.split("|").map(Number); if (!(r < sheet.rows && c < sheet.cols)) return null; const bx = cellBox(r, c);
+            return <div key={p.clientId} className="pointer-events-none absolute z-[7] border-2" style={{ left: bx.x, top: bx.y, width: bx.w, height: bx.h, borderColor: p.color }} data-testid="sheets-live-cell">
+              <span className="absolute -top-[15px] left-[-2px] whitespace-nowrap rounded-t px-1 text-[10px] font-bold leading-[15px] text-white" style={{ background: p.color }}>{p.name}</span></div>; })}
           {/* Dropdown arrow, link chip and note for the active cell */}
           {!edit && activeOnScreen && ddRule?.kind === "list" && <button type="button" data-dd="" aria-label="Open list" className="absolute z-[8] inline-flex items-center justify-center rounded bg-white/90 text-slate-600 shadow-sm ring-1 ring-slate-300" style={{ left: activeBox.x + activeW - 18, top: activeBox.y + (activeH - 16) / 2, width: 16, height: 16 }}><ChevronDown size={12} /></button>}
           {!edit && activeOnScreen && activeCell?.link && <div data-no-grid="" className="absolute z-[9] flex max-w-[280px] items-center gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs shadow-lg ring-1 ring-slate-200" style={{ left: activeBox.x, top: activeBox.y + activeH + 4 }}>

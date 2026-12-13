@@ -10,7 +10,7 @@ import {
 import { Redo2, Undo2, BringToFront, SendToBack } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
-import { ShareFileButton } from "./ShareFile";
+import { LiveBadge, ShareFileButton } from "./ShareFile";
 import {
   DESIGN_AI_TASK, DESIGN_FONTS, GRADIENTS, SHAPES, SIZES, STICKERS, SWATCHES, TEXT_PRESETS, builtinCopy, cleanCopy, cleanDesign, dId, designShapePath, fillCss, resizeDesign, sizeOf,
   type DEl, type Design, type DPage, type ShapeKind,
@@ -39,7 +39,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const isTouch = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
 export default function DesignEditor({ id, onBack }: { id: string; onBack: () => void; onOpen?: (id: string) => void }) {
-  const doc = useCloudDoc<Design>(id, cleanDesign);
+  const doc = useCloudDoc<Design>(id, cleanDesign, { live: {} });
   useEffect(() => { loadDesignFonts(); }, []);
   if (!doc.content) return <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-3 bg-white text-slate-600">
     {doc.loading ? <><div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" /><p className="text-sm font-semibold">Opening design…</p></>
@@ -69,6 +69,8 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
   const pageIndex = Math.min(pi, design.pages.length - 1);
   const page = design.pages[pageIndex];
   const [sel, setSel] = useState<string[]>([]);
+  const liveOn = !!doc.live;
+  useEffect(() => { if (liveOn && page) doc.live?.setWhere(page.id); }, [liveOn, page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [editing, setEditing] = useState<string | null>(null);
   const editRef = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<Panel | null>(() => (typeof window !== "undefined" && window.innerWidth >= 1024 ? "templates" : null));
@@ -306,6 +308,7 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
       </div>
       {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
       <ShareFileButton id={id} kind="design" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
+          {doc.live && <LiveBadge people={doc.live.people} status={doc.live.status} />}
       <span className="hidden flex-1 sm:block" />
       <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Undo2 size={19} /></button>
       <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Redo2 size={19} /></button>
@@ -379,6 +382,7 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
               <button type="button" onClick={() => { finishEdit(); setPi(i); setSel([]); }} aria-label={`Page ${i + 1}`} aria-current={i === pageIndex} className={`block overflow-hidden rounded-md ring-2 ${i === pageIndex ? "ring-violet-500" : "ring-transparent hover:ring-slate-300"}`}>
                 <PageView design={design} page={p} scale={Math.min(64 / design.w, 44 / design.h)} className="pointer-events-none" />
               </button>
+              {(doc.live?.people ?? []).filter((who) => !who.you && who.where === p.id).slice(0, 3).map((who, k) => <span key={who.clientId} className="pointer-events-none absolute -right-1 z-[2] inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-white" style={{ top: -4 + k * 14, background: who.color }} title={`${who.name} is here`} data-testid="live-here">{who.name.slice(0, 1).toUpperCase()}</span>)}
               <span className="absolute -left-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-slate-800 px-1 text-[9px] font-bold text-white">{i + 1}</span>
               {i === pageIndex && <span className="absolute -right-1 -top-1 hidden gap-0.5 group-hover:flex">
                 <button type="button" onClick={() => movePage(i, i - 1)} aria-label="Move page left" className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px] shadow ring-1 ring-slate-200">‹</button>

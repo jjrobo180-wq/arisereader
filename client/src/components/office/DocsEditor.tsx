@@ -12,7 +12,7 @@ import {
 import { AlignJustify, CheckSquare, Highlighter, Indent, ListOrdered, Outdent, Redo2, RemoveFormatting, Strikethrough, Undo2, Baseline, PanelLeft } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
-import { ShareFileButton } from "./ShareFile";
+import { LiveBadge, ShareFileButton } from "./ShareFile";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { PAPER_THEMES, type PaperTheme } from "@shared/arisePages";
 import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent, type DocPaper } from "@shared/office/docModel";
@@ -539,16 +539,6 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     {notesScreen && <NotesOverlay screen={notesScreen} onClose={() => void closeNotes()} />}
     {toast && <div role="status" className="pointer-events-none fixed bottom-6 left-1/2 z-[1100] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white shadow-xl">{toast}</div>}
   </div>;
-}
-
-/** Who else is in this document right now (live typing), and whether it's connected. */
-export function LiveBadge({ people, status }: { people: LivePerson[]; status: string }) {
-  const others = people.filter((p) => !p.you);
-  return <span className="inline-flex shrink-0 items-center gap-1" data-testid="docs-live" title={status === "live" ? (others.length ? `Here now: ${others.map((p) => p.name).join(", ")}` : "Live: changes show up for everyone as they're made") : status === "offline" ? "Offline: your changes go out when you're back" : "Connecting…"}>
-    <span className={`h-2 w-2 rounded-full ${status === "live" ? "bg-emerald-500" : status === "offline" ? "bg-rose-500" : "animate-pulse bg-amber-400"}`} aria-hidden />
-    <span className="flex -space-x-1.5">{others.slice(0, 4).map((p) => <span key={p.clientId} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white ring-2 ring-white" style={{ background: p.color }} aria-label={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>)}</span>
-    {others.length > 4 && <span className="text-[11px] font-semibold text-slate-500">+{others.length - 4}</span>}
-  </span>;
 }
 
 const DOC_CSS = `

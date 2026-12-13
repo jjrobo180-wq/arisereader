@@ -8,6 +8,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import { merge3 } from "@shared/mergeJson";
+import * as Y from "yjs";
+import { LiveRoom, type LivePerson, type LiveStatus } from "@/lib/liveDoc";
+import { readShared, syncMap } from "@/lib/liveJson";
 
 export type DocKind = "sheet" | "doc" | "slides" | "design";
 export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: string; updatedAt: string; size: number; trashedAt?: string; starred?: boolean; ai?: boolean; folder?: string; pinned?: boolean; color?: string; locked?: boolean };
@@ -64,8 +67,12 @@ const clearPending = (id: string) => { try { localStorage.removeItem(pendingKey(
  * One open file. `content` and `name` are what's on screen; `setContent` changes it and saving
  * follows by itself. `flush` saves right now (before closing).
  */
-export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
-  const { token } = useAuth();
+export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C, opts?: {
+  /** Live editing for Sheets, Slides and Designs (lib/liveJson.ts): once shared, everyone's changes show up as they're
+   *  made. `skip`: this screen's own fields, never shared (Sheets' open tab). Docs does its own (docsTiptap.ts). */
+  live?: { skip?: string[] };
+}) {
+  const { token, user } = useAuth();
   const api = docsApi(token);
   const [content, setContentState] = useState<C | null>(null);
   const [name, setNameState] = useState("");
@@ -86,6 +93,10 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
   const [sharedNow, setSharedNow] = useState(false);
   /** Edited live (lib/liveDoc.ts): everyone has the same copy, so saving it never waits on anyone else's. */
   const liveRef = useRef(false);
+  const liveRoomRef = useRef<LiveRoom | null>(null);
+  const liveSkip = useRef<string[]>(opts?.live?.skip ?? []);
+  const [livePeople, setLivePeople] = useState<LivePerson[]>([]);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -176,6 +187,9 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     const next = typeof update === "function" ? (update as (p: C) => C)(latest.current.content as C) : update;
     latest.current = { ...latest.current, content: next };
     setContentState(next);
+    // Live: the change goes to everyone else in the file at once.
+    const r = liveRoomRef.current;
+    if (r?.synced && !r.readOnly && next && typeof next === "object") r.doc.transact(() => syncMap(r.doc.getMap("data"), next as any, liveSkip.current), "local");
     touch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -208,8 +222,36 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     return () => { alive = false; window.clearInterval(tick); };
   }, [id, sharedNow]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Live Sheets, Slides and Designs: join the file's live room once it's shared.
+  const liveOn = !!opts?.live && sharedNow && !!id && !!user && !loading;
+  useEffect(() => {
+    if (!liveOn || !id || !user) return;
+    const skip = liveSkip.current;
+    const r = new LiveRoom(id, token, { name: String((user as any).displayName || (user as any).display_name || user.username || "Someone"), id: user.id });
+    const map = r.doc.getMap("data") as Y.Map<unknown>;
+    let first = true;
+    // Someone else's change: shown here (they save it).
+    const pull = () => {
+      const local = (latest.current.content ?? {}) as Record<string, unknown>;
+      const next = clean(readShared(map, local, skip));
+      latest.current = { ...latest.current, content: next };
+      setContentState(next);
+    };
+    map.observeDeep((_e, tr) => { if (tr.origin !== "local" && r.synced) pull(); });
+    // The first one into an empty live copy fills it from the saved one.
+    r.onSeed = () => { const c = latest.current.content; if (c && typeof c === "object") r.doc.transact(() => syncMap(map, c as any, skip), "local"); };
+    const off = r.subscribe(() => {
+      setLivePeople(r.people()); setLiveStatus(r.status);
+      if (r.synced && first) { first = false; if (map.size) pull(); }
+    });
+    liveRoomRef.current = r; liveRef.current = true;
+    return () => { off(); liveRoomRef.current = null; liveRef.current = false; setLivePeople([]); setLiveStatus(null); r.destroy(); };
+  }, [liveOn, id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     content, name, setContent, setName, state, error, loading,
+    /** Live: who's in this file now, whether it's connected, and telling them where I am (a cell, a slide). */
+    live: liveStatus ? { people: livePeople, status: liveStatus, setWhere: (w: string | null) => liveRoomRef.current?.setWhere(w) } : null,
     /** "owner" for my own file; "edit" or "view" for one someone shared with me. */
     access,
     /** Shared with anyone (mine or theirs): the file is edited live. */

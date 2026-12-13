@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Eye, Loader2, Share2, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { docsApi, isSharedId, type ShareInfo, type ShareLevel } from "@/lib/cloudDocs";
+import type { LivePerson } from "@/lib/liveDoc";
 
 const KIND_WORD: Record<string, string> = { doc: "document", sheet: "spreadsheet", slides: "presentation", design: "design" };
 
@@ -114,3 +115,14 @@ function ShareSheet({ id, kind, name, mine, access, onClose, onShared, onLeft }:
     </div>
   </div>, document.body);
 }
+
+/** Who else is in this file right now (live typing), and whether it's connected. */
+export function LiveBadge({ people, status }: { people: LivePerson[]; status: string }) {
+  const others = people.filter((p) => !p.you);
+  return <span className="inline-flex shrink-0 items-center gap-1" data-testid="docs-live" title={status === "live" ? (others.length ? `Here now: ${others.map((p) => p.name).join(", ")}` : "Live: changes show up for everyone as they're made") : status === "offline" ? "Offline: your changes go out when you're back" : "Connecting…"}>
+    <span className={`h-2 w-2 rounded-full ${status === "live" ? "bg-emerald-500" : status === "offline" ? "bg-rose-500" : "animate-pulse bg-amber-400"}`} aria-hidden />
+    <span className="flex -space-x-1.5">{others.slice(0, 4).map((p) => <span key={p.clientId} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white ring-2 ring-white" style={{ background: p.color }} aria-label={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>)}</span>
+    {others.length > 4 && <span className="text-[11px] font-semibold text-slate-500">+{others.length - 4}</span>}
+  </span>;
+}
+
