@@ -460,8 +460,8 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 body:has([data-phone-store]) .plm { z-index: 82; }
 body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
 /* A plugin's page in the store (a sheet), or a plugin opened from it, covers the store: the tab bar steps aside so it
-   doesn't sit over the sheet's words (the owner, Dec 13, 2026). */
-body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"]) [data-phone-bar] { display: none !important; }
+   doesn't sit over the sheet's words or its Add button (the owner, Dec 13, 2026). */
+body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"], [data-testid="plugin-detail"]) [data-phone-bar] { display: none !important; }
 /* LifeHub's page has no padding around it on a phone, so its Lilac panel keeps its own 10px from the screen's edges. */
 [data-phone-hub="life"][data-phone-look="lilac"] main[data-tour] { margin: 6px 10px 0 !important; }
 
