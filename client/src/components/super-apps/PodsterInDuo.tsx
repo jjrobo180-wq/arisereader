@@ -7,7 +7,9 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { applySignal, emptyEarshot, type Earshot, type PodEpisode, type Signal } from "@shared/earshot";
-import { superAppOf } from "@shared/superApps";
+import { duoAppHash, superAppOf } from "@shared/superApps";
+import { MEDIA_PLUGIN_BY_ID, mediaAsApp, type MediaPluginId } from "@shared/mediaPlugins";
+import { SocialApp } from "@/components/family-hub/earshot/social/SocialApp";
 import type { Family } from "@shared/familyHub";
 import { LIGHT_SHEETS_CSS, Player, Setup, forceTheme, setCleanEnabled, type NowPlaying, type PlayerControl } from "@/components/family-hub/earshot/EarshotPlayer";
 import { LIGHT_CSS } from "@/components/family-hub/earshot/EarshotSocial";
@@ -38,8 +40,13 @@ const STARTER_GENRES = ["comedy", "news", "science", "tech", "truecrime", "histo
 
 export type PodsterStart = { page?: string | null; s?: string | null; e?: string | null };
 
-export default function PodsterInDuo({ family, setFamily, say, night, start }: { family: Family; setFamily: (update: (f: Family) => Family) => void; say: (m: string) => void; night: boolean; start?: PodsterStart | null }) {
+/** `only`: one part of Podster as its own plugin (Audiobooks, Music, Radio, Study Podster, Arise Social: shared/superApps.ts
+ *  MEDIA_PLUGINS, Dec 12, 2026): its own name at the top, just its own screen, no row of Podster's pages. */
+export default function PodsterInDuo({ family, setFamily, say, night, start, only }: { family: Family; setFamily: (update: (f: Family) => Family) => void; say: (m: string) => void; night: boolean; start?: PodsterStart | null; only?: MediaPluginId }) {
+  const media = only ? MEDIA_PLUGIN_BY_ID.get(only) ?? null : null;
   const app = superAppOf("podster")!;
+  const headApp = media ? mediaAsApp(media) : app;
+  const social = media?.page === "social";
   const { token, user } = useAuth();
   const { pages, save } = useSuperPages(app, family, setFamily);
   const [picking, setPicking] = useState(false);
@@ -144,7 +151,7 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   useEffect(() => { car.current?.publish(); }, [es, token]);
 
   // ── Pages ──
-  const first = start?.page && (HOME_VIEWS[start.page] || isPlayerPage(start.page)) ? start.page : start?.s && start?.e ? "feed" : "home";
+  const first = media ? (social ? "home" : media.page) : start?.page && (HOME_VIEWS[start.page] || isPlayerPage(start.page)) ? start.page : start?.s && start?.e ? "feed" : "home";
   const [page, setPage] = useState<string>(first);
   const [view, setView] = useState<View>(HOME_VIEWS[first] ?? { kind: "home" });
   const onPlayer = isPlayerPage(page);
@@ -170,12 +177,14 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
     if (mode?.id === "__newsradio" && feedSeenRef.current && nowPodRef.current?.live) { setFeedTab(undefined); setTabNonce((n) => n + 1); setPage("feed"); return; }
     setFeedStart(at ?? null); setFeedTab(tab); setFeedMode(mode ?? null); setFeedKey((k) => k + 1); setFeedSeen(true); setPage(to);
   }, [update]);
-  const pick = (id: string) => {
+  const pick = (to: string) => {
+    const id = media && to === "home" ? media.page : to;
     setEditing(false);
     if (isPlayerPage(id)) { openFeed(undefined, PLAYER_PAGES[id]); return; }
     setView(HOME_VIEWS[id] ?? { kind: "home" }); setPage(id); window.scrollTo({ top: 0 });
   };
-  const onView = useCallback((v: View) => { setView(v); setPage(podsterPageOf(v)); }, []);
+  // In a one-part plugin, Podster's own "Home" goes back to that part's screen, not the Podcasts home page.
+  const onView = useCallback((v: View) => { setView(media && v.kind === "home" ? (HOME_VIEWS[media.page] ?? v) : v); setPage(media ? media.page : podsterPageOf(v)); }, [media]);
   // A new-episode alert tapped while Podster is already open (#/to-do?go=podster&s=…&e=…).
   const startKey = `${start?.page ?? ""}|${start?.s ?? ""}|${start?.e ?? ""}`;
   const firstStart = useRef(startKey);
@@ -189,8 +198,17 @@ export default function PodsterInDuo({ family, setFamily, say, night, start }: {
   const strip = pages.includes(page) ? pages : [...pages, page];
   const setup = editing || (onPlayer && !es.setupDone);
   const day = !night;
-  return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid="super-app-podster">
-    <SuperHead app={app} onSettings={() => setEditing(true)} settingsLabel="Arise Podcasts settings: your interests" tabs={<PageStrip app={app} pages={strip} current={page} onPick={pick} onEdit={() => setPicking(true)} />} />
+  // Arise Social: a social network of its own (posts, photos, videos, polls, stories, messages), on the same accounts.
+  // An episode someone posts opens in Arise Podcasts.
+  if (social) return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid="super-app-arisesocial">
+    <SuperHead app={headApp} />
+    {student ? <p className="px-5 py-10 text-center text-sm font-semibold text-slate-600" data-testid="arisesocial-student">Arise Social isn't available on student accounts.</p>
+      // The social app fills a box of its own (its screens scroll inside it), above To Duo's tab bar.
+      : <div className="pod-quiet arise-social-host" data-testid="arisesocial-app"><style>{".arise-social-host{position:relative;height:calc(100dvh - 10.5rem);min-height:460px}.arise-social-host>.sx-social-root{position:relative;display:flex;flex-direction:column;height:100%;overflow:hidden;border-radius:16px}@media (min-width:1024px){.arise-social-host{height:calc(100dvh - 9rem)}}"}</style><SocialApp brand="arise" api={api} say={say} night={night} theme={night ? "dark" : "light"} onThemeChange={() => {}}
+        onPlay={(show, ep) => { location.hash = duoAppHash("podster", { s: show.id, e: ep.id }); }} /></div>}
+  </div>;
+  return <div className={`pod-duo ${night ? "pod-duo-night" : ""}`} data-testid={media ? `super-app-${media.id}` : "super-app-podster"}>
+    {media ? <SuperHead app={headApp} /> : <SuperHead app={app} onSettings={() => setEditing(true)} settingsLabel="Arise Podcasts settings: your interests" tabs={<PageStrip app={app} pages={strip} current={page} onPick={pick} onEdit={() => setPicking(true)} />} />}
     {setup && <div className={`pod-quiet-setup ${day ? "ps-light" : ""}`} data-testid="podster-setup">
       {day && <style>{LIGHT_CSS + LIGHT_SHEETS_CSS}</style>}
       <Setup brand="Arise Podcasts" initial={es} student={student} onCancel={() => setEditing(false)} onDone={(genres, pace) => {

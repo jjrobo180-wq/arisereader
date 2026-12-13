@@ -38,6 +38,8 @@ export const ACCENT = "#ff6a1f";
 /** What every screen gets: the server, the signed-in person, and ways to move around the app. */
 export type SCtx = {
   api: Api; say: (m: string) => void; me: Profile | null;
+  /** Arise Social (a social network for everyone, not podcast talk): no episode posts (Dec 12, 2026). */
+  general?: boolean;
   openProfile: (handle: string) => void; openPost: (p: Post | string) => void; openTag: (tag: string) => void;
   openChatWith: (handle: string) => void; compose: (o?: { quote?: Post }) => void; sharePost: (p: Post) => void;
   /** True (and the profile maker opens) when they need a profile first. */

@@ -384,6 +384,10 @@ export function registerSocialRoutes(app: Express, auth: RequestHandler, o: {
     try {
       const voter = o.voterOf(req);
       const tab = req.query?.tab === "following" ? "following" : req.query?.tab === "clips" ? "clips" : req.query?.tab === "foryou" ? "foryou" : "all";
+      // Arise Social (?general=1, Dec 12, 2026): a social network for everyone, so no podcast episode posts or clips,
+      // and no reposts of them: words, photos, videos, polls and reposts of those.
+      const general = req.query?.general === "1";
+      const keep = <T extends { kind: string; repost?: { kind: string } | null }>(p: T) => !general || p.kind === "text" || (p.kind === "repost" && p.repost?.kind === "text");
       const cols = await postCols();
       res.set("Cache-Control", "no-store");
       if (tab === "clips") {
@@ -404,15 +408,16 @@ export function registerSocialRoutes(app: Express, auth: RequestHandler, o: {
       if (tab === "following") {
         if (!follows.size) return res.json({ posts: [], next: null });
         let q = db().from("podcast_posts").select(cols).eq("hidden", false).neq("kind", "bookmark").in("voter", [...follows, voter]).order("created_at", { ascending: false }).limit(20);
+        if (general) q = q.in("kind", ["text", "repost"]);
         if (before) q = q.lt("created_at", before);
         const { data, error } = await q;
         check(error);
-        const posts = await shape(data || [], voter);
+        const posts = (await shape(data || [], voter)).filter(keep);
         return res.json({ posts, next: (data || []).length === 20 ? (data as any[])[19].created_at : null });
       }
       const { data, error } = await db().from("podcast_posts").select(cols).eq("hidden", false).neq("kind", "bookmark").order("created_at", { ascending: false }).limit(400);
       check(error);
-      const all = await shape(data || [], voter);
+      const all = (await shape(data || [], voter)).filter(keep);
       const voterOfPost = new Map((data || []).map((r: any) => [String(r.id), r.voter] as [string, string]));
       const now = Date.now();
       // Legacy /feed and ?tab=all keep their chronological ordering.
@@ -422,7 +427,7 @@ export function registerSocialRoutes(app: Express, auth: RequestHandler, o: {
             p,
             // Official podcast recommendations appear to everyone, even without a follow.
             // Reserve the first slots for the latest genuine shares by our verified Podster account.
-            featured: p.author.handle === OFFICIAL_HANDLE && !!p.author.verified && p.kind === "share" && !!p.episode,
+            featured: !general && p.author.handle === OFFICIAL_HANDLE && !!p.author.verified && p.kind === "share" && !!p.episode,
             s: forYouScore({ likes: p.likes, comments: p.comments, reposts: p.reposts, at: p.at, followed: follows.has(voterOfPost.get(p.id) || ""), media: !!p.media?.length || !!p.episode, mine: p.mine }, now),
           }))
             .sort((a, b) => Number(b.featured) - Number(a.featured) || (a.featured && b.featured ? Date.parse(b.p.at) - Date.parse(a.p.at) : b.s - a.s))

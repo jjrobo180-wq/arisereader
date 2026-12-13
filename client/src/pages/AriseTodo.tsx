@@ -206,6 +206,8 @@ const FitTrackerInDuo = lazy(() => import("@/components/super-apps/CookedInDuo")
 const CookedPtInDuo = lazy(() => import("@/components/super-apps/CookedPtInDuo"));
 const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
 const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
+import { BookOpen as BookOpenNav5, GraduationCap as GraduationCapNav5, MessageCircle as MessageCircleNav5, Music as MusicNav5, Radio as RadioNav5 } from "lucide-react";
+import { MEDIA_PLUGIN_BY_ID, type MediaPluginId } from "@shared/mediaPlugins";
 // Premium apps (Potty Training, Water, Sleep…) open inside LifeHub, with the menu beside them, not on a page of their own.
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
@@ -399,6 +401,7 @@ const SECTION_ICONS: Record<FamilySection, ComponentType<{ className?: string }>
   wishlist: HeartNav2, restaurants: UtensilsNav2, learning: GraduationCapNav2, projects: HammerNav2, loans: HandshakeNav2, cleaning: SparklesNav2, checkups: StethoscopeNav2, sleep: MoonNav2, sleepfinder: ListMusicNav3, earshot: PodcastNav3, workouts: DumbbellNav2, routines: ListChecksNav2, milestones: StarNav2, ious: HandCoinsNav2, allowance: CoinsNav2, giftcards: CreditCardNav2, warranties: ShieldCheckNav2, mileage: GaugeNav2, mortgage: LandmarkNav2, clocks: GlobeNav2, timers: TimerNav2, medical: HeartPulseNav2, accountability: BadgeCheckNav4,
   healthlite: HeartPulseNav2, inspire: NotebookPen, kitchen: ChefHatNav, moneyhub: Wallet, homehub: WrenchNav, datehub: CakeNav, dailyhub: Newspaper, listhub: ListTodo, focushub: TimerNav,
   cooked: DumbbellNav2, cookedpt: HeartHandshake, arisenotes: NotebookPen, podster: PodcastNav3,
+  audiobooks: BookOpenNav5, music: MusicNav5, radio: RadioNav5, studypod: GraduationCapNav5, arisesocial: MessageCircleNav5,
   ...(Object.fromEntries(KIT_DEFS.filter((d) => d.hub === "life").map((d) => [d.id, kitIcon(d.icon)])) as Record<KitLifeId, typeof Home>),
 };
 // Home, Reader, Tasks, Notifications and Family & settings stay put; everything between
@@ -1551,6 +1554,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : shown === "cookedpt" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="cookedpt" name="Cooked PT"><Suspense fallback={superWaiting}><CookedPtInDuo key={startFor("cookedpt")?.at ?? 0} say={setMessage} night={night} start={startFor("cookedpt")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "arisenotes" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="arisenotes" name="Arise Notes"><Suspense fallback={superWaiting}><NotesInDuo key={startFor("arisenotes")?.at ?? 0} family={family} setFamily={setFamily} night={night} start={startFor("arisenotes")?.page} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     : shown === "podster" ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key="podster" name="Arise Podcasts"><Suspense fallback={superWaiting}><PodsterInDuo family={family} setFamily={setFamily} say={setMessage} night={night} start={startFor("podster")} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
+    // Audiobooks, Music, Radio, Study Podster and Arise Social: parts of Podcasts that are their own plugins (Dec 12, 2026).
+    : MEDIA_PLUGIN_BY_ID.has(shown) ? <SuperHeadExtra.Provider value={moveButton}><SuperBoundary key={shown} name={MEDIA_PLUGIN_BY_ID.get(shown)!.name}><Suspense fallback={superWaiting}><PodsterInDuo key={shown} only={shown as MediaPluginId} family={family} setFamily={setFamily} say={setMessage} night={night} /></Suspense></SuperBoundary></SuperHeadExtra.Provider>
     // Life Score reads everything: every hub's to-dos (with when they were made and done), WorkHub and the Health & Fitness diary.
     : shown === "lifescore" ? <LifeScoreApp {...appProps} token={token} lifeTasks={data.tasks} lists={data.lists} familySpace={familySpace} />
     // Arise Feed: the week as a swipe feed; its cards check off to-dos and move them, and open the part they came from.

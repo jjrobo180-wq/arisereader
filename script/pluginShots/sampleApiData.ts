@@ -288,7 +288,50 @@ const LIFE = {
       city: "Boulder", state: "CO", zip: "80302", modes: ["online", "inPerson"], prices: [], website: "", instagram: "", email: "alex@example.com", phone: "", bookingUrl: "", payUrl: "", accepting: true, welcome: "Welcome! Let's get you stronger." } },
 };
 
+// Audiobooks, Music and Arise Social, their own plugins since Dec 12, 2026 (shared/mediaPlugins.ts). Covers are ""
+// (each page draws a designed cover), so nothing is fetched from another site.
+const mBook = (id: string, title: string, author: string, downloads: number, rating: number, reader: string) =>
+  ({ id, title, author, cover: "", downloads, rating, reviews: Math.round(downloads / 900), about: "", reader, kind: "solo", added: "2024-01-01" });
+const album = (id: string, title: string, artist: string, plays: number, year: number) => ({ id, title, artist, cover: "", art: "", plays, year });
+const who = (handle: string, name: string, bio: string) => ({ handle, name, bio, avatar: "", verified: false });
+const post = (id: string, by: ReturnType<typeof who>, caption: string, at: string, likes: number, comments: number) =>
+  ({ id, kind: "text", caption, at, episode: null, clip: null, repost: null, author: by, likes, liked: false, comments, reposts: Math.round(likes / 9), reposted: false, mine: false, media: [], poll: null, saved: false });
+const MAYA = who("maya.j", "Maya Johnson", "Mom of 3, runner, coffee first"), SAM = who("samcooks", "Sam Ortiz", "Home cook. Sunday meal prep guy."), PRIYA = who("priya.reads", "Priya Patel", "Teacher, reader, plant collector");
+const MEDIA = {
+  "/api/podscroll/books*": { books: [
+    mBook("pp", "Pride and Prejudice", "Jane Austen", 912000, 4.7, "Karen Savage"), mBook("sh", "The Adventures of Sherlock Holmes", "Arthur Conan Doyle", 845000, 4.8, "David Clarke"),
+    mBook("tw", "The Time Machine", "H. G. Wells", 402000, 4.5, "Mark Nelson"), mBook("lw", "Little Women", "Louisa May Alcott", 388000, 4.6, "Kara Shallenberg"),
+    mBook("fr", "Frankenstein", "Mary Shelley", 377000, 4.4, "Cori Samuel"), mBook("ts", "Treasure Island", "Robert Louis Stevenson", 341000, 4.6, "Adrian Praetzellis"),
+    mBook("ag", "Anne of Green Gables", "L. M. Montgomery", 330000, 4.7, "Karen Savage"), mBook("ww", "The Wonderful Wizard of Oz", "L. Frank Baum", 298000, 4.5, "Phil Chenevert"),
+  ] },
+  "/api/podscroll/music/artists*": { artists: [] },
+  "/api/podscroll/music*": { albums: [
+    album("m1", "The Four Seasons", "Antonio Vivaldi", 182000, 1955), album("m2", "Kind of Blue Sessions", "Miles Davis Quintet", 164000, 1956),
+    album("m3", "Moonlight Sonata", "Ludwig van Beethoven", 151000, 1951), album("m4", "Delta Blues", "Robert Johnson", 97000, 1937),
+    album("m5", "Swing Time", "Count Basie Orchestra", 88000, 1940), album("m6", "Nocturnes", "Frederic Chopin", 84000, 1958),
+  ] },
+  "/api/podscroll/social/me": { profile: who("alex.rivera", "Alex Rivera", "Teacher and dad. Trying to drink more water.") },
+  "/api/podscroll/social/stories": { tray: [] },
+  "/api/podscroll/social/counts": { notes: 2, dms: 1, requests: 0 },
+  "/api/podscroll/social/explore": { tags: [{ tag: "mealprep", posts: 214 }, { tag: "firstday", posts: 160 }], people: [MAYA, SAM, PRIYA], posts: [] },
+  "/api/podscroll/social/feed*": { posts: [
+    post("p1", MAYA, "Finished my first 10K this morning! Six months ago I couldn't run a mile. Thank you all for the cheering 🙌", "2026-12-12T15:20:00.000Z", 148, 32),
+    post("p2", SAM, "Sunday meal prep done: 5 lunches, 5 breakfasts, under $40. Recipe in the comments. #mealprep", "2026-12-12T13:05:00.000Z", 96, 18),
+    post("p3", PRIYA, "Which should we read next in book club?", "2026-12-12T10:40:00.000Z", 61, 24),
+    post("p4", MAYA, "Kids built a blanket fort and declared it a no-chores zone. Negotiations are ongoing.", "2026-12-11T19:30:00.000Z", 203, 41),
+  ], next: null },
+};
+const RADIO_STATION = (n: number, name: string, tags: string, state: string) => ({ stationuuid: `s${n}`, name, url_resolved: `https://stream.example.com/${n}.mp3`, favicon: "", tags, country: "United States", countrycode: "US", state, codec: "MP3", bitrate: 128, hls: 0, votes: 900 - n * 40, clickcount: 5000 - n * 300 });
+/** Answers for the Radio Browser directory, which Arise Radio asks directly (script/pluginShots/capture.mjs routes it). */
+export const SAMPLE_RADIO = [
+  RADIO_STATION(1, "KUVO Jazz 89.3", "jazz,public radio", "Colorado"), RADIO_STATION(2, "Hits 96.1", "pop,top 40", "Colorado"),
+  RADIO_STATION(3, "Classical KVOD 88.1", "classical", "Colorado"), RADIO_STATION(4, "The Mountain 99.5", "rock,classic rock", "Colorado"),
+  RADIO_STATION(5, "Radio 1190", "indie,college", "Colorado"), RADIO_STATION(6, "Country 98.5", "country", "Colorado"),
+  RADIO_STATION(7, "Talk 710", "talk,news", "Colorado"), RADIO_STATION(8, "Lo-Fi Beats", "lofi,chill", "Colorado"),
+];
+
 export const SAMPLE_API: Record<string, unknown> = {
   ...Object.fromEntries(Object.entries(PRO).map(([app, data]) => [`GET /api/app-data/pro-${app}`, { data, updatedAt: "2026-12-11T12:00:00.000Z" }])),
-  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE,
+  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA,
+  __radio: SAMPLE_RADIO,
 };

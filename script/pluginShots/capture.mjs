@@ -79,6 +79,8 @@ async function one(p) {
   await ctx.addCookies([{ name: "arise_session", value: Buffer.from(JSON.stringify({ token: "plugin-shots", user: SAMPLE_USER })).toString("base64"), url: SITE }]);
   const state = { workspaces: { todo: structuredClone(data.todo), work: structuredClone(data.work) } };
   await ctx.route(/\/api\//, (route) => sampleApi(route, p, data, state));
+  // Arise Radio asks the Radio Browser directory itself: sample stations (sampleApiData.ts SAMPLE_RADIO), nothing leaves.
+  await ctx.route(/radio-browser\.info/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data.api?.__radio ?? []) }));
   // Fonts and outside pictures can't load here; don't wait for them.
   await ctx.route(/^https:\/\/(fonts\.googleapis|fonts\.gstatic|accounts\.google|www\.youtube|i\.ytimg|.*\.supabase\.co)/, (r) => r.abort());
   await ctx.addInitScript(({ p, local }) => {

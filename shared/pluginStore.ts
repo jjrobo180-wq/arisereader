@@ -22,6 +22,7 @@ import { cleanLifeLayout } from "./lifeLayout";
 import { AI_TOOL_TO_PRO, PRO_GROUPS, liveProApps, type ProApp } from "./pro/apps";
 import { FIT_PLUGINS, type FitGroupId, type FitPartId } from "./fitGroups";
 import { SUPER_APPS } from "./superApps";
+import { MEDIA_PLUGINS } from "./mediaPlugins";
 import { KIT_WORK_INDEX } from "./kitIndex";
 
 export type PluginHub = "work" | "life";
@@ -251,6 +252,13 @@ const SUPER_APP_PLUGINS: readonly Plugin[] = SUPER_APPS.map((a): Plugin => ({
   features: a.features, category: "Super apps", icon: a.icon, color: a.color, featured: true, target: section(a.section),
 }));
 
+/** Audiobooks, Music, Radio, Study Podster and Arise Social: parts of Arise Podcasts that are their own plugins now
+ *  (shared/superApps.ts MEDIA_PLUGINS, Dec 12, 2026). Each is a LifeHub section. */
+const MEDIA_APP_PLUGINS: readonly Plugin[] = MEDIA_PLUGINS.map((m): Plugin => ({
+  id: `life-${m.id}`, hub: "life", name: m.name, tagline: m.tagline, description: m.description, features: m.features,
+  category: m.id === "arisesocial" ? "Everyday" : "Discover", icon: m.icon, color: m.color, featured: m.id === "arisesocial", target: section(m.id),
+}));
+
 /** Classroom apps that open their own page (WorkHub only). */
 const CLASSROOM_APPS: readonly Plugin[] = [
   {
@@ -275,6 +283,7 @@ export const PLUGINS: readonly Plugin[] = [
   // Arise Notes in LifeHub is its own plugin now (SUPER_APP_PLUGINS below), opened inside To Do.
   ...PREMIUM_APPS("life").filter((p) => p.id !== "life-arise-notes"),
   ...SUPER_APP_PLUGINS,
+  ...MEDIA_APP_PLUGINS,
   // ── Arise WorkHub ──────────────────────────────────────────────────────────
   WIDGETS_PLUGIN("work"),
   BRIEF_PLUGIN("work"),
@@ -1151,7 +1160,7 @@ const stem = (w: string): string => {
  *  Keyed by the id without its hub, so both hubs' copies get them. Scored just under the name. */
 const SEARCH_ALIASES: Readonly<Record<string, string>> = {
   "fit-food": "calorie calories calorie counter diet nutrition macros", "fit-workouts": "gym lifting strength exercise", "fit-water": "hydration drink",
-  cycle: "period menstrual", health: "food diet nutrition calories", pills: "medicine meds vitamins", podster: "podcast podcasts podster audiobook radio music",
+  cycle: "period menstrual", health: "food diet nutrition calories", pills: "medicine meds vitamins", podster: "podcast podcasts podster", audiobooks: "audiobook audiobooks books listen", music: "music songs", radio: "radio stations live", studypod: "study podster notes episode", arisesocial: "social posts photos stories friends feed share",
   safety: "family safety location share sharing where find my family gps tracker map arrive arrival leave alert geofence driving driver report speed teen sos emergency panic",
   mindset: "mindset mind self help self-help motivation motivational quotes affirmations advice inspiration inspire bible verses stories dream board vision board goals journal reflection mental health growth confidence discipline anxiety calm tiktok feed",
   feed: "feed swipe tiktok reels scroll week everything cards arise feed", lifescore: "life score scores stats statistics dashboard wellbeing well-being happiness sleep stress screen time faith relationships health apple health watch steps calories heart rate hrv cancer prevention screening longevity self improvement", cooked: "fitness workout recipes meals coach calorie calories food diary diet nutrition macros water weight steps run running gym exercise health cooked health fitness", cookedpt: "personal trainer clients coach", "arise-notes": "transcribe transcription recording meeting", notetaker: "otter fireflies meeting meetings notes transcribe transcription transcript recorder recording minutes call calls summary action items",

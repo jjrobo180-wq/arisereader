@@ -18,6 +18,7 @@ import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft } from "lucide-react";
+import { Music as MusicTile5, Radio as RadioTile5 } from "lucide-react";
 import { Images as ImagesTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, Palette as PaletteTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
@@ -56,6 +57,7 @@ export const ICONS: Record<string, LucideIcon> = {
   Clapperboard: ClapperboardTile,
   Swords: SwordsTile,
   Disc3: Disc3Tile,
+  Music: MusicTile5, Radio: RadioTile5, // Arise Music and Arise Radio (Dec 12, 2026)
   CircleCheckBig: CheckinTile,
   ShieldAlert, MessagesSquare, FileCheck, Lightbulb: LightbulbCoach,
   AudioLines: AudioLinesTile, Podcast: PodcastTile3, Rocket, Apple, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, CheckSquare, ClipboardCheck, Clock, Droplets, Forward,

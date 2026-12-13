@@ -125,7 +125,7 @@ export function Composer({ ctx, quote, onClose, onPosted }: { ctx: SCtx; quote?:
         <input ref={picker} type="file" accept="image/*,video/mp4,video/quicktime,video/webm" multiple className="hidden" onChange={(e) => { void addFiles(e.target.files); e.target.value = ""; }} />
         <Tool label="Photo or video" disabled={!!quote || !!episode || !!poll || hasVideo || files.length >= 4} onClick={() => picker.current?.click()}><ImageIcon size={20} /></Tool>
         <Tool label="Poll" disabled={!!quote || !!episode || files.length > 0 || !!poll} onClick={() => setPoll({ options: ["", ""], days: 1 })}><BarChart2 size={20} /></Tool>
-        <Tool label="Episode" disabled={!!quote || files.length > 0 || !!poll} onClick={() => setFindEp(true)}><Headphones size={20} /></Tool>
+        {!ctx.general && <Tool label="Episode" disabled={!!quote || files.length > 0 || !!poll} onClick={() => setFindEp(true)}><Headphones size={20} /></Tool>}
         <span className="flex-1" />
         {text.length > 0 && <span className={`text-[13px] tabular-nums ${left < 0 ? "font-bold text-[#f4212e]" : left < 40 ? "text-[#ffad1f]" : "muted"}`}>{left}</span>}
         {text.length > 0 && <Ring pct={text.length / MAX} />}

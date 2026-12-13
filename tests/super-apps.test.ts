@@ -32,19 +32,19 @@ test("four apps, each a LifeHub section with known, ordered pages", () => {
 
 test("the pages showing: fixed ones always, the pick or the defaults, in the app's own order", () => {
   const pod = superAppOf("podster")!;
-  assert.deepEqual(superPagesFor(pod, undefined), ["home", "feed", "books", "music", "radio", "study", "social", "library"]);
-  assert.deepEqual(superPagesFor(pod, ["library", "music", "nope", "music"]), ["home", "music", "library"], "home can't be taken off; order is the app's");
+  assert.deepEqual(superPagesFor(pod, undefined), ["home", "feed", "now", "live", "library"]);
+  assert.deepEqual(superPagesFor(pod, ["library", "now", "nope", "now"]), ["home", "now", "library"], "home can't be taken off; order is the app's");
   assert.deepEqual(superPagesFor(pod, []), superPagesFor(pod, undefined), "nothing picked is the defaults");
   const notes = superAppOf("arisenotes")!;
   assert.deepEqual(superPagesFor(notes, ["settings"]), ["pages", "settings"]);
-  assert.deepEqual(cleanSuperPages({ podster: ["music", "music", 4, "zzz"], bogus: ["x"], arisenotes: "record" }), { podster: ["music"] });
+  assert.deepEqual(cleanSuperPages({ podster: ["now", "now", 4, "zzz"], bogus: ["x"], arisenotes: "record" }), { podster: ["now"] });
   assert.deepEqual(cleanSuperPages(null), {});
 });
 
 test("a family keeps its picks, cleaned, and a new family starts with none", () => {
   assert.deepEqual(emptyFamily().superPages, {});
-  const f = cleanFamily({ ...emptyFamily(), superPages: { podster: ["books", "books", "x"] } });
-  assert.deepEqual(f.superPages, { podster: ["books"] });
+  const f = cleanFamily({ ...emptyFamily(), superPages: { podster: ["live", "live", "x"] } });
+  assert.deepEqual(f.superPages, { podster: ["live"] });
   assert.ok(isCurrentFamily(f));
   const old: any = { ...emptyFamily() }; delete old.superPages;
   assert.equal(isCurrentFamily(old), false, "an older family is cleaned first, so the field is always there");
