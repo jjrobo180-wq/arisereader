@@ -30,8 +30,10 @@ const isControl = (el: EventTarget | null) => el instanceof HTMLElement && !!el.
 const GRID = "grid grid-cols-6 gap-3 sm:grid-cols-8 sm:gap-5 md:grid-cols-10 xl:grid-cols-12";
 const SPAN: Record<HomeSize, string> = { small: "col-span-2", medium: "col-span-full", large: "col-span-full" };
 /** A count card (Tasks due, Chores left today and the like) at medium: half the width, two across on a phone and
- *  four across on a wide screen, the way the quick counts always sat. Large is the full width; small its tile. */
-const HALF = "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-3";
+ *  four across on a wide screen, the way the quick counts always sat. In half of the open Duo the screen is wide but
+ *  the pane isn't, so there it stays two across (a quarter squeezed its label under its icon). Large is the full
+ *  width; small its tile. */
+const HALF = "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-3 duo-book:xl:col-span-6";
 /** The picture on each part's small tile. */
 const PART_ICON: Record<HomeSection, LucideIcon> = { day: Sun, widgets: AlarmClock, "stat-tasks": CheckSquare, "stat-events": CalendarDays, "stat-people": Users, "stat-goals": LayoutGrid, picture: ImageIcon, agenda: ListChecks, add: WandSparkles, calendar: CalendarDays, meetings: Users, todo: CheckSquare, profile: School };
 /** One part of a hub's Home: its name and the picture on its small tile. */

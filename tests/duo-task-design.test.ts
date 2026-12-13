@@ -25,8 +25,9 @@ test("the Duo viewer centres the phone, so a scaled-down phone fits the window",
 // The same audit: Home's number tiles ("Tasks due", "Events today") were four to a row by the screen's width, so in
 // half of the open Duo, or with only two tiles on, each tile was squeezed and its label wrapped under its icon.
 test("Home's number tiles fit the pane they're in, in every hub", () => {
-  const life = readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
-  assert.match(life, /md:grid-cols-3" : ""\} duo-book:grid-cols-2`\}>/);
-  const work = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
-  assert.match(work, /md:grid-cols-4 duo-book:grid-cols-2">\n\s*\{tile\("To-dos open"/);
+  // Since Dec 13, 2026 each count is its own card of Home (HomeParts' counts), half the pane in the Duo.
+  const edit = readFileSync("client/src/components/teacher-hub/HubHomeEdit.tsx", "utf8");
+  assert.match(edit, /const HALF = "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-3 duo-book:xl:col-span-6";/);
+  assert.match(readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8"), /counts=\{LIFE_STATS\}/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /counts=\{WORK_STATS\}/);
 });
