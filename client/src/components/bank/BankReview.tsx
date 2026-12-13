@@ -40,14 +40,14 @@ function ReviewItems({ family, setFamily, billsFor, say, items, answer }: ListPr
     setBusy(key);
     setFamily((f) => confirmCharge(f, t, to));
     const where = to.startsWith("bill:") ? billsFor(t.date).find((b) => billTarget(b.id) === to)?.name : (family.budget.find((c) => c.id === to)?.name ?? newCategoryFor(family, t)?.name);
-    say(`${dollars(t.amount)} at ${t.merchant || t.name} is in ${where || "Other"}`);
+    say(`Added ${dollars(t.amount)} (${t.merchant || t.name}) to ${where || "Other"}`);
     try { await answer(key, "confirm"); } catch { /* it's in Money; the list catches up next time */ }
     setBusy("");
   };
   const deny = async (key: string, t: BankTx) => {
     setBusy(key);
     setFamily((f) => denyCharge(f, t));
-    say(`${dollars(t.amount)} at ${t.merchant || t.name} is out of your spending`);
+    say(`Took ${dollars(t.amount)} (${t.merchant || t.name}) out of your spending`);
     try { await answer(key, "deny"); } catch { say("That didn't reach the server. Try again."); }
     setBusy("");
   };
