@@ -28,8 +28,8 @@
 /* To Do's type in Podster's pages too. */
 .pod-duo [data-ps-root], .pod-duo [data-testid="podster-player"], .pod-duo [data-testid="podster-setup"] { font-family: 'Barlow', Arial, Helvetica, sans-serif; }
 /* Night: To Do's hairline around the page instead of a bright one. */
-.pod-duo.pod-duo-night [data-testid="podster-home"] { --tw-ring-color: #2c2a4c; }
-.pod-duo.pod-duo-night [class*="bg-[#fff1e8]"], .pod-duo.pod-duo-night [class*="bg-[#fff4ec]"] { background-color: #26234a !important; }
+.pod-duo.pod-duo-night [data-testid="podster-home"] { --tw-ring-color: #2f2f2f; }
+.pod-duo.pod-duo-night [class*="bg-[#fff1e8]"], .pod-duo.pod-duo-night [class*="bg-[#fff4ec]"] { background-color: #2c2c2c !important; }
 
 /* ── To Do's look over Podster's own greys (its pages are drawn like a video site: #0f0f0f ink, #f2f2f2 chips,
    #606060 captions, a blue link). Day first, then To Do's Night. ── */
@@ -65,34 +65,34 @@
 .pod-duo .divide-\[\#ececec\] > :not([hidden]) ~ :not([hidden]), .pod-duo .divide-\[\#e5e5e5\] > :not([hidden]) ~ :not([hidden]) { border-color: #eceef5 !important; }
 .pod-duo [data-ps-root] input:not([type=color]):not([type=range]):not([type=checkbox]), .pod-duo [data-ps-root] textarea { border-radius: .75rem; }
 /* Night */
-.pod-duo.pod-duo-night .ps-dark, .pod-duo.pod-duo-night [data-ps-root] { background-color: transparent !important; color: #f1effa !important; }
-.pod-duo.pod-duo-night .ps-dark .bg-white { background-color:#191730 !important }
-.pod-duo.pod-duo-night .ps-dark .text-\[\#0f0f0f\] { color:#f1effa !important }
+.pod-duo.pod-duo-night .ps-dark, .pod-duo.pod-duo-night [data-ps-root] { background-color: transparent !important; color: #ededeb !important; }
+.pod-duo.pod-duo-night .ps-dark .bg-white { background-color:#202020 !important }
+.pod-duo.pod-duo-night .ps-dark .text-\[\#0f0f0f\] { color:#ededeb !important }
 .pod-duo.pod-duo-night .ps-dark .text-\[\#606060\],
-.pod-duo.pod-duo-night .ps-dark .text-\[\#767676\] { color:#9a97b8 !important }
+.pod-duo.pod-duo-night .ps-dark .text-\[\#767676\] { color:#9b9a97 !important }
 .pod-duo.pod-duo-night .ps-dark .text-\[\#909090\] { color:#7c7999 !important }
 .pod-duo.pod-duo-night .ps-dark .text-\[\#3f3f3f\],
-.pod-duo.pod-duo-night .ps-dark .text-\[\#3a3a3a\] { color:#cfcce3 !important }
-.pod-duo.pod-duo-night .ps-dark .bg-\[\#0f0f0f\]:not(.ps-keep) { background-color:#f1effa !important; color:#16132a !important }
-.pod-duo.pod-duo-night .ps-dark .bg-\[\#f2f2f2\] { background-color:#191730 !important; box-shadow: inset 0 0 0 1px #2c2a4c }
+.pod-duo.pod-duo-night .ps-dark .text-\[\#3a3a3a\] { color:#c9c9c6 !important }
+.pod-duo.pod-duo-night .ps-dark .bg-\[\#0f0f0f\]:not(.ps-keep) { background-color:#ededeb !important; color:#16132a !important }
+.pod-duo.pod-duo-night .ps-dark .bg-\[\#f2f2f2\] { background-color:#202020 !important; box-shadow: inset 0 0 0 1px #2f2f2f }
 .pod-duo.pod-duo-night .ps-dark .bg-\[\#f8f8f8\],
 .pod-duo.pod-duo-night .ps-dark .bg-\[\#f6f6f6\],
-.pod-duo.pod-duo-night .ps-dark .bg-\[\#f7f7f5\] { background-color:#1f1d38 !important }
+.pod-duo.pod-duo-night .ps-dark .bg-\[\#f7f7f5\] { background-color:#262626 !important }
 .pod-duo.pod-duo-night .ps-dark .bg-\[\#e5e5e5\],
-.pod-duo.pod-duo-night .ps-dark .bg-\[\#ececec\] { background-color:#26234a !important }
+.pod-duo.pod-duo-night .ps-dark .bg-\[\#ececec\] { background-color:#2c2c2c !important }
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#f2f2f2\]:hover,
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#f8f8f8\]:hover,
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#f7f7f5\]:hover,
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#f0f0f0\]:hover,
 .pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#efefec\]:hover,
-.pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#e5e5e5\]:hover { background-color:#26234a !important }
+.pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#e5e5e5\]:hover { background-color:#2c2c2c !important }
 .pod-duo.pod-duo-night .ps-dark .border-\[\#d3d3d3\],
 .pod-duo.pod-duo-night .ps-dark .border-\[\#e5e5e5\],
 .pod-duo.pod-duo-night .ps-dark .border-\[\#ececec\],
-.pod-duo.pod-duo-night .ps-dark .border-\[\#c4c4c4\] { border-color:#2c2a4c !important }
+.pod-duo.pod-duo-night .ps-dark .border-\[\#c4c4c4\] { border-color:#2f2f2f !important }
 .pod-duo.pod-duo-night .ps-dark .text-\[\#065fd4\] { color:#a99cf5 !important }
-.pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#def1ff\]:hover { background-color:#26234a !important }
-.pod-duo.pod-duo-night .ps-dark input:not([type=color]), .pod-duo.pod-duo-night .ps-dark textarea { background-color: #191730 !important; color: #f1effa !important; }
+.pod-duo.pod-duo-night .ps-dark .hover\:bg-\[\#def1ff\]:hover { background-color:#2c2c2c !important }
+.pod-duo.pod-duo-night .ps-dark input:not([type=color]), .pod-duo.pod-duo-night .ps-dark textarea { background-color: #202020 !important; color: #ededeb !important; }
 
 
 /* ── The hubs' new look (the owner picked prototype 1, "Quiet home", Dec 7, 2026): Inter, white, hairlines, lilac,
@@ -115,20 +115,20 @@
 .pod-duo .rounded-2xl { border-radius: 14px; }
 .pod-duo h2.text-base, .pod-duo h2.text-lg, .pod-duo h2.text-xl { color: #191919; }
 /* Night: the same, on To Do's dark. */
-.pod-duo.pod-duo-night .sx-head-name, .pod-duo.pod-duo-night .sx-tab[aria-selected="true"] { color: #f1effa; }
-.pod-duo.pod-duo-night .sx-tabs { border-bottom-color: #2c2a4c; }
-.pod-duo.pod-duo-night .sx-tab { color: #9a97b8; }
-.pod-duo.pod-duo-night .pod-quiet-mode, .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] button.border { background: #191730 !important; border-color: #2c2a4c !important; }
-.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-hours"] b { color: #f1effa !important; }
+.pod-duo.pod-duo-night .sx-head-name, .pod-duo.pod-duo-night .sx-tab[aria-selected="true"] { color: #ededeb; }
+.pod-duo.pod-duo-night .sx-tabs { border-bottom-color: #2f2f2f; }
+.pod-duo.pod-duo-night .sx-tab { color: #9b9a97; }
+.pod-duo.pod-duo-night .pod-quiet-mode, .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] button.border { background: #202020 !important; border-color: #2f2f2f !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] .text-\[\#191919\], .pod-duo.pod-duo-night [data-testid="pod-quiet-hours"] b { color: #ededeb !important; }
 .pod-duo.pod-duo-night [data-testid="pod-quiet-list"] { --tw-divide-opacity: 1; }
-.pod-duo.pod-duo-night [data-testid="pod-quiet-list"] > li + li { border-color: #2c2a4c !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-list"] > li + li { border-color: #2f2f2f !important; }
 
 /* Your interests (Setup) in the new look: in the page, no card in a card; quiet labels; white chips with a hairline. */
 .pod-duo [data-testid="podster-setup"] > div > .rounded-3xl, .pod-duo [data-testid="podster-setup"] .rounded-3xl.shadow-xl { background: transparent !important; box-shadow: none !important; padding: 0 !important; }
 .pod-duo [data-testid="podster-setup"] [class*="tracking-[.16em]"], .pod-duo [data-testid="podster-setup"] [class*="tracking-[.2em]"], .pod-duo [data-testid="podster-setup"] [class*="tracking-[.18em]"] { letter-spacing: .04em !important; }
 .pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #ffffff !important; box-shadow: inset 0 0 0 1px #ebebea !important; }
 .pod-duo [data-testid="podster-setup"] .grid > button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #6e5ae0 !important; }
-.pod-duo.pod-duo-night [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #191730 !important; box-shadow: inset 0 0 0 1px #2c2a4c !important; }
+.pod-duo.pod-duo-night [data-testid="podster-setup"] .grid > button[aria-pressed="false"] { background: #202020 !important; box-shadow: inset 0 0 0 1px #2f2f2f !important; }
 
 /* On a phone (Dec 11, 2026): the tab row fits more before it scrolls, Edit is just its icon behind a hairline so it no
    longer covers the last tab ("Radio" was cut in half), and the Pod Modes cards get a little more room for their names. */
@@ -137,10 +137,10 @@
   .pod-duo .sx-tab { font-size: 14px; }
   .pod-duo .sx-edit { min-width: 36px; justify-content: center; padding: 0 0 0 10px; margin-left: 2px; border-left: 1px solid #ebebea; border-radius: 0; }
   .pod-duo .sx-edit .sx-edit-label { display: none; }
-  .pod-duo.pod-duo-night .sx-edit { border-left-color: #2c2a4c; }
+  .pod-duo.pod-duo-night .sx-edit { border-left-color: #2f2f2f; }
   .pod-duo [data-testid="pod-quiet-modes"] .pod-quiet-mode { gap: 8px; padding: 9px 8px; }
   .pod-duo [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { width: 28px; height: 28px; }
 }
 /* Night: the Pod Modes icons on a dark tile, not a pale lilac one. */
-.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { background: #26234a !important; color: #a99cf5 !important; }
-.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#787774\] { color: #9a97b8 !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .pod-quiet-mode > span:first-child { background: #2c2c2c !important; color: #a99cf5 !important; }
+.pod-duo.pod-duo-night [data-testid="pod-quiet-modes"] .text-\[\#787774\] { color: #9b9a97 !important; }

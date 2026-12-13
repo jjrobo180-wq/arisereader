@@ -1,6 +1,6 @@
 /* Arise To Do night mode: the light colors swapped for dark ones, only inside .todo-night
    (the same approach as the Teacher Hub's hubNight.css). */
-.todo-night { color-scheme: dark; background: #0e0d1a; color: #e6e4f2; }
+.todo-night { color-scheme: dark; background: #191919; color: #e3e3e1; }
 
 /* Safety net (October 2026): apps and pages that use colours not listed below still turn dark.
    Dark written colours (#0…–#3…) become light, pale backgrounds (#e…, #f…) become dark, and the
@@ -9,16 +9,16 @@
 .todo-night [class*="text-[#0"], .todo-night [class*="text-[#1"], .todo-night [class*="text-[#2"], .todo-night [class*="text-[#3"],
 .todo-night .text-gray-900, .todo-night .text-gray-800, .todo-night .text-zinc-900, .todo-night .text-zinc-800,
 .todo-night .text-neutral-900, .todo-night .text-neutral-800, .todo-night .text-stone-900, .todo-night .text-stone-800,
-.todo-night .text-black, .todo-night .text-slate-950 { color: #f1effa; }
+.todo-night .text-black, .todo-night .text-slate-950 { color: #ededeb; }
 .todo-night .text-gray-700, .todo-night .text-gray-600, .todo-night .text-zinc-700, .todo-night .text-zinc-600,
-.todo-night .text-neutral-700, .todo-night .text-neutral-600, .todo-night .text-stone-700, .todo-night .text-stone-600 { color: #cfcce3; }
-.todo-night .text-gray-500, .todo-night .text-gray-400, .todo-night .text-zinc-500, .todo-night .text-neutral-500, .todo-night .text-stone-500 { color: #9a97b8; }
+.todo-night .text-neutral-700, .todo-night .text-neutral-600, .todo-night .text-stone-700, .todo-night .text-stone-600 { color: #c9c9c6; }
+.todo-night .text-gray-500, .todo-night .text-gray-400, .todo-night .text-zinc-500, .todo-night .text-neutral-500, .todo-night .text-stone-500 { color: #9b9a97; }
 .todo-night [class*="bg-[#f"], .todo-night [class*="bg-[#e"], .todo-night [class*="bg-[#F"], .todo-night [class*="bg-[#E"],
 .todo-night .bg-gray-50, .todo-night .bg-zinc-50, .todo-night .bg-neutral-50, .todo-night .bg-stone-50,
-.todo-night .bg-gray-100, .todo-night .bg-zinc-100, .todo-night .bg-neutral-100, .todo-night .bg-stone-100 { background-color: #1f1d38; }
+.todo-night .bg-gray-100, .todo-night .bg-zinc-100, .todo-night .bg-neutral-100, .todo-night .bg-stone-100 { background-color: #262626; }
 .todo-night .border-gray-100, .todo-night .border-gray-200, .todo-night .border-gray-300, .todo-night .border-zinc-200, .todo-night .border-neutral-200,
-.todo-night .border-stone-200, .todo-night [class*="border-[#e"], .todo-night [class*="border-[#f"] { border-color: #2c2a4c; }
-.todo-night .ring-gray-200, .todo-night .ring-slate-100, .todo-night .ring-black\/5 { --tw-ring-color: #2c2a4c; }
+.todo-night .border-stone-200, .todo-night [class*="border-[#e"], .todo-night [class*="border-[#f"] { border-color: #2f2f2f; }
+.todo-night .ring-gray-200, .todo-night .ring-slate-100, .todo-night .ring-black\/5 { --tw-ring-color: #2f2f2f; }
 /* Pale tints of every colour */
 .todo-night .bg-amber-100, .todo-night .bg-yellow-50, .todo-night .bg-yellow-100, .todo-night .bg-orange-100 { background-color: rgba(245, 158, 11, 0.18); }
 .todo-night .bg-pink-50, .todo-night .bg-pink-100, .todo-night .bg-fuchsia-50, .todo-night .bg-rose-100 { background-color: rgba(236, 72, 153, 0.16); }
@@ -33,39 +33,39 @@
 .todo-night .text-red-600, .todo-night .text-red-700, .todo-night .text-red-800, .todo-night .text-red-900 { color: #fca5a5; }
 .todo-night .text-blue-700, .todo-night .text-blue-800, .todo-night .text-blue-900, .todo-night .text-sky-700, .todo-night .text-sky-800, .todo-night .text-sky-900, .todo-night .text-cyan-700, .todo-night .text-cyan-800 { color: #7dd3fc; }
 .todo-night .border-pink-200, .todo-night .border-purple-200, .todo-night .border-green-200, .todo-night .border-red-200, .todo-night .border-sky-200, .todo-night .border-blue-200,
-.todo-night .border-orange-200, .todo-night .border-yellow-200, .todo-night .border-cyan-200, .todo-night .border-amber-100, .todo-night .border-orange-100, .todo-night .border-pink-100 { border-color: #3d3a6b; }
+.todo-night .border-orange-200, .todo-night .border-yellow-200, .todo-night .border-cyan-200, .todo-night .border-amber-100, .todo-night .border-orange-100, .todo-night .border-pink-100 { border-color: #3d3d3d; }
 /* Pale gradients (cards that fade from white or a pale tint) become one dark surface. */
 .todo-night [class*="from-white"], .todo-night [class*="from-slate-50"], .todo-night [class*="from-gray-50"],
-.todo-night [class*="bg-gradient"][class*="from-"][class*="-50"], .todo-night [class*="bg-gradient"][class*="from-"][class*="-100"] { background-image: none; background-color: #1f1d38; }
+.todo-night [class*="bg-gradient"][class*="from-"][class*="-50"], .todo-night [class*="bg-gradient"][class*="from-"][class*="-100"] { background-image: none; background-color: #262626; }
 .todo-night .shadow-sm, .todo-night .shadow, .todo-night .shadow-md { --tw-shadow-color: rgba(0, 0, 0, 0.4); }
 
 /* Surfaces */
-.todo-night .bg-\[\#f6f7fc\] { background-color: #0e0d1a; }
-.todo-night .bg-white, .todo-night .hover\:bg-white:hover { background-color: #17162b; }
+.todo-night .bg-\[\#f6f7fc\] { background-color: #191919; }
+.todo-night .bg-white, .todo-night .hover\:bg-white:hover { background-color: #202020; }
 .todo-night .bg-slate-50, .todo-night .bg-slate-50\/60, .todo-night .bg-slate-50\/70,
-.todo-night .hover\:bg-slate-50:hover, .todo-night .hover\:bg-\[\#fcfbff\]:hover { background-color: #1f1d38; }
+.todo-night .hover\:bg-slate-50:hover, .todo-night .hover\:bg-\[\#fcfbff\]:hover { background-color: #262626; }
 /* The Customize window's tab list (sm:bg-slate-50/60) was left light gray with white words at night (Dec 13, 2026). */
-@media (min-width: 640px) { .todo-night .sm\:bg-slate-50\/60 { background-color: #1f1d38; } }
-.todo-night .bg-slate-100, .todo-night .hover\:bg-slate-100:hover { background-color: #26244a; }
-.todo-night .bg-slate-800 { background-color: #e6e4f2; color: #17162b; }
-.todo-night .bg-slate-300 { background-color: #3b3961; }
-.todo-night .bg-\[\#292446\] { background-color: #2e2a5c; }
+@media (min-width: 640px) { .todo-night .sm\:bg-slate-50\/60 { background-color: #262626; } }
+.todo-night .bg-slate-100, .todo-night .hover\:bg-slate-100:hover { background-color: #2c2c2c; }
+.todo-night .bg-slate-800 { background-color: #e3e3e1; color: #202020; }
+.todo-night .bg-slate-300 { background-color: #3d3d3d; }
+.todo-night .bg-\[\#292446\] { background-color: #333333; }
 
 /* Lines */
 .todo-night .border-slate-100, .todo-night .border-slate-200, .todo-night .border-slate-300,
 .todo-night .border-\[\#e7e8f0\], .todo-night .border-\[\#e7e8ef\], .todo-night .border-\[\#ececf3\], .todo-night .border-\[\#e4e6f0\],
-.todo-night .divide-slate-100 > * { border-color: #2c2a4c; }
+.todo-night .divide-slate-100 > * { border-color: #2f2f2f; }
 .todo-night .border-black\/5 { border-color: transparent; }
-.todo-night .ring-slate-200 { --tw-ring-color: #34325a; }
-.todo-night .ring-slate-800 { --tw-ring-color: #e6e4f2; }
-.todo-night .ring-violet-200, .todo-night .ring-indigo-200, .todo-night .ring-rose-200 { --tw-ring-color: #3d3a6b; }
+.todo-night .ring-slate-200 { --tw-ring-color: #3a3a3a; }
+.todo-night .ring-slate-800 { --tw-ring-color: #e3e3e1; }
+.todo-night .ring-violet-200, .todo-night .ring-indigo-200, .todo-night .ring-rose-200 { --tw-ring-color: #3d3d3d; }
 
 /* Text */
 .todo-night .text-slate-900, .todo-night .text-slate-800, .todo-night .text-\[\#232139\], .todo-night .text-\[\#242238\],
-.todo-night .text-\[\#2d2555\], .todo-night .hover\:text-slate-800:hover { color: #f1effa; }
-.todo-night .text-slate-700, .todo-night .text-slate-600, .todo-night .hover\:text-slate-700:hover { color: #cfcce3; }
-.todo-night .text-slate-500, .todo-night .text-slate-400 { color: #9a97b8; }
-.todo-night .text-slate-300, .todo-night .text-slate-200 { color: #5d5a80; }
+.todo-night .text-\[\#2d2555\], .todo-night .hover\:text-slate-800:hover { color: #ededeb; }
+.todo-night .text-slate-700, .todo-night .text-slate-600, .todo-night .hover\:text-slate-700:hover { color: #c9c9c6; }
+.todo-night .text-slate-500, .todo-night .text-slate-400 { color: #9b9a97; }
+.todo-night .text-slate-300, .todo-night .text-slate-200 { color: #5f5e5b; }
 .todo-night .text-\[\#7e76aa\] { color: #a29dcc; }
 
 /* Violet accents (light tints become deep ones; violet text becomes lighter) */
@@ -97,8 +97,8 @@
 .todo-night .text-orange-600 { color: #fdba74; }
 
 /* Form fields */
-.todo-night input, .todo-night select, .todo-night textarea { background-color: #121126; color: #e6e4f2; border-color: #34325a; }
-.todo-night input::placeholder, .todo-night textarea::placeholder { color: #6f6c94; }
+.todo-night input, .todo-night select, .todo-night textarea { background-color: #1a1a1a; color: #e3e3e1; border-color: #3a3a3a; }
+.todo-night input::placeholder, .todo-night textarea::placeholder { color: #7a7975; }
 .todo-night input[type="date"]::-webkit-calendar-picker-indicator, .todo-night input[type="time"]::-webkit-calendar-picker-indicator { filter: invert(0.85); }
 
 /* Notes keep their paper colors, so their writing stays dark. */
@@ -108,17 +108,17 @@
 .todo-night .toggle-knob { background-color: #ffffff; }
 
 /* Food & fitness */
-.todo-night .text-slate-100 { color: #26244a; }
+.todo-night .text-slate-100 { color: #2c2c2c; }
 .todo-night .hover\:border-sky-300:hover { border-color: #38bdf8; }
 .todo-night .text-sky-500 { color: #7dd3fc; }
 
 /* Found by checking every LifeHub screen at night (October 2026). */
 /* The header stayed light, with pale words on it. */
-.todo-night .bg-white\/95, .todo-night .bg-white\/90, .todo-night .bg-white\/80 { background-color: rgba(23, 22, 43, 0.95); }
-.todo-night .bg-white\/70, .todo-night .bg-white\/60, .todo-night .bg-white\/50 { background-color: rgba(23, 22, 43, 0.8); }
+.todo-night .bg-white\/95, .todo-night .bg-white\/90, .todo-night .bg-white\/80 { background-color: rgba(32, 32, 32, 0.95); }
+.todo-night .bg-white\/70, .todo-night .bg-white\/60, .todo-night .bg-white\/50 { background-color: rgba(32, 32, 32, 0.8); }
 .todo-night .text-violet-800 { color: #b9b0ff; }
 /* Pale words on the dark ink panels stay pale. */
-.todo-night .bg-\[\#292446\] .text-slate-300, .todo-night .bg-\[\#292446\] .text-slate-400, .todo-night .bg-slate-900 .text-slate-300 { color: #cfcce3; }
+.todo-night .bg-\[\#292446\] .text-slate-300, .todo-night .bg-\[\#292446\] .text-slate-400, .todo-night .bg-slate-900 .text-slate-300 { color: #c9c9c6; }
 .todo-night .bg-teal-50, .todo-night .bg-teal-50\/60, .todo-night .bg-teal-100 { background-color: rgba(20, 184, 166, 0.16); }
 .todo-night .text-teal-600, .todo-night .text-teal-700, .todo-night .text-teal-800, .todo-night .text-teal-900 { color: #5eead4; }
 .todo-night .border-teal-200, .todo-night .border-teal-300 { border-color: rgba(20, 184, 166, 0.4); }
@@ -128,5 +128,5 @@
 /* Notes and sticky notes keep their paper colours and dark writing, whatever colour codes they use. */
 .todo-night .note-card [class*="text-[#"], .todo-night .note-card .text-gray-900, .todo-night .note-card .text-gray-800 { color: #1e1b33; }
 /* The page itself, when the night class sits on a page's own root (Pro apps, Office, AI Apps). */
-.todo-night.bg-slate-50, .todo-night.bg-white { background-color: #0e0d1a; }
-.todo-night.text-slate-900 { color: #e6e4f2; }
+.todo-night.bg-slate-50, .todo-night.bg-white { background-color: #191919; }
+.todo-night.text-slate-900 { color: #e3e3e1; }

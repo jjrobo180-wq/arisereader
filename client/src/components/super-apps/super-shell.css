@@ -54,3 +54,6 @@
 
 /* Red dot: something in this tab is waiting to be tracked today (shared/pluginDots.ts). */
 .sx-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; flex: none; margin-left: 2px; }
+/* Cooked PT's name is its page heading inside To Do, the same size as other plugins' titles, with the open page's
+   own title smaller under the tabs (Dec 13, 2026). */
+.super-cookedpt .sx-head-name { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }

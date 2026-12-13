@@ -1,7 +1,7 @@
 // Cooked PT: the coaching app for personal trainers (the iPhone app built with VITE_NATIVE_APP=trainer,
 // and #/trainer on the website). Tabs: Clients, Inbox, Schedule, Library, Business. Clients come from
 // Cooked, with their training, food and health data shared automatically (server/coach.ts).
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Bell, Briefcase, CalendarDays, CheckSquare, ChevronRight, Dumbbell, Inbox, BookOpen, LayoutTemplate, LogOut, Megaphone, MessageCircle, Plus, Search, ShieldCheck, Sparkles, Square, Star, Trash2, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import AccountPrivacy from "@/components/AccountPrivacy";
@@ -11,7 +11,7 @@ import { startApplePush } from "@/lib/applePush";
 import { MODES, MODE_LABEL, PER_LABEL, SPECIALTIES, US_STATES, cleanTrainer, fromCents, money, type Library, type Mode, type Per, type Price, type PublicTrainer, type TrainerProfile } from "@shared/coach";
 import { Avatar, Stars, TrainerPage } from "../coach/CoachUi";
 import { ago, coachApi, post, put, shortDate, shrinkImage, usePoll, when, type ClientRow, type TrainerHome } from "../coach/coachApi";
-import { Btn, useDuoLook, C, Card, Chips, Field, Ring, Sheet, Title, display, font, glowBg, inputCls, inputStyle, stagger, useFitFonts, Layer, StatusShade, ThemePicker } from "../fit/fitUi";
+import { Btn, useDuoLook, C, Card, Chips, Field, Ring, Sheet, Title, display, font, glowBg, inputCls, inputStyle, stagger, useFitFonts, Layer, StatusShade, ThemePicker, InDuoCtx } from "../fit/fitUi";
 import { ClientSheet } from "./TrainerClient";
 import { FormBuilder, OwnExerciseSheet, ProgramBuilder, WorkoutBuilder, newId } from "./TrainerBuilder";
 import { AiBuilderSheet, InviteSheet, TemplatesSheet } from "./TrainerTemplates";
@@ -104,6 +104,10 @@ function BellButton({ onClick }: { onClick: () => void }) {
 }
 
 function Header({ title, kicker, right }: { title: string; kicker?: string; right?: React.ReactNode }) {
+  // Inside Arise To Do, "Cooked PT" is already the page's heading and the open tab says which page this is, so the
+  // page's own title is a smaller second heading, not a second giant one (Dec 13, 2026).
+  const inDuo = useContext(InDuoCtx);
+  if (inDuo) return <div className="mb-3 flex items-end justify-between px-1"><div>{kicker && <p className="text-[13px]" style={{ color: C.dim }}>{kicker}</p>}<h2 className="text-[20px] font-bold leading-[1.15]" data-testid="tr-page-title">{title}</h2></div>{right}</div>;
   return <div className="mb-4 flex items-end justify-between px-1"><div>{kicker && <p className="text-[14px]" style={{ color: C.dim }}>{kicker}</p>}<h1 className="text-[46px] leading-[.95]" style={display}>{title}</h1></div>{right}</div>;
 }
 

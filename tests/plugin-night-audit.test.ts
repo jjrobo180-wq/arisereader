@@ -31,7 +31,7 @@ test("pale backgrounds and deep text colors have night colors in every hub, and 
     assert.match(gaps, new RegExp(`:where\\(\\.todo-night\\) \\.${cls}\\b`), `${cls} in LifeHub and FamilyHub`);
     assert.match(gaps, new RegExp(`:where\\(\\.hub-night\\) \\.${cls}\\b`), `${cls} in WorkHub`);
   }
-  assert.match(gaps, /:is\(\.todo-night, \.hub-night\) :is\([^)]*\.bg-amber-400[^)]*\):is\([^)]*\.text-slate-950[^)]*\) \{ color: #14121f; \}/);
+  assert.match(gaps, /:is\(\.todo-night, \.hub-night\) :is\([^)]*\.bg-amber-400[^)]*\):is\([^)]*\.text-slate-950[^)]*\) \{ color: #191919; \}/);
 });
 
 test("share links made in the iPhone app point at arisetodo.com, not the app's own page", () => {

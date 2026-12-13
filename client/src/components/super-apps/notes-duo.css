@@ -12,15 +12,15 @@
   --pp-accent: #6e5ae0; --pp-accent-2: #5948c8; --pp-row-on: #f1effd; --pp-icon: #6e5ae0;
 }
 .an-root.an-in-duo.an-pro.an-pro-dark, .an-root.an-in-duo.an-night, .todo-night .an-root.an-in-duo, .hub-night .an-root.an-in-duo {
-  --an-bg: #0e0d1a !important; --an-card: #191730 !important; --an-line: #2c2a4c !important;
-  --an-ink: #f1effa !important; --an-muted: #9a97b8 !important; --an-faint: #7c7999 !important;
-  --an-violet: #a99cf5 !important; --an-violet-ink: #c6bdfa !important; --an-violet-soft: #26234a !important; --an-on-accent: #16132a !important;
-  --pp-accent: #a99cf5; --pp-accent-2: #c6bdfa; --pp-row-on: #26234a; --pp-icon: #a99cf5;
+  --an-bg: #191919 !important; --an-card: #202020 !important; --an-line: #2f2f2f !important;
+  --an-ink: #ededeb !important; --an-muted: #9b9a97 !important; --an-faint: #7c7999 !important;
+  --an-violet: #a99cf5 !important; --an-violet-ink: #c6bdfa !important; --an-violet-soft: #2c2c2c !important; --an-on-accent: #16132a !important;
+  --pp-accent: #a99cf5; --pp-accent-2: #c6bdfa; --pp-row-on: #2c2c2c; --pp-icon: #a99cf5;
 }
 /* Notes' own rules for its plain look are more specific (pages/pages-pro.css paints the whole page white and
    sets Apple's type); inside To Do, To Do's page color and its Barlow win. */
 .an-root.an-root.an-in-duo.an-in-duo.an-in-duo { background: transparent !important; background-image: none !important; --an-bg: #f6f7fc !important; font-family: 'Barlow', Arial, Helvetica, sans-serif !important; }
-.an-root.an-root.an-in-duo.an-in-duo.an-pro-dark, .todo-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo, .hub-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo { --an-bg: #0e0d1a !important; }
+.an-root.an-root.an-in-duo.an-in-duo.an-pro-dark, .todo-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo, .hub-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo { --an-bg: #191919 !important; }
 .an-root.an-in-duo .pp-min { background: transparent !important; }
 /* To Do's shapes and type inside Notes too: no serif headings, flat violet buttons, rounder cards with To Do's
    hairline, its pills, text fields and the dimmed box sheets open in. */
@@ -37,10 +37,10 @@
 .an-root.an-in-duo .an-sheet-card { border-radius: 1.5rem 1.5rem 0 0 !important; box-shadow: 0 24px 60px rgba(0, 0, 0, .25) !important; }
 .an-root.an-in-duo .an-sheet-card::before { display: none !important; }
 @media (min-width: 640px) { .an-root.an-in-duo .an-sheet-card { border-radius: 1.5rem !important; } }
-.an-root.an-in-duo.an-night .an-card, .todo-night .an-root.an-in-duo .an-card, .hub-night .an-root.an-in-duo .an-card { border-color: #2c2a4c !important; box-shadow: none !important; }
-.an-root.an-in-duo.an-night .an-input, .todo-night .an-root.an-in-duo .an-input, .hub-night .an-root.an-in-duo .an-input { background: #191730 !important; border-color: #2c2a4c !important; color: #f1effa; }
+.an-root.an-in-duo.an-night .an-card, .todo-night .an-root.an-in-duo .an-card, .hub-night .an-root.an-in-duo .an-card { border-color: #2f2f2f !important; box-shadow: none !important; }
+.an-root.an-in-duo.an-night .an-input, .todo-night .an-root.an-in-duo .an-input, .hub-night .an-root.an-in-duo .an-input { background: #202020 !important; border-color: #2f2f2f !important; color: #ededeb; }
 .an-root.an-in-duo.an-night .an-primary, .todo-night .an-root.an-in-duo .an-primary, .hub-night .an-root.an-in-duo .an-primary { background: #a99cf5 !important; color: #16132a !important; }
-.an-root.an-in-duo.an-night .an-chip[aria-pressed="true"], .todo-night .an-root.an-in-duo .an-chip[aria-pressed="true"], .hub-night .an-root.an-in-duo .an-chip[aria-pressed="true"] { background: #f1effa; border-color: #f1effa; color: #16132a; }
+.an-root.an-in-duo.an-night .an-chip[aria-pressed="true"], .todo-night .an-root.an-in-duo .an-chip[aria-pressed="true"], .hub-night .an-root.an-in-duo .an-chip[aria-pressed="true"] { background: #ededeb; border-color: #ededeb; color: #16132a; }
 
 /* ── The Notes page inside To Do (pages/PagesView.tsx): To Do's colors and type, not the gray "Apple Notes"
    look, in one white box with To Do's hairline, beside the hub's menu (never wider than the space it has). ── */
@@ -56,10 +56,10 @@
   font-family: 'Barlow', Arial, Helvetica, sans-serif !important;
 }
 .an-root.an-in-duo.an-pro.an-pro-dark {
-  --an-card: #191730 !important; --an-line: #2c2a4c !important;
-  --an-ink: #f1effa !important; --an-muted: #9a97b8 !important; --an-faint: #7c7999 !important;
-  --an-violet: #a99cf5 !important; --an-violet-ink: #cfc6ff !important; --an-violet-soft: #26234a !important; --an-on-accent: #16132a !important;
-  --pp-accent: #a99cf5; --pp-accent-2: #cfc6ff; --pp-row-on: #26234a; --pp-icon: #a99cf5;
+  --an-card: #202020 !important; --an-line: #2f2f2f !important;
+  --an-ink: #ededeb !important; --an-muted: #9b9a97 !important; --an-faint: #7c7999 !important;
+  --an-violet: #a99cf5 !important; --an-violet-ink: #cfc6ff !important; --an-violet-soft: #2c2c2c !important; --an-on-accent: #16132a !important;
+  --pp-accent: #a99cf5; --pp-accent-2: #cfc6ff; --pp-row-on: #2c2c2c; --pp-icon: #a99cf5;
 }
 .an-root.an-in-duo .pp-min.pp-in-duo { border: 1px solid var(--an-line); border-radius: 1.5rem; background: var(--an-card) !important; box-shadow: 0 8px 28px rgba(23, 21, 43, .03); }
 .an-root.an-in-duo .pp-in-duo aside, .an-in-duo .pp-in-duo section { background: color-mix(in srgb, var(--an-violet-soft) 35%, var(--an-card)); }

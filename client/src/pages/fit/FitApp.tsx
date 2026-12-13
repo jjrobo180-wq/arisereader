@@ -258,7 +258,7 @@ function WeightCard({ data, update }: { data: FitData; update: Update }) {
   </Card></>;
 }
 
-function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onSettings: () => void; onClose: () => void; inline?: boolean }) {
+function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { data: FitData; update: Update; list: ReturnType<typeof libraryFallback>; onSettings?: () => void; onClose: () => void; inline?: boolean }) {
   const u = data.profile.units;
   const rec = useMemo(() => [...records(data.workouts).entries()].sort((a, b) => b[1].e1rm - a[1].e1rm).slice(0, 10), [data.workouts]);
   const name = (id: string) => list.find((e) => e.id === id)?.name ?? CATALOG_BY_ID.get(id)?.name ?? id;
@@ -273,7 +273,7 @@ function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { da
   }), [data.workouts]);
   const sets = weeklySets(data.workouts, muscle);
   const food7 = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - (6 - i)); const k = dayKey(d); return { label: d.toLocaleDateString(undefined, { weekday: "narrow" }), value: Math.round(totals(data.foods.filter((f) => f.date === k)).kcal) }; });
-  return <Sheet title="Progress" onClose={onClose} inline={inline} testId="fit-progress" right={<button type="button" onClick={onSettings} aria-label="Settings" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }} data-testid="fit-settings"><Settings className="h-5 w-5" /></button>}>
+  return <Sheet title="Progress" onClose={onClose} inline={inline} testId="fit-progress" right={onSettings && <button type="button" onClick={onSettings} aria-label="Settings" className="grid h-11 w-11 place-items-center rounded-full" style={{ background: C.card }} data-testid="fit-settings"><Settings className="h-5 w-5" /></button>}>
     <Title>Volume per week ({u})</Title><Card><Columns items={weeks} /></Card>
     <Title>Sets per muscle this week</Title><Card>{Object.keys(sets).length ? <ul className="space-y-2">{Object.entries(sets).sort((a, b) => b[1] - a[1]).map(([m, n]) => <li key={m} className="flex items-center gap-3"><span className="w-24 shrink-0 text-[14px] capitalize">{m}</span>
       <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: C.track }}><div className="h-full rounded-full" style={{ width: `${Math.min(100, (n / 20) * 100)}%`, background: n >= 10 ? C.lime : C.orange }} /></div><span className="w-6 text-right text-[13px] font-semibold tabular-nums">{n}</span></li>)}</ul>
@@ -654,7 +654,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "recovery": return <RecoveryApp inline={inline} data={data} onClose={close} onBodyMap={() => setBody(true)} onSleep={() => openApp("sleep")} onYoga={() => openApp("yoga")} />;
       case "maxes": return <MaxesApp inline={inline} data={data} update={update} list={list} say={say} onClose={close} />;
       case "templates": return <TemplatesApp inline={inline} data={data} update={update} list={list} say={say} onStart={(a) => { close(); setActive(a); }} onClose={close} />;
-      case "progress": return <ProgressSheet inline={inline} data={data} update={update} list={list} onClose={close} onSettings={() => setSettings(true)} />;
+      // Inside Arise To Do the top bar already has the settings gear, so Fitness Stats shows no second one (Dec 13, 2026).
+      case "progress": return <ProgressSheet inline={inline} data={data} update={update} list={list} onClose={close} onSettings={embed && inline ? undefined : () => setSettings(true)} />;
       case "friends": return <FriendsApp inline={inline} token={token} onClose={close} onCircle={() => setOverRaw("circle")} onBuddy={() => setOverRaw("buddy")} />;
       default: return null;
     }
