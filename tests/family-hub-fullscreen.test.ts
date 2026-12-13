@@ -25,7 +25,7 @@ test("FamilyHub: its own route, the Family switch, its own shared copy, and no L
   assert.match(app, /<Route path="\/familyhub">/);
   assert.match(app, /<AriseTodo key="life" \/>/);
   const todo = read("client/src/pages/AriseTodo.tsx");
-  assert.match(todo, /useTodoCloud<Data>\(\{ userId: user\?\.id, token: user \? token : null, blank: fresh, isValid: isValidTodo, space \}\)/);
+  assert.match(todo, /useTodoCloud<Data>\(\{ userId: user\?\.id, token: user \? token : null, blank: fresh, isValid: isValidTodo, space(, live: [^}]+)? \}\)/, "each hub its own copy (a mirrored sub-hub also passes live and viewOnly)");
   // FamilyHub schedules its own reminders on the phone (its shared check-ins and chores), apart from LifeHub's.
   assert.match(todo, /scheduleNativeReminders\(familySpace \? "family" : "life", data\)/);
   assert.match(read("client/src/lib/useTodoCloud.ts"), /\/api\/family-space\/workspace/);
