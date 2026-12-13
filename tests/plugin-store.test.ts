@@ -161,7 +161,7 @@ test("the gallery splits into Premium apps and Mini plugins, and every plugin si
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026 (the owner asked for them).
-    assert.ok(premium.size < 30 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    assert.ok(premium.size < 40 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 

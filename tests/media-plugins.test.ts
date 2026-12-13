@@ -45,3 +45,18 @@ test("each opens on its own screen in the hub, and Arise Social is a social netw
   assert.match(server, /if \(general\) q = q\.in\("kind", \["text", "repost"\]\);/);
   assert.match(server, /featured: !general && /);
 });
+
+test("all five are premium plugins on the Super apps shelf, free with an Arise To Do login (not one of Free's plugins)", async () => {
+  const { pluginTier, pluginShelf } = await import("../shared/pluginStore");
+  const { countsAsApp } = await import("../shared/todoPlan");
+  const { isPluginApp } = await import("../shared/superApps");
+  const life = pluginsFor("life", { teacher: false });
+  for (const id of ids) {
+    const p = life.find((x) => x.id === `life-${id}`)!;
+    assert.equal(pluginTier(p), "premium", id);
+    assert.equal(pluginShelf(p), "Super apps", id);
+    assert.equal(p.premium, undefined, `${id} has no price`);
+    assert.equal(countsAsApp("life", p), false, `${id} doesn't use a free plugin slot`);
+    assert.ok(isPluginApp(id) && p.description.includes("Free with your Arise To Do login"), id);
+  }
+});

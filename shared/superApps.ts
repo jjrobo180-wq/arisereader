@@ -124,6 +124,11 @@ export const SUPER_APPS: readonly SuperApp[] = [
 
 export const SUPER_APP_BY_ID = new Map<string, SuperApp>(SUPER_APPS.map((a) => [a.id, a]));
 export const isSuperApp = (id: unknown): id is SuperAppId => typeof id === "string" && SUPER_APP_BY_ID.has(id);
+/** Audiobooks, Music, Radio, Study Podster and Arise Social (shared/mediaPlugins.ts): premium plugins, free with an Arise
+ *  To Do login like the apps above (they don't use one of Free's plugins). Only the ids live here (startup code). */
+export const MEDIA_PLUGIN_IDS: readonly string[] = ["audiobooks", "music", "radio", "studypod", "arisesocial"];
+/** One of the apps above or one of the media plugins: opened in its own frame, free with a login. */
+export const isPluginApp = (id: unknown): boolean => isSuperApp(id) || (typeof id === "string" && MEDIA_PLUGIN_IDS.includes(id));
 export const superAppOf = (id: string): SuperApp | undefined => SUPER_APP_BY_ID.get(id);
 
 /** The pages showing for an app: the fixed ones, then the picked ones (or the defaults, never chosen),

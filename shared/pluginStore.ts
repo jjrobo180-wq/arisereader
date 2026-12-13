@@ -255,8 +255,10 @@ const SUPER_APP_PLUGINS: readonly Plugin[] = SUPER_APPS.map((a): Plugin => ({
 /** Audiobooks, Music, Radio, Study Podster and Arise Social: parts of Arise Podcasts that are their own plugins now
  *  (shared/superApps.ts MEDIA_PLUGINS, Dec 12, 2026). Each is a LifeHub section. */
 const MEDIA_APP_PLUGINS: readonly Plugin[] = MEDIA_PLUGINS.map((m): Plugin => ({
-  id: `life-${m.id}`, hub: "life", name: m.name, tagline: m.tagline, description: m.description, features: m.features,
-  category: m.id === "arisesocial" ? "Everyday" : "Discover", icon: m.icon, color: m.color, featured: m.id === "arisesocial", target: section(m.id),
+  id: `life-${m.id}`, hub: "life", name: m.name, tagline: m.tagline, description: `${m.description} Free with your Arise To Do login.`, features: [...m.features, "Free with your Arise To Do login"],
+  // Premium plugins on the Super apps shelf, free with an Arise To Do login (the owner, Dec 12, 2026: "make them all
+  // premium plugins that require only login from arisetodo"): no extra sign-in, no plan, not one of Free's plugins.
+  category: "Super apps", icon: m.icon, color: m.color, featured: true, target: section(m.id),
 }));
 
 /** Classroom apps that open their own page (WorkHub only). */

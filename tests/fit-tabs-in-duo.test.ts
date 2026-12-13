@@ -47,7 +47,7 @@ test("the plugin's heading is one slim row and To Do's Move button sits in it, n
   assert.doesNotMatch(shell, /\{app\.tagline\}<\/p>/);
   const duo = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.equal((duo.match(/<SuperHeadExtra\.Provider value=\{moveButton\}>/g) || []).length, 4, "Cooked PT, Arise Notes, Podster, and Audiobooks/Music/Radio/Study Podster/Arise Social (the old Health & Fitness app is gone)");
-  assert.match(duo, /\{!osCore && !isSuperApp\(shown\) && moveButton\}/, "not above a plugin: in its heading row");
+  assert.match(duo, /\{!osCore && !isPluginApp\(shown\) && moveButton\}/, "not above a plugin: in its heading row");
 });
 
 test("plugins start at the top: no logo, the tabs share the name's row, less space above", () => {
@@ -56,7 +56,7 @@ test("plugins start at the top: no logo, the tabs share the name's row, less spa
   assert.match(shell, /\{tabs && <div className="sx-head-tabs">\{tabs\}<\/div>\}/);
   for (const f of ["NotesInDuo", "PodsterInDuo", "CookedInDuo", "CookedPtInDuo", "NotesInWork"])
     assert.match(readFileSync(`client/src/components/super-apps/${f}.tsx`, "utf8"), /<SuperHead [^\n]*tabs=\{<PageStrip /, f);
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\$\{isSuperApp\(shown\) \? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"\}/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /\$\{isPluginApp\(shown\) \? "pt-2 sm:pt-3 lg:pt-4" : "pt-4 sm:pt-6 lg:pt-10"\}/);
 });
 
 test("inside To Do, Health & Fitness is a few tabs of grouped parts (Nov 25, 2026)", async () => {

@@ -14,7 +14,7 @@
 // they just can't add another until they're back under 3 or on Unlimited. The page and the server
 // both count with these functions, so they always agree.
 import { ALL_ACCESS } from "./allAccess";
-import { isSuperApp } from "./superApps";
+import { isPluginApp } from "./superApps";
 import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family } from "./familyHub";
 import { parentOf } from "./appBundles";
 import { WORK_ADD_ON_TABS, isTabOn, type HubTab } from "./teacherHub";
@@ -52,7 +52,7 @@ export function lifeApps(workspace: unknown): string[] {
   const family: Family = cleanFamily(w.family);
   return [
     // A bundled plugin (Health Lite, Kitchen…) is one app, however many pages it holds (shared/appBundles.ts).
-    ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isSuperApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`),
+    ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isPluginApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`),
     // The App Store also offers independent widgets and a WorkHub calendar layer. They count just like
     // any other installed app. Arise Intelligence (the AI tab) doesn't: Free's AI is its 5 tries, not a plugin
     // (the owner, Dec 11, 2026), so opening the AI tab never uses one of the 3.
@@ -94,8 +94,9 @@ export function countsAsApp(hub: "work" | "life", p: Plugin): boolean {
   // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
   if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;
   if (hub === "work" && t.kind === "tab") return WORK_ADD_ON_TABS.includes(t.tab);
-  // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version.
-  return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isSuperApp(t.section) && !INCLUDED_SECTIONS.has(t.section);
+  // Cooked, Cooked PT, Arise Notes and Podster (shared/superApps.ts) each have their own free version, and Audiobooks,
+  // Music, Radio, Study Podster and Arise Social are free with a login (the owner, Dec 12, 2026).
+  return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isPluginApp(t.section) && !INCLUDED_SECTIONS.has(t.section);
 }
 
 export const appsIn = (hub: "work" | "life", workspace: unknown) => (hub === "work" ? workApps(workspace) : lifeApps(workspace)).length;
