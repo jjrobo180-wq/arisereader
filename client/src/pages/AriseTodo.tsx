@@ -53,6 +53,7 @@ import { useFamilyTransfer } from "@/lib/useFamilyTransfer";
 import type { HubWorkspace } from "@shared/hubMove";
 import { JOIN_PENDING_KEY, linksApi } from "@/lib/profileLinks";
 import StickyBoard, { ADD_STICKY_EVENT } from "@/components/family-hub/StickyBoard";
+import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
 import { LIFE_VIEWS } from "@/components/family-hub/lifeApps";
 import { useSharedApp } from "@/components/family-hub/SharedApp";
@@ -1341,6 +1342,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** A Kit plugin added from WorkHub's shelf (App Store), open full-page. LifeHub's own kit plugins
    *  are menu sections; these crossed-over ones work like a Notes-app install. */
   const [kitOpen, setKitOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-kit" : "life-kit", null);
+  // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
+  useStickyScreen(`${shown}-${kitOpen ?? ""}`);
   const setKitOpen = (id: string | null) => { setKitOpenState(id); if (id) window.scrollTo({ top: 0 }); };
   /** The floating add menu (bottom right), the same idea as WorkHub's: one button that adds
    *  anything, instead of a + wedged into the header beside the search, bell and ⋯ buttons. */
@@ -2079,6 +2082,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             { key: "notes", label: "Note", detail: "", icon: <StickyNote size={16} />, go: () => goSection("notes"), section: "notes" },
             ...(family.widgets.stickies ? [{ key: "sticky", label: "Sticky note", detail: "On your Home page", icon: <StickyNote size={16} />, go: () => { if (shown !== "home") setSection("home"); window.setTimeout(() => window.dispatchEvent(new Event(ADD_STICKY_EVENT)), shown === "home" ? 0 : 350); } }] : []),
             { key: "money", label: "Bill or expense", detail: "", icon: <Wallet size={16} />, go: () => goSection("money"), section: "money" },
+            { key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere", icon: <StickyNote size={16} />, go: () => addPageSticky() },
           ].filter((item) => !item.section || sections.includes(item.section as FamilySection));
           const all: QuickItem[] = [...own.map(({ section: _s, ...i }: any) => i), ...phoneItems.filter((i) => i.id !== "home" && !own.some((o: any) => o.key === i.id)).map((i) => ({ key: `app:${i.id}`, label: i.label, detail: "Open it", icon: i.icon, go: i.onClick }))];
           return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}

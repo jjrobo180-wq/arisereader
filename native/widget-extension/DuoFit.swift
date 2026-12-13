@@ -32,7 +32,27 @@ struct FitFood: Codable {
     }
 }
 struct FitMeal: Codable, Hashable { var name: String = ""; var kcal: Int = 0 }
-struct FitWater: Codable { var now: Int = 0; var goal: Int = 0; var unit: String = "oz" }
+struct FitWater: Codable {
+    var now: Int = 0; var goal: Int = 0; var unit: String = "oz"
+    /// The main bottle picked in Water (shared/waterBottles.ts), when there is one: name, size, how many today, how many to go.
+    var bottle: String = ""; var size: Int = 0; var bottles: Double = 0; var toGo: Double = 0
+    init(now: Int = 0, goal: Int = 0, unit: String = "oz", bottle: String = "", size: Int = 0, bottles: Double = 0, toGo: Double = 0) {
+        self.now = now; self.goal = goal; self.unit = unit; self.bottle = bottle; self.size = size; self.bottles = bottles; self.toGo = toGo
+    }
+    enum CodingKeys: String, CodingKey { case now, goal, unit, bottle, size, bottles, toGo }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        now = (try? c.decodeIfPresent(Int.self, forKey: .now)) ?? 0
+        goal = (try? c.decodeIfPresent(Int.self, forKey: .goal)) ?? 0
+        unit = (try? c.decodeIfPresent(String.self, forKey: .unit)) ?? "oz"
+        bottle = (try? c.decodeIfPresent(String.self, forKey: .bottle)) ?? ""
+        size = (try? c.decodeIfPresent(Int.self, forKey: .size)) ?? 0
+        bottles = (try? c.decodeIfPresent(Double.self, forKey: .bottles)) ?? 0
+        toGo = (try? c.decodeIfPresent(Double.self, forKey: .toGo)) ?? 0
+    }
+}
+/// 1.5 → "1.5", 2.0 → "2".
+func fitCount(_ x: Double) -> String { x == x.rounded() ? String(Int(x)) : String(format: "%.1f", x) }
 struct FitFoodWeek: Codable {
     var days: [Int] = []
     var labels: [String] = ["M", "T", "W", "T", "F", "S", "S"]
@@ -87,7 +107,7 @@ struct FitWidgetData: Codable {
         s.food.protein = [96, 150]; s.food.carbs = [128, 210]; s.food.fat = [41, 65]; s.food.logged = 6
         s.food.meals = [FitMeal(name: "Breakfast", kcal: 420), FitMeal(name: "Lunch", kcal: 610), FitMeal(name: "Dinner", kcal: 0), FitMeal(name: "Snacks", kcal: 210)]
         s.food.last = "Greek yogurt"
-        s.water = FitWater(now: 48, goal: 85, unit: "oz")
+        s.water = FitWater(now: 48, goal: 85, unit: "oz", bottle: "Stanley Quencher 40 oz", size: 40, bottles: 1.2, toGo: 1)
         s.foodWeek = FitFoodWeek(days: [1880, 2010, 1720, 1950, 2240, 1610, 1240], today: 6, goal: 1960, average: 1807, onTarget: 4, proteinAverage: 132, logged: 7)
         s.move = FitMove(week: 3, goal: 4, minutes: 142, streak: 6, days: [45, 0, 52, 0, 45, 0, 0], today: 6,
                          last: FitWorkoutLine(name: "Upper body", mins: 45, when: "2 days ago"), next: FitNextLine(name: "Lower body", plan: "Push Pull Legs · week 3"), total: 48, best: 5)
@@ -419,6 +439,9 @@ struct FitWaterView: View {
                 Text(w.unit).font(fitFont(15, .bold)).foregroundStyle(.secondary)
             }
             Text(w.goal > 0 ? "of \(w.goal) \(w.unit)" : "today").font(fitFont(11, .semibold)).foregroundStyle(.secondary)
+            if !w.bottle.isEmpty {
+                Text("\(fitCount(w.bottles)) × \(w.bottle)").font(fitFont(11, .bold)).foregroundStyle(FitLook.water).lineLimit(1).minimumScaleFactor(0.7)
+            }
             FitBar(value: v, color: FitLook.water, height: 8)
         }
     }

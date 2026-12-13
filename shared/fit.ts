@@ -3,6 +3,7 @@
 // programs (written for Cooked), and the math (estimated one-rep max, plates, progression,
 // calorie and macro goals). Exercise photos come from wger's open library (server/fit.ts).
 import { MORE_PROGRAMS } from "./fitPrograms";
+import { cleanBottles, type BottlePrefs } from "./waterBottles";
 
 export type Units = "lb" | "kg";
 export type Goal = "lose" | "maintain" | "gain";
@@ -57,6 +58,8 @@ export type FitData = {
   meds?: Meds;
   /** Period tracker: logged days (shared/fitCycle.ts). */
   cycle?: FitCycle;
+  /** Water: the bottles someone drinks from and their main one (shared/waterBottles.ts). */
+  bottles?: BottlePrefs;
   /** Foods starred to add again in one tap. */
   favFoods?: Omit<FoodEntry, "id" | "date" | "meal">[];
   /** A note for the day's eating, by date. */
@@ -161,6 +164,8 @@ export function cleanFit(raw: any): FitData {
   if (meds) d.meds = meds;
   const cycle = cleanCycle(raw.cycle);
   if (cycle) d.cycle = cycle;
+  const bottles = cleanBottles(raw.bottles);
+  if (bottles) d.bottles = bottles;
   const checks = cleanChecks(raw.checks);
   if (checks) d.checks = checks;
   const maxes = cleanMaxes(raw.maxes);

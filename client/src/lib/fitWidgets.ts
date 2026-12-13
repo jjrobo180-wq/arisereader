@@ -5,6 +5,15 @@ import { fastingStatus } from "@shared/fitNutrition";
 import { dayGoals, vacationPhase } from "@shared/fitVacation";
 import { dayKey } from "@shared/fit";
 import type { WidgetSlot, WidgetTap } from "./widgets";
+import { bottleName, bottlesOf, bottlesToGo, mainBottle } from "@shared/waterBottles";
+
+/** The main water bottle for the widgets: its name, its size in the person's units, and how many of it today. */
+export function waterBottle(data: FitData, today: string): { bottle: string; size: number; bottles: number; toGo: number } | {} {
+  const main = mainBottle(data.bottles);
+  if (!main) return {};
+  const ml = data.water[today] ?? 0, lb = data.profile.units === "lb";
+  return { bottle: bottleName(main).slice(0, 32), size: Math.round(lb ? main.ml / OZ : main.ml), bottles: bottlesOf(ml, main.ml), toGo: bottlesToGo(ml, data.profile.waterGoalMl, main.ml) };
+}
 
 // The widgets themselves (ids and names) are listed in widgets.json next to the app's iOS project; the build reads it.
 
@@ -26,9 +35,12 @@ export function fitWidgetSlots(data: FitData, kg: number | undefined, now = Date
 
   slots.push({ id: "fit.calories", title: "Calories left", value: left >= 0 ? String(left) : `${-left} over`, detail: `${Math.round(t.kcal)} of ${g.kcal} eaten`, tint: "#ff5a1f", progress: g.kcal ? t.kcal / g.kcal : 0,
     lines: [`Protein ${Math.round(t.p)} / ${g.p} g`, `Carbs ${Math.round(t.c)} / ${g.c} g`, `Fat ${Math.round(t.f)} / ${g.f} g`, g.note || `Maintenance about ${base.tdee}`].filter(Boolean) });
+  const main = mainBottle(data.bottles);
   slots.push({ id: "fit.water", title: "Water", value: `${Math.round(waterNow)} ${oz ? "oz" : "ml"}`, detail: `Goal ${Math.round(waterOf)} ${oz ? "oz" : "ml"}`, tint: "#3b82f6", progress: waterGoal ? waterMl / waterGoal : 0,
     current: Math.round(waterNow), goal: Math.round(waterOf), unit: oz ? "oz" : "ml",
-    actions: oz ? [{ label: "+8 oz", action: "water-oz", amount: 8 }, { label: "+16 oz", action: "water-oz", amount: 16 }] : [{ label: "+250 ml", action: "water-ml", amount: 250 }, { label: "+500 ml", action: "water-ml", amount: 500 }] });
+    ...(main ? { lines: [`${bottlesOf(waterMl, main.ml)} × ${bottleName(main)}`, `${bottlesToGo(waterMl, waterGoal, main.ml)} more to your goal`] } : {}),
+    // With a main bottle, the widget's buttons log half or all of it.
+    actions: main ? [{ label: "+½ bottle", action: "water-ml", amount: Math.round(main.ml / 2) }, { label: "+1 bottle", action: "water-ml", amount: main.ml }] : oz ? [{ label: "+8 oz", action: "water-oz", amount: 8 }, { label: "+16 oz", action: "water-oz", amount: 16 }] : [{ label: "+250 ml", action: "water-ml", amount: 250 }, { label: "+500 ml", action: "water-ml", amount: 500 }] });
   slots.push({ id: "fit.workouts", title: "Workouts this week", value: String(week.length), detail: s ? `${s} day streak` : "Start a streak today", tint: "#22c55e",
     lines: week.slice(-5).reverse().map((w) => `${w.name} · ${Math.max(1, Math.round(w.secs / 60))} min`) });
   slots.push({ id: "fit.protein", title: "Protein", value: `${Math.round(t.p)} g`, detail: `Goal ${g.p} g`, tint: "#3b82f6", progress: g.p ? t.p / g.p : 0, lines: [`${Math.max(0, g.p - Math.round(t.p))} g to go`, `${Math.round(t.kcal)} calories so far`] });
@@ -122,7 +134,8 @@ export function fitHomeStats(data: FitData, kg: number | undefined, now = Date.n
 export type FitWidgetData = {
   date: string;
   food: { eaten: number; goal: number; left: number; protein: [number, number]; carbs: [number, number]; fat: [number, number]; logged: number; meals: { name: string; kcal: number }[]; last: string };
-  water: { now: number; goal: number; unit: string };
+  /** The main bottle, when one is picked: its name, size, and how many of it today (1.5) and still to go. */
+  water: { now: number; goal: number; unit: string; bottle?: string; size?: number; bottles?: number; toGo?: number };
   foodWeek: { days: number[]; labels: string[]; today: number; goal: number; average: number; onTarget: number; proteinAverage: number; logged: number };
   move: { week: number; goal: number; minutes: number; streak: number; days: number[]; today: number; last: { name: string; mins: number; when: string } | null; next: { name: string; plan: string } | null; total: number; best: number };
   weight: { now: number; change: number; unit: string; points: number[] } | null;
@@ -163,7 +176,7 @@ export function fitWidgetData(data: FitData, kg: number | undefined, now = Date.
   return {
     date: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
     food: { eaten: r(t.kcal), goal: r(g.kcal), left: r(g.kcal - t.kcal), protein: [r(t.p), r(g.p)], carbs: [r(t.c), r(g.c)], fat: [r(t.f), r(g.f)], logged: todayFoods.length, meals, last: todayFoods.length ? todayFoods[todayFoods.length - 1].name.slice(0, 40) : "" },
-    water: { now: r((data.water[today] ?? 0) / (lb ? OZ : 1)), goal: r(data.profile.waterGoalMl / (lb ? OZ : 1)), unit: lb ? "oz" : "ml" },
+    water: { now: r((data.water[today] ?? 0) / (lb ? OZ : 1)), goal: r(data.profile.waterGoalMl / (lb ? OZ : 1)), unit: lb ? "oz" : "ml", ...waterBottle(data, today) },
     foodWeek: { days, labels, today: dow, goal: r(g.kcal), average: avg, onTarget, proteinAverage: proteinDays.length ? r(proteinDays.reduce((a, p) => a + p, 0) / proteinDays.length) : 0, logged: pastLogged.length },
     move: { week: sessions, goal: prog?.daysPerWeek ?? 3, minutes: mins.filter((x) => x > 0).reduce((a, x) => a + x, 0), streak: streak(data, d), days: mins, today: dow,
       last: lw ? { name: lw.name.slice(0, 30), mins: Math.max(1, r(lw.secs / 60)), when: ago(lw.date) } : null,

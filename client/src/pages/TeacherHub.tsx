@@ -1,4 +1,5 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
@@ -606,6 +607,8 @@ function TeacherHubPage() {
   const [rail, setRailState] = useState(() => { if (inDuoPane()) return false; try { return localStorage.getItem("arise-hub-rail") !== "closed"; } catch { return true; } });
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
+  // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
+  useStickyScreen(`${tab}-${kitOpen ?? ""}`);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   /** A Notes-app install (see shared/notesApp.ts) open full-page, by its App Store plugin id. */
   const [notesAppOpen, setNotesAppOpen] = useStayOnRefresh<string | null>("work-notes-app", null);
@@ -2466,6 +2469,7 @@ function TeacherHubPage() {
                 { key: "meeting", label: "Meeting", detail: "", icon: <CalendarDays className="h-4 w-4" />, go: () => setTab("iep"), tab: "iep" as HubTab },
                 { key: "goal", label: "Goal", detail: "", icon: <Target className="h-4 w-4" />, go: () => setTab("goals"), tab: "goals" as HubTab },
                 { key: "note", label: "Note", detail: "", icon: <StickyNote className="h-4 w-4" />, go: () => setTab("notes"), tab: "notes" as HubTab },
+                { key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere", icon: <StickyNote className="h-4 w-4" />, go: () => addPageSticky() },
               ].filter((item) => !item.tab || visible[item.tab] !== false);
               const all: QuickItem[] = [...own.map(({ tab: _t, ...i }: any) => i), ...menu.filter((m) => m.id !== "home").map((m) => ({ key: `app:${m.id}`, label: groupLabel(m.id, visible), detail: "Open it", icon: GROUP_ICON[m.id], go: () => goGroup(m.id) }))];
               return <QuickAddMenu all={all} saved={layout.quickAdd} defaults={own.map((i: any) => i.key)} onSave={(quickAdd) => setLayout({ ...layout, quickAdd })}

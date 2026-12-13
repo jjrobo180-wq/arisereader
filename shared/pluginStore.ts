@@ -841,17 +841,19 @@ const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|notetaker|atmosp
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
  *  Life Score (Dec 8, 2026), and Family Safety (Dec 11, 2026). */
 const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability)$/;
+/** Water, Period Tracker, Sleep Score and Medicine (pill reminders): premium plugins (the owner, Dec 13, 2026). */
+export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
 
 export function pluginTier(p: Plugin): PluginTier {
   const k = p.target.kind;
-  if (PREMIUM_ARISE.test(p.id)) return "premium";
+  if (PREMIUM_ARISE.test(p.id) || PREMIUM_FIT.test(p.id)) return "premium";
   if (k === "sheetsApp" || k === "driveApp" || k === "dropApp" || k === "notesApp" || k === "app") return "premium";
   if (k === "officeApp" && PREMIUM_OFFICE.test(p.id)) return "premium";
   if (p.category === "Super apps") return "premium";
   return "mini";
 }
 
-export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Sleep & Standby", "Learning apps"];
+export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Health trackers", "Sleep & Standby", "Learning apps"];
 export const MINI_SHELVES: Record<PluginHub, readonly string[]> = {
   work: ["Teaching", "School & study", "Work & planning", "Everyday tools", "Checklists", "Health & wellness", "Family", "Kitchen", "Money & home", "Fun & inspiration", "Connections", "For teachers"],
   life: ["Family", "Everyday tools", "Connections", "Health & wellness", "Kitchen", "Money & home", "School & study", "Work & planning", "Checklists", "Fun & inspiration", "Teaching"],
@@ -879,6 +881,7 @@ export function pluginShelf(p: Plugin): string {
   if (pluginTier(p) === "premium") {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
+    if (PREMIUM_FIT.test(p.id)) return "Health trackers";
     if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }

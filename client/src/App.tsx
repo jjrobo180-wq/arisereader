@@ -23,6 +23,7 @@ import AiConsentSheet from "@/components/AiConsentSheet";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { lastKnownLocked, readerLocked, teacherLocked, usePlan } from "@/lib/plan";
 import { useState, useEffect, lazy, Suspense, type ComponentType } from "react";
+const PageStickies = lazy(() => import("./components/PageStickies"));
 const FitApp = lazy(() => import("@/pages/fit/FitApp"));
 // Not on anyone's first screen, so not in the code every app loads at start (tests/startup-size.test.ts).
 const ReaderFirstRun = lazy(() => import("@/components/ReaderFirstRun"));
@@ -1316,6 +1317,8 @@ function AppInner() {
         <EyeGazeSiteShell>
           <ClubPlayGate><AppRoutes /></ClubPlayGate>
           <EyeGazeCelebrations />
+          {/* Sticky notes on any page, for everyone signed in to Arise To Do (not students, not in a game). */}
+          {overlays && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
         </EyeGazeSiteShell>
       </Router>
     </>
