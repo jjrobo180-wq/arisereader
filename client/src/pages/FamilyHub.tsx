@@ -10,6 +10,7 @@ import HubMark from "@/components/HubMark";
 import HubSwitch from "@/components/HubSwitch";
 import type { FamilyInfo } from "@shared/familySpace";
 import { useNativeBackdrop } from "@/lib/nativeBackdrop";
+import { readNight } from "@/lib/sharedLook";
 
 const api = `${API_BASE}/api/family-space`;
 // Which family this account is in, kept on the device so FamilyHub opens straight into the hub (no spinner,
@@ -55,6 +56,8 @@ export default function FamilyHub() {
 }
 
 const field = "min-h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-base text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200";
+// The start page at night (Dec 13, 2026: it stayed bright white with Night on), in the hubs' charcoal.
+const NIGHT_START = "[&_.bg-white]:!bg-[#202020] [&_.bg-white]:!border-[#2f2f2f] [&_.text-slate-900]:!text-[#e3e3e1] [&_.text-slate-700]:!text-[#d4d3d0] [&_.text-slate-600]:!text-[#9b9a97] [&_.text-slate-500]:!text-[#9b9a97] [&_input]:!bg-[#191919] [&_input]:!border-[#2f2f2f] [&_input]:!text-[#e3e3e1] [&_.bg-slate-900]:!bg-[#e3e3e1] [&_.bg-slate-900]:!text-[#191919]";
 
 function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: object) => Promise<boolean>; error: string; showSwitch: boolean }) {
   const [name, setName] = useState("");
@@ -63,16 +66,17 @@ function FamilyStart({ call, error, showSwitch }: { call: (path: string, body?: 
   const go = (path: string, body: object) => async (e: FormEvent) => { e.preventDefault(); setBusy(true); await call(path, body); setBusy(false); };
   // The iPhone app's strip behind the clock takes this page's color (it kept the last hub's dark color before).
   const page = useRef<HTMLElement>(null);
-  useNativeBackdrop(page, []);
+  const [night] = useState(() => readNight("life"));
+  useNativeBackdrop(page, [night]);
   // The header is WorkHub's and LifeHub's, exactly (same height, padding, mark and switch), so switching hubs doesn't
   // move it. The app already keeps the page below the clock, so nothing more is added on top.
-  return <main ref={page} className="min-h-screen bg-[#f6f7fc] pb-16" data-light-island="" data-testid="family-start">
-    <header className="sticky top-0 z-40 bg-[#f6f7fc] py-1" data-duo-chrome="">
+  return <main ref={page} className={`min-h-screen pb-16 ${night ? `bg-[#191919] ${NIGHT_START}` : "bg-[#f6f7fc]"}`} data-light-island={night ? undefined : ""} data-dark-start={night ? "" : undefined} data-testid="family-start">
+    <header className={`sticky top-0 z-40 py-1 ${night ? "bg-[#191919]" : "bg-[#f6f7fc]"}`} data-duo-chrome="">
       <div className="mx-auto flex max-w-[1500px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3 md:px-6">
         <span className="flex min-w-0 items-center gap-2"><span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-[0_5px_14px_#6d5ce72b]"><HubMark tone="family" className="h-full w-full" /></span><span className="min-w-0 truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-slate-700" data-testid="hub-name">FamilyHub</span></span>
         {/* The hub switch in the same spot as in every hub: the other hubs have Search, the bell and More to its right,
             so the same room is kept here (Dec 1, 2026: it jumped to the edge on this page). */}
-        {showSwitch && <div className="flex shrink-0 items-center gap-2"><HubSwitch current="family" /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /></div>}
+        {showSwitch && <div className="flex shrink-0 items-center gap-2"><HubSwitch current="family" night={night} /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /><span aria-hidden className="h-11 w-11" /></div>}
       </div>
     </header>
     <div className="px-4">

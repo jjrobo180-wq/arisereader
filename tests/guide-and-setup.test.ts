@@ -158,7 +158,7 @@ test("look previews use made-up tasks, never real students or notes", () => {
 });
 
 test("FamilyHub's start page colors the strip behind the clock", () => {
-  assert.match(read("client/src/pages/FamilyHub.tsx"), /useNativeBackdrop\(page, \[\]\)/);
+  assert.match(read("client/src/pages/FamilyHub.tsx"), /useNativeBackdrop\(page, \[night\]\)/);
 });
 
 test("storage: Free has 1 GB, To Do Unlimited has 50 GB in all, and no more storage add-ons are offered", async () => {

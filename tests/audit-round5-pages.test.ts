@@ -86,3 +86,10 @@ test("a computer's side menu doesn't reorder under the pointer when a plugin is 
   assert.match(m, /document\.querySelector\("\[data-quiet-menu\]:hover"\); if \(side\) side\.addEventListener\("pointerleave", f, \{ once: true \}\); else f\(\);/);
   assert.match(m, /window\.addEventListener\(CHANGED, later\);/);
 });
+
+test("FamilyHub's start page follows Night instead of staying bright white", () => {
+  const f = read("client/src/pages/FamilyHub.tsx");
+  assert.match(f, /const \[night\] = useState\(\(\) => readNight\("life"\)\);/);
+  assert.match(f, /night \? `bg-\[#191919\] \$\{NIGHT_START\}` : "bg-\[#f6f7fc\]"/);
+  assert.match(f, /<HubSwitch current="family" night=\{night\} \/>/);
+});
