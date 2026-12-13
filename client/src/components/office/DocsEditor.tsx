@@ -12,6 +12,7 @@ import {
 import { AlignJustify, CheckSquare, Highlighter, Indent, ListOrdered, Outdent, Redo2, RemoveFormatting, Strikethrough, Undo2, Baseline, PanelLeft } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
+import { ShareFileButton } from "./ShareFile";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { PAPER_THEMES, type PaperTheme } from "@shared/arisePages";
 import { DOC_FONTS, DOC_PAPER_THEMES, PAGE_PX, blankDoc, cleanDoc, docPrintHtml, htmlText, readDocx, sanitizeHtml, wordCount, writeDocx, type DocContent, type DocPaper } from "@shared/office/docModel";
@@ -453,6 +454,8 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
         <div className="flex items-center gap-1.5">
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Document name" data-testid="docs-name" className="min-w-0 max-w-[60vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold text-slate-900 hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n = !starred; setStarred(n); void api.save(id, { starred: n }).catch(() => setStarred(!n)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
+          {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
+          <ShareFileButton id={id} kind="doc" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           {/* What's new in Arise Docs, out where it's seen (Dec 2, 2026): record, Ask AI, AI tools, handwriting, lock.
               On a phone they get their own row, with labels; beside the title on an iPad (icons) and a computer (labels). Each is in the menus too. */}

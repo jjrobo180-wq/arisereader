@@ -23,8 +23,8 @@ async function call<T>(token: string | null, path: string, init: RequestInit = {
 export const docsApi = (token: string | null) => ({
   list: (kind?: DocKind, trash = false) => call<{ docs: DocEntry[] }>(token, `/api/docs?${kind ? `kind=${kind}&` : ""}${trash ? "trash=1" : ""}`).then((r) => r.docs),
   create: (kind: DocKind, name: string, content: unknown, madeBy?: "ai") => call<{ doc: DocEntry }>(token, "/api/docs", { method: "POST", body: JSON.stringify({ kind, name, content, ...(madeBy ? { madeBy } : {}) }) }).then((r) => r.doc),
-  open: <C>(id: string) => call<DocEntry & { content: C }>(token, `/api/docs/${id}`),
-  save: (id: string, body: { name?: string; content?: unknown; baseUpdatedAt?: string; force?: boolean; starred?: boolean; folder?: string | null; pinned?: boolean; color?: string | null; locked?: boolean }) => call<{ doc: DocEntry }>(token, `/api/docs/${id}`, { method: "PUT", body: JSON.stringify(body) }).then((r) => r.doc),
+  open: <C>(id: string) => call<DocEntry & { content: C; access?: "view" | "edit" }>(token, docUrl(id)),
+  save: (id: string, body: { name?: string; content?: unknown; baseUpdatedAt?: string; force?: boolean; starred?: boolean; folder?: string | null; pinned?: boolean; color?: string | null; locked?: boolean }) => call<{ doc: DocEntry }>(token, docUrl(id), { method: "PUT", body: JSON.stringify(body) }).then((r) => r.doc),
   folders: () => call<{ folders: { id: string; name: string }[] }>(token, "/api/docs-folders").then((r) => r.folders),
   saveFolders: (folders: { id: string; name: string }[]) => call<{ folders: { id: string; name: string }[] }>(token, "/api/docs-folders", { method: "PUT", body: JSON.stringify({ folders }) }).then((r) => r.folders),
   trash: (id: string) => call<{ ok: true }>(token, `/api/docs/${id}`, { method: "DELETE" }),
@@ -32,7 +32,26 @@ export const docsApi = (token: string | null) => ({
   clearVersions: (id: string) => call<{ ok: true }>(token, `/api/docs/${id}/versions`, { method: "DELETE" }),
   versions: (id: string) => call<{ versions: { at: number }[] }>(token, `/api/docs/${id}/versions`).then((r) => r.versions),
   version: <C>(id: string, at: number) => call<DocEntry & { content: C }>(token, `/api/docs/${id}/versions/${at}`),
+  // Sharing (Dec 13, 2026): a file someone shared with me is opened as "<id>@<their id>".
+  shared: (kind?: DocKind) => call<{ docs: SharedDoc[] }>(token, `/api/docs-shared${kind ? `?kind=${kind}` : ""}`).then((r) => r.docs),
+  shareInfo: (id: string) => call<ShareInfo>(token, `/api/docs/${id}/share`),
+  share: (id: string, body: { who?: string; userId?: number; teamId?: string; level: "view" | "edit" }) => call<ShareInfo>(token, `/api/docs/${id}/share`, { method: "POST", body: JSON.stringify(body) }),
+  unshare: (id: string, who: { userId?: number; teamId?: string }) => call<ShareInfo>(token, `/api/docs/${id}/share?${who.userId ? `userId=${who.userId}` : `teamId=${encodeURIComponent(who.teamId || "")}`}`, { method: "DELETE" }),
+  leave: (shareId: string) => { const s = splitShareId(shareId); return call<{ ok: true }>(token, `/api/docs/${s.id}/share?owner=${s.owner}`, { method: "DELETE" }); },
 });
+
+/** Files shared with me: someone else's, opened with ?owner=. */
+export type SharedDoc = DocEntry & { ownerId: number; ownerName: string; access: "view" | "edit" };
+export type ShareLevel = "view" | "edit";
+export type ShareInfo = {
+  shared: { ownerName: string; people: { id: number; name: string; level: ShareLevel }[]; teams: { id: string; name: string; level: ShareLevel }[] } | null;
+  teams: { id: string; name: string; size: number }[]; people: { id: number; name: string }[];
+};
+/** "<id>@<owner>" for a file someone shared with me; a plain id for my own. */
+export const sharedDocId = (id: string, ownerId: number) => `${id}@${ownerId}`;
+export const splitShareId = (id: string): { id: string; owner: string | null } => { const m = /^([A-Za-z0-9]+)@(\d+)$/.exec(id); return m ? { id: m[1], owner: m[2] } : { id, owner: null }; };
+export const isSharedId = (id: string) => splitShareId(id).owner !== null;
+const docUrl = (id: string) => { const s = splitShareId(id); return `/api/docs/${s.id}${s.owner ? `?owner=${s.owner}` : ""}`; };
 
 const pendingKey = (id: string) => `arise-doc-pending:${id}`;
 const readPending = <C,>(id: string): { content: C; name: string; base: string } | null => {
@@ -61,6 +80,10 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
   /** The content the server last agreed with: what both devices started from, for merging. */
   const baseContent = useRef<unknown>(undefined);
   const merges = useRef(0);
+  /** Shared files (Dec 13, 2026): mine, or someone else's I can edit or only view. */
+  const [access, setAccessState] = useState<"owner" | "view" | "edit">("owner");
+  const accessRef = useRef<"owner" | "view" | "edit">("owner");
+  const [sharedNow, setSharedNow] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -68,7 +91,9 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     setLoading(true); setError("");
     api.open<C>(id).then((doc) => {
       if (!alive) return;
-      const pending = readPending<C>(id);
+      accessRef.current = doc.access ?? "owner"; setAccessState(accessRef.current);
+      setSharedNow(isSharedId(id) || !!(doc as any).shared);
+      const pending = accessRef.current === "view" ? null : readPending<C>(id);
       // A save that never reached the server (closed tab, no signal) comes back and goes out now.
       const diverged = !!pending && pending.base !== doc.updatedAt;
       base.current = doc.updatedAt;
@@ -92,6 +117,8 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
 
   const save = useCallback(async (force = false) => {
     if (!id || !dirty.current) return;
+    // View only: nothing is sent (the page says so).
+    if (accessRef.current === "view") { dirty.current = false; setState("saved"); return; }
     if (saving.current) { await saving.current; if (!dirty.current) return; }
     dirty.current = false;
     setState("saving");
@@ -162,8 +189,29 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     return () => { window.removeEventListener("beforeunload", go); document.removeEventListener("visibilitychange", vis); window.removeEventListener("online", go); go(); };
   }, [save]);
 
+  // A shared file shows other people's changes within seconds, whenever nothing of mine is waiting to save.
+  useEffect(() => {
+    if (!id || !sharedNow) return;
+    let alive = true;
+    const tick = window.setInterval(async () => {
+      if (dirty.current || saving.current || document.visibilityState === "hidden") return;
+      try {
+        const doc = await api.open<C>(id);
+        if (!alive || dirty.current || saving.current || doc.updatedAt === base.current) return;
+        base.current = doc.updatedAt; baseContent.current = doc.content;
+        const c = clean(doc.content); latest.current = { content: c, name: doc.name };
+        setContentState(c); setNameState(doc.name);
+      } catch { /* try again next time */ }
+    }, 6000);
+    return () => { alive = false; window.clearInterval(tick); };
+  }, [id, sharedNow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return {
     content, name, setContent, setName, state, error, loading,
+    /** "owner" for my own file; "edit" or "view" for one someone shared with me. */
+    access,
+    /** Turned on once I share it, so other people's changes start showing up. */
+    markShared: (on: boolean) => setSharedNow(on || isSharedId(id || "")),
     flush: () => save(),
     /** Two devices changed it: keep what's on this screen. */
     keepMine: () => { dirty.current = true; void save(true); },

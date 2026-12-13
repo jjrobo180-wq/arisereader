@@ -4,12 +4,12 @@
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  FileText, Folder, FolderPlus, Lock, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw, ArrowUpDown,
+  FileText, Folder, FolderPlus, Users, Lock, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw, ArrowUpDown,
 } from "lucide-react";
 import { DOC_COLORS, DOC_COLOR_NAMES, dateGroups, type DocFolder } from "@shared/office/docOrganize";
 import { Grid3x3 } from "./icons";
 import { useAuth } from "@/context/AuthContext";
-import { docsApi, type DocEntry, type DocKind } from "@/lib/cloudDocs";
+import { docsApi, isSharedId, sharedDocId, type DocEntry, type DocKind, type SharedDoc } from "@/lib/cloudDocs";
 import { useSavedChoice } from "@/lib/useSavedChoice";
 import { Floating, MenuList, downloadBlob, pickFile, safeName, type MenuItem } from "./officeUi";
 import DesignHome from "./DesignHome";
@@ -76,7 +76,10 @@ function FullScreen({ children }: { children: ReactNode }) {
 function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKind; legacy?: LegacyFiles; onOpen: (id: string) => void; say?: (m: string) => void }) {
   const { token } = useAuth();
   const api = useMemo(() => docsApi(token), [token]);
-  const [tab, setTab] = useSavedChoice<"recent" | "starred" | "trash">(`office-${config.kind}-tab`, "recent", ["recent", "starred", "trash"]);
+  const [tab, setTab] = useSavedChoice<"recent" | "starred" | "shared" | "trash">(`office-${config.kind}-tab`, "recent", ["recent", "starred", "shared", "trash"]);
+  // Files other people shared with me (Dec 13, 2026, ShareFile.tsx); a notification about one opens this list.
+  const [sharedFiles, setSharedFiles] = useState<SharedDoc[] | null>(null);
+  useEffect(() => { if (/[?&]shared=1/.test(window.location.hash)) setTab("shared"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [sort, setSort] = useSavedChoice<"modified" | "name">(`office-${config.kind}-sort`, "modified", ["modified", "name"]);
   const [view, setView] = useSavedChoice<"list" | "grid">(`office-${config.kind}-view`, "list", ["list", "grid"]);
   const [files, setFiles] = useState<DocEntry[] | null>(null);
@@ -98,6 +101,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   const say = (m: string) => { setMsg(m); sayOut?.(m); window.setTimeout(() => setMsg(""), 3000); };
 
   const load = async () => {
+    api.shared(config.kind).then(setSharedFiles, () => setSharedFiles((f) => f || []));
     try { setErr(""); const [a, t] = await Promise.all([api.list(config.kind), api.list(config.kind, true)]); setFiles(a); setTrash(t); }
     catch (e: any) { setErr(e.message || "Your files couldn't be loaded."); setFiles((f) => f || []); setTrash((t) => t || []); }
   };
@@ -172,7 +176,8 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     { label: "Rename folder", onClick: () => setNaming({ id: f.id }) },
     { label: "Delete folder", danger: true, icon: <Trash2 size={14} />, onClick: () => { setFolderId(null); void saveFolders(folders.filter((x) => x.id !== f.id)).then(() => say(`Folder deleted. Its ${config.noun}s are still in Recent.`)); } },
   ];
-  const source = tab === "trash" ? trash : (files || []).filter((d) => (tab !== "starred" || d.starred) && (!folder || d.folder === folder.id));
+  const source = tab === "shared" ? (sharedFiles ? sharedFiles.map((d) => ({ ...d, id: sharedDocId(d.id, d.ownerId), name: d.name, folder: undefined, sharedBy: d.ownerName, access: d.access })) : null)
+    : tab === "trash" ? trash : (files || []).filter((d) => (tab !== "starred" || d.starred) && (!folder || d.folder === folder.id));
   const shown = (source || []).filter((d) => !q || d.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : b.updatedAt.localeCompare(a.updatedAt)));
   // Grouped like Arise Notes: Pinned, Today, Yesterday, Previous 7 Days… (by name: pinned, then the rest).
   const groups = tab === "trash" ? [{ label: "", files: shown }]
@@ -182,6 +187,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
   const places: { key: string; label: string; icon: ReactNode; on: boolean; go: () => void; count?: number }[] = [
     { key: "recent", label: "Recent", icon: <FileText size={15} />, on: tab === "recent" && !folder, go: () => { setTab("recent"); setFolderId(null); } },
     { key: "starred", label: "Starred", icon: <Star size={15} />, on: tab === "starred", go: () => setTab("starred") },
+    { key: "shared", label: "Shared with me", icon: <Users size={15} />, on: tab === "shared", go: () => setTab("shared"), count: sharedFiles?.length || undefined },
     ...folders.map((f) => ({ key: `folder:${f.id}`, label: f.name, icon: <Folder size={15} />, on: tab === "recent" && folder?.id === f.id, go: () => { setTab("recent"); setFolderId(f.id); }, count: inFolder(f.id) })),
     { key: "trash", label: "Trash", icon: <Trash2 size={15} />, on: tab === "trash", go: () => setTab("trash"), count: trash?.length || undefined },
   ];
@@ -189,17 +195,17 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: config.color }}>{config.icon}</span>
     {renaming === d.id ? <input autoFocus defaultValue={d.name} className="h-9 flex-1 rounded-md border border-sky-500 px-2 text-sm" aria-label="New name"
         onBlur={(e) => { const v = e.target.value.trim(); setRenaming(null); if (v && v !== d.name) void act(() => api.save(d.id, { name: v })); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setRenaming(null); }} />
-      : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.locked && <Lock size={12} className="mr-1 inline text-slate-500" aria-label="Locked" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
+      : <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-bold">{d.color && <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: DOC_COLORS[d.color] }} aria-label={DOC_COLOR_NAMES[d.color]} />}{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.locked && <Lock size={12} className="mr-1 inline text-slate-500" aria-label="Locked" />}{d.starred && <Star size={12} className="mr-1 inline fill-amber-400 text-amber-500" />}{d.name}</span><span className="block truncate text-xs text-slate-500">{"sharedBy" in d ? `From ${(d as any).sharedBy}${(d as any).access === "view" ? " · view only" : ""} · ` : ""}{tab === "trash" && d.trashedAt ? `Trashed ${ago(d.trashedAt)}` : `Changed ${ago(d.updatedAt)}`} · {sizeText(d.size)}{!folder && d.folder && folders.find((f) => f.id === d.folder) ? ` · ${folders.find((f) => f.id === d.folder)!.name}` : ""}</span></button>}
     <span className="hidden w-40 shrink-0 truncate text-sm text-slate-500 md:block" data-testid="office-row-folder">{folders.find((f) => f.id === d.folder)?.name || ""}</span>
     <span className="hidden w-32 shrink-0 text-sm text-slate-500 md:block">{ago(d.updatedAt)}</span>
-    <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>
+    {isSharedId(d.id) ? <span className="w-9 shrink-0" /> : <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={16} /></button>}
   </li>;
   const fileCard = (d: DocEntry) => <div key={d.id} className="group relative rounded-xl bg-white ring-1 ring-slate-200 hover:ring-2 hover:ring-sky-400">
     <button type="button" onClick={() => tab !== "trash" && onOpen(d.id)} className="block w-full text-left">
       <div className="flex aspect-[4/3] items-center justify-center rounded-t-xl" style={{ background: `${d.color ? DOC_COLORS[d.color] : config.color}1a` }}><span className="inline-flex h-12 w-12 items-center justify-center rounded-xl text-white" style={{ background: config.color }}>{config.icon}</span></div>
       <div className="p-2.5"><p className="truncate text-sm font-bold">{d.pinned && <Pin size={12} className="mr-1 inline text-slate-500" />}{d.name}</p><p className="text-xs text-slate-500">{ago(d.updatedAt)}</p></div>
     </button>
-    <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="absolute bottom-2 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={15} /></button>
+    {!isSharedId(d.id) && <button type="button" onClick={(e) => setMenu({ doc: d, el: e.currentTarget })} aria-label={`More for ${d.name}`} className="absolute bottom-2 right-1 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreVertical size={15} /></button>}
   </div>;
   const templates = allTemplates ? config.templates : config.templates.slice(0, 5);
 
@@ -231,7 +237,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
     </section>}
 
     <section data-testid="office-files">
-      <h3 className="mb-2 text-[17px] font-bold">{tab === "trash" ? "Trash" : tab === "starred" ? "Starred" : folder ? folder.name : `Recent ${config.noun}s`}</h3>
+      <h3 className="mb-2 text-[17px] font-bold">{tab === "trash" ? "Trash" : tab === "starred" ? "Starred" : tab === "shared" ? "Shared with me" : folder ? folder.name : `Recent ${config.noun}s`}</h3>
       <div className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         {/* The places scroll sideways and fade out at the edge (Dec 13, 2026: a pill cut in half there looked like an
@@ -256,7 +262,7 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
       {err && <p className="mb-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{err} <button type="button" className="font-bold underline" onClick={() => void load()}>Try again</button></p>}
       {msg && <p className="mb-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" role="status">{msg}</p>}
       {files === null ? <p className="py-8 text-center text-sm text-slate-500">Loading your {config.noun}s…</p>
-        : shown.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{tab === "trash" ? "Trash is empty." : tab === "starred" ? `Star a ${config.noun} to keep it here.` : q ? "Nothing matches that search." : folder ? `This folder is empty. Use ⋮ → Move to folder on a ${config.noun} to put it here.` : `No ${config.noun}s yet. Start one above.`}</p>
+        : shown.length === 0 ? <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">{tab === "trash" ? "Trash is empty." : tab === "shared" ? `When someone shares a ${config.noun} with you, it shows up here.` : tab === "starred" ? `Star a ${config.noun} to keep it here.` : q ? "Nothing matches that search." : folder ? `This folder is empty. Use ⋮ → Move to folder on a ${config.noun} to put it here.` : `No ${config.noun}s yet. Start one above.`}</p>
         : <div className="space-y-4" data-testid="office-file-list">{groups.map((g) => <div key={g.label || "all"}>
             {g.label && <h4 className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wide text-slate-500" data-testid="office-date-group">{g.label}</h4>}
             {view === "list" ? <div className="overflow-hidden rounded-xl bg-white ring-1 ring-slate-200"><div className="hidden items-center gap-3 border-b border-slate-100 px-3 py-2 text-[12.5px] font-semibold text-slate-500 md:flex" aria-hidden><span className="w-8" /><span className="flex-1">Name</span><span className="w-40">Folder</span><span className="w-32">Edited</span><span className="w-9" /></div><ul className="divide-y divide-slate-100">{g.files.map(fileRow)}</ul></div>

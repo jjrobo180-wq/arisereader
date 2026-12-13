@@ -9,6 +9,7 @@ import {
 import { ArrowDownToLine, ArrowUpToLine, BringToFront, MoveVertical, Redo2, SendToBack, Shapes, Undo2, Baseline, PaintBucket } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, docsApi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
+import { ShareFileButton } from "./ShareFile";
 import { sanitizeHtml } from "@shared/office/docModel";
 import {
   CH, CW, LAYOUTS, THEMES, blankDeck, cleanDeck, deckFromOutline, elId, makeSlide, readPptx, shapePath, slideTitle, themeOf, writePptx,
@@ -341,6 +342,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
         <div className="flex items-center gap-1.5">
           <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Presentation name" className="min-w-0 max-w-[50vw] rounded-md border border-transparent px-1.5 py-0.5 text-[17px] font-semibold hover:border-slate-300 focus:border-sky-500 focus:outline-none sm:max-w-md" />
           <button type="button" onClick={() => { const n2 = !starred; setStarred(n2); void api.save(id, { starred: n2 }).catch(() => setStarred(!n2)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
+          {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
+          <ShareFileButton id={id} kind="slides" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <button type="button" onClick={() => setDialog("ai")} className="hidden items-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-sm font-bold text-violet-800 hover:bg-violet-200 sm:inline-flex"><Sparkles size={15} />AI deck</button>

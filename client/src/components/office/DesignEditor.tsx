@@ -10,6 +10,7 @@ import {
 import { Redo2, Undo2, BringToFront, SendToBack } from "./icons";
 import { useAuth } from "@/context/AuthContext";
 import { askAppAi, saveLabel, useCloudDoc } from "@/lib/cloudDocs";
+import { ShareFileButton } from "./ShareFile";
 import {
   DESIGN_AI_TASK, DESIGN_FONTS, GRADIENTS, SHAPES, SIZES, STICKERS, SWATCHES, TEXT_PRESETS, builtinCopy, cleanCopy, cleanDesign, dId, designShapePath, fillCss, resizeDesign, sizeOf,
   type DEl, type Design, type DPage, type ShapeKind,
@@ -44,10 +45,10 @@ export default function DesignEditor({ id, onBack }: { id: string; onBack: () =>
     {doc.loading ? <><div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-200 border-t-violet-600" /><p className="text-sm font-semibold">Opening design…</p></>
       : <><p className="text-sm font-semibold">{doc.error || "That design couldn't be opened."}</p><button type="button" onClick={onBack} className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">Back to files</button></>}
   </div>;
-  return <Studio doc={doc as Handle} onBack={onBack} />;
+  return <Studio doc={doc as Handle} id={id} onBack={onBack} />;
 }
 
-function Studio({ doc, onBack }: { doc: Handle; onBack: () => void }) {
+function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => void }) {
   const { token } = useAuth();
   const design = doc.content;
   const ref = useRef(design); ref.current = design;
@@ -303,6 +304,8 @@ function Studio({ doc, onBack }: { doc: Handle; onBack: () => void }) {
         <input value={doc.name} onChange={(e) => doc.setName(e.target.value)} aria-label="Design name" data-testid="design-name" className="block w-full min-w-0 rounded-md bg-transparent px-1.5 text-[15.5px] font-bold leading-tight outline-none hover:bg-slate-100 focus:bg-slate-100 sm:w-64" />
         <button type="button" onClick={() => setDialog("resize")} className="block max-w-full truncate px-1.5 text-left text-[11.5px] font-semibold text-slate-500 hover:text-violet-700" data-testid="design-resize">{sizeOf(design.size)?.name || `${design.w} × ${design.h}`} · {saveLabel(doc.state)}</button>
       </div>
+      {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
+      <ShareFileButton id={id} kind="design" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
       <span className="hidden flex-1 sm:block" />
       <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Undo2 size={19} /></button>
       <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Redo2 size={19} /></button>

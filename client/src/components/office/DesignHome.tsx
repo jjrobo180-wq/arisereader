@@ -7,7 +7,7 @@ import { OfficeGreeting } from "./OfficeGreeting";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ImagePlus, MoreHorizontal, Plus, RotateCcw, Sparkles, Star, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { docsApi, type DocEntry } from "@/lib/cloudDocs";
+import { docsApi, sharedDocId, type DocEntry, type SharedDoc } from "@/lib/cloudDocs";
 import { SIZES, blankDesign, cleanDesign, type Design } from "@shared/office/designModel";
 import { TEMPLATES, TEMPLATE_CATEGORIES } from "@shared/office/designTemplates";
 import { DesignThumb, loadDesignFonts } from "./designDom";
@@ -61,6 +61,8 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const api = useMemo(() => docsApi(token), [token]);
   const [files, setFiles] = useState<DocEntry[] | null>(null);
   const [trash, setTrash] = useState<DocEntry[]>([]);
+  // Designs other people shared with me (Dec 13, 2026, ShareFile.tsx).
+  const [shared, setShared] = useState<SharedDoc[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, Design>>({});
   const [tab, setTab] = useState<"recent" | "starred" | "trash">("recent");
   const [q, setQ] = useState("");
@@ -79,6 +81,7 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   useEffect(() => { loadDesignFonts(); void document.fonts?.ready.then(() => fontsReady((x) => x + 1)); }, []);
 
   const load = async () => {
+    api.shared("design").then(setShared, () => {});
     try { setErr(""); const [a, t] = await Promise.all([api.list("design"), api.list("design", true)]); setFiles(a); setTrash(t); }
     catch (e: any) { setErr(e.message || "Your designs couldn't be loaded."); setFiles((f) => f || []); }
   };
@@ -162,6 +165,15 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
           <span className="text-[13px] font-bold leading-tight">{busy === "import" ? "Opening…" : "From a photo"}</span>
         </button>
       </div>
+    </section>}
+
+    {shared.length > 0 && <section data-testid="design-shared">
+      <H2>Shared with me</H2>
+      <ul className="space-y-1.5">{shared.map((d) => <li key={`${d.ownerId}-${d.id}`}>
+        <button type="button" onClick={() => onOpen(sharedDocId(d.id, d.ownerId))} className="flex w-full items-center gap-3 rounded-2xl bg-[var(--dz-soft)] px-4 py-3 text-left hover:ring-2 hover:ring-[var(--dz-accent)]">
+          <span className="min-w-0 flex-1"><span className="block truncate text-[14.5px] font-bold">{d.name}</span><span className="block text-[12px] text-[var(--dz-muted)]">From {d.ownerName}{d.access === "view" ? " · view only" : ""}</span></span>
+        </button>
+      </li>)}</ul>
     </section>}
 
     {/* Your designs */}

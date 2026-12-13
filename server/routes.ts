@@ -1470,6 +1470,10 @@ export async function registerRoutes(
   // Build the school search's index shortly after start-up, so the first person to search doesn't wait for it.
   setTimeout(() => { try { usSchoolDirectory().search("warm up"); } catch {} }, 4000).unref?.();
 
+  // Filled in once Chat is set up (below); file sharing (server/userDocs.ts) calls through it.
+  const docSharing: import("./userDocs").DocSharing & { peopleOf: (u: number) => Promise<{ id: number; name: string }[]> } = {
+    findUser: async () => null, teamsOf: async () => [], peopleOf: async () => [], notify: async () => undefined,
+  };
   // Plans and billing. Registered first: its teacher check has to run before every other route.
   // It locks nothing until the admin turns plan rules on, and takes no payment until a Stripe key is set.
   const plans = registerPlanRoutes(app, authMiddleware, adminMiddleware, {
@@ -2176,7 +2180,11 @@ export async function registerRoutes(
     for (const p of data ?? []) out.set(Number((p as any).id), String((p as any).display_name || (p as any).username || "Member"));
     return out;
   });
-  registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP);
+  // Sharing a Docs, Sheets, Slides or Designs file with people or one of Chat's teams (Dec 13, 2026). Set up further
+  // down (with Chat); only used once a request comes in.
+  registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP, {
+    findUser: (who) => docSharing.findUser(who), teamsOf: (u) => docSharing.teamsOf(u), peopleOf: (u) => docSharing.peopleOf(u), notify: (u, m) => docSharing.notify(u, m),
+  });
   // Health Nudges (a premium plugin) sends phone notifications from the settings it saved with the person's app data.
   // Arise Reader app: a message to a reader (from their teacher, being added to a class, a reward) is also a
   // notification on their iPhone. Its link opens the inbox (Library.tsx reads ?inbox=1).
@@ -2665,6 +2673,8 @@ export async function registerRoutes(
     };
     const chatKv = supabaseKV(getAdminSupabase);
     // Sharing lists, notes, calendars and boards with people and Chat's teams (shared/collab.ts, Dec 13, 2026).
+    docSharing.findUser = findGrownUp; docSharing.teamsOf = teamChatTeams(chatKv).teamsOf;
+    docSharing.peopleOf = (userId) => chatPeopleOf(chatKv, userId); docSharing.notify = (userId, message) => notifyUser(userId, message);
     registerCollabRoutes(app, authMiddleware, {
       kv: chatKv,
       findUser: findGrownUp,
