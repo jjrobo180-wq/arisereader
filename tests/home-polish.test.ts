@@ -174,3 +174,11 @@ test("the App Store band lists every Apple device, with HomeView coming soon (De
   assert.match(html, /<ul class="mn-platforms" aria-label="Where Arise To Do runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
   assert.match(polish, /\.mn-platforms\{display:flex;flex-wrap:wrap/);
 });
+
+test("the top of the homepage says which devices it's on, HomeView soon (option 2, Dec 13, 2026)", () => {
+  const html = readFileSync("client/public/educator.html", "utf8");
+  assert.match(html, /or sign in on the web →<\/a><div class="mn-avail"><div class="mn-avail-k">Available on<\/div><ul aria-label="Available on">/);
+  for (const d of ["iPhone", "iPad", "Mac", "Apple Watch", "Apple TV", "Web"]) assert.match(html, new RegExp(`</svg>${d}</li>`));
+  assert.match(html, /<li class="soon"><svg[^>]*>.*?<\/svg>HomeView <em>Soon<\/em><\/li>/);
+  assert.match(polish, /\.mn-avail\{margin-top:22px;padding-bottom:64px;display:flex;flex-direction:column;align-items:center;gap:10px\}/);
+});
