@@ -70,3 +70,18 @@ test("Mail's Settings, Clean up and Accounts each have a way back to the mail", 
   for (const id of ["mail-cleanup", "mail-accounts", "mail-settings"]) assert.match(s, new RegExp(`data-testid="${id}">\\n    <PanelBack />`), id);
   assert.match(s, /<BackContext\.Provider value=\{\(\) => setPanel\("mail"\)\}>/);
 });
+
+test("the Notifications page shows Mail and Messenger choices at once (Dec 13, 2026: \"the email and text settings load for seconds\")", () => {
+  const card = readFileSync("client/src/components/PluginNotify.tsx", "utf8");
+  // Small routes with only the settings, not the whole mailbox or every chat.
+  assert.match(card, /fetch\(`\$\{API_BASE\}\/api\/mail\/settings`/);
+  assert.match(card, /fetch\(`\$\{API_BASE\}\/api\/team-chat\/notify`/);
+  assert.doesNotMatch(card, /fetch\(`\$\{API_BASE\}\/api\/mail`, /);
+  assert.doesNotMatch(card, /api\/team-chat\/state/);
+  // Each part shows on its own, starting from what this device saw last.
+  assert.match(card, /useState<MailSettings \| null \| undefined>\(kept\.mail\)/);
+  assert.match(card, /if \(mail === undefined && chat === undefined\) return/);
+  const mail = readFileSync("server/ariseMail.ts", "utf8");
+  assert.match(mail, /app\.get\("\/api\/mail\/settings", auth, route\(async \(_req, res, u\) => \{\n    const \[settings, domain\] = await Promise\.all\(\[readSettings\(deps, u\), mailDomain\(deps\)\]\);/);
+  assert.match(readFileSync("server/teamChat.ts", "utf8"), /app\.get\("\/api\/team-chat\/notify", auth, route\(async \(_req, res, me\) => \{\n    const st = await meOf\(me\.id\);/);
+});

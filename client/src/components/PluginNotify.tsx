@@ -101,17 +101,29 @@ export function ChatNotifyEditor({ value, onChange, mutedCount }: { value: ChatN
   </ul>;
 }
 
-/** The card on each hub's Notifications page: Mail and Messenger, read from and saved to the same place the plugins use. */
+/** The card on each hub's Notifications page: Mail and Messenger, read from and saved to the same place the plugins use.
+ *  Shows at once (Dec 13, 2026, the owner: "the email and text settings load for seconds"): each part asks a small
+ *  route for only its settings (GET /api/mail/settings, /api/team-chat/notify), appears when its own answer comes,
+ *  and starts from the choices last seen on this device while the fresh ones load. */
+const KEPT = (u: unknown) => `arise-plugin-notify:${u ?? "me"}`;
+type Kept = { mail?: MailSettings | null; chat?: { notify: ChatNotify; muted: number } | null };
+const readKept = (u: unknown): Kept => { try { return JSON.parse(localStorage.getItem(KEPT(u)) || "{}") as Kept; } catch { return {}; } };
+const keep = (u: unknown, part: Kept) => { try { localStorage.setItem(KEPT(u), JSON.stringify({ ...readKept(u), ...part })); } catch { /* fine */ } };
+
 export function PluginNotificationsCard({ Frame }: { Frame: (p: { eyebrow: string; title: string; icon: ReactNode; children: ReactNode }) => ReactElement }) {
-  const { token } = useAuth();
-  const [mail, setMail] = useState<MailSettings | null | undefined>(undefined);
-  const [chat, setChat] = useState<{ notify: ChatNotify; muted: number } | null | undefined>(undefined);
+  const { token, user } = useAuth();
+  const who = user?.id;
+  const kept = readKept(who);
+  const [mail, setMailState] = useState<MailSettings | null | undefined>(kept.mail);
+  const [chat, setChatState] = useState<{ notify: ChatNotify; muted: number } | null | undefined>(kept.chat);
+  const setMail = (m: MailSettings | null) => { setMailState(m); keep(who, { mail: m }); };
+  const setChat = (c: { notify: ChatNotify; muted: number } | null) => { setChatState(c); keep(who, { chat: c }); };
   const [err, setErr] = useState("");
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
   useEffect(() => {
     let live = true;
-    fetch(`${API_BASE}/api/mail`, { headers: auth, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live) setMail(j?.ready && j.settings ? j.settings : null); }).catch(() => live && setMail(null));
-    fetch(`${API_BASE}/api/team-chat/state`, { headers: auth, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live) setChat(j ? { notify: cleanChatNotify(j.notify), muted: Array.isArray(j.muted) ? j.muted.length : 0 } : null); }).catch(() => live && setChat(null));
+    fetch(`${API_BASE}/api/mail/settings`, { headers: auth, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live) setMail(j?.ready && j.settings ? j.settings : null); }).catch(() => live && setMailState((m) => m ?? null));
+    fetch(`${API_BASE}/api/team-chat/notify`, { headers: auth, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live) setChat(j ? { notify: cleanChatNotify(j.notify), muted: Number(j.muted) || 0 } : null); }).catch(() => live && setChatState((c) => c ?? null));
     return () => { live = false; };
   }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveMail = async (notify: MailNotify) => {
@@ -132,10 +144,11 @@ export function PluginNotificationsCard({ Frame }: { Frame: (p: { eyebrow: strin
       const r = await fetch(`${API_BASE}/api/team-chat/me`, { method: "POST", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify({ notify }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.message || "Couldn't save that. Please try again.");
-      if (j?.notify) setChat((c) => (c ? { ...c, notify: cleanChatNotify(j.notify) } : c));
+      if (j?.notify) setChat({ ...chat, notify: cleanChatNotify(j.notify) });
     } catch (e: any) { setErr(e?.message || "Couldn't save that. Please try again."); }
   };
-  if (mail === undefined || chat === undefined) return <p className="flex items-center gap-2 px-1 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" />Loading Mail and Messenger notifications…</p>;
+  // Nothing known yet on this device: a quiet line until the first answer (each part then shows on its own).
+  if (mail === undefined && chat === undefined) return <p className="flex items-center gap-2 px-1 text-sm text-slate-500"><Loader2 size={15} className="animate-spin" />Loading Mail and Messenger notifications…</p>;
   if (!mail && !chat) return null;
   return <div className="space-y-4" data-testid="plugin-notifications">
     {err && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{err}</p>}

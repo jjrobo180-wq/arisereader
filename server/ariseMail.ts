@@ -555,6 +555,13 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
     });
   }));
 
+  /** Only the settings (for the notification choices on each hub's Notifications page): no tidying, no mailbox,
+   *  so the card shows at once (Dec 13, 2026: "the email and text settings load for seconds"). */
+  app.get("/api/mail/settings", auth, route(async (_req, res, u) => {
+    const [settings, domain] = await Promise.all([readSettings(deps, u), mailDomain(deps)]);
+    res.set("Cache-Control", "no-store").json({ ready: !!domain, settings });
+  }));
+
   app.get("/api/mail/check", auth, route(async (req, res, u) => {
     const local = cleanLocal(req.query.local);
     const problem = localProblem(local);

@@ -638,6 +638,13 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
   }));
 
   // ── Me: status, presence, mute, save; Activity; Saved; Search ──
+  /** Only your notification choices and how many chats you muted (each hub's Notifications page): no teams, chats
+   *  or messages read, so it answers at once (Dec 13, 2026). */
+  app.get("/api/team-chat/notify", auth, route(async (_req, res, me) => {
+    const st = await meOf(me.id);
+    res.set("Cache-Control", "no-store").json({ notify: st.notify, muted: st.muted.length });
+  }));
+
   app.post("/api/team-chat/me", auth, route(async (req, res, me) => {
     const b = req.body ?? {};
     const st = await updateMe(me.id, (s) => {
