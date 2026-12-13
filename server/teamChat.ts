@@ -21,6 +21,9 @@ export type TeamChatDeps = {
   findUser(who: string): Promise<Person | null>;
   /** The family this person is in: its owner, name and members, or null. */
   familyOf(userId: number): Promise<{ ownerId: number; name: string; members: Person[] } | null>;
+  /** The companies this person works in (Arise Business Hub), each with everyone in it but guests; owners and admins
+   *  run its channels. */
+  businessOf?(userId: number): Promise<{ id: string; name: string; color: string; ownerId: number; members: (Person & { admin: boolean })[] }[]>;
   notify(userId: number, message: { title: string; body: string; url: string; tag: string }): Promise<unknown>;
   files: { put(path: string, data: Buffer, type: string): Promise<void>; url(path: string, name: string): Promise<string | null> };
   /** The site's AI, answering in JSON. */
@@ -41,7 +44,7 @@ const K = {
   tasks: (c: string) => `tc:tasks:${c}`, act: (u: number) => `tc:act:${u}`, sched: "tc:sched",
 };
 const hubUrl = (hub: ChatHub, conv: string, msg?: string) =>
-  `/#/${hub === "work" ? "workhub" : hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(conv)}${msg ? `&m=${msg}` : ""}`;
+  `/#/${hub === "work" ? "workhub" : hub === "family" ? "familyhub" : hub === "business" ? "businesshub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(conv)}${msg ? `&m=${msg}` : ""}`;
 
 /**
  * Everyone this person shares a chat or a team with, in any hub (tagging people on to-dos, server/taskTags.ts).
@@ -122,6 +125,24 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     }));
   }
 
+  // ── Business Hub: each company is a team, with everyone in it but guests (kept up to date, like the family). ──
+  async function businessTeams(me: Person): Promise<Team[]> {
+    const list = deps.businessOf ? await deps.businessOf(me.id).catch(() => []) : [];
+    const out: Team[] = [];
+    for (const ws of list) {
+      const id = `biz-${ws.id}`;
+      const want = ws.members.map((p) => ({ id: p.id, name: p.name, role: (p.admin ? "owner" : "member") as Member["role"] }));
+      const have = await get<Team>(K.team(id));
+      const same = have && have.name === ws.name && have.members.length === want.length && want.every((w) => have.members.some((m) => m.id === w.id && m.name === w.name && m.role === w.role));
+      out.push(same ? have! : await update<Team>(K.team(id), (t) => ({
+        id, kind: "team", hub: "business", name: ws.name, color: t?.color ?? "#2f5bea", ownerId: ws.ownerId, members: want, code: "",
+        channels: t?.channels?.length ? t.channels : [{ id: "general", name: "General", topic: `Everyone at ${ws.name}`, createdAt: now() }, { id: "announcements", name: "Announcements", topic: "News for the whole company", createdAt: now() }],
+        createdAt: t?.createdAt ?? now(), business: ws.id,
+      })));
+    }
+    return out;
+  }
+
   /** The team or chat behind a conversation, if this person is in it. */
   async function place(conv: string, me: Person): Promise<{ team?: Team; chat?: Chat; channel?: Channel; members: Member[]; hub: ChatHub; title: string }> {
     if (!isConvId(conv)) throw oops(404, "That chat isn't there.");
@@ -130,6 +151,8 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       let team = await get<Team>(K.team(p.teamId));
       // The family's team is only for who is in the family now.
       if (team?.family) { const f = await familyTeam(me); team = f && f.id === team.id ? f : null; }
+      // A company's team is only for who works there now.
+      if (team?.business) { const mine = await businessTeams(me); team = mine.find((b) => b.id === team!.id) ?? null; }
       const channel = team?.channels.find((c) => c.id === p.channelId);
       if (!team || !channel || !team.members.some((m) => m.id === me.id)) throw oops(404, "That channel isn't there, or you're not in its team.");
       return { team, channel, members: team.members, hub: team.hub, title: `${team.name} › ${channel.name}` };
@@ -232,6 +255,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const rows = await getMany([...st.teams.map(K.team), ...st.chats.map(K.chat)]);
     let teams = st.teams.map((id) => rows.get(K.team(id))?.value as Team | undefined).filter((t): t is Team => !!t && t.members.some((m) => m.id === me.id) && t.hub === hub);
     if (hub === "family") { const fam = await familyTeam(me); if (fam) teams = [fam, ...teams.filter((t) => t.id !== fam.id)]; }
+    if (hub === "business") { const biz = await businessTeams(me); teams = [...biz, ...teams.filter((t) => !t.business)]; }
     const chats = st.chats.map((id) => rows.get(K.chat(id))?.value as Chat | undefined).filter((c): c is Chat => !!c && c.members.some((m) => m.id === me.id) && (c.hub ?? "life") === hub);
     const convs = [...teams.flatMap((t) => t.channels.map((c) => channelConv(t.id, c.id))), ...chats.map((c) => c.id)];
     const metas = await getMany(convs.map(K.meta));
@@ -269,13 +293,13 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
   app.patch("/api/team-chat/teams/:id", auth, route(async (req, res, me) => {
     const team = await editTeam(req.params.id, me, (t) => {
       if (!isOwner(t, me.id)) throw oops(403, "Only the team's owners can change it.");
-      return { ...t, name: t.family ? t.name : cleanName(req.body?.name) || t.name, color: req.body?.color ? cleanColor(req.body.color) : t.color };
+      return { ...t, name: t.family || t.business ? t.name : cleanName(req.body?.name) || t.name, color: req.body?.color ? cleanColor(req.body.color) : t.color };
     });
     res.json({ team });
   }));
   app.delete("/api/team-chat/teams/:id", auth, route(async (req, res, me) => {
     const t = await get<Team>(K.team(req.params.id));
-    if (!t || !isOwner(t, me.id) || t.family) return res.status(403).json({ message: "Only the team's owner can delete it." });
+    if (!t || !isOwner(t, me.id) || t.family || t.business) return res.status(403).json({ message: t?.business ? "This is the company's own team. It goes when the workspace is deleted." : "Only the team's owner can delete it." });
     await kv.set(K.team(t.id), null);
     if (t.code) await kv.set(K.code(t.code), null);
     for (const m of t.members) await updateMe(m.id, (s) => ({ ...s, teams: s.teams.filter((x) => x !== t.id) }));
@@ -285,7 +309,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     let code = newTeamCode(random);
     for (let i = 0; i < 5 && (await get(K.code(code))); i++) code = newTeamCode(random);
     const old = await get<Team>(K.team(req.params.id));
-    const team = await editTeam(req.params.id, me, (t) => { if (!isOwner(t, me.id) || t.family) throw oops(403, "Only the team's owners can change its code."); return { ...t, code }; });
+    const team = await editTeam(req.params.id, me, (t) => { if (!isOwner(t, me.id) || t.family || t.business) throw oops(403, "Only the team's owners can change its code."); return { ...t, code }; });
     if (old?.code) await kv.set(K.code(old.code), null);
     await kv.set(K.code(code), team.id);
     res.json({ team });
@@ -332,6 +356,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     if (!add.length) return res.status(400).json({ message: "Who should be added?" });
     const team = await editTeam(req.params.id, me, (t) => {
       if (t.family) throw oops(400, "Everyone in the family is in this team. Invite people to FamilyHub to add them.");
+      if (t.business) throw oops(400, "Everyone at the company is in this team. Invite people in the Business Hub (People) to add them.");
       const fresh = add.filter((p) => !t.members.some((m) => m.id === p.id));
       if (t.members.length + fresh.length > CHAT_LIMITS.teamMembers) throw oops(400, "That's more than a team can hold.");
       return { ...t, members: [...t.members, ...fresh.map((p) => ({ id: p.id, name: p.name, role: "member" as const }))] };
@@ -348,7 +373,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
   app.patch("/api/team-chat/teams/:id/members/:uid", auth, route(async (req, res, me) => {
     const uid = Number(req.params.uid), role = req.body?.role === "owner" ? "owner" : "member";
     const team = await editTeam(req.params.id, me, (t) => {
-      if (!isOwner(t, me.id) || t.family) throw oops(403, "Only the team's owners can do that.");
+      if (!isOwner(t, me.id) || t.family || t.business) throw oops(403, "Only the team's owners can do that.");
       const members = t.members.map((m) => (m.id === uid ? { ...m, role } as Member : m));
       if (!members.some((m) => m.role === "owner")) throw oops(400, "A team needs at least one owner.");
       return { ...t, members };
@@ -359,6 +384,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const uid = req.params.uid === "me" ? me.id : Number(req.params.uid);
     const team = await editTeam(req.params.id, me, (t) => {
       if (t.family) throw oops(400, "This is your family's team. Leave FamilyHub to leave it.");
+      if (t.business) throw oops(400, "This is your company's team. Leave the workspace in the Business Hub to leave it.");
       if (uid !== me.id && !isOwner(t, me.id)) throw oops(403, "Only the team's owners can remove people.");
       let members = t.members.filter((m) => m.id !== uid);
       if (members.length && !members.some((m) => m.role === "owner")) members = [{ ...members[0], role: "owner" }, ...members.slice(1)];

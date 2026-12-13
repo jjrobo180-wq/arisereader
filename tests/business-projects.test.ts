@@ -73,3 +73,21 @@ test("the hub has Projects with board, list, timeline and calendar", () => {
   for (const v of ["board", "list", "timeline", "calendar"]) assert.match(src, new RegExp(`"${v}"`), v);
   assert.match(readFileSync("client/src/pages/BusinessHub.tsx", "utf8"), /id: "projects", label: "Projects"/);
 });
+
+test("Chat: each company is a team in Team Chat with everyone but guests, kept up to date", async () => {
+  const { businessChatTeams } = await import("../server/business/workspaces");
+  const db = memoryBizDb();
+  const ws = await startBusiness(db, 1, "Shop");
+  await db.insert("biz_members", { workspace_id: ws.id, user_id: 2, role: "admin", perms: { add: [], remove: [] }, title: "", status: "active", joined_at: "", invited_by: 1 });
+  await db.insert("biz_members", { workspace_id: ws.id, user_id: 3, role: "member", perms: { add: [], remove: [] }, title: "", status: "active", joined_at: "", invited_by: 1 });
+  await db.insert("biz_members", { workspace_id: ws.id, user_id: 4, role: "guest", perms: { add: [], remove: [] }, title: "", status: "active", joined_at: "", invited_by: 1 });
+  await db.insert("biz_members", { workspace_id: ws.id, user_id: 5, role: "member", perms: { add: [], remove: [] }, title: "", status: "removed", joined_at: "", invited_by: 1 });
+  const people = async (ids: number[]) => new Map(ids.map((i) => [i, { name: `P${i}`, email: null }]));
+  const teams = await businessChatTeams(db, people, 3);
+  assert.deepEqual(teams.map((t) => [t.name, t.members.map((m) => [m.id, m.admin])]), [["Shop", [[1, true], [2, true], [3, false]]]], "no guests, nobody removed; owners and admins run channels");
+  assert.deepEqual(await businessChatTeams(db, people, 4), [], "a guest isn't in the company's channels");
+  const chat = readFileSync("server/teamChat.ts", "utf8");
+  assert.match(chat, /if \(team\?\.business\) \{ const mine = await businessTeams\(me\);/, "only who works there now");
+  assert.match(chat, /if \(hub === "business"\) \{ const biz = await businessTeams\(me\);/);
+  assert.match(readFileSync("client/src/pages/BusinessHub.tsx", "utf8"), /<TeamChat token=\{token\} hub="business" \/>/);
+});

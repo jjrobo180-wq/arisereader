@@ -145,7 +145,7 @@ import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
 import { supabaseBizDb } from "./business/db";
-import { inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
+import { businessChatTeams, inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
 import { registerBusinessItemRoutes } from "./business/items";
 import { registerBusinessInboxRoutes } from "./business/events";
 import { registerProAppsAI } from "./proAppsAI";
@@ -2658,6 +2658,8 @@ export async function registerRoutes(
     });
     registerTeamChatRoutes(app, authMiddleware, {
       kv: supabaseKV(getAdminSupabase),
+      // The Business Hub's companies: each is a team in Chat, with everyone but guests (server/business/).
+      businessOf: (userId) => businessChatTeams(bizDb, bizDeps.people, userId),
       // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here.
       findUser: async (who) => {
         const w = who.trim().replace(/[\\%_]/g, (c) => `\\${c}`);

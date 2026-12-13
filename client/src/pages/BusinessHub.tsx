@@ -5,8 +5,8 @@
 //
 // Everything here is kept row by row on the server (server/business/), which checks every change; this page shows the
 // workspace exactly as the server last answered.
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronDown, FolderKanban, Home, Inbox, Loader2, Plus, Search, Settings, Users } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Bell, BookOpen, ChevronDown, FolderKanban, Home, Loader2, MessagesSquare, Plus, Search, Settings, Users } from "lucide-react";
 import HubSwitch from "@/components/HubSwitch";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -24,11 +24,13 @@ import BizProjects from "@/components/business/BizProjects";
 import BizInbox, { BizSearch } from "@/components/business/BizInbox";
 import BizSettings, { StartWorkspace } from "@/components/business/BizSettings";
 
+// Team Chat with the company's own team (its channels, threads, files, calls): the same Chat as every hub.
+const TeamChat = lazy(() => import("@/components/TeamChat"));
 const PAGE_BG = "#f4f5f9";
 const TAB_KEY = "arise-biz-tab";
 const TABS: { id: BizTab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Home", icon: Home }, { id: "projects", label: "Projects", icon: FolderKanban }, { id: "docs", label: "Docs", icon: BookOpen },
-  { id: "inbox", label: "Inbox", icon: Inbox }, { id: "people", label: "People", icon: Users },
+  { id: "home", label: "Home", icon: Home }, { id: "chat", label: "Chat", icon: MessagesSquare }, { id: "projects", label: "Projects", icon: FolderKanban },
+  { id: "docs", label: "Docs", icon: BookOpen }, { id: "people", label: "People", icon: Users },
 ];
 
 export default function BusinessHub() {
@@ -43,7 +45,8 @@ export default function BusinessHub() {
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const [tab, setTab] = useState<BizTab>(() => { try { const t = sessionStorage.getItem(TAB_KEY) as BizTab | null; return t && TABS.some((x) => x.id === t) ? t : "home"; } catch { return "home"; } });
+  // A Chat notification opens #/businesshub?go=teamchat&c=…: straight to Chat.
+  const [tab, setTab] = useState<BizTab>(() => { if (/[?&]go=teamchat\b/.test(window.location.hash)) return "chat"; try { const t = sessionStorage.getItem(TAB_KEY) as BizTab | null; return t && TABS.some((x) => x.id === t) ? t : "home"; } catch { return "home"; } });
   const [welcome] = useState(() => { const w = bizWelcomePending(); clearBizWelcome(); return w; });
   const [pendingOpen, setPendingOpen] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
@@ -135,6 +138,9 @@ export default function BusinessHub() {
         {tab === "projects" && <BizProjects />}
         {tab === "docs" && <BizDocs />}
         {tab === "inbox" && <BizInbox />}
+        {tab === "chat" && (ws?.me.role === "guest"
+          ? <div className="rounded-[18px] bg-white px-6 py-10 text-center ring-1 ring-black/[.04]"><p className="text-[17px] font-semibold">Chat is for people at {ws.name}</p><p className="mx-auto mt-1 max-w-[21rem] text-[14px] text-[#7a8094]">Guests talk in comments on what's shared with them.</p></div>
+          : <div className="-mx-4 md:-mx-6"><Suspense fallback={<Loading />}><TeamChat token={token} hub="business" /></Suspense></div>)}
         {(tab === "people" || tab === "teams") && <BizPeople start={tab} />}
         {tab === "settings" && <BizSettings onLeft={afterLeft} />}
       </BizContext.Provider>;
@@ -145,18 +151,19 @@ export default function BusinessHub() {
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-2 px-3 md:px-6">
         <HubSwitch current="business" />
         {ws && <div className="flex min-w-0 items-center gap-2">
+        <button type="button" data-haptic="light" onClick={() => go("inbox")} aria-label={`Inbox${unread ? `, ${unread} unread` : ""}`} className={`relative grid h-9 w-9 shrink-0 place-items-center rounded-full ring-1 ring-black/[.06] ${tab === "inbox" ? "bg-[#0f1222] text-white" : "bg-white text-[#4b5267]"}`} data-testid="biz-inbox-open"><Bell className="h-[18px] w-[18px]" />{unread > 0 && <span className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e5484d] px-1 text-[11px] font-bold text-white" data-testid="biz-unread">{unread}</span>}</button>
         <button type="button" data-haptic="light" onClick={() => setSearching(true)} aria-label="Search" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[#4b5267] ring-1 ring-black/[.06]" data-testid="biz-search-open"><Search className="h-[18px] w-[18px]" /></button>
         <button type="button" data-haptic="light" onClick={() => setSwitching(true)} className="flex min-w-0 items-center gap-2 rounded-full bg-white py-1 pl-1 pr-2.5 ring-1 ring-black/[.06] active:scale-[.98]" aria-label={`Workspace: ${ws.name}. Switch workspace`} data-testid="biz-ws-switch">
           <WorkspaceMark name={ws.name} color={ws.color} size={28} /><span className="hidden max-w-[11rem] truncate text-[14.5px] font-semibold sm:inline">{ws.name}</span><ChevronDown className="h-4 w-4 shrink-0 text-[#7a8094]" /></button></div>}
       </div>
       {ctx && <nav aria-label="Business Hub" className="mx-auto hidden max-w-3xl gap-1 px-6 pb-2 md:flex">{tabs.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={on(t.id) ? "page" : undefined}
-        className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[14.5px] font-semibold transition ${on(t.id) ? "bg-[#0f1222] text-white" : "text-[#4b5267] hover:bg-black/[.05]"}`} data-testid={`biz-tab-${t.id}`}><t.icon className="h-4 w-4" />{t.label}{t.id === "inbox" && unread > 0 && <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#e5484d] px-1 text-[11px] font-bold text-white">{unread}</span>}</button>)}</nav>}
+        className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[14.5px] font-semibold transition ${on(t.id) ? "bg-[#0f1222] text-white" : "text-[#4b5267] hover:bg-black/[.05]"}`} data-testid={`biz-tab-${t.id}`}><t.icon className="h-4 w-4" />{t.label}</button>)}</nav>}
     </header>
-    <main className={`mx-auto max-w-3xl px-4 pt-5 md:px-6 ${ctx ? "pb-[calc(100px+env(safe-area-inset-bottom))] md:pb-12" : "pb-12"}`} key={`${ws?.id || "none"}-${tab}`}>{body}</main>
+    <main className={`mx-auto px-4 md:px-6 ${tab === "chat" && ctx ? "max-w-6xl pt-2" : "max-w-3xl pt-5"} ${ctx ? "pb-[calc(100px+env(safe-area-inset-bottom))] md:pb-12" : "pb-12"}`} key={`${ws?.id || "none"}-${tab}`}>{body}</main>
     {ctx && <nav aria-label="Business Hub" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/[.06] bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" data-testid="biz-tabbar">
       <div className="mx-auto grid h-[58px] max-w-md" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>{tabs.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={on(t.id) ? "page" : undefined}
         className={`relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition ${on(t.id) ? "text-[#2f5bea]" : "text-[#8d92a3]"}`} data-testid={`biz-phone-tab-${t.id}`}>
-        <t.icon className="h-[23px] w-[23px]" strokeWidth={on(t.id) ? 2.4 : 2} />{t.label}{t.id === "inbox" && unread > 0 && <span className="absolute left-1/2 top-1.5 ml-2 grid h-[17px] min-w-[17px] place-items-center rounded-full bg-[#e5484d] px-1 text-[10.5px] font-bold text-white" data-testid="biz-unread">{unread}</span>}</button>)}</div>
+        <t.icon className="h-[23px] w-[23px]" strokeWidth={on(t.id) ? 2.4 : 2} />{t.label}</button>)}</div>
     </nav>}
     {switching && ctx && <BizContext.Provider value={ctx}><WorkspaceSwitcher onClose={() => setSwitching(false)} /></BizContext.Provider>}
     {searching && ctx && <BizContext.Provider value={ctx}><BizSearch onClose={() => setSearching(false)} /></BizContext.Provider>}

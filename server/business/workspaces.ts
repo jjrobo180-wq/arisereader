@@ -82,6 +82,21 @@ export async function shareWith(db: BizDb, wsId: string, objectId: string, userI
   await db.insert("biz_shares", { id, workspace_id: wsId, object_id: objectId, to_kind: "user", to_user: userId, to_team: null, level, expires_at: null, token: null, password_hash: null, created_by: by, created_at: iso(now) });
 }
 
+/** The companies someone works in, for Chat (server/teamChat.ts): everyone in each but guests; owners and admins run
+ *  its channels. A guest's own workspaces aren't listed (guests are kept out of company channels). */
+export async function businessChatTeams(db: BizDb, people: BizPeople, userId: number) {
+  const mine = (await db.select("biz_members", { user_id: userId, status: "active" })).map(cleanMemberRow).filter((m): m is BizMemberRow => !!m && m.role !== "guest");
+  if (!mine.length) return [];
+  const spaces = await db.select<BizWorkspaceRow>("biz_workspaces", {}, { in: ["id", mine.map((m) => m.workspace_id)] });
+  const out: { id: string; name: string; color: string; ownerId: number; members: { id: number; name: string; admin: boolean }[] }[] = [];
+  for (const ws of spaces) {
+    const members = (await db.select("biz_members", { workspace_id: ws.id, status: "active" })).map(cleanMemberRow).filter((m): m is BizMemberRow => !!m && m.role !== "guest");
+    const names = await people(members.map((m) => m.user_id)).catch(() => new Map<number, { name: string; email: string | null }>());
+    out.push({ id: ws.id, name: ws.name, color: ws.color, ownerId: Number(ws.owner_id), members: members.map((m) => ({ id: m.user_id, name: names.get(m.user_id)?.name || "Member", admin: m.role === "owner" || m.role === "admin" })) });
+  }
+  return out;
+}
+
 /** Is this account part of any business (signed up as one, or invited into one)? */
 export async function inBusiness(db: BizDb, userId: number): Promise<boolean> {
   return (await db.select("biz_members", { user_id: userId, status: "active" }, { limit: 1 })).length > 0;

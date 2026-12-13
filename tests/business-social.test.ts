@@ -104,7 +104,7 @@ test("the hub has an Inbox tab with a badge, one search, and comments and who's 
   const { readFileSync } = await import("node:fs");
   const read = (p: string) => readFileSync(p, "utf8");
   const hub = read("client/src/pages/BusinessHub.tsx");
-  assert.match(hub, /id: "inbox", label: "Inbox"/);
+  assert.match(hub, /data-testid="biz-inbox-open"/, "the inbox is the bell at the top");
   assert.match(hub, /data-testid="biz-unread"/, "unread count on the tab");
   assert.match(hub, /<BizSearch /);
   const page = read("client/src/components/business/BizPage.tsx");
