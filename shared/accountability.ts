@@ -12,11 +12,20 @@ export type RepeatEvery = "once" | "daily" | "weekdays" | "weekly";
 export type Repeat = { every: RepeatEvery; days: number[]; date: string };
 export type ProofKind = "none" | "photo" | "video" | "either";
 export type TaskKind = "task" | "worksheet" | "quiz";
-/** An app a to-do is linked to: logging in that app checks the to-do off for the day (server/pottySync.ts). */
-export type AcctLink = "" | "potty";
+/** An app a to-do is linked to: logging in that app checks the to-do off for the day (server/pottySync.ts for Potty
+ *  Training; server/accountability.ts checkOffTracked for the trackers, worked out in shared/accountabilityTrack.ts). */
+export type AcctLink = "" | "potty" | "food" | "workout" | "water" | "habit" | "weight" | "sleep";
 export const ACCT_LINKS: { id: Exclude<AcctLink, "">; name: string; does: string; title: string }[] = [
+  { id: "food", name: "Food", does: "Checks itself off when enough meals are logged in Food", title: "Log my meals" },
+  { id: "workout", name: "Workouts", does: "Checks itself off when a workout, run or walk is logged", title: "Work out" },
+  { id: "water", name: "Water", does: "Checks itself off when they reach their water goal", title: "Drink my water" },
+  { id: "habit", name: "Habit", does: "Checks itself off when that habit is ticked in Habits", title: "Do my habit" },
+  { id: "weight", name: "Weigh in", does: "Checks itself off when they weigh in", title: "Weigh in" },
+  { id: "sleep", name: "Sleep", does: "Checks itself off when last night's sleep is logged and long enough", title: "Sleep enough" },
   { id: "potty", name: "Potty Training", does: "Checks itself off when they log a potty trip, an accident or a diaper", title: "Track potty training" },
 ];
+/** The trackers (not Potty Training): their check-off is worked out from the day's numbers. */
+export const TRACK_LINKS = ["food", "workout", "water", "habit", "weight", "sleep"] as const;
 export const acctLinkName = (id: unknown) => ACCT_LINKS.find((l) => l.id === id)?.name ?? "";
 
 export type WsKind = "short" | "choice" | "trace" | "draw";
@@ -38,6 +47,8 @@ export type AcctTask = {
   worksheet: Worksheet | null; quiz: Quiz | null;
   /** Linked to an app: logging there checks it off (none: checked off by hand). */
   link?: AcctLink;
+  /** For a linked tracker: how much counts (meals, minutes, hours), and which habit. */
+  linkGoal?: number; linkRef?: string;
   archived: boolean; createdAt: string;
 };
 export type Proof = { path: string; type: "photo" | "video" };
@@ -113,8 +124,12 @@ export function cleanTask(v: any, members: number[]): Omit<AcctTask, "id" | "spa
   const nag = NAG_CHOICES.includes(Number(v?.nag) as any) ? Number(v.nag) : 60;
   // A to-do linked to an app is checked off by logging there, so it needs no photo.
   const link: AcctLink = kind === "task" && ACCT_LINKS.some((l) => l.id === v?.link) ? v.link : "";
+  const linkRef = link === "habit" ? str(v?.linkRef, 60).trim() : "";
+  if (link === "habit" && !linkRef) return null;
+  const g = Number(v?.linkGoal);
+  const linkGoal = link === "food" ? Math.min(4, Math.max(1, Math.round(g) || 3)) : link === "workout" ? Math.min(240, Math.max(0, Math.round(Number.isFinite(g) ? g : 20))) : link === "sleep" ? Math.min(12, Math.max(4, Math.round((Number.isFinite(g) && g > 0 ? g : 7) * 2) / 2)) : undefined;
   return {
-    link,
+    link, ...(linkGoal !== undefined ? { linkGoal } : {}), ...(linkRef ? { linkRef } : {}),
     title, notes: str(v?.notes, LIMITS.notes), kind, assignee, repeat: cleanRepeat(v?.repeat),
     due: typeof v?.due === "string" && TIME.test(v.due) ? v.due : "17:00", nag,
     proof: link ? "none" : ["none", "photo", "video", "either"].includes(v?.proof) ? v.proof : "none",
