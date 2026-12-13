@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { toastSpot } from "../client/src/lib/toastSpot";
+import { isBackdrop, toastSpot } from "../client/src/lib/toastSpot";
 
 test("with no pop-up open, toasts stay where they are", () => {
   assert.equal(toastSpot([], 844), null);
@@ -24,12 +24,28 @@ test("two pop-ups: above the higher one", () => {
   assert.equal(toastSpot([500, 300], 844), 844 - 300 + 10);
 });
 
-test("a nearly full-height sheet with no room above: the toast goes to the top and lets taps through", () => {
+test("a nearly full-height sheet with no room above: the toast goes to the top", () => {
   assert.equal(toastSpot([50], 844, 47), "top");
-  const css = readFileSync("client/src/index.css", "utf8");
-  assert.match(css, /html\[data-sheet-open\] \.fixed\[role="status"\]:not\(:has\(button, a, input, select, textarea\)\)[^{]*\{\s*pointer-events: none;/);
-  assert.match(css, /html\[data-sheet-open="above"\][^{]*\{\s*top: auto;\s*bottom: var\(--toast-bottom/);
-  assert.match(css, /html\[data-sheet-open="top"\][^{]*\{\s*top: max\(\.75rem, env\(safe-area-inset-top\)\);\s*bottom: auto;/);
+});
+
+test("older pop-ups with no dialog marking are found by their dimmed, see-through background", () => {
+  assert.equal(isBackdrop("rgba(22, 21, 42, 0.65)"), true);
+  assert.equal(isBackdrop("rgb(22 21 42 / 0.5)"), true);
+  assert.equal(isBackdrop("rgba(0, 0, 0, 0)", "none"), false); // an invisible click catcher behind a menu
+  assert.equal(isBackdrop("rgb(255, 255, 255)"), false); // a solid full-screen page, not a pop-up
+  assert.equal(isBackdrop("rgba(0, 0, 0, 0)", "blur(4px)"), true);
+});
+
+test("every kind of toast is moved, in front of the pop-up, and a toast with buttons stays tappable", () => {
+  const src = readFileSync("client/src/lib/toastSpot.ts", "utf8");
+  assert.match(src, /const TOASTS = '\[role="status"\], \[aria-live="polite"\], \[aria-live="assertive"\], \[class\*="-toast"\], \[data-toast\]';/);
+  assert.match(src, /const DIALOGS = '\[role="dialog"\], \[role="alertdialog"\], \[aria-modal="true"\], dialog\[open\]';/);
+  assert.match(src, /querySelectorAll<HTMLElement>\("\.fixed\.inset-0"\)/);
+  assert.match(src, /if \(s\.position !== "fixed"\) return;/);
+  assert.match(src, /t\.style\.setProperty\("z-index", "2147483000"\);/);
+  assert.match(src, /if \(!t\.querySelector\(CONTROLS\) && !t\.matches\(CONTROLS\)\) t\.style\.setProperty\("pointer-events", "none"\);/);
+  // WorkHub's stack of toasts (with Undo) sat under its pop-ups; it's marked so it moves too.
+  assert.match(readFileSync("client/src/components/teacher-hub/HubToast.tsx", "utf8"), /<div data-toast className="pointer-events-none fixed inset-x-0 bottom-0/);
 });
 
 test("it runs for the whole app, and the bank messages read naturally", () => {
