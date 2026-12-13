@@ -54,7 +54,8 @@
 /* Lines */
 .todo-night .border-slate-100, .todo-night .border-slate-200, .todo-night .border-slate-300,
 .todo-night .border-\[\#e7e8f0\], .todo-night .border-\[\#e7e8ef\], .todo-night .border-\[\#ececf3\], .todo-night .border-\[\#e4e6f0\],
-.todo-night .divide-slate-100 > * { border-color: #2f2f2f; }
+/* Tailwind writes a divider as "> :not([hidden]) ~ :not([hidden])", so night matches that weight to win (Dec 13, 2026). */
+.todo-night .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .todo-night .divide-slate-200 > :not([hidden]) ~ :not([hidden]), .todo-night .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #2f2f2f; }
 .todo-night .border-black\/5 { border-color: transparent; }
 .todo-night .ring-slate-200 { --tw-ring-color: #3a3a3a; }
 .todo-night .ring-slate-800 { --tw-ring-color: #e3e3e1; }
