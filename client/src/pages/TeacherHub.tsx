@@ -828,6 +828,8 @@ function TeacherHubPage() {
       if (q < 0) return;
       const params = new URLSearchParams(hash.slice(q + 1));
       const go = params.get("go");
+      // A link or notification lands on its screen, not behind the phone's open menu (the owner's audit, Dec 13, 2026).
+      if (go) setLookMenu(false);
       if (go === "asks") {
         setTab("tasks");
         const askId = params.get("ask");

@@ -93,6 +93,11 @@ const PAGES_CSS = `[data-fit-subpages]:empty{display:none}[data-fit-subpages]>[d
 /** Wins over every Cooked theme and layout (they set the same variables on the same element). */
 const important = (t: Record<string, string>) => Object.entries(t).map(([k, x]) => `--fit-${k}:${x} !important`).join(";");
 export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.light, ...DUO_TYPE })}}html[data-fit-duo="dark"]{${important({ ...DUO_TOKENS.dark, ...DUO_TYPE })}}`
+  // Sideways rows of chips and days scroll by swipe without a gray scrollbar under them, as on the phone (the owner's audit, Dec 13, 2026).
+  + `html[data-fit-duo] [data-fit-embed] .overflow-x-auto{scrollbar-width:none}html[data-fit-duo] [data-fit-embed] .overflow-x-auto::-webkit-scrollbar{display:none}`
+  // In the phone's plain (Lilac) look the fitness pages take the same charcoal and grays as the page around them,
+  // at night and by day, not their own navy-violet (the owner's audit, Dec 13, 2026). Kept here, not in the startup CSS.
+  + `html:has([data-phone-look="lilac"][data-phone-night])[data-fit-duo="dark"]{--fit-bg:#191919!important;--fit-glow:linear-gradient(#191919,#191919)!important;--fit-card:#202020!important;--fit-card-bg:#202020!important;--fit-card-shadow:0 0 0 1px #2f2f2f!important;--fit-card2:#2c2c2c!important;--fit-line:#2f2f2f!important;--fit-text:#e3e3e1!important;--fit-dim:#9b9a97!important;--fit-steel:#d4d4d2!important;--fit-ember-soft:#2a2a2a!important;--fit-glow-tint:#2a2a2a!important;--fit-tint:#2a2a2a!important;--fit-nav:rgba(32,32,32,.96)!important;--fit-nav-border:#2f2f2f!important;--fit-body:#2a2a2a!important;--fit-muscle:#3a3a3a!important;--fit-gap:#202020!important;}html:has([data-phone-look="lilac"]:not([data-phone-night]))[data-fit-duo="light"]{--fit-bg:#ffffff!important;--fit-glow:linear-gradient(#ffffff,#ffffff)!important;--fit-card-shadow:0 0 0 1px #e9e9e7!important;--fit-card2:#f1f1ef!important;--fit-line:#e9e9e7!important;--fit-text:#37352f!important;--fit-dim:#787774!important;--fit-steel:#55534e!important;--fit-track:#efefed!important;--fit-body:#e9e9e7!important;--fit-muscle:#d6d6d3!important;--fit-tint:#f1f1ef!important;--fit-ember-soft:#f1f1ef!important;--fit-glow-tint:#f1f1ef!important;}`
   // To Do is calm: no shine sweeping across cards, nothing popping, wiggling or sliding in. Rings and bars still fill.
   + `html[data-fit-duo] .fit-shine::after{display:none!important}html[data-fit-duo] .fit-in,html[data-fit-duo] .fit-slide,html[data-fit-duo] .fit-pop,html[data-fit-duo] .fit-wiggle,html[data-fit-duo] .fit-pulse{animation:none!important}`
   // To Do's shapes: rounder cards and boxes, its text fields (white with a hairline edge).
@@ -101,12 +106,17 @@ export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.l
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
 /** True inside Arise To Do (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
+/** The app's name as the person sees it: "Arise To Do" inside To Do, "Cooked" in the Cooked app. */
+export function AppName() { return <>{useContext(InDuoCtx) ? "Arise To Do" : "Cooked"}</>; }
 /** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
  *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
  *  closes (FitApp.tsx); null everywhere else, so every other screen keeps its sheets. */
 export const FitPagesCtx = createContext<HTMLElement | null>(null);
 /** The plain hub look for Workouts (Dec 7, 2026): no cover art, plain cards, the hub's type and lilac. */
 export const FitPlainCtx = createContext(false);
+/** The tracker's own name when it opens as its own app (Water, Steps…): its heading is already at the top, so a
+ *  screen of the same name doesn't say it a second time (the owner's audit, Dec 13, 2026). */
+export const FitTitleCtx = createContext("");
 /** The app's name where people read it: "Arise Health & Fitness" inside Arise To Do (Nov 24, 2026), "Cooked" in the
  *  Cooked app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
@@ -467,6 +477,8 @@ export function Sheet({ title, onClose, children, testId, right, inline, top, fo
   useEffect(() => { if (inline) return; const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", esc); return () => window.removeEventListener("keydown", esc); }, [onClose, inline]);
   const duo = useContext(InDuoCtx);
   const pages = useContext(FitPagesCtx);
+  // Inside a tracker opened as its own app, its name (or the tab picked under it) already says which screen this is.
+  const sameTitle = !!useContext(FitTitleCtx);
   // The page behind a bottom sheet stays put while the sheet is open (it used to scroll along under your finger).
   useEffect(() => (duo && !inline && !pages ? lockPageScroll({ fixed: true }) : undefined), [duo, inline, pages]);
   const sheet = useSheetDrag(onClose);
@@ -474,7 +486,7 @@ export function Sheet({ title, onClose, children, testId, right, inline, top, fo
   // On its own (not inside To Do) a screen's main button sticks to the bottom of what scrolls, as it did before.
   const stuckFooter = footer ? <div className="sticky bottom-0 mt-6 pb-2 pt-3" style={{ background: C.bg }}>{footer}</div> : null;
   if (inline) return <div data-testid={testId}>
-    {duo ? <div className="mb-3 flex items-end justify-between gap-3 px-1"><h2 className="text-xl font-bold" style={{ color: C.text }}>{title}</h2>{right}</div>
+    {duo ? (sameTitle ? (right ? <div className="mb-3 flex justify-end px-1">{right}</div> : null) : <div className="mb-3 flex items-end justify-between gap-3 px-1"><h2 className="text-xl font-bold" style={{ color: C.text }}>{title}</h2>{right}</div>)
       : <div className="mb-3 flex items-end justify-between px-1"><h1 className="text-[46px] leading-[.95]" style={display}>{title}</h1>{right}</div>}
     {top}{children}{plainFooter}
   </div>;

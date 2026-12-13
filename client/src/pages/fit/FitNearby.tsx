@@ -85,7 +85,7 @@ function useNearby(kind: NearbyKind) {
       </form>
       <Btn kind="soft" onClick={() => here()} className="!px-3" testId={`fit-near-${kind}-here`}><LocateFixed className="h-5 w-5" /><span className="sr-only">Near me</span></Btn>
     </div>
-    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : "Finding you…"}</p>
+    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : err ? "No place set yet" : "Finding you…"}</p>
     {err && <p className="mt-2 px-1 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
   </div>;
   return { list, crowd, setCrowd, busy, bar, token };
@@ -332,16 +332,18 @@ function MenuAi({ data, update, say, place, cuisine = "" }: { data: FitData; upd
       setPicks(r.picks); haptic("success");
     } catch (e: any) { if (isPlusError(e)) ask("eat-out"); else setErr(e.message); } finally { setBusy(false); }
   };
+  const askRow = <div className={place ? "" : "mt-2"}>
+      <input value={wants} onChange={(e) => setWants(e.target.value.slice(0, 160))} placeholder="Anything specific? (high protein, no dairy, under 600…)" className={inputCls} style={inputStyle} aria-label="What you want" onKeyDown={(e) => { if (e.key === "Enter") void run(); }} />
+      <Btn kind={place ? "soft" : "primary"} className="mt-2 w-full" onClick={run} disabled={busy} testId="fit-menu-go">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{picks ? "Try again" : place ? "Ask AI what to order here" : "Find my best order"}</Btn>
+    </div>;
+  // The whole question (restaurant, what you want, the button) sits in one card (the owner's audit, Dec 13, 2026).
   return <div className={place ? "mt-3" : "mb-3"} data-testid="fit-menu-ai">
-    {!place && <Card className="!p-4">
+    {place ? askRow : <Card className="!p-4">
       <p className="flex items-center gap-2 text-[17px] leading-none" style={display}><Sparkles className="h-5 w-5" style={{ color: C.lime }} />What should I order?<PlusTag /></p>
       <p className="mt-1 text-[13px]" style={{ color: C.dim }}>Any restaurant, even ones that aren't listed. The AI picks what fits what's left of your day.</p>
       <input value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} placeholder="Olive Garden, a sushi place, Texas Roadhouse…" className={`${inputCls} mt-3`} style={inputStyle} aria-label="Restaurant" data-testid="fit-menu-place" />
+      {askRow}
     </Card>}
-    <div className={place ? "" : "mt-2"}>
-      <input value={wants} onChange={(e) => setWants(e.target.value.slice(0, 160))} placeholder="Anything specific? (high protein, no dairy, under 600…)" className={inputCls} style={inputStyle} aria-label="What you want" onKeyDown={(e) => { if (e.key === "Enter") void run(); }} />
-      <Btn kind={place ? "soft" : "primary"} className="mt-2 w-full" onClick={run} disabled={busy} testId="fit-menu-go">{busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}{picks ? "Try again" : place ? "Ask AI what to order here" : "Find my best order"}</Btn>
-    </div>
     {err && <p className="mt-2 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
     {picks && <div className="mt-3 space-y-2" data-testid="fit-menu-picks">
       {picks.map((m, k) => <div key={`${m.name}-${k}`}><PickRow name={m.name} m={m} serving="1 order" logName={`${place ?? name}: ${m.name}`} update={update} say={say} />{m.how && <p className="px-3 pt-1 text-[12px] leading-snug" style={{ color: C.steel }}>{m.how}</p>}</div>)}

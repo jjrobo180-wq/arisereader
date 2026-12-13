@@ -64,7 +64,9 @@ function Screen({ s, color, icon, name }: { s: Shot; color: string; icon: ReactN
   </div>;
 }
 
-/** The screenshots row: tall cards that scroll sideways, like a listing in the App Store. Real screenshots of the
+/** The screenshots row: tall cards that scroll sideways, like a listing in the App Store. Each card keeps its full
+ *  size and the whole screenshot, about one and a half to a phone's width (the owner, Dec 13, 2026: three were squeezed
+ *  side by side and cut off at the edges, because the cards could shrink). Real screenshots of the
  *  plugin when there are some (Dec 11, 2026; the owner: "i want all my plugins screenshots pics to actually be real
  *  screenshots of the plugins"); the drawn cards only for one that has none yet (a creator's template, say). */
 export default function PluginShots({ plugin, icon }: { plugin: Plugin; icon: ReactNode }) {
@@ -72,16 +74,16 @@ export default function PluginShots({ plugin, icon }: { plugin: Plugin; icon: Re
   const shots = useMemo(() => pluginShots(plugin), [plugin]);
   const c = plugin.color;
   if (real.length) return <section aria-label={`${plugin.name} screenshots`} data-testid="plugin-shots" className="-mx-5 sm:-mx-6">
-    <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
-      {real.map((src, i) => <li key={src} className="snap-start">
-        <img src={src} alt={`${plugin.name}, screen ${i + 1} of ${real.length}`} loading={i ? "lazy" : "eager"} decoding="async" width={172} height={372} data-testid="plugin-shot-real"
-          className="block h-[372px] w-[172px] shrink-0 rounded-[22px] bg-[#f6f6f9] object-cover object-top shadow-[0_10px_24px_-14px_rgba(0,0,0,.5)] ring-1 ring-black/10" />
+    <ul className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
+      {real.map((src, i) => <li key={src} className="shrink-0 snap-start">
+        <img src={src} alt={`${plugin.name}, screen ${i + 1} of ${real.length}`} loading={i ? "lazy" : "eager"} decoding="async" width={520} height={1125} data-testid="plugin-shot-real"
+          className="block aspect-[520/1125] h-auto w-[min(64vw,240px)] rounded-[22px] bg-[#f6f6f9] object-contain shadow-[0_10px_24px_-14px_rgba(0,0,0,.5)] ring-1 ring-black/10 sm:w-[200px]" />
       </li>)}
     </ul>
   </section>;
   return <section aria-label={`${plugin.name} screenshots`} data-testid="plugin-shots" className="-mx-5 sm:-mx-6">
-    <ul className="flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
-      {shots.map((s, i) => <li key={i} className="snap-start">
+    <ul className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden">
+      {shots.map((s, i) => <li key={i} className="shrink-0 snap-start">
         <div className="flex h-[340px] w-[172px] shrink-0 flex-col overflow-hidden rounded-[22px] p-3 pb-0 shadow-[0_10px_24px_-14px_rgba(0,0,0,.5)]"
           style={{ background: `linear-gradient(165deg, ${mix(c, i % 2 ? "#000000" : "#ffffff", i % 2 ? 0.1 : 0.12)}, ${c} 45%, ${mix(c, "#000000", 0.38)})` }}>
           <p className="min-h-[46px] text-[14.5px] font-black leading-[1.15] tracking-tight text-white [text-wrap:balance]">{s.caption}</p>

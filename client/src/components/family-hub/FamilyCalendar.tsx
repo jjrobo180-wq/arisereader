@@ -440,8 +440,10 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
       {sideColumn}
     </div>}
 
-    {calView === "agenda" && <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)]" data-testid="calendar-agenda">
-      <div className="min-w-0 space-y-5">
+    {/* On a phone the days you have come straight after the little month, and the list of calendars after them
+        (it used to push the agenda a whole screen down; the owner's audit, Dec 13, 2026). Side by side on a big screen. */}
+    {calView === "agenda" && <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)] lg:grid-rows-[auto_1fr]" data-testid="calendar-agenda">
+      <div className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
         <section aria-label="Pick a day">
           <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold text-slate-900">{first.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2>
             <div className="flex"><button onClick={() => shiftMonth(-1)} aria-label="Previous month" className="grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><ChevronLeft size={16} /></button><button onClick={() => pick(today)} className="h-9 rounded-md px-2 text-[13px] font-semibold text-slate-600 hover:bg-slate-100">Today</button><button onClick={() => shiftMonth(1)} aria-label="Next month" className="grid h-9 w-9 place-items-center rounded-md text-slate-500 hover:bg-slate-100"><ChevronRight size={16} /></button></div></div>
@@ -453,9 +455,9 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
                 {Number(d.slice(8))}{has && d !== today && <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-violet-500" />}</button>; })}
           </div>
         </section>
-        {calendarsPanel}
       </div>
-      <ul className="min-w-0 border-t border-slate-100" data-testid="calendar-agenda-list">{agendaDays.map((d) => { const items = itemsOn(d);
+      <div className="min-w-0 self-start lg:col-start-1 lg:row-start-2">{calendarsPanel}</div>
+      <ul className="row-start-2 min-w-0 self-start border-t border-slate-100 lg:col-start-2 lg:row-span-2 lg:row-start-1" data-testid="calendar-agenda-list">{agendaDays.map((d) => { const items = itemsOn(d);
         return <li key={d} className="flex gap-5 border-b border-slate-100 py-4">
           <button type="button" onClick={() => add(d)} aria-label={`Add an event on ${shortDate(d)}`} title="Add an event" className="w-14 shrink-0 self-start pt-1 text-left">
             <span className={`block text-[12px] font-semibold uppercase ${d === today ? "text-violet-600" : "text-slate-500"}`}>{shortDate(d, { weekday: "short" })}</span>

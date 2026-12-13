@@ -52,7 +52,7 @@ test("the hub switch sits in the same spot in every hub", () => {
   const life = read("client/src/pages/AriseTodo.tsx");
   assert.match(life, /<span className="flex h-8 w-8 shrink-0 overflow-hidden rounded-xl shadow-\[0_5px_14px_#6d5ce72b\]"><HubMark tone=\{familySpace \? "family" : "life"\}/);
   const family = read("client/src/pages/FamilyHub.tsx");
-  assert.match(family, /<HubSwitch current="family" \/><span aria-hidden className="h-11 w-11" \/><span aria-hidden className="h-11 w-11" \/><span aria-hidden className="h-11 w-11" \/>/);
+  assert.match(family, /<HubSwitch current="family" night=\{night\} \/><span aria-hidden className="h-11 w-11" \/><span aria-hidden className="h-11 w-11" \/><span aria-hidden className="h-11 w-11" \/>/);
 });
 
 test("split screen: each side leaves no clock room of its own, and keeps the Work / Life / Family switch (Dec 1, 2026)", () => {

@@ -21,8 +21,9 @@ test("Agenda is the first view, kept on the device; it has a mini month and two 
   assert.match(cal, /data-testid="calendar-mini-month"/);
   assert.match(cal, /const agendaDays = Array\.from\(\{ length: 14 \}, \(_, i\) => addDays\(picked, i\)\)/);
   assert.match(cal, /: <button type="button" onClick=\{\(\) => add\(d\)\} [^\n]*>Nothing planned<\/button>/);
-  // The calendars (show/hide, links, Google, iPhone, layers) are still there, under the mini month.
-  assert.match(cal, /\{calendarsPanel\}\n      <\/div>\n      <ul className="min-w-0 border-t/);
+  // The calendars (show/hide, links, Google, iPhone, layers) are still there, under the mini month on a
+  // computer; on a phone the days come straight after the mini month and the calendars after them.
+  assert.match(cal, /<div className="min-w-0 self-start lg:col-start-1 lg:row-start-2">\{calendarsPanel\}<\/div>\n      <ul className="row-start-2 min-w-0 self-start border-t[^"]*lg:col-start-2 lg:row-span-2 lg:row-start-1"/);
 });
 
 test("WorkHub's Fill with AI moves into the calendar's row instead of a row of its own", () => {

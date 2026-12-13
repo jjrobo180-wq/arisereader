@@ -260,8 +260,8 @@ export function FoodTab({ token, data, update, say, snap, startMeal, onRecipes, 
     </Card>
     {today && <div className="mt-2 grid grid-cols-3 gap-2" data-testid="fit-food-actions">
       <button type="button" onClick={() => setAdding({ meal: nowMeal, start: "ai" })} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[12px] px-2 text-[15px] font-bold transition-transform active:scale-[.98]" style={{ background: "linear-gradient(150deg, var(--fit-accent), var(--fit-accent-deep))", color: "var(--fit-on-accent)" }} data-testid="fit-snap-meal"><Camera className="h-5 w-5 shrink-0" />Snap</button>
-      <button type="button" onClick={() => setAdding({ meal: nowMeal, start: "scan" })} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[12px] px-2 text-[15px] font-bold" style={{ background: C.card }} data-testid="fit-scan-quick"><ScanLine className="h-5 w-5 shrink-0" style={{ color: C.lime }} />Scan</button>
-      <button type="button" onClick={() => setMore(true)} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[12px] px-2 text-[15px] font-bold" style={{ background: C.card }} data-testid="fit-food-more"><MoreHorizontal className="h-5 w-5 shrink-0" style={{ color: C.lime }} />More</button>
+      <button type="button" onClick={() => setAdding({ meal: nowMeal, start: "scan" })} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[12px] px-2 text-[15px] font-bold" style={{ background: C.card, boxShadow: `0 0 0 1px ${C.line}` }} data-testid="fit-scan-quick"><ScanLine className="h-5 w-5 shrink-0" style={{ color: C.lime }} />Scan</button>
+      <button type="button" onClick={() => setMore(true)} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[12px] px-2 text-[15px] font-bold" style={{ background: C.card, boxShadow: `0 0 0 1px ${C.line}` }} data-testid="fit-food-more"><MoreHorizontal className="h-5 w-5 shrink-0" style={{ color: C.lime }} />More</button>
     </div>}
     {MEALS.map((m) => {
       const list = foods.filter((f) => f.meal === m.id); const k = totals(list).kcal;

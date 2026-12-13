@@ -1141,7 +1141,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {open.retired && <p className="rounded-xl bg-[var(--s-raised)] p-3 text-xs text-[var(--s-sub)]" data-testid="plugin-retired-note">No longer offered: each of its tools is now its own Mini plugin. You can keep it, or remove it and add just the tools you use.</p>}
           {isAddable(open) && isInstalled(open) && <p className="rounded-xl bg-[var(--s-raised)] p-3 text-xs text-[var(--s-sub)]">Removing it only hides it from your menu. Everything in it is kept, and adding it back brings it all back.</p>}
           {open.target.kind === "app" && <p className="rounded-xl bg-[var(--s-raised)] p-3 text-xs text-[var(--s-sub)]">A paid Arise add-on with its own page. {apps && !apps[open.target.app] ? "Your plans page shows the free trial and prices." : "It's included for you."}</p>}
-          <div className="flex flex-wrap gap-2 border-t border-[var(--s-line)] pt-5">
+          {/* Add stays in view at the bottom of the sheet, clear of the phone's bar and Home line (the owner, Dec 13, 2026). */}
+          <div className="sticky bottom-0 z-10 -mx-5 -mb-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-wrap gap-2 border-t border-[var(--s-line)] bg-[var(--s-surface)] px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:-mx-6 sm:px-6" data-testid="plugin-detail-actions">
             {action(open, true)}
             {isAddable(open) && isInstalled(open) && <button type="button" onClick={() => openPlugin(open)} className={`inline-flex min-h-12 items-center gap-1.5 rounded-full px-5 text-[15px] font-bold ${solid} ${ring}`} data-testid="plugin-open">Open {open.name} <ArrowUpRight className="h-4 w-4" /></button>}
           </div>

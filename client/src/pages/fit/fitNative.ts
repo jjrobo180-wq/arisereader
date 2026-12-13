@@ -29,7 +29,7 @@ const WRITE = ["weight", "calories", "distance", "mindfulness"];
 const ASKED = "arise-fit-health-asked-v2";
 
 export async function connectHealth(): Promise<void> {
-  if (!isNativeApp()) throw new Error("Apple Health works in the Cooked iPhone app.");
+  if (!isNativeApp()) throw new Error("Apple Health works in the iPhone app.");
   const ok = await health("isAvailable").catch(() => null);
   if (ok && ok.available === false) throw new Error(ok.reason || "Apple Health isn't available on this device.");
   try { await health("requestAuthorization", { read: READ, write: WRITE }); } catch (e) { throw friendly(e, "Apple Health"); }

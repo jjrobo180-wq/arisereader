@@ -65,3 +65,13 @@ test("the store shows real screenshots first, and the iPhone app loads them from
   const prune = readFileSync(new URL("../.github/scripts/prune_todo_bundle.sh", import.meta.url), "utf8");
   assert.match(prune, /plugin-store plugin-shots/);
 });
+
+test("The screenshots keep their full size and the whole picture, and the tab bar steps aside for a plugin's page (Dec 13, 2026)", () => {
+  const ui = readFileSync(new URL("../client/src/components/plugin-store/PluginShots.tsx", import.meta.url), "utf8");
+  assert.equal((ui.match(/<li key=\{[^}]+\} className="shrink-0 snap-start">/g) ?? []).length, 2, "neither kind of card can shrink");
+  assert.ok(ui.includes("object-contain") && !ui.includes("object-cover"), "no screenshot is cropped");
+  const css = readFileSync(new URL("../client/src/quiet-menu.css", import.meta.url), "utf8");
+  assert.ok(css.includes('body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"], [data-testid="plugin-detail"]) [data-phone-bar] { display: none !important; }'));
+  const store = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(store, /className="sticky bottom-0 [^"]*" data-testid="plugin-detail-actions"/, "Add stays in view at the bottom of a plugin's page");
+});

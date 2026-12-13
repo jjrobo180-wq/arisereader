@@ -21,7 +21,8 @@ export function readiness(data: FitData, now = new Date()): Readiness {
   const loadPart = Math.round(15 * Math.max(0, 1 - Math.max(0, recent.length - 1) / 3));
   const score = Math.max(5, Math.min(100, sleepPart + debtPart + musclePart + loadPart));
   const word = score >= 80 ? "Ready to push" : score >= 60 ? "Good to train" : score >= 40 ? "Take it easier" : "Rest and recover";
-  const advice = score >= 80 ? "You slept well and you're recovered. A great day for a hard session or a new record."
+  // Only say "you slept well" when there is sleep to go by (the owner's audit, Dec 13, 2026).
+  const advice = score >= 80 ? (night || st.n ? "You slept well and you're recovered. A great day for a hard session or a new record." : "Your muscles are recovered. A great day for a hard session or a new record.")
     : score >= 60 ? "Train as planned. Warm up well and listen to your body on the heavy sets."
     : score >= 40 ? "Keep it lighter today: fewer sets, mobility or an easy walk or ride."
     : "Your body needs a break. Try yoga, stretching or a walk, and aim for an early night.";

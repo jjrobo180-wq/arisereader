@@ -88,7 +88,7 @@ export function RunTracker({ data, update, onClose, say, trail }: { data: FitDat
       setHere(ll); setAcc(Math.round(pos.coords.accuracy)); setErr("");
       if (stateRef.current !== "running") return;
       setPoints((ps) => { const last = ps[ps.length - 1]; return acceptFix(last?.ll, ll, pos.coords.accuracy, last ? (pos.timestamp - last.at) / 1000 : 0) ? [...ps, { at: pos.timestamp, ll }] : ps; });
-    }, (e) => setErr(e.code === 1 ? "Location is off for Cooked. Turn it on in Settings → Cooked → Location." : "Looking for GPS… step outside for a clear view of the sky."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
+    }, (e) => setErr(e.code === 1 ? `Location is off for ${appNow()}. Turn it on in Settings → ${appNow()} → Location.` : "Looking for GPS… step outside for a clear view of the sky."), { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
     let lock: any = null; (navigator as any).wakeLock?.request?.("screen").then((l: any) => { lock = l; }).catch(() => {});
     return () => { navigator.geolocation.clearWatch(id); try { lock?.release?.(); } catch { /* gone */ } };
   }, []);
@@ -156,11 +156,15 @@ export const lastPlace = (): Place | null => { const p = store.get(LOC_KEY); ret
 export const keepPlace = (p: Place) => store.set(LOC_KEY, p);
 
 /** Where the phone is: a recent fix right away when there is one (up to 10 minutes old), else a quick one. */
+// Inside Arise To Do the fitness pages set data-fit-duo, so name the app the person is in.
+const appNow = () => (document.documentElement.dataset.fitDuo ? "Arise To Do" : "Cooked");
+
 export function locate(): Promise<LatLng> {
   return new Promise((ok, fail) => {
     if (!navigator.geolocation) return fail(new Error("This phone can't share its location. Search for a town or park instead."));
     const done = (p: GeolocationPosition) => ok([p.coords.latitude, p.coords.longitude]);
-    const why = (e: GeolocationPositionError) => new Error(e.code === 1 ? "Location is off for Cooked. Turn it on in Settings › Cooked › Location, or search for a town or park." : "Couldn't find your location. Search for a town or park instead.");
+    const app = appNow();
+    const why = (e: GeolocationPositionError) => new Error(e.code === 1 ? `Location is off for ${app}. Turn it on in Settings › ${app} › Location, or search for a town or park.` : "Couldn't find your location. Search for a town or park instead.");
     navigator.geolocation.getCurrentPosition(done, (e) => {
       if (e.code === 1) return fail(why(e));
       // Timed out or no quick fix: one more try using GPS.
