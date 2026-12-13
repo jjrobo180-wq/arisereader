@@ -4,7 +4,7 @@
 // apps and the admin pages; none of those are part of To Do, so inside the To Do app their addresses go
 // to the hub instead (App Review 5.6: nothing in the app that review doesn't see).
 const ALLOWED = [
-  "/", "/lifehub", "/familyhub", "/workhub", "/teacher-hub", "/hub", "/to-do", "/duo",
+  "/", "/lifehub", "/familyhub", "/workhub", "/businesshub", "/teacher-hub", "/hub", "/to-do", "/duo",
   "/arise-notes", "/office", "/pro", "/ai-apps", "/para-team", "/class-goal", "/math-lessons", "/buddy",
   "/fit", "/trainer", "/trainers", "/t", "/c", "/goal-quiz", "/all-access", "/try",
   "/signin", "/register", "/register-independent", "/reset-password", "/teacher-signup", "/parent-signup",

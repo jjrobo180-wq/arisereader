@@ -167,10 +167,14 @@ export function HubsSheet({ onClose, say, startInside = false, manage }: { onClo
           <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-60" data-testid="hubs-make"><span aria-hidden className="grid h-5 w-5 place-items-center rounded-md text-[10px] font-black text-white ring-1 ring-white/30" style={{ background: color }}>{(name.trim() || "H").slice(0, 1).toUpperCase()}</span>{busy ? "Making it…" : `Make ${name.trim() || "hub"}`}</button>
         </div>
       </form>}
-      {tab === "join" && <form className="space-y-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1" onSubmit={(e) => { e.preventDefault(); void run("join", async () => { const s = await api.join(code); toast(`You joined ${s.name}.`); onClose(); window.location.hash = hubHash(s.id); }); }}>
-        <p className="text-sm text-slate-600">Type the 6-letter code from the person who shared the hub.</p>
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={8} placeholder="ABC123" aria-label="Hub code" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-center font-mono text-xl tracking-[.3em] outline-none focus:border-slate-400" data-testid="hubs-code" />
-        <button type="submit" disabled={!!busy || code.replace(/\W/g, "").length !== 6} className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-50">{busy ? "Joining…" : "Join hub"}</button>
+      {tab === "join" && <form className="space-y-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1" onSubmit={(e) => { e.preventDefault();
+          // A 10-letter code is an invite to a company in the Arise Business Hub (shared/business/types.ts): it opens there.
+          const bare = code.replace(/\W/g, "");
+          if (bare.length === 10) { onClose(); window.location.hash = `#/businesshub?join=${bare}`; return; }
+          void run("join", async () => { const s = await api.join(code); toast(`You joined ${s.name}.`); onClose(); window.location.hash = hubHash(s.id); }); }}>
+        <p className="text-sm text-slate-600">Type the 6-letter code from the person who shared the hub, or the 10-letter code from a business invite.</p>
+        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} placeholder="ABC123" aria-label="Hub code" className="h-12 w-full rounded-xl border border-slate-200 px-3 text-center font-mono text-xl tracking-[.3em] outline-none focus:border-slate-400" data-testid="hubs-code" />
+        <button type="submit" disabled={!!busy || ![6, 10].includes(code.replace(/\W/g, "").length)} className="h-11 w-full rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-50">{busy ? "Joining…" : "Join hub"}</button>
       </form>}
       {tab === "mine" && <div className="min-h-0 space-y-2 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1">
         {BUILT_IN.map(({ hub, full }) => <BuiltInRow key={hub} hub={hub} full={full} look={looks[hub]} onSave={(l) => void run(hub, () => api.setLook(hub, l))} />)}

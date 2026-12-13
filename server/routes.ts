@@ -144,6 +144,8 @@ import { registerWartimeDayRoutes } from "./wartimeDay";
 import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
+import { supabaseBizDb } from "./business/db";
+import { inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
@@ -1817,12 +1819,32 @@ export async function registerRoutes(
   registerFamilySpaceRoutes(app, authMiddleware);
   // Family Safety (shared/familySafety.ts): location sharing, place alerts, drives and SOS inside a FamilyHub family.
   registerFamilySafetyRoutes(app, authMiddleware, { kv: createSupabaseKv(), family: familyPeople, notify: (userId, m) => notifyUser(userId, m) });
+  // Arise Business Hub (server/business/): companies, their people, roles, teams and invites, in their own tables.
+  const bizDb = supabaseBizDb(getAdminSupabase);
   registerAriseTodoRoutes(app, authMiddleware, {
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
     sendCode: async ({ email, displayName }, code) => {
       const result = await sendEmail(email, `${code} is your Arise To Do code`, todoEmailCodeEmail(displayName, code), { brand: "Arise To Do" });
       if (!result.sent) console.error("[arise-todo] could not email a code:", result.error);
+      return result.sent;
+    },
+    startBusiness: async (userId, name) => { await startBusiness(bizDb, userId, name); },
+  });
+  registerBusinessRoutes(app, authMiddleware, {
+    db: bizDb,
+    origin: "https://arisetodo.com",
+    people: async (ids) => {
+      const out = new Map<number, { name: string; email: string | null }>();
+      if (!ids.length) return out;
+      const { data } = await getAdminSupabase().from("users").select("id, display_name, username, email").in("id", ids);
+      for (const p of data ?? []) out.set(Number((p as any).id), { name: String((p as any).display_name || (p as any).username || "Member"), email: (p as any).email ? String((p as any).email) : null });
+      return out;
+    },
+    sendInvite: async (to, info) => {
+      const mail = bizInviteEmail(info);
+      const result = await sendEmail(to, mail.subject, mail.html, { brand: "Arise To Do" });
+      if (!result.sent) console.error("[business] could not email an invite:", result.error);
       return result.sent;
     },
   });
@@ -3767,6 +3789,10 @@ export async function registerRoutes(
           email: claims.email || null, role: fromApp === EDUCATOR_APP || fromApp === EYEGAZER_APP ? "parent" : "todo", approvedByTeacher: true, accountApproved: true,
         });
         made = true;
+        // "For my business" on the sign-up: a new account made this way gets its company's workspace in the
+        // Arise Business Hub (only new accounts: signing in again never adds one).
+        const business = typeof req.body?.business === "string" ? req.body.business.trim().slice(0, 60) : "";
+        if (business && fromApp === ARISE_APP) await startBusiness(bizDb, Number(user.id), business).catch((e: any) => console.error("[apple-sign-in] business workspace:", e?.message));
         alertAdmin("teacher_signup", { title: "A personal account was made with Apple", summary: `${name || username} signed up with Sign in with Apple.`, lines: [["Username", username], ["Email", claims.email || "(hidden by Apple)"]] });
       }
       if (!user) throw new Error("no account");

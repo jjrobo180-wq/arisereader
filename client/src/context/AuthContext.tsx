@@ -46,7 +46,8 @@ interface AuthContextType {
   token: string | null;
   login: (username: string, password: string) => Promise<void>;
   /** Sign in with Apple in the iPhone app (lib/appleSignIn.ts gets the token from iOS). True when a new account was made. */
-  signInWithApple: (apple: { identityToken: string; authorizationCode?: string; givenName?: string; familyName?: string }) => Promise<boolean>;
+  /** `business`: the company's name when signing up as a business (a new account gets its Business Hub workspace). */
+  signInWithApple: (apple: { identityToken: string; authorizationCode?: string; givenName?: string; familyName?: string; business?: string }) => Promise<boolean>;
   /** Redeems a one-use code from arisereader.com (teachers, parents, LifeHub accounts, the administrator). */
   completeAdminHandoff: (code: string) => Promise<AuthUser>;
   /** The Reader iPhone app's plan button opens Safari signed in with this one-use code. */
@@ -422,7 +423,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     returnIfAsked();
   }, [persistSession]);
 
-  const signInWithApple = useCallback(async (apple: { identityToken: string; authorizationCode?: string; givenName?: string; familyName?: string }) => {
+  const signInWithApple = useCallback(async (apple: { identityToken: string; authorizationCode?: string; givenName?: string; familyName?: string; business?: string }) => {
     sessionStorage.removeItem("arise_admin_preview_mode");
     sessionStorage.removeItem(VIEW_AS_KEY);
     setAdminPreviewMode(null);

@@ -13,6 +13,11 @@
 - **Every hub, every time.** Anything added or changed for one hub goes to ALL hubs (LifeHub, FamilyHub and WorkHub;
   `pages/AriseTodo.tsx` is LifeHub and FamilyHub, `pages/TeacherHub.tsx` is WorkHub) unless the owner says otherwise.
   The owner said so on Nov 29, 2026.
+- **The fourth hub: Arise Business Hub** (`pages/BusinessHub.tsx`, `server/business/`, Dec 12, 2026). Shared features
+  go to all four hubs; business-only features (CRM, invoices, shifts, HR and the like) stay in the Business Hub. Only
+  accounts that signed up as a business ("For my business") and the people they invite get it; personal accounts
+  don't. Its data is kept row by row in the `biz_*` tables (not one file per hub), and every read and write is
+  checked on the server with `shared/business/roles.ts`. WorkHub stays teacher-focused: no business features there.
 
 ## App Store rules this repository follows
 

@@ -16,6 +16,8 @@ import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
+import { useBusinessMe } from "@/lib/business";
+import { BIZ_ACCENT } from "@shared/business/types";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
 import { PinStar, useOpenMenuGroups, usePinnedPlugins } from "./MenuGroupHead";
@@ -42,8 +44,13 @@ export function useHubChips(current: HubSwitchCurrent): HubChip[] {
   const inside = spaces.find((s) => s.id === openId)?.parent ?? null;
   const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color, on: openId === k.id }));
   const built: ["work" | "life" | "family", HubSwitchCurrent, string][] = [["work", "hub", "#/workhub"], ["life", "todo", "#/lifehub"], ["family", "family", "#/familyhub"]];
+  // The Business Hub, for business accounts and the people they invited (lib/business.ts).
+  const { me: business } = useBusinessMe();
+  const biz = current === "business" || (business?.workspaces.length ?? 0) > 0
+    ? [{ id: "business", name: "Business Hub", href: "#/businesshub", color: BIZ_ACCENT, on: current === "business", subs: [] }] : [];
   return [
     ...built.map(([hub, cur, href]) => ({ id: hub, name: builtInName(looks, hub), href, color: looks[hub]?.color || HUB_COLORS[hub], on: current === cur || inside === hub, subs: subs(hub) })),
+    ...biz,
     ...topHubs(spaces).map((s) => ({ id: s.id, name: s.name, href: hubHash(s.id), color: s.color, on: openId === s.id || inside === s.id, subs: subs(s.id) })),
   ];
 }
