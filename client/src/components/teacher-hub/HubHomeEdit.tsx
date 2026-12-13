@@ -365,6 +365,12 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
     const shown = shownIds();
     return (
       <>
+        {/* A small Edit button at the top of Home (the owner, Dec 12, 2026: "a small widget edit button on the top of the
+            home page to make it easier for users to move and add and delete things"), as well as the one at the bottom. */}
+        <div className="-mb-2 flex justify-end sm:-mb-3">
+          <button type="button" onClick={() => setEditing(true)} aria-label="Edit Home: move, add or remove things" title="Move, add or remove things on Home"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 shadow-sm transition hover:bg-slate-50 active:scale-95" data-testid="home-edit-top"><LayoutGrid className="h-3.5 w-3.5" /> Edit</button>
+        </div>
         {frame(<div className={gridClass} data-testid="home-grid">
           {leads.map((t) => tileBtn(t, t.size ?? "large"))}
           {shown.map((id) => (
