@@ -115,7 +115,7 @@ export function Toggle({ on, onChange, disabled, label }: { on: boolean; onChang
 export function Sheet({ title, onClose, children, footer, testId }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string }) {
   useEffect(() => lockPageScroll({ fixed: true }), []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
-  return createPortal(<div className="fixed inset-0 z-[9500] flex items-end justify-center md:items-center" style={{ fontFamily: FONT }} role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
+  return createPortal(<div className="fixed inset-0 z-[9500] flex items-end justify-center md:items-center kb-sheet" style={{ fontFamily: FONT }} role="dialog" aria-modal="true" aria-label={title} data-testid={testId}>
     <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="biz-fade absolute inset-0 cursor-default bg-[#0b0f1f]/35" />
     <div className="biz-rise relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[22px] bg-[#f4f5f9] pb-[env(safe-area-inset-bottom)] text-[#0f1222] md:rounded-[22px] md:pb-0">
       <div className="mx-auto mt-2 h-[5px] w-9 shrink-0 rounded-full bg-black/15 md:hidden" aria-hidden />

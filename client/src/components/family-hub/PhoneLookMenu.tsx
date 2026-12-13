@@ -46,7 +46,7 @@ export function useHubChips(current: HubSwitchCurrent): HubChip[] {
   const built: ["work" | "life" | "family", HubSwitchCurrent, string][] = [["work", "hub", "#/workhub"], ["life", "todo", "#/lifehub"], ["family", "family", "#/familyhub"]];
   // The Business Hub, for business accounts and the people they invited (lib/business.ts).
   const { me: business } = useBusinessMe();
-  const biz = current === "business" || (business?.workspaces.length ?? 0) > 0
+  const biz = current === "business" || (business?.workspaces?.length ?? 0) > 0
     ? [{ id: "business", name: "Business Hub", href: "#/businesshub", color: BIZ_ACCENT, on: current === "business", subs: [] }] : [];
   return [
     ...built.map(([hub, cur, href]) => ({ id: hub, name: builtInName(looks, hub), href, color: looks[hub]?.color || HUB_COLORS[hub], on: current === cur || inside === hub, subs: subs(hub) })),

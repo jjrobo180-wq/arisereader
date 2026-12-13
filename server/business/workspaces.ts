@@ -73,6 +73,14 @@ export async function startBusiness(db: BizDb, userId: number, name: unknown, no
   return ws;
 }
 
+/** Shares one item with one person (or raises their level), once per person. */
+export async function shareWith(db: BizDb, wsId: string, objectId: string, userId: number, level: "view" | "comment" | "edit", by: number, now: number): Promise<void> {
+  const had = (await db.select<any>("biz_shares", { workspace_id: wsId, object_id: objectId, to_kind: "user", to_user: userId }))[0];
+  if (had) { await db.update("biz_shares", { id: had.id }, { level, expires_at: null }); return; }
+  const id = "s" + Array.from({ length: 13 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[rand(32)]).join("");
+  await db.insert("biz_shares", { id, workspace_id: wsId, object_id: objectId, to_kind: "user", to_user: userId, to_team: null, level, expires_at: null, token: null, password_hash: null, created_by: by, created_at: iso(now) });
+}
+
 /** Is this account part of any business (signed up as one, or invited into one)? */
 export async function inBusiness(db: BizDb, userId: number): Promise<boolean> {
   return (await db.select("biz_members", { user_id: userId, status: "active" }, { limit: 1 })).length > 0;
@@ -201,7 +209,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       const x = await mine(req, res); if (!x) return;
       if (x.m.role !== "owner") return res.status(403).json({ message: "Only the owner can delete the workspace." });
       if (String(req.body?.name ?? "").trim().toLowerCase() !== x.ws.name.toLowerCase()) return res.status(400).json({ message: "Type the workspace's name to delete it." });
-      for (const t of ["biz_team_members", "biz_teams", "biz_invites", "biz_members"] as const) await db.remove(t, { workspace_id: x.ws.id });
+      for (const t of ["biz_shares", "biz_object_versions", "biz_objects", "biz_team_members", "biz_teams", "biz_invites", "biz_members"] as const) await db.remove(t, { workspace_id: x.ws.id });
       await db.remove("biz_workspaces", { id: x.ws.id });
       return res.json({ ok: true });
     } catch (e) { return fail(res, "delete", e); }
@@ -286,7 +294,8 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       const already = m?.status === "active";
       if (!already && !inviteOpen(inv, now())) return res.status(410).json({ message: "This invite has expired or was cancelled. Ask for a new one." });
       const from = (await deps.people([Number(inv.created_by)]).catch(() => new Map())).get(Number(inv.created_by))?.name || "Someone";
-      return res.json({ code: inv.id, workspace: { id: ws.id, name: ws.name, color: ws.color }, role: inv.role, from, already });
+      const obj = inv.object_id ? (await db.select<any>("biz_objects", { id: inv.object_id, workspace_id: ws.id }))[0] : null;
+      return res.json({ code: inv.id, workspace: { id: ws.id, name: ws.name, color: ws.color }, role: inv.role, from, already, item: obj && !obj.deleted_at ? { title: String(obj.title || "Untitled"), kind: String(obj.kind) } : null });
     } catch (e) { return fail(res, "invite preview", e); }
   });
 
@@ -316,6 +325,8 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       for (const team of (inv.team_ids ?? []).filter((id) => teams.includes(id))) {
         try { await db.insert("biz_team_members", { team_id: team, workspace_id: ws.id, user_id: u, lead: false }); } catch (e) { if (!(e instanceof BizClash)) throw e; }
       }
+      // Invited to one item (a guest asked in on a project or page): it's shared with them now.
+      if (inv.object_id && inv.share_level) await shareWith(db, ws.id, inv.object_id, u, inv.share_level, Number(inv.created_by), t).catch((e) => console.error("[business] invite share:", e?.message));
       wrongByPerson.reset(String(u));
       return sendView(res, ws.id, u);
     } catch (e) { return fail(res, "join", e); }
@@ -428,6 +439,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       const tm = await team(x.ws.id, req.params?.teamId);
       if (!tm) return res.status(404).json({ message: "That team isn't here." });
       await db.remove("biz_team_members", { team_id: tm.id });
+      await db.remove("biz_shares", { workspace_id: x.ws.id, to_kind: "team", to_team: tm.id });
       await db.remove("biz_teams", { id: tm.id });
       return sendView(res, x.ws.id, x.u);
     } catch (e) { return fail(res, "delete team", e); }

@@ -146,6 +146,7 @@ import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
 import { supabaseBizDb } from "./business/db";
 import { inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
+import { registerBusinessItemRoutes } from "./business/items";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
@@ -1831,7 +1832,7 @@ export async function registerRoutes(
     },
     startBusiness: async (userId, name) => { await startBusiness(bizDb, userId, name); },
   });
-  registerBusinessRoutes(app, authMiddleware, {
+  const bizDeps: Parameters<typeof registerBusinessRoutes>[2] = {
     db: bizDb,
     origin: "https://arisetodo.com",
     people: async (ids) => {
@@ -1847,7 +1848,9 @@ export async function registerRoutes(
       if (!result.sent) console.error("[business] could not email an invite:", result.error);
       return result.sent;
     },
-  });
+  };
+  registerBusinessRoutes(app, authMiddleware, bizDeps);
+  registerBusinessItemRoutes(app, authMiddleware, bizDeps);
   // Share links from LifeHub (a poll to vote in, a list, the calendar, bills, a trip...) that family open without an account.
   const todoOwnerAllowed = async (id: number) => {
     const owner: any = await storage.getUser(id);

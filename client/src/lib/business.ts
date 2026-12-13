@@ -72,7 +72,13 @@ let inFlight: { user: string; at: number; p: Promise<BizMe | null> } | null = nu
 function fetchMe(user: string, token: string | null | undefined, fresh = false): Promise<BizMe | null> {
   // Every switcher on the page hears the same "changed": the first asks, the rest share its answer.
   if (inFlight && inFlight.user === user && Date.now() - inFlight.at < (fresh ? 1_000 : 30_000)) return inFlight.p;
-  const p = bizApi(token).me().then((me) => { try { localStorage.setItem(ME_KEY(user), JSON.stringify(me)); } catch { /* fine */ } return me; }).catch(() => null);
+  // Only a real answer counts (an older server, or a stand-in, answers something else: no Business Hub then).
+  const p = bizApi(token).me().then((me) => {
+    if (!me || !Array.isArray(me.workspaces)) return null;
+    const clean: BizMe = { workspaces: me.workspaces.filter((w) => w && typeof w.id === "string"), canStart: me.canStart === true };
+    try { localStorage.setItem(ME_KEY(user), JSON.stringify(clean)); } catch { /* fine */ }
+    return clean;
+  }).catch(() => null);
   inFlight = { user, at: Date.now(), p };
   return p;
 }

@@ -63,3 +63,58 @@ create table if not exists public.biz_team_members (
 );
 create index if not exists biz_team_members_workspace_idx on public.biz_team_members (workspace_id);
 alter table public.biz_team_members enable row level security;
+
+-- Part 2 (Dec 12, 2026): pages, docs and projects, each its own row, with kept versions and shares.
+create table if not exists public.biz_objects (
+  id text primary key,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  kind text not null,
+  parent_id text,
+  title text not null default '',
+  body jsonb not null default '{}'::jsonb,
+  text text not null default '',
+  general text check (general in ('none', 'view', 'comment', 'edit')),
+  version integer not null default 1,
+  sort double precision not null default 0,
+  created_by integer not null,
+  created_at timestamptz not null default now(),
+  updated_by integer not null,
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  deleted_by integer
+);
+create index if not exists biz_objects_workspace_idx on public.biz_objects (workspace_id);
+create index if not exists biz_objects_parent_idx on public.biz_objects (parent_id);
+alter table public.biz_objects enable row level security;
+
+create table if not exists public.biz_object_versions (
+  object_id text not null references public.biz_objects (id) on delete cascade,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  version integer not null,
+  title text not null default '',
+  body jsonb not null default '{}'::jsonb,
+  saved_by integer not null,
+  saved_at timestamptz not null default now(),
+  primary key (object_id, version)
+);
+alter table public.biz_object_versions enable row level security;
+
+create table if not exists public.biz_shares (
+  id text primary key,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  object_id text not null references public.biz_objects (id) on delete cascade,
+  to_kind text not null check (to_kind in ('user', 'team', 'link')),
+  to_user integer,
+  to_team text,
+  level text not null check (level in ('view', 'comment', 'edit')),
+  expires_at timestamptz,
+  token text unique,
+  password_hash text,
+  created_by integer not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists biz_shares_workspace_idx on public.biz_shares (workspace_id);
+alter table public.biz_shares enable row level security;
+
+alter table public.biz_invites add column if not exists object_id text;
+alter table public.biz_invites add column if not exists share_level text check (share_level in ('view', 'comment', 'edit'));

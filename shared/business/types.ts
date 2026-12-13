@@ -31,6 +31,8 @@ export type BizMemberRow = {
 export type BizInviteRow = {
   id: string; workspace_id: string; email: string | null; role: BizRole; team_ids: string[];
   created_by: number; created_at: string; expires_at: string; max_uses: number; uses: number; revoked: boolean;
+  /** A guest invited to one item (shared/business/items.ts): joining shares it with them at this level. */
+  object_id?: string | null; share_level?: "view" | "comment" | "edit" | null;
 };
 export type BizTeamRow = { id: string; workspace_id: string; name: string; color: string; created_at: string };
 export type BizTeamMemberRow = { team_id: string; workspace_id: string; user_id: number; lead: boolean };
@@ -49,7 +51,7 @@ export type BizWorkspaceView = {
   /** Only for people who can invite. */ invites: BizInviteView[];
 };
 /** What someone holding an invite code is shown before joining. */
-export type BizInvitePreview = { code: string; workspace: { id: string; name: string; color: string }; role: BizRole; from: string; already: boolean };
+export type BizInvitePreview = { code: string; workspace: { id: string; name: string; color: string }; role: BizRole; from: string; already: boolean; item?: { title: string; kind: string } | null };
 
 // --- cleaning what comes in ---
 
