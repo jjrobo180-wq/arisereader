@@ -67,3 +67,8 @@ test("LifeHub's Edit Home leaves out the FamilyHub-only bulletin board, and savi
   const src = (await import("node:fs")).readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
   assert.match(src, /layout=\{setupFamily \? layout : hidePart\(layout, "bulletins"\)\}/);
 });
+
+test("WorkHub's day look doesn't wrap each count tile in a second card", () => {
+  const css = readFileSync("client/src/components/teacher-hub/hubLifeLook.css", "utf8");
+  for (const line of css.split("\n").filter((l) => l.includes(':not([data-home-part="stats"])'))) assert.match(line, /:not\(\[data-home-part\^="stat-"\]\)/);
+});
