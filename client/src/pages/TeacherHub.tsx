@@ -1420,6 +1420,15 @@ function TeacherHubPage() {
     // Installed apps are Apps too (not a separate "Plugins" group), with their icons and colours.
     for (const d of myKits) { const Icon = kitIcon(d.icon); out.push({ id: `kit-${d.id}`, kind: "App", title: d.name, sub: d.tagline, icon: <Icon />, color: d.color, open: () => openKit(d.id) }); }
     for (const p of myNotesApps) out.push({ id: `notes-app-${p.id}`, kind: "App", title: p.name, icon: <StickyNote />, color: p.color, open: () => openNotesApp(p.id) });
+    // Every other app in the menu too (Dec 13, 2026: "I clearly have Arise Docs but it doesn't exist in search"): Docs,
+    // Slides, Sign and the other office apps, Sheets apps, tables, Drive and Drop.
+    for (const a of myOfficeApps) { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : "";
+      out.push({ id: `office-${a.id}`, kind: "App", title: a.name, sub: a.tagline, icon: <OfficeAppIcon icon={a.icon} />, color: a.color,
+        open: () => { if (inHub) { closeApps(); setKitOpen(inHub); } else if (a.target.kind === "officeApp") window.location.hash = a.target.href.replace(/^#/, ""); } }); }
+    for (const a of mySheetsApps) out.push({ id: `sheets-app-${a.id}`, kind: "App", title: a.name, sub: a.tagline, color: a.color, open: () => { closeApps(); setSheetsAppOpen(a.id); } });
+    for (const t of myTables) out.push({ id: `table-${t.id}`, kind: "App", title: t.name, sub: "Table", color: (t as any).color, open: () => { closeApps(); setKitOpen(`tables:${t.id}`); } });
+    if (drivePlugin) out.push({ id: "drive-app", kind: "App", title: drivePlugin.name, sub: drivePlugin.tagline, color: drivePlugin.color, open: () => { closeApps(); setDriveOpen(true); } });
+    if (dropPlugin) out.push({ id: "drop-app", kind: "App", title: dropPlugin.name, sub: dropPlugin.tagline, color: dropPlugin.color, open: () => { closeApps(); setDropOpen(true); } });
     // Apps not added yet: under "In the Plugin Store", opening straight on that app's page.
     for (const p of pluginsFor("work", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })) {
       if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)) continue;
