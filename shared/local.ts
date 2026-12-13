@@ -18,21 +18,47 @@ export const LOCAL_CATS: { id: LocalCat; label: string; color: string; icon: str
 export const isLocalCat = (v: unknown): v is LocalCat => typeof v === "string" && LOCAL_CATS.some((c) => c.id === v);
 export const catOf = (id: string) => LOCAL_CATS.find((c) => c.id === id) ?? LOCAL_CATS[2];
 
-/** The OpenStreetMap tags each kind of place has (an Overpass filter each). */
-const FILTERS: Record<LocalCat, string[]> = {
-  food: ['["amenity"~"^(restaurant|fast_food|food_court|ice_cream)$"]'],
-  coffee: ['["amenity"="cafe"]'],
-  todo: ['["tourism"~"^(attraction|museum|gallery|zoo|aquarium|theme_park)$"]', '["leisure"~"^(bowling_alley|escape_game|miniature_golf|amusement_arcade|ice_rink|water_park|trampoline_park)$"]', '["amenity"~"^(theatre|cinema|arts_centre)$"]'],
-  outdoors: ['["leisure"~"^(park|nature_reserve|garden)$"]', '["tourism"="viewpoint"]'],
-  nightlife: ['["amenity"~"^(bar|pub|biergarten|nightclub)$"]'],
-  family: ['["leisure"~"^(playground|water_park|miniature_golf|trampoline_park)$"]', '["tourism"~"^(zoo|aquarium|theme_park)$"]', '["amenity"="library"]'],
-  shopping: ['["shop"~"^(mall|department_store|books|gift|toys|outdoor|sports)$"]', '["amenity"="marketplace"]'],
+/** The OpenStreetMap tags each kind of place has: a key and its values, one Overpass filter each. */
+const FILTERS: Record<LocalCat, [string, string][]> = {
+  food: [["amenity", "restaurant|fast_food|food_court|ice_cream"]],
+  coffee: [["amenity", "cafe"]],
+  todo: [["tourism", "attraction|museum|gallery|zoo|aquarium|theme_park"], ["leisure", "bowling_alley|escape_game|miniature_golf|amusement_arcade|ice_rink|water_park|trampoline_park"], ["amenity", "theatre|cinema|arts_centre"]],
+  outdoors: [["leisure", "park|nature_reserve|garden"], ["tourism", "viewpoint"]],
+  nightlife: [["amenity", "bar|pub|biergarten|nightclub"]],
+  family: [["leisure", "playground|water_park|miniature_golf|trampoline_park"], ["tourism", "zoo|aquarium|theme_park"], ["amenity", "library"]],
+  shopping: [["shop", "mall|department_store|books|gift|toys|outdoor|sports"], ["amenity", "marketplace"]],
 };
-/** Places of these kinds within `km` of a point, with names, as an Overpass query. */
+/** A box reaching `km` from a point each way: south, west, north, east. */
+export function boxAround(lat: number, lon: number, km: number): [number, number, number, number] {
+  const dLat = km / 110.574, dLon = km / (111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
+  const f = (n: number) => Math.round(n * 1e5) / 1e5;
+  return [f(Math.max(-90, lat - dLat)), f(Math.max(-180, lon - dLon)), f(Math.min(90, lat + dLat)), f(Math.min(180, lon + dLon))];
+}
+/** Places of these kinds within about `km` of a point, with names, as one light Overpass query (Dec 13, 2026: the
+ *  old circle search timed out on every server). A box is much quicker than a circle; each kind gets its own share,
+ *  the closest first (a small box) and then the rest, so one busy kind can't crowd out the others. */
 export function nearbyQuery(cats: LocalCat[], lat: number, lon: number, km: number, limit = 120): string {
-  const r = Math.round(Math.min(25, Math.max(0.5, km)) * 1000);
-  const parts = cats.flatMap((c) => FILTERS[c]).map((f) => `nwr(around:${r},${lat.toFixed(5)},${lon.toFixed(5)})["name"]${f};`);
-  return `[out:json][timeout:20];(${parts.join("")});out center tags ${Math.min(300, Math.max(10, limit))};`;
+  const k = Math.min(25, Math.max(0.5, km)), kinds = Array.from(new Set(cats)).filter((c) => FILTERS[c]);
+  const near = boxAround(lat, lon, Math.min(k, 1.2)).join(","), far = boxAround(lat, lon, k).join(",");
+  const each = Math.min(150, Math.max(25, Math.ceil((Math.min(300, Math.max(10, limit)) * 1.5) / Math.max(1, kinds.length))));
+  const blocks = kinds.map((c) => {
+    const tags = FILTERS[c].map(([key, values]) => `["${key}"${values.includes("|") ? `~"^(${values})$"` : `="${values}"`}]["name"]`);
+    const set = (box: string, n: number) => `(${tags.map((t) => `nwr${t}(${box});`).join("")});out center tags ${n};`;
+    return set(near, Math.ceil(each / 2)) + set(far, each);
+  });
+  return `[out:json][timeout:12][maxsize:134217728];${blocks.join("")}`;
+}
+/** Words Nominatim knows for each kind ("[restaurant]"), most useful first: the backup when Overpass is busy. */
+const KIND_WORDS: Record<LocalCat, string[]> = {
+  food: ["restaurant", "fast food", "ice cream"], coffee: ["cafe"], todo: ["museum", "attraction", "cinema"],
+  outdoors: ["park", "nature reserve", "viewpoint"], nightlife: ["bar", "pub", "nightclub"],
+  family: ["playground", "library", "zoo"], shopping: ["mall", "department store", "marketplace"],
+};
+/** Up to `max` of those words for some kinds, taking turns so every kind gets its first word. */
+export function kindWords(cats: LocalCat[], max = 5): string[] {
+  const out: string[] = [], kinds = Array.from(new Set(cats)).filter((c) => KIND_WORDS[c]);
+  for (let i = 0; i < 3; i++) for (const c of kinds) { const w = KIND_WORDS[c][i]; if (w && out.length < max && !out.includes(w)) out.push(w); }
+  return out;
 }
 /** One place's details, by its id ("osm:n123", "osm:w45", "osm:r6"). */
 export function placeQuery(id: string): string | null {

@@ -2098,7 +2098,7 @@ export async function registerRoutes(
   });
   // Arise Local (server/local.ts): places near you from OpenStreetMap, Arise's own reviews, and plan-a-day with Ari.
   registerLocalRoutes(app, authMiddleware, {
-    getAdminSupabase, aiMeter: plans.aiMeter,
+    getAdminSupabase, aiMeter: plans.aiMeter, kv: supabaseKV(getAdminSupabase),
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
   });
   registerDropAppRoutes(app, authMiddleware, raw, {

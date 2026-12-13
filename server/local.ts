@@ -9,14 +9,18 @@
 //   POST   /api/local/plan                     Ari plans a day from real places nearby
 //
 // Places are OpenStreetMap's (Overpass and Nominatim, kept a while so their free servers aren't asked twice).
+// Dec 13, 2026 ("loads forever then says places couldn't load"): Overpass is often slow or busy, so its mirrors are
+// asked one after another (not all at once), Nominatim answers if Overpass hasn't in a few seconds, places are kept
+// in the shared store (both servers, and through restarts), and a place opens from Nominatim's quick lookup.
 // Reviews are in the local_reviews table (migrations/arise_local.sql), one per person per place, checked
 // for hate, threats and sexual content before they're shown.
 import type { Express, RequestHandler } from "express";
 import {
-  cleanPlan, cleanPlanAsk, cleanReviewInput, isLocalCat, isPlaceId, authorName, nearbyQuery, placeFromOsm, placeQuery, placesFromOsm,
-  planPrompt, rankPlaces, ratingSummary, LOCAL_CATS, type LocalCat, type Place, type Review,
+  boxAround, cleanPlan, cleanPlanAsk, cleanReviewInput, isLocalCat, isPlaceId, authorName, kindWords, kmBetween, nearbyQuery, placeFromOsm, placeQuery,
+  placesFromOsm, planPrompt, rankPlaces, ratingSummary, LOCAL_CATS, type LocalCat, type Place, type Review,
 } from "../shared/local";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
+import type { KV } from "./podcastDirectory";
 
 export const OSM_CREDIT = "Places © OpenStreetMap contributors (ODbL)";
 const UA = "AriseLocal/1.0 (+https://arisetodo.com; places for Arise To Do)";
@@ -32,25 +36,87 @@ export type LocalDeps = {
   moderate?: (text: string) => Promise<{ ok: boolean; reason?: string }>;
   plan?: (prompt: string) => Promise<any>;
   now?: () => number;
+  /** Places kept where every server can read them (podcast_cache). Without it they're kept in memory only. */
+  kv?: KV;
+  /** How long Overpass gets before Nominatim is asked too (ms). */
+  backupAfterMs?: number;
 };
 
-async function overpassLive(q: string): Promise<any> {
-  const stop = new AbortController();
-  const ask = async (url: string) => {
-    const r = await fetch(url, { method: "POST", headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ data: q }).toString(), signal: stop.signal });
-    if (!r.ok) throw new Error(`${url} ${r.status}`);
-    const j = await r.json();
-    if (!Array.isArray(j?.elements)) throw new Error("bad answer");
-    return j;
-  };
-  const timer = setTimeout(() => stop.abort(), 22_000);
-  try { return await Promise.any(OVERPASS.map(ask)); }
-  catch { throw new Error("Places couldn't load right now. Try again in a minute."); }
-  finally { clearTimeout(timer); stop.abort(); }
+export const BUSY = "Places couldn't load right now. Try again in a minute.";
+const hostOf = (url: string) => { try { return new URL(url).host; } catch { return url; } };
+const why = (e: any) => String(e?.name === "AbortError" ? "stopped" : e?.message || e).slice(0, 120);
+
+/** Asks the same thing of several servers, one after another: the next starts when one fails or after `stagger` ms,
+ *  and the first answer wins (the rest are stopped). Fails with every server's reason, or after `deadline` ms. */
+export function firstMirror<T>(urls: string[], ask: (url: string, signal: AbortSignal) => Promise<T>, opts: { stagger?: number; deadline?: number } = {}): Promise<T> {
+  const stop = new AbortController(), reasons: string[] = [], timers: ReturnType<typeof setTimeout>[] = [];
+  return new Promise<T>((resolve, reject) => {
+    let next = 0, open = 0, done = false;
+    const end = (fn: () => void) => { if (done) return; done = true; timers.forEach(clearTimeout); stop.abort(); fn(); };
+    const launch = () => {
+      if (done || next >= urls.length) return;
+      const url = urls[next++]; open++;
+      ask(url, stop.signal).then((v) => end(() => resolve(v)), (e) => {
+        open--; if (done) return;
+        reasons.push(`${hostOf(url)}: ${why(e)}`);
+        if (next < urls.length) launch(); else if (!open) end(() => reject(new Error(reasons.join("; "))));
+      });
+    };
+    launch();
+    for (let i = 1; i < urls.length; i++) timers.push(setTimeout(launch, (opts.stagger ?? 2500) * i));
+    timers.push(setTimeout(() => end(() => reject(new Error(`no answer in ${opts.deadline ?? 12_000}ms${reasons.length ? `; ${reasons.join("; ")}` : ""}`))), opts.deadline ?? 12_000));
+  });
 }
+
+/** The main answer, unless it's slow: after `ms` (or as soon as main fails) the backup is asked too, and the first
+ *  usable answer wins. Main's answer always counts (no places is an answer); the backup's must be `usable`. */
+export function hedged<T>(main: Promise<T>, backup: () => Promise<T>, ms: number, usable: (v: T) => boolean): Promise<{ value: T; from: "main" | "backup" }> {
+  return new Promise((resolve, reject) => {
+    let done = false, started = false, mainErr: any = null, backupState: "waiting" | "empty" | "failed" = "waiting", spare: T | undefined;
+    const timer = setTimeout(() => start(), Math.max(0, ms));
+    const finish = (fn: () => void) => { if (done) return; done = true; clearTimeout(timer); fn(); };
+    const start = () => {
+      if (started || done) return; started = true;
+      backup().then((v) => {
+        if (usable(v)) return finish(() => resolve({ value: v, from: "backup" }));
+        backupState = "empty"; spare = v;
+        if (mainErr) finish(() => resolve({ value: v, from: "backup" }));
+      }, () => { backupState = "failed"; if (mainErr) finish(() => reject(mainErr)); });
+    };
+    main.then((v) => finish(() => resolve({ value: v, from: "main" })), (e) => {
+      mainErr = e || new Error(BUSY);
+      if (!started) start();
+      else if (backupState === "empty") finish(() => resolve({ value: spare as T, from: "backup" }));
+      else if (backupState === "failed") finish(() => reject(mainErr));
+    });
+  });
+}
+
+async function overpassLive(q: string): Promise<any> {
+  try {
+    return await firstMirror(OVERPASS, async (url, signal) => {
+      const r = await fetch(url, { method: "POST", headers: { "User-Agent": UA, Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ data: q }).toString(), signal });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (!Array.isArray(j?.elements)) throw new Error("bad answer");
+      // A query that ran out of time or memory still answers 200, with a note and some or none of the places.
+      if (/runtime error|timed out|out of memory/i.test(String(j?.remark || ""))) throw new Error(String(j.remark).slice(0, 120));
+      return j;
+    }, { stagger: 2500, deadline: 12_000 });
+  } catch (e) {
+    console.warn("[local] overpass:", String((e as any)?.message || e).slice(0, 400));
+    throw new Error(BUSY);
+  }
+}
+// Nominatim allows one request a second from the whole site; each server keeps to that.
+let nominatimNext = 0;
 async function nominatimLive(url: string): Promise<any> {
-  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://arisetodo.com/" }, signal: AbortSignal.timeout(12_000) });
-  if (!r.ok) throw new Error("Search couldn't load right now. Try again in a minute.");
+  const at = Date.now(), wait = Math.max(0, nominatimNext - at);
+  if (wait > 8000) throw new Error("Search is busy. Try again in a few seconds.");
+  nominatimNext = Math.max(at, nominatimNext) + 1100;
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json", Referer: "https://arisetodo.com/" }, signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) { console.warn("[local] nominatim:", r.status); throw new Error("Search couldn't load right now. Try again in a minute."); }
   return r.json();
 }
 export async function planWithOpenAI(prompt: string): Promise<any> {
@@ -122,10 +188,72 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
     return out;
   };
   const withRatings = async (list: Place[]) => { const r = await ratingsFor(list.map((p) => p.id)); return list.map((p) => (r.has(p.id) ? { ...p, rating: r.get(p.id)! } : p)); };
-  const nearby = async (cats: LocalCat[], at: { lat: number; lon: number }, km: number) => {
-    const lat = Math.round(at.lat * 100) / 100, lon = Math.round(at.lon * 100) / 100;
-    const answer = await cached(`n:${cats.join(",")}:${lat},${lon}:${km}`, 6 * 3600_000, () => overpass(nearbyQuery(cats, lat, lon, km)));
-    return placesFromOsm(answer, at, 120);
+  // Places near a point (rounded to about 1 km), kept a day in memory and in the shared store; a list from the
+  // backup counts as new for an hour (Overpass's fuller list replaces it when it comes).
+  const HOUR = 3600_000, DAY = 24 * HOUR;
+  type Kept = { places: Place[]; src: "osm" | "nominatim"; at: number };
+  const fresh = (k: Kept | null | undefined): boolean => !!k && now() - k.at < (k.src === "osm" ? DAY : HOUR);
+  const near = new Map<string, Kept>(), nearAsking = new Map<string, Promise<Kept>>();
+  const keep = (key: string, k: Kept) => {
+    const had = near.get(key);
+    if (k.src === "nominatim" && had?.src === "osm" && fresh(had)) return;
+    near.set(key, k);
+    if (near.size > 2000) for (const x of Array.from(near.keys()).slice(0, 300)) near.delete(x);
+    void deps.kv?.set(key, { places: k.places, src: k.src, at: k.at }).catch(() => {});
+  };
+  const shared = async (key: string): Promise<Kept | null> => {
+    const hit = await deps.kv?.get(key).catch(() => null);
+    const v = hit?.value;
+    return v && Array.isArray(v.places) ? { places: v.places, src: v.src === "nominatim" ? "nominatim" : "osm", at: Number(v.at) || hit!.at } : null;
+  };
+  /** The backup: Nominatim's search by kind ("[restaurant]") inside the box, a few words, one at a time. */
+  const byWords = async (cats: LocalCat[], c: { lat: number; lon: number }, km: number, over: () => boolean): Promise<Place[]> => {
+    const [s, w, n, e] = boxAround(c.lat, c.lon, km), out = new Map<string, Place>();
+    let answered = false;
+    for (const word of kindWords(cats, 5)) {
+      if (over()) break; // Overpass answered after all
+      try {
+        const list = await nominatim(`https://nominatim.openstreetmap.org/search?${new URLSearchParams({ q: `[${word}]`, format: "jsonv2", limit: "40", bounded: "1", viewbox: `${w},${n},${e},${s}`, addressdetails: "1", extratags: "1", namedetails: "1" })}`);
+        answered = true;
+        for (const p of placesFromNominatim(list, c)) if (!out.has(p.id)) out.set(p.id, p);
+      } catch { /* the next word may still answer */ }
+    }
+    if (!answered) throw new Error(BUSY);
+    return Array.from(out.values());
+  };
+  /** Asks the map servers for a fresh list (one ask per place at a time); keeps it when it comes. */
+  const live = (key: string, kinds: LocalCat[], c: { lat: number; lon: number }, km: number): Promise<Kept> => {
+    if (!nearAsking.has(key)) nearAsking.set(key, (async (): Promise<Kept> => {
+      const main = overpass(nearbyQuery(kinds, c.lat, c.lon, km, 160)).then((a): Kept => ({ places: placesFromOsm(a, c, 200), src: "osm", at: now() }));
+      main.then((k) => keep(key, k), () => {}); // even when the backup answers first, the full list is kept for next time
+      let over = false;
+      try {
+        const { value } = await hedged(main, () => byWords(kinds, c, km, () => over).then((places): Kept => ({ places, src: "nominatim", at: now() })), deps.backupAfterMs ?? 4000, (k) => k.places.length > 0);
+        if (value.src === "nominatim") keep(key, value);
+        return value;
+      } catch (e) {
+        console.error("[local] nearby:", String((e as any)?.message || e));
+        throw new Error(BUSY);
+      } finally { over = true; }
+    })().finally(() => nearAsking.delete(key)));
+    return nearAsking.get(key)!;
+  };
+  const nearby = async (cats: LocalCat[], at: { lat: number; lon: number }, km: number): Promise<Place[]> => {
+    const kinds = Array.from(new Set(cats)).sort() as LocalCat[];
+    const c = { lat: Math.round(at.lat * 100) / 100, lon: Math.round(at.lon * 100) / 100 };
+    const key = `local:n:${kinds.join(",")}:${c.lat},${c.lon}:${km}`;
+    let kept: Kept | undefined = near.get(key);
+    if (!kept || !fresh(kept)) {
+      const stored = await shared(key);
+      const old: Kept | undefined = [kept, stored].filter((k): k is Kept => !!k).sort((a, b) => b.at - a.at)[0];
+      if (old) near.set(key, old);
+      if (old && fresh(old)) kept = old;
+      // A list from the last month shows right away (places barely change) while a fresh one is fetched for next time.
+      else if (old && now() - old.at < 30 * DAY) { kept = old; live(key, kinds, c, km).catch(() => {}); }
+      else kept = await live(key, kinds, c, km);
+    }
+    // Distances from where this person is, nearest first.
+    return kept.places.map((p) => ({ ...p, km: Math.round(kmBetween(at, p) * 10) / 10 })).sort((a, b) => a.km - b.km).slice(0, 120);
   };
 
   app.get("/api/local/nearby", authMiddleware, async (req: any, res) => {
@@ -175,19 +303,35 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
       createdAt: r.created_at, updatedAt: r.updated_at, ...(Number(r.user_id) === me ? { mine: true } : {}),
     }));
   };
+  /** One place: Nominatim's lookup by id is quick, Overpass is the backup. null when it's not on the map. */
+  const details = async (id: string, q: string): Promise<Place | null> => {
+    const m = /^osm:([nwr])(\d+)$/.exec(id)!;
+    try {
+      const list = await nominatim(`https://nominatim.openstreetmap.org/lookup?${new URLSearchParams({ osm_ids: `${m[1].toUpperCase()}${m[2]}`, format: "jsonv2", addressdetails: "1", extratags: "1", namedetails: "1" })}`);
+      const p = placesFromNominatim(list, { lat: 0, lon: 0 }).find((x) => x.id === id);
+      if (p) { delete p.km; void deps.kv?.set(`local:p:${id}`, p).catch(() => {}); return p; }
+    } catch { /* Overpass next */ }
+    const answer = await overpass(q);
+    const p = (Array.isArray(answer?.elements) ? answer.elements : []).map((el: any) => placeFromOsm(el)).find(Boolean) as Place | undefined;
+    if (p) void deps.kv?.set(`local:p:${id}`, p).catch(() => {});
+    return p ?? null;
+  };
   app.get("/api/local/place/:id", authMiddleware, async (req: any, res) => {
     const u = uid(req); const id = String(req.params.id || "");
     const q = placeQuery(id);
     if (!u || !q) return res.status(400).json({ message: "Unknown place." });
     try {
       const at = point(req.query) ?? undefined;
-      const answer = await cached(`p:${id}`, 6 * 3600_000, () => overpass(q));
-      const place = (Array.isArray(answer?.elements) ? answer.elements : []).map((el: any) => placeFromOsm(el, at)).find(Boolean) as Place | undefined;
-      if (!place) return res.status(404).json({ message: "That place isn't on the map any more." });
+      // When the map servers can't answer, the place kept from before (or the one the app already has) still opens.
+      let place: Place | null | undefined;
+      try { place = await cached(`p:${id}`, 6 * 3600_000, () => details(id, q)); }
+      catch { const old = await deps.kv?.get(`local:p:${id}`).catch(() => null); place = old?.value?.id === id ? (old.value as Place) : undefined; }
+      if (place === null) return res.status(404).json({ message: "That place isn't on the map any more." });
+      if (place && at) place = { ...place, km: Math.round(kmBetween(at, place) * 10) / 10 };
       const reviews = await reviewsOf(id, u);
       const s = ratingSummary(reviews.map((r) => r.rating));
       res.set("Cache-Control", "no-store");
-      res.json({ place: s.count ? { ...place, rating: { avg: s.avg, count: s.count } } : place, summary: s, reviews, credit: OSM_CREDIT });
+      res.json({ place: place ? (s.count ? { ...place, rating: { avg: s.avg, count: s.count } } : place) : null, summary: s, reviews, credit: OSM_CREDIT });
     } catch (e) { fail(res, e, "place"); }
   });
 

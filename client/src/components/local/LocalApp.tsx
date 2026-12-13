@@ -27,13 +27,24 @@ const dayLabel = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString(und
 const timeLabel = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const directions = (p: { lat: number; lon: number; name: string }) => `https://maps.apple.com/?daddr=${p.lat},${p.lon}&q=${encodeURIComponent(p.name)}`;
 const CREDIT = "Places © OpenStreetMap contributors";
+/** A place the app already knows (saved, or a stop in a trip), so it opens even before its details load. */
+const knownPlace = (s: { placeId?: string; name: string; cat: LocalCat; kind?: string; lat?: number; lon?: number }): Place | undefined =>
+  s.placeId && typeof s.lat === "number" && typeof s.lon === "number" ? { id: s.placeId, name: s.name, cat: s.cat, kind: s.kind || catOf(s.cat).label, lat: s.lat, lon: s.lon } : undefined;
 
+/** Calls Arise's server; gives up after `timeoutMs` (30 seconds unless said) so nothing spins for ever. */
 function useApi() {
   const { token } = useAuth();
-  return async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
-    const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init.headers || {}) } });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error((body as any).message || "Something went wrong. Try again.");
+  return async <T,>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> => {
+    const { timeoutMs = 30_000, ...rest } = init;
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), timeoutMs);
+    let res: Response, body: any;
+    try {
+      res = await fetch(`${API_BASE}${path}`, { ...rest, signal: stop.signal, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(rest.headers || {}) } });
+      body = await res.json().catch(() => ({}));
+    } catch {
+      throw new Error(stop.signal.aborted ? "That's taking too long. Try again in a minute." : "Can't reach Arise right now. Check your connection and try again.");
+    } finally { clearTimeout(timer); }
+    if (!res.ok) throw new Error(body?.message || "Something went wrong. Try again.");
     return body as T;
   };
 }
@@ -78,23 +89,35 @@ export default function LocalApp() {
   const [q, setQ] = useState("");
   const [searched, setSearched] = useState("");
   const [picking, setPicking] = useState(false);
+  const [slow, setSlow] = useState(false);
   const where = data.where;
 
-  const load = async (w: Where, c: LocalCat | "all") => {
-    setBusy(true); setErr(""); setSearched("");
-    try {
-      const r = await api<{ places: Place[] }>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}&km=${c === "outdoors" ? 10 : 4}`);
-      setPlaces(r.places);
-    } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+  // Only the newest load or search shows (an older one that finishes late is dropped), and lists already loaded
+  // show again at once for 10 minutes, so going between kinds of places is quick.
+  const ask = useRef(0);
+  const loaded = useRef(new Map<string, { at: number; places: Place[] }>());
+  const redo = useRef<(() => void) | null>(null);
+  const run = async (key: string, get: () => Promise<Place[]>, done?: () => void) => {
+    const n = ++ask.current;
+    redo.current = () => void run(key, get, done);
+    setBusy(true); setSlow(false); setErr("");
+    const later = setTimeout(() => { if (ask.current === n) setSlow(true); }, 6000);
+    try { const list = await get(); if (key) loaded.current.set(key, { at: Date.now(), places: list }); if (ask.current === n) { setPlaces(list); done?.(); } }
+    catch (e: any) { if (ask.current === n) setErr(e.message); }
+    finally { clearTimeout(later); if (ask.current === n) { setBusy(false); setSlow(false); } }
   };
-  useEffect(() => { if (where) void load(where, cat); }, [where?.lat, where?.lon, cat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = (w: Where, c: LocalCat | "all", again = false) => {
+    const key = `${w.lat.toFixed(3)},${w.lon.toFixed(3)}:${c}`, had = loaded.current.get(key);
+    setSearched("");
+    if (!again && had && Date.now() - had.at < 10 * 60_000) { ask.current++; setPlaces(had.places); setErr(""); setBusy(false); setSlow(false); return; }
+    void run(key, async () => (await api<{ places: Place[] }>(`/api/local/nearby?lat=${w.lat}&lon=${w.lon}&cats=${(c === "all" ? ALL : [c]).join(",")}&km=${c === "outdoors" ? 10 : 4}`)).places);
+  };
+  useEffect(() => { if (where) load(where, cat); }, [where?.lat, where?.lon, cat]); // eslint-disable-line react-hooks/exhaustive-deps
   const search = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const text = q.trim();
     if (!where || text.length < 2) return;
-    setBusy(true); setErr("");
-    try { const r = await api<{ places: Place[] }>(`/api/local/search?q=${encodeURIComponent(text)}&lat=${where.lat}&lon=${where.lon}`); setPlaces(r.places); setSearched(text); }
-    catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+    await run("", async () => (await api<{ places: Place[] }>(`/api/local/search?q=${encodeURIComponent(text)}&lat=${where.lat}&lon=${where.lon}`)).places, () => setSearched(text));
   };
   const setWhere = (w: Where) => { setData((d) => ({ ...d, where: w })); setPicking(false); };
   const saved = new Set(data.saved.map((s) => s.placeId));
@@ -110,7 +133,7 @@ export default function LocalApp() {
     if (view?.kind === "trip") { const t = data.trips.find((x) => x.id === view.id); if (t) return <TripView trip={t} onBack={() => setView(null)}
       onChange={(next) => setData((d) => ({ ...d, trips: d.trips.map((x) => (x.id === next.id ? next : x)) }))}
       onDelete={() => { setData((d) => ({ ...d, trips: d.trips.filter((x) => x.id !== t.id) })); setView(null); }}
-      onPlan={(day) => setView({ kind: "plan", tripId: t.id, day })} onOpenPlace={(id) => setView({ kind: "place", id })} />; }
+      onPlan={(day) => setView({ kind: "plan", tripId: t.id, day })} onOpenPlace={(s) => s.placeId && setView({ kind: "place", id: s.placeId, from: knownPlace(s) })} />; }
     if (view?.kind === "plan") return <PlanView where={where} trips={data.trips} tripId={view.tripId} day={view.day} onPick={() => setPicking(true)}
       onBack={() => setView(view.tripId ? { kind: "trip", id: view.tripId } : null)}
       onAdd={(trip, stops) => { setData((d) => { const has = d.trips.some((t) => t.id === trip.id); const merged = { ...trip, stops: [...trip.stops, ...stops] }; return { ...d, trips: has ? d.trips.map((t) => (t.id === trip.id ? merged : t)) : [...d.trips, merged] }; }); setView({ kind: "trip", id: trip.id }); setTab("trips"); }} />;
@@ -118,7 +141,7 @@ export default function LocalApp() {
     if (tab === "trips") return <TripsTab trips={data.trips} onOpen={(id) => setView({ kind: "trip", id })} onPlan={() => setView({ kind: "plan" })}
       onCreate={(t) => { setData((d) => ({ ...d, trips: [...d.trips, t] })); setView({ kind: "trip", id: t.id }); }} />;
     if (tab === "saved") return <section className="space-y-3"><h2 className="text-xl font-black">Saved places</h2>
-      {data.saved.length ? <ul>{data.saved.map((s) => <li key={s.placeId}><button type="button" onClick={() => setView({ kind: "place", id: s.placeId })} className="flex w-full items-center gap-3 border-t l-line py-3 text-left"><CatTile cat={s.cat} /><span className="min-w-0 flex-1"><b className="block truncate">{s.name}</b><span className="text-[12.5px] l-soft">{s.kind || catOf(s.cat).label}</span></span><Heart size={18} className="l-accent" fill="currentColor" aria-label="Saved" /></button></li>)}</ul>
+      {data.saved.length ? <ul>{data.saved.map((s) => <li key={s.placeId}><button type="button" onClick={() => setView({ kind: "place", id: s.placeId, from: knownPlace(s) })} className="flex w-full items-center gap-3 border-t l-line py-3 text-left"><CatTile cat={s.cat} /><span className="min-w-0 flex-1"><b className="block truncate">{s.name}</b><span className="text-[12.5px] l-soft">{s.kind || catOf(s.cat).label}</span></span><Heart size={18} className="l-accent" fill="currentColor" aria-label="Saved" /></button></li>)}</ul>
         : <Note>Tap the heart on any place to keep it here.</Note>}</section>;
     // Explore
     const rated = places.filter((p) => p.rating?.count);
@@ -129,7 +152,7 @@ export default function LocalApp() {
         <button type="submit" className="l-btn l-btn-ink" disabled={!where || q.trim().length < 2}>Search</button>
       </form>
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="group" aria-label="Kinds of places">
-        <button type="button" className="l-chip" aria-pressed={cat === "all" && !searched} onClick={() => { setCat("all"); setSearched(""); if (where && cat === "all") void load(where, "all"); }}>All</button>
+        <button type="button" className="l-chip" aria-pressed={cat === "all" && !searched} onClick={() => { setCat("all"); setSearched(""); if (where && cat === "all") load(where, "all", true); }}>All</button>
         {LOCAL_CATS.map((c) => <button key={c.id} type="button" className="l-chip" aria-pressed={cat === c.id && !searched} onClick={() => setCat(c.id)}>{c.label}</button>)}
       </div>
       {upcoming && <button type="button" onClick={() => setView({ kind: "trip", id: upcoming.id })} className="flex w-full items-center gap-3 rounded-2xl p-3 text-left l-btn-ink" style={{ background: "var(--l-ink-btn)", color: "var(--l-ink-btn-text)" }}>
@@ -137,8 +160,9 @@ export default function LocalApp() {
         <span className="min-w-0 flex-1"><b className="block truncate">{upcoming.name} · {dayLabel(upcoming.start)}</b><span className="text-[12.5px] opacity-80">{upcoming.stops.length} {upcoming.stops.length === 1 ? "stop" : "stops"} planned</span></span>
       </button>}
       {!where ? <WhereCard onPick={() => setPicking(true)} />
-        : busy ? <p className="flex items-center gap-2 py-6 text-sm l-soft"><Loader2 size={16} className="animate-spin" aria-hidden="true" />Finding places…</p>
-        : err ? <Note tone="bad">{err}</Note>
+        : busy ? <p className="flex items-center gap-2 py-6 text-sm l-soft" role="status"><Loader2 size={16} className="animate-spin" aria-hidden="true" />{slow ? "Still looking. The map is busy right now, a few more seconds…" : "Finding places…"}</p>
+        : err ? <div className="space-y-2"><Note tone="bad">{err}</Note>
+            <button type="button" className="l-btn" onClick={() => redo.current?.()}>Try again</button></div>
         : <>
           {searched ? <h2 className="text-lg font-black">Results for “{searched}”</h2>
             : <h2 className="text-lg font-black">{rated.length ? "Top rated near you" : "Near you"}</h2>}
@@ -220,8 +244,13 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
   useEffect(() => {
     let live = true;
     api<{ place: Place; summary: any; reviews: Review[] }>(`/api/local/place/${encodeURIComponent(id)}${where ? `?lat=${where.lat}&lon=${where.lon}` : ""}`)
-      .then((r) => { if (!live) return; setPlace(r.place); setSummary(r.summary); setReviews(r.reviews); })
-      .catch((e) => live && setErr(e.message));
+      .then((r) => {
+        if (!live) return;
+        // The map servers may be busy: a place the app already has still opens, with its reviews.
+        if (r.place) setPlace(r.place); else if (!from) setErr("This place's details couldn't load right now. Try again in a minute.");
+        setSummary(r.summary); setReviews(r.reviews);
+      })
+      .catch((e) => live && setErr(from ? "Reviews couldn't load right now. Try again in a minute." : e.message));
     return () => { live = false; };
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = reviews.find((r) => r.mine);
@@ -256,7 +285,7 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
       {reviews.length ? <ul className="space-y-0">{reviews.map((r) => <li key={r.userId} className="border-t l-line py-3">
         <div className="flex items-center gap-2"><b className="text-sm">{r.mine ? "You" : r.author}</b><Stars value={r.rating} size={12} /><span className="ml-auto text-[12px] l-faint">{new Date(r.updatedAt).toLocaleDateString(undefined, { month: "short", year: "numeric" })}</span></div>
         {r.body && <p className="mt-1 whitespace-pre-line text-[14px] leading-relaxed">{r.body}</p>}
-      </li>)}</ul> : <Note>No reviews yet. Been here? Yours would be the first.</Note>}
+      </li>)}</ul> : err ? <Note tone="bad">{err}</Note> : <Note>No reviews yet. Been here? Yours would be the first.</Note>}
     </section>
   </article>;
 }
@@ -343,7 +372,7 @@ function TripsTab({ trips, onOpen, onCreate, onPlan }: { trips: Trip[]; onOpen: 
   </section>;
 }
 
-function TripView({ trip, onBack, onChange, onDelete, onPlan, onOpenPlace }: { trip: Trip; onBack: () => void; onChange: (t: Trip) => void; onDelete: () => void; onPlan: (day: string) => void; onOpenPlace: (id: string) => void }) {
+function TripView({ trip, onBack, onChange, onDelete, onPlan, onOpenPlace }: { trip: Trip; onBack: () => void; onChange: (t: Trip) => void; onDelete: () => void; onPlan: (day: string) => void; onOpenPlace: (stop: TripStop) => void }) {
   const days = tripDays(trip);
   const [day, setDay] = useState(days.includes(todayKey()) ? todayKey() : days[0]);
   const [confirm, setConfirm] = useState(false);
@@ -356,7 +385,7 @@ function TripView({ trip, onBack, onChange, onDelete, onPlan, onOpenPlace }: { t
     {stops.length ? <ol className="space-y-0">{stops.map((s, i) => <li key={s.id} className="flex gap-3">
       <span className="w-16 shrink-0 pt-2 text-[12.5px] font-bold l-soft">{timeLabel(s.time)}</span>
       <span className="flex flex-col items-center"><CatTile cat={s.cat} size={36} />{i < stops.length - 1 && <span className="my-1 w-0.5 flex-1 l-sunk" style={{ minHeight: 16 }} />}</span>
-      <span className="min-w-0 flex-1 pb-4"><button type="button" disabled={!s.placeId} onClick={() => s.placeId && onOpenPlace(s.placeId)} className="block max-w-full truncate text-left text-[15px] font-bold">{s.name}</button>
+      <span className="min-w-0 flex-1 pb-4"><button type="button" disabled={!s.placeId} onClick={() => s.placeId && onOpenPlace(s)} className="block max-w-full truncate text-left text-[15px] font-bold">{s.name}</button>
         <span className="mt-1 flex flex-wrap gap-2">
           <label className="text-[12px] l-soft">Time <input type="time" value={s.time} onChange={(e) => e.target.value && onChange({ ...trip, stops: trip.stops.map((x) => (x.id === s.id ? { ...x, time: e.target.value } : x)) })} className="rounded-lg l-sunk px-2 py-1 text-[12px]" /></label>
           {s.lat !== undefined && s.lon !== undefined && <a className="text-[12px] font-bold l-accent" href={directions({ lat: s.lat, lon: s.lon, name: s.name })} target="_blank" rel="noreferrer">Directions</a>}
@@ -382,7 +411,7 @@ function PlanView({ where, trips, tripId, day: startDay, onBack, onAdd, onPick }
     e.preventDefault();
     if (!where) { onPick(); return; }
     setBusy(true); setErr(""); setPlan(null);
-    try { setPlan(await api(`/api/local/plan`, { method: "POST", body: JSON.stringify({ lat: where.lat, lon: where.lon, day, people, kids, wants }) })); }
+    try { setPlan(await api(`/api/local/plan`, { method: "POST", body: JSON.stringify({ lat: where.lat, lon: where.lon, day, people, kids, wants }), timeoutMs: 75_000 })); }
     catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   };
   const addAll = () => {

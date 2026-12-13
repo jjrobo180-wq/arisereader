@@ -27,7 +27,7 @@ test("places from OpenStreetMap: named, one each, nearest first, with kind, addr
   assert.equal(list.find((p) => p.id === "osm:w2")!.cat, "outdoors");
   assert.equal(list[0].cat, "coffee");
   assert.equal(placeFromOsm({ type: "node", id: 9, lat: 1, lon: 1, tags: {} }), null, "no name, not a place");
-  assert.match(nearbyQuery(["food", "coffee"], HERE.lat, HERE.lon, 4), /nwr\(around:4000,39\.73920,-104\.99030\)\["name"\]\["amenity"~"\^\(restaurant\|fast_food\|food_court\|ice_cream\)\$"\];/);
+  assert.match(nearbyQuery(["food", "coffee"], HERE.lat, HERE.lon, 4), /nwr\["amenity"~"\^\(restaurant\|fast_food\|food_court\|ice_cream\)\$"\]\["name"\]\(39\.70303,-105\.03703,39\.77537,-104\.94357\);/);
   assert.equal(placeQuery("osm:w2"), "[out:json][timeout:15];way(2);out center tags;");
   assert.equal(placeQuery("osm:x2; out"), null);
   assert.equal(milesText(1.609), "1.0 mi");
