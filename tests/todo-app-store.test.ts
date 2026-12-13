@@ -21,7 +21,8 @@ test("the home page: a bar on top, a button in the hero, and the FAQ says yes", 
   for (const p of ["client/public/educator.html", "client/public/iphone-duo/index.html", "client/public/iphone-duo-to-do-app/index.html"]) {
     const s = read(p);
     assert.ok(!s.includes("A native iPhone app is on the way"), p);
-    assert.ok(s.includes("free on the App Store for iPhone and iPad"), p);
+    // The home page's FAQ names every Apple device (Dec 13, 2026); the iPhone Duo pages still say iPhone and iPad.
+    assert.ok(s.includes(p.endsWith("educator.html") ? "free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV." : "free on the App Store for iPhone and iPad"), p);
   }
 });
 
