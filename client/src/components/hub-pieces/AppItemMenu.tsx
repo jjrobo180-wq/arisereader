@@ -52,7 +52,7 @@ export default function AppItemMenu({ name, actions, open, setOpen, className = 
     return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
   }, [open, setOpen]);
   if (!actions.length) return null;
-  return <div ref={box} className={`relative flex shrink-0 items-center ${className}`}>
+  return <div ref={box} data-item-menu="" className={`relative flex shrink-0 items-center ${className}`}>
     <button ref={btn} type="button" onClick={(e) => { e.stopPropagation(); setOpen(!open); }} aria-label={`More for ${name}`} aria-haspopup="menu" aria-expanded={open} data-testid="app-item-more"
       className={`flex h-9 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:opacity-100 ${open ? "opacity-100" : "opacity-0 group-hover/navitem:opacity-100 max-md:hidden"}`}>
       <MoreHorizontal className="h-4 w-4" />

@@ -102,3 +102,13 @@ test("the ⋯ menu on a menu row sits on the screen, so a narrow side menu never
   assert.match(src, /Math\.max\(edge, Math\.min\(b\.right - w, window\.innerWidth - w - edge\)\)/, "kept inside the window");
   assert.ok(!/className="absolute right-0 top-full z-\[80\]/.test(src), "no longer hangs off the row inside the side menu");
 });
+
+test("a hovered menu row shows only its ⋯, so the plugin's name isn't cut short (Dec 12, 2026)", () => {
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\.quiet-pinrow:is\(:hover, :focus-within\) \.group\\\/navitem > \[data-item-menu\],/);
+  assert.match(css, /\.quiet-pinrow \.group\\\/navitem > \[data-item-menu\]:has\(\[aria-expanded="true"\]\) \{ display: flex !important; \}/);
+  assert.ok(!/\.quiet-pinrow:is\(:hover, :focus-within\) \.menu-star \{ display: inline-flex; \}/.test(css), "the unpinned star stays hidden (Pin is in the ⋯ menu)");
+  assert.match(readFileSync("client/src/components/hub-pieces/AppItemMenu.tsx", "utf8"), /data-item-menu=""/);
+  // Tasks, Calendar and Notes rows get the same treatment.
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /essentials\.map\(\(k\) => <div key=\{`ess-\$\{k\}`\} className="quiet-pinrow">/);
+});

@@ -629,11 +629,12 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
    short. They now take no room until the row is hovered or has focus; a pinned star stays. The menu can also be
    dragged wider (QuietMenuResizer). */
 @media (hover: hover) {
+  /* Hovered or with its ⋯ open, a row shows only the ⋯ (Dec 12, 2026: the ×, the arrows and the star all appeared
+     and cut the name to "Bills & …"). Pin, Move up/down and Remove are all in the ⋯ menu; a pinned star stays. */
   .quiet-pinrow .group\/navitem > :not(:first-child) { display: none !important; }
-  .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > :not(:first-child),
-  .quiet-pinrow .group\/navitem > :has([aria-expanded="true"]) { display: flex !important; }
+  .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > [data-item-menu],
+  .quiet-pinrow .group\/navitem > [data-item-menu]:has([aria-expanded="true"]) { display: flex !important; }
   .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
-  .quiet-pinrow:is(:hover, :focus-within) .menu-star { display: inline-flex; }
   /* Showing the tools must not move the menu (the owner's video, Dec 12, 2026: "Fix the jumping menu"). The ⋯ and
      the stacked arrows are taller than a row, so a hovered row grew and pushed everything under it down, and a long
      name squeezed by the tools wrapped onto a second line. The pointer then left the row, the tools hid, and it

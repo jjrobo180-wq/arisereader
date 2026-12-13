@@ -2140,7 +2140,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             {/* Tasks, Calendar and Notes in their own section under Home, always open (Dec 12, 2026). */}
             {(() => { const { essentials } = splitMenuEssentials(lifeMenuKeys, (k) => k); return essentials.length > 0 && <>
               <div className="quiet-group plm-pinned-head" data-testid="quiet-essentials">Essentials</div>
-              {renderSectionItems(essentials, true)}
+              {essentials.map((k) => <div key={`ess-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}</div>)}
             </>; })()}
             {/* Pinned: starred plugins on top, 20 at most; then the plugins in groups, each folded under its name
                 (shared/menuGroups.ts, Dec 7, 2026). */}
