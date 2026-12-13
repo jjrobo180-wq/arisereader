@@ -39,3 +39,10 @@ test("the plain phone look keeps fitness pages and the App Store card grey, not 
   assert.match(css, /html:has\(\[data-phone-look="lilac"\]:not\(\[data-phone-night\]\)\)\[data-fit-duo="light"\] \{/);
   assert.match(css, /\[data-phone-look="lilac"\]:not\(\[data-phone-night\]\) \[data-testid="get-todo-app"\] \{/);
 });
+
+test("a guided session's blurb never names a length that can disagree with the minutes shown beside it", async () => {
+  const { SESSIONS } = await import("../shared/fitSessions");
+  const words = /\b(one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty|thirty|\d+)[ -](minutes?|min)\b/i;
+  // Couch to 5K blurbs give the running time, worked out from the plan itself.
+  for (const s of SESSIONS.filter((x) => x.category !== "c25k")) assert.doesNotMatch(s.blurb, words, s.id);
+});
