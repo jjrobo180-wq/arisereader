@@ -97,3 +97,14 @@ test("freshness, quick session and badges", () => {
   assert.equal(list.find((x) => x.id === "perfect1")?.earned, true);
   assert.equal(list.find((x) => x.id === "ten")?.have, 1);
 });
+
+test("Chores asks in the page before deleting, has a reward shop, feeds its widgets, and is in the new look", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../client/src/components/family-hub/Chores.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /confirmed\(|window\.confirm/);
+  assert.match(src, /data-testid="chore-delete-yes"|testId="chore-delete-yes"/);
+  assert.match(src, /function RewardsTab/);
+  assert.match(src, /starBalance\(family, m\.id\)/);
+  assert.match(src, /publishLifeWidgets\(\{ chores:/);
+  assert.match(src, /from "\.\.\/quiet-plugin\/QuietKit"/);
+});

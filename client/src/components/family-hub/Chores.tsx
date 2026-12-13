@@ -1,23 +1,26 @@
-// Chores: every chore a home has, picked from a catalog by room with how often, then done from Today, the task
-// list (shared/dailyCheckins.ts shows each chore due today there, and a tick in either place is the same tick),
-// the watch and widgets. XP, levels, the day streak, badges and how fresh each room is (shared/choreGame.ts) make
-// it rewarding; the swipe session ("Instead of scrolling") deals one chore per screen. Families still get owners,
-// weekly turns, stars and the week chart.
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+// Chores (a premium plugin): every chore a home has, picked from a catalog by room with how often, then done from
+// Today, the task list (shared/dailyCheckins.ts shows each chore due today there, and a tick in either place is the
+// same tick), the watch and widgets. XP, levels, the day streak, badges and how fresh each room is
+// (shared/choreGame.ts) make it rewarding; the swipe session ("Instead of scrolling") deals one chore per screen.
+// Families get owners, weekly turns, stars, a leaderboard and a reward shop to spend stars in (shared with Behavior).
+// Drawn in Arise To Do's new look (components/quiet-plugin); deleting asks in the page, not with a pop-up.
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
-import { Award, Brush, Check, CheckCircle2, Gem, Hourglass, House, Sparkles, Sprout, ChevronLeft, ChevronRight, ChevronUp, Flame, Pencil, Plus, Repeat2, Search, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
-import { addDays, choreDoneOn, choreDueOn, choreOwner, choreWindow, toggleChore, weekStart, type Chore, type ChoreUnit, type Family } from "@shared/familyHub";
+import { Award, Check, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Flame, Gift, Pencil, Plus, Repeat2, Search, Sprout, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";
+import { addDays, choreDoneOn, choreDueOn, choreOwner, choreWindow, starBalance, toggleChore, weekStart, type Chore, type ChoreUnit, type Family, type Member } from "@shared/familyHub";
 import { CHORE_CATALOG, CHORE_CATEGORIES, CHORE_PACKS, FREQ_CHOICES, FREQ_CODES, catalogById, categoryOf, choreFromCatalog, freqLabel, type CatalogChore, type ChoreFreq } from "@shared/choreCatalog";
 import { badges, bestStreak, freshness, homeScore, lastDone, lastWeek, levelOf, minutesLeft, perfectDay, quickQueue, rooms, streak, totalXp, xpFor } from "@shared/choreGame";
-import { Avatar, Label, MemberPicker, MemberTag, Modal, Panel, confirmed, danger, inputClass, memberOf, plain, primary, shortDate, soft, stickyFoot, type SectionProps } from "./ui";
+import { memberOf, shortDate, type SectionProps } from "./ui";
 import { ShareButton } from "./ShareLink";
 import { SwipeFeed, type SwipeFeedHandle } from "@/components/swipe/SwipeFeed";
 import { confetti, tap } from "@/lib/celebrate";
+import { publishLifeWidgets } from "@/lib/duoBoard";
 import { ChoreGlyph, PACK_ICON, RoomGlyph } from "./choreIcons";
+import { QpAvatar, QpBar, QpButton, QpCard, QpChips, QpEmpty, QpField, QpHead, QpPage, QpRing, QpSection, QpSheet, QpStat, QpTabs, QpTag, QpWeek } from "../quiet-plugin/QuietKit";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-type Tab = "today" | "mine" | "add" | "progress" | "week";
-const colorOf = (c: Pick<Chore, "cat"> | undefined) => categoryOf(c?.cat)?.color || "#7c5cff";
+type Tab = "today" | "mine" | "add" | "progress" | "week" | "rewards";
+const colorOf = (c: Pick<Chore, "cat"> | undefined) => categoryOf(c?.cat)?.color || "#787774";
 const mins = (n: number) => (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ""}` : `${n} min`);
 
 type Draft = {
@@ -43,6 +46,19 @@ function choiceOf(d: Pick<Draft, "unit" | "every" | "days" | "flex">): string {
   if (d.unit === "month") return d.every === 1 ? "m" : d.every === 3 ? "3m" : d.every === 6 ? "6m" : d.every === 12 ? "y" : "custom";
   return "custom";
 }
+/** A draft as the chore it becomes. */
+export function choreFromDraft(d: Draft, today: string, makeId: () => string): Chore | null {
+  const title = d.title.trim().slice(0, 120);
+  if (!title) return null;
+  const chore: Chore = { id: d.id || makeId(), title, memberId: d.mode === "one" ? d.memberId : "", rotation: d.mode === "rotate" ? d.rotation : [], days: d.unit === "week" && !d.flex ? d.days : [], points: Math.max(0, Math.min(100, Math.round(d.points) || 0)), start: d.start || today };
+  if (d.unit !== "week" || d.every > 1) chore.unit = d.unit;
+  if (d.every > 1) chore.every = Math.min(365, Math.round(d.every));
+  if (d.flex && !(d.unit === "day" && d.every === 1)) chore.flex = true;
+  if (d.cat) chore.cat = d.cat;
+  if (d.icon) chore.icon = d.icon;
+  if (d.mins) chore.mins = Math.max(1, Math.min(600, Math.round(d.mins)));
+  return chore;
+}
 
 export default function Chores({ family, setFamily, today, makeId, say }: SectionProps) {
   const [tab, setTab] = useState<Tab>(() => (family.chores.length ? "today" : "add"));
@@ -50,13 +66,27 @@ export default function Chores({ family, setFamily, today, makeId, say }: Sectio
   useIntent("chores", (i) => { if (i.focus?.startsWith("chore:")) { setTab("today"); scrollToFocus(i.focus); } });
   const [who, setWho] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [removing, setRemoving] = useState<Chore | null>(null);
   const [session, setSession] = useState(false);
   const [pop, setPop] = useState<{ id: string; xp: number } | null>(null);
-  const data = family;
 
   const due = family.chores.filter((c) => choreDueOn(c, today, family.choreDone) && (!who || choreOwner(c, today) === who));
   const doneToday = due.filter((c) => !!choreDoneOn(family, c.id, today));
-  const xp = totalXp(data, who || undefined), lvl = levelOf(xp), st = streak(data, today, who || undefined);
+  const xp = totalXp(family, who || undefined), lvl = levelOf(xp), st = streak(family, today, who || undefined);
+
+  // The Chores widgets (Home Screen and Lock Screen): today, this week's stars, what's next and a reward in reach.
+  useEffect(() => {
+    const allDue = family.chores.filter((c) => choreDueOn(c, today, family.choreDone));
+    const from = weekStart(today);
+    const board = family.members.map((m) => ({ name: m.name, emoji: "", points: family.choreDone.filter((d) => d.memberId === m.id && d.date >= from).reduce((s, d) => s + (d.points || 0), 0) })).sort((a, b) => b.points - a.points);
+    const cheapest = [...family.rewards].sort((a, b) => a.cost - b.cost)[0];
+    const leader = family.members[0];
+    publishLifeWidgets({ chores: {
+      done: allDue.filter((c) => !!choreDoneOn(family, c.id, today)).length, due: allDue.length, board,
+      next: allDue.filter((c) => !choreDoneOn(family, c.id, today)).slice(0, 4).map((c) => ({ title: c.title, who: memberOf(family, choreOwner(c, today))?.name || "Anyone", points: xpFor(c) })),
+      reward: cheapest && leader ? { name: cheapest.title, have: starBalance(family, leader.id).balance, cost: cheapest.cost } : null,
+    } });
+  }, [family.chores, family.choreDone, family.members, family.rewards, family.redemptions, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Tick or untick, with the rewards: XP, level up, a perfect day. */
   const tick = (c: Chore, date = today) => {
@@ -70,15 +100,15 @@ export default function Chores({ family, setFamily, today, makeId, say }: Sectio
     if (after > before) { confetti(2); tap("success"); say(`Level ${after}! You're now a ${levelOf(totalXp(family) + gained).title}!`); return; }
     const all = family.chores.filter((x) => choreDueOn(x, date, family.choreDone));
     const left = all.filter((x) => x.id !== c.id && !choreDoneOn(family, x.id, date));
-    if (date === today && all.length > 1 && !left.length) { confetti(); tap("success"); say("Perfect day — every chore done!"); }
+    if (date === today && all.length > 1 && !left.length) { confetti(); tap("success"); say("Perfect day: every chore done!"); }
     else say(`${c.title} · +${gained} XP${c.points ? ` · +${c.points} star${c.points === 1 ? "" : "s"}` : ""}`);
   };
 
-  const addChore = (chore: Chore) => setFamily((f) => ({ ...f, chores: [...f.chores, chore] }));
   const quickAdd = (item: CatalogChore) => {
-    addChore(choreFromCatalog(item, FREQ_CODES[item.freq], makeId(), today));
+    const chore = choreFromCatalog(item, FREQ_CODES[item.freq], makeId(), today);
+    setFamily((f) => ({ ...f, chores: [...f.chores, chore] }));
     tap("light");
-    say(`Added ${item.title} · ${freqLabel(choreFromCatalog(item, FREQ_CODES[item.freq], "x", today))}`);
+    say(`Added ${item.title} · ${freqLabel(chore)}`);
   };
   const addPack = (ids: string[]) => {
     const have = new Set(family.chores.map((c) => c.title.toLowerCase()));
@@ -89,43 +119,48 @@ export default function Chores({ family, setFamily, today, makeId, say }: Sectio
     setTab("today");
   };
   const save = (d: Draft) => {
-    const title = d.title.trim().slice(0, 120);
-    if (!title) return;
-    const old = family.chores.find((c) => c.id === d.id);
-    const chore: Chore = { id: d.id || makeId(), title, memberId: d.mode === "one" ? d.memberId : "", rotation: d.mode === "rotate" ? d.rotation : [], days: d.unit === "week" && !d.flex ? d.days : [], points: Math.max(0, Math.min(100, Math.round(d.points) || 0)), start: d.start || today };
-    if (d.unit !== "week" || d.every > 1) chore.unit = d.unit;
-    if (d.every > 1) chore.every = Math.min(365, Math.round(d.every));
-    if (d.flex && !(d.unit === "day" && d.every === 1)) chore.flex = true;
-    if (d.cat) chore.cat = d.cat;
-    if (d.icon) chore.icon = d.icon;
-    if (d.mins) chore.mins = Math.max(1, Math.min(600, Math.round(d.mins)));
+    const chore = choreFromDraft(d, today, makeId);
+    if (!chore) return;
+    const old = family.chores.some((c) => c.id === chore.id);
     setFamily((f) => ({ ...f, chores: old ? f.chores.map((c) => (c.id === chore.id ? chore : c)) : [...f.chores, chore] }));
     setDraft(null);
-    say(old ? "Chore saved" : `Added ${title} · ${freqLabel(chore)}`);
+    say(old ? "Chore saved" : `Added ${chore.title} · ${freqLabel(chore)}`);
   };
   const remove = (c: Chore) => {
-    if (!confirmed(`Delete "${c.title}"? What you've already done still counts.`)) return;
     setFamily((f) => ({ ...f, chores: f.chores.filter((x) => x.id !== c.id) }));
-    setDraft(null);
+    setRemoving(null); setDraft(null);
     say("Chore deleted");
   };
 
-  const tabs: { id: Tab; label: string }[] = [{ id: "today", label: "Today" }, { id: "mine", label: `My chores${family.chores.length ? ` · ${family.chores.length}` : ""}` }, { id: "add", label: "Add" }, { id: "progress", label: "Progress" }, { id: "week", label: "Week" }];
+  const tabs: { id: Tab; label: string; count?: number; testId?: string }[] = [
+    { id: "today", label: "Today", count: due.length - doneToday.length, testId: "chores-tab-today" }, { id: "mine", label: "My chores", count: family.chores.length, testId: "chores-tab-mine" },
+    { id: "add", label: "Add", testId: "chores-tab-add" }, { id: "progress", label: "Progress", testId: "chores-tab-progress" }, { id: "week", label: "Week", testId: "chores-tab-week" },
+    ...(family.members.length ? [{ id: "rewards" as Tab, label: "Rewards", testId: "chores-tab-rewards" }] : []),
+  ];
+  const home = homeScore(family, today), left = minutesLeft(family, today);
 
-  return <div className="space-y-5">
-    {tab === "today" || tab === "progress" ? <Hero family={family} today={today} lvl={lvl} xp={xp} streakDays={st.days} alive={st.aliveToday} doneCount={doneToday.length} dueCount={due.length}
-      onSession={() => setSession(true)} action={<ShareButton target="chores" title="Chore chart" say={say} />} />
-      : <div className="flex items-center justify-between gap-3"><h1 className="text-2xl font-black tracking-tight text-[#232139]">Chores<span className="text-[#7866e1]">.</span></h1><span className="inline-flex items-center gap-1.5 rounded-full bg-[#1c1932] px-3 py-1.5 text-xs font-black text-white">Lv {lvl.level} · <Flame size={13} className="fill-orange-400 text-orange-400" />{st.days}</span></div>}
+  return <QpPage testId="chores-app">
+    <QpHead trail={`Chores · ${shortDate(today, { weekday: "long", month: "short", day: "numeric" })}`} title={family.chores.length ? `Level ${lvl.level} · ${lvl.title}` : "Chores"}
+      sub={family.chores.length ? `${xp.toLocaleString()} XP · ${lvl.next} to level ${lvl.level + 1}` : `About ${CHORE_CATALOG.length} chores by room, any schedule. They show up in your task list on the right days.`}
+      actions={<ShareButton target="chores" title="Chore chart" say={say} />} />
 
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="tablist">
-      {tabs.map((t) => <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`chores-tab-${t.id}`}
-        className={`min-h-11 shrink-0 rounded-2xl px-4 text-sm font-extrabold transition ${tab === t.id ? "bg-[#1c1932] text-white shadow-lg shadow-violet-900/10" : "bg-white text-slate-500 ring-1 ring-slate-200 hover:text-slate-800"}`}>{t.label}</button>)}
-    </div>
+    {family.chores.length > 0 && <>
+      <div className="qp-grid is-4" style={{ marginBottom: 12 }}>
+        <div className="qp-stat" style={{ display: "flex", alignItems: "center", gap: 10 }}><QpRing value={doneToday.length} total={due.length} size={46} /><span><span className="qp-stat-label">Today</span><span className="qp-stat-value" style={{ fontSize: 18 }}>{due.length ? (doneToday.length === due.length ? "All done" : `${due.length - doneToday.length} to go`) : "Rest day"}</span></span></div>
+        <QpStat label="Streak" value={<span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><Flame size={16} className={st.days ? "qp-warn" : "qp-faint"} />{st.days} day{st.days === 1 ? "" : "s"}</span>} note={st.days && !st.aliveToday ? "Do one today to keep it" : st.days ? "Going strong" : "Start one today"} />
+        <QpStat label="Home" value={`${home}% fresh`} note={left ? `${mins(left)} left today` : "Nothing waiting"} />
+        <QpStat label="Level" value={lvl.level} note={<span style={{ display: "block", marginTop: 4 }}><QpBar value={lvl.into / lvl.need} label="Level progress" /></span>} />
+      </div>
+      <button type="button" className="qp-card" style={{ display: "flex", width: "100%", alignItems: "center", gap: 12, textAlign: "left", marginBottom: 14 }} onClick={() => setSession(true)} data-testid="chores-session">
+        <span style={{ display: "grid", placeItems: "center", width: 36, height: 36, borderRadius: 8, background: "var(--q-raised)" }}><Zap size={18} /></span>
+        <span style={{ flex: 1 }}><span className="qp-strong" style={{ display: "block" }}>Instead of scrolling</span><span className="qp-muted" style={{ fontSize: 13 }}>Swipe through quick chores, one at a time</span></span>
+        <ChevronRight size={18} className="qp-faint" />
+      </button>
+    </>}
 
-    {family.members.length > 0 && tab !== "add" && <div className="flex flex-wrap gap-2">
-      <button onClick={() => setWho("")} aria-pressed={!who} className={`min-h-10 rounded-xl px-4 text-xs font-bold ring-1 ${!who ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-500 ring-slate-200"}`}>Everyone</button>
-      {family.members.map((m) => <button key={m.id} onClick={() => setWho(who === m.id ? "" : m.id)} aria-pressed={who === m.id} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3 text-xs font-bold text-slate-600 ring-1 ring-slate-200" style={who === m.id ? { background: m.color, color: "#fff", boxShadow: `0 0 0 1px ${m.color}` } : undefined}><span className="flex h-5 w-5 items-center justify-center rounded-full bg-black/10 text-[10px] font-black">{m.name.slice(0, 1).toUpperCase()}</span>{m.name}</button>)}
-    </div>}
+    <QpTabs value={tab} onChange={setTab} tabs={tabs} label="Chores pages" />
+
+    {family.members.length > 0 && tab !== "add" && tab !== "rewards" && <div style={{ marginBottom: 14 }}><QpChips scroll value={who} onChange={setWho} label="Whose chores" options={[["", "Everyone"], ...family.members.map((m) => [m.id, m.name] as [string, string])]} /></div>}
 
     {tab === "today" && <TodayTab family={family} today={today} due={due} pop={pop} tick={tick} edit={(c) => setDraft(draftFrom(c, today))} goAdd={() => setTab("add")} onSession={() => setSession(true)} />}
     {tab === "mine" && <MineTab family={family} today={today} who={who} edit={(c) => setDraft(draftFrom(c, today))} goAdd={() => setTab("add")} />}
@@ -133,99 +168,64 @@ export default function Chores({ family, setFamily, today, makeId, say }: Sectio
       custom={() => setDraft(draftNew({ title: "", icon: "", mins: 10, cat: "" }, FREQ_CODES.w, today))} />}
     {tab === "progress" && <ProgressTab family={family} today={today} who={who} />}
     {tab === "week" && <WeekTab family={family} today={today} who={who} tick={tick} edit={(c) => setDraft(draftFrom(c, today))} />}
+    {tab === "rewards" && <RewardsTab family={family} setFamily={setFamily} today={today} makeId={makeId} say={say} />}
 
     {draft && <ChoreSheet draft={draft} family={family} today={today} onClose={() => setDraft(null)} onSave={save}
-      onDelete={draft.id ? () => { const c = family.chores.find((x) => x.id === draft.id); if (c) remove(c); } : undefined} />}
+      onDelete={draft.id ? () => { const c = family.chores.find((x) => x.id === draft.id); if (c) setRemoving(c); } : undefined} />}
+    {removing && <QpSheet title={`Delete “${removing.title}”?`} onClose={() => setRemoving(null)} testId="chore-delete">
+      <p className="qp-muted" style={{ margin: "0 0 14px" }}>It comes off your list and your task list. What you've already done still counts for XP, streaks and badges.</p>
+      <div className="qp-grid is-2"><QpButton big wide onClick={() => setRemoving(null)}>Keep it</QpButton><QpButton big wide kind="danger" onClick={() => remove(removing)} testId="chore-delete-yes"><Trash2 size={15} />Delete</QpButton></div>
+    </QpSheet>}
     {session && <QuickSession family={family} today={today} tick={tick} onClose={() => setSession(false)} />}
-  </div>;
-}
-
-/* ─── The top card: level, XP, streak, today's ring ─── */
-function Hero({ family, today, lvl, xp, streakDays, alive, doneCount, dueCount, onSession, action }: {
-  family: Family; today: string; lvl: ReturnType<typeof levelOf>; xp: number; streakDays: number; alive: boolean; doneCount: number; dueCount: number; onSession: () => void; action: ReactNode;
-}) {
-  const pct = dueCount ? doneCount / dueCount : 0, R = 34, C = 2 * Math.PI * R;
-  const home = homeScore(family, today), left = minutesLeft(family, today);
-  return <section className="relative overflow-hidden rounded-[1.75rem] bg-[radial-gradient(120%_120%_at_0%_0%,#8b6dff_0%,#5b3fe0_45%,#221a4d_100%)] p-5 text-white shadow-[0_18px_50px_#4b2fd133] sm:p-6">
-    <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-[11px] font-extrabold uppercase tracking-[.2em] text-white/70">Chores · {shortDate(today, { weekday: "long", month: "short", day: "numeric" })}</p>
-        <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Level {lvl.level} · {lvl.title}</h1>
-      </div>
-      <div className="shrink-0 [&_button]:bg-white/15 [&_button]:text-white [&_button]:ring-0">{action}</div>
-    </div>
-    <div className="mt-4 flex items-center gap-4">
-      <div className="relative h-24 w-24 shrink-0">
-        <svg viewBox="0 0 80 80" className="h-24 w-24 -rotate-90"><circle cx="40" cy="40" r={R} fill="none" stroke="#ffffff26" strokeWidth="9" /><circle cx="40" cy="40" r={R} fill="none" stroke="#7fffd4" strokeWidth="9" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} className="transition-all duration-700" /></svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center"><span className="text-2xl font-black leading-none">{doneCount}<span className="text-sm text-white/60">/{dueCount}</span></span><span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider text-white/70">today</span></div>
-      </div>
-      <div className="min-w-0 flex-1 space-y-2.5">
-        <div><div className="flex justify-between text-[11px] font-bold text-white/75"><span>{xp.toLocaleString()} XP</span><span>{lvl.next} to level {lvl.level + 1}</span></div>
-          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full bg-gradient-to-r from-[#7fffd4] to-[#ffe27a] transition-all duration-700" style={{ width: `${(lvl.into / lvl.need) * 100}%` }} /></div></div>
-        <div className="flex flex-wrap gap-2 text-xs font-extrabold">
-          <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${streakDays ? "bg-orange-400/25 text-orange-100" : "bg-white/10 text-white/70"}`}><Flame size={14} className={streakDays ? "fill-orange-300 text-orange-300" : ""} />{streakDays} day{streakDays === 1 ? "" : "s"}{streakDays && !alive ? " · keep it going" : ""}</span>
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1"><House size={13} aria-hidden="true" />Home {home}% fresh</span>
-          {left > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1"><Timer size={13} />{mins(left)} left</span>}
-        </div>
-      </div>
-    </div>
-    {family.chores.length > 0 && <button onClick={onSession} data-testid="chores-session" className="mt-4 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-white px-4 text-left text-[#241c52] shadow-lg transition active:scale-[.98]">
-      <span className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f1ecff] text-[#5b3fe0]"><Zap size={20} className="fill-[#5b3fe0]" /></span><span><span className="block text-sm font-black">Instead of scrolling</span><span className="block text-xs font-semibold text-slate-500">Swipe through quick chores, one at a time</span></span></span>
-      <ChevronRight size={20} className="text-slate-400" />
-    </button>}
-  </section>;
+  </QpPage>;
 }
 
 /* ─── A chore row ─── */
-function ChoreCard({ c, family, today, done, onTick, onEdit, pop, sub }: { c: Chore; family: Family; today: string; done: boolean; onTick: () => void; onEdit: () => void; pop?: number; sub?: ReactNode }) {
-  const owner = memberOf(family, choreOwner(c, today)), color = colorOf(c);
-  return <div data-focus={done ? undefined : `chore:${c.id}`} className={`group relative flex min-h-[4.5rem] items-center gap-3 rounded-2xl border p-2.5 pr-3 transition ${done ? "border-emerald-200 bg-emerald-50/70" : "border-[#ececf3] bg-white hover:border-violet-200"}`}>
-    <button onClick={onTick} aria-pressed={done} aria-label={`${c.title}${done ? ", done" : ""}`} data-testid={`chore-tick-${c.id}`}
-      className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl transition active:scale-90 ${done ? "bg-emerald-500 text-white" : ""}`} style={done ? undefined : { background: color + "1c" }}>
-      {done ? <Check size={24} strokeWidth={3} /> : <ChoreGlyph c={c} size={22} color={color} />}
-      {pop ? <span className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 animate-[xpPop_1.1s_ease-out_forwards] whitespace-nowrap rounded-full bg-[#1c1932] px-2 py-0.5 text-[11px] font-black text-[#ffe27a]">+{pop} XP</span> : null}
+function ChoreRow({ c, family, today, done, onTick, onEdit, pop, sub }: { c: Chore; family: Family; today: string; done: boolean; onTick: () => void; onEdit: () => void; pop?: number; sub?: ReactNode }) {
+  const owner = memberOf(family, choreOwner(c, today));
+  return <div className="qp-row" data-focus={done ? undefined : `chore:${c.id}`}>
+    <button type="button" onClick={onTick} aria-pressed={done} aria-label={`${c.title}${done ? ", done" : ""}`} data-testid={`chore-tick-${c.id}`}
+      style={{ position: "relative", display: "grid", placeItems: "center", width: 36, height: 36, flex: "none", borderRadius: 9, background: done ? "var(--q-strong)" : "var(--q-raised)", color: done ? "var(--q-bg)" : undefined, transition: "background .15s" }}>
+      {done ? <Check size={18} strokeWidth={3} /> : <ChoreGlyph c={c} size={18} color={colorOf(c)} />}
+      {pop ? <span style={{ position: "absolute", top: -14, left: "50%", transform: "translateX(-50%)", whiteSpace: "nowrap", borderRadius: 99, padding: "1px 7px", fontSize: 11, fontWeight: 600, background: "var(--q-strong)", color: "var(--q-bg)", animation: "xpPop 1.1s ease-out forwards" }}>+{pop} XP</span> : null}
     </button>
-    <button onClick={onEdit} className="min-w-0 flex-1 text-left">
-      <span className={`block truncate text-[15px] font-bold ${done ? "text-emerald-800 line-through decoration-2" : "text-slate-800"}`}>{c.title}</span>
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-semibold text-slate-500">
-        <span>{freqLabel(c)}</span>{c.mins ? <span>· {mins(c.mins)}</span> : null}{owner && <MemberTag member={owner} />}{sub}
-      </span>
+    <button type="button" onClick={onEdit} className="qp-row-main" style={{ textAlign: "left" }}>
+      <span className={`qp-row-title ${done ? "is-done" : ""}`}>{c.title}</span>
+      <span className="qp-row-sub">{freqLabel(c)}{c.mins ? ` · ${mins(c.mins)}` : ""}{owner ? ` · ${owner.name}` : ""}{sub}</span>
     </button>
-    {!done && <span className="hidden shrink-0 text-[11px] font-black text-violet-500 sm:block">+{xpFor(c)} XP</span>}
+    {!done && <span className="qp-row-end">+{xpFor(c)} XP</span>}
   </div>;
 }
 
 /* ─── Today ─── */
 function TodayTab({ family, today, due, pop, tick, edit, goAdd, onSession }: { family: Family; today: string; due: Chore[]; pop: { id: string; xp: number } | null; tick: (c: Chore, d?: string) => void; edit: (c: Chore) => void; goAdd: () => void; onSession: () => void }) {
-  if (!family.chores.length) return <Panel><div className="flex flex-col items-center py-8 text-center"><Brush size={48} className="text-violet-400" aria-hidden="true" /><p className="mt-3 text-lg font-black text-slate-800">Let's set up your home</p><p className="mt-1 max-w-sm text-sm text-slate-500">Pick chores from every room — {CHORE_CATALOG.length} to choose from — and say how often. They'll show up here and in your task list.</p><button onClick={goAdd} className={primary + " mt-4 min-h-12 px-6"}><Plus size={18} /> Pick my chores</button></div></Panel>;
+  if (!family.chores.length) return <QpEmpty title="Let's set up your home" action={<QpButton kind="main" big onClick={goAdd}><Plus size={16} />Pick my chores</QpButton>}>Pick chores from every room, {CHORE_CATALOG.length} to choose from, and say how often. They'll show up here and in your task list.</QpEmpty>;
   const isDone = (c: Chore) => !!choreDoneOn(family, c.id, today);
   const todo = due.filter((c) => !isDone(c)).sort((a, b) => (a.mins || 10) - (b.mins || 10)), finished = due.filter(isDone);
   const dueIds = new Set(due.map((c) => c.id));
   const stale = family.chores.filter((c) => !dueIds.has(c.id) && !choreDoneOn(family, c.id, today) && freshness(family, c, today) < 1).sort((a, b) => freshness(family, a, today) - freshness(family, b, today)).slice(0, 5);
   const quick = todo.filter((c) => (c.mins || 10) <= 5);
-  return <div className="space-y-5">
-    {todo.length > 0 && quick.length > 1 && <button onClick={onSession} className="flex w-full items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left ring-1 ring-amber-200">
-      <Zap size={22} className="shrink-0 text-amber-500" aria-hidden="true" /><span className="min-w-0 flex-1 text-sm font-bold text-amber-900">{quick.length} chores take 5 minutes or less. Knock them out in one swipe session.</span><ChevronRight size={18} className="text-amber-500" /></button>}
-    <Panel eyebrow={todo.length ? `${todo.length} to go` : due.length ? "All done" : "Today"} title={todo.length ? "Up next" : due.length ? "Every chore done today" : "Nothing due today"}>
-      {todo.length ? <div className="space-y-2">{todo.map((c) => <ChoreCard key={c.id} c={c} family={family} today={today} done={false} onTick={() => tick(c)} onEdit={() => edit(c)} pop={pop?.id === c.id ? pop.xp : 0}
-        sub={byWhen(c, today)} />)}</div>
-        : <p className="text-sm text-slate-500">{due.length ? "You showed up for your home today. That's how calm gets built. Come back tomorrow to keep the streak." : "A rest day. Enjoy it — or get ahead on something below."}</p>}
-    </Panel>
-    {stale.length > 0 && <Panel eyebrow="Getting stale" title="Get ahead">
-      <div className="space-y-2">{stale.map((c) => <ChoreCard key={c.id} c={c} family={family} today={today} done={false} onTick={() => tick(c)} onEdit={() => edit(c)} pop={pop?.id === c.id ? pop.xp : 0}
-        sub={<span className="text-amber-600">· last done {lastDone(family, c.id) ? shortDate(lastDone(family, c.id), { month: "short", day: "numeric" }) : "never"}</span>} />)}</div>
-    </Panel>}
-    {finished.length > 0 && <Panel eyebrow={`${finished.length} done`} title="Done today" collapseKey="chores-done-today">
-      <div className="space-y-2">{finished.map((c) => <ChoreCard key={c.id} c={c} family={family} today={today} done onTick={() => tick(c)} onEdit={() => edit(c)} />)}</div>
-    </Panel>}
-  </div>;
+  return <>
+    {todo.length > 0 && quick.length > 1 && <button type="button" className="qp-note is-warn" style={{ display: "flex", width: "100%", alignItems: "center", gap: 10, textAlign: "left", marginBottom: 14 }} onClick={onSession}>
+      <Zap size={16} /><span style={{ flex: 1 }}>{quick.length} chores take 5 minutes or less. Knock them out in one swipe session.</span><ChevronRight size={16} /></button>}
+    <QpSection title={todo.length ? `Up next · ${todo.length}` : due.length ? "Every chore done today" : "Nothing due today"}>
+      {todo.length ? <div className="qp-list">{todo.map((c) => <ChoreRow key={c.id} c={c} family={family} today={today} done={false} onTick={() => tick(c)} onEdit={() => edit(c)} pop={pop?.id === c.id ? pop.xp : 0} sub={byWhen(c, today)} />)}</div>
+        : <p className="qp-note">{due.length ? "You showed up for your home today. That's how calm gets built. Come back tomorrow to keep the streak." : "A rest day. Enjoy it, or get ahead on something below."}</p>}
+    </QpSection>
+    {stale.length > 0 && <QpSection title="Getting stale: get ahead">
+      <div className="qp-list">{stale.map((c) => <ChoreRow key={c.id} c={c} family={family} today={today} done={false} onTick={() => tick(c)} onEdit={() => edit(c)} pop={pop?.id === c.id ? pop.xp : 0}
+        sub={<span className="qp-warn"> · last done {lastDone(family, c.id) ? shortDate(lastDone(family, c.id), { month: "short", day: "numeric" }) : "never"}</span>} />)}</div>
+    </QpSection>}
+    {finished.length > 0 && <QpSection title={`Done today · ${finished.length}`}>
+      <div className="qp-list">{finished.map((c) => <ChoreRow key={c.id} c={c} family={family} today={today} done onTick={() => tick(c)} onEdit={() => edit(c)} />)}</div>
+    </QpSection>}
+  </>;
 }
 /** "today's the last day" / "by Thu, Dec 31" for an any-day chore. */
 function byWhen(c: Chore, today: string) {
   const w = choreWindow(c, today);
   if (!w) return null;
-  return <span className={w.to === today ? "font-bold text-rose-600" : "text-violet-600"}>· {w.to === today ? "last day today" : `by ${shortDate(w.to, { weekday: "short", month: "short", day: "numeric" })}`}</span>;
+  return <span className={w.to === today ? "qp-bad" : ""}> · {w.to === today ? "last day today" : `by ${shortDate(w.to, { weekday: "short", month: "short", day: "numeric" })}`}</span>;
 }
 
 /* ─── My chores, by room ─── */
@@ -236,26 +236,24 @@ function MineTab({ family, today, who, edit, goAdd }: { family: Family; today: s
     for (const c of list) m.set(c.cat || "", [...(m.get(c.cat || "") || []), c]);
     return [...m].sort((a, b) => (CHORE_CATEGORIES.findIndex((x) => x.id === a[0]) + 99) % 99 - (CHORE_CATEGORIES.findIndex((x) => x.id === b[0]) + 99) % 99);
   }, [list]);
-  if (!list.length) return <Panel><div className="py-8 text-center"><Sparkles size={36} className="mx-auto text-violet-400" aria-hidden="true" /><p className="mt-2 font-black text-slate-800">No chores yet</p><button onClick={goAdd} className={soft + " mt-3"}><Plus size={16} /> Add chores</button></div></Panel>;
-  return <div className="space-y-4">
+  if (!list.length) return <QpEmpty title="No chores yet" action={<QpButton kind="main" onClick={goAdd}><Plus size={15} />Add chores</QpButton>} />;
+  return <>
     {groups.map(([cat, chores]) => {
       const info = categoryOf(cat), fresh = chores.reduce((s, c) => s + freshness(family, c, today), 0) / chores.length;
-      return <Panel key={cat || "other"}>
-        <div className="mb-3 flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl text-2xl" style={{ background: (info?.color || "#7c5cff") + "1f" }}><RoomGlyph cat={info?.id} size={20} /></span>
-          <div className="min-w-0 flex-1"><p className="font-black text-slate-800">{info?.name || "My own"}</p><div className="mt-1 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${Math.round(fresh * 100)}%`, background: fresh > 0.8 ? "#22c55e" : fresh > 0.5 ? "#f59e0b" : "#ef4444" }} /></div><span className="text-[11px] font-bold text-slate-500">{Math.round(fresh * 100)}% fresh</span></div></div></div>
-        <div className="divide-y divide-slate-100">{chores.map((c) => {
+      return <QpSection key={cat || "other"} title={<><RoomGlyph cat={info?.id} size={15} />{info?.name || "My own"} · {chores.length}</>} end={<span style={{ display: "inline-flex", alignItems: "center", gap: 8, minWidth: 140 }}><span style={{ flex: 1 }}><QpBar value={fresh} tone={fresh > 0.8 ? "ok" : fresh > 0.5 ? "warn" : "bad"} label={`${info?.name || "My own"} freshness`} /></span>{Math.round(fresh * 100)}%</span>}>
+        <div className="qp-list">{chores.map((c) => {
           const last = lastDone(family, c.id), owner = c.rotation.length ? null : memberOf(family, c.memberId);
-          return <button key={c.id} onClick={() => edit(c)} className="flex w-full items-center gap-3 py-2.5 text-left">
-            <ChoreGlyph c={c} size={18} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-800">{c.title}</span><span className="block text-[11px] font-semibold text-slate-500">{freqLabel(c)}{c.rotation.length ? " · takes turns" : owner ? ` · ${owner.name}` : ""}{last ? ` · last ${shortDate(last, { month: "short", day: "numeric" })}` : ""}</span></span>
-            {choreDueOn(c, today, family.choreDone) && !choreDoneOn(family, c.id, today) && <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-700">TODAY</span>}
-            <Pencil size={15} className="shrink-0 text-slate-300" />
+          return <button key={c.id} type="button" className="qp-row" onClick={() => edit(c)}>
+            <ChoreGlyph c={c} size={17} color={colorOf(c)} />
+            <span className="qp-row-main"><span className="qp-row-title">{c.title}</span><span className="qp-row-sub">{freqLabel(c)}{c.rotation.length ? " · takes turns" : owner ? ` · ${owner.name}` : ""}{last ? ` · last ${shortDate(last, { month: "short", day: "numeric" })}` : ""}</span></span>
+            {choreDueOn(c, today, family.choreDone) && !choreDoneOn(family, c.id, today) && <QpTag tone="accent">Today</QpTag>}
+            <Pencil size={14} className="qp-faint" />
           </button>;
         })}</div>
-      </Panel>;
+      </QpSection>;
     })}
-    <button onClick={goAdd} className={soft + " w-full min-h-12"}><Plus size={17} /> Add more chores</button>
-  </div>;
+    <div style={{ marginTop: 16 }}><QpButton wide big onClick={goAdd}><Plus size={16} />Add more chores</QpButton></div>
+  </>;
 }
 
 /* ─── The catalog ─── */
@@ -265,38 +263,32 @@ function AddTab({ family, today, pick, quickAdd, addPack, custom }: { family: Fa
   const have = new Set(family.chores.map((c) => c.title.toLowerCase()));
   const term = q.trim().toLowerCase();
   const items = CHORE_CATALOG.filter((c) => (!cat || c.cat === cat) && (!term || c.title.toLowerCase().includes(term) || categoryOf(c.cat)?.name.toLowerCase().includes(term)));
-  return <div className="space-y-5">
-    {!term && !cat && <div>
-      <p className="mb-2 px-1 text-[11px] font-black uppercase tracking-[.14em] text-slate-500">Start with a pack</p>
-      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 [scrollbar-width:none]">
-        {CHORE_PACKS.map((p) => <button key={p.id} onClick={() => addPack(p.chores)} className="w-60 shrink-0 snap-start rounded-3xl bg-gradient-to-br from-[#f4f0ff] to-white p-4 text-left ring-1 ring-violet-100 transition active:scale-[.98]">
-          {(() => { const I = PACK_ICON[p.id] ?? Sparkles; return <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-100 text-violet-600"><I size={22} aria-hidden="true" /></span>; })()}<p className="mt-3 font-black text-slate-800">{p.name}</p><p className="mt-1 text-xs leading-5 text-slate-500">{p.blurb}</p>
-          <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-violet-600 px-3 py-1 text-xs font-black text-white"><Plus size={13} /> Add {p.chores.length}</p>
-        </button>)}
-      </div>
-    </div>}
-    <div className="relative"><Search size={17} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${CHORE_CATALOG.length} chores`} className={inputClass + " min-h-12 rounded-2xl pl-10"} aria-label="Search chores" data-testid="chores-search" /></div>
-    <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-      <button onClick={() => setCat("")} aria-pressed={!cat} className={`min-h-10 shrink-0 rounded-full px-4 text-xs font-extrabold ring-1 ${!cat ? "bg-[#1c1932] text-white ring-[#1c1932]" : "bg-white text-slate-600 ring-slate-200"}`}>All</button>
-      {CHORE_CATEGORIES.map((c) => <button key={c.id} onClick={() => setCat(cat === c.id ? "" : c.id)} aria-pressed={cat === c.id} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-extrabold text-slate-600 ring-1 ring-slate-200" style={cat === c.id ? { background: c.color, color: "#fff", boxShadow: `0 0 0 1px ${c.color}` } : undefined}><RoomGlyph cat={c.id} size={15} color={cat === c.id ? "#fff" : c.color} />{c.name}</button>)}
-    </div>
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+  return <>
+    {!term && !cat && <QpSection title="Start with a pack">
+      <div className="qp-grid">{CHORE_PACKS.map((p) => { const I = PACK_ICON[p.id] ?? Sprout; return <button key={p.id} type="button" className="qp-card" style={{ textAlign: "left" }} onClick={() => addPack(p.chores)}>
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><I size={17} aria-hidden="true" /><span className="qp-strong" style={{ flex: 1 }}>{p.name}</span><QpTag><Plus size={11} />{p.chores.length}</QpTag></span>
+        <span className="qp-muted" style={{ display: "block", marginTop: 6, fontSize: 13 }}>{p.blurb}</span>
+      </button>; })}</div>
+    </QpSection>}
+    <div style={{ position: "relative", margin: "18px 0 10px" }}><Search size={16} className="qp-faint" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${CHORE_CATALOG.length} chores`} className="qp-field" style={{ paddingLeft: 36 }} aria-label="Search chores" data-testid="chores-search" /></div>
+    <QpChips scroll value={cat} onChange={(v) => setCat(v === cat ? "" : v)} label="Rooms" options={[["", "All"], ...CHORE_CATEGORIES.map((c) => [c.id, c.name] as [string, string])]} />
+    <div className="qp-list" style={{ marginTop: 10 }}>
       {items.map((item) => {
-        const added = have.has(item.title.toLowerCase()), color = categoryOf(item.cat)?.color || "#7c5cff";
-        return <div key={item.id} className={`relative flex min-h-[8.5rem] flex-col rounded-3xl p-3 ring-1 transition ${added ? "bg-emerald-50 ring-emerald-200" : "bg-white ring-slate-200 hover:ring-violet-300"}`}>
-          <button onClick={() => pick(item)} className="flex flex-1 flex-col text-left" aria-label={`${item.title}, choose how often`}>
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl text-2xl" style={{ background: color + "1c" }}><ChoreGlyph c={item} size={22} color={color} /></span>
-            <span className="mt-2 text-[13px] font-extrabold leading-snug text-slate-800">{item.title}</span>
-            <span className="mt-auto pt-1 text-[11px] font-semibold text-slate-500">{freqLabel({ ...FREQ_CODES[item.freq], days: FREQ_CODES[item.freq].days ?? [], start: today })} · {mins(item.mins)}</span>
+        const added = have.has(item.title.toLowerCase());
+        return <div key={item.id} className="qp-row">
+          <span style={{ display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: 8, background: "var(--q-raised)", flex: "none" }}><ChoreGlyph c={item} size={16} color={colorOf(item)} /></span>
+          <button type="button" className="qp-row-main" style={{ textAlign: "left" }} onClick={() => pick(item)} aria-label={`${item.title}, choose how often`}>
+            <span className="qp-row-title">{item.title}</span>
+            <span className="qp-row-sub">{categoryOf(item.cat)?.name} · {freqLabel({ ...FREQ_CODES[item.freq], days: FREQ_CODES[item.freq].days ?? [], start: today })} · {mins(item.mins)}</span>
           </button>
-          <button onClick={() => (added ? pick(item) : quickAdd(item))} aria-label={added ? `${item.title} is added` : `Add ${item.title}`} className={`absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full transition active:scale-90 ${added ? "bg-emerald-500 text-white" : "bg-[#1c1932] text-white"}`}>{added ? <Check size={17} /> : <Plus size={18} />}</button>
+          <button type="button" onClick={() => (added ? pick(item) : quickAdd(item))} aria-label={added ? `${item.title} is added` : `Add ${item.title}`} className="qp-btn" style={added ? { background: "var(--q-ok-soft)", color: "var(--q-ok)" } : undefined}>{added ? <><Check size={14} />Added</> : <><Plus size={14} />Add</>}</button>
         </div>;
       })}
-      <button onClick={custom} className="flex min-h-[8.5rem] flex-col items-center justify-center rounded-3xl border-2 border-dashed border-violet-200 p-3 text-center text-sm font-extrabold text-violet-700"><Plus size={22} /><span className="mt-1">Make my own</span></button>
     </div>
-    {!items.length && <p className="text-center text-sm text-slate-500">No chore called that yet — make your own.</p>}
-  </div>;
+    {!items.length && <p className="qp-muted" style={{ textAlign: "center" }}>No chore called that yet. Make your own.</p>}
+    <div style={{ marginTop: 14 }}><QpButton wide big onClick={custom}><Plus size={16} />Make my own chore</QpButton></div>
+  </>;
 }
 
 /* ─── Progress: level, streaks, rooms, badges, family stars ─── */
@@ -312,39 +304,35 @@ function ProgressTab({ family, today, who }: { family: Family; today: string; wh
   const roomList = rooms(family, today);
   const weekFrom = weekStart(today);
   const stars = family.members.map((m) => ({ m, xp: totalXp({ chores: family.chores, choreDone: family.choreDone.filter((d) => d.date >= weekFrom) }, m.id), stars: family.choreDone.filter((d) => d.memberId === m.id && d.date >= weekFrom).reduce((s, d) => s + d.points, 0) })).sort((a, b) => b.xp - a.xp);
-  const tile = (label: string, value: ReactNode, icon: ReactNode) => <div className="rounded-2xl bg-white p-3.5 ring-1 ring-slate-200"><p className="text-violet-500">{icon}</p><p className="mt-1 text-2xl font-black text-slate-800">{value}</p><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{label}</p></div>;
-  return <div className="space-y-5">
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-      {tile("Chores done", done.length.toLocaleString(), <CheckCircle2 size={20} />)}{tile("Time invested", mins(minutes), <Hourglass size={20} />)}{tile("Best streak", `${best} day${best === 1 ? "" : "s"}`, <Flame size={20} />)}{tile("Perfect days", perfect, <Gem size={20} />)}
+  return <>
+    <div className="qp-grid is-4">
+      <QpStat label="Chores done" value={done.length.toLocaleString()} /><QpStat label="Time invested" value={mins(minutes)} />
+      <QpStat label="Best streak" value={`${best} day${best === 1 ? "" : "s"}`} /><QpStat label="Perfect days" value={perfect} />
     </div>
-    <Panel eyebrow="Last 7 days" title={`${week.reduce((s, w) => s + w.count, 0)} chores this week`}>
-      <div className="flex h-36 items-end gap-2">{week.map((w) => <div key={w.date} className="flex flex-1 flex-col items-center gap-1.5">
-        <span className="text-[11px] font-black text-slate-600">{w.count || ""}</span>
-        <div className={`w-full rounded-xl transition-all ${w.date === today ? "bg-gradient-to-t from-violet-600 to-fuchsia-400" : "bg-violet-200"}`} style={{ height: Math.max(6, (w.count / top) * 92) }} />
-        <span className={`text-[11px] font-bold ${w.date === today ? "text-violet-700" : "text-slate-400"}`}>{DAY_NAMES[new Date(`${w.date}T12:00:00`).getDay()].slice(0, 2)}</span></div>)}</div>
-    </Panel>
-    {roomList.length > 0 && <Panel eyebrow={`Home ${homeScore(family, today)}% fresh`} title="Your rooms">
-      <div className="space-y-3">{roomList.map((r) => { const info = categoryOf(r.cat), pct = Math.round(r.fresh * 100); return <div key={r.cat} className="flex items-center gap-3">
-        <RoomGlyph cat={info?.id} size={20} /><div className="min-w-0 flex-1"><div className="flex justify-between text-xs font-bold"><span className="text-slate-700">{info?.name || "My own"}</span><span className={pct > 80 ? "text-emerald-600" : pct > 50 ? "text-amber-600" : "text-rose-600"}>{pct}%</span></div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct > 80 ? "#22c55e" : pct > 50 ? "#f59e0b" : "#ef4444" }} /></div>
-          {r.stale.length > 0 && <p className="mt-1 truncate text-[11px] text-slate-500">Needs: {r.stale.slice(0, 3).map((c) => c.title).join(", ")}</p>}</div></div>; })}</div>
-    </Panel>}
-    <Panel eyebrow={`${earned} of ${list.length} earned`} title="Badges" right={<Award size={18} className="text-amber-500" />}>
-      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">{list.map((b) => <div key={b.id} className={`flex flex-col items-center rounded-2xl p-3 text-center ring-1 ${b.earned ? "bg-gradient-to-b from-amber-50 to-white ring-amber-200" : "bg-slate-50 ring-slate-200"}`} title={b.blurb}>
-        <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${b.earned ? "bg-amber-100 text-amber-600" : "bg-slate-100 text-slate-300"}`}><Award size={22} aria-hidden="true" /></span>
-        <span className={`mt-1 text-[11px] font-black leading-tight ${b.earned ? "text-slate-800" : "text-slate-500"}`}>{b.name}</span>
-        {!b.earned && <><div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-violet-500" style={{ width: `${(b.have / b.goal) * 100}%` }} /></div><span className="mt-0.5 text-[10px] font-bold text-slate-400">{b.have}/{b.goal}</span></>}
+    <QpSection title={`Last 7 days · ${week.reduce((s, w) => s + w.count, 0)} chores`}>
+      <QpCard><QpWeek label="Chores each day" days={week.map((w) => ({ label: DAY_NAMES[new Date(`${w.date}T12:00:00`).getDay()].slice(0, 2), value: w.count / top, today: w.date === today }))} /></QpCard>
+    </QpSection>
+    {roomList.length > 0 && <QpSection title={`Your rooms · home ${homeScore(family, today)}% fresh`}>
+      <QpCard tight>{roomList.map((r) => { const info = categoryOf(r.cat), pct = Math.round(r.fresh * 100); return <div key={r.cat} className="qp-row">
+        <RoomGlyph cat={info?.id} size={16} />
+        <span className="qp-row-main"><span style={{ display: "flex", gap: 8 }}><span className="qp-row-title" style={{ flex: 1 }}>{info?.name || "My own"}</span><span className={pct > 80 ? "qp-ok" : pct > 50 ? "qp-warn" : "qp-bad"} style={{ fontSize: 12.5 }}>{pct}%</span></span>
+          <span style={{ display: "block", marginTop: 6 }}><QpBar value={r.fresh} tone={pct > 80 ? "ok" : pct > 50 ? "warn" : "bad"} /></span>
+          {r.stale.length > 0 && <span className="qp-row-sub">Needs: {r.stale.slice(0, 3).map((c) => c.title).join(", ")}</span>}</span></div>; })}</QpCard>
+    </QpSection>}
+    <QpSection title={`Badges · ${earned} of ${list.length} earned`}>
+      <div className="qp-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))" }}>{list.map((b) => <div key={b.id} className="qp-card" style={{ textAlign: "center", padding: 12, opacity: b.earned ? 1 : 0.85 }} title={b.blurb}>
+        <Award size={20} className={b.earned ? "qp-warn" : "qp-faint"} aria-hidden="true" />
+        <span className="qp-strong" style={{ display: "block", marginTop: 4, fontSize: 12.5 }}>{b.name}</span>
+        {!b.earned ? <><span style={{ display: "block", marginTop: 6 }}><QpBar value={b.have / b.goal} /></span><span className="qp-faint" style={{ fontSize: 11 }}>{b.have}/{b.goal}</span></> : <span className="qp-muted" style={{ fontSize: 11 }}>{b.blurb}</span>}
       </div>)}</div>
-    </Panel>
-    <Panel eyebrow={`Level ${lvl.level}`} title={lvl.title}>
-      <p className="text-sm text-slate-600">{xp.toLocaleString()} XP so far. {lvl.next} more XP to level {lvl.level + 1}. Every chore earns 10 XP plus a point for each minute it takes, so the bigger jobs count for more.</p>
-    </Panel>
-    {family.members.length > 0 && <Panel eyebrow="This week" title="Family leaderboard" right={<Trophy size={18} className="text-amber-500" />}>
-      <ol className="space-y-3">{stars.map((row, i) => <li key={row.m.id} className="flex items-center gap-3"><span className="w-4 text-xs font-black text-slate-400">{i + 1}</span><Avatar member={row.m} />
-        <span className="min-w-0 flex-1 truncate text-sm font-bold">{row.m.name}</span><span className="text-xs font-black text-violet-600">{row.xp} XP</span>
-        <span className="inline-flex items-center gap-1 text-sm font-black text-amber-600"><Star size={15} className="fill-amber-400 text-amber-400" />{row.stars}</span></li>)}</ol>
-    </Panel>}
-  </div>;
+    </QpSection>
+    <QpSection title={`Level ${lvl.level} · ${lvl.title}`}><p className="qp-note">{xp.toLocaleString()} XP so far. {lvl.next} more XP to level {lvl.level + 1}. Every chore earns 10 XP plus a point for each minute it takes, so the bigger jobs count for more.</p></QpSection>
+    {family.members.length > 0 && <QpSection title="This week's leaderboard">
+      <QpCard tight>{stars.map((row, i) => <div key={row.m.id} className="qp-row"><span className="qp-faint" style={{ width: 14, fontSize: 12 }}>{i + 1}</span><QpAvatar name={row.m.name} color={row.m.color} size={26} />
+        <span className="qp-row-main"><span className="qp-row-title">{row.m.name}</span></span><span className="qp-muted" style={{ fontSize: 12.5 }}>{row.xp} XP</span>
+        <span className="qp-strong" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 13 }}><Star size={13} className="qp-warn" />{row.stars}</span></div>)}</QpCard>
+    </QpSection>}
+  </>;
 }
 
 /* ─── The family week chart ─── */
@@ -352,28 +340,65 @@ function WeekTab({ family, today, who, tick, edit }: { family: Family; today: st
   const [week, setWeek] = useState(() => weekStart(today));
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const chores = family.chores.filter((c) => !who || c.memberId === who || c.rotation.includes(who));
-  return <Panel eyebrow="Week at a glance" title={`${shortDate(days[0], { month: "short", day: "numeric" })} – ${shortDate(days[6], { month: "short", day: "numeric" })}`}
-    right={<><button onClick={() => setWeek(addDays(week, -7))} className={plain} aria-label="Previous week"><ChevronLeft size={17} /></button><button onClick={() => setWeek(weekStart(today))} className={plain}>This week</button><button onClick={() => setWeek(addDays(week, 7))} className={plain} aria-label="Next week"><ChevronRight size={17} /></button></>}>
-    {!chores.length ? <p className="text-sm text-slate-500">No chores yet.</p> : <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5">
-      <table className="w-full min-w-[680px] border-separate border-spacing-0 text-sm">
-        <thead><tr><th className="sticky left-0 z-10 bg-white pb-2 text-left text-[11px] font-black uppercase tracking-wider text-slate-400">Chore</th>{days.map((d) => <th key={d} className={`pb-2 text-center text-[11px] font-black uppercase tracking-wider ${d === today ? "text-violet-600" : "text-slate-400"}`}>{DAY_NAMES[new Date(`${d}T12:00:00`).getDay()]}<span className="block text-xs font-bold normal-case tracking-normal">{Number(d.slice(8))}</span></th>)}</tr></thead>
+  const cell: React.CSSProperties = { padding: "8px 4px", boxShadow: "inset 0 1px 0 var(--q-line)", textAlign: "center" };
+  return <>
+    <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10 }}>
+      <span className="qp-strong" style={{ flex: 1 }}>{shortDate(days[0], { month: "short", day: "numeric" })} – {shortDate(days[6], { month: "short", day: "numeric" })}</span>
+      <QpButton kind="plain" onClick={() => setWeek(addDays(week, -7))} label="Previous week"><ChevronLeft size={16} /></QpButton>
+      <QpButton onClick={() => setWeek(weekStart(today))}>This week</QpButton>
+      <QpButton kind="plain" onClick={() => setWeek(addDays(week, 7))} label="Next week"><ChevronRight size={16} /></QpButton>
+    </div>
+    {!chores.length ? <QpEmpty>No chores yet.</QpEmpty> : <div style={{ overflowX: "auto" }}>
+      <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontSize: 13.5 }}>
+        <thead><tr><th className="qp-muted" style={{ position: "sticky", left: 0, background: "var(--q-bg)", textAlign: "left", fontWeight: 500, fontSize: 12, padding: "0 0 8px" }}>Chore</th>{days.map((d) => <th key={d} style={{ fontWeight: d === today ? 600 : 500, fontSize: 12, padding: "0 0 8px", color: d === today ? "var(--q-strong)" : "var(--q-muted)" }}>{DAY_NAMES[new Date(`${d}T12:00:00`).getDay()]}<span style={{ display: "block" }}>{Number(d.slice(8))}</span></th>)}</tr></thead>
         <tbody>{chores.map((c) => <tr key={c.id}>
-          <td className="sticky left-0 z-10 max-w-[220px] border-t border-slate-100 bg-white py-2 pr-3">
-            <button onClick={() => edit(c)} className="group flex w-full min-w-0 items-center gap-2 text-left"><ChoreGlyph c={c} size={16} /><span className="min-w-0 flex-1"><span className="block truncate font-bold text-slate-800 group-hover:text-violet-700">{c.title}</span><span className="flex items-center gap-1 text-[11px] text-slate-500">{c.rotation.length ? <><Repeat2 size={11} /> Takes turns</> : memberOf(family, c.memberId)?.name || freqLabel(c)}{c.points ? ` · ${c.points} star${c.points === 1 ? "" : "s"}` : ""}</span></span></button>
+          <td style={{ ...cell, position: "sticky", left: 0, background: "var(--q-bg)", textAlign: "left", maxWidth: 220, paddingRight: 12 }}>
+            <button type="button" onClick={() => edit(c)} style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, textAlign: "left" }}><ChoreGlyph c={c} size={15} color={colorOf(c)} /><span style={{ minWidth: 0, flex: 1 }}><span className="qp-row-title" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{c.title}</span><span className="qp-row-sub" style={{ display: "flex", alignItems: "center", gap: 3 }}>{c.rotation.length ? <><Repeat2 size={11} /> Takes turns</> : memberOf(family, c.memberId)?.name || freqLabel(c)}{c.points ? ` · ${c.points} star${c.points === 1 ? "" : "s"}` : ""}</span></span></button>
           </td>
           {days.map((d) => {
-            if (!choreDueOn(c, d, family.choreDone)) return <td key={d} className="border-t border-slate-100 py-2 text-center text-slate-200">–</td>;
+            if (!choreDueOn(c, d, family.choreDone)) return <td key={d} className="qp-faint" style={cell}>–</td>;
             const done = !!choreDoneOn(family, c.id, d), owner = memberOf(family, choreOwner(c, d));
-            return <td key={d} className={`border-t border-slate-100 py-2 text-center ${d === today ? "bg-violet-50/50" : ""}`}>
-              <button onClick={() => tick(c, d)} aria-pressed={done} aria-label={`${c.title} on ${shortDate(d)}${done ? ", done" : ""}`} title={owner?.name || "Anyone"}
-                className={`mx-auto flex h-9 w-9 items-center justify-center rounded-xl border-2 text-xs font-black transition ${done ? "border-emerald-500 bg-emerald-500 text-white" : "border-slate-200 bg-white hover:border-violet-400"}`}
-                style={!done && owner ? { borderColor: owner.color + "88", color: owner.color } : undefined}>{done ? <Check size={17} /> : owner ? owner.name[0] : ""}</button>
+            return <td key={d} style={{ ...cell, background: d === today ? "var(--q-raised)" : undefined }}>
+              <button type="button" onClick={() => tick(c, d)} aria-pressed={done} aria-label={`${c.title} on ${shortDate(d)}${done ? ", done" : ""}`} title={owner?.name || "Anyone"}
+                style={{ display: "grid", placeItems: "center", width: 32, height: 32, margin: "0 auto", borderRadius: 8, fontSize: 12, fontWeight: 600, background: done ? "var(--q-strong)" : "var(--q-card)", color: done ? "var(--q-bg)" : owner?.color, boxShadow: done ? "none" : `inset 0 0 0 1.5px ${owner ? owner.color + "88" : "var(--q-line)"}` }}>{done ? <Check size={16} /> : owner ? owner.name[0] : ""}</button>
             </td>;
           })}
         </tr>)}</tbody>
       </table>
     </div>}
-  </Panel>;
+  </>;
+}
+
+/* ─── Rewards: spend stars from chores (and Behavior) on rewards the family sets ─── */
+function RewardsTab({ family, setFamily, today, makeId, say }: Pick<SectionProps, "family" | "setFamily" | "today" | "makeId" | "say">) {
+  const [title, setTitle] = useState(""); const [cost, setCost] = useState(20);
+  const [cashing, setCashing] = useState<{ member: Member; reward: { id: string; title: string; cost: number } } | null>(null);
+  const add = (e: FormEvent) => { e.preventDefault(); const t = title.trim().slice(0, 80); if (!t) return; setFamily((f) => ({ ...f, rewards: [...f.rewards, { id: makeId(), title: t, cost: Math.max(1, Math.min(10000, Math.round(cost) || 1)) }] })); setTitle(""); say(`Added the reward ${t}`); };
+  const cash = () => { if (!cashing) return; const { member, reward } = cashing; setFamily((f) => ({ ...f, redemptions: [...f.redemptions, { id: makeId(), memberId: member.id, title: reward.title, cost: reward.cost, date: today }] })); setCashing(null); confetti(); say(`${member.name} got ${reward.title} · -${reward.cost} stars`); };
+  return <div data-testid="chores-rewards">
+    <p className="qp-muted" style={{ margin: "0 0 12px", fontSize: 13 }}>Each chore earns the stars you set on it. Spend them here on rewards you choose. {family.chorePointsCount ? "Stars from Behavior count too." : "Chore stars aren't counted toward rewards right now (Family settings)."}</p>
+    <div className="qp-grid">{family.members.map((m) => { const b = starBalance(family, m.id); return <QpCard key={m.id}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}><QpAvatar name={m.name} color={m.color} size={30} /><span style={{ flex: 1 }}><span className="qp-strong" style={{ display: "block" }}>{m.name}</span><span className="qp-muted" style={{ fontSize: 12.5 }}>{b.chores} from chores · {b.spent} spent</span></span>
+        <span className="qp-strong" style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 20 }}><Star size={16} className="qp-warn" />{b.balance}</span></div>
+      {family.rewards.length > 0 && <div className="qp-list" style={{ marginTop: 8 }}>{[...family.rewards].sort((a, z) => a.cost - z.cost).map((r) => { const can = b.balance >= r.cost; return <div key={r.id} className="qp-row">
+        <Gift size={15} className="qp-faint" /><span className="qp-row-main"><span className="qp-row-title">{r.title}</span>{!can && <span style={{ display: "block", marginTop: 4 }}><QpBar value={b.balance / r.cost} tone="warn" /></span>}</span>
+        <QpButton kind={can ? "main" : ""} disabled={!can} onClick={() => setCashing({ member: m, reward: r })}>{r.cost} <Star size={12} /></QpButton></div>; })}</div>}
+    </QpCard>; })}</div>
+    <QpSection title="Rewards">
+      {family.rewards.length > 0 && <QpCard tight>{family.rewards.map((r) => <div key={r.id} className="qp-row"><Gift size={15} className="qp-faint" /><span className="qp-row-main"><span className="qp-row-title">{r.title}</span></span><span className="qp-muted" style={{ fontSize: 13 }}>{r.cost} stars</span>
+        <QpButton kind="plain" label={`Remove ${r.title}`} onClick={() => setFamily((f) => ({ ...f, rewards: f.rewards.filter((x) => x.id !== r.id) }))}><Trash2 size={14} /></QpButton></div>)}</QpCard>}
+      <form onSubmit={add} style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+        <input className="qp-field" style={{ flex: "2 1 180px" }} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Movie night, pick dinner, $5…" maxLength={80} aria-label="Reward" data-testid="chores-reward-title" />
+        <input className="qp-field" style={{ flex: "1 1 90px" }} type="number" min={1} max={10000} value={cost} onChange={(e) => setCost(Number(e.target.value))} aria-label="Stars it costs" />
+        <QpButton kind="main" type="submit" testId="chores-reward-add"><Plus size={14} />Add</QpButton>
+      </form>
+    </QpSection>
+    {family.redemptions.length > 0 && <QpSection title="Recently earned"><QpCard tight>{family.redemptions.slice(-8).reverse().map((r) => <div key={r.id} className="qp-row"><QpAvatar name={memberOf(family, r.memberId)?.name || "?"} color={memberOf(family, r.memberId)?.color || "#787774"} size={24} /><span className="qp-row-main"><span className="qp-row-title">{r.title}</span><span className="qp-row-sub">{memberOf(family, r.memberId)?.name} · {shortDate(r.date, { month: "short", day: "numeric" })}</span></span><span className="qp-muted" style={{ fontSize: 12.5 }}>-{r.cost}</span></div>)}</QpCard></QpSection>}
+    {cashing && <QpSheet title={`${cashing.reward.title} for ${cashing.member.name}?`} onClose={() => setCashing(null)}>
+      <p className="qp-muted" style={{ margin: "0 0 14px" }}>That's {cashing.reward.cost} stars. {cashing.member.name} has {starBalance(family, cashing.member.id).balance}.</p>
+      <div className="qp-grid is-2"><QpButton big wide onClick={() => setCashing(null)}>Not now</QpButton><QpButton big wide kind="main" onClick={cash} testId="chores-reward-cash"><Gift size={15} />Give it</QpButton></div>
+    </QpSheet>}
+  </div>;
 }
 
 /* ─── Add / edit: what, how often, who ─── */
@@ -385,58 +410,52 @@ function ChoreSheet({ draft: start, family, today, onClose, onSave, onDelete }: 
   const canFlex = !["d", "wd", "we"].includes(choice);
   const submit = (e: FormEvent) => { e.preventDefault(); onSave(d); };
   const info = categoryOf(d.cat);
-  return <Modal title={d.id ? "Edit chore" : d.title ? d.title : "New chore"} eyebrow={info ? info.name : "Chores"} onClose={onClose}>
-    <form onSubmit={submit} className="space-y-5">
-      <div className="flex items-center gap-3">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl" style={{ background: (info?.color || "#7c5cff") + "1c" }}><ChoreGlyph c={{ title: d.title, cat: d.cat }} size={26} /></span>
-        <input autoFocus={!d.title} required maxLength={120} value={d.title} onChange={(e) => set({ title: e.target.value })} className={inputClass + " min-h-14 rounded-2xl text-base font-bold"} placeholder="What needs doing?" aria-label="Chore" />
+  const togglePerson = (id: string) => set({ rotation: d.rotation.includes(id) ? d.rotation.filter((x) => x !== id) : [...d.rotation, id] });
+  return <QpSheet title={d.id ? "Edit chore" : d.title || "New chore"} onClose={onClose} wide testId="chore-sheet">
+    <form onSubmit={submit} className="qp-form">
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{ display: "grid", placeItems: "center", width: 44, height: 44, borderRadius: 10, background: "var(--q-raised)", flex: "none" }}><ChoreGlyph c={{ title: d.title, cat: d.cat }} size={20} /></span>
+        <input autoFocus={!d.title} required maxLength={120} value={d.title} onChange={(e) => set({ title: e.target.value })} className="qp-field" style={{ fontSize: 16, fontWeight: 600 }} placeholder="What needs doing?" aria-label="Chore" />
       </div>
-      {!start.title && <Label text="Room or area"><select value={d.cat} onChange={(e) => set({ cat: e.target.value })} className={inputClass}><option value="">My own</option>{CHORE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Label>}
+      {!start.title && <QpField label="Room or area"><select value={d.cat} onChange={(e) => set({ cat: e.target.value })} className="qp-field"><option value="">My own</option>{CHORE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></QpField>}
+      {info && start.title && <span className="qp-muted" style={{ fontSize: 13 }}>{info.name}</span>}
 
-      <div>
-        <p className="mb-2 text-xs font-black uppercase tracking-[.12em] text-slate-500">How often</p>
-        <div className="flex flex-wrap gap-2">{FREQ_CHOICES.map((f) => <button type="button" key={f.id} onClick={() => pickFreq(f.id)} aria-pressed={choice === f.id} data-testid={`freq-${f.id}`}
-          className={`min-h-11 rounded-2xl px-3.5 text-sm font-extrabold ring-1 transition active:scale-95 ${choice === f.id ? "bg-violet-600 text-white ring-violet-600 shadow-md shadow-violet-600/20" : "bg-white text-slate-600 ring-slate-200"}`}>{f.label}</button>)}
-          <button type="button" onClick={() => set({ unit: d.unit, every: Math.max(2, d.every), flex: true })} aria-pressed={choice === "custom"} className={`min-h-11 rounded-2xl px-3.5 text-sm font-extrabold ring-1 ${choice === "custom" ? "bg-violet-600 text-white ring-violet-600" : "bg-white text-slate-600 ring-slate-200"}`}>Custom…</button>
-        </div>
-        {choice === "custom" && <div className="mt-3 flex items-center gap-2 rounded-2xl bg-slate-50 p-3 text-sm font-bold text-slate-700">Every
-          <input type="number" min={1} max={365} value={d.every} onChange={(e) => set({ every: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })} className={inputClass + " w-20 text-center"} aria-label="How many" />
-          <select value={d.unit} onChange={(e) => set({ unit: e.target.value as ChoreUnit })} className={inputClass + " w-32"} aria-label="Days, weeks or months"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option></select></div>}
-      </div>
+      <QpField label="How often"><div className="qp-chips">{FREQ_CHOICES.map((f) => <button type="button" key={f.id} className="qp-chip" onClick={() => pickFreq(f.id)} aria-pressed={choice === f.id} data-testid={`freq-${f.id}`}>{f.label}</button>)}
+        <button type="button" className="qp-chip" onClick={() => set({ unit: d.unit, every: Math.max(2, d.every), flex: true })} aria-pressed={choice === "custom"}>Custom…</button></div>
+        {choice === "custom" && <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>Every
+          <input type="number" min={1} max={365} value={d.every} onChange={(e) => set({ every: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })} className="qp-field" style={{ width: 80, textAlign: "center" }} aria-label="How many" />
+          <select value={d.unit} onChange={(e) => set({ unit: e.target.value as ChoreUnit })} className="qp-field" style={{ width: 130 }} aria-label="Days, weeks or months"><option value="day">days</option><option value="week">weeks</option><option value="month">months</option></select></div>}
+      </QpField>
 
-      {canFlex && <div className="space-y-3 rounded-2xl bg-[#f7f5ff] p-3.5">
-        <div className="inline-flex rounded-xl bg-white p-1 text-xs font-bold ring-1 ring-violet-100">
-          <button type="button" onClick={() => set({ flex: true, days: [] })} aria-pressed={d.flex} className={`min-h-9 rounded-lg px-3 ${d.flex ? "bg-violet-600 text-white" : "text-slate-500"}`}>Any day</button>
-          <button type="button" onClick={() => set({ flex: false, days: d.unit === "week" && !d.days.length ? [new Date(`${today}T12:00:00`).getDay()] : d.days })} aria-pressed={!d.flex} className={`min-h-9 rounded-lg px-3 ${!d.flex ? "bg-violet-600 text-white" : "text-slate-500"}`}>Set day</button>
-        </div>
-        <p className="text-xs leading-5 text-slate-600">{d.flex ? "It stays on your list every day until you do it, then comes back next time round. Nothing piles up." : d.unit === "week" ? "Pick the days it's done on." : d.unit === "month" ? "It's due on the same date each time — pick the first one." : "It's due on a set rhythm from the first day."}</p>
-        {!d.flex && d.unit === "week" && <div className="flex flex-wrap gap-1.5">{DAY_NAMES.map((n, i) => { const on = d.days.includes(i); return <button type="button" key={n} aria-pressed={on} onClick={() => set({ days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })} className={`min-h-10 w-11 rounded-xl text-xs font-bold ring-1 ${on ? "bg-violet-600 text-white ring-violet-600" : "bg-white text-slate-500 ring-slate-200"}`}>{n}</button>; })}</div>}
-        {(!d.flex && d.unit !== "week") && <Label text="First time"><input type="date" value={d.start} onChange={(e) => set({ start: e.target.value || today })} className={inputClass} /></Label>}
-      </div>}
-      {choice === "w" && !d.flex && <p className="-mt-3 text-xs text-slate-500">Weekly on {d.days.map((x) => DAY_NAMES[x]).join(", ") || "—"}.</p>}
+      {canFlex && <QpCard raised><div className="qp-form">
+        <QpChips value={d.flex ? "any" : "set"} options={[["any", "Any day"], ["set", "Set day"]]} onChange={(v) => (v === "any" ? set({ flex: true, days: [] }) : set({ flex: false, days: d.unit === "week" && !d.days.length ? [new Date(`${today}T12:00:00`).getDay()] : d.days }))} />
+        <span className="qp-muted" style={{ fontSize: 13 }}>{d.flex ? "It stays on your list every day until you do it, then comes back next time round. Nothing piles up." : d.unit === "week" ? "Pick the days it's done on." : d.unit === "month" ? "It's due on the same date each time: pick the first one." : "It's due on a set rhythm from the first day."}</span>
+        {!d.flex && d.unit === "week" && <div className="qp-chips">{DAY_NAMES.map((n, i) => { const on = d.days.includes(i); return <button type="button" key={n} className="qp-chip" aria-pressed={on} onClick={() => set({ days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })}>{n}</button>; })}</div>}
+        {!d.flex && d.unit !== "week" && <QpField label="First time"><input type="date" value={d.start} onChange={(e) => set({ start: e.target.value || today })} className="qp-field" /></QpField>}
+      </div></QpCard>}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Label text="Minutes it takes"><input type="number" min={1} max={600} value={d.mins} onChange={(e) => set({ mins: Number(e.target.value) })} className={inputClass} /></Label>
-        <Label text="Stars each time"><input type="number" min={0} max={100} value={d.points} onChange={(e) => set({ points: Number(e.target.value) })} className={inputClass} /></Label>
+      <div className="qp-grid is-2">
+        <QpField label="Minutes it takes"><input type="number" min={1} max={600} value={d.mins} onChange={(e) => set({ mins: Number(e.target.value) })} className="qp-field" /></QpField>
+        <QpField label="Stars each time"><input type="number" min={0} max={100} value={d.points} onChange={(e) => set({ points: Number(e.target.value) })} className="qp-field" /></QpField>
       </div>
 
-      {family.members.length > 0 && <div>
-        <p className="mb-1.5 text-xs font-bold text-slate-600">Who does it</p>
-        <div className="mb-3 inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
-          {(["one", "rotate"] as const).map((m) => <button type="button" key={m} onClick={() => set({ mode: m })} aria-pressed={d.mode === m} className={`min-h-9 rounded-lg px-3 ${d.mode === m ? "bg-white text-violet-700 shadow-sm" : "text-slate-500"}`}>{m === "one" ? "Same person" : "Take turns weekly"}</button>)}
+      {family.members.length > 0 && <QpField label="Who does it">
+        <QpChips value={d.mode} options={[["one", "Same person"], ["rotate", "Take turns weekly"]]} onChange={(m) => set({ mode: m })} />
+        <div className="qp-chips" style={{ marginTop: 8 }}>
+          {d.mode === "one" && <button type="button" className="qp-chip" aria-pressed={!d.memberId} onClick={() => set({ memberId: "" })}>Anyone</button>}
+          {family.members.map((m) => { const on = d.mode === "one" ? d.memberId === m.id : d.rotation.includes(m.id); return <button key={m.id} type="button" className="qp-chip" aria-pressed={on} onClick={() => (d.mode === "one" ? set({ memberId: m.id }) : togglePerson(m.id))}>{d.mode === "rotate" && on ? `${d.rotation.indexOf(m.id) + 1}. ` : ""}{m.name}</button>; })}
         </div>
-        {d.mode === "one" ? <MemberPicker members={family.members} value={d.memberId ? [d.memberId] : []} onChange={(ids) => set({ memberId: ids[0] || "" })} allowNone />
-          : <><MemberPicker members={family.members} value={d.rotation} onChange={(ids) => set({ rotation: ids })} multi /><p className="mt-2 text-xs text-slate-500">The turn moves to the next person each Sunday, in the order you tap them.</p></>}
-      </div>}
+        {d.mode === "rotate" && <span className="qp-faint" style={{ fontSize: 12 }}>The turn moves to the next person each Sunday, in the order you tap them.</span>}
+      </QpField>}
 
-      <p className="rounded-2xl bg-emerald-50 px-3 py-2.5 text-xs font-semibold text-emerald-800">{freqLabel({ ...d, days: d.unit === "week" && !d.flex ? d.days : [] })} · {xpFor({ mins: d.mins })} XP each time · shows in your task list on the days it's due</p>
+      <p className="qp-note is-ok">{freqLabel({ ...d, days: d.unit === "week" && !d.flex ? d.days : [] })} · {xpFor({ mins: d.mins })} XP each time · shows in your task list on the days it's due</p>
 
-      <div className={stickyFoot}>
-        <button type="submit" className={primary + " min-h-12 flex-1 px-5"} data-testid="chore-save"><Check size={17} /> {d.id ? "Save" : "Add chore"}</button>
-        {onDelete && <button type="button" onClick={onDelete} className={danger + " min-h-12"} aria-label="Delete chore"><Trash2 size={17} /></button>}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="submit" className="qp-btn is-main is-big is-wide" data-testid="chore-save"><Check size={16} /> {d.id ? "Save" : "Add chore"}</button>
+        {onDelete && <QpButton kind="danger" big onClick={onDelete} label="Delete chore" testId="chore-delete-open"><Trash2 size={16} /></QpButton>}
       </div>
     </form>
-  </Modal>;
+  </QpSheet>;
 }
 
 /* ─── Instead of scrolling: one chore per screen ─── */
@@ -448,6 +467,7 @@ function QuickSession({ family, today, tick, onClose }: { family: Family; today:
   const [, setNow] = useState(0);
   const feed = useRef<SwipeFeedHandle>(null);
   const timer = useRef<number>();
+  useEffect(() => () => window.clearInterval(timer.current), []);
   const begin = (m: number) => {
     const q = quickQueue(family, today, m);
     setMinutes(m); setQueue(q); setDid([]); setStartedAt(Date.now());
@@ -464,37 +484,39 @@ function QuickSession({ family, today, tick, onClose }: { family: Family; today:
     setDid((x) => [...x, c.id]);
     window.setTimeout(() => feed.current?.next(), 650);
   };
-
-  const pick = <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(100%_80%_at_50%_0%,#5b3fe0,#0d0b1a)] px-6 text-center">
-    <Zap size={64} className="mx-auto text-amber-300" strokeWidth={1.6} aria-hidden="true" />
-    <h2 className="mt-4 text-3xl font-black">How long have you got?</h2>
-    <p className="mt-2 max-w-xs text-sm text-white/70">Pick a time. You'll swipe through your chores one at a time — done, swipe, done. It's the same thumb, just spent on your life.</p>
-    <div className="mt-8 grid w-full max-w-xs grid-cols-2 gap-3">{[5, 10, 15, 30].map((m) => <button key={m} onClick={() => begin(m)} data-testid={`session-${m}`} className="min-h-16 rounded-3xl bg-white/10 text-xl font-black ring-1 ring-white/20 transition active:scale-95 hover:bg-white/20">{m} min</button>)}</div>
+  // The session is a calm dark page, like the rest of the new look at night.
+  const page = "flex h-full flex-col items-center justify-center px-7 text-center";
+  const bg = { background: "#191919", color: "#e3e3e1", fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif" } as const;
+  const pick = <div className={page} style={bg}>
+    <Zap size={48} strokeWidth={1.6} aria-hidden="true" style={{ color: "#e0a84a" }} />
+    <h2 style={{ margin: "16px 0 0", fontSize: 30, fontWeight: 700, letterSpacing: "-.02em", color: "#fff" }}>How long have you got?</h2>
+    <p style={{ margin: "8px 0 0", maxWidth: 300, fontSize: 14, color: "#9b9a97" }}>Pick a time. You'll swipe through your chores one at a time: done, swipe, done. It's the same thumb, just spent on your life.</p>
+    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, width: "100%", maxWidth: 300, marginTop: 28 }}>{[5, 10, 15, 30].map((m) => <button key={m} type="button" onClick={() => begin(m)} data-testid={`session-${m}`} style={{ minHeight: 60, borderRadius: 12, background: "#262626", color: "#fff", fontSize: 18, fontWeight: 600 }}>{m} min</button>)}</div>
   </div>;
 
   const cards = queue.map((c) => {
     const info = categoryOf(c.cat), color = colorOf(c), isDone = did.includes(c.id) || !!choreDoneOn(family, c.id, today);
-    return <div className="flex h-full flex-col items-center justify-center px-7 text-center" style={{ background: `radial-gradient(110% 70% at 50% 15%, ${color}, #0d0b1a 75%)` }}>
-      <p className="text-xs font-extrabold uppercase tracking-[.25em] text-white/70">{info ? info.name : "Chore"}</p>
-      <div className={`mt-6 flex justify-center transition-transform duration-500 ${isDone ? "scale-110" : ""}`} aria-hidden="true">{isDone ? <CheckCircle2 size={110} strokeWidth={1.5} className="text-emerald-300" /> : <ChoreGlyph c={c} size={110} color="#fff" />}</div>
-      <h2 className="mt-6 text-3xl font-black leading-tight sm:text-4xl">{c.title}</h2>
-      <p className="mt-3 text-sm font-bold text-white/70">{mins(c.mins || 10)} · {freqLabel(c)} · +{xpFor(c)} XP</p>
-      <button onClick={() => finish(c)} disabled={isDone} className={`mt-10 flex min-h-16 w-full max-w-xs items-center justify-center gap-2 rounded-full text-lg font-black transition active:scale-95 ${isDone ? "bg-emerald-400 text-emerald-950" : "bg-white text-[#1c1932] shadow-2xl"}`}>
-        <Check size={22} strokeWidth={3} /> {isDone ? `Done · +${xpFor(c)} XP` : "Done"}</button>
-      <div className="absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] flex flex-col items-center text-white/50"><ChevronUp className="animate-bounce" size={22} /><span className="text-[11px] font-bold uppercase tracking-widest">Swipe up {isDone ? "for the next one" : "to skip"}</span></div>
+    return <div className={page} style={{ ...bg, background: `radial-gradient(90% 55% at 50% 18%, ${color}33, #191919 70%)` }}>
+      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, letterSpacing: ".12em", textTransform: "uppercase", color: "#9b9a97" }}>{info ? info.name : "Chore"}</p>
+      <div style={{ marginTop: 24, transition: "transform .5s", transform: isDone ? "scale(1.1)" : undefined }} aria-hidden="true">{isDone ? <CheckCircle2 size={96} strokeWidth={1.5} style={{ color: "#6aae8a" }} /> : <ChoreGlyph c={c} size={96} color="#fff" />}</div>
+      <h2 style={{ margin: "24px 0 0", fontSize: 32, fontWeight: 700, lineHeight: 1.15, color: "#fff" }}>{c.title}</h2>
+      <p style={{ margin: "10px 0 0", fontSize: 14, color: "#9b9a97" }}>{mins(c.mins || 10)} · {freqLabel(c)} · +{xpFor(c)} XP</p>
+      <button type="button" onClick={() => finish(c)} disabled={isDone} style={{ marginTop: 36, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 56, width: "100%", maxWidth: 300, borderRadius: 999, fontSize: 17, fontWeight: 600, background: isDone ? "#6aae8a" : "#fff", color: "#191919" }}>
+        <Check size={20} strokeWidth={3} /> {isDone ? `Done · +${xpFor(c)} XP` : "Done"}</button>
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: "max(1.5rem, env(safe-area-inset-bottom))", display: "flex", flexDirection: "column", alignItems: "center", color: "#7f7e7b" }}><ChevronUp className="animate-bounce" size={20} /><span style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".1em", textTransform: "uppercase" }}>Swipe up {isDone ? "for the next one" : "to skip"}</span></div>
     </div>;
   });
 
   const st = streak(family, today);
-  const end = <div className="flex h-full flex-col items-center justify-center bg-[radial-gradient(100%_80%_at_50%_10%,#16a34a,#0d0b1a_75%)] px-7 text-center">
-    <div className="flex justify-center">{did.length ? <Trophy size={80} className="text-amber-300" strokeWidth={1.6} aria-hidden="true" /> : <Sprout size={80} className="text-emerald-300" strokeWidth={1.6} aria-hidden="true" />}</div>
-    <h2 className="mt-5 text-3xl font-black">{did.length ? `${did.length} chore${did.length === 1 ? "" : "s"} done` : queue.length ? "No worries" : "You're all caught up"}</h2>
-    <p className="mt-3 max-w-xs text-sm text-white/75">{did.length ? `+${gained} XP and a ${Math.max(1, st.days)}-day streak. That's time you took back from the scroll — your home (and your head) will feel it.` : queue.length ? "Every swipe counts as a look. Come back when you have a minute." : "Nothing's due and nothing's stale. Enjoy it — you earned the rest."}</p>
-    <button onClick={close} className="mt-10 min-h-14 w-full max-w-xs rounded-full bg-white text-lg font-black text-[#1c1932]">Finish</button>
+  const end = <div className={page} style={bg}>
+    {did.length ? <Trophy size={72} strokeWidth={1.6} aria-hidden="true" style={{ color: "#e0a84a" }} /> : <Sprout size={72} strokeWidth={1.6} aria-hidden="true" style={{ color: "#6aae8a" }} />}
+    <h2 style={{ margin: "20px 0 0", fontSize: 30, fontWeight: 700, color: "#fff" }}>{did.length ? `${did.length} chore${did.length === 1 ? "" : "s"} done` : queue.length ? "No worries" : "You're all caught up"}</h2>
+    <p style={{ margin: "10px 0 0", maxWidth: 300, fontSize: 14, color: "#9b9a97" }}>{did.length ? `+${gained} XP and a ${Math.max(1, st.days)}-day streak. That's time you took back from the scroll. Your home (and your head) will feel it.` : queue.length ? "Every swipe counts as a look. Come back when you have a minute." : "Nothing's due and nothing's stale. Enjoy it, you earned the rest."}</p>
+    <button type="button" onClick={close} style={{ marginTop: 36, minHeight: 52, width: "100%", maxWidth: 300, borderRadius: 999, background: "#fff", color: "#191919", fontSize: 17, fontWeight: 600 }}>Finish</button>
   </div>;
 
   const pages = minutes === null ? [pick] : [pick, ...cards, end];
-  const top = minutes !== null ? <div className="flex items-center gap-2 rounded-full bg-black/35 px-3.5 py-2 text-sm font-black backdrop-blur"><Timer size={15} />{Math.floor(remain / 60)}:{String(remain % 60).padStart(2, "0")}<span className="text-white/50">·</span>{did.length}/{queue.length}</div> : null;
+  const top = minutes !== null ? <div style={{ display: "flex", alignItems: "center", gap: 8, borderRadius: 999, padding: "8px 14px", background: "rgba(0,0,0,.4)", fontSize: 14, fontWeight: 600, color: "#fff" }}><Timer size={15} />{Math.floor(remain / 60)}:{String(remain % 60).padStart(2, "0")}<span style={{ opacity: 0.5 }}>·</span>{did.length}/{queue.length}</div> : null;
   return <SwipeFeed ref={feed} pages={pages} onClose={close} top={top} label="Chores, one at a time"
     onIndex={(i) => { if (minutes !== null && i === pages.length - 1 && did.length) confetti(); }} />;
 }
