@@ -14,7 +14,7 @@ import { SESSION_BY_ID, nextC25K, sessionMins, sessionsIn, type Session, type Se
 import { TIMER_PRESETS, timerSecs, timerSession, type IntervalTimer } from "@shared/fitTimers";
 import { readiness } from "@shared/fitReadiness";
 import { BODY_PARTS, PART_NAME, recovery } from "@shared/fitRecovery";
-import { Btn, C, Card, Field, Ring, Sheet, Title, display, fmtDur, fmtNum, haptic, inputCls, inputStyle, stagger } from "./fitUi";
+import { AppName, Btn, C, Card, Field, Ring, Sheet, Title, display, fmtDur, fmtNum, haptic, inputCls, inputStyle, stagger } from "./fitUi";
 import { CoverCard } from "./FitVideo";
 import { SessionPlayer } from "./FitSession";
 import { CounterCard, CounterScreen, FollowAlong } from "./FitMindExtras";
@@ -345,7 +345,7 @@ export function StepsApp({ data, update, say, inline, onClose }: { data: FitData
   return <Sheet title="Steps" onClose={onClose} inline={inline} testId="fit-steps-app">
     {!linked || !native ? <Card className="!p-5 text-center"><Footprints className="mx-auto h-10 w-10" style={{ color: "#22c55e" }} />
       <p className="mt-2 text-[26px] leading-none" style={display}>Steps from Apple Health</p>
-      <p className="mt-2 text-[14px]" style={{ color: C.steel }}>{native ? "Your iPhone and Apple Watch count your steps. Connect Apple Health to see them here." : "Steps come from Apple Health in the Cooked iPhone app."}</p>
+      <p className="mt-2 text-[14px]" style={{ color: C.steel }}>{native ? "Your iPhone and Apple Watch count your steps. Connect Apple Health to see them here." : <>Steps come from Apple Health in the <AppName /> iPhone app.</>}</p>
       {native && <Btn className="mt-4 w-full" onClick={() => void connect()} disabled={busy}>{busy ? "Connecting…" : "Connect Apple Health"}</Btn>}</Card>
       : <Card className="!p-5"><div className="flex items-center gap-5">
           <Ring value={steps} goal={goal} size={130} stroke={12} color="#22c55e"><div><p className="text-[30px] leading-none tabular-nums" style={display}>{fmtNum(steps)}</p><p className="mt-0.5 text-[10px] uppercase tracking-[.08em]" style={{ color: C.dim }}>steps</p></div></Ring>

@@ -10,7 +10,7 @@ import { GYM_BY_ID, GYM_TYPES } from "@shared/fitGym";
 import { FEATURE_CHOICES, PACES, appsForFeatures, cmToFtIn, defaultPace, finishDate, ftInToCm, goalWeightFits, planFor, weeksToGoal } from "@shared/fitOnboard";
 import type { Update } from "./fitStore";
 import { latestKg } from "./FitFood";
-import { Btn, C, Layer, display, font, glowBg, haptic, inputCls, inputStyle, useFitBrand } from "./fitUi";
+import { AppName, Btn, C, Layer, display, font, glowBg, haptic, inputCls, inputStyle, useFitBrand } from "./fitUi";
 import { applyReminders, canUseNative, connectHealth, healthConnected, readHealth, readReminders } from "./fitNative";
 import { mergeWeights } from "./FitHealth";
 import { keepPlace, locate } from "./FitRun";
@@ -289,7 +289,7 @@ function Access({ update }: { update: Update }) {
     <button type="button" onClick={go} disabled={!native || st === "busy" || st === "ok"} className="h-10 shrink-0 rounded-full px-4 text-[14px] font-bold disabled:opacity-60" style={st === "ok" ? { background: C.green, color: "#fff" } : { background: C.lime, color: "var(--fit-on-accent)" }} data-testid={`fit-allow-${id}`}>{st === "ok" ? "On" : st === "busy" ? "…" : st === "err" ? "Retry" : "Allow"}</button>
   </div>;
   return <div className="mt-4 space-y-2.5">
-    <p className="text-[14px]" style={{ color: C.dim }}>{native ? "Optional, and you can change any of these in iPhone Settings." : "These work in the Cooked iPhone app. You can skip them here."}</p>
+    <p className="text-[14px]" style={{ color: C.dim }}>{native ? "Optional, and you can change any of these in iPhone Settings." : <>These work in the <AppName /> iPhone app. You can skip them here.</>}</p>
     {row(<HeartPulse className="h-5 w-5" style={{ color: "#ff375f" }} />, "Apple Health", "Steps, active calories and weigh-ins in; your workouts and weight back out.", health, askHealth, "health")}
     {row(<Bell className="h-5 w-5" />, "Reminders", "A nudge for workouts. Fasting alerts too. Change them in Settings.", notes, askNotes, "notes")}
     {row(<MapPin className="h-5 w-5" />, "Location", "For food and gyms near you, and for tracking runs.", loc, askLoc, "location")}

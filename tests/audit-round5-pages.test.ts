@@ -46,3 +46,20 @@ test("a guided session's blurb never names a length that can disagree with the m
   // Couch to 5K blurbs give the running time, worked out from the plan itself.
   for (const s of SESSIONS.filter((x) => x.category !== "c25k")) assert.doesNotMatch(s.blurb, words, s.id);
 });
+
+test("readiness never says you slept well when no sleep has been tracked", async () => {
+  const { readiness } = await import("../shared/fitReadiness");
+  const r = readiness({ workouts: [], sleep: { nights: [] } } as never);
+  assert.doesNotMatch(r.advice, /slept well/);
+});
+
+test("fitness pages inside Arise To Do don't send people to the old Cooked iPhone app", () => {
+  for (const f of ["FitSiri", "FitGym", "FitSleep", "FitApps", "FitOnboard", "FitHealth"]) assert.doesNotMatch(read(`client/src/pages/fit/${f}.tsx`), /Cooked iPhone app/, f);
+  assert.match(read("client/src/pages/fit/fitUi.tsx"), /export function AppName\(\) \{ return <>\{useContext\(InDuoCtx\) \? "Arise To Do" : "Cooked"\}<\/>; \}/);
+});
+
+test("Eat Out keeps the whole 'What should I order?' question in one card", () => {
+  const near = read("client/src/pages/fit/FitNearby.tsx");
+  assert.match(near, /data-testid="fit-menu-place" \/>\n      \{askRow\}\n    <\/Card>\}/);
+  assert.doesNotMatch(read("client/src/pages/fit/FitRun.tsx"), /Location is off for Cooked/);
+});

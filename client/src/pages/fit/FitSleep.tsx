@@ -14,7 +14,7 @@ import { Bed, Check, ChevronRight, Clock, HeartPulse, Moon, Pencil, Plus, Smartp
 import { dayKey, type FitData } from "@shared/fit";
 import { SOURCE_NAME, addNap, addNight, clockOf, emptySleep, healthNight, healthWins, lastDays, morningGuess, nightHours, rateNight, scoreWord, sleepScore, sleepStats, type Sleep, type SleepNight, type SleepSource } from "@shared/fitSleep";
 import { firstUpToday, readPhone } from "@/lib/phoneUse";
-import { Btn, C, Card, Field, Ring, Sheet, Title, display, fmtNum, haptic, inputCls, inputStyle } from "./fitUi";
+import { AppName, Btn, C, Card, Field, Ring, Sheet, Title, display, fmtNum, haptic, inputCls, inputStyle } from "./fitUi";
 import { applySleepReminders, connectHealth, healthConnected, readSleepHealth } from "./fitNative";
 import { isNativeApp } from "@/lib/nativeApp";
 import type { Update } from "./fitStore";
@@ -452,7 +452,7 @@ function ScheduleSheet({ data, update, say, onClose }: { data: FitData; update: 
       {toggleRow("Bedtime", "Tap it when you get into bed: that's when tonight's sleep starts", bedtime, () => setBedtime(!bedtime))}
       {toggleRow("Morning", "Tap it when you're up: last night is saved with the time you got up", morning, () => setMorning(!morning))}
     </div>
-    {!isNativeApp() && <p className="mt-2 px-1 text-[12px]" style={{ color: C.dim }}>Reminders come from the Cooked iPhone app.</p>}
+    {!isNativeApp() && <p className="mt-2 px-1 text-[12px]" style={{ color: C.dim }}>Reminders come from the <AppName /> iPhone app.</p>}
     <Btn className="mt-4 w-full" onClick={() => void save()} testId="fit-schedule-save"><Check className="h-5 w-5" />Save schedule</Btn>
     {sc && <button type="button" onClick={() => void clear()} className="mt-3 h-11 w-full text-[14px] font-semibold" style={{ color: C.red }}>Turn off the schedule</button>}
   </Sheet>;

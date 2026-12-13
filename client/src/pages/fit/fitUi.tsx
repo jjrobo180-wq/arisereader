@@ -103,6 +103,8 @@ export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.l
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
 /** True inside Arise To Do (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
+/** The app's name as the person sees it: "Arise To Do" inside To Do, "Cooked" in the Cooked app. */
+export function AppName() { return <>{useContext(InDuoCtx) ? "Arise To Do" : "Cooked"}</>; }
 /** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
  *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
  *  closes (FitApp.tsx); null everywhere else, so every other screen keeps its sheets. */
