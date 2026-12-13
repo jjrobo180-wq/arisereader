@@ -157,7 +157,8 @@ import { scrollToFocus, setIntent } from "@/lib/deepLink";
 import { lifeInputFrom, lifeScore } from "@shared/lifeScore";
 import { lifeInsights, lifeWidgetData } from "@shared/lifeInsights";
 import { publishWatchPart, watchActions } from "@/lib/watch";
-import { applyLifeWatch, lifeWatchPart } from "@shared/watchDuo";
+import { TASK_EDITS, applyLifeWatch, lifeWatchPart } from "@shared/watchDuo";
+import { applyWatchToLife } from "@shared/watchEdits";
 import { applyDuoWidgetTaps, duoWidgetSlots } from "@/lib/duoWidgets";
 import { FOCUS_MINUTES, focusSupported, listenForFocusLinks, readFocus, startFocus, stopFocus, type FocusNow } from "@/lib/duoFocus";
 import Members, { SECTION_INFO } from "@/components/family-hub/Members";
@@ -1485,21 +1486,24 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   useEffect(() => {
     // FamilyHub is its own hub on the watch (it used to write over LifeHub's part). Your own hubs aren't on it.
     if (custom) return;
-    const t = window.setTimeout(() => publishWatchPart(familySpace ? "family" : "life", lifeWatchPart(family, data.tasks, data.lists, currentDay), currentDay, (user?.displayName || "").split(" ")[0]), 800);
+    const t = window.setTimeout(() => publishWatchPart(familySpace ? "family" : "life", lifeWatchPart(family, data.tasks, data.lists, currentDay), currentDay, (user?.displayName || "").split(" ")[0], { token, userId: Number(user?.id) || 0 }), 800);
     return () => window.clearTimeout(t);
   }, [data.tasks, data.lists, currentDay, family, user?.displayName, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!user || custom) return;
     return watchActions((actions) => {
+      // Checking off goes through the page (its undo, haptics and Apple Reminders); "done" says which way, so a
+      // change the watch also saved to the account isn't undone here.
       for (const a of actions) {
-        if (a.type === "toggle" && typeof a.id === "string") { const t = latest.current.data.tasks.find((x) => x.id === a.id); if (t) latest.current.toggleDone(t); }
-        else if (a.type === "add" && typeof a.title === "string" && a.title.trim()) {
-          const title = a.title.trim().slice(0, 300), due = typeof a.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : "";
-          setData((p) => ({ ...p, tasks: [...p.tasks, { id: makeId(), title, notes: "", listId: p.lists[0]?.id || "", assignee: "", due, time: "", priority: "normal", repeat: "none", done: false, createdAt: new Date().toISOString() } as Task] }));
-        }
+        if (a.type !== "toggle" || typeof a.id !== "string") continue;
+        const t = latest.current.data.tasks.find((x) => x.id === a.id);
+        if (t && (typeof a.done !== "boolean" || a.done !== t.done)) latest.current.toggleDone(t);
       }
-      // Chores, groceries, habits, medicine and bills.
-      const rest = actions.filter((a) => a.type !== "toggle" && a.type !== "add");
+      // Added, changed or deleted to-dos (shared/watchEdits.ts).
+      const edits = actions.filter((a) => a.type === "add" || a.type === "edit" || a.type === "delete");
+      if (edits.length) setData((p) => { const out = applyWatchToLife({ tasks: p.tasks, lists: p.lists }, edits, today(), new Date().toISOString(), makeId); return out.tasks === p.tasks ? p : { ...p, tasks: out.tasks as Task[] }; });
+      // Chores, groceries, habits, medicine, bills, notes and events.
+      const rest = actions.filter((a) => !TASK_EDITS.has(a.type));
       if (rest.length) setFamily((f) => applyLifeWatch(f, rest, today(), makeId));
     }, familySpace ? "family" : "life");
   }, [user?.id, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps

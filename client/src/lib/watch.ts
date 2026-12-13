@@ -7,12 +7,18 @@
 // Each hub takes only its own actions; the other hub's wait here until it opens.
 import { hasNativePlugin, isNativeApp, nativeCall, nativeListen } from "@/lib/nativeApp";
 import { watchPayload, actionHub, type WatchHub } from "@shared/watchDuo";
+import { API_BASE } from "@/lib/queryClient";
 
 const PLUGIN = /arise.?watch/i;
 const NAME = "AriseWatch";
 export type WatchAction = { type: string; at: number; hub?: string; [field: string]: unknown };
 
 let last = "";
+/** The watch's own session for Arise To Do (server/watchDuo.ts), so it saves to the account itself. */
+let server: { url: string; token: string } | null = null;
+let authToken: string | null = null, authUser = 0, linking: Promise<void> | null = null, lastMeta = { today: "", name: "" };
+const SESSION = (u: number) => `arise-watch-session:${u}`;
+const apiOrigin = () => (typeof window !== "undefined" && /^https?:$/.test(window.location.protocol) && !/localhost|127\.0\.0\.1/.test(window.location.hostname) ? window.location.origin : "https://arisetodo.com");
 let timer: ReturnType<typeof setTimeout> | null = null;
 const PARTS = "arise-watch-parts";
 const WAITING = "arise-watch-waiting";
@@ -58,12 +64,38 @@ export function shrink(payload: Record<string, unknown>, limit = 60_000): Record
 }
 
 /** Arise Duo: one hub's part of the watch (the other hub's last part goes along with it). */
-export function publishWatchPart(hub: WatchHub, part: Record<string, unknown>, today: string, name: string): void {
+export function publishWatchPart(hub: WatchHub, part: Record<string, unknown>, today: string, name: string, auth?: { token: string | null; userId: number }): void {
   if (!available()) return;
   const parts = read<Partial<Record<WatchHub, Record<string, unknown>>>>(PARTS, {});
   parts[hub] = part;
   write(PARTS, parts);
-  publishWatch(watchPayload(parts, today, name));
+  lastMeta = { today, name };
+  if (auth?.token && auth.userId) { authToken = auth.token; authUser = auth.userId; void linkWatch(false); }
+  publishWatch({ ...watchPayload(parts, today, name), ...(server ? { server } : {}) });
+}
+
+/** Gives the watch its own session (made once per account on this phone, and again if the watch says it stopped
+ *  working), so what's done on the watch is saved to the account even when the hub isn't open here. */
+function linkWatch(again: boolean): Promise<void> {
+  if (linking) return linking;
+  const token = authToken, user = authUser;
+  if (!token || !user) return Promise.resolve();
+  if (again) { try { localStorage.removeItem(SESSION(user)); } catch { /* fine */ } server = null; }
+  const kept = read<{ url: string; token: string } | null>(SESSION(user), null);
+  if (kept?.token) { server = kept; return Promise.resolve(); }
+  linking = fetch(`${API_BASE}/api/watch/duo/session`, { method: "POST", headers: { Authorization: `Bearer ${token}` } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => {
+      if (typeof j?.token !== "string") return;
+      server = { url: apiOrigin(), token: j.token };
+      write(SESSION(user), server);
+      // Sent again with the session in it.
+      const parts = read<Partial<Record<WatchHub, Record<string, unknown>>>>(PARTS, {});
+      if ((parts.life || parts.family || parts.work) && lastMeta.today) publishWatch({ ...watchPayload(parts, lastMeta.today, lastMeta.name), server });
+    })
+    .catch(() => {})
+    .finally(() => { linking = null; });
+  return linking;
 }
 
 async function take(): Promise<WatchAction[]> {
@@ -79,7 +111,10 @@ export function watchActions(handle: (actions: WatchAction[]) => void, hub?: Wat
   if (!available()) return () => {};
   let live = true;
   const run = () => {
-    void take().then((got) => {
+    void take().then((all0) => {
+      // The watch's session stopped working (signed out everywhere): a new one.
+      if (all0.some((a) => a.type === "relink")) void linkWatch(true);
+      const got = all0.filter((a) => a.type !== "relink");
       if (!live) { if (got.length) write(WAITING, [...read<WatchAction[]>(WAITING, []), ...got].slice(-300)); return; }
       if (!hub) { if (got.length) handle(got); return; }
       const all = [...read<WatchAction[]>(WAITING, []), ...got];

@@ -3,16 +3,17 @@
 // WorkHub (TeacherHub.tsx). Each hub sends its own part; client/src/lib/watch.ts keeps the other hub's
 // last part so the watch always has both. Kept small: the phone hands the watch one JSON object of at
 // most 64 KB (Apple's limit), so every list is capped and every text is cut short.
-import { addDays, choreDoneOn, choreDueOn, choreOwner, eventsOn, isOn, toggleChore, type Family } from "./familyHub";
-import { dosesOn, markDose } from "./pills";
-import { billStatus, monthPicture, payBill, safeToSpend, type PlanBill } from "./moneyPlan";
+import { addDays, choreDoneOn, choreDueOn, choreOwner, eventsOn, isOn, type Family } from "./familyHub";
+import { dosesOn } from "./pills";
+import { billStatus, monthPicture, safeToSpend, type PlanBill } from "./moneyPlan";
+import { applyWatchToLife, applyWatchToWork } from "./watchEdits";
 import { WEEK, K_SLOTS, cell, dishName, planStart, type Kitchen } from "./kitchen";
-import { toggleTask, saveTask } from "./hubTasks";
 import { expandEvents } from "./hubRepeat";
 import type { Workspace } from "./teacherHub";
 
 export type WatchHub = "life" | "family" | "work";
-export type WatchTask = { id: string; title: string; due: string; time: string; done: boolean; list: string };
+/** `notes`, `important` and `listId` let the watch edit a to-do (Dec 13, 2026). */
+export type WatchTask = { id: string; title: string; due: string; time: string; done: boolean; list: string; listId: string; notes: string; important: boolean };
 export type WatchAct = { type: string; hub?: string; [field: string]: unknown };
 
 const cut = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -25,21 +26,22 @@ function taskList(open: WatchTask[], done: WatchTask[]): WatchTask[] {
   return [...soon, ...done.slice(-15)];
 }
 
-type LifeTask = { id: string; title: string; due?: string; time?: string; done?: boolean; archived?: boolean; listId: string; doneAt?: string };
+type LifeTask = { id: string; title: string; due?: string; time?: string; done?: boolean; archived?: boolean; listId: string; doneAt?: string; notes?: string; priority?: string };
 
 /** LifeHub's part: tasks, calendar, chores, groceries, habits, medicine, bills and money, meals, countdowns, notes. */
 export function lifeWatchPart(f: Family, tasks: LifeTask[], lists: { id: string; name: string }[], today: string): Record<string, unknown> {
   const listName = (id: string) => lists.find((l) => l.id === id)?.name ?? "";
   const live = tasks.filter((t) => !t.archived);
-  const mk = (t: LifeTask): WatchTask => ({ id: t.id, title: cut(t.title, 120), due: t.due || "", time: t.time || "", done: !!t.done, list: cut(listName(t.listId), 30) });
+  const mk = (t: LifeTask): WatchTask => ({ id: t.id, title: cut(t.title, 120), due: t.due || "", time: t.time || "", done: !!t.done, list: cut(listName(t.listId), 30), listId: t.listId || "", notes: cut(t.notes, 300), important: t.priority === "high" });
   const out: Record<string, unknown> = {
     tasks: taskList(live.filter((t) => !t.done).map(mk), live.filter((t) => t.done).map(mk)),
+    lists: lists.slice(0, 30).map((l) => ({ id: l.id, name: cut(l.name, 30) })),
     features: [] as string[],
   };
   const features = out.features as string[];
   if (isOn("calendar", f)) {
     features.push("calendar");
-    out.events = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => { const day = addDays(today, n); return eventsOn(f, day, true).map((e) => ({ date: day, title: cut(e.title, 80), time: e.time || "", location: cut(e.location, 60) })); }).slice(0, 30);
+    out.events = [0, 1, 2, 3, 4, 5, 6].flatMap((n) => { const day = addDays(today, n); return eventsOn(f, day, true).map((e) => ({ id: e.id, date: day, title: cut(e.title, 80), time: e.time || "", location: cut(e.location, 60), mine: f.events.some((x) => x.id === e.id && x.repeat === "none") })); }).slice(0, 30);
   }
   if (isOn("chores", f)) {
     features.push("chores");
@@ -108,14 +110,14 @@ export function workWatchPart(w: Workspace, today: string): Record<string, unkno
   const lists = (w as any).taskLists as { id: string; name: string }[] | undefined;
   const listName = (id?: string) => (id && lists?.find((l) => l.id === id)?.name) || "";
   const live = w.tasks.filter((t) => !t.archived);
-  const mk = (t: Workspace["tasks"][number]): WatchTask => ({ id: t.id, title: cut(t.title, 120), due: shortDay(t.dueDate || ""), time: t.dueTime || "", done: !!t.done, list: cut(listName(t.listId), 30) });
+  const mk = (t: Workspace["tasks"][number]): WatchTask => ({ id: t.id, title: cut(t.title, 120), due: shortDay(t.dueDate || ""), time: t.dueTime || "", done: !!t.done, list: cut(listName(t.listId), 30), listId: t.listId || "", notes: cut(t.notes, 300), important: t.priority === "high" });
   const end = addDays(today, 6);
   const events = expandEvents(w.events, today, end).filter((e) => e.date >= today && e.date <= end)
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""))
-    .slice(0, 30).map((e) => ({ date: e.date, title: cut(e.title, 80), time: e.start || "", location: cut(e.location, 60) }));
+    .slice(0, 30).map((e) => ({ id: e.id, date: e.date, title: cut(e.title, 80), time: e.start || "", location: cut(e.location, 60), mine: !e.calendarId && !e.meetingId && w.events.some((x) => x.id === e.id) }));
   const notes = [...w.notes].filter((n) => !n.locked).sort((a, b) => (b.date || "").localeCompare(a.date || "")).slice(0, 20)
     .map((n) => ({ id: n.id, title: cut(n.title || n.student || n.type || "Note", 60), text: cut(n.body, 500), at: n.date }));
-  return { tasks: taskList(live.filter((t) => !t.done).map(mk), live.filter((t) => t.done).map(mk)), events, notes, features: ["calendar", "notes"] };
+  return { tasks: taskList(live.filter((t) => !t.done).map(mk), live.filter((t) => t.done).map(mk)), lists: (lists ?? []).slice(0, 30).map((l) => ({ id: l.id, name: cut(l.name, 30) })), events, notes, features: ["calendar", "notes"] };
 }
 
 /** The watch's whole payload: every hub sent (Life, Family, Work; Dec 2, 2026 added Family, which used to write over
@@ -129,49 +131,16 @@ export function watchPayload(parts: Partial<Record<WatchHub, Record<string, unkn
 /** Which hub a watch action is for (watch apps from before the switch only sent Life ones). */
 export const actionHub = (a: WatchAct): WatchHub => (a.hub === "work" ? "work" : a.hub === "family" ? "family" : "life");
 
-/** LifeHub actions that change the family (task ones are done by the page, which has its own undo and toasts). */
+/** LifeHub and FamilyHub actions that change the family (task ones are done by the page, which has its own undo and
+ *  toasts): chores, groceries, habits, medicine, bills, notes and events (shared/watchEdits.ts). */
 export function applyLifeWatch(f: Family, actions: WatchAct[], today: string, makeId: () => string, now = new Date().toISOString()): Family {
-  let next = f;
-  for (const a of actions) {
-    const id = typeof a.id === "string" ? a.id : "";
-    if (a.type === "chore" && id) {
-      const c = next.chores.find((x) => x.id === id);
-      if (c && choreDueOn(c, today, next.choreDone)) next = toggleChore(next, c, today, makeId);
-    } else if (a.type === "grocery" && id) {
-      next = { ...next, groceries: next.groceries.map((g) => (g.id === id ? { ...g, checked: !g.checked } : g)) };
-    } else if (a.type === "grocery-add" && typeof a.name === "string" && a.name.trim()) {
-      const name = a.name.trim().slice(0, 80);
-      if (!next.groceries.some((g) => !g.checked && g.name.toLowerCase() === name.toLowerCase()))
-        next = { ...next, groceries: [...next.groceries, { id: makeId(), name, qty: "", aisle: "", checked: false }] };
-    } else if (a.type === "grocery-clear") {
-      next = { ...next, groceries: next.groceries.filter((g) => !g.checked) };
-    } else if (a.type === "habit" && id) {
-      next = { ...next, habits: next.habits.map((h) => (h.id !== id ? h : { ...h, days: h.days.includes(today) ? h.days.filter((d) => d !== today) : [...h.days, today].sort() })) };
-    } else if (a.type === "pill" && typeof a.pillId === "string" && typeof a.time === "string") {
-      const status = a.status === "taken" || a.status === "skipped" ? a.status : null;
-      next = markDose(next, a.pillId, today, a.time, status, now);
-    } else if (a.type === "bill" && id) {
-      const bills = next.bills as PlanBill[];
-      const b = bills.find((x) => x.id === id);
-      if (b) {
-        const month = today.slice(0, 7);
-        const s = billStatus(next.money, b, month, today);
-        if (s.left > 0) { const r = payBill(next.money, bills, id, month, s.left, today, makeId()); next = { ...next, money: r.plan, bills: r.bills }; }
-      }
-    }
-  }
-  return next;
+  const out = applyWatchToLife({ family: f }, actions.filter((a) => !TASK_EDITS.has(a.type)), today, now, makeId);
+  return (out.family as Family | undefined) ?? f;
 }
+/** To-do changes (check off, add, edit, delete): the page applies these to its own task list. */
+export const TASK_EDITS = new Set(["toggle", "add", "edit", "delete"]);
 
-/** WorkHub actions: a to-do checked off or added on the watch. */
+/** WorkHub actions: to-dos checked off, added, changed or deleted, notes and events (shared/watchEdits.ts). */
 export function applyWorkWatch(w: Workspace, actions: WatchAct[], today: string, makeId: () => string, at = new Date().toISOString()): Workspace {
-  let tasks = w.tasks;
-  for (const a of actions) {
-    if (a.type === "toggle" && typeof a.id === "string" && tasks.some((t) => t.id === a.id)) tasks = toggleTask(tasks, a.id, today, at).tasks;
-    else if (a.type === "add" && typeof a.title === "string" && a.title.trim()) {
-      const due = typeof a.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : "";
-      tasks = saveTask(tasks, null, { title: a.title, dueDate: due, recurring: "", priority: false }, makeId);
-    }
-  }
-  return tasks === w.tasks ? w : { ...w, tasks };
+  return applyWatchToWork(w as any, actions, today, at, makeId) as Workspace;
 }

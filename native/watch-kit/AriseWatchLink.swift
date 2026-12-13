@@ -69,6 +69,29 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
         sending = WCSession.default.outstandingFileTransfers.map { $0.file.fileURL.lastPathComponent }
     }
 
+    /** Changes the watch's copy only: the app saves the change itself (Arise To Do saves to the account, Dec 13, 2026). */
+    func changeLocal(_ change: (inout [String: Any]) -> Void) {
+        var p = payload
+        change(&p)
+        payload = p
+        if let data = try? JSONSerialization.data(withJSONObject: p) { UserDefaults.standard.set(data, forKey: key) }
+    }
+    /** An action for the phone app only (the watch's copy was already changed): it waits until the phone is near. */
+    func sendToPhone(_ action: [String: Any]) {
+        guard WCSession.isSupported() else { return }
+        var a = action
+        if a["at"] == nil { a["at"] = Date().timeIntervalSince1970 * 1000 }
+        let s = WCSession.default
+        guard s.activationState == .activated else { return }
+        if s.isReachable { s.sendMessage(["action": a], replyHandler: nil) { _ in s.transferUserInfo(["action": a]) } }
+        else { s.transferUserInfo(["action": a]) }
+    }
+    /** A newer copy the app fetched itself (from the account), kept like one from the phone. */
+    func replace(_ obj: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return }
+        store(data)
+    }
+
     /** Shows `obj` without the phone: only for the simulator screenshots (launched with -watchSample YES). */
     func preview(_ obj: [String: Any]) { payload = obj; updated = Date() }
 

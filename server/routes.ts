@@ -88,6 +88,7 @@ import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
+import { registerWatchDuoRoutes } from "./watchDuo";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
 import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
 import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
@@ -1718,6 +1719,19 @@ export async function registerRoutes(
       }
       return null;
     },
+  });
+  // Arise To Do's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
+  // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
+  registerWatchDuoRoutes(app, authMiddleware, {
+    createSession: (id) => storage.createSession(id),
+    nameOf: async (id) => { const u = await storage.getUser(id); return String(u?.displayName || u?.username || ""); },
+    readLife: readTodoWorkspace,
+    changeLife: async (id, change) => (await updateTodoWorkspace(id, (ws) => ({ workspace: change(ws), result: true }))) === true,
+    readFamily: readFamilyWorkspace,
+    saveFamily: saveFamilyWorkspace,
+    readWork: (id) => createSupabaseWorkspaceStore().get(id),
+    saveWork: async (id, ws, expected) => !!(await createSupabaseWorkspaceStore().save(id, ws, expected)),
+    makeId: () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
   });
   // Crash reports are also kept (newest 300) in settings "client_error_log", so they can be read without the host's logs.
   const crashes = crashKeeper(

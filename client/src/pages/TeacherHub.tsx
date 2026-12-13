@@ -803,7 +803,7 @@ function TeacherHubPage() {
   // checked off or added there comes back here (shared/watchDuo.ts).
   useEffect(() => {
     if (!loaded || !user || space) return;
-    const t = window.setTimeout(() => publishWatchPart("work", workWatchPart(workspace, TODAY()), TODAY(), (user.displayName || "").split(" ")[0]), 1000);
+    const t = window.setTimeout(() => publishWatchPart("work", workWatchPart(workspace, TODAY()), TODAY(), (user.displayName || "").split(" ")[0], { token, userId: Number(user.id) || 0 }), 1000);
     return () => window.clearTimeout(t);
   }, [workspace.tasks, workspace.events, workspace.notes, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

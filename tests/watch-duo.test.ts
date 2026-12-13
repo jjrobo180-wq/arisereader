@@ -92,5 +92,6 @@ test("FamilyHub is its own hub on the watch (Life / Family / Work), not written 
   assert.match(page, /publishWatchPart\(familySpace \? "family" : "life"/);
   assert.match(page, /\}, familySpace \? "family" : "life"\);/);
   const swift = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
-  assert.match(swift, /ForEach\(hasFamily \? \["life", "family", "work"\] : \["life", "work"\]/);
+  // Rebuilt Dec 13, 2026: Life, then Family and Work once there's something for them, each name on one line.
+  assert.match(swift, /return \["life"\] \+ \(sent\["family"\] != nil \? \["family"\] : \[\]\) \+ \(sent\["work"\] != nil \? \["work"\] : \[\]\)/);
 });

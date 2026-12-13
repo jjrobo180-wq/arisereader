@@ -92,10 +92,11 @@ test("the Duo watch gets today's events and chores, and a chore checked off ther
   const app = read("client/src/pages/AriseTodo.tsx");
   assert.match(app, /publishWatchPart\(familySpace \? "family" : "life", lifeWatchPart\(family, data\.tasks, data\.lists, currentDay\)/);
   assert.match(app, /setFamily\(\(f\) => applyLifeWatch\(f, rest, today\(\), makeId\)\)/);
-  const shared = read("shared/watchDuo.ts");
-  assert.match(shared, /a\.type === "chore" && id/);
-  assert.match(shared, /if \(c && choreDueOn\(c, today, next\.choreDone\)\) next = toggleChore\(next, c, today, makeId\);/);
-  assert.match(read("native/duo-watch/DuoWatchApp.swift"), /h\.flip\("chores", id: c\.id, type: "chore"\)/);
+  // Chores are changed with the watch's shared edits (shared/watchEdits.ts, Dec 13, 2026), saying which way.
+  const edits = read("shared/watchEdits.ts");
+  assert.match(edits, /case "chore": \{/);
+  assert.match(edits, /if \(!c \|\| !choreDueOn\(c, today, f\.choreDone\)\) return f;/);
+  assert.match(read("native/duo-watch/DuoWatchApp.swift"), /h\.set\("chores", id: c\.id, done: !c\.done, type: "chore"\)/);
 });
 
 test("the Duo TV app reads the new summary fields as optional, so an older server still works", () => {
