@@ -20,7 +20,6 @@ import { watchKeyboard } from "./lib/keyboardInset";
 import { applyDeviceBottomInset, applyDeviceTopInset, applyTabletInsets, drawsEdgeToEdge } from "./lib/deviceInsets";
 import { startReaderNative } from "./lib/readerNative";
 import { installNoFullscreen } from "./lib/noFullscreen";
-import { installToastSpot } from "./lib/toastSpot";
 import { installDuoPaneBridge } from "./lib/duoPaneBridge";
 import { installMediaUnlock, voiceElement } from "./lib/mediaUnlock";
 import { configureAiVoice } from "@/lib/aiVoice";
@@ -37,8 +36,9 @@ import { listenForNotificationTaps } from "@/lib/notificationTap";
 // which the app's view controllers don't allow (Arise AAC, a crash report from an iPad, November 2026).
 // So in the apps, full screen does nothing and says it worked.
 if (isNativeApp()) installNoFullscreen();
-// Short messages move above an open pop-up instead of covering its buttons (lib/toastSpot.ts).
-installToastSpot();
+// Short messages move above an open pop-up instead of covering its buttons (lib/toastSpot.ts). Loaded after
+// startup, so the code every app reads first stays small.
+void import("./lib/toastSpot").then((m) => m.installToastSpot()).catch(() => {});
 if (isFitApp() || isReaderApp() || isNotesApp() || isUndercoverApp()) {
   const vp = document.querySelector('meta[name="viewport"]');
   if (vp && !/viewport-fit/.test(vp.getAttribute("content") || "")) vp.setAttribute("content", `${vp.getAttribute("content")}, viewport-fit=cover`);
