@@ -179,6 +179,9 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   // Arise Memories (Dec 11, 2026): a premium family photo vault (components/memories/MemoriesApp.tsx, server/memories.ts).
   // In a FamilyHub family everyone shares one vault; otherwise it is your own. Nothing in it is ever public.
   { id: `${hub}-memories`, hub, name: "Arise Memories", tagline: "The family photo vault: albums, AI search and a yearly photo book", description: "Keep the family's photos in one private place. Make shared albums, tag who is in each photo, and find any moment by typing it the way you'd say it: \"Grandma at the beach, 2024\". AI looks at each photo so a search for a cake, the snow or the dog finds it. On this day brings back photos from the same date in earlier years, and every year Arise lays out a yearbook for you, ready to print as a photo book. In FamilyHub everyone in the family shares the vault; nothing is ever public. Photos use your Arise storage space: 1 GB free, 50 GB with To Do Unlimited.", features: ["Shared family albums, private to your family", "AI search: \"Grandma at the beach, 2024\"", "On this day: the same date in earlier years", "An automatic yearbook, ready to print as a book", "Tag people, places and favorites", "Uses your Arise storage space: 1 GB free, 50 GB with Unlimited"], category: "Premium", icon: "Images", color: "#c2410c", featured: true, target: { kind: "officeApp", id: `${hub}-memories`, href: "#/pro?app=memories" } },
+  // Arise Local (shared/local.ts, Dec 12, 2026; the owner's pick of prototypes 1, 2 and 3 in one): places near you
+  // from OpenStreetMap, Arise's own reviews, a map, trips by day, and Ari to plan a day from real places.
+  { id: `${hub}-local`, hub, name: "Arise Local", tagline: "Places near you, real reviews and trip plans", description: "Find restaurants, coffee, things to do, parks and nightlife near you or anywhere you're going, on a list or a map. See what people on Arise rate each place and write your own reviews. Save places, plan trips day by day with times, and let Ari plan a whole day from real places nearby, then add it to your trip in one tap.", features: ["Places near you or in any city, on a list or a map", "Ratings and reviews from people on Arise", "Save places for later", "Trips with days, times and a budget", "Ari plans a day from real places nearby", "Directions in your maps app"], category: "Premium", icon: "MapPin", color: "#d63a1f", featured: true, target: { kind: "officeApp", id: `${hub}-local`, href: "#/pro?app=local" } },
   // Arise Bank is a page inside the Money plugin (shared/appBundles.ts), not a plugin of its own.
   // { id: `${hub}-bank`, hub, name: "Arise Bank", tagline: "Your bank and card accounts, spending and subscriptions in one place", description: "Connect your bank and credit cards securely through Plaid (read-only: nothing can move money). See every account's balance, all your transactions with search and filters, and the subscriptions you pay for, found from charges that repeat. In LifeHub, FamilyHub and your own hubs, Arise Bank fills Budget & bills with your real spending automatically, each charge once in the category it fits, and adds any subscription as a bill in one tap.", features: ["Connect banks and credit cards with Plaid", "Every balance in one place", "Transactions with search and filters", "Finds your subscriptions", "Fills Budget & bills with real spending", "Read-only: nothing can move money"], category: "Premium", icon: "Wallet", color: "#16a34a", featured: true, target: { kind: "officeApp", id: `${hub}-bank`, href: "#/pro?app=bank" } },
   // Arise Sites (Dec 11, 2026): a real website from templates, built in the hub (components/sites/SitesApp.tsx,
@@ -832,7 +835,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -876,7 +879,7 @@ export function pluginShelf(p: Plugin): string {
   if (pluginTier(p) === "premium") {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
-    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
+    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";

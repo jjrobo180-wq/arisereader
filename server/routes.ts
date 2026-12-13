@@ -11,6 +11,7 @@ import { PLANS, aiProAccessFor, storageTierGb, isStoragePlanKind, grantLive, STO
 import { FREE_STORAGE_BYTES } from "../shared/driveApp";
 import { registerDriveAppRoutes } from "./driveApp";
 import { describeWithOpenAI, registerMemoriesRoutes } from "./memories";
+import { registerLocalRoutes } from "./local";
 import { registerLessonShareRoutes } from "./lessonShare";
 import { registerParaTeamRoutes, supabaseParaDb } from "./paraTeam";
 import { nameKey, registerAccountMergeRoutes, supabaseMergeDb, type Candidate } from "./accountMerge";
@@ -2115,6 +2116,11 @@ export async function registerRoutes(
     family: (userId) => familyPeople(userId),
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "You"); },
     ...(process.env.OPENAI_API_KEY ? { describe: describeWithOpenAI } : {}),
+  });
+  // Arise Local (server/local.ts): places near you from OpenStreetMap, Arise's own reviews, and plan-a-day with Ari.
+  registerLocalRoutes(app, authMiddleware, {
+    getAdminSupabase, aiMeter: plans.aiMeter,
+    nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
   });
   registerDropAppRoutes(app, authMiddleware, raw, {
     getAdminSupabase,

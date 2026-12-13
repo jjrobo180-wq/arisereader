@@ -1,0 +1,45 @@
+/* Arise Local: its own light and dark colors (LifeHub and FamilyHub put .todo-night on the page, WorkHub .hub-night).
+   Coral is for actions and saving, green for ratings, as in the design the owner picked (Dec 12, 2026). */
+.local-app {
+  --l-bg: #ffffff; --l-card: #ffffff; --l-sunk: #f3f3f6; --l-line: #e7e7ec; --l-text: #16161a; --l-soft: #5f5f6b; --l-faint: #8a8a96;
+  --l-accent: #d63a1f; --l-accent-text: #ffffff; --l-accent-soft: #fde7e2; --l-accent-ink: #8a2a17;
+  --l-rate: #0f6b55; --l-rate-soft: #e7f4ee; --l-gold: #f5a524; --l-ink-btn: #16161a; --l-ink-btn-text: #ffffff;
+  --l-shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.06);
+  background: var(--l-bg); color: var(--l-text); border-radius: 24px; color-scheme: light;
+}
+.todo-night .local-app, .hub-night .local-app, .dark .local-app, .local-app[data-night="1"] {
+  --l-bg: #121216; --l-card: #1b1b21; --l-sunk: #24242c; --l-line: #33333d; --l-text: #f4f4f7; --l-soft: #c3c3cd; --l-faint: #92929e;
+  --l-accent: #ff7a5c; --l-accent-text: #1d0a05; --l-accent-soft: #3a1d16; --l-accent-ink: #ffb9a6;
+  --l-rate: #4ade9a; --l-rate-soft: #133126; --l-gold: #fbbf24; --l-ink-btn: #f4f4f7; --l-ink-btn-text: #121216;
+  --l-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 22px rgba(0,0,0,.35);
+  color-scheme: dark;
+}
+.local-app .l-card { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 20px; box-shadow: var(--l-shadow); }
+.local-app .l-sunk { background: var(--l-sunk); }
+.local-app .l-soft { color: var(--l-soft); }
+.local-app .l-faint { color: var(--l-faint); }
+.local-app .l-line { border-color: var(--l-line); }
+.local-app .l-accent { color: var(--l-accent); }
+.local-app .l-rate { color: var(--l-rate); }
+.local-app .l-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: 0 16px; border-radius: 14px;
+  font-weight: 700; font-size: 14px; border: 1px solid var(--l-line); background: var(--l-card); color: var(--l-text); }
+.local-app .l-btn:hover { background: var(--l-sunk); }
+.local-app .l-btn:disabled { opacity: .55; cursor: default; }
+.local-app .l-btn-main { background: var(--l-accent); color: var(--l-accent-text); border-color: transparent; }
+.local-app .l-btn-main:hover { background: var(--l-accent); filter: brightness(1.06); }
+.local-app .l-btn-ink { background: var(--l-ink-btn); color: var(--l-ink-btn-text); border-color: transparent; }
+.local-app .l-btn-ink:hover { background: var(--l-ink-btn); opacity: .92; }
+.local-app .l-chip { flex: none; min-height: 38px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--l-sunk); color: var(--l-text); border: 0; }
+.local-app .l-chip[aria-pressed="true"] { background: var(--l-ink-btn); color: var(--l-ink-btn-text); }
+.local-app .l-field { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--l-line); background: var(--l-sunk); color: var(--l-text); font-size: 15px; outline: none; }
+.local-app .l-field:focus { border-color: var(--l-accent); }
+.local-app textarea.l-field { padding: 10px 14px; min-height: 96px; resize: vertical; }
+.local-app .l-score { display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 8px; background: var(--l-rate-soft); color: var(--l-rate); font-size: 12.5px; font-weight: 800; flex: none; }
+.local-app .l-tabs { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: space-around; padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--l-card); border-top: 1px solid var(--l-line); border-radius: 0 0 24px 24px; }
+.local-app .l-tab { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 64px; min-height: 48px; justify-content: center; font-size: 11.5px; font-weight: 700; color: var(--l-soft); background: none; border: 0; border-radius: 12px; }
+.local-app .l-tab[aria-current="page"] { color: var(--l-accent); }
+.local-app .l-map { height: min(62vh, 560px); border-radius: 18px; overflow: hidden; border: 1px solid var(--l-line); }
+.local-app .leaflet-container { font: inherit; background: var(--l-sunk); }
+.local-app .l-pin { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 999px; background: #fff; color: #16161a; font: 800 12px/1 Inter, system-ui, sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; transform: translate(-50%, -100%); }
+.local-app .l-pin.is-saved { background: #d63a1f; color: #fff; }
+.local-app .l-pin.is-me { background: #2563eb; color: #fff; }

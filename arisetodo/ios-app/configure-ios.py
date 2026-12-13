@@ -36,7 +36,7 @@ KEYS = {
     "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing.",
     # Siri knows the app by these names too: "Hey Siri, ask Arise Intelligence" (native/arise-intents/AriseShortcuts.swift).
     "INAlternativeAppNames": [{"INAlternativeAppName": "Arise Intelligence"}, {"INAlternativeAppName": "Arise"}],
-    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location in the plugins that need it, like weather and mileage, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety, to share where you are with the family members in your FamilyHub.",
+    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location in the plugins that need it, like weather, mileage and places near you in Arise Local, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety, to share where you are with the family members in your FamilyHub.",
     # Family Safety (shared/familySafety.ts LOCATION_ALWAYS_REASON, native/arise-location): only after the person turns
     # sharing on for themselves. The same sentence for both keys (the older key is read by older iOS versions).
     "NSLocationAlwaysAndWhenInUseUsageDescription": ALWAYS_REASON,
