@@ -1,10 +1,6 @@
-/* The quiet side menu: design #19 from the menu prototypes, picked by the owner on Dec 3, 2026, "exactly, every pixel".
-   On a computer with the sidebar menu, WorkHub (pages/TeacherHub.tsx, `quiet`) drops its top bar and the sidebar holds
-   everything: the workspace name, Search, Ask AI, Inbox, Spaces, Home and every plugin A–Z, then Settings.
-   The page gets a "Work / Home" line, a big title and the sub-hub tabs. Colors and sizes are the prototype's:
-   panel #f7f7f5, ink #37352f, muted #6b6a66, rows 32px at 14px Inter, a 10px colored dot per plugin.
-   Every hub has it: WorkHub (data-quiet-menu="work") and LifeHub, FamilyHub and every hub of your own (pages/AriseTodo.tsx,
-   "life"). It is everyone's default; Customize › Menu style › Classic brings the old menu back (shared/hubLayout.ts menuLook). */
+/* The quiet side menu (design #19, the owner, Dec 3, 2026, "exactly, every pixel"). On a computer the sidebar holds
+   the workspace name, Search, Ask AI, Inbox, Spaces, Home and every plugin, then Settings. WorkHub
+   (data-quiet-menu="work") and LifeHub, FamilyHub and your own hubs ("life"). Customize › Menu style › Classic undoes it. */
 
 [data-quiet-page] { background: #ffffff !important; }
 
@@ -225,12 +221,14 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 /* Spaces rail and Lilac panel. */
 [data-quiet-night][data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { background: var(--qn-rail); border-color: var(--qn-line); }
 [data-quiet-night][data-quiet-look="lilac"] .quiet-main { background: var(--qn-page); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-/* Home's widgets and the rest of the page: cards, lines and words in the style's dark colors. A colored tile with white
-   words (the orange Health & Fitness flame) and a small white dot (the store's slide dots) keep their own color (Dec 13, 2026). */
+/* Pages: cards, lines, fields and words in the style's dark colors; white-text tiles and dots keep theirs. */
 [data-quiet-night][data-quiet-look][data-quiet-page] main { color: var(--qn-text); }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"], [class*="bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: var(--qn-card) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: var(--qn-line) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: var(--qn-line) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main button[class*="ring-slate"]{--tw-ring-color:var(--qn-line)!important}
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is(button,select,input,textarea)[class*="border-slate"]:not(:focus){border-color:var(--qn-line)!important}
+[data-quiet-night][data-quiet-look][data-quiet-page] main button[class~="bg-slate-900"]{background-color:var(--qn-text)!important;color:var(--qn-page)!important}
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(h1, h2, h3, h4, [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-[#232139]"], [class*="text-[#1"], [class*="text-[#2"], [class*="text-[#3"]):not([data-light-island] *) { color: var(--qn-text) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is([class*="text-slate-5"], [class*="text-slate-6"], [class*="text-slate-4"], p.uppercase, span.uppercase):not([data-light-island] *) { color: var(--qn-muted) !important; }
 
@@ -641,10 +639,8 @@ main[data-tour]:has([data-testid="essentials-in-hub"]) > .quiet-page-head { disp
   .quiet-pinrow:is(:hover, :focus-within) .group\/navitem > [data-item-menu],
   .quiet-pinrow .group\/navitem > [data-item-menu]:has([aria-expanded="true"]) { display: flex !important; }
   .quiet-pinrow .menu-star:not([aria-pressed="true"]) { display: none; }
-  /* Showing the tools must not move the menu (the owner's video, Dec 12, 2026: "Fix the jumping menu"). The ⋯ and
-     the stacked arrows are taller than a row, so a hovered row grew and pushed everything under it down, and a long
-     name squeezed by the tools wrapped onto a second line. The pointer then left the row, the tools hid, and it
-     jumped back, over and over. Now the tools fit inside the row's own height and the name stays on one line. */
+  /* Showing the tools must not move the menu (Dec 12, 2026: "Fix the jumping menu"): the ⋯ and arrows fit inside
+     the row's own height and the name stays on one line, so a hovered row no longer grows and jumps. */
   .quiet-pinrow .group\/navitem > :not(:first-child), .quiet-pinrow .menu-star { max-height: 28px; align-self: center; }
   .quiet-pinrow .group\/navitem > :not(:first-child) > button { max-height: 28px; }
   .quiet-pinrow .group\/navitem > span.flex-col > button { height: 14px !important; }

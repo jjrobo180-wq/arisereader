@@ -85,7 +85,7 @@ function useNearby(kind: NearbyKind) {
       </form>
       <Btn kind="soft" onClick={() => here()} className="!px-3" testId={`fit-near-${kind}-here`}><LocateFixed className="h-5 w-5" /><span className="sr-only">Near me</span></Btn>
     </div>
-    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : "Finding you…"}</p>
+    <p className="mt-2 flex items-center gap-1.5 px-1 text-[13px]" style={{ color: C.dim }}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}{from ? from.label : err ? "No place set yet" : "Finding you…"}</p>
     {err && <p className="mt-2 px-1 text-[14px]" style={{ color: C.red }} role="alert">{err}</p>}
   </div>;
   return { list, crowd, setCrowd, busy, bar, token };

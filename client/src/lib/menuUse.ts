@@ -56,12 +56,15 @@ export function useMenuUse(hub: string, on: boolean): MenuUse {
   useEffect(() => {
     if (!on) { setUse({}); return; }
     const f = () => setUse(readMenuUse(hub));
+    // A computer's side menu keeps its order while the pointer is on it, so the row just clicked doesn't jump
+    // to the top under the pointer (Dec 13, 2026); the new order shows once the pointer leaves the menu.
+    const later = () => { const side = document.querySelector("[data-quiet-menu]:hover"); if (side) side.addEventListener("pointerleave", f, { once: true }); else f(); };
     f();
     void sync(hub).catch(() => {});
     const back = () => { if (document.visibilityState === "visible") void sync(hub).catch(() => {}); };
-    window.addEventListener(CHANGED, f);
+    window.addEventListener(CHANGED, later);
     document.addEventListener("visibilitychange", back);
-    return () => { window.removeEventListener(CHANGED, f); document.removeEventListener("visibilitychange", back); };
+    return () => { window.removeEventListener(CHANGED, later); document.removeEventListener("visibilitychange", back); };
   }, [hub, on, auth.token]);
   return use;
 }

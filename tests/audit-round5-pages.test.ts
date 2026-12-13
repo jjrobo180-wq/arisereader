@@ -69,3 +69,20 @@ test("the daily brief's phone-size icon buttons say what they do", () => {
   assert.match(b, /onClick=\{speak\} aria-label=\{speaking \? "Stop reading" : "Read aloud"\}/);
   assert.match(b, /onClick=\{\(\) => void copy\(\)\} aria-label=\{copied \? "Copied" : "Copy the brief"\}/);
 });
+
+test("Eat Out and Gyms don't say 'Finding you…' under a location error", () => {
+  assert.match(read("client/src/pages/fit/FitNearby.tsx"), /from \? from\.label : err \? "No place set yet" : "Finding you…"/);
+});
+
+test("at night, plugin pages' chips, sort menus and dark 'on' chips use the charcoal colours, not navy", () => {
+  const q = read("client/src/quiet-menu.css");
+  assert.match(q, /main button\[class\*="ring-slate"\]\{--tw-ring-color:var\(--qn-line\)!important\}/);
+  assert.match(q, /main :is\(button,select,input,textarea\)\[class\*="border-slate"\]:not\(:focus\)\{border-color:var\(--qn-line\)!important\}/);
+  assert.match(q, /main button\[class~="bg-slate-900"\]\{background-color:var\(--qn-text\)!important;color:var\(--qn-page\)!important\}/);
+});
+
+test("a computer's side menu doesn't reorder under the pointer when a plugin is opened", () => {
+  const m = read("client/src/lib/menuUse.ts");
+  assert.match(m, /document\.querySelector\("\[data-quiet-menu\]:hover"\); if \(side\) side\.addEventListener\("pointerleave", f, \{ once: true \}\); else f\(\);/);
+  assert.match(m, /window\.addEventListener\(CHANGED, later\);/);
+});
