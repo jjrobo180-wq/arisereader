@@ -14,9 +14,9 @@ test("the To Do widget is one Health & Fitness slot that opens the plugin", () =
   assert.ok((slot.lines ?? []).some((l) => l.startsWith("Water")));
 });
 
-test("the widget is listed for the To Do iPhone build", () => {
+test("the Health & Fitness iPhone widgets are gone from To Do (the owner, Dec 13, 2026: \"get rid of this widget, the orange ones too, small and big\")", () => {
   const list = JSON.parse(readFileSync("arisetodo/ios-app/widgets.json", "utf8")) as [string, string][];
-  assert.ok(list.some(([id]) => id === "duo.fit.today"));
+  assert.ok(!list.some(([id]) => id === "duo.fit.today"));
 });
 
 test("Home stats carry every number the card shows", () => {

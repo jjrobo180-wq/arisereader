@@ -17,9 +17,9 @@ test("Fit: every widget in widgets.json has a slot, with short text", () => {
   for (const s of cleanSlots(slots)) assert.ok(s.title && s.value, s.id);
 });
 
-test("To Do: the iPhone widgets are the 40 task designs (one board), the focus timer's Live Activity and Health & Fitness", () => {
+test("To Do: the iPhone widgets are the 40 task designs (one board) and the focus timer's Live Activity (Health & Fitness taken off Dec 13, 2026)", () => {
   const all = list("../arisetodo/ios-app/widgets.json").map((w) => w[0]);
-  assert.deepEqual(all, ["duo.tasks.designs", "duo.focus.live", "duo.fit.today"]);
+  assert.deepEqual(all, ["duo.tasks.designs", "duo.focus.live"]);
   const page = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
   assert.ok(page.includes("publishDuoBoard(duoBoard("), "the app sends the board the designs draw");
 });
