@@ -57,16 +57,18 @@ function ReviewItems({ family, setFamily, billsFor, say, items, answer }: ListPr
       const add = newCategoryFor(family, tx);
       const to = picked[key] ?? suggestedFor(family, tx);
       const bills = billsFor(tx.date);
-      return <li key={key} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center" data-testid="bank-review-item">
-        <div className="flex min-w-0 flex-1 items-baseline justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-slate-900">{tx.merchant || tx.name}</p>
-            <p className="text-xs text-slate-500">{when(tx.date)}{tx.pending ? " · Pending" : ""}</p>
+      // Stacked (Dec 12, 2026): the name, date and amount on one line, the category and buttons below. Side by side,
+      // the buttons squeezed the name away and the amount spilled over the category box.
+      return <li key={key} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0" data-testid="bank-review-item">
+        <div className="flex min-w-0 items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-slate-900" data-testid="bank-review-name">{tx.merchant || tx.name || "Purchase"}</p>
+            <p className="whitespace-nowrap text-xs text-slate-500">{when(tx.date)}{tx.pending ? " · Pending" : ""}</p>
           </div>
-          <p className="shrink-0 text-base font-semibold tabular-nums text-slate-900 sm:w-24 sm:text-right">{dollars(tx.amount)}</p>
+          <p className="shrink-0 whitespace-nowrap text-right text-base font-semibold tabular-nums text-slate-900" data-testid="bank-review-amount">{dollars(tx.amount)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <select value={to} onChange={(e) => setPicked({ ...picked, [key]: e.target.value })} aria-label={`Category for ${tx.merchant || tx.name}`} className={inputClass + " min-w-0 flex-1 sm:w-44 sm:flex-none"}>
+          <select value={to} onChange={(e) => setPicked({ ...picked, [key]: e.target.value })} aria-label={`Category for ${tx.merchant || tx.name || "this purchase"}`} className={inputClass + " min-w-0 flex-1 basis-full sm:basis-auto"}>
             {bills.length > 0 && <optgroup label="Bills (comes off what's left)">{bills.map((b) => <option key={b.id} value={billTarget(b.id)}>{b.name}</option>)}</optgroup>}
             <optgroup label="Categories">
               {family.budget.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}

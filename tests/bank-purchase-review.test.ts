@@ -226,3 +226,12 @@ test("when Plaid last got purchases, in the person's own time", () => {
   assert.match(whenFor("2026-12-11T13:12:00Z", NOW, "Not/AZone"), /at/);
   assert.match(readFileSync("client/src/components/bank/BankApp.tsx", "utf8"), /JSON\.stringify\(\{ tz: timeZone\(\) \}\)/);
 });
+
+test("each purchase stacks: name, date and amount on top, category and buttons below, so nothing overlaps", () => {
+  const card = readFileSync("client/src/components/bank/BankReview.tsx", "utf8");
+  const list = card.slice(card.indexOf("function ReviewItems"), card.indexOf("function useCheck"));
+  assert.match(list, /<li key=\{key\} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0" data-testid="bank-review-item">/);
+  assert.doesNotMatch(list, /sm:flex-row/);
+  assert.match(list, /\{tx\.merchant \|\| tx\.name \|\| "Purchase"\}/);
+  assert.match(list, /shrink-0 whitespace-nowrap text-right[^"]*" data-testid="bank-review-amount"/);
+});
