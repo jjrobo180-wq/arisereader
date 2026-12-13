@@ -8,3 +8,10 @@ test("Life Score is Premium, on the Premium apps shelf, wherever it's listed", (
   assert.ok(all.length >= 1);
   for (const p of all) { assert.equal(p.tier, "premium", p.id); assert.equal(p.shelf, "Super apps", p.id); }
 });
+
+// Accountability too (the owner, Dec 13, 2026: "all of them are free- i just categorize them as premium").
+test("Accountability is Premium, on the Premium apps shelf, wherever it's listed", () => {
+  const all = [...pluginsFor("life", {}), ...pluginsFor("work", {})].filter((p) => p.name === "Accountability");
+  assert.ok(all.length >= 1);
+  for (const p of all) { assert.equal(p.tier, "premium", p.id); assert.equal(p.shelf, "Super apps", p.id); }
+});
