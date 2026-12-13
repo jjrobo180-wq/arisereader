@@ -50,7 +50,7 @@ test("every kind of toast is moved, in front of the pop-up, and a toast with but
 
 test("it runs for the whole app, and the bank messages read naturally", () => {
   const main = readFileSync("client/src/main.tsx", "utf8");
-  assert.match(main, /\ninstallToastSpot\(\);/);
+  assert.match(main, /\nvoid import\("\.\/lib\/toastSpot"\)\.then\(\(m\) => m\.installToastSpot\(\)\)/);
   const card = readFileSync("client/src/components/bank/BankReview.tsx", "utf8");
   assert.match(card, /say\(`Added \$\{dollars\(t\.amount\)\} \(\$\{t\.merchant \|\| t\.name\}\) to \$\{where \|\| "Other"\}`\)/);
   assert.match(card, /say\(`Took \$\{dollars\(t\.amount\)\} \(\$\{t\.merchant \|\| t\.name\}\) out of your spending`\)/);
