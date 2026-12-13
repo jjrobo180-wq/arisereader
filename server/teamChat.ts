@@ -41,7 +41,7 @@ type Scheduled = { id: string; conv: string; by: number; name: string; sendAt: s
 const K = {
   team: (id: string) => `tc:team:${id}`, chat: (id: string) => `tc:chat:${id}`, code: (c: string) => `tc:code:${c}`, me: (u: number) => `tc:me:${u}`,
   msgs: (c: string) => `tc:msgs:${c}`, meta: (c: string) => `tc:meta:${c}`, files: (c: string) => `tc:files:${c}`, notes: (c: string) => `tc:notes:${c}`,
-  tasks: (c: string) => `tc:tasks:${c}`, act: (u: number) => `tc:act:${u}`, sched: "tc:sched",
+  tasks: (c: string) => `tc:tasks:${c}`, act: (u: number) => `tc:act:${u}`, sched: "tc:sched", connect: (c: string) => `tc:connect:${c}`,
 };
 const hubUrl = (hub: ChatHub, conv: string, msg?: string) =>
   `/#/${hub === "work" ? "workhub" : hub === "family" ? "familyhub" : hub === "business" ? "businesshub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(conv)}${msg ? `&m=${msg}` : ""}`;
@@ -137,7 +137,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       out.push(same ? have! : await update<Team>(K.team(id), (t) => ({
         id, kind: "team", hub: "business", name: ws.name, color: t?.color ?? "#2f5bea", ownerId: ws.ownerId, members: want, code: "",
         channels: t?.channels?.length ? t.channels : [{ id: "general", name: "General", topic: `Everyone at ${ws.name}`, createdAt: now() }, { id: "announcements", name: "Announcements", topic: "News for the whole company", createdAt: now() }],
-        createdAt: t?.createdAt ?? now(), business: ws.id,
+        createdAt: t?.createdAt ?? now(), business: ws.id, ...(t?.linked?.length ? { linked: t.linked } : {}),
       })));
     }
     return out;
@@ -152,7 +152,22 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       // The family's team is only for who is in the family now.
       if (team?.family) { const f = await familyTeam(me); team = f && f.id === team.id ? f : null; }
       // A company's team is only for who works there now.
-      if (team?.business) { const mine = await businessTeams(me); team = mine.find((b) => b.id === team!.id) ?? null; }
+      if (team?.business) {
+        const mine = await businessTeams(me);
+        const own = mine.find((b) => b.id === team!.id);
+        const ch = team.channels.find((c) => c.id === p.channelId);
+        // A channel shared between companies: people at a partner company are in it too.
+        const partners = (await Promise.all((ch?.partners ?? []).map((pid) => get<Team>(K.team(pid))))).filter((t): t is Team => !!t?.business);
+        const everyone = (base: Member[]) => [...base, ...partners.flatMap((t) => t.members.map((m) => ({ ...m, role: "member" as const }))).filter((m, i, all) => !base.some((b) => b.id === m.id) && all.findIndex((x) => x.id === m.id) === i)];
+        if (own) {
+          team = own;
+          if (ch && partners.length) return { team, channel: ch, members: everyone(team.members), hub: "business", title: `${team.name} › ${ch.name}` };
+        } else {
+          const mineThere = partners.find((t) => mine.some((b) => b.id === t.id));
+          if (!ch || !mineThere) throw oops(404, "That channel isn't there, or you're not in its team.");
+          return { team, channel: ch, members: everyone(team.members.map((m) => ({ ...m, role: "member" as const }))), hub: "business", title: `${team.name} › ${ch.name}` };
+        }
+      }
       const channel = team?.channels.find((c) => c.id === p.channelId);
       if (!team || !channel || !team.members.some((m) => m.id === me.id)) throw oops(404, "That channel isn't there, or you're not in its team.");
       return { team, channel, members: team.members, hub: team.hub, title: `${team.name} › ${channel.name}` };
@@ -255,7 +270,18 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     const rows = await getMany([...st.teams.map(K.team), ...st.chats.map(K.chat)]);
     let teams = st.teams.map((id) => rows.get(K.team(id))?.value as Team | undefined).filter((t): t is Team => !!t && t.members.some((m) => m.id === me.id) && t.hub === hub);
     if (hub === "family") { const fam = await familyTeam(me); if (fam) teams = [fam, ...teams.filter((t) => t.id !== fam.id)]; }
-    if (hub === "business") { const biz = await businessTeams(me); teams = [...biz, ...teams.filter((t) => !t.business)]; }
+    if (hub === "business") {
+      const biz = await businessTeams(me);
+      // Channels other companies share with mine show as their own team, holding just those channels.
+      const shared: Team[] = [];
+      for (const mineT of biz) for (const l of mineT.linked ?? []) {
+        const src = await get<Team>(K.team(l.teamId));
+        const ch = src?.channels.find((c) => c.id === l.channelId && (c.partners ?? []).includes(mineT.id));
+        if (src && ch && !shared.some((x) => x.id === src.id)) shared.push({ ...src, name: `${src.name} (shared)`, channels: [ch], members: [...src.members, ...mineT.members].map((m) => ({ ...m, role: "member" as const })) });
+        else if (src && ch) { const x = shared.find((y) => y.id === src.id)!; if (!x.channels.some((c) => c.id === ch.id)) x.channels.push(ch); }
+      }
+      teams = [...biz, ...shared, ...teams.filter((t) => !t.business)];
+    }
     const chats = st.chats.map((id) => rows.get(K.chat(id))?.value as Chat | undefined).filter((c): c is Chat => !!c && c.members.some((m) => m.id === me.id) && (c.hub ?? "life") === hub);
     const convs = [...teams.flatMap((t) => t.channels.map((c) => channelConv(t.id, c.id))), ...chats.map((c) => c.id)];
     const metas = await getMany(convs.map(K.meta));
@@ -393,6 +419,46 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     await updateMe(uid, (s) => ({ ...s, teams: s.teams.filter((x) => x !== team.id) }));
     res.json({ team });
   }));
+  // ── Business Hub: a channel shared between two companies. An owner or admin makes a code for one of their company's
+  // channels; an owner or admin at the other company enters it; both companies are then in that channel. ──
+  app.post("/api/team-chat/teams/:id/channels/:cid/connect", auth, route(async (req, res, me) => {
+    const team = (await businessTeams(me)).find((t) => t.id === req.params.id);
+    const ch = team?.channels.find((c) => c.id === req.params.cid);
+    if (!team || !ch) return res.status(404).json({ message: "That channel isn't there." });
+    if (!isOwner(team, me.id)) return res.status(403).json({ message: "Only the company's owners and admins can share a channel with another company." });
+    if ((ch.partners ?? []).length >= 5) return res.status(400).json({ message: "A channel can be shared with up to 5 companies." });
+    const code = Array.from(random(8), (b) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[b % 31]).join("");
+    await kv.set(K.connect(code), { teamId: team.id, channelId: ch.id, by: me.id, until: nowMs() + 7 * 86_400_000 });
+    res.json({ code });
+  }));
+  app.post("/api/team-chat/connect", auth, route(async (req, res, me) => {
+    if (!allow(lookups, String(me.id))) return res.status(429).json({ message: "Too many tries. Wait a few minutes." });
+    const code = String(req.body?.code ?? "").trim().toUpperCase().replace(/[\s-]/g, "");
+    const mine = (await businessTeams(me)).find((t) => t.id === req.body?.teamId);
+    if (!mine || !isOwner(mine, me.id)) return res.status(403).json({ message: "Only your company's owners and admins can join a shared channel." });
+    const ask = /^[A-HJ-NP-Z2-9]{8}$/.test(code) ? await get<{ teamId: string; channelId: string; until: number }>(K.connect(code)) : null;
+    if (!ask || ask.until < nowMs()) return res.status(404).json({ message: "That code isn't right, or it has run out. Ask for a new one." });
+    if (ask.teamId === mine.id) return res.status(400).json({ message: "That's your own company's channel." });
+    let channelName = "";
+    await update<Team>(K.team(ask.teamId), (t) => {
+      const ch = t?.channels.find((c) => c.id === ask.channelId);
+      if (!t || !ch) throw oops(404, "That channel isn't there any more.");
+      channelName = ch.name;
+      return { ...t, channels: t.channels.map((c) => (c.id === ch.id ? { ...c, partners: [...new Set([...(c.partners ?? []), mine.id])].slice(0, 5) } : c)) };
+    });
+    await update<Team>(K.team(mine.id), (t) => (t ? { ...t, linked: [...(t.linked ?? []).filter((l) => !(l.teamId === ask.teamId && l.channelId === ask.channelId)), { teamId: ask.teamId, channelId: ask.channelId }] } : t!));
+    await kv.set(K.connect(code), null);
+    res.json({ ok: true, conv: channelConv(ask.teamId, ask.channelId), channel: channelName });
+  }));
+  app.delete("/api/team-chat/teams/:id/channels/:cid/partners/:pid", auth, route(async (req, res, me) => {
+    const mine = await businessTeams(me);
+    const owner = mine.find((t) => (t.id === req.params.id || t.id === req.params.pid) && isOwner(t, me.id));
+    if (!owner) return res.status(403).json({ message: "Only an owner or admin at either company can stop sharing it." });
+    await update<Team>(K.team(req.params.id), (t) => (t ? { ...t, channels: t.channels.map((c) => (c.id === req.params.cid ? { ...c, partners: (c.partners ?? []).filter((p) => p !== req.params.pid) } : c)) } : t!));
+    await update<Team>(K.team(req.params.pid), (t) => (t ? { ...t, linked: (t.linked ?? []).filter((l) => !(l.teamId === req.params.id && l.channelId === req.params.cid)) } : t!));
+    res.json({ ok: true });
+  }));
+
   app.post("/api/team-chat/teams/:id/channels", auth, route(async (req, res, me) => {
     const name = cleanName(req.body?.name, 40);
     if (!name) return res.status(400).json({ message: "Give the channel a name." });

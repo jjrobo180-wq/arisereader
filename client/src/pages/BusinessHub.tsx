@@ -6,7 +6,7 @@
 // Everything here is kept row by row on the server (server/business/), which checks every change; this page shows the
 // workspace exactly as the server last answered.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { Bell, BookOpen, ChevronDown, FolderKanban, Home, Loader2, MessagesSquare, Plus, Search, Settings, Users } from "lucide-react";
+import { Bell, BookOpen, ChevronDown, FolderKanban, Home, Link2, Loader2, MessagesSquare, Plus, Search, Settings, Users } from "lucide-react";
 import HubSwitch from "@/components/HubSwitch";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -21,6 +21,7 @@ import BizHome from "@/components/business/BizHome";
 import BizPeople from "@/components/business/BizPeople";
 import BizDocs from "@/components/business/BizDocs";
 import BizProjects from "@/components/business/BizProjects";
+import BizConnect from "@/components/business/BizConnect";
 import BizInbox, { BizSearch } from "@/components/business/BizInbox";
 import BizSettings, { StartWorkspace } from "@/components/business/BizSettings";
 
@@ -51,6 +52,7 @@ export default function BusinessHub() {
   const [pendingOpen, setPendingOpen] = useState<string | null>(null);
   const [unread, setUnread] = useState(0);
   const [searching, setSearching] = useState(false);
+  const [connecting, setConnecting] = useState(false);
 
   // The page's own soft grey, up to the strips behind the clock and the Home indicator.
   useEffect(() => {
@@ -140,7 +142,8 @@ export default function BusinessHub() {
         {tab === "inbox" && <BizInbox />}
         {tab === "chat" && (ws?.me.role === "guest"
           ? <div className="rounded-[18px] bg-white px-6 py-10 text-center ring-1 ring-black/[.04]"><p className="text-[17px] font-semibold">Chat is for people at {ws.name}</p><p className="mx-auto mt-1 max-w-[21rem] text-[14px] text-[#7a8094]">Guests talk in comments on what's shared with them.</p></div>
-          : <div className="-mx-4 md:-mx-6"><Suspense fallback={<Loading />}><TeamChat token={token} hub="business" /></Suspense></div>)}
+          : <>{(ws?.me.role === "owner" || ws?.me.role === "admin") && <div className="mb-2 flex justify-end"><button type="button" data-haptic="light" onClick={() => setConnecting(true)} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[14px] font-semibold text-[#2f5bea] ring-1 ring-black/[.06]" data-testid="biz-connect-open"><Link2 className="h-4 w-4" />Shared channels</button></div>}
+            <div className="-mx-4 md:-mx-6"><Suspense fallback={<Loading />}><TeamChat token={token} hub="business" /></Suspense></div></>)}
         {(tab === "people" || tab === "teams") && <BizPeople start={tab} />}
         {tab === "settings" && <BizSettings onLeft={afterLeft} />}
       </BizContext.Provider>;
@@ -167,6 +170,7 @@ export default function BusinessHub() {
     </nav>}
     {switching && ctx && <BizContext.Provider value={ctx}><WorkspaceSwitcher onClose={() => setSwitching(false)} /></BizContext.Provider>}
     {searching && ctx && <BizContext.Provider value={ctx}><BizSearch onClose={() => setSearching(false)} /></BizContext.Provider>}
+    {connecting && ctx && <BizContext.Provider value={ctx}><BizConnect onClose={() => setConnecting(false)} /></BizContext.Provider>}
     {toast.node}
   </div>;
 }

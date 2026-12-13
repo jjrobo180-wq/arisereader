@@ -6,12 +6,14 @@
 
 export type ChatHub = "work" | "life" | "family" | "business";
 export type Member = { id: number; name: string; role: "owner" | "member" };
-export type Channel = { id: string; name: string; topic: string; createdAt: string };
+export type Channel = { id: string; name: string; topic: string; createdAt: string;
+  /** Business Hub: other companies' teams this channel is shared with (a channel between companies). */ partners?: string[] };
 export type Team = {
   id: string; kind: "team"; hub: ChatHub; name: string; color: string; ownerId: number; members: Member[]; channels: Channel[];
   /** 6 letters anyone can join with (Join a team). FamilyHub's family has none: it is the family. */ code: string;
   createdAt: string; /** FamilyHub's own team: the family's owner. */ family?: number;
   /** A company's own team in the Arise Business Hub: its workspace (server/business/), everyone but guests. */ business?: string;
+  /** Business Hub: channels of other companies shared with this company. */ linked?: { teamId: string; channelId: string }[];
 };
 export type Chat = { id: string; kind: "chat"; hub: ChatHub; name: string; members: Member[]; ownerId: number; createdAt: string };
 
