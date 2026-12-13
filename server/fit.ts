@@ -24,7 +24,7 @@
 //   the other public Overpass servers when one fails, and remembers answers for an hour.
 import { registerFitTvRoutes } from "./fitTv";
 import type { Express, RequestHandler } from "express";
-import { CATALOG, LIMITS, cleanFit, type CatalogExercise } from "../shared/fit";
+import { CATALOG, LIMITS, cleanFit, type CatalogExercise, type FitData } from "../shared/fit";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { TRAIL_KM, trailCell, trailGeometryQuery, trailsQuery } from "../shared/fitRun";
 import { GEAR_PROMPT_LIST, cleanGearIds, gearFromText } from "../shared/fitGym";
@@ -267,7 +267,9 @@ export function mergeLibrary(wger: LibraryExercise[]): LibraryExercise[] {
 
 export function registerFitRoutes(app: Express, authMiddleware: RequestHandler, opts: { store?: FitStore; fetchJson?: (url: string) => Promise<any>; overpass?: (query: string) => Promise<any>; identify?: (image: string, mode: "machine" | "gym") => Promise<GearAnswer>; recipe?: (ask: RecipeAsk) => Promise<Recipe | null>; menu?: (ask: MenuAsk) => Promise<MenuPick[]>; ask?: (digest: string, question: string, history: AskTurn[]) => Promise<string>; kv?: FitKv; nameOf?: CircleDeps["nameOf"]; notify?: CircleDeps["notify"]; ownPlus?: PassDeps["ownPlus"]; payment?: PassDeps["payment"];
   /** Adds items to the person's Arise To Do family grocery list. null: they have no Arise To Do yet. */
-  addToDuoGroceries?: (userId: number, items: { name: string; qty?: string; aisle?: string }[]) => Promise<{ added: number; updated: number } | null> } = {}) {
+  addToDuoGroceries?: (userId: number, items: { name: string; qty?: string; aisle?: string }[]) => Promise<{ added: number; updated: number } | null>;
+  /** After a save: Accountability checks off to-dos linked to food, workouts, water, weight and sleep. */
+  onSaved?: (userId: number, data: FitData) => void } = {}) {
   const store = opts.store ?? createSupabaseFitStore();
   const kv = opts.kv ?? createSupabaseKv();
   const circles = registerCircleRoutes(app, authMiddleware, { kv, getData: (id) => store.get(id), nameOf: opts.nameOf, notify: opts.notify });
@@ -400,6 +402,7 @@ export function registerFitRoutes(app: Express, authMiddleware: RequestHandler, 
       res.json({ ok: true });
       if (group) void circles.tell(me, before, data).catch(() => {});
       if (buddy) void buddies.tell(me, before, data).catch(() => {});
+      if (opts.onSaved) { try { opts.onSaved(me, data); } catch { /* the save already counted */ } }
     }
     catch { res.status(503).json({ message: "Cooked couldn't save. Your changes are kept on this phone and will save when you're back online." }); }
   });

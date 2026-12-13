@@ -9,10 +9,15 @@ import { randomUUID } from "node:crypto";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import {
   LIMITS, QUIZ_PROMPT, WORKSHEET_PROMPT, aiUserMessage, cleanAiAsk, cleanAnswers, cleanCode, cleanDoneAlready, cleanQuiz, cleanTask, cleanWorksheet, dueOn,
-  acctLinkName, type AcctLink, inviteCode, isDone, localNow, missedNow, missedText, newId, nudgeNow, nudgeText, scoreQuiz, cleanNotify, wantsAlert,
+  acctLinkName, type AcctLink, inviteCode, isDone, personStats, localNow, missedNow, missedText, newId, nudgeNow, nudgeText, scoreQuiz, cleanNotify, wantsAlert,
   type AcctTask, type Checkin, type Member, type NotifyKind, type Proof, type Space,
 } from "../shared/accountability";
 import { goUrl } from "../shared/todoReminders";
+import {
+  GOALS_PER_SPACE, cleanGoal, cleanGoalList, goalAlertText, goalNudgeText, goalState, isTrack, linkState, snapFrom, snapsFor, weekOf, weeklyReport,
+  type AcctGoal, type DaySnap, type TrackKind,
+} from "../shared/accountabilityTrack";
+import type { FitData } from "../shared/fit";
 import { ownedPath } from "../shared/ownedPath";
 
 type Db = { from: (table: string) => any; storage: { from: (bucket: string) => any } };
@@ -27,7 +32,14 @@ export type AccountabilityDeps = {
   /** How many of this person's devices a notification would reach (Settings › Notifications status). */
   devices?: (userId: number) => Promise<{ apple: number; web: number }>;
   now?: () => number;
+  /** Goals are kept with the space here (the settings table), with what was already sent about them. */
+  kv?: { get(key: string): Promise<any | null>; set(key: string, value: unknown | null): Promise<void> };
+  /** A person's trackers: Health & Fitness (food, workouts, water, weight, sleep) and their Habits. */
+  trackers?: (userId: number) => Promise<TrackerData>;
 };
+export type TrackerData = { fit: FitData | null; habits: { name: string; days: string[] }[] };
+const goalsKey = (spaceId: string) => `acct:goals:${spaceId}`;
+const GOAL_SPACES = "acct:goal-spaces";
 /** A member as the server sees them: with their own notification settings (never sent to the others). */
 type MemberRow = Member & { notify: unknown };
 
@@ -144,7 +156,18 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       ];
       const gone = (grows || []).map((r: any) => ({ id: r.id, title: String(r.data?.title || "A removed task") }));
       const myNotify = Object.fromEntries((spaces || []).map((s: any) => [s.id, cleanNotify((members.get(s.id) || []).find((m) => m.userId === userId)?.notify)]));
-      res.json({ me: userId, spaces: out, myNotify, tasks: (tasks || []).map(rowToTask), checkins: (checks || []).map(rowToCheckin), events, gone });
+      const taskList = (tasks || []).map(rowToTask);
+      // Goals, and the last two weeks of each person whose numbers someone here follows (a linked to-do or a goal).
+      const goals = deps.kv ? (await Promise.all(ids.map(async (id) => cleanGoalList(await deps.kv!.get(goalsKey(id)).catch(() => null), id)))).flat().filter((g) => !g.archived) : [];
+      const followed = new Set<number>([...taskList.filter((t) => isTrack(t.link)).map((t) => t.assignee), ...goals.map((g) => g.who)]);
+      const track: Record<number, DaySnap[]> = {};
+      if (deps.trackers && followed.size) {
+        const tzOf = (uid: number) => Array.from(members.values()).flat().find((m) => m.userId === uid && m.tz)?.tz || tz || "America/Denver";
+        await Promise.all(Array.from(followed).slice(0, 12).map(async (uid) => {
+          try { const d = await deps.trackers!(uid); const z = tzOf(uid); track[uid] = snapsFor(d, localNow(now(), z).day, z, 14); } catch { /* shown without numbers */ }
+        }));
+      }
+      res.json({ me: userId, spaces: out, myNotify, tasks: taskList, checkins: (checks || []).map(rowToCheckin), events, gone, goals, track });
     } catch (e) { fail(res, e, "load"); }
   });
 
@@ -289,6 +312,54 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       if (other !== userId) void tell(members, other, "changes", { title: `🗑 ${nameIn(members, userId)} removed: ${t.title}`, body: "It's off the list. Nothing more to do for it.", url: goUrl("accountability"), tag: `acct-del-${t.id}` });
       res.json({ ok: true });
     } catch (e) { fail(res, e, "task remove"); }
+  });
+
+  // ---- goals (shared/accountabilityTrack.ts): weekly targets and a weight to reach, tracked from Health & Fitness and Habits ----
+  const readGoals = async (spaceId: string) => cleanGoalList(await deps.kv!.get(goalsKey(spaceId)), spaceId);
+  const writeGoals = async (spaceId: string, goals: AcctGoal[]) => {
+    await deps.kv!.set(goalsKey(spaceId), goals);
+    const list: string[] = (await deps.kv!.get(GOAL_SPACES).catch(() => null)) || [];
+    const has = goals.some((g) => !g.archived);
+    if (has && !list.includes(spaceId)) await deps.kv!.set(GOAL_SPACES, [...list, spaceId].slice(-5000));
+    if (!has && list.includes(spaceId)) await deps.kv!.set(GOAL_SPACES, list.filter((x) => x !== spaceId));
+  };
+  /** A new goal or a change to one. Body { spaceId, goal }. */
+  app.post("/api/accountability/goals", authMiddleware, async (req: any, res) => {
+    const userId = me(req, res); if (userId == null) return;
+    if (limited(writes, String(userId), res)) return;
+    if (!deps.kv) return res.status(503).json({ message: "Goals aren't available right now." });
+    try {
+      const spaceId = String(req.body?.spaceId || "");
+      const members = await memberOf(userId, spaceId);
+      if (!members) return res.status(404).json({ message: "That space isn't yours." });
+      const goals = await readGoals(spaceId);
+      const old = goals.find((g) => g.id === req.body?.goal?.id && !g.archived);
+      if (old && old.by !== userId && old.who !== userId) return res.status(403).json({ message: "Only the two people on a goal can change it." });
+      let startKg = old?.startKg || 0;
+      if (!old && req.body?.goal?.metric === "weight" && deps.trackers) {
+        try { const d = await deps.trackers(Number(req.body.goal.who)); const ws = [...(d.fit?.weights || [])].sort((a, b) => a.date.localeCompare(b.date)); startKg = ws[ws.length - 1]?.kg || 0; } catch { /* no start */ }
+      }
+      const g = cleanGoal({ ...req.body?.goal, id: old?.id, createdAt: old?.createdAt }, members.map((m) => m.userId), old?.by ?? userId, spaceId, new Date(now()).toISOString(), startKg);
+      if (!g) return res.status(400).json({ message: "Pick what to track, who it's for, and a target." });
+      if (!old && goals.filter((x) => !x.archived).length >= GOALS_PER_SPACE) return res.status(400).json({ message: `A space can have up to ${GOALS_PER_SPACE} goals.` });
+      await writeGoals(spaceId, [...goals.filter((x) => x.id !== g.id), g]);
+      if (!old && g.who !== userId) void tell(members, g.who, "asked", { title: `${nameIn(members, userId)} set you a goal`, body: `${g.title}${g.reward ? ` · Reward: ${g.reward}` : ""}. It's tracked from what you log.`, url: goUrl("accountability", "tab=goals"), tag: `acct-goal-${g.id}` });
+      res.json({ ok: true, goal: g });
+    } catch (e) { fail(res, e, "goal save"); }
+  });
+  app.delete("/api/accountability/goals/:id", authMiddleware, async (req: any, res) => {
+    const userId = me(req, res); if (userId == null) return;
+    if (!deps.kv) return res.json({ ok: true });
+    try {
+      const spaceId = String(req.query.space || "");
+      if (!(await memberOf(userId, spaceId))) return res.json({ ok: true });
+      const goals = await readGoals(spaceId);
+      const g = goals.find((x) => x.id === req.params.id);
+      if (!g) return res.json({ ok: true });
+      if (g.by !== userId && g.who !== userId) return res.status(403).json({ message: "Only the two people on a goal can remove it." });
+      await writeGoals(spaceId, goals.map((x) => (x.id === g.id ? { ...x, archived: true } : x)).filter((x) => !x.archived || Date.parse(x.createdAt) > now() - 90 * 86_400_000));
+      res.json({ ok: true });
+    } catch (e) { fail(res, e, "goal remove"); }
   });
 
   /** Somewhere to put a photo or video of the finished work. Body { spaceId, type, size }. */
@@ -596,12 +667,137 @@ export async function checkOffLinkedTasks(deps: Pick<AccountabilityDeps, "db" | 
   return done;
 }
 
-export function startAccountabilityTicker(deps: Pick<AccountabilityDeps, "db" | "push">) {
-  let busy = false;
+/** Something was logged in Health & Fitness or Habits: each of this person's to-dos linked to a tracker that's due
+ *  today and now met ("3 of 3 meals logged", "Water goal reached") is checked off, and whoever asked hears about it.
+ *  Returns how many were checked off. */
+export async function checkOffTracked(deps: Pick<AccountabilityDeps, "db" | "push" | "now">, userId: number, data: TrackerData, only?: TrackKind[]): Promise<number> {
+  const db = deps.db(); const nowMs = (deps.now ?? Date.now)();
+  const { data: rows, error } = await db.from("acct_tasks").select("*").eq("assignee", userId).eq("archived", false).limit(500);
+  if (error) throw error;
+  const tasks = (rows || []).map(rowToTask).filter((t: AcctTask) => t.kind === "task" && isTrack(t.link) && (!only || only.includes(t.link as TrackKind)));
+  if (!tasks.length) return 0;
+  const { data: mrows } = await db.from("acct_members").select("space_id, user_id, name, tz, notify").in("space_id", Array.from(new Set(tasks.map((t: AcctTask) => t.spaceId))));
+  const members = (mrows || []) as { space_id: string; user_id: number; name: string; tz: string; notify?: unknown }[];
+  const member = (spaceId: string, id: number) => members.find((m) => m.space_id === spaceId && m.user_id === id);
+  const snaps = new Map<string, DaySnap>();
+  let done = 0;
+  for (const t of tasks) {
+    const me = member(t.spaceId, userId);
+    if (!me) continue;
+    const tz = me.tz || members.find((m) => m.user_id === userId && m.tz)?.tz || "America/Denver";
+    const day = localNow(nowMs, tz).day;
+    if (!dueOn(t, day)) continue;
+    const key = `${tz}|${day}`;
+    if (!snaps.has(key)) snaps.set(key, snapFrom(data, day, tz));
+    const st = linkState({ link: t.link as TrackKind, goal: t.linkGoal, ref: t.linkRef }, snaps.get(key)!);
+    if (!st.met) continue;
+    const { data: old } = await db.from("acct_checkins").select("id").eq("task_id", t.id).eq("day", day).maybeSingle();
+    if (old) continue;
+    const app = acctLinkName(t.link);
+    const status = t.review && t.createdBy !== userId ? "done" : "approved";
+    const cdata = { note: `Logged in ${app}: ${st.text}`.slice(0, LIMITS.note), proof: [], answers: {}, score: null, status, feedback: "", reviewedBy: null, reviewedAt: null, via: t.link };
+    const { error: e } = await db.from("acct_checkins").insert({ id: newId(), task_id: t.id, space_id: t.spaceId, day, by_user: userId, at: new Date(nowMs).toISOString(), data: cdata });
+    if (e) { console.error("[accountability] tracked check-off:", e.message); continue; }
+    done++;
+    const asker = t.createdBy !== userId ? member(t.spaceId, t.createdBy) : undefined;
+    if (asker && wantsAlert(asker.notify, "done")) {
+      try { await deps.push(t.createdBy, { title: `✓ ${me.name || "They"} did it: ${t.title}`, body: `${st.text} · from ${app}`, url: URL_FOR(t.id), tag: `acct-done-${t.id}-${day}` }); } catch { /* the check-off still counts */ }
+    }
+  }
+  return done;
+}
+
+/** Goals: a heads-up when one slips (Thursday on, once a week), a cheer when one is reached, last week's misses on
+ *  Monday, and a short report for everyone on Sunday evening. What was sent is kept so nothing goes twice. */
+export async function sendGoalAlerts(deps: Pick<AccountabilityDeps, "db" | "push" | "now" | "kv" | "trackers">): Promise<number> {
+  if (!deps.kv || !deps.trackers) return 0;
+  const db = deps.db(); const nowMs = (deps.now ?? Date.now)();
+  const spaces: string[] = (await deps.kv.get(GOAL_SPACES).catch(() => null)) || [];
+  let sent = 0;
+  for (const spaceId of spaces.slice(0, 2000)) {
+    const goals = cleanGoalList(await deps.kv.get(goalsKey(spaceId)).catch(() => null), spaceId).filter((g) => !g.archived);
+    if (!goals.length) continue;
+    const { data: mrows } = await db.from("acct_members").select("user_id, name, tz, notify").eq("space_id", spaceId);
+    const members = (mrows || []) as { user_id: number; name: string; tz: string; notify?: unknown }[];
+    const member = (id: number) => members.find((m) => m.user_id === id);
+    const marks: Record<string, string> = (await deps.kv.get(`acct:goalsent:${spaceId}`).catch(() => null)) || {};
+    let changed = false;
+    const mark = (key: string) => { if (marks[key]) return false; marks[key] = new Date(nowMs).toISOString(); changed = true; return true; };
+    const send = async (to: number, kind: NotifyKind, m: { title: string; body: string }, tag: string) => {
+      const mm = member(to); if (!mm || !wantsAlert(mm.notify, kind)) return;
+      try { if (await deps.push(to, { ...m, url: goUrl("accountability", "tab=goals"), tag })) sent++; } catch { /* once only */ }
+    };
+    const data = new Map<number, TrackerData>();
+    for (const g of goals) {
+      const who = member(g.who); if (!who) continue;
+      if (!data.has(g.who)) data.set(g.who, await deps.trackers(g.who).catch(() => ({ fit: null, habits: [] })));
+      const tz = who.tz || "America/Denver";
+      const local = localNow(nowMs, tz);
+      const d = data.get(g.who)!;
+      const units = d.fit?.profile?.units === "kg" ? "kg" : "lb";
+      const snaps = snapsFor(d, local.day, tz, 14);
+      const st = goalState(g, snaps, local.day, units);
+      const week = weekOf(local.day)[0];
+      const asker = g.by !== g.who ? member(g.by) : undefined;
+      if (st.reached && mark(g.metric === "weight" ? `reached:${g.id}` : `reached:${g.id}:${week}`)) {
+        if (asker) await send(g.by, "done", goalAlertText(g, who.name, "reached", st), `acct-goal-${g.id}`);
+        await send(g.who, "reviews", { title: `🎯 Goal reached: ${g.title}`, body: `${st.text}.${g.reward ? ` Reward: ${g.reward}` : " Nice work."}` }, `acct-goal-${g.id}`);
+        continue;
+      }
+      const weekday = (new Date(`${local.day}T12:00:00Z`).getUTCDay() + 6) % 7; // Monday 0
+      if (!st.onTrack && !st.reached && weekday >= 3 && local.minutes >= 17 * 60 && local.minutes <= 20 * 60 && mark(`behind:${g.id}:${week}`)) {
+        if (asker) await send(g.by, "missed", goalAlertText(g, who.name, "behind", st), `acct-goal-${g.id}`);
+        await send(g.who, "reminders", goalNudgeText(g, asker?.name || "", st), `acct-goal-${g.id}`);
+      }
+      // Monday morning: last week's result for weekly goals that weren't made.
+      if (g.metric !== "weight" && weekday === 0 && local.minutes >= 8 * 60 && local.minutes <= 11 * 60) {
+        const lastDay = addDaysIso(local.day, -1);
+        if (g.createdAt.slice(0, 10) <= lastDay) {
+          const last = goalState(g, snaps, lastDay, units);
+          if (!last.reached && mark(`missed:${g.id}:${weekOf(lastDay)[0]}`) && asker) await send(g.by, "missed", goalAlertText(g, who.name, "missed", last), `acct-goal-${g.id}`);
+        }
+      }
+    }
+    // Sunday evening: one short report each.
+    for (const m of members) {
+      const local = localNow(nowMs, m.tz || "America/Denver");
+      const weekday = (new Date(`${local.day}T12:00:00Z`).getUTCDay() + 6) % 7;
+      if (weekday !== 6 || local.minutes < 18 * 60 || local.minutes > 21 * 60) continue;
+      if (!mark(`report:${m.user_id}:${weekOf(local.day)[0]}`)) continue;
+      const [{ data: trows }, { data: crows }] = await Promise.all([
+        db.from("acct_tasks").select("*").eq("space_id", spaceId).eq("archived", false).limit(500),
+        db.from("acct_checkins").select("*").eq("space_id", spaceId).gte("day", addDaysIso(local.day, -8)).limit(3000),
+      ]);
+      const tasks = (trows || []).map(rowToTask), checks = (crows || []).map(rowToCheckin);
+      const people = members.map((p) => {
+        const d = data.get(p.user_id);
+        const mine = goals.filter((g) => g.who === p.user_id);
+        const snaps = d ? snapsFor(d, local.day, p.tz || "America/Denver", 7) : [];
+        const st = personStats(p.user_id, tasks, checks, local.day);
+        const due = st.week.reduce((n, x) => n + x.due, 0), done = st.week.reduce((n, x) => n + x.done, 0);
+        return { name: p.user_id === m.user_id ? "You" : p.name || "Partner", goals: mine.map((g) => ({ title: g.title, st: goalState(g, snaps, local.day) })), rate: st.rate, done, due };
+      }).filter((p) => p.goals.length || p.due);
+      if (people.length) await send(m.user_id, "done", weeklyReport(people), `acct-week-${spaceId}`);
+    }
+    if (changed) {
+      // Keep the last ten weeks of marks.
+      const cutoff = new Date(nowMs - 70 * 86_400_000).toISOString();
+      for (const [k, at] of Object.entries(marks)) if (at < cutoff && !k.startsWith("reached:") ) delete marks[k];
+      await deps.kv.set(`acct:goalsent:${spaceId}`, marks).catch(() => {});
+    }
+  }
+  return sent;
+}
+const addDaysIso = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+export function startAccountabilityTicker(deps: Pick<AccountabilityDeps, "db" | "push" | "kv" | "trackers">) {
+  let busy = false, n = 0;
   const timer = setInterval(async () => {
     if (busy) return; busy = true;
     try { await sendDueAccountabilityNudges(deps); } catch (e: any) { console.error("[accountability] nudge pass failed", e?.message); }
-    finally { busy = false; }
+    // Goals every 15 minutes.
+    if (n++ % 15 === 0) { try { await sendGoalAlerts(deps); } catch (e: any) { console.error("[accountability] goal pass failed", e?.message); } }
+    busy = false;
   }, 60_000);
   timer.unref?.();
   return timer;

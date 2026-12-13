@@ -85,6 +85,11 @@ export type TodoSignupDeps = {
 const validEmail = (value: unknown): value is string =>
   typeof value === "string" && value.length <= 160 && /^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(value.trim());
 
+/** Called after LifeHub's workspace is saved (Accountability checks off to-dos linked to a habit). */
+let workspaceSaved: ((userId: number, workspace: any) => void) | null = null;
+export function onTodoWorkspaceSaved(fn: (userId: number, workspace: any) => void) { workspaceSaved = fn; }
+const tellSaved = (userId: number, workspace: any) => { try { workspaceSaved?.(userId, workspace); } catch { /* the save already counted */ } };
+
 export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHandler, signup: TodoSignupDeps) {
   // Separate signup for adults / workers / individuals: no student or teacher fields.
   // The account is made switched off and a 6-digit code goes to the email; typing it back turns the
@@ -324,6 +329,7 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
           .select("updated_at").maybeSingle();
         if (error?.code === "23505") return conflict();
         if (error) throw error;
+        tellSaved(userId, workspace);
         return res.json({ success: true, updatedAt: String(data?.updated_at || now) });
       }
       let update = getAdminSupabase().from(TABLE).update({ workspace, updated_at: now }).eq("user_id", userId);
@@ -331,6 +337,7 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
       const { data, error } = await update.select("updated_at").maybeSingle();
       if (error) throw error;
       if (!data) return res.status(409).json({ code: HUB_CONFLICT, message: "Your to-dos changed on another device.", updatedAt: previous.updatedAt });
+      tellSaved(userId, workspace);
       return res.json({ success: true, updatedAt: String(data.updated_at) });
     } catch (error: any) {
       console.error("[arise-todo] write:", error?.message);

@@ -81,7 +81,7 @@ import { askSiteAi, createHearer, siteAiReady } from "./ariseNotesAi";
 import { createSupabaseLifeStore } from "./ariseNotesHubs";
 import { registerPagesRoutes, startPagesTicker } from "./arisePages";
 import { createSupabasePagesStore } from "./arisePagesStore";
-import { registerAriseTodoRoutes } from "./ariseTodo";
+import { onTodoWorkspaceSaved, registerAriseTodoRoutes } from "./ariseTodo";
 import { registerFamilySpaceRoutes } from "./familySpace";
 import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
@@ -94,14 +94,15 @@ import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
 import { registerTodoShareRoutes } from "./todoShare";
 import { registerFoodLookupRoutes } from "./foodLookup";
 import { registerKrogerRoutes } from "./kroger";
-import { registerFitRoutes } from "./fit";
+import { createSupabaseFitStore, registerFitRoutes } from "./fit";
+import { cleanFit } from "../shared/fit";
 import { mergeIntoFamilyList } from "../shared/fitMealPrep";
 import { cleanFamily } from "../shared/familyHub";
 import { registerCoachRoutes } from "./coach";
 import { registerTalkRoutes } from "./talk";
 import { registerBrowserRoutes } from "./browserCheck";
 import { registerLifePlanRoutes } from "./lifePlan";
-import { checkOffLinkedTasks, ensureSharedSpace, registerAccountabilityRoutes, startAccountabilityTicker } from "./accountability";
+import { checkOffLinkedTasks, checkOffTracked, ensureSharedSpace, registerAccountabilityRoutes, startAccountabilityTicker, type TrackerData } from "./accountability";
 import { makePottyWatcher, POTTY_APP } from "./pottySync";
 import { ACCOUNTABILITY_SHARE } from "../shared/profileLinks";
 import { ACCOUNTABILITY_BELL_TYPE } from "../shared/notifications";
@@ -1863,7 +1864,29 @@ export async function registerRoutes(
   });
   registerFoodLookupRoutes(app, authMiddleware);
   registerKrogerRoutes(app, authMiddleware);
+  // Accountability follows Health & Fitness and LifeHub's Habits (shared/accountabilityTrack.ts): a person's trackers,
+  // read when a partner looks, and checked after each save so linked to-dos tick themselves off.
+  const trackerFit = createSupabaseFitStore();
+  // Sends like acctDeps.push (defined further down), once it exists.
+  const acctPush = (userId: number, m: { title: string; body: string; url?: string; tag?: string }) => acctDeps.push(userId, m);
+  const lifeHabits = async (userId: number): Promise<TrackerData["habits"]> => {
+    const { data } = await getAdminSupabase().from("arise_todo_workspaces").select("workspace").eq("user_id", userId).maybeSingle();
+    const habits = (data as any)?.workspace?.family?.habits;
+    return Array.isArray(habits) ? habits.map((h: any) => ({ name: String(h?.name || ""), days: Array.isArray(h?.days) ? h.days.filter((d: unknown) => typeof d === "string").slice(-400) : [] })) : [];
+  };
+  const trackersOf = async (userId: number): Promise<TrackerData> => {
+    const [fit, habits] = await Promise.all([trackerFit.get(userId).then((d) => (d ? cleanFit(d) : null)).catch(() => null), lifeHabits(userId).catch(() => [])]);
+    return { fit, habits };
+  };
+  const acctTracked = (userId: number, data: TrackerData, only: Parameters<typeof checkOffTracked>[3]) =>
+    void checkOffTracked({ db: () => getAdminSupabase(), push: (id, m) => acctPush(id, m) }, userId, data, only).catch((e) => console.error("[accountability] tracked:", e?.message));
+  onTodoWorkspaceSaved((userId, ws) => {
+    const habits = ws?.family?.habits;
+    if (!Array.isArray(habits) || !habits.length) return;
+    void (async () => acctTracked(userId, { fit: null, habits: habits.map((h: any) => ({ name: String(h?.name || ""), days: Array.isArray(h?.days) ? h.days : [] })) }, ["habit"]))();
+  });
   registerFitRoutes(app, authMiddleware, {
+    onSaved: (userId, data) => acctTracked(userId, { fit: data, habits: [] }, ["food", "workout", "water", "weight", "sleep"]),
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "").trim().split(/\s+/)[0] || ""; },
     // Cooked+: the account's own plan (server/plans.ts); guest passes are worked out in server/fitPass.ts.
     ownPlus: async (id) => plans.fitPlusOwn(id, (await storage.getUser(id).catch(() => null)) as any),
@@ -1906,6 +1929,8 @@ export async function registerRoutes(
   // Accountability (an Arise To Do app): shared to-dos with nudges until done, proof, AI worksheets and quizzes.
   const acctDeps = {
     db: () => getAdminSupabase(),
+    kv: createSupabaseKv(),
+    trackers: trackersOf,
     // Each one also goes in the notification bell (both hubs, every device), so it's there even on a phone or
     // computer that never signed up for pushes: they only reached iPhones whose app had reminders on.
     // The automatic nudges ("still to do") stay pushes only, so the bell isn't filled with them.

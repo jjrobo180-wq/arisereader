@@ -4,6 +4,7 @@
 // Pure (apart from publishDuoBoard), so it's tested.
 import { hasNativePlugin, isNativeApp, nativeCall } from "@/lib/nativeApp";
 import { setAppBadge, watchWidgetActions, type WidgetTap } from "@/lib/widgets";
+import { cleanLifeWidgets } from "@shared/lifeWidgets";
 
 export type BoardTask = { id: string; title: string; due: string; time: string; done: boolean; listName?: string; completedAt?: string };
 export type BoardList = { name: string; color: string; count: number };
@@ -125,6 +126,16 @@ export function publishDuoLinks(hub: "life" | "work", links: { id: string; title
 /** Arise To Do's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
 export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData): void {
   publishRaw({ id: "duo.fit", title: "Health & Fitness", value: `${fit.food.left}`, fit });
+}
+
+/** Accountability, Chores and Sleep (native/widget-extension/DuoLife.swift): one slot, "duo.life". Each plugin sends its
+ *  own part and the parts sent before are kept, so the widgets always have all three. */
+const lifeParts: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date"> = {};
+export function publishLifeWidgets(part: Omit<import("@shared/lifeWidgets").LifeWidgetData, "date">): void {
+  Object.assign(lifeParts, part);
+  const d = new Date();
+  const life = cleanLifeWidgets({ date: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), ...lifeParts });
+  publishRaw({ id: "duo.life", title: "Life", value: life.acct ? `${life.acct.done}/${life.acct.due}` : "", life });
 }
 
 export function publishLifeScores(scores: ReturnType<typeof import("@shared/lifeInsights").lifeWidgetData>): void {
