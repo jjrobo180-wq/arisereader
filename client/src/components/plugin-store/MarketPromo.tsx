@@ -38,7 +38,7 @@ export default function MarketPromo({ onOpen, slides = MARKET_SLIDES, ms = MARKE
     </button>
     {slides.length > 1 && <div className="absolute bottom-3.5 left-5 flex gap-2 lg:left-6" role="group" aria-label="Choose a slide">
       {slides.map((s, n) => <button key={s.kicker} type="button" onClick={() => setI(n)} aria-label={`Show slide ${n + 1}: ${s.kicker}`} aria-current={n === i}
-        className={`flex h-6 w-6 items-center justify-center rounded-full ${ring}`}><span className={`block h-2 rounded-full transition-all ${n === i ? "w-5 bg-white" : "w-2 bg-white/45"}`} /></button>)}
+        className={`flex h-6 w-6 items-center justify-center rounded-full ${ring}`}><span className={`block h-2 rounded-full transition-all ${n === i ? "w-5" : "w-2"}`} style={{ background: n === i ? "#fff" : "rgba(255,255,255,.45)" }} data-testid="market-promo-dot" /></button>)}
     </div>}
   </div>;
 }
