@@ -1,6 +1,6 @@
-name: Arise To Duo Tasks check (tick and add, in a browser)
+name: Arise To Do Tasks check (tick and add, in a browser)
 # The built app, signed in with a workspace shaped like a real one; ticks and adds a task and checks each is saved.
-# Run on the website's build and on the To Duo iPhone app's own build (vite.todo.config.ts: To Duo alone).
+# Run on the website's build and on the To Do iPhone app's own build (vite.todo.config.ts: To Do alone).
 # Screenshots and results go to the duo-tasks-check branch (duo-tasks-check-todo for the app's build).
 on:
   workflow_dispatch:

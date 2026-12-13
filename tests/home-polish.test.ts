@@ -150,3 +150,20 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
 test("the big headlines have room between letters and words (Dec 12, 2026)", () => {
   assert.match(polish, /\.mn-h2,\.mn-huge\{letter-spacing:-\.02em;word-spacing:\.06em;line-height:\.95\}/, "STOP PAYING, THINGS ON AN ARISE LIST, ONE DOWNLOAD.");
 });
+
+// The owner (Dec 12, 2026): "add exclusive Forever locked in pricing for users that sign up in 2026 only- show it on
+// the pricing card" (only people who subscribe in 2026), and "build pricing plans for companies".
+test("All Access shows the 2026-only forever locked-in price, and it hides itself after 2026", () => {
+  assert.match(home, /<div class="price-lock" data-testid="price-lock" data-until="2026-12-31"><span class="price-lock-tag">2026 only · Exclusive<\/span><strong>Forever locked-in price<\/strong>/);
+  assert.match(home, /Subscribe to All Access in 2026 and your \$10 a month never goes up, for as long as you stay subscribed\./);
+  assert.match(home, /timeZone:'America\/Denver'\}\)\.format\(new Date\(\)\);if\(lk&&ymd>lk\.dataset\.until\)lk\.remove\(\)/);
+  assert.ok("2026-12-31" < "2027-01-01" && !("2026-12-31" > "2026-12-31"), "Dec 31 still shows it");
+});
+
+test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterprise", () => {
+  const co = home.slice(home.indexOf('data-testid="pricing-companies"'), home.indexOf('All Access is for normal'));
+  assert.match(co, /<h3>Team<\/h3>\s*<div class="price">\$12 <span>\/ person \/ month<\/span><\/div>/);
+  assert.match(co, /\$10 a person a month<\/strong> paid yearly\. For teams of 3 to 50\./);
+  assert.match(co, /<h3>Enterprise<\/h3>\s*<div class="price">Custom<\/div>/);
+  assert.match(co, /mailto:support@arisetodo\.com\?subject=Arise%20To%20Do%20Team%20plan/);
+});

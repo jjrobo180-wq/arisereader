@@ -1,5 +1,5 @@
 
-// MARK: - Arise To Duo: Life Score widgets (day, week and year standing)
+// MARK: - Arise To Do: Life Score widgets (day, week and year standing)
 // Added to AriseWidgets.swift by .github/scripts/add_widget.rb next to DuoDesigns.swift (the app's widget list has
 // an id ending in ".designs"). Five widgets: Your Standing, Today's Breakdown, Week Grade (medium), Year Standing
 // (medium) and Full Standing (large). They all read one slot the app sends, "duo.scores"

@@ -1,6 +1,6 @@
 {
-  "name": "Arise To Duo",
-  "short_name": "Arise To Duo",
+  "name": "Arise To Do",
+  "short_name": "Arise To Do",
   "id": "/app",
   "start_url": "/app#/",
   "scope": "/",

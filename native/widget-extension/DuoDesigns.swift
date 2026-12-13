@@ -1,5 +1,5 @@
 
-// MARK: - Arise To Duo: the task widgets (40 designs)
+// MARK: - Arise To Do: the task widgets (40 designs)
 // Added to AriseWidgets.swift by .github/scripts/add_widget.rb when the app's widget list has an id ending in
 // ".designs" (arisetodo/ios-app/widgets.json). Forty widgets in the gallery: ten Small, ten Medium, ten Large and
 // ten for the Lock Screen, each design its own widget so all of them show. They all draw one "board" the app

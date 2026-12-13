@@ -1,5 +1,5 @@
-name: App Review fixes (Arise To Duo, App Store Connect)
-# Reads or fixes Arise To Duo's App Store Connect page for the App Review resubmission
+name: App Review fixes (Arise To Do, App Store Connect)
+# Reads or fixes Arise To Do's App Store Connect page for the App Review resubmission
 # (.github/scripts/todo_review_fix.py). Parts: status (read only), age, china, iap, desc, notes, build.
 # Never submits: Update Review stays the owner's tap in App Store Connect.
 on:

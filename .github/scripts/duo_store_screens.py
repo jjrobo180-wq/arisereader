@@ -1,4 +1,4 @@
-"""Puts the To Duo App Store screenshots (the duo-store-screens branch: 6.9/*.png and 6.5/*.png) on the version of
+"""Puts the To Do App Store screenshots (the duo-store-screens branch: 6.9/*.png and 6.5/*.png) on the version of
 Arise To Do that can still be changed. Replaces the iPhone 6.9"/6.7" and 6.5" sets in every language and removes the
 old sets for smaller iPhones (so those scale the new 6.9" set); nothing else.
 Run by duo-store-screens.yml. Stops, changing nothing, when no version can take new screenshots, unless

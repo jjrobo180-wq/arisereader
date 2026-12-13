@@ -1,7 +1,7 @@
-/* Arise Notes inside Arise To Duo (NotesInDuo.tsx): To Duo frames the page (its own header, menu and page
+/* Arise Notes inside Arise To Do (NotesInDuo.tsx): To Do frames the page (its own header, menu and page
    color), so Notes paints no backdrop or clock strip of its own, its headers sit in the page instead of
-   sticking under the clock, and its colors are To Duo's: the page, white cards with a hairline edge, the
-   violet. Night follows To Duo's Night (pages/todoNight.css). Only inside .an-in-duo. */
+   sticking under the clock, and its colors are To Do's: the page, white cards with a hairline edge, the
+   violet. Night follows To Do's Night (pages/todoNight.css). Only inside .an-in-duo. */
 .an-root.an-in-duo { min-height: 0; background: transparent !important; background-image: none !important; font-family: 'Barlow', Arial, Helvetica, sans-serif; }
 .an-root.an-in-duo::before { display: none !important; }
 .an-root.an-in-duo header.an-noprint.sticky { position: static; padding-top: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; }
@@ -18,11 +18,11 @@
   --pp-accent: #a99cf5; --pp-accent-2: #c6bdfa; --pp-row-on: #26234a; --pp-icon: #a99cf5;
 }
 /* Notes' own rules for its plain look are more specific (pages/pages-pro.css paints the whole page white and
-   sets Apple's type); inside To Duo, To Duo's page color and its Barlow win. */
+   sets Apple's type); inside To Do, To Do's page color and its Barlow win. */
 .an-root.an-root.an-in-duo.an-in-duo.an-in-duo { background: transparent !important; background-image: none !important; --an-bg: #f6f7fc !important; font-family: 'Barlow', Arial, Helvetica, sans-serif !important; }
 .an-root.an-root.an-in-duo.an-in-duo.an-pro-dark, .todo-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo, .hub-night .an-root.an-root.an-in-duo.an-in-duo.an-in-duo { --an-bg: #0e0d1a !important; }
 .an-root.an-in-duo .pp-min { background: transparent !important; }
-/* To Duo's shapes and type inside Notes too: no serif headings, flat violet buttons, rounder cards with To Duo's
+/* To Do's shapes and type inside Notes too: no serif headings, flat violet buttons, rounder cards with To Do's
    hairline, its pills, text fields and the dimmed box sheets open in. */
 .an-root.an-in-duo { --an-serif: 'Barlow', Arial, Helvetica, sans-serif !important; }
 .an-root.an-in-duo .an-display { font-family: 'Barlow', Arial, Helvetica, sans-serif !important; font-weight: 800; letter-spacing: -.01em; line-height: 1.1; }
@@ -42,8 +42,8 @@
 .an-root.an-in-duo.an-night .an-primary, .todo-night .an-root.an-in-duo .an-primary, .hub-night .an-root.an-in-duo .an-primary { background: #a99cf5 !important; color: #16132a !important; }
 .an-root.an-in-duo.an-night .an-chip[aria-pressed="true"], .todo-night .an-root.an-in-duo .an-chip[aria-pressed="true"], .hub-night .an-root.an-in-duo .an-chip[aria-pressed="true"] { background: #f1effa; border-color: #f1effa; color: #16132a; }
 
-/* ── The Notes page inside To Duo (pages/PagesView.tsx): To Duo's colors and type, not the gray "Apple Notes"
-   look, in one white box with To Duo's hairline, beside the hub's menu (never wider than the space it has). ── */
+/* ── The Notes page inside To Do (pages/PagesView.tsx): To Do's colors and type, not the gray "Apple Notes"
+   look, in one white box with To Do's hairline, beside the hub's menu (never wider than the space it has). ── */
 .super-arisenotes { min-width: 0; max-width: 100%; overflow-x: clip; }
 .an-root.an-in-duo { min-height: 0 !important; }
 .an-root.an-in-duo::before { display: none !important; }

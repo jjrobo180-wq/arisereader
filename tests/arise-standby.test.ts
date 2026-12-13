@@ -180,7 +180,7 @@ test("the long-scene player, link box and picker are wired in", () => {
   assert.match(css, /\.ambient-night-yt\.ambient-video-on/);
 });
 
-test("Arise Standby opens in the To Duo iPhone app: its page is in the app and allowed", async () => {
+test("Arise Standby opens in the To Do iPhone app: its page is in the app and allowed", async () => {
   const { todoNativeAllows } = await import("../shared/todoNativeRoutes");
   assert.equal(todoNativeAllows("/ambient"), true);
   const { TODO_LEFT_OUT_FILES } = await import("../script/todoBundle.mjs" as any);

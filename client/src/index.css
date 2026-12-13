@@ -301,7 +301,7 @@ body.club-play-active .bq-setup { padding-bottom: calc(35px + var(--club-timer-h
   box-shadow:0 10px 28px rgba(124,58,237,.22);
 }
 
-/* Arise To Duo split screen (/duo): the split screen has one floating button for both panes
+/* Arise To Do split screen (/duo): the split screen has one floating button for both panes
    (pages/DuoSplit.tsx), so each pane's own Add and AI buttons are hidden. lib/duoPaneBridge.ts
    still presses them when the shared button is dropped on that pane. */
 html[data-duo-pane] [data-testid="life-add-button"],
@@ -1138,7 +1138,7 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 /* Arise Notes on the iPhone (main.tsx): everything a touch smaller (about 91%), like Apple's own apps.
    Text boxes stay 16px (above), so typing never zooms. */
 html.notes-app { font-size: 14.5px; }
-/* Arise Notes on the iPhone draws edge to edge, like Arise To Duo (todo-app.css): the clock's space is never
+/* Arise Notes on the iPhone draws edge to edge, like Arise To Do (todo-app.css): the clock's space is never
    taken as zero (the newer full-screen builds can report no safe area), so every header and Back button that
    steps clear of the clock through --sat stays below the time. */
 html.notes-app { --sat: max(env(safe-area-inset-top, 0px), var(--sat-device, 44px)); }
@@ -1192,7 +1192,7 @@ html.duo-focus main[data-tour="life-content"] { padding-top: calc(env(safe-area-
 @media (min-width: 640px) { .arise-sheet { animation: arise-sheet-pop .2s ease-out both; } }
 @media (prefers-reduced-motion: reduce) { .arise-sheet, .arise-sheet-shade { animation: none; } }
 
-/* TTS Buddy inside To Duo (components/super-apps/BuddyInDuo.tsx): its full-screen pages fit the hub's page. */
+/* TTS Buddy inside To Do (components/super-apps/BuddyInDuo.tsx): its full-screen pages fit the hub's page. */
 .buddy-in-duo .min-h-\[100dvh\] { min-height: 68vh; }
 
 /* Chores: the "+XP" that floats up off a ticked chore. */

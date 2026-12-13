@@ -1,4 +1,4 @@
-// Arise To Duo for Windows and Linux: the web app (arisetodo.com/app) in its own window, with the
+// Arise To Do for Windows and Linux: the web app (arisetodo.com/app) in its own window, with the
 // sign-in kept between launches, links to other sites opened in the browser, a page when offline,
 // and updates from GitHub Releases (.github/workflows/desktop-app.yml builds and publishes them).
 const { app, BrowserWindow, Menu, shell, nativeTheme } = require("electron");
@@ -24,7 +24,7 @@ function createWindow() {
   const s = readState();
   win = new BrowserWindow({
     x: s.x, y: s.y, width: s.width || 1280, height: s.height || 820, minWidth: 380, minHeight: 560,
-    title: "Arise To Duo", icon: path.join(__dirname, "build", "icon.png"), show: false,
+    title: "Arise To Do", icon: path.join(__dirname, "build", "icon.png"), show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#15131f" : "#ffffff", autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: true },
   });
@@ -32,7 +32,7 @@ function createWindow() {
   win.once("ready-to-show", () => win.show());
   ["resize", "move", "close"].forEach((e) => win.on(e, saveState));
 
-  // Only Arise To Duo opens inside the app; everything else opens in the browser.
+  // Only Arise To Do opens inside the app; everything else opens in the browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (HOME.test(url)) { win.loadURL(url); return { action: "deny" }; }
     if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
@@ -48,7 +48,7 @@ function createWindow() {
 }
 
 const menu = Menu.buildFromTemplate([
-  { label: "Arise To Duo", submenu: [
+  { label: "Arise To Do", submenu: [
     { label: "Home", accelerator: "CmdOrCtrl+H", click: () => win && win.loadURL(START) },
     { label: "Reload", accelerator: "CmdOrCtrl+R", click: () => win && win.reload() },
     { type: "separator" },

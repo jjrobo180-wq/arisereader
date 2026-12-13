@@ -1,5 +1,5 @@
 // The Plugin Store in a real browser (iPhone Safari's engine and Chrome on a computer): the built app
-// (dist/public) signed in to Arise To Duo with the server mocked. It opens the gallery, checks the Premium
+// (dist/public) signed in to Arise To Do with the server mocked. It opens the gallery, checks the Premium
 // and Mini switch, a shelf, searches ("final grade", "gift dates", "docs", "health lite"), clears the
 // search, and opens a plugin's page. Run by plugin-store-check.yml; results go to the plugin-store-check branch.
 import { readFile, stat, mkdir, writeFile, appendFile } from "node:fs/promises";

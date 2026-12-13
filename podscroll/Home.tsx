@@ -124,8 +124,8 @@ const WHY: { h: string; p: string }[] = [
 ];
 
 export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, paid = false, allAccess, onJoin, onSignIn, email, onSignOut, device, nickname, setNickname, liveBase, signal, visible = true, nowPod = null, onPodToggle, onPodOpen, embed }: {
-  /** Podster inside Arise To Duo (client/src/components/super-apps/PodsterInDuo.tsx): To Duo shows the page
-   *  (its row of pages replaces the header, side menu and tab bar here) and the address stays To Duo's. */
+  /** Podster inside Arise To Do (client/src/components/super-apps/PodsterInDuo.tsx): To Do shows the page
+   *  (its row of pages replaces the header, side menu and tab bar here) and the address stays To Do's. */
   embed?: { view: View; onView: (v: View) => void };
   /** On screen (it keeps running, hidden, while the swipe player is open). */
   visible?: boolean;
@@ -156,8 +156,8 @@ export function Home({ es, update, api, say, onOpenFeed, onEditInterests, pro, p
   const view = embed ? embed.view : ownView;
   const embedRef = useRef(embed); embedRef.current = embed;
   const [wikiOpen, setWikiOpen] = useState<string | null>(null);
-  // Switch views right away, and keep the address in step (so Back and links work). Inside To Duo, To Duo
-  // keeps the page instead (its address is To Duo's own).
+  // Switch views right away, and keep the address in step (so Back and links work). Inside To Do, To Do
+  // keeps the page instead (its address is To Do's own).
   const go = useCallback((v: View) => { if (embedRef.current) { embedRef.current.onView(v); window.scrollTo(0, 0); return; } const h = hashOf(v); setViewState(v); if (location.hash !== h) location.hash = h; window.scrollTo(0, 0); }, []);
   useEffect(() => { if (embedRef.current) return; const on = () => { setViewState(parseHash()); window.scrollTo(0, 0); }; window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
   // Light or dark: the same setting as the swipe feed (follows the phone unless changed).

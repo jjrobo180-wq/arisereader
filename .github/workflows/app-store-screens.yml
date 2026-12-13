@@ -1,5 +1,5 @@
 name: App Store screens
-# Phone-size screenshots of Arise To Duo and Podster to check layouts, buttons and colors before a release.
+# Phone-size screenshots of Arise To Do and Podster to check layouts, buttons and colors before a release.
 # Run it from the Actions tab (Run workflow); the pictures are in the run's "app-store-screens" artifact.
 on:
   workflow_dispatch:

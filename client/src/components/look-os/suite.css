@@ -1,4 +1,4 @@
-/* Professional looks in Arise To Duo: Paper, Midnight, Folio, Nordic, Carbon and the minimal four.
+/* Professional looks in Arise To Do: Paper, Midnight, Folio, Nordic, Carbon and the minimal four.
    Quiet: large title, inset grouped lists, hairlines, one accent, flat frosted bottom bar. */
 .los-suite { background: var(--an-bg); color: var(--an-ink); }
 .los-suite .los-topbar { background: color-mix(in srgb, var(--an-bg) 88%, transparent); backdrop-filter: blur(16px); border-bottom: 1px solid var(--an-line); }

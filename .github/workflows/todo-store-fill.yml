@@ -1,5 +1,5 @@
-name: App Store details (Arise To Duo)
-# Sets the parts of Arise To Duo's App Store Connect page that the API allows: the age rating answers and the App Review
+name: App Store details (Arise To Do)
+# Sets the parts of Arise To Do's App Store Connect page that the API allows: the age rating answers and the App Review
 # notes with the review account's sign-in (.github/scripts/todo_store_fill.py). Run by hand; the review account's
 # password is typed here and is hidden in the log. Doesn't submit anything.
 on:

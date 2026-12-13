@@ -1,11 +1,11 @@
-// What the Arise To Duo iPhone app's build leaves out (vite.todo.config.ts): the pages and parts of the
+// What the Arise To Do iPhone app's build leaves out (vite.todo.config.ts): the pages and parts of the
 // other products that share this web code (Arise Reader's student side, the games, the eye-gaze and AAC
-// apps, Arise Talk, Arise Undercover, admin). None of them can be opened in To Duo, so none of them goes
+// apps, Arise Talk, Arise Undercover, admin). None of them can be opened in To Do, so none of them goes
 // into the app (App Review 2.5.19: no hidden or dormant features in the binary).
 //
 // A left-out file becomes a tiny stand-in: a component that shows nothing (or only what it wraps). They
-// are imported only as whole components (their default export), so nothing To Duo uses goes missing;
-// the build fails if a To Duo file asks a left-out file for anything else.
+// are imported only as whole components (their default export), so nothing To Do uses goes missing;
+// the build fails if a To Do file asks a left-out file for anything else.
 
 /** Folders left out whole (paths from the repository root). */
 export const TODO_LEFT_OUT_DIRS = [
@@ -40,10 +40,10 @@ export const TODO_LEFT_OUT_FILES = [
     "PointsSideTab", "AvatarWorldSideTab", "AdvisoryChallenge"].map((p) => `client/src/components/${p}`),
 ];
 
-/** Files inside a left-out folder that To Duo itself uses (the Plugin Store's Bookstore uses the reading fonts). */
+/** Files inside a left-out folder that To Do itself uses (the Plugin Store's Bookstore uses the reading fonts). */
 export const TODO_KEPT = ["client/src/pages/reads/useReads"];
 
-/** Is this file (an absolute path, or one from the repository root) left out of To Duo? */
+/** Is this file (an absolute path, or one from the repository root) left out of To Do? */
 export function todoLeavesOut(file, root) {
   const rel = (root && file.startsWith(root) ? file.slice(root.length).replace(/^\/+/, "") : file).replace(/\\/g, "/");
   const bare = rel.replace(/\.(tsx|ts|jsx|js)$/, "");
@@ -55,5 +55,5 @@ export function todoLeavesOut(file, root) {
 /** The stand-in a left-out file becomes. */
 export const TODO_STAND_IN = "export default function LeftOutOfToDuo(props) { return props && props.children !== undefined ? props.children : null; }\n";
 
-/** Words that must never be in the To Duo app: the build fails if any is (.github/scripts/prune_todo_bundle.sh). */
+/** Words that must never be in the To Do app: the build fails if any is (.github/scripts/prune_todo_bundle.sh). */
 export const TODO_FORBIDDEN = ["browser-frame", "UndercoverApp", "decoy chat", "Quick hide", "looks like texting", "CapacitorUpdater", "/api/ota/", "notifyAppReady"];

@@ -1,5 +1,5 @@
-name: Arise asks in To Duo check (in a browser)
-# "@arise" asks in To Duo's Tasks: the built app, signed in, sends asks, sees them finish, opens the Arise tab and
+name: Arise asks in To Do check (in a browser)
+# "@arise" asks in To Do's Tasks: the built app, signed in, sends asks, sees them finish, opens the Arise tab and
 # a notification's link, on an iPhone and a computer. Screenshots and results go to the arise-asks-check branch.
 on:
   workflow_dispatch:

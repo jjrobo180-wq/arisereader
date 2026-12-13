@@ -1,5 +1,5 @@
 // Arise Messenger's looks (Dec 6, 2026): the ten designs from the "Arise Messenger: 10 prototypes in the new themes"
-// canvas, each matching one of To Duo's menu styles (shared/hubLayout.ts MENU_LOOKS), plus "Original", the look it
+// canvas, each matching one of To Do's menu styles (shared/hubLayout.ts MENU_LOOKS), plus "Original", the look it
 // had. Picked from the Look button on the Messenger page (components/TeamChat.tsx) and kept on the device while the
 // owner tries them; the owner will name the default. The colors become CSS variables on the Messenger's root, and
 // client/src/messengerLooks.css paints the Messenger with them.

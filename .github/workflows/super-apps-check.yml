@@ -1,5 +1,5 @@
-name: Super apps in To Duo check (in a browser)
-# Cooked, Cooked PT, Arise Notes and Podster inside Arise To Duo: the built app, signed in, opens each plugin and
+name: Super apps in To Do check (in a browser)
+# Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do: the built app, signed in, opens each plugin and
 # every page in its row, in Day and Night, on an iPhone and a computer. Screenshots and results go to the
 # super-apps-check branch.
 on:

@@ -134,7 +134,7 @@
 .pricing-card li{display:flex;gap:11px;align-items:flex-start;font-size:13px;color:#b2b2b4;font-weight:700;line-height:1.55}
 .pricing-card li:before{content:'✓';flex:none;color:#fbbf24;font-size:16px;font-weight:800}
 .pricing-card .button{margin-top:auto;align-self:flex-start}
-.pricing-card .trial-note{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#19191b;color:#f59e0b;font-size:13px;line-height:1.5}
+.pricing-card .trial-note{margin:10px 0 0;padding:9px 12px;border-radius:12px;background:#19191b;color:#f59e0b;font-size:13px;line-height:1.5}.price-lock{margin:12px 0 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(245,158,11,.16),rgba(245,158,11,.05));border:1px solid rgba(245,158,11,.45);display:grid;gap:3px;font-size:13px;line-height:1.5;color:#e4e4e7}.price-lock strong{color:#fbbf24;font-size:15px}.price-lock-tag{justify-self:start;padding:3px 8px;border-radius:999px;background:#f59e0b;color:#111;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
 .pricing-card .trial-note strong{color:#f59e0b}
 .pricing-note{text-align:center;font-size:13px;color:#8b8b8d;max-width:720px;margin:26px auto 0;line-height:1.6}
 @media(min-width:1121px){.nav-links a[href="#pricing"]{display:none}}
@@ -884,6 +884,7 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
     <h3>Arise All Access</h3>
     <div class="price">$10 <span>/ month</span></div>
     <p class="trial-note" data-testid="pricing-trial"><strong>3-day free trial</strong> when you subscribe in the Arise To Do iPhone app.</p>
+    <div class="price-lock" data-testid="price-lock" data-until="2026-12-31"><span class="price-lock-tag">2026 only · Exclusive</span><strong>Forever locked-in price</strong><span>Subscribe to All Access in 2026 and your $10 a month never goes up, for as long as you stay subscribed.</span></div>
     <p>Everything in Free, plus every plugin and AI, all inside Arise To Do.</p>
     <ul>
      <li><strong>550+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium apps for fitness and health</small></li>
@@ -919,6 +920,36 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
      <li>Pay by invoice or purchase order</li>
     </ul>
     <a class="button button-primary" href="/support/">Ask about a district license</a>
+   </article>
+  </div>
+  <div class="pricing-grid" style="margin-top:22px" data-testid="pricing-companies" id="companies">
+   <article class="pricing-card">
+    <div class="plan-label">For companies</div>
+    <h3>Team</h3>
+    <div class="price">$12 <span>/ person / month</span></div>
+    <p class="trial-note">Or <strong>$10 a person a month</strong> paid yearly. For teams of 3 to 50.</p>
+    <p>Arise All Access for everyone on your team, on one bill.</p>
+    <ul>
+     <li>All 550+ plugins and AI for every person</li>
+     <li>1,500 minutes of AI note taking a month, each</li>
+     <li>WorkHub, tasks, calendars, Docs, Sheets and Slides</li>
+     <li>One monthly or yearly bill for the whole team</li>
+     <li>Add or remove people anytime</li>
+    </ul>
+    <a class="button button-primary" href="mailto:support@arisetodo.com?subject=Arise%20To%20Do%20Team%20plan">Start a Team plan</a>
+   </article>
+   <article class="pricing-card">
+    <div class="plan-label">For larger companies</div>
+    <h3>Enterprise</h3>
+    <div class="price">Custom</div>
+    <p>For companies with more than 50 people, with volume pricing.</p>
+    <ul>
+     <li>Everything in Team, for every person</li>
+     <li>Lower price per person as you grow</li>
+     <li>Pay by invoice or purchase order</li>
+     <li>Help getting your team set up</li>
+    </ul>
+    <a class="button button-primary" href="mailto:support@arisetodo.com?subject=Arise%20To%20Do%20Enterprise">Talk to us</a>
    </article>
   </div>
   <p class="pricing-note" style="margin-top:14px">All Access is for normal personal, family and classroom use (fair use). If an account goes far beyond normal use, we'll contact you first.</p>
@@ -1034,7 +1065,7 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
  function renderLife(kind){if(!byId('lifePanelRows'))return;const obj=lifeExamples[kind];setText('lifePanelName',obj.name);setText('lifeStatNumber',obj.items.length);const target=byId('lifePanelRows');target.replaceChildren();obj.items.forEach((item,i)=>{const row=el('div','life-panel-row');row.append(el('span','check-mark',i===0?'✓':'·'));const detail=el('div','');detail.append(el('div','text-title',item[0]));detail.append(el('div','text-meta',item[1]));row.append(detail);row.append(el('span','time',item[2]));target.append(row)});$$('.life-tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.life===kind)))}
  $$('.life-tab').forEach(b=>b.addEventListener('click',()=>renderLife(b.dataset.life)));
  const menu=byId('menuToggle');menu.addEventListener('click',()=>{const open=byId('navLinks').classList.toggle('show');menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close menu':'Open menu')});$$('#navLinks a').forEach(a=>a.addEventListener('click',()=>{byId('navLinks').classList.remove('show');menu.setAttribute('aria-expanded','false')}));
- const date=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric'}).format(new Date());setText('mockDate',date.toUpperCase());setText('demoDate',date.toUpperCase()+' · YOUR DAY, YOUR WAY');
+ const date=new Intl.DateTimeFormat('en-US',{weekday:'long',month:'short',day:'numeric'}).format(new Date());setText('mockDate',date.toUpperCase());try{const lk=document.querySelector('[data-testid="price-lock"]');const ymd=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Denver'}).format(new Date());if(lk&&ymd>lk.dataset.until)lk.remove();}catch(e){}setText('demoDate',date.toUpperCase()+' · YOUR DAY, YOUR WAY');
 
  const appCatalog=[['tasks','✓','Chores','Assign and track household chores'],['calendar','📅','Shared Calendar','Everyone’s schedule, one view'],['food','🍽️','Meal Planner','Plan meals and build the grocery list'],['habits','📊','Habit Tracker','Build streaks that stick'],['budget','🎯','Budget','Track spending as a family'],['notes','📝','Journal','Daily reflections and notes'],['family','✉️','Family Updates','Keep everyone in the loop'],['focus','⏱️','Focus Timer','Protect your deep-work time'],['caseload','🎓','Caseloads & IEPs','For teachers: deadlines and progress'],['gradebook','📚','Gradebook','For teachers: grades and feedback']];
  const palette=[['Ocean','#16b4bb','#edfafa'],['Blue','#5b53df','#eef2ff'],['Violet','#8665e8','#f4efff'],['Rose','#db6b9e','#fff0f6'],['Forest','#249b70','#ecfaf3']];

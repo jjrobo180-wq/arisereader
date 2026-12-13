@@ -39,7 +39,7 @@ jobs:
         run: npm ci
       - name: Bundle A.R.I.S.E. application locally
         run: |
-          # To Duo alone: no other product's pages, apps or files (vite.todo.config.ts; App Review 2.5.19).
+          # To Do alone: no other product's pages, apps or files (vite.todo.config.ts; App Review 2.5.19).
           NODE_OPTIONS=--max-old-space-size=6144 npx vite build --config vite.todo.config.ts
           bash .github/scripts/prune_todo_bundle.sh dist/public
           rm -rf arisetodo/ios-app/www

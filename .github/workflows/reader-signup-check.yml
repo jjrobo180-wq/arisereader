@@ -1,7 +1,7 @@
 name: Sign-up check (a new family, start to payment, in a browser)
 # The Reader iPhone app's pages and the website, in an iPhone-sized Safari (WebKit), with a fake server:
 # a parent signs up, lands on the plan page, taps a plan, and Safari opens signed in on the payment page.
-# Also To Duo's sign-up. Screenshots and results go to the signup-check branch. See script/readerSignupCheck.mjs.
+# Also To Do's sign-up. Screenshots and results go to the signup-check branch. See script/readerSignupCheck.mjs.
 on:
   workflow_dispatch:
   push:

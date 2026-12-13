@@ -81,7 +81,7 @@ async function buildAll() {
   } finally {
     delete process.env.PODSTER_BASE;
   }
-  // Every page link and file must stay inside /podster/, or it would open a To Duo page instead.
+  // Every page link and file must stay inside /podster/, or it would open a To Do page instead.
   for (const page of ["index.html", "app/index.html", "creators/index.html"]) {
     const html = await readFile(path.resolve("dist/public/podster", page), "utf-8");
     const stray = html.match(/(?:href|src)="\/(?!podster\/|\/)[^"]*"/g);

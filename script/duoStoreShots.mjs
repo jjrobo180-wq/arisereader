@@ -1,4 +1,4 @@
-// Plain iPhone captures (390x844 at 3x) for the To Duo App Store screenshots (duo-store-raw workflow).
+// Plain iPhone captures (390x844 at 3x) for the To Do App Store screenshots (duo-store-raw workflow).
 // Arise Mail, Arise Bank and Messenger come from script/storePreview.tsx (the real plugins with a made-up person);
 // LifeHub's screens from the built-in sample profile (lib/sampleMode.ts). Output: store-raw/*.png and results.txt.
 // The framed pictures are made from these by hand; Meals, Workouts and Docs/Sheets/Slides come from

@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-# Adds the "Share to Arise To Do" extension (native/share-extension) to the To Duo iOS project: the share sheet's
+# Adds the "Share to Arise To Do" extension (native/share-extension) to the To Do iOS project: the share sheet's
 # Arise To Do button, which reads a shared screenshot, text or link and turns it into to-dos.
 #
 #   ruby add_share_extension.rb <App.xcodeproj> <host bundle id>

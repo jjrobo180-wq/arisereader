@@ -1,6 +1,6 @@
-// The Arise To Duo iPhone app's build: To Duo alone (App Review 2.5.19, no hidden or dormant features).
+// The Arise To Do iPhone app's build: To Do alone (App Review 2.5.19, no hidden or dormant features).
 // The same web code also runs Arise Reader's student side, the games, the eye-gaze and AAC apps, Arise Talk,
-// Arise Undercover and the admin pages. None of them can be opened in To Duo, so this build leaves them out:
+// Arise Undercover and the admin pages. None of them can be opened in To Do, so this build leaves them out:
 //  - one page only (the app itself): no Arise Notes, Undercover or Scholar pages;
 //  - each left-out file (script/todoBundle.mjs) becomes a tiny stand-in that shows nothing;
 //  - __TODO_APP__ is true, so code marked with it (the Undercover looks and words) is dropped.
@@ -33,7 +33,7 @@ function leaveOutOtherProducts(): Plugin {
   };
 }
 
-/** The To Duo loading screen (client/todo-loading.html), first thing in <body>, so the app never opens on
+/** The To Do loading screen (client/todo-loading.html), first thing in <body>, so the app never opens on
  *  a blank or black screen while it starts. Only in this build: the websites don't show it. */
 function todoLoadingScreen(): Plugin {
   return {
@@ -48,7 +48,7 @@ const config = mergeConfig(base, {
   plugins: [leaveOutOtherProducts(), todoLoadingScreen()],
   define: { __TODO_APP__: "true" },
 });
-// mergeConfig adds inputs together; To Duo has only its own page.
+// mergeConfig adds inputs together; To Do has only its own page.
 config.build.rollupOptions.input = { main: path.resolve(ROOT, "client", "index.html") };
 
 export default defineConfig(config);

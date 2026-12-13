@@ -33,7 +33,7 @@ test("the gallery page shows the screenshots in every hub", () => {
 });
 
 // Real screenshots (Dec 11, 2026): taken from the real app by script/pluginShots/capture.mjs, listed in
-// shared/pluginShotFiles.ts, served from arisetodo.com and left out of the To Duo app (loaded from the server there).
+// shared/pluginShotFiles.ts, served from arisetodo.com and left out of the To Do app (loaded from the server there).
 import { existsSync, statSync } from "node:fs";
 import { pluginsFor } from "../shared/pluginStore";
 import { PLUGIN_SHOT_COUNT, pluginShotUrls } from "../shared/pluginShotFiles";

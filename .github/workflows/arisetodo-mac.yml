@@ -1,4 +1,4 @@
-name: Arise To Duo Mac app (Mac App Store)
+name: Arise To Do Mac app (Mac App Store)
 
 # The native Mac app (mac/: SwiftUI + WebKit, Mac menus and shortcuts) on the same App Store listing
 # as the iPhone app. Signing needs nothing made by hand: .github/scripts/mac_signing.py makes the

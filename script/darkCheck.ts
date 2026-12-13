@@ -1,4 +1,4 @@
-// Dark mode, every page: the built app in a real browser (iPhone Safari's engine), signed in to Arise To Duo with the
+// Dark mode, every page: the built app in a real browser (iPhone Safari's engine), signed in to Arise To Do with the
 // server mocked, in night mode and in a dark theme. It opens every LifeHub/FamilyHub section, every WorkHub tab,
 // Arise Intelligence, the Plugin Store and Customize, and measures every bit of text against what's behind it.
 // Text under 3:1 (hard to read) is listed with the page, the words and both colors; crashes are listed too.

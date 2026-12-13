@@ -1,4 +1,4 @@
-// "@arise" asks in Arise To Duo's Tasks, in a real browser (iPhone Safari's engine and Chrome on a computer):
+// "@arise" asks in Arise To Do's Tasks, in a real browser (iPhone Safari's engine and Chrome on a computer):
 // the built app (dist/public) signed in, with the server mocked (the asks routes act like server/todoAsks.ts,
 // finishing a few seconds after an ask is sent). It types "@arise make a worksheet for Kha by Monday" and an
 // "on Monday" one, checks the to-dos and their chips, opens the Arise tab and the worksheet, and opens an ask

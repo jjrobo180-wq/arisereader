@@ -1,5 +1,5 @@
 // A preview of Arise Office (Sheets, Docs, Slides) for the office-shots workflow: the real home screen and
-// editors, in a stand-in hub layout (sidebar, padding) like Arise To Duo and Arise Notes, with the server
+// editors, in a stand-in hub layout (sidebar, padding) like Arise To Do and Arise Notes, with the server
 // answered here in the browser so no account is needed. Not part of any app.
 //   ?kind=doc|sheet|slides  &open=1 (opens a sample file straight away)
 import { createRoot } from "react-dom/client";
@@ -32,7 +32,7 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 };
 try { if (q.get("open") === "1") sessionStorage.setItem(`arise-office-open:${config.kind}`, "sample-1"); else sessionStorage.removeItem(`arise-office-open:${config.kind}`); } catch { /* fine */ }
 
-// ?screen=link: Arise To Duo's "Add someone" screen instead; ?screen=sharing: the Sharing page itself.
+// ?screen=link: Arise To Do's "Add someone" screen instead; ?screen=sharing: the Sharing page itself.
 if (q.get("screen") === "sharing") {
   createRoot(document.getElementById("root")!).render(<AuthProvider><div className="min-h-screen bg-slate-50 p-4"><LinkedProfiles family={emptyFamily()} say={() => {}} {...({} as any)} /></div></AuthProvider>);
 } else if (q.get("screen") === "link") {
@@ -47,7 +47,7 @@ if (q.get("screen") === "sharing") {
   </div></AuthProvider>);
 } else createRoot(document.getElementById("root")!).render(<AuthProvider>
   <div className="flex min-h-screen bg-slate-100">
-    <aside className="hidden w-60 shrink-0 bg-[#1e1b4b] p-4 text-sm font-bold text-white/80 md:block">Arise To Duo<br /><br />Tasks<br />Calendar<br />{config.title}</aside>
+    <aside className="hidden w-60 shrink-0 bg-[#1e1b4b] p-4 text-sm font-bold text-white/80 md:block">Arise To Do<br /><br />Tasks<br />Calendar<br />{config.title}</aside>
     <main className="min-w-0 flex-1 p-3 sm:p-6"><section className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:p-5"><OfficeApp config={config} /></section></main>
   </div>
 </AuthProvider>);

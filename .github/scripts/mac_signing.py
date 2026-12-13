@@ -1,4 +1,4 @@
-"""Signing for the Arise To Duo Mac app (mac/), with only the App Store Connect API key the iPhone
+"""Signing for the Arise To Do Mac app (mac/), with only the App Store Connect API key the iPhone
 workflows already use. No certificate has to be made by hand.
 
   mac_signing.py prepare <bundle id> <signing.p12> <p12 password> <out dir>
@@ -62,7 +62,7 @@ def make_cert(kind, out, keychain):
     """A new certificate of <kind> with a fresh private key, imported into the keychain. Returns its id."""
     key, csr = out / f"{kind}.key", out / f"{kind}.csr"
     run("openssl", "req", "-new", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key), "-out", str(csr),
-        "-subj", "/emailAddress=support@arisetodo.com/CN=Arise To Duo Mac build/C=US")
+        "-subj", "/emailAddress=support@arisetodo.com/CN=Arise To Do Mac build/C=US")
     csr_body = "".join(l for l in csr.read_text().splitlines() if "-----" not in l)
     made = api("certificates", {"data": {"type": "certificates", "attributes": {"certificateType": kind, "csrContent": csr_body}}})
     cid = made["data"]["id"]

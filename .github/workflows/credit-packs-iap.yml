@@ -1,5 +1,5 @@
 name: Arise Credits packs (App Store Connect)
-# Sets up the Arise Credits packs (500, 1000 and 2500 credits) as consumable in-app purchases for To Duo. Credits
+# Sets up the Arise Credits packs (500, 1000 and 2500 credits) as consumable in-app purchases for To Do. Credits
 # buy plugins people make and sell in the Plugin Store. Safe to run again. See .github/scripts/credit_packs_iap.py.
 on:
   workflow_dispatch:

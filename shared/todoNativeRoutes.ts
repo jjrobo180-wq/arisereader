@@ -9,7 +9,7 @@ const ALLOWED = [
   "/fit", "/trainer", "/trainers", "/t", "/c", "/goal-quiz", "/all-access", "/try",
   "/signin", "/register", "/register-independent", "/reset-password", "/teacher-signup", "/parent-signup",
   "/updates", "/plans", "/join", "/share", "/meet", "/drop", "/billing", "/pricing", "/subscribe", "/profile",
-  // A.R.I.S.E. Standby: a To Duo plugin in its own Plugin Store (shared/pluginStore.ts), so its page is in the app.
+  // A.R.I.S.E. Standby: a To Do plugin in its own Plugin Store (shared/pluginStore.ts), so its page is in the app.
   "/ambient",
   // Online quizzes: "Try it as a kid" opens the quiz page (shared/onlineQuiz.ts).
   "/q",

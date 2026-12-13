@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The Arise To Duo iPhone app has To Duo inside and nothing else (App Review 2.5.19: no hidden or dormant
+# The Arise To Do iPhone app has To Do inside and nothing else (App Review 2.5.19: no hidden or dormant
 # features). Run on the folder `npx vite build --config vite.todo.config.ts` wrote (normally dist/public):
 #  1. takes out the files of the other products and the websites' own pages, none of which the app opens
 #     (books, chapters and covers come from arisetodo.com in the app: client/src/main.tsx, SERVER_FILES);
@@ -13,7 +13,7 @@ LEFT_OUT=(
   # Arise AAC's talker and eye-gaze page, Arise Reader's books and audio, the 3D avatar and worlds, the games.
   eyegaze/wren eyegaze/index.html reads classics covers audio avatar world pets farm
   prize-wheel.html board-quest.html yt-bridge.html standalone
-  # The websites' pages (Arise Reader, Cooked, Notes, To Duo's own marketing pages) and site files.
+  # The websites' pages (Arise Reader, Cooked, Notes, To Do's own marketing pages) and site files.
   reader-landing.html educator.html notes-landing.html cooked-landing.html cooked-pt-landing.html notes-app
   teacher-guide advisory-kit reading-rewards reading-quizzes special-education-reading accelerated-reader-alternative
   teacher-workspace family-to-do-app foldable-phone-to-do-app iphone-duo iphone-duo-split-screen-guide
@@ -37,9 +37,9 @@ while IFS= read -r word; do
   [ -n "$hits" ] && FOUND+="$word: $(echo "$hits" | sed "s|^$OUT/||" | tr '\n' ' ')"$'\n'
 done < <(node --input-type=module -e "import { TODO_FORBIDDEN } from '$HERE/script/todoBundle.mjs'; console.log(TODO_FORBIDDEN.join('\n'))")
 if [ -n "$FOUND" ]; then
-  echo "::error::The To Duo app would contain other products' hidden features or an updater:"
+  echo "::error::The To Do app would contain other products' hidden features or an updater:"
   printf '%s' "$FOUND"
   exit 1
 fi
 
-echo "To Duo bundle: $(du -sm "$OUT" | cut -f1) MB after pruning; nothing hidden found"
+echo "To Do bundle: $(du -sm "$OUT" | cut -f1) MB after pruning; nothing hidden found"

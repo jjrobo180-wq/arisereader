@@ -1,5 +1,5 @@
-// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Duo, in a real browser (iPhone Safari's engine,
-// and Chrome on a computer): the built app (dist/public) signed in with a To Duo workspace shaped like a real
+// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do, in a real browser (iPhone Safari's engine,
+// and Chrome on a computer): the built app (dist/public) signed in with a To Do workspace shaped like a real
 // one. It opens the Plugin Store on its Super apps, then each plugin and every page in its row of pages, in
 // Day and in Night, and keeps screenshots and any page errors. Podster's podcasts come from the live site (read
 // only; nothing is ever sent to it). Run by super-apps-check.yml; results go to the super-apps-check branch.
@@ -163,11 +163,11 @@ for (const [label, engine, opts] of [["iphone", webkit, devices["iPhone 14"]], [
         }
         if (errors.length > before) note(`${tag}: ${app.name}: page errors: ${Array.from(new Set(errors.slice(before))).slice(0, 5).join(" | ")}`);
       }
-      // Where each one sits in To Duo's menu.
+      // Where each one sits in To Do's menu.
       if (!night) {
         await page.goto("https://arisetodo.com/app#/to-do", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(4000); await closePopups(page);
         await page.goto("https://arisetodo.com/app#/to-do?go=home", { waitUntil: "domcontentloaded" }); await page.waitForTimeout(3500); await closePopups(page);
-        // A phone: To Duo's Plugins tab (the app drawer). A computer: the side menu is already showing.
+        // A phone: To Do's Plugins tab (the app drawer). A computer: the side menu is already showing.
         const menu = page.getByRole("button", { name: /^plugins$/i }).last();
         if (label === "iphone" && await menu.isVisible().catch(() => false)) { await menu.click().catch(() => {}); await page.waitForTimeout(1500); }
         await page.screenshot({ path: `screens/${tag}-9-menu.png` });

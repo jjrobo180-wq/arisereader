@@ -1,4 +1,4 @@
-// The To Duo sign-up says what the app is today, and the app answers touch: haptics on the iPhone and motion
+// The To Do sign-up says what the app is today, and the app answers touch: haptics on the iPhone and motion
 // (none for less motion) on the sign-up screens and in every hub.
 import { test } from "node:test";
 import assert from "node:assert/strict";

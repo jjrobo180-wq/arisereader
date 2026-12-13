@@ -1,4 +1,4 @@
-name: To Duo App Store screenshots (upload)
+name: To Do App Store screenshots (upload)
 # Puts the framed screenshots on the duo-store-screens branch on Arise To Do's App Store version that can still be
 # changed (.github/scripts/duo_store_screens.py). Doesn't submit.
 on:

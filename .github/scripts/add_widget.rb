@@ -34,7 +34,7 @@ if own.empty?
   link = ->(w) { w[0].to_s.end_with?("linkpage") }
   check = ->(w) { w[0].to_s.end_with?(".check") }
   live = ->(w) { w[0].to_s.end_with?(".live") }
-  # An id ending in ".designs" is Arise To Duo's task widgets: Small, Medium, Large and Lock Screen, ten designs
+  # An id ending in ".designs" is Arise To Do's task widgets: Small, Medium, Large and Lock Screen, ten designs
   # each (native/widget-extension/DuoDesigns.swift, added to the file below).
   designs = ->(w) { w[0].to_s.end_with?(".designs") }
   structs = widgets.each_with_index.map do |w, i|

@@ -68,7 +68,7 @@ for (const [name, opts, steps] of [
   } catch (e) { note(`FAIL ${name}: ${e?.message || e}`); }
   await limit(ctx.close(), 10000, "close").catch(() => {});
 }
-// Arise To Duo's "Link someone": top, and scrolled to the very bottom (the Send bar must cover the list's end).
+// Arise To Do's "Link someone": top, and scrolled to the very bottom (the Send bar must cover the list's end).
 for (const [name, after] of [["phone-sharing", "sharing"], ["phone-sharing-person", "person"]]) {
   const ctx = await browser.newContext(sizes.phone); const page = await ctx.newPage(); page.setDefaultTimeout(15000); const errors = [];
   page.on("pageerror", (e) => errors.push(String(e?.message || e)));

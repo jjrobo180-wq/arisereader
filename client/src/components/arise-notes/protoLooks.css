@@ -60,7 +60,7 @@
 .stx.stx-billboard .stx-bb-note p { margin: 0 0 .6rem; color: var(--an-accent); font-size: 0.75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .stx.stx-billboard .stx-bb-note h1 { margin: 0; font-family: var(--an-serif); font-size: clamp(2.6rem, 13vw, 3.4rem); line-height: .95; font-weight: 800; letter-spacing: -.03em; text-transform: uppercase; color: var(--an-ink); overflow-wrap: anywhere; }
 
-/* To Duo and WorkHub */
+/* To Do and WorkHub */
 .stx.hub-look.stx-billboard .an-l-hero { padding-bottom: 1rem; }
 .stx.stx-billboard .stx-bb-eyebrow { margin: 0; color: var(--an-accent); font-size: 0.75rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
 .stx.stx-billboard .stx-bb-hubtitle { font-size: clamp(2.6rem, 14vw, 3.6rem) !important; line-height: .92 !important; text-transform: uppercase; letter-spacing: -.035em !important; margin: .35rem 0 1rem !important; overflow-wrap: anywhere; }
@@ -200,7 +200,7 @@
 .stx.stx-stream .stx-tabs button[aria-current="page"] { color: var(--an-ink); font-weight: 700; }
 .stx.stx-stream .stx-fab { position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom) + 84px); z-index: 41; width: 62px; height: 62px; border-radius: 50%; border: 0; background: var(--an-violet); color: var(--an-on-accent); display: grid; place-items: center; box-shadow: 0 10px 24px -8px rgba(0,0,0,.45); }
 
-/* To Duo and WorkHub for the grid arrangements */
+/* To Do and WorkHub for the grid arrangements */
 .stx.stx-s .stx-hubtitle, .stx.stx-index .stx-hubtitle, .stx.stx-chron .stx-hubtitle, .stx.stx-edit .stx-hubtitle, .stx.stx-cons .stx-hubtitle, .stx.stx-atlas .stx-hubtitle, .stx.stx-stream .stx-hubtitle { margin: .5rem 0 1rem; font-family: var(--an-serif); font-size: clamp(2.2rem, 11vw, 3rem); line-height: 1; letter-spacing: -.025em; font-weight: 700; color: var(--an-ink); }
 .stx.stx-s .stx-hubmain, .stx.stx-index .stx-hubmain, .stx.stx-chron .stx-hubmain, .stx.stx-edit .stx-hubmain, .stx.stx-cons .stx-hubmain, .stx.stx-atlas .stx-hubmain, .stx.stx-stream .stx-hubmain { width: 100%; min-height: 60px; font-size: 1.0625rem; }
 .stx.stx-s .stx-tasks, .stx.stx-index .stx-tasks, .stx.stx-chron .stx-tasks, .stx.stx-edit .stx-tasks, .stx.stx-cons .stx-tasks, .stx.stx-atlas .stx-tasks, .stx.stx-stream .stx-tasks { list-style: none; margin: 0; padding: 0; }

@@ -1,4 +1,4 @@
-name: Arise To Duo App Store screenshots
+name: Arise To Do App Store screenshots
 # Framed 6.9" and 6.5" screenshots from the built-in sample profile. Run from the Actions tab.
 # The pictures are in the run's "todo-store-shots" artifact and on the todo-store-shots branch.
 on:
@@ -27,7 +27,7 @@ jobs:
         run: |
           git init -q -b todo-store-shots
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "To Duo store shots for ${GITHUB_SHA}"
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "To Do store shots for ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" todo-store-shots
       - uses: actions/upload-artifact@v4
         with:

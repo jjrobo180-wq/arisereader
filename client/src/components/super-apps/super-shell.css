@@ -1,5 +1,5 @@
-/* The heading row and page tabs of the plugins inside Arise To Duo (Health & Fitness, Notes, Podcasts, Cooked PT).
-   Colours come from the hub's look (--an-* from shared/notesThemes.ts themeVars), with To Duo's own as the default,
+/* The heading row and page tabs of the plugins inside Arise To Do (Health & Fitness, Notes, Podcasts, Cooked PT).
+   Colours come from the hub's look (--an-* from shared/notesThemes.ts themeVars), with To Do's own as the default,
    and night mode is handled here, so the bar never shows a light outline on a dark page. */
 .sx-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name right" "tabs tabs"; align-items: center; column-gap: 12px; row-gap: 8px; margin: 0 0 12px; }
 .sx-head-tabs { grid-area: tabs; min-width: 0; }

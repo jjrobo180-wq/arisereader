@@ -41,7 +41,7 @@ jobs:
       - name: Install application dependencies
         run: npm ci
       - name: Bundle the app locally
-        # The whole site's bundle outgrew Node's default memory (out of memory on Nov 27, 2026); the To Duo app
+        # The whole site's bundle outgrew Node's default memory (out of memory on Nov 27, 2026); the To Do app
         # bundles its own pages with vite.todo.config.ts, like its signed build.
         env:
           NODE_OPTIONS: --max-old-space-size=6144
