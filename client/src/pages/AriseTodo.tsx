@@ -1368,7 +1368,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const dismissOverlays = () => {
     closeApps();
     reopened.current = true; setOpenTaskId(null); setEditing(null);
-    setStore(false); setCustomizing(false); setSearching(false); setAddMenu(false); setYouOpen(false); setLockSettings(false);
+    setStore(false); setCustomizing(false); setSearching(false); setAddMenu(false); setYouOpen(false); setLockSettings(false); setLookMenu(false);
   };
   // Tile theme: anything open on top of the start screen (a section, an app, the store) is "away" from Start.
   // The Start button, the phone's back button and the edge swipe all return to Home.

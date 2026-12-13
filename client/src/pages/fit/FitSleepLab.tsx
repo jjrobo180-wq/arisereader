@@ -5,11 +5,11 @@
 //    iPhone pauses apps when the screen locks, so the screen stays on (dark) all night.
 //  • Sleep sounds: rain, ocean, fan, brown noise and more, made on the phone, with a timer that fades out.
 //  • Apple Watch: connect Apple Health and the watch's nights, stages and heart data come in on their own.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Bed, Check, Crown, Moon, Pause, Play, Waves, Watch, X } from "lucide-react";
 import { addNight, emptySleep, type SleepStages } from "@shared/fitSleep";
 import type { FitData } from "@shared/fit";
-import { Btn, C, Card, Layer, Title, display, font, glowBg, haptic } from "./fitUi";
+import { Btn, C, Card, InDuoCtx, Layer, Title, display, font, glowBg, haptic } from "./fitUi";
 import { usePlus } from "./FitPlus";
 import { connectHealth, healthConnected } from "./fitNative";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -247,6 +247,7 @@ export function SleepLab({ data, update, say }: { data: FitData; update: Update;
   const { plus, ask } = usePlus();
   const [open, setOpen] = useState<"" | "pillow" | "sounds">("");
   const native = isNativeApp();
+  const inDuo = useContext(InDuoCtx);
   const go = (w: "pillow" | "sounds") => { if (!plus) { ask("sleep-lab"); return; } setOpen(w); };
   const connected = native && healthConnected();
   const tile = (icon: React.ReactNode, title: string, sub: string, onClick: () => void, testId: string) =>
@@ -263,7 +264,7 @@ export function SleepLab({ data, update, say }: { data: FitData; update: Update;
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px]" style={{ background: "linear-gradient(145deg,#6366f1,#3730a3)", color: "#fff" }}><Watch className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">Apple Watch</span><span className="block text-[12.5px] leading-snug" style={{ color: C.dim }}>{connected ? "Connected. Wear your watch to bed and nights, stages and heart data arrive on their own." : "Wear it to bed. Nights, deep and REM sleep and heart data come in from Apple Health."}</span></span></div>
         {native && !connected && <Btn kind="soft" className="mt-3 w-full" onClick={async () => { try { await connectHealth(); say("Apple Health connected."); } catch { say("Couldn't connect Apple Health."); } }}><Check className="h-4 w-4" />Connect Apple Health</Btn>}
-        {!native && <p className="mt-2 text-[12px]" style={{ color: C.dim }}>Open Cooked on your iPhone to connect your watch.</p>}
+        {!native && <p className="mt-2 text-[12px]" style={{ color: C.dim }}>Open {inDuo ? "Arise To Do" : "Cooked"} on your iPhone to connect your watch.</p>}
       </div>
     </div>
     {open === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setOpen("")} />}

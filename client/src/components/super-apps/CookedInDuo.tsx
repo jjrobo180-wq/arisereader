@@ -7,7 +7,7 @@ import { FIT_PLUGIN_BY_ID, fitPluginGroup } from "@shared/fitGroups";
 import type { FitEmbed } from "@/pages/fit/FitApp";
 import { FitInDuo } from "@/pages/fit/FitApp";
 import { PageStrip, SuperHead } from "./SuperShell";
-import { InDuoCtx } from "@/pages/fit/fitUi";
+import { FitTitleCtx, InDuoCtx } from "@/pages/fit/fitUi";
 
 export default function CookedInDuo({ say, night, start, coach }: { say: (m: string) => void; night: boolean; start?: string | null; coach?: string | null }) {
   const app = superAppOf("cooked")!;
@@ -34,5 +34,5 @@ export function FitTrackerInDuo({ id, say, night }: { id: string; say: (m: strin
     top: ({ openSettings }) => <SuperHead app={{ ...base, id: `fit-${t.id.slice(9)}` as any, name: t.name, tagline: t.tagline, color: t.color }} onSettings={openSettings} settingsLabel={`${t.name} settings`} />,
   } : null), [night, id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!t || !embed) return null;
-  return <InDuoCtx.Provider value><div className="super-cooked" data-testid={`fit-tracker-${t.id}`}><FitInDuo say={say} embed={embed} /></div></InDuoCtx.Provider>;
+  return <InDuoCtx.Provider value><FitTitleCtx.Provider value={t.name}><div className="super-cooked" data-testid={`fit-tracker-${t.id}`}><FitInDuo say={say} embed={embed} /></div></FitTitleCtx.Provider></InDuoCtx.Provider>;
 }

@@ -40,12 +40,20 @@ export function FitGroupPage({ group, parts, current, onPick, onTool, render, wa
     </button>;
   };
   return <section data-testid={`fit-group-${group.id}`}>
-    {parts.length > 1 && <div ref={row} role="tablist" aria-label={group.label} className={plain ? "no-scrollbar mb-5 flex gap-6 overflow-x-auto" : "no-scrollbar -mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-0.5"} style={plain ? { borderBottom: `1px solid ${C.line}` } : undefined}>
+    {parts.length > 1 && pages.length > 0 && <div ref={row} role="tablist" aria-label={group.label} className={plain ? "no-scrollbar mb-5 flex gap-6 overflow-x-auto" : "no-scrollbar -mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-0.5"} style={plain ? { borderBottom: `1px solid ${C.line}` } : undefined}>
       {pages.map((p) => chip(p, false))}
       {tools.length > 0 && pages.length > 0 && <span aria-hidden className="mx-1 my-2 w-px shrink-0" style={{ background: C.line }} />}
       {tools.map((p) => chip(p, true))}
     </div>}
     {open ? <div key={open} className="fit-in">{render(open)}</div>
-      : <p className="py-10 text-center text-[14px]" style={{ color: C.dim }}>Tap one above to open it.</p>}
+      // Only tools here (Form Check & Gym Machines): each one as a card that says what it does, not an empty page
+      // that pointed at tabs that were not there (the owner's audit, Dec 13, 2026).
+      : tools.length ? <div className="grid gap-2" data-testid="fit-tool-cards">{tools.map((p) => { const I = iconOf(p.icon); return <button key={p.id} type="button" onClick={() => onTool(p.id)} data-testid={`fit-tool-${p.id}`}
+          className="flex min-h-16 w-full items-center gap-3 rounded-[16px] p-4 text-left transition active:scale-[0.99]" style={{ background: C.card, boxShadow: `0 0 0 1px ${C.line}` }}>
+          {I && <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl" style={{ background: C.card2 }}><I className="h-5 w-5" style={{ color: C.lime }} /></span>}
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-semibold" style={{ color: C.text }}>{p.label}</span>{p.detail && <span className="mt-0.5 block text-[13px] leading-snug" style={{ color: C.dim }}>{p.detail}</span>}</span>
+          <ArrowUpRight className="h-4 w-4 shrink-0" style={{ color: C.dim }} />
+        </button>; })}</div>
+      : <p className="py-10 text-center text-[14px]" style={{ color: C.dim }}>Nothing here yet.</p>}
   </section>;
 }
