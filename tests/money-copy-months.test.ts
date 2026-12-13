@@ -68,7 +68,7 @@ test("each month is its own: money in, spending, income and bill payments stay i
   assert.deepEqual(onHandIn(r.money, "2026-12", "2026-11").map((o) => [o.name, o.amount]), [["Cash", 200]]);
   const ui = read("client/src/components/family-hub/Money.tsx");
   assert.match(ui, /const inMonth = month === today\.slice\(0, 7\) \? today : sameDayIn\(today, month\);/);
-  assert.match(ui, /const pay = \(b: PlanBill, amount: number, date = inMonth\) =>/);
+  assert.match(ui, /const pay = \(b: PlanBill, amount: number, date = inMonth(, pending[^)]*)?\) =>/);
   assert.doesNotMatch(ui, /setIncome\(\{[^}]*date: today \}\)/, "new income is dated in the month being looked at");
   assert.match(ui, /setExpense\(\(x\) => \(\{ \.\.\.x, date: month === today\.slice\(0, 7\) \? today : sameDayIn\(today, month\) \}\)\)/);
   // The screen's month comes from budgetScreen, which counts only that month's money on hand.

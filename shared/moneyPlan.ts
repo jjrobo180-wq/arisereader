@@ -9,7 +9,8 @@ import type { Bill, Expense, BudgetCategory } from "./familyHub";
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
 const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
 
-export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly" | "irregular";
+/** "once": one time only (a bonus, a single tip), on the day in `anchor` (Dec 12, 2026). */
+export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly" | "irregular" | "once";
 export type IncomeKind = "paycheck" | "tips" | "gig" | "other";
 export type IncomeSource = {
   id: string; name: string; kind: IncomeKind; frequency: PayFrequency;
@@ -17,7 +18,7 @@ export type IncomeSource = {
   amount: number;
   /** Days of the month it pays: twice a month ([1, 15]) or once a month ([day]). */
   days: number[];
-  /** A payday you know (weekly and every-two-weeks pay count from it). */
+  /** A payday you know (weekly and every-two-weeks pay count from it), or the day one-time money comes ("once"). */
   anchor: string;
 };
 export type IncomeEntry = { id: string; sourceId: string; date: string; amount: number; kind: "pay" | "tips" | "bonus" | "other"; note: string };
@@ -29,7 +30,12 @@ export type OnHand = { id: string; name: string; amount: number;
   /** A connected bank account's balance, kept up to date by Arise Bank (shared/bankFeed.ts syncMoney, Dec 8, 2026).
    *  It can be zero or below (an overdrawn account), and the month's math counts from it (monthPicture `live`). */
   bank?: true };
-export type BillPayment = { id: string; billId: string; month: string; amount: number; date: string };
+/** A payment that's made but hasn't left the account yet, and why (the owner, Dec 12, 2026: "pending, waiting for ACH draft"). */
+export type PendingKind = "ach" | "check" | "scheduled" | "processing";
+export const PENDING_KINDS: PendingKind[] = ["ach", "check", "scheduled", "processing"];
+export const PENDING_LABEL: Record<PendingKind, string> = { ach: "Waiting for the ACH draft", check: "Check in the mail", scheduled: "Scheduled in my bank", processing: "Processing" };
+export const PENDING_SHORT: Record<PendingKind, string> = { ach: "ACH draft", check: "Check in the mail", scheduled: "Scheduled", processing: "Processing" };
+export type BillPayment = { id: string; billId: string; month: string; amount: number; date: string; pending?: PendingKind };
 export type GoalKind = "save" | "debt";
 export type Goal = { id: string; name: string; kind: GoalKind; target: number; start: number; due: string; monthly: number; color: string };
 export type GoalMove = { id: string; goalId: string; amount: number; date: string };
@@ -85,7 +91,7 @@ function rows<T>(v: unknown, max: number, clean: (r: Record<string, any>) => T |
   return out;
 }
 
-const FREQ = ["weekly", "biweekly", "semimonthly", "monthly", "irregular"] as const;
+const FREQ = ["weekly", "biweekly", "semimonthly", "monthly", "irregular", "once"] as const;
 function cleanSource(s: Record<string, any>): IncomeSource | null {
       const name = typedEnd(str(s.name, 60));
       if (!name) return null;
@@ -96,7 +102,7 @@ function cleanSource(s: Record<string, any>): IncomeSource | null {
 function cleanLayerBill(b: Record<string, any>): PlanBill | null {
   const name = typedEnd(str(b.name, 80));
   const parts = cleanParts(b.parts);
-  return name ? { id: str(b.id, 100), name, amount: num(b.amount, 0, 10_000_000), dueDay: Math.round(num(b.dueDay, 1, 31, 1)), category: str(b.category, 40), autopay: b.autopay === true, paid: Array.isArray(b.paid) ? ([...new Set(b.paid.filter(isMonth))].slice(-120) as string[]) : [], ...(parts ? { parts } : {}) } : null;
+  return name ? { id: str(b.id, 100), name, amount: num(b.amount, 0, 10_000_000), dueDay: Math.round(num(b.dueDay, 1, 31, 1)), category: str(b.category, 40), autopay: b.autopay === true, paid: Array.isArray(b.paid) ? ([...new Set(b.paid.filter(isMonth))].slice(-120) as string[]) : [], ...(parts ? { parts } : {}), ...(PENDING_KINDS.includes(b.pendsAs) ? { pendsAs: b.pendsAs } : {}) } : null;
 }
 function cleanMonths(v: unknown): Record<string, MonthLayer> | undefined {
   const m = obj(v);
@@ -137,7 +143,7 @@ export function cleanMoney(raw: unknown): MoneyPlan {
     incomeLog: rows(r.incomeLog, MONEY_LIMITS.incomeLog, (e) => isDay(e.date) && num(e.amount, 0, 10_000_000) > 0
       ? { id: str(e.id, 100), sourceId: str(e.sourceId, 100), date: e.date, amount: cents(num(e.amount, 0, 10_000_000)), kind: oneOf(e.kind, ["pay", "tips", "bonus", "other"] as const, "pay"), note: str(e.note, 120) } : null),
     payments: rows(r.payments, MONEY_LIMITS.payments, (p) => isMonth(p.month) && isDay(p.date) && num(p.amount, 0, 10_000_000) > 0
-      ? { id: str(p.id, 100), billId: str(p.billId, 100), month: p.month, amount: cents(num(p.amount, 0, 10_000_000)), date: p.date } : null),
+      ? { id: str(p.id, 100), billId: str(p.billId, 100), month: p.month, amount: cents(num(p.amount, 0, 10_000_000)), date: p.date, ...(PENDING_KINDS.includes(p.pending) ? { pending: p.pending } : {}) } : null),
     goals: rows(r.goals, MONEY_LIMITS.goals, (g) => {
       const name = typedEnd(str(g.name, 60));
       return name ? { id: str(g.id, 100), name, kind: oneOf(g.kind, ["save", "debt"] as const, "save"), target: num(g.target, 0, 100_000_000), start: num(g.start, 0, 100_000_000), due: isDay(g.due) ? g.due : "", monthly: num(g.monthly, 0, 10_000_000), color: /^#[0-9a-f]{6}$/i.test(String(g.color)) ? String(g.color) : "#6e5ae0" } : null;
@@ -265,10 +271,14 @@ function applyPaid(f: { money: MoneyPlan; bills: PlanBill[] }, month: string, pl
   const months = layer ? { ...f.money.months, [month]: { ...layer, bills: layer.bills.map((b) => (inPlan.has(b.id) ? b : viewBills.find((x) => x.id === b.id) ?? b)) } } : f.money.months;
   return { money: { ...plan, sources: f.money.sources, ...(months ? { months } : {}) }, bills };
 }
-export function payBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string, amount: number, date: string, id: string) {
+export function payBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string, amount: number, date: string, id: string, pending?: PendingKind) {
   const v = viewMonth(f.money, f.bills, f.budget, month);
-  const r = payBill(v.plan, v.bills, billId, month, amount, date, id);
+  const r = payBill(v.plan, v.bills, billId, month, amount, date, id, pending);
   return applyPaid(f, month, r.plan, r.bills);
+}
+export function clearBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string) {
+  const v = viewMonth(f.money, f.bills, f.budget, month);
+  return applyPaid(f, month, clearPending(v.plan, billId, month), v.bills);
 }
 export function unpayBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budget: BudgetCategory[] }, month: string, billId: string) {
   const v = viewMonth(f.money, f.bills, f.budget, month);
@@ -277,10 +287,11 @@ export function unpayBillInMonth(f: { money: MoneyPlan; bills: PlanBill[]; budge
 }
 
 // ─── Income ───
-export const FREQ_LABEL: Record<PayFrequency, string> = { weekly: "Every week", biweekly: "Every 2 weeks", semimonthly: "Twice a month", monthly: "Once a month", irregular: "It changes" };
+export const FREQ_LABEL: Record<PayFrequency, string> = { weekly: "Every week", biweekly: "Every 2 weeks", semimonthly: "Twice a month", monthly: "Once a month", irregular: "It changes", once: "One time" };
 /** The days a source pays in a month (none for income that comes whenever: tips, gigs). */
 export function paydays(s: IncomeSource, month: string): string[] {
   const first = `${month}-01`, last = onDay(month, 31);
+  if (s.frequency === "once") return s.anchor && s.anchor.startsWith(month) ? [s.anchor] : [];
   if (s.kind === "tips" || s.frequency === "irregular") return [];
   if (s.frequency === "semimonthly") return (s.days.length ? s.days : [1, 15]).map((d) => onDay(month, d));
   if (s.frequency === "monthly") return [onDay(month, s.days[0] ?? 1)];
@@ -296,6 +307,8 @@ export function paydays(s: IncomeSource, month: string): string[] {
 }
 /** What a source usually brings in a month (tips: a usual week, times 52 weeks over 12 months). */
 export function expectedFrom(s: IncomeSource, month: string): number {
+  // One-time money (a bonus, a single tip) counts in its own month only.
+  if (s.frequency === "once") return s.anchor && s.anchor.startsWith(month) ? cents(s.amount) : 0;
   if (s.kind === "tips") return cents((s.amount * 52) / 12);
   if (s.frequency === "irregular") return s.amount;
   return cents(paydays(s, month).length * s.amount);
@@ -331,7 +344,9 @@ export function carriedIn(plan: MoneyPlan, b: PlanBill, month: string): number {
   const paid = paidToward(plan, b.id, prev);
   return paid > 0 && paid < b.amount ? cents(b.amount - paid) : 0;
 }
-export type BillStatus = { owed: number; paid: number; left: number; carried: number; state: "paid" | "partial" | "late" | "soon" | "later"; nextDue: string; nextAmount: number };
+/** `pending`: how much of what's paid hasn't cleared yet, and why (`pendingKind`). A bill paid in full stays "paid"
+ *  while it's pending (so alerts, widgets and the watch agree); the Budget shows "Pending" on it until it clears. */
+export type BillStatus = { owed: number; paid: number; left: number; carried: number; state: "paid" | "partial" | "late" | "soon" | "later"; nextDue: string; nextAmount: number; pending: number; pendingKind?: PendingKind };
 /** Where a bill stands in a month: what's owed (with anything carried in), paid, left, and the next part due. */
 export function billStatus(plan: MoneyPlan, b: PlanBill, month: string, today: string): BillStatus {
   const carried = carriedIn(plan, b, month);
@@ -348,16 +363,22 @@ export function billStatus(plan: MoneyPlan, b: PlanBill, month: string, today: s
   }
   if (!nextDue && left > 0) { nextDue = onDay(month, partsOf(b)[0].day); nextAmount = left; }
   const state = left <= 0 ? "paid" : nextDue && nextDue < today ? "late" : paid > 0 ? "partial" : nextDue && daysApart(today, nextDue) <= 7 ? "soon" : "later";
-  return { owed, paid: cents(paid), left, carried, state, nextDue, nextAmount };
+  const waiting = plan.payments.filter((p) => p.billId === b.id && p.month === month && p.pending);
+  const pending = cents(waiting.reduce((t, p) => t + p.amount, 0));
+  return { owed, paid: cents(paid), left, carried, state, nextDue, nextAmount, pending, ...(waiting.length ? { pendingKind: waiting[waiting.length - 1].pending } : {}) };
 }
 /** Records a payment toward a bill; once it's all paid the month is marked paid (so alerts and widgets agree). */
-export function payBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string, amount: number, date: string, id: string): { plan: MoneyPlan; bills: PlanBill[] } {
+export function payBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string, amount: number, date: string, id: string, pending?: PendingKind): { plan: MoneyPlan; bills: PlanBill[] } {
   const b = bills.find((x) => x.id === billId);
   if (!b || !(amount > 0)) return { plan, bills };
-  const next: MoneyPlan = { ...plan, payments: [...plan.payments, { id, billId, month, amount: cents(amount), date }].slice(-MONEY_LIMITS.payments) };
+  const next: MoneyPlan = { ...plan, payments: [...plan.payments, { id, billId, month, amount: cents(amount), date, ...(pending ? { pending } : {}) }].slice(-MONEY_LIMITS.payments) };
   const status = billStatus(next, b, month, date);
   const nextBills = status.left <= 0 && !b.paid.includes(month) ? bills.map((x) => (x.id === billId ? { ...x, paid: [...x.paid, month].slice(-120) } : x)) : bills;
   return { plan: next, bills: nextBills };
+}
+/** The money paid toward a bill in a month has cleared (the ACH draft came out, the check was cashed). */
+export function clearPending(plan: MoneyPlan, billId: string, month: string): MoneyPlan {
+  return { ...plan, payments: plan.payments.map((p) => (p.billId === billId && p.month === month && p.pending ? (({ pending: _p, ...rest }) => rest)(p) : p)) };
 }
 /** Takes back everything paid toward a bill in a month (the "undo" on a paid bill). */
 export function unpayBill(plan: MoneyPlan, bills: PlanBill[], billId: string, month: string) {

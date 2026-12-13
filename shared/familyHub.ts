@@ -132,8 +132,11 @@ export type Poll = {
   votes: Record<string, string>; closed: boolean; createdAt: string; closesOn: string;
 };
 export type Bill = { id: string; name: string; amount: number; dueDay: number; category: string; autopay: boolean; paid: string[];
-  /** Paid in parts (half the rent on the 1st, half on the 15th): see shared/moneyPlan.ts. */ parts?: { day: number; amount: number }[] };
+  /** Paid in parts (half the rent on the 1st, half on the 15th): see shared/moneyPlan.ts. */ parts?: { day: number; amount: number }[];
+  /** How a payment on it usually waits before it clears (an ACH draft, a mailed check…): paying it marks the payment
+   *  pending until it's marked cleared (shared/moneyPlan.ts PendingKind, Dec 12, 2026). */ pendsAs?: "ach" | "check" | "scheduled" | "processing" };
 export type BudgetCategory = { id: string; name: string; limit: number };
+const PENDS: unknown[] = ["ach", "check", "scheduled", "processing"];
 export type Expense = { id: string; categoryId: string; amount: number; date: string; note: string };
 /** A note on FamilyHub's bulletin board. `until`: the last day it shows ("" = until someone takes it down). */
 export type BulletinColor = "yellow" | "blue" | "green" | "pink" | "purple";
@@ -633,7 +636,7 @@ export function cleanFamily(input: unknown): Family {
       const name = typedEnd(str(r.name, 80));
       const paid = Array.isArray(r.paid) ? [...new Set(r.paid.filter((m: unknown) => typeof m === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(m)))].slice(-120) as string[] : [];
       const parts = cleanParts(r.parts);
-      return name ? { id: id(r.id), name, amount: num(r.amount, 0, 10_000_000), dueDay: int(r.dueDay, 1, 31, 1), category: str(r.category, 40), autopay: bool(r.autopay), paid, ...(parts ? { parts } : {}) } : null;
+      return name ? { id: id(r.id), name, amount: num(r.amount, 0, 10_000_000), dueDay: int(r.dueDay, 1, 31, 1), category: str(r.category, 40), autopay: bool(r.autopay), paid, ...(parts ? { parts } : {}), ...(PENDS.includes(r.pendsAs) ? { pendsAs: r.pendsAs } : {}) } : null;
     }),
     budget,
     expenses: rows(raw.expenses, LIMITS.expenses, (r) => {
