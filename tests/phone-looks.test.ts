@@ -31,8 +31,8 @@ test("Lilac keeps its slide-aside menu at night, in its night colors, in every h
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
   assert.match(bar, /darkYou = look === "night" \|\| \(night && look === "lilac"\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: #17132a/);
-  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] \{ background: #221d3a/);
+  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: #202020/);
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] \{ background: #191919/);
 });
 
 test("Finder and iPad use Apple's blue for the + button", () => {
@@ -99,7 +99,7 @@ test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with n
 test("Lilac on a phone: the page is a padded white panel on lilac, nothing reaching its edge", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 0 0 !important; padding: 18px 14px [^;]+!important;[^}]*overflow-x: clip; \}/);
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: #e7e1fb !important; \}/);
+  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: #f7f7f5 !important; \}/);
   assert.match(css, /\[data-phone-hub="life"\]\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 10px 0 !important; \}/);
 });
 
@@ -298,4 +298,12 @@ test("a phone look styles the hub's own page only, not an app's <main> inside it
     const box = /\[data-phone-look[^\]]*\](?:\[[^\]]*\])* main(?![\w[-])[^{]*\{[^}]*\b(margin|padding|background|border-radius|box-shadow)\b/.exec(line);
     assert.equal(box, null, `box rules aim at main[data-tour]: ${line.slice(0, 120)}`);
   }
+});
+
+test("Lilac on a phone has no lilac or violet left, day or night (the owner, Dec 13, 2026)", () => {
+  const css = readFileSync(new URL("../client/src/quiet-menu.css", import.meta.url), "utf8");
+  const phone = css.split("\n").filter((l) => /phone-look="lilac"|plm-lilac/.test(l)).join("\n");
+  for (const c of ["#e7e1fb", "#17132a", "#221d3a", "#2a1f5a", "#ece8ff", "#332c55", "#2a2446", "rgba(42,31,90"]) assert.ok(!phone.includes(c), c);
+  const bar = readFileSync(new URL("../client/src/components/family-hub/PhoneTabBar.tsx", import.meta.url), "utf8");
+  assert.ok(!/#1d1a33|#2d2a45/.test(bar), "the tab bar is a plain dark gray");
 });

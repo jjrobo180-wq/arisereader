@@ -55,19 +55,19 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   return <>
     <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
-      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2d2a45]" : "bg-[#1d1a33]"} px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
+      className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
       <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       <button type="button" onClick={onAdd} aria-label="Add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
         className={`mx-1 inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
-        style={look ? (addOpen ? { background: "#ffffff", color: "#1d1a33" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>
+        style={look ? (addOpen ? { background: "#ffffff", color: "#1c1c1e" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>
         <Plus className={`h-6 w-6 transition-transform ${addOpen ? "rotate-45" : ""}`} />
       </button>
       <button type="button" onClick={() => (look && onPlugins ? onPlugins() : window.dispatchEvent(new Event(OPEN_APPS_EVENT)))} aria-expanded={look ? pluginsOpen : undefined}
         className={tab(pluginsOpen)} data-testid={id("tab-apps")}><LayoutGrid className="h-[22px] w-[22px]" />Plugins</button>
       {ai && !aiOff && <button type="button" onClick={() => openAi()} aria-label="Arise Intelligence" className={tab(false)} data-testid={id("tab-ai")}><Sparkles className="h-[22px] w-[22px]" />AI</button>}
       <button type="button" onClick={() => setYouOpen(look ? !youOpen : true)} aria-haspopup="dialog" aria-expanded={youOpen} className={`${tab(youOpen)} ${look && youOpen ? "bg-white/[.14]" : ""}`} data-testid={id("tab-you")}>
-        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You
+        <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
       </button>
     </nav>
     {youOpen && look === "finder" && <div className={`fixed inset-0 z-[60] ${phoneOnly}`} data-testid={id("you-sheet")}>
@@ -96,7 +96,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <div role="dialog" aria-modal="true" aria-label="You" className="absolute inset-x-0 bottom-0 mx-auto max-h-[85dvh] max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-2xl">
         <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
         <div className="flex items-center gap-3 px-2 pb-2 pt-3">
-          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#292446] text-lg font-black text-white">{initial}</span>
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2c2c2e] text-lg font-black text-white">{initial}</span>
           <div className="min-w-0 flex-1"><p className="truncate text-base font-extrabold text-slate-900">{name || "You"}</p><p className="text-xs text-slate-500" data-testid={id("you-status")}>{status ?? "Account and settings"}</p></div>
           <button type="button" onClick={() => setYouOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
         </div>

@@ -115,7 +115,7 @@ html[data-msg-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-p
 [data-msg-look="ipad"] aside[data-tc-list] button.rounded-2xl { padding-top: 12px !important; padding-bottom: 12px !important; }
 :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]):not([data-msg-look="original"]) { background: var(--m-page) !important; }
 @media (min-width: 1024px) {
-  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { margin: 14px 14px 14px 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(42,31,90,.12); }
+  :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { margin: 14px 14px 14px 0; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 40px rgba(15,15,15,.12); }
   :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) aside[data-tc-list] { margin: 14px 0 14px 14px; border-radius: 18px 0 0 18px; background: var(--m-card) !important; border-right: 1px solid var(--m-line) !important; }
   :is([data-msg-look="lilac"], [data-msg-look="lilacnight"]) main[data-tc-main] { border-radius: 0 18px 18px 0; }
 }

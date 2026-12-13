@@ -9,7 +9,7 @@
   -webkit-font-smoothing: antialiased;
 }
 [data-quiet-look="ipad"] .asites { --s-accent: #007aff; --s-raised: #f2f2f7; --s-line: #e5e5ea; --s-radius: 10px; --s-text: #1c1c1e; --s-strong: #000; --s-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; border-radius: 18px; }
-[data-quiet-look="lilac"] .asites { --s-accent: #7c5cff; --s-raised: #f6f3ff; --s-hover: #f4f1ff; --s-line: #ebe6fb; --s-text: #2d2640; --s-strong: #1d1730; --s-radius: 10px; border-radius: 16px; }
+[data-quiet-look="lilac"] .asites { --s-accent: #7c5cff; --s-raised: #f7f7f5; --s-hover: #f1f1ef; --s-line: #e9e9e7; --s-text: #37352f; --s-strong: #1f1e1b; --s-radius: 10px; border-radius: 16px; }
 [data-quiet-night] .asites, .todo-night .asites, .dark .asites, .hub-night .asites {
   --s-bg: var(--qn-page, #191919); --s-card: var(--qn-card, #202020); --s-raised: var(--qn-raised, #2c2c2c); --s-text: var(--qn-text, #e3e3e1); --s-strong: #fff; --s-muted: var(--qn-muted, #9b9a97);
   --s-faint: color-mix(in srgb, var(--qn-muted, #9b9a97) 80%, transparent); --s-line: var(--qn-line, #2f2f2f); --s-hover: var(--qn-hover, #2c2c2c); --s-red: #ff6b66; --s-green: #5fbf8a; color-scheme: dark;
