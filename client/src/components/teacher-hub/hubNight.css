@@ -23,7 +23,9 @@
 .hub-night .text-slate-950, .hub-night .text-slate-900, .hub-night .text-slate-800 { color: #f1f5f9; }
 .hub-night .text-slate-700, .hub-night .text-slate-600 { color: #cbd5e1; }
 .hub-night .text-slate-500, .hub-night .text-slate-400 { color: #94a3b8; }
-.hub-night .border-slate-100, .hub-night .border-slate-200, .hub-night .border-slate-300, .hub-night .divide-slate-100 > * + * { border-color: #2f2f2f; }
+/* Tailwind writes a divider as "> :not([hidden]) ~ :not([hidden])", so night matches that weight to win (Dec 13, 2026). */
+.hub-night .border-slate-100, .hub-night .border-slate-200, .hub-night .border-slate-300,
+.hub-night .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .hub-night .divide-slate-200 > :not([hidden]) ~ :not([hidden]), .hub-night .divide-slate-200\/80 > :not([hidden]) ~ :not([hidden]) { border-color: #2f2f2f; }
 .hub-night input, .hub-night select, .hub-night textarea { background-color: #0f172a; color: #e2e8f0; border-color: #3a3a3a; }
 .hub-night input::placeholder, .hub-night textarea::placeholder { color: #64748b; }
 .hub-night .bg-red-50, .hub-night .bg-red-100, .hub-night .bg-rose-50, .hub-night .bg-rose-100 { background-color: rgba(239, 68, 68, 0.18); }
