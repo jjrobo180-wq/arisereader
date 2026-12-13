@@ -87,7 +87,7 @@ test("Chat: each company is a team in Team Chat with everyone but guests, kept u
   assert.deepEqual(teams.map((t) => [t.name, t.members.map((m) => [m.id, m.admin])]), [["Shop", [[1, true], [2, true], [3, false]]]], "no guests, nobody removed; owners and admins run channels");
   assert.deepEqual(await businessChatTeams(db, people, 4), [], "a guest isn't in the company's channels");
   const chat = readFileSync("server/teamChat.ts", "utf8");
-  assert.match(chat, /if \(team\?\.business\) \{ const mine = await businessTeams\(me\);/, "only who works there now");
-  assert.match(chat, /if \(hub === "business"\) \{ const biz = await businessTeams\(me\);/);
+  assert.match(chat, /if \(team\?\.business\) \{\s+const mine = await businessTeams\(me\);/, "only who works there now (or at a partner company, for a shared channel)");
+  assert.match(chat, /if \(hub === "business"\) \{\s+const biz = await businessTeams\(me\);/);
   assert.match(readFileSync("client/src/pages/BusinessHub.tsx", "utf8"), /<TeamChat token=\{token\} hub="business" \/>/);
 });
