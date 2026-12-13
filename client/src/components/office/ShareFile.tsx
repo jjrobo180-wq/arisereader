@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Eye, Loader2, Share2, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { docsApi, isSharedId, type ShareInfo, type ShareLevel } from "@/lib/cloudDocs";
+import { READ_ONLY_EVENT, docsApi, isSharedId, type ShareInfo, type ShareLevel } from "@/lib/cloudDocs";
 import type { LivePerson } from "@/lib/liveDoc";
 
 const KIND_WORD: Record<string, string> = { doc: "document", sheet: "spreadsheet", slides: "presentation", design: "design" };
@@ -19,8 +19,17 @@ export function ShareFileButton({ id, kind, name, access, onShared, onLeft }: {
 }) {
   const [open, setOpen] = useState(false);
   const mine = access === "owner" && !isSharedId(id);
+  // View only: a try to change something (lib/cloudDocs.ts refuses it) makes the label say why for a moment.
+  const [nudge, setNudge] = useState(false);
+  useEffect(() => {
+    if (access !== "view") return;
+    let t = 0;
+    const on = () => { setNudge(true); window.clearTimeout(t); t = window.setTimeout(() => setNudge(false), 2600); };
+    window.addEventListener(READ_ONLY_EVENT, on);
+    return () => { window.removeEventListener(READ_ONLY_EVENT, on); window.clearTimeout(t); };
+  }, [access]);
   return <>
-    {access === "view" && <span className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 text-[11px] font-bold text-amber-800" data-testid="office-view-only"><Eye size={12} /> View only</span>}
+    {access === "view" && <span role="status" className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-bold transition-colors ${nudge ? "bg-amber-500 text-white" : "bg-amber-100 text-amber-800"}`} data-testid="office-view-only"><Eye size={12} /> {nudge ? "View only: you can look, not change" : "View only"}</span>}
     <button type="button" onClick={() => setOpen(true)} aria-label={mine ? `Share ${name}` : "Who this is shared with"} title={mine ? "Share" : "Shared with you"}
       className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-sky-600 px-3 text-[13px] font-bold text-white shadow-sm hover:bg-sky-700" data-testid="office-share">
       {mine ? <Share2 size={14} /> : <Users size={14} />}<span>{mine ? "Share" : "Shared"}</span>

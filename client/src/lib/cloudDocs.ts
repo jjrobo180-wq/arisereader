@@ -60,6 +60,10 @@ export const splitShareId = (id: string): { id: string; owner: string | null } =
 export const isSharedId = (id: string) => splitShareId(id).owner !== null;
 const docUrl = (id: string) => { const s = splitShareId(id); return `/api/docs/${s.id}${s.owner ? `?owner=${s.owner}` : ""}`; };
 
+/** Transaction origins for live files: my changes ("local"), my quiet ones (not undo steps) and the first fill. */
+const QUIET = "local-quiet";
+const SEED = "seed";
+
 const pendingKey = (id: string) => `arise-doc-pending:${id}`;
 const readPending = <C,>(id: string): { content: C; name: string; base: string } | null => {
   try { const raw = localStorage.getItem(pendingKey(id)); return raw ? JSON.parse(raw) : null; } catch { return null; }
@@ -101,6 +105,10 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C, op
   const liveSkip = useRef<string[]>(opts?.live?.skip ?? []);
   const [livePeople, setLivePeople] = useState<LivePerson[]>([]);
   const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  /** Live: Undo and Redo take back only MY changes (Yjs's undo manager follows changes made with origin "local"),
+   *  so pressing Undo never wipes out what someone else did in the meantime (Dec 13, 2026). */
+  const undoRef = useRef<Y.UndoManager | null>(null);
+  const [, setUndoTick] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -185,15 +193,19 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C, op
     if (id) writePending(id, { content: latest.current.content, name: latest.current.name, base: base.current });
     schedule();
   };
-  const setContent = useCallback((update: C | ((prev: C) => C)) => {
+  const setContent = useCallback((update: C | ((prev: C) => C), opts2?: { quiet?: boolean }) => {
+    // View only (a file someone shared with me to look at): nothing changes, not even on this screen, and the page
+    // is told so it can say why (Dec 13, 2026; it used to change here and be wiped by the next live update).
+    if (accessRef.current === "view" || liveRoomRef.current?.readOnly) { try { window.dispatchEvent(new Event(READ_ONLY_EVENT)); } catch { /* fine */ } return; }
     // Update the ref synchronously. React may defer a functional state updater:
     // writing the pending backup before it runs used to back up the OLD value.
     const next = typeof update === "function" ? (update as (p: C) => C)(latest.current.content as C) : update;
     latest.current = { ...latest.current, content: next };
     setContentState(next);
-    // Live: the change goes to everyone else in the file at once.
+    // Live: the change goes to everyone else in the file at once. A quiet change (a text box growing to fit its
+    // words) is shared too but isn't an undo step of its own.
     const r = liveRoomRef.current;
-    if (r?.synced && !r.readOnly && next && typeof next === "object") r.doc.transact(() => syncMap(r.doc.getMap("data"), next as any, liveSkip.current), "local");
+    if (r?.synced && !r.readOnly && next && typeof next === "object") r.doc.transact(() => syncMap(r.doc.getMap("data"), next as any, liveSkip.current), opts2?.quiet ? QUIET : "local");
     touch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
@@ -241,15 +253,25 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C, op
       latest.current = { ...latest.current, content: next };
       setContentState(next);
     };
-    map.observeDeep((_e, tr) => { if (tr.origin !== "local" && r.synced) pull(); });
+    // Undo / Redo for my own changes only. Filling an empty live copy and quiet changes aren't undo steps.
+    const um = new Y.UndoManager(map, { trackedOrigins: new Set(["local"]), captureTimeout: 500 });
+    const tick = () => setUndoTick((x) => x + 1);
+    um.on("stack-item-added", tick); um.on("stack-item-popped", tick); um.on("stack-cleared", tick);
+    undoRef.current = um;
+    map.observeDeep((_e, tr) => {
+      if (!r.synced || tr.origin === "local" || tr.origin === QUIET || tr.origin === SEED) return;
+      pull();
+      // My own Undo or Redo: shown here, and saved by me like any change of mine.
+      if (tr.origin === um) touch();
+    });
     // The first one into an empty live copy fills it from the saved one.
-    r.onSeed = () => { const c = latest.current.content; if (c && typeof c === "object") r.doc.transact(() => syncMap(map, c as any, skip), "local"); };
+    r.onSeed = () => { const c = latest.current.content; if (c && typeof c === "object") { r.doc.transact(() => syncMap(map, c as any, skip), SEED); um.clear(); } };
     const off = r.subscribe(() => {
       setLivePeople(r.people()); setLiveStatus(r.status);
       if (r.synced && first) { first = false; if (map.size) pull(); }
     });
     liveRoomRef.current = r; liveRef.current = true;
-    return () => { off(); liveRoomRef.current = null; liveRef.current = false; setLivePeople([]); setLiveStatus(null); r.destroy(); };
+    return () => { off(); um.destroy(); undoRef.current = null; tick(); liveRoomRef.current = null; liveRef.current = false; setLivePeople([]); setLiveStatus(null); r.destroy(); };
   }, [liveOn, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
@@ -258,6 +280,16 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C, op
     live: liveStatus ? { people: livePeople, status: liveStatus, setWhere: (w: string | null) => liveRoomRef.current?.setWhere(w) } : null,
     /** "owner" for my own file; "edit" or "view" for one someone shared with me. */
     access,
+    /** View only: nothing on screen can change (Sheets, Slides and Designs check this before editing starts). */
+    viewOnly: access === "view" || !!liveRoomRef.current?.readOnly,
+    /** While the file is live: Undo and Redo that take back only my changes, never someone else's. Null when not
+     *  live; the editors then use their own history as before. */
+    liveUndo: undoRef.current ? {
+      canUndo: undoRef.current.undoStack.length > 0,
+      canRedo: undoRef.current.redoStack.length > 0,
+      undo: () => { if (accessRef.current !== "view") undoRef.current?.undo(); },
+      redo: () => { if (accessRef.current !== "view") undoRef.current?.redo(); },
+    } : null,
     /** Shared with anyone (mine or theirs): the file is edited live. */
     shared: sharedNow,
     /** Being edited live: saves go straight through, and nothing is polled. */

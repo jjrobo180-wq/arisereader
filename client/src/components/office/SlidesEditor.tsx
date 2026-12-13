@@ -87,9 +87,15 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const deckRef = useRef(deck); deckRef.current = deck;
   const past = useRef<Deck[]>([]); const future = useRef<Deck[]>([]);
   const [, bump] = useState(0);
-  const commit = useCallback((fn: (d: Deck) => Deck) => { const prev = deckRef.current; const next = fn(prev); if (next === prev) return; past.current.push(prev); if (past.current.length > 120) past.current.shift(); future.current = []; deckRef.current = next; doc.setContent(next); }, [doc]);
-  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(deckRef.current); deckRef.current = p; doc.setContent(p); bump((x) => x + 1); };
-  const redo = () => { const f = future.current.pop(); if (!f) return; past.current.push(deckRef.current); deckRef.current = f; doc.setContent(f); bump((x) => x + 1); };
+  // View only: nothing changes (the file hook refuses too and says why).
+  const viewOnly = doc.viewOnly;
+  const commit = useCallback((fn: (d: Deck) => Deck) => { if (viewOnly) { doc.setContent(deckRef.current); return; } const prev = deckRef.current; const next = fn(prev); if (next === prev) return; past.current.push(prev); if (past.current.length > 120) past.current.shift(); future.current = []; deckRef.current = next; doc.setContent(next); }, [doc, viewOnly]);
+  // Live: Undo takes back only my changes, never someone else's (lib/cloudDocs.ts). Otherwise this deck's own history.
+  const lu = doc.liveUndo;
+  const undo = () => { if (viewOnly) return; if (lu) { lu.undo(); bump((x) => x + 1); return; } const p = past.current.pop(); if (!p) return; future.current.push(deckRef.current); deckRef.current = p; doc.setContent(p); bump((x) => x + 1); };
+  const redo = () => { if (viewOnly) return; if (lu) { lu.redo(); bump((x) => x + 1); return; } const f = future.current.pop(); if (!f) return; past.current.push(deckRef.current); deckRef.current = f; doc.setContent(f); bump((x) => x + 1); };
+  const canUndo = !viewOnly && (lu ? lu.canUndo : past.current.length > 0);
+  const canRedo = !viewOnly && (lu ? lu.canRedo : future.current.length > 0);
 
   const [cur, setCur] = useState(0);
   const si = Math.min(cur, deck.slides.length - 1);
@@ -97,7 +103,9 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
   const [sel, setSel] = useState<string[]>([]);
   const liveOn = !!doc.live;
   useEffect(() => { if (liveOn && slide) doc.live?.setWhere(slide.id); }, [liveOn, slide?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditingState] = useState<string | null>(null);
+  // View only: typing into a text box never starts.
+  const setEditing = useCallback((v: string | null) => { if (viewOnly && v !== null) { doc.setContent(deckRef.current); return; } setEditingState(v); }, [viewOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const editRef = useRef<HTMLDivElement>(null);
   const [present, setPresent] = useState<number | null>(null);
   const [dialog, setDialog] = useState<null | "ai" | "theme" | "versions">(null);
@@ -309,7 +317,7 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
       { sep: true }, { label: "Version history", onClick: () => setDialog("versions") }, { label: "Print", onClick: print }, { sep: true }, { label: "Move to trash", danger: true, onClick: () => void trash() },
     ] },
     { label: "Edit", items: (): MenuItem[] => [
-      { label: "Undo", keys: "Ctrl+Z", disabled: !past.current.length, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !future.current.length, onClick: redo }, { sep: true },
+      { label: "Undo", keys: "Ctrl+Z", disabled: !canUndo, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !canRedo, onClick: redo }, { sep: true },
       { label: "Duplicate", keys: "Ctrl+D", disabled: !sel.length, onClick: duplicate }, { label: "Delete", keys: "Delete", disabled: !sel.length, onClick: remove }, { label: "Select all", keys: "Ctrl+A", onClick: () => setSel(slide.elements.map((x) => x.id)) },
     ] },
     { label: "Insert", items: (): MenuItem[] => [
@@ -362,8 +370,8 @@ function Studio({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; onBac
     <div className="px-2 pb-1.5 pt-1 sm:px-3">
       <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-slate-100/80 px-2 py-1" data-testid="slides-toolbar" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button") && editing) e.preventDefault(); }}>
         <DropButton title="New slide" label={<Plus size={16} />}>{(close) => <LayoutPicker theme={theme} onPick={(l) => { addSlide(l); close(); }} />}</DropButton>
-        <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!past.current.length}><Undo2 size={16} /></Tool>
-        <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!future.current.length}><Redo2 size={16} /></Tool>
+        <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!canUndo}><Undo2 size={16} /></Tool>
+        <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!canRedo}><Redo2 size={16} /></Tool>
         <ToolSep />
         <Tool title="Text box" onClick={addText} testId="slides-add-text"><Type size={16} /></Tool>
         <Tool title="Image" onClick={() => void addImage()}><ImageIcon size={16} /></Tool>

@@ -54,16 +54,23 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
   const ref = useRef(design); ref.current = design;
   const past = useRef<Design[]>([]); const future = useRef<Design[]>([]);
   const [, bump] = useState(0);
+  // View only: nothing changes (the file hook refuses too and says why).
+  const viewOnly = doc.viewOnly;
   const commit = useCallback((fn: (d: Design) => Design) => {
+    if (viewOnly) { doc.setContent(ref.current); return; }
     const prev = ref.current, next = fn(prev);
     if (next === prev) return;
     past.current.push(prev); if (past.current.length > 150) past.current.shift(); future.current = [];
     ref.current = next; doc.setContent(next); bump((x) => x + 1);
-  }, [doc]);
-  /** A change that isn't its own undo step (a text box growing to fit its words). */
-  const quiet = useCallback((fn: (d: Design) => Design) => { const next = fn(ref.current); if (next === ref.current) return; ref.current = next; doc.setContent(next); bump((x) => x + 1); }, [doc]);
-  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(ref.current); ref.current = p; doc.setContent(p); setSel([]); bump((x) => x + 1); };
-  const redo = () => { const f = future.current.pop(); if (!f) return; past.current.push(ref.current); ref.current = f; doc.setContent(f); setSel([]); bump((x) => x + 1); };
+  }, [doc, viewOnly]);
+  /** A change that isn't its own undo step (a text box growing to fit its words). Live, it's shared but not undoable. */
+  const quiet = useCallback((fn: (d: Design) => Design) => { if (viewOnly) return; const next = fn(ref.current); if (next === ref.current) return; ref.current = next; doc.setContent(next, { quiet: true }); bump((x) => x + 1); }, [doc, viewOnly]);
+  // Live: Undo takes back only my changes, never someone else's (lib/cloudDocs.ts). Otherwise this design's own history.
+  const lu = doc.liveUndo;
+  const undo = () => { if (viewOnly) return; if (lu) { lu.undo(); setSel([]); bump((x) => x + 1); return; } const p = past.current.pop(); if (!p) return; future.current.push(ref.current); ref.current = p; doc.setContent(p); setSel([]); bump((x) => x + 1); };
+  const redo = () => { if (viewOnly) return; if (lu) { lu.redo(); setSel([]); bump((x) => x + 1); return; } const f = future.current.pop(); if (!f) return; past.current.push(ref.current); ref.current = f; doc.setContent(f); setSel([]); bump((x) => x + 1); };
+  const canUndo = !viewOnly && (lu ? lu.canUndo : past.current.length > 0);
+  const canRedo = !viewOnly && (lu ? lu.canRedo : future.current.length > 0);
 
   const [pi, setPi] = useState(0);
   const pageIndex = Math.min(pi, design.pages.length - 1);
@@ -71,7 +78,9 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
   const [sel, setSel] = useState<string[]>([]);
   const liveOn = !!doc.live;
   useEffect(() => { if (liveOn && page) doc.live?.setWhere(page.id); }, [liveOn, page?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditingState] = useState<string | null>(null);
+  // View only: typing into a text box never starts.
+  const setEditing = useCallback((v: string | null) => { if (viewOnly && v !== null) { doc.setContent(ref.current); return; } setEditingState(v); }, [viewOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const editRef = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<Panel | null>(() => (typeof window !== "undefined" && window.innerWidth >= 1024 ? "templates" : null));
   const [dialog, setDialog] = useState<null | "download" | "resize">(null);
@@ -310,8 +319,8 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
       <ShareFileButton id={id} kind="design" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
           {doc.live && <LiveBadge people={doc.live.people} status={doc.live.status} />}
       <span className="hidden flex-1 sm:block" />
-      <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Undo2 size={19} /></button>
-      <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Redo2 size={19} /></button>
+      <button type="button" onClick={undo} disabled={!canUndo} aria-label="Undo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Undo2 size={19} /></button>
+      <button type="button" onClick={redo} disabled={!canRedo} aria-label="Redo" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-700 hover:bg-slate-100 disabled:text-slate-300"><Redo2 size={19} /></button>
       <button type="button" onClick={() => setPanel("magic")} className="hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold text-violet-700 hover:bg-violet-50 sm:inline-flex"><Wand2 size={16} />Magic</button>
       <button type="button" onClick={() => { finishEdit(); setDialog("download"); }} aria-label="Download" className="ml-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-violet-600 text-sm font-bold text-white shadow-sm hover:bg-violet-700 sm:w-auto sm:px-4" data-testid="design-download"><Download size={18} /><span className="hidden sm:inline">Download</span></button>
     </header>

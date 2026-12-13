@@ -63,7 +63,10 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
   const toastTimer = useRef<number | null>(null);
   const say = useCallback((m: string) => { setToast(m); if (toastTimer.current) window.clearTimeout(toastTimer.current); toastTimer.current = window.setTimeout(() => setToast(""), 3200); }, []);
 
+  // View only: nothing changes (the file hook refuses too); a try says why, once in a while.
+  const viewOnly = doc.viewOnly;
   const commit = useCallback((next: Workbook | ((w: Workbook) => Workbook)) => {
+    if (viewOnly) { doc.setContent(wbRef.current); return; }
     const prev = wbRef.current;
     const n = typeof next === "function" ? next(prev) : next;
     if (n === prev) return;
@@ -72,10 +75,14 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
     future.current = [];
     wbRef.current = n;
     doc.setContent(n);
-  }, [doc.setContent]);
-  const quiet = (n: Workbook) => { wbRef.current = n; doc.setContent(n); };
-  const undo = () => { const p = past.current.pop(); if (!p) return; future.current.push(wbRef.current); quiet(p); bump((x) => x + 1); };
-  const redo = () => { const f = future.current.pop(); if (!f) return; past.current.push(wbRef.current); quiet(f); bump((x) => x + 1); };
+  }, [doc.setContent, viewOnly]);
+  const quiet = (n: Workbook) => { if (viewOnly) return; wbRef.current = n; doc.setContent(n); };
+  // Live: Undo takes back only my changes, never someone else's (lib/cloudDocs.ts). Otherwise this file's own history.
+  const lu = doc.liveUndo;
+  const undo = () => { if (lu) { lu.undo(); bump((x) => x + 1); return; } const p = past.current.pop(); if (!p) return; future.current.push(wbRef.current); quiet(p); bump((x) => x + 1); };
+  const redo = () => { if (lu) { lu.redo(); bump((x) => x + 1); return; } const f = future.current.pop(); if (!f) return; past.current.push(wbRef.current); quiet(f); bump((x) => x + 1); };
+  const canUndo = !viewOnly && (lu ? lu.canUndo : past.current.length > 0);
+  const canRedo = !viewOnly && (lu ? lu.canRedo : future.current.length > 0);
 
   const si = Math.min(wb.active, wb.sheets.length - 1);
   const sheet = wb.sheets[si];
@@ -92,7 +99,9 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
   // ─── Selection & editing ───
   const [anchor, setAnchor] = useState<Pos>({ r: 0, c: 0 });
   const [focus, setFocus] = useState<Pos>({ r: 0, c: 0 });
-  const [edit, setEdit] = useState<Edit | null>(null);
+  const [edit, setEditState] = useState<Edit | null>(null);
+  // View only: typing into a cell never starts.
+  const setEdit = useCallback((v: Edit | null | ((e: Edit | null) => Edit | null)) => { if (viewOnly && v !== null) { doc.setContent(wbRef.current); return; } setEditState(v); }, [viewOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dialog, setDialog] = useState<DialogState>(null);
   const [ctx, setCtx] = useState<{ x: number; y: number; kind: "cell" | "col" | "row" } | null>(null);
   const [paint, setPaint] = useState<CellStyle | null>(null);
@@ -1007,7 +1016,7 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
       { label: "Move to trash", danger: true, onClick: () => void trashFile() },
     ] },
     { label: "Edit", items: (): MenuItem[] => [
-      { label: "Undo", keys: "Ctrl+Z", disabled: !past.current.length, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !future.current.length, onClick: redo }, { sep: true },
+      { label: "Undo", keys: "Ctrl+Z", disabled: !canUndo, onClick: undo }, { label: "Redo", keys: "Ctrl+Y", disabled: !canRedo, onClick: redo }, { sep: true },
       { label: "Cut", keys: "Ctrl+X", onClick: () => copyOut(true) }, { label: "Copy", keys: "Ctrl+C", onClick: () => copyOut(false) }, { label: "Paste", keys: "Ctrl+V", onClick: () => void pasteFromMenu("all") },
       { label: "Paste special", sub: [{ label: "Values only", onClick: () => void pasteFromMenu("values") }, { label: "Format only", onClick: () => void pasteFromMenu("formats") }] }, { sep: true },
       { label: "Delete values", keys: "Delete", onClick: () => change((w) => clearRange(w, si, clampSel(sel), "values")) }, { label: "Delete rows", onClick: () => remove("row") }, { label: "Delete columns", onClick: () => remove("col") }, { sep: true },
@@ -1070,8 +1079,8 @@ function Workspace({ doc, id, onBack, onOpen }: { doc: DocHandle; id: string; on
   // ─── Toolbar ───
   const fontName = ast.f || "Arial";
   const tb = <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-slate-100/80 px-2 py-1" data-testid="sheets-toolbar">
-    <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!past.current.length}><Undo2 size={16} /></Tool>
-    <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!future.current.length}><Redo2 size={16} /></Tool>
+    <Tool title="Undo" keys="Ctrl+Z" onClick={undo} disabled={!canUndo}><Undo2 size={16} /></Tool>
+    <Tool title="Redo" keys="Ctrl+Y" onClick={redo} disabled={!canRedo}><Redo2 size={16} /></Tool>
     <Tool title="Print" keys="Ctrl+P" onClick={() => setDialog({ kind: "print" })}><Printer size={16} /></Tool>
     <Tool title="Paint format (copy this cell's look to the next cells you select)" active={!!paint} onClick={() => setPaint(paint ? null : { ...ast })}><Paintbrush size={16} /></Tool>
     <DropButton title="Zoom" label={<span className="text-[12px]">{zoom}%</span>}>{(close) => <MenuList items={[50, 75, 90, 100, 125, 150, 200].map((n) => ({ label: `${n}%`, checked: zoom === n, onClick: () => setZoomStr(String(n)) }))} onDone={close} />}</DropButton>

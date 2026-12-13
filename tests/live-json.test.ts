@@ -48,5 +48,5 @@ test("Sheets, Slides and Designs go live once shared, with who's where", () => {
   assert.match(read("DesignEditor.tsx"), /useCloudDoc<Design>\(id, cleanDesign, \{ live: \{\} \}\)/);
   for (const f of ["SheetsEditor.tsx", "SlidesEditor.tsx", "DesignEditor.tsx", "DocsEditor.tsx"]) assert.match(read(f), /<LiveBadge people=/, f);
   const lib = readFileSync("client/src/lib/cloudDocs.ts", "utf8");
-  assert.match(lib, /r\.doc\.transact\(\(\) => syncMap\(r\.doc\.getMap\("data"\), next as any, liveSkip\.current\), "local"\)/);
+  assert.match(lib, /r\.doc\.transact\(\(\) => syncMap\(r\.doc\.getMap\("data"\), next as any, liveSkip\.current\), opts2\?\.quiet \? QUIET : "local"\)/);
 });
