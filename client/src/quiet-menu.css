@@ -523,6 +523,9 @@ body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-runn
    Tasks designs size themselves (teacher-hub/taskDesigns.css), so they're left alone. */
 @media (max-width: 1023px) {
   html:not([data-td-page]) [data-phone-look] main > .mx-auto { zoom: .88; }
+  /* WorkHub's page has no .mx-auto wrapper, so it was left at full size: its Home, Edit button and cards drew about
+     15% bigger than LifeHub's (the owner, Dec 13, 2026). The same .88 on each part of its page; the hub line, the page head and the side rail stay full size, as in LifeHub. */
+  html:not([data-td-page]) [data-phone-hub="work"] main[data-tour="hub-content"] > :not(.plm-side):not(.plm-railstrip):not(.quiet-page-head):not([data-testid="get-todo-app"]):not(.mx-auto) { zoom: .88; }
   [data-phone-look] main :is(.font-black, .font-extrabold) { font-weight: 700 !important; }
   [data-phone-look] main [data-page-head] [data-page-eyebrow] { display: none; }
   [data-phone-look] main [data-page-head] h1 { font: 700 30px/1.15 "Inter", system-ui, sans-serif !important; letter-spacing: -.01em; }

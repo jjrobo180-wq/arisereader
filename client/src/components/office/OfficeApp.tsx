@@ -4,7 +4,7 @@
 import { Suspense, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  FileText, Folder, FolderPlus, Lock, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw,
+  FileText, Folder, FolderPlus, Lock, LayoutGrid, List as ListIcon, MoreVertical, Palette, Pin, Plus, Presentation, Search, Star, Trash2, Upload, RotateCcw, ArrowUpDown,
 } from "lucide-react";
 import { DOC_COLORS, DOC_COLOR_NAMES, dateGroups, type DocFolder } from "@shared/office/docOrganize";
 import { Grid3x3 } from "./icons";
@@ -234,14 +234,17 @@ function OfficeHome({ config, legacy, onOpen, say: sayOut }: { config: OfficeKin
       <h3 className="mb-2 text-[17px] font-bold">{tab === "trash" ? "Trash" : tab === "starred" ? "Starred" : folder ? folder.name : `Recent ${config.noun}s`}</h3>
       <div className="min-w-0">
       <div className="mb-2 flex flex-wrap items-center gap-2">
-        <div className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]" data-testid="office-folders-row">
-          {places.map((p) => <button key={p.key} type="button" onClick={p.go} className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold ${p.on ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"}`}>{p.label}{p.count && p.key === "trash" ? ` (${p.count})` : ""}</button>)}
-          <button type="button" onClick={() => setNaming({ id: null })} aria-label="New folder" className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-700 hover:bg-sky-50"><FolderPlus size={16} /></button>
+        {/* The places scroll sideways and fade out at the edge (Dec 13, 2026: a pill cut in half there looked like an
+            unclosed circle); a little room above and below so their outlines aren't shaved off. */}
+        <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] pr-7" data-testid="office-folders-row">
+          {places.map((p) => <button key={p.key} type="button" onClick={p.go} aria-pressed={p.on} className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-4 text-[14px] font-semibold transition ${p.on ? "bg-slate-900 text-white" : "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"}`}>{p.label}{p.count && p.key === "trash" ? ` (${p.count})` : ""}</button>)}
+          <button type="button" onClick={() => setNaming({ id: null })} aria-label="New folder" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"><FolderPlus size={16} /></button>
         </div>
-                <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           {folder && <button type="button" onClick={(e) => setMenu({ folder, el: e.currentTarget })} aria-label={`More for the ${folder.name} folder`} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100" data-testid="office-folder-menu"><MoreVertical size={16} /></button>}
-          <select value={sort} onChange={(e) => setSort(e.target.value as "modified" | "name")} aria-label="Sort" className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm"><option value="modified">Last changed</option><option value="name">Name</option></select>
-          <button type="button" onClick={() => setView(view === "list" ? "grid" : "list")} aria-label={view === "list" ? "Grid view" : "List view"} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">{view === "list" ? <LayoutGrid size={16} /> : <ListIcon size={16} />}</button>
+          {/* Sort as a pill like the rest of the row (a phone's dropdown is forced to 16px type, so it never matched). */}
+          <button type="button" onClick={() => setSort(sort === "modified" ? "name" : "modified")} aria-label={`Sorted by ${sort === "modified" ? "last changed" : "name"}. Tap to sort by ${sort === "modified" ? "name" : "last changed"}`} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-[14px] font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50" data-testid="office-sort"><ArrowUpDown size={15} className="text-slate-500" />{sort === "modified" ? "Newest" : "A–Z"}</button>
+          <button type="button" onClick={() => setView(view === "list" ? "grid" : "list")} aria-label={view === "list" ? "Grid view" : "List view"} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50">{view === "list" ? <LayoutGrid size={16} /> : <ListIcon size={16} />}</button>
         </div>
       </div>
       {naming && <form onSubmit={(e) => { e.preventDefault(); void nameFolder(String(new FormData(e.currentTarget).get("name") || "")); }} className="mb-2 flex items-center gap-2 rounded-xl bg-sky-50 p-2 ring-1 ring-sky-200" data-testid="office-folder-name">
