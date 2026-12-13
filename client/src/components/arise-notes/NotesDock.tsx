@@ -33,12 +33,12 @@ export function NotesDock({ on, initial, go }: { on: "ai" | "pages" | "ask" | "m
     ["ask", "Ask about your notes", <MessagesIcon key="a" className="h-[18px] w-[18px]" />, go.ask],
   ];
   return <div ref={ref} className="an-noprint">
-    {open && <div role="menu" aria-label="Add" data-testid="notes-dock-menu" className="fixed inset-x-3 z-[46] mx-auto max-w-[17rem] overflow-hidden rounded-2xl bg-[#1d1a33] p-1.5 text-white shadow-[0_18px_40px_#16152a66] ring-1 ring-white/10" style={{ bottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.4rem)" }}>
+    {open && <div role="menu" aria-label="Add" data-testid="notes-dock-menu" className="fixed inset-x-3 z-[46] mx-auto max-w-[17rem] overflow-hidden rounded-2xl bg-[#1c1c1e] p-1.5 text-white shadow-[0_18px_40px_#00000066] ring-1 ring-white/10" style={{ bottom: "calc(max(0.75rem, env(safe-area-inset-bottom)) + 4.4rem)" }}>
       {items.map(([id, label, icon, f]) => <button key={id} type="button" role="menuitem" onClick={pick(f)} data-testid={`notes-dock-${id}`} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] font-semibold hover:bg-white/10">
         <span className="grid h-8 w-8 place-items-center rounded-full bg-white/10">{icon}</span>{label}</button>)}
     </div>}
     <nav aria-label="Arise Notes" data-testid="notes-tabs"
-      className="fixed inset-x-3 z-[45] mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#1d1a33] px-2 py-1.5 shadow-[0_12px_32px_#16152a55] ring-1 ring-white/10"
+      className="fixed inset-x-3 z-[45] mx-auto flex max-w-md items-center gap-1 rounded-full bg-[#1c1c1e] px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10"
       style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
       <button type="button" onClick={pick(go.notes)} aria-current={on === "pages" ? "page" : undefined} className={tab(on === "pages")} data-testid="notes-tab-pages"><Pencil className="h-[21px] w-[21px]" />Notes</button>
       <button type="button" onClick={() => setOpen((v) => !v)} aria-label="Add" aria-haspopup="menu" aria-expanded={open} data-testid="notes-tab-record"
@@ -47,7 +47,7 @@ export function NotesDock({ on, initial, go }: { on: "ai" | "pages" | "ask" | "m
       </button>
       <button type="button" onClick={pick(go.ask)} aria-current={on === "ask" ? "page" : undefined} className={tab(on === "ask")} data-testid="notes-tab-ask"><MessagesIcon className="h-[21px] w-[21px]" />Ask</button>
       <button type="button" onClick={pick(go.menu)} aria-current={on === "menu" ? "page" : undefined} className={tab(on === "menu")} data-testid="notes-tab-menu">
-        <span className="inline-flex h-[21px] w-[21px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1d1a33]">{initial}</span>You
+        <span className="inline-flex h-[21px] w-[21px] items-center justify-center rounded-full bg-white text-[11px] font-black text-[#1c1c1e]">{initial}</span>You
       </button>
     </nav>
   </div>;

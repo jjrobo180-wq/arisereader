@@ -59,7 +59,7 @@ export const TOKENS: Record<DesignTheme, Tokens> = {
   quiet: { bg: "#ffffff", card: "#ffffff", ink: "#37352f", muted: "#6b6a66", line: "#f0f0ee", raised: "#f1f1ef", panel: "#f7f7f5", late: "#c4554d", accent: "#37352f", accentInk: "#ffffff", font: INTER, dark: false },
   finder: { bg: "#f2f2f7", card: "#ffffff", ink: "#1d1d1f", muted: "#6e6e73", line: "#e5e5ea", raised: "#eeeef1", panel: "#e8e8ec", late: "#d70015", accent: "#0a84ff", accentInk: "#ffffff", font: APPLE, dark: false },
   ipad: { bg: "#f2f2f7", card: "#ffffff", ink: "#1c1c1e", muted: "#8e8e93", line: "#e5e5ea", raised: "#e5e5ea", panel: "#f2f2f7", late: "#d70015", accent: "#007aff", accentInk: "#ffffff", font: APPLE, dark: false },
-  lilac: { bg: "#e7e1fb", card: "#ffffff", ink: "#2a1f5a", muted: "#5d5385", line: "#ece7fb", raised: "#f1edfd", panel: "#f6f3fe", late: "#b42318", accent: "#5b4bc4", accentInk: "#ffffff", font: INTER, dark: false },
+  lilac: { bg: "#f7f7f5", card: "#ffffff", ink: "#37352f", muted: "#6b6a66", line: "#e9e9e7", raised: "#f1f1ef", panel: "#f7f7f5", late: "#b42318", accent: "#5b4bc4", accentInk: "#ffffff", font: INTER, dark: false },
   night: { bg: "#191919", card: "#202020", ink: "#e9e8ee", muted: "#9b9a97", line: "#262626", raised: "#2a2a2a", panel: "#202020", late: "#ff8a80", accent: "#a99cff", accentInk: "#191919", font: INTER, dark: true },
 };
 /** Each design in night mode (the owner, Dec 5, 2026: "I turned on dark mode and it's still showing it in light"):
@@ -68,7 +68,7 @@ export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = {
   quiet: { ...TOKENS.night, accent: "#8b7cf6", accentInk: "#ffffff" },
   finder: { bg: "#1c1c1e", card: "#2c2c2e", ink: "#f2f2f7", muted: "#98989d", line: "#38383a", raised: "#3a3a3c", panel: "#2c2c2e", late: "#ff6961", accent: "#0a84ff", accentInk: "#ffffff", font: APPLE, dark: true },
   ipad: { bg: "#1c1c1e", card: "#2c2c2e", ink: "#f2f2f7", muted: "#98989d", line: "#38383a", raised: "#3a3a3c", panel: "#2c2c2e", late: "#ff6961", accent: "#0a84ff", accentInk: "#ffffff", font: APPLE, dark: true },
-  lilac: { bg: "#17132a", card: "#221d3a", ink: "#ece8ff", muted: "#a9a1d0", line: "#3a3260", raised: "#2a2446", panel: "#221d3a", late: "#ff8a80", accent: "#8f7bff", accentInk: "#ffffff", font: INTER, dark: true },
+  lilac: { bg: "#202020", card: "#191919", ink: "#e3e3e1", muted: "#9b9a97", line: "#2f2f2f", raised: "#2c2c2c", panel: "#191919", late: "#ff8a80", accent: "#8f7bff", accentInk: "#ffffff", font: INTER, dark: true },
   night: TOKENS.night,
 };
 /** A design's colors: its own by day, its night ones in night mode. */

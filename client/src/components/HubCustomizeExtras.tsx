@@ -118,7 +118,7 @@ function MenuLookPreview({ id }: { id: string }) {
     quiet: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
     finder: { bg: "#ffffff", side: "#e8e8ec", row: "#c8c8ce", on: "#0a84ff", lights: true },
     ipad: { bg: "#ffffff", side: "#f2f2f7", row: "#d1d1d6", on: "#ffffff", big: true },
-    lilac: { bg: "#e7e1fb", side: "#e7e1fb", row: "#c9bff0", on: "#ffffff", page: "#ffffff" },
+    lilac: { bg: "#f7f7f5", side: "#f7f7f5", row: "#d6d5d1", on: "#ffffff", page: "#ffffff" },
     right: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", right: true },
     rail: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", rail: true },
     side: { bg: "#ffffff", side: "#ecebe9", row: "#d6d5d1", on: "#e6e6e3", rail: true },

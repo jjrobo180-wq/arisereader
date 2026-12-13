@@ -14,7 +14,7 @@ test("Follow my theme plus the same ten looks as Arise Messenger", () => {
   assert.deepEqual(mailLookVars("auto"), {});
   const lilac = mailLookVars("lilac");
   assert.equal(lilac["--m-accent"], "#6d4ce6");
-  assert.equal(lilac["--m-side"], "#e7e1fb", "the lilac page shows behind the menu");
+  assert.equal(lilac["--m-side"], "#f7f7f5", "a soft gray page shows behind the menu, not lilac (Dec 13, 2026)");
   assert.equal(mailLookVars("night")["--m-bg"], "#191919");
 });
 
