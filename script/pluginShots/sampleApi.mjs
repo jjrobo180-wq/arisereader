@@ -1,6 +1,6 @@
 // The server's answers while the plugin screenshots are taken (script/pluginShots/capture.mjs): the made-up
 // sample person, their LifeHub and WorkHub, an Unlimited plan (so adding a plugin is never blocked), and
-// sample data for the premium apps (script/pluginShots/sampleData.json "api": path → answer).
+// sample data for the premium plugins (script/pluginShots/sampleData.json "api": path → answer).
 // Nothing here reaches a real server or a real account.
 
 export const SAMPLE_USER = {

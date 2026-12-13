@@ -6,7 +6,7 @@ import { emptyLibrary } from "../../shared/coach";
 import { defaultSettings as behaviorDefaults } from "../../shared/classBehavior";
 import { DEFAULT_SETTINGS as NOTES_DEFAULTS, NOTES_TEMPLATES, newAccount, usageView } from "../../shared/ariseNotes";
 
-// The server's answers for the premium apps while their screenshots are taken (sampleApi.mjs looks a path up
+// The server's answers for the premium plugins while their screenshots are taken (sampleApi.mjs looks a path up
 // here). The mini apps (client/src/components/pro) save through /api/app-data/pro-<app>: { data, updatedAt }.
 const pad = (n: number) => String(n).padStart(2, "0");
 const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };

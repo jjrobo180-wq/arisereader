@@ -1,6 +1,6 @@
 // The made-up person whose hubs the plugin screenshots show (script/pluginShots/capture.mjs): Alex Rivera, a
 // 4th-grade special education teacher with a partner (Jordan) and two kids (Maya, 10, and Leo, 7). Their
-// LifeHub, WorkHub and the premium apps' data are filled in so every plugin opens on something real-looking
+// LifeHub, WorkHub and the premium plugins' data are filled in so every plugin opens on something real-looking
 // instead of an empty "Nothing here yet". Run: npx tsx script/pluginShots/sampleData.ts → sampleData.json
 import { writeFileSync } from "node:fs";
 import { emptyFamily, type Family } from "../../shared/familyHub";
@@ -440,7 +440,7 @@ const fit = {
 const local: Record<string, unknown> = {
   "arise-duo-setup-v2:4242": "1", "arise-walkthrough-v1:4242": "1", "arise-guide-v1:4242": { seen: [], off: true },
 };
-// The premium apps' own copy on the device (lib/cloudDocs.ts useAppData), so an app that sets itself up on first open
+// The premium plugins' own copy on the device (lib/cloudDocs.ts useAppData), so an app that sets itself up on first open
 // (Kanban, Mind map) opens on the sample instead of a fresh board.
 for (const [k, v] of Object.entries(SAMPLE_API)) {
   const m = /^GET \/api\/app-data\/(pro-[a-z0-9-]+)$/.exec(k);
