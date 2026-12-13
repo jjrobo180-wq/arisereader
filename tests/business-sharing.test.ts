@@ -1,6 +1,8 @@
 // Arise Business Hub, part 2 (Dec 12, 2026): pages and docs as their own rows, versions, trash, and sharing with
 // people, teams, free guests and read-only links.
 import test from "node:test";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
 import assert from "node:assert/strict";
 import { accessTo, canShareAt, chainOf, generalOf, type AccessItem, type AccessShare } from "../shared/business/access";
 import { cleanItemHtml, inTrash, makesLoop } from "../shared/business/items";
@@ -176,4 +178,18 @@ test("links: anyone with the link can view, with a password and an end date; the
   assert.deepEqual((await h.call(2, "GET", W, undefined, { id }, { trash: "1" })).data.items.map((i: any) => i.title), ["Menu"]);
   assert.equal((await h.call(2, "POST", `${W}/:oid/restore`, undefined, { id, oid: page.id })).status, 200);
   assert.equal((await h.call(3, "GET", W, undefined, { id })).data.items.length, 1);
+});
+
+test("the hub has Docs & Wiki, its editor saves over the version seen, and share links open without an account", () => {
+  const read = (p: string) => require("node:fs").readFileSync(p, "utf8") as string;
+  const hub = read("client/src/pages/BusinessHub.tsx");
+  assert.match(hub, /id: "docs", label: "Docs"/);
+  assert.match(hub, /ws\?\.me\.role === "guest" && t\.id === "teams"/, "guests have no Teams tab");
+  const page = read("client/src/components/business/BizPage.tsx");
+  assert.match(page, /baseVersion: overVersion \?\? sent\.version/, "a save names the version it was made over");
+  assert.match(page, /Someone else changed this page/, "and a turned-back save asks whose version to keep");
+  assert.match(page, /useRichEditor\(/, "the same editor as Notes");
+  assert.match(read("client/src/components/business/BizShare.tsx"), /As a free guest, to just this/);
+  assert.match(read("client/src/App.tsx"), /path="\/bshare\/:token"/);
+  assert.match(read("client/src/pages/BizSharePage.tsx"), /sanitizeHtml\(page\.html\)/);
 });

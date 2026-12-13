@@ -6,7 +6,7 @@
 // Everything here is kept row by row on the server (server/business/), which checks every change; this page shows the
 // workspace exactly as the server last answered.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Home, Loader2, Plus, Settings, Users, UsersRound } from "lucide-react";
+import { BookOpen, ChevronDown, Home, Loader2, Plus, Settings, Users, UsersRound } from "lucide-react";
 import HubSwitch from "@/components/HubSwitch";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -19,13 +19,14 @@ import { cleanInviteCode, type BizInvitePreview, type BizWorkspaceView } from "@
 import { BIZ_MOTION, BizContext, Btn, FONT, Group, RoleBadge, Row, Sheet, TextField, WorkspaceMark, useBiz, useToast, type BizCtx, type BizTab } from "@/components/business/ui";
 import BizHome from "@/components/business/BizHome";
 import BizPeople from "@/components/business/BizPeople";
+import BizDocs from "@/components/business/BizDocs";
 import BizTeams from "@/components/business/BizTeams";
 import BizSettings, { StartWorkspace } from "@/components/business/BizSettings";
 
 const PAGE_BG = "#f4f5f9";
 const TAB_KEY = "arise-biz-tab";
 const TABS: { id: BizTab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Home", icon: Home }, { id: "people", label: "People", icon: Users },
+  { id: "home", label: "Home", icon: Home }, { id: "docs", label: "Docs", icon: BookOpen }, { id: "people", label: "People", icon: Users },
   { id: "teams", label: "Teams", icon: UsersRound }, { id: "settings", label: "Settings", icon: Settings },
 ];
 
@@ -88,7 +89,7 @@ export default function BusinessHub() {
     try {
       const r: any = await fn();
       if (r?.workspace) { setWs(r.workspace); if (r.workspace.id !== wsId) setWsId(r.workspace.id); }
-      else if (r?.gone || r?.left || r?.ok) afterLeft();
+      else if (r?.gone || r?.left || r?.deleted) afterLeft();
       refresh();
       haptic("success");
       if (done) toast.show(done);
@@ -102,6 +103,8 @@ export default function BusinessHub() {
   const openWorkspace = (id: string) => { setSwitching(false); go("home"); setWsId(id); };
   const doneJoining = () => { forgetBizJoin(); setJoin(""); if (/[?&]join=/.test(window.location.hash)) { try { window.history.replaceState(null, "", "#/businesshub"); } catch { /* fine */ } } };
 
+  // A guest has no teams to look at.
+  const tabs = TABS.filter((t) => !(ws?.me.role === "guest" && t.id === "teams"));
   const ctx: BizCtx | null = ws ? { ws, me, api, userId: Number(uid), busy, run, toast: toast.show, go, openWorkspace } : null;
   const body = join
     ? <JoinScreen code={join} api={api} onJoined={(w) => { doneJoining(); setWs(w); setWsId(w.id); go("home"); refresh(); haptic("success"); toast.show(`Welcome to ${w.name}`); }} onSkip={doneJoining} />
@@ -112,6 +115,7 @@ export default function BusinessHub() {
     : !ctx ? <Loading />
     : <BizContext.Provider value={ctx}>
         {tab === "home" && <BizHome welcome={welcome} />}
+        {tab === "docs" && <BizDocs />}
         {tab === "people" && <BizPeople />}
         {tab === "teams" && <BizTeams />}
         {tab === "settings" && <BizSettings onLeft={afterLeft} />}
@@ -125,12 +129,12 @@ export default function BusinessHub() {
         {ws && <button type="button" data-haptic="light" onClick={() => setSwitching(true)} className="flex min-w-0 items-center gap-2 rounded-full bg-white py-1 pl-1 pr-2.5 ring-1 ring-black/[.06] active:scale-[.98]" aria-label={`Workspace: ${ws.name}. Switch workspace`} data-testid="biz-ws-switch">
           <WorkspaceMark name={ws.name} color={ws.color} size={28} /><span className="hidden max-w-[11rem] truncate text-[14.5px] font-semibold sm:inline">{ws.name}</span><ChevronDown className="h-4 w-4 shrink-0 text-[#7a8094]" /></button>}
       </div>
-      {ctx && <nav aria-label="Business Hub" className="mx-auto hidden max-w-3xl gap-1 px-6 pb-2 md:flex">{TABS.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}
+      {ctx && <nav aria-label="Business Hub" className="mx-auto hidden max-w-3xl gap-1 px-6 pb-2 md:flex">{tabs.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}
         className={`inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[14.5px] font-semibold transition ${tab === t.id ? "bg-[#0f1222] text-white" : "text-[#4b5267] hover:bg-black/[.05]"}`} data-testid={`biz-tab-${t.id}`}><t.icon className="h-4 w-4" />{t.label}</button>)}</nav>}
     </header>
     <main className={`mx-auto max-w-3xl px-4 pt-5 md:px-6 ${ctx ? "pb-[calc(100px+env(safe-area-inset-bottom))] md:pb-12" : "pb-12"}`} key={`${ws?.id || "none"}-${tab}`}>{body}</main>
     {ctx && <nav aria-label="Business Hub" className="fixed inset-x-0 bottom-0 z-40 border-t border-black/[.06] bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden" data-testid="biz-tabbar">
-      <div className="mx-auto grid h-[58px] max-w-md grid-cols-4">{TABS.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}
+      <div className="mx-auto grid h-[58px] max-w-md" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>{tabs.map((t) => <button key={t.id} type="button" data-haptic="selection" onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined}
         className={`flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold transition ${tab === t.id ? "text-[#2f5bea]" : "text-[#8d92a3]"}`} data-testid={`biz-phone-tab-${t.id}`}>
         <t.icon className="h-[23px] w-[23px]" strokeWidth={tab === t.id ? 2.4 : 2} />{t.label}</button>)}</div>
     </nav>}

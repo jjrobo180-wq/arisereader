@@ -5,6 +5,8 @@ import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
 import type { BizInvitePreview, BizMe, BizWorkspaceView } from "@shared/business/types";
 import type { BizPermEdits, BizRole } from "@shared/business/roles";
+import type { BizItemCard, BizItemKind, BizItemView, BizLinkView, BizVersionView } from "@shared/business/items";
+import type { BizGeneral, BizShareLevel } from "@shared/business/access";
 
 const ME_KEY = (u: string) => `arise-biz-me:${u}`;
 const OPEN_KEY = (u: string) => `arise-biz-open:${u}`;
@@ -50,7 +52,7 @@ export function bizApi(token: string | null | undefined) {
     start: (name: string) => call<WithView>("/api/business/workspaces", json("POST", { name })),
     get: (id: string) => call<WithView>(w(id)),
     update: (id: string, patch: { name?: string; color?: string }) => call<WithView>(w(id), json("PATCH", patch)),
-    remove: (id: string, name: string) => call<{ ok: true }>(w(id), json("DELETE", { name })),
+    remove: (id: string, name: string) => call<{ ok: true; deleted: true }>(w(id), json("DELETE", { name })),
     invite: (id: string, body: { email?: string; link?: boolean; role: BizRole; teamIds?: string[] }) =>
       call<{ code: string; link: string; emailed: boolean; workspace: BizWorkspaceView | null }>(`${w(id)}/invites`, json("POST", body)),
     cancelInvite: (id: string, code: string) => call<WithView>(`${w(id)}/invites/${encodeURIComponent(code)}`, json("DELETE")),
@@ -63,7 +65,30 @@ export function bizApi(token: string | null | undefined) {
     setTeam: (id: string, teamId: string, patch: { name?: string; color?: string }) => call<WithView>(`${w(id)}/teams/${teamId}`, json("PATCH", patch)),
     deleteTeam: (id: string, teamId: string) => call<WithView>(`${w(id)}/teams/${teamId}`, json("DELETE")),
     teamMember: (id: string, teamId: string, body: { userId: number; on: boolean; lead?: boolean }) => call<WithView>(`${w(id)}/teams/${teamId}/members`, json("PUT", body)),
+    // Pages, docs and projects (server/business/items.ts).
+    items: (id: string, opts: { trash?: boolean; kind?: BizItemKind } = {}) => call<{ items: BizItemCard[] }>(`${w(id)}/items?${opts.trash ? "trash=1&" : ""}${opts.kind ? `kind=${opts.kind}` : ""}`),
+    newItem: (id: string, body: { kind: BizItemKind; title?: string; parentId?: string | null; html?: string; general?: BizGeneral | null }) => call<{ item: BizItemView }>(`${w(id)}/items`, json("POST", body)),
+    item: (id: string, oid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}`),
+    saveItem: (id: string, oid: string, body: { title?: string; html?: string; baseVersion?: number; general?: BizGeneral | null; parentId?: string | null; sort?: number }) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}`, json("PATCH", body)),
+    trashItem: (id: string, oid: string) => call<{ ok: true }>(`${w(id)}/items/${oid}`, json("DELETE")),
+    restoreItem: (id: string, oid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}/restore`, json("POST")),
+    versions: (id: string, oid: string) => call<{ versions: BizVersionView[] }>(`${w(id)}/items/${oid}/versions`),
+    version: (id: string, oid: string, v: number) => call<{ version: number; title: string; html: string; savedBy: number; savedAt: string }>(`${w(id)}/items/${oid}/versions/${v}`),
+    restoreVersion: (id: string, oid: string, v: number) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}/versions/${v}/restore`, json("POST")),
+    share: (id: string, oid: string, body: { to: { userId?: number; teamId?: string; email?: string; link?: true }; level?: BizShareLevel; expiresAt?: string | null; password?: string }) =>
+      call<{ item: BizItemView; invited?: { email: string; emailed: boolean; link: string } }>(`${w(id)}/items/${oid}/shares`, json("POST", body)),
+    unshare: (id: string, oid: string, sid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}/shares/${sid}`, json("DELETE")),
   };
+}
+
+/** A share link, opened by anyone (no account): read only, maybe with a password. */
+export async function openBizLink(token: string, password?: string): Promise<{ ok: true; page: BizLinkView } | { ok: false; status: number; code?: string; message: string }> {
+  try {
+    const r = await fetch(`${API_BASE}/api/business/links/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(password ? { password } : {}), cache: "no-store" });
+    const body: any = await r.json().catch(() => null);
+    if (r.ok && body && typeof body.title === "string") return { ok: true, page: body };
+    return { ok: false, status: r.status, code: body?.code, message: body?.message || "This link doesn't work." };
+  } catch { return { ok: false, status: 0, message: "You're offline." }; }
 }
 export type BizApi = ReturnType<typeof bizApi>;
 

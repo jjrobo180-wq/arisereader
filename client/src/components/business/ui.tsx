@@ -11,7 +11,7 @@ import { haptic } from "@/lib/haptics";
 import { lockPageScroll } from "@/lib/scrollLock";
 
 export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif";
-export type BizTab = "home" | "people" | "teams" | "settings";
+export type BizTab = "home" | "docs" | "people" | "teams" | "settings";
 
 export type BizCtx = {
   ws: BizWorkspaceView; me: BizMe | null; api: BizApi; userId: number; busy: boolean;

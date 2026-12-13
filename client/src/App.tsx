@@ -145,6 +145,7 @@ const FamilyHub = lazyPage(() => import("./pages/FamilyHub"));
 // Your own hubs and sub-hubs (Dec 2, 2026, shared/hubSpaces.ts).
 const HubSpacePage = lazyPage(() => import("./pages/HubSpacePage"));
 const BusinessHub = lazyPage(() => import("./pages/BusinessHub"));
+const BizSharePage = lazyPage(() => import("./pages/BizSharePage"));
 const Register = lazyPage(() => import("./pages/Register"));
 const TeacherSignup = lazyPage(() => import("./pages/TeacherSignup"));
 const ParentSignup = lazyPage(() => import("./pages/ParentSignup"));
@@ -733,6 +734,10 @@ function AppRoutes() {
       </Route>
       <Route path="/hub/:id">
         {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : !user ? <Redirect to="/signin" replace /> : <TodoGate><HubSpacePage /></TodoGate>}
+      </Route>
+      <Route path="/bshare/:token">
+        {/* A Business Hub page shared with anyone who has the link: read only, no account (pages/BizSharePage.tsx). */}
+        <BizSharePage />
       </Route>
       <Route path="/businesshub">
         {/* The Arise Business Hub (pages/BusinessHub.tsx): business accounts and the people they invite. Signed out with an

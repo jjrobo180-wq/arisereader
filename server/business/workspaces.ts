@@ -211,7 +211,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       if (String(req.body?.name ?? "").trim().toLowerCase() !== x.ws.name.toLowerCase()) return res.status(400).json({ message: "Type the workspace's name to delete it." });
       for (const t of ["biz_shares", "biz_object_versions", "biz_objects", "biz_team_members", "biz_teams", "biz_invites", "biz_members"] as const) await db.remove(t, { workspace_id: x.ws.id });
       await db.remove("biz_workspaces", { id: x.ws.id });
-      return res.json({ ok: true });
+      return res.json({ ok: true, deleted: true });
     } catch (e) { return fail(res, "delete", e); }
   });
 
