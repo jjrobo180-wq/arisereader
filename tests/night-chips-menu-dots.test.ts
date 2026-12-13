@@ -18,3 +18,9 @@ test("a plugin's screenshot row snaps with its side room, so the first picture i
   const shots = readFileSync("client/src/components/plugin-store/PluginShots.tsx", "utf8");
   assert.equal((shots.match(/snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-1 \[scrollbar-width:none\] sm:scroll-px-6 sm:px-6/g) || []).length, 2);
 });
+
+test("the hub switch pill is charcoal at night, not navy", () => {
+  const src = readFileSync("client/src/components/HubSwitch.tsx", "utf8");
+  assert.match(src, /night && !list \? \(\{ background: "#262626", "--tw-ring-color": "#333333" \}/);
+  assert.doesNotMatch(src, /background: "#1e293b"/);
+});

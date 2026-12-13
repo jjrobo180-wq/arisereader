@@ -135,8 +135,9 @@ export default function HubSwitch({ current, night, list = false }: { current: H
       <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: color }}>{name.slice(0, 1).toUpperCase()}</span>
       <span className={list ? "truncate" : sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>);
   };
+  // At night the pill is charcoal like the rest of the night look, not navy (Dec 13, 2026).
   return <nav aria-label="Switch app" className={list ? "flex flex-col gap-px" : `inline-flex max-w-[calc(100vw-9rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ring-1 [scrollbar-width:none] ${night ? "" : "bg-slate-100 ring-slate-200"}`}
-    style={night && !list ? ({ background: "#1e293b", "--tw-ring-color": "#334155" } as CSSProperties) : undefined} data-testid={list ? "hub-todo-switch-list" : "hub-todo-switch"}>
+    style={night && !list ? ({ background: "#262626", "--tw-ring-color": "#333333" } as CSSProperties) : undefined} data-testid={list ? "hub-todo-switch-list" : "hub-todo-switch"}>
     {builtIn("work", "hub", "#/workhub", "work")}
     {builtIn("life", "todo", "#/lifehub", "life")}
     {builtIn("family", "family", "#/familyhub", "family", "hub-switch-family")}
