@@ -25,6 +25,9 @@ import { InkEditor, blankInk, inkOf, newInkId, photoForInk } from "./docsInk";
 import type { InkPage } from "@shared/arisePages";
 import { AskDocDialog, MicIcon, NotesOverlay, RecordingBar, RecordingPicker, aiTextToHtml, docsAi, newRecordingsSince, noteIdOfHref, recordingHtmlFor, sendToPlanner, takeTypedCommands, useDocRecording, type DocsAiAction, type NotesScreen } from "./docsNotes";
 import { aiOffNow } from "@/lib/aiOff";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { docsExtensions, findHits, readEditorState, runCommand, setFontSizePt, setInkPicture, setLineSpacing, tableCommand, takeTypedCommandsPM, toggleCheckAt, toggleChecklist } from "./docsTiptap";
+import { LiveRoom, colorFor, type LivePerson } from "@/lib/liveDoc";
 
 type DocHandle = ReturnType<typeof useCloudDoc<DocContent>> & { content: DocContent };
 /** Locking this document (docsLock.tsx), for the File menu. */
@@ -75,11 +78,16 @@ export default function DocsEditor({ id, onBack, onOpen }: { id: string; onBack:
 }
 
 function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string; onBack: () => void; onOpen?: (id: string) => void; lock: LockControls }) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const api = docsApi(token);
   const content = doc.content;
-  const ed = useRef<HTMLDivElement>(null);
-  const savedRange = useRef<Range | null>(null);
+  /** The page's own element (the editor's), for reading headings, measuring and scrolling. */
+  const ed = useRef<HTMLElement | null>(null);
+  const editorRef = useRef<Editor | null>(null);
+  const contentRef = useRef(content); contentRef.current = content;
+  const roomRef = useRef<LiveRoom | null>(null);
+  const flushHtmlRef = useRef<(() => void) | null>(null);
+
   // "fit": the page fills the width of the screen (the default, so a phone shows the whole page, readable).
   const [zoomStr, setZoomStr] = useSavedChoice<string>("docs-zoom-v2", "fit");
   const [fitW, setFitW] = useState(0);
@@ -106,19 +114,15 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
   useEffect(() => { api.list("doc").then((all) => setStarred(!!all.find((d) => d.id === id)?.starred)).catch(() => {}); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
-  // The page is edited directly; what's saved is read back from it a moment after typing.
-  const loadedFor = useRef("");
-  useEffect(() => {
-    if (!ed.current || loadedFor.current === id) return;
-    ed.current.innerHTML = content.html;
-    loadedFor.current = id;
-    try { document.execCommand("styleWithCSS", false, "true"); document.execCommand("defaultParagraphSeparator", false, "p"); } catch { /* old browser */ }
-    setTick((t) => t + 1);
-  }, [id, content.html]);
+  // What's saved is read back from the editor a moment after typing ("Load the other copy" puts the saved one back).
+  const [reloads, setReloads] = useState(0);
+  useEffect(() => { const e = editorRef.current; if (reloads && e && !roomRef.current) e.commands.setContent(contentRef.current.html || "<p></p>"); }, [reloads]);
   const timer = useRef<number | null>(null);
   const flushHtml = useCallback(() => {
-    if (!ed.current) return;
-    const html = sanitizeHtml(ed.current.innerHTML);
+    const e = editorRef.current;
+    if (!e || e.isDestroyed) return;
+    if (roomRef.current && !roomRef.current.synced) return; // the live copy isn't here yet: nothing to save
+    const html = sanitizeHtml(e.getHTML());
     doc.setContent((c) => {
       if (c.html === html) return c;
       // A drawing taken out of the document is forgotten too.
@@ -126,17 +130,19 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
       return { ...c, html, ...(c.inks ? { inks } : {}) };
     });
   }, [doc]);
+  flushHtmlRef.current = flushHtml;
   const changed = () => {
     // Typed @ariserecord, @arisepause, @ariseresume, @arisestop and @arisemark run and are taken out.
-    if (ed.current) { const cmds = takeTypedCommands(ed.current); cmds.forEach((c) => recording.run(c)); }
+    if (editorRef.current && editorRef.current.isEditable) { const cmds = takeTypedCommandsPM(editorRef.current); cmds.forEach((c) => recording.run(c)); }
     if (timer.current) window.clearTimeout(timer.current); timer.current = window.setTimeout(flushHtml, 500); setTick((t) => t + 1);
   };
   useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); flushHtml(); } }, [flushHtml]);
   /** Replaces the whole page (restore, import, AI) — undoable with Ctrl+Z through the browser. */
-  const replaceAll = (html: string) => { if (!ed.current) return; ed.current.focus(); document.execCommand("selectAll"); document.execCommand("insertHTML", false, sanitizeHtml(html) || "<p><br></p>"); changed(); };
+  const replaceAll = (html: string) => { const e = editorRef.current; if (!e) return; e.chain().focus().setContent(sanitizeHtml(html) || "<p></p>").run(); changed(); };
   /** Adds to the end of the document (a recording's write-up). If the document was closed while it finished, it's saved there anyway. */
   const appendHtml = (h: string) => {
-    if (ed.current?.isConnected) { ed.current.insertAdjacentHTML("beforeend", sanitizeHtml(h)); changed(); ed.current.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "end" }); return; }
+    const e = editorRef.current;
+    if (e && !e.isDestroyed && ed.current?.isConnected) { e.commands.insertContentAt(e.state.doc.content.size, sanitizeHtml(h)); changed(); ed.current.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "end" }); return; }
     void (async () => { try { const d = await api.open<DocContent>(id); const c = cleanDoc(d.content); await api.save(id, { content: { ...c, html: `${c.html}${sanitizeHtml(h)}` } }); } catch { /* kept in Arise Notes: Insert → Recording adds it */ } })();
   };
   // Recording into this document (docsNotes.tsx): the summary and the whole transcript are added when it stops.
@@ -154,67 +160,73 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     } catch (e: any) { say(e.message); }
   };
 
-  // ─── Selection ───
-  const saveSel = () => { const s = window.getSelection(); if (s && s.rangeCount && ed.current?.contains(s.anchorNode)) savedRange.current = s.getRangeAt(0).cloneRange(); };
-  const restoreSel = () => { ed.current?.focus({ preventScroll: true }); const r = savedRange.current; if (r) { const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(r); } };
-  const exec = (cmd: string, value?: string) => { restoreSel(); document.execCommand(cmd, false, value); saveSel(); changed(); readState(); };
-  const readState = () => {
-    const s = window.getSelection();
-    if (!s || !s.rangeCount || !ed.current?.contains(s.anchorNode)) return;
-    const el = (s.anchorNode?.nodeType === 1 ? s.anchorNode as HTMLElement : s.anchorNode?.parentElement) as HTMLElement | null;
-    if (!el) return;
-    const block = el.closest("h1,h2,h3,h4,blockquote,pre,p,li");
-    const cs = getComputedStyle(el);
-    const q = (c: string) => { try { return document.queryCommandState(c); } catch { return false; } };
-    setState({
-      block: block ? (block.tagName === "LI" ? "p" : block.tagName.toLowerCase()) : "p",
-      font: cs.fontFamily.split(",")[0].replace(/['"]/g, "").trim() || "Arial",
-      size: Math.round(parseFloat(cs.fontSize) * 0.75),
-      b: q("bold"), i: q("italic"), u: q("underline"), s: q("strikeThrough"),
-      align: q("justifyCenter") ? "center" : q("justifyRight") ? "right" : q("justifyFull") ? "justify" : "left",
-      ul: q("insertUnorderedList"), ol: q("insertOrderedList"), inTable: !!el.closest("td,th"),
-    });
-  };
+  // Live typing (Dec 13, 2026): a shared document is edited by everyone at once, letter by letter, with each
+  // person's cursor and name (lib/liveDoc.ts, server/liveDocs.ts). My own unshared document stays as it was.
+  const live = doc.shared && !lock.locked;
+  const [room, setRoom] = useState<LiveRoom | null>(null);
+  const [people, setPeople] = useState<LivePerson[]>([]);
+  const [roomState, setRoomState] = useState<{ status: string; synced: boolean; readOnly: boolean }>({ status: "connecting", synced: false, readOnly: false });
+  const seedWanted = useRef(false);
   useEffect(() => {
-    const on = () => { saveSel(); readState(); };
-    document.addEventListener("selectionchange", on);
-    return () => document.removeEventListener("selectionchange", on);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!live || !user) return;
+    flushHtmlRef.current?.();
+    const r = new LiveRoom(id, token, { name: String((user as any).displayName || (user as any).display_name || user.username || "Someone"), id: user.id });
+    // The first person into the live copy fills it from the saved one.
+    r.onSeed = () => { const e = editorRef.current; if (e && !e.isDestroyed) e.commands.setContent(contentRef.current.html || "<p></p>"); else seedWanted.current = true; };
+    const off = r.subscribe(() => { setPeople(r.people()); setRoomState({ status: r.status, synced: r.synced, readOnly: r.readOnly }); });
+    doc.setLive(true); setRoom(r);
+    return () => { off(); doc.setLive(false); r.destroy(); setRoom(null); };
+  }, [live, id, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  roomRef.current = room;
+  const canWrite = doc.access !== "view" && !roomState.readOnly;
+  const editor = useEditor({
+    extensions: docsExtensions(room && user ? { room, name: String((user as any).displayName || (user as any).display_name || user.username || "Someone"), color: colorFor(user.id) } : null),
+    ...(room ? {} : { content: content.html || "<p></p>" }),
+    editable: canWrite,
+    immediatelyRender: true,
+    shouldRerenderOnTransaction: false,
+    editorProps: {
+      attributes: { class: "arise-doc min-h-full text-[11pt] leading-[1.5] outline-none", spellcheck: "true", "data-testid": "docs-page", role: "textbox", "aria-multiline": "true", "aria-label": "Document" },
+      handlePaste: (_view, e) => {
+        const file = Array.from(e.clipboardData?.files || []).find((f) => f.type.startsWith("image/"));
+        if (!file) return false;
+        void shrinkImage(file, 1400).then((url) => insertHtml(`<img src="${url}" style="width: 560px; max-width: 100%">`));
+        return true;
+      },
+      handleKeyDown: (_view, e) => onKeyDownRef.current?.(e) ?? false,
+      handleClickOn: (_view, pos, node, _nodePos, e) => {
+        // A checklist box: the first 22px of the line.
+        const li = (e.target as HTMLElement).closest?.("li");
+        if (li && li.parentElement?.hasAttribute("data-check") && e.clientX - li.getBoundingClientRect().left < 22) { const ed2 = editorRef.current; if (ed2 && ed2.isEditable) { toggleCheckAt(ed2, pos); return true; } }
+        if (node.type.name === "image" && node.attrs.ink) { const pg = inkOf(contentRef.current.inks?.[node.attrs.ink]); if (pg) { setInk({ id: node.attrs.ink, page: pg, isNew: false }); return true; } }
+        return false;
+      },
+    },
+    onCreate: ({ editor: e }) => {
+      editorRef.current = e; ed.current = e.view.dom as HTMLElement;
+      if (seedWanted.current) { seedWanted.current = false; e.commands.setContent(contentRef.current.html || "<p></p>"); }
+      setTick((t) => t + 1);
+    },
+    onUpdate: () => changed(),
+    onBlur: () => flushHtmlRef.current?.(),
+    onSelectionUpdate: () => readState(),
+    onTransaction: () => readState(),
+  }, [room]);
+  useEffect(() => { editorRef.current = editor; ed.current = (editor?.view?.dom as HTMLElement) ?? null; }, [editor]);
+  useEffect(() => { editor?.setEditable(canWrite); }, [editor, canWrite]);
+
+  // ─── Selection ─── (the editor keeps its own selection; these just bring the focus back to it)
+  const saveSel = () => {};
+  const restoreSel = () => { editorRef.current?.commands.focus(); };
+  const exec = (cmd: string, value?: string) => { const e = editorRef.current; if (!e) return; runCommand(e, cmd, value); readState(); };
+  const readState = () => { const e = editorRef.current; if (e && !e.isDestroyed) setState(readEditorState(e)); };
 
   // ─── Formatting helpers ───
   const setBlock = (tag: string) => exec("formatBlock", tag === "p" ? "p" : tag);
-  const fontSize = (pt: number) => {
-    restoreSel();
-    document.execCommand("styleWithCSS", false, "false");
-    document.execCommand("fontSize", false, "7");
-    ed.current?.querySelectorAll('font[size="7"]').forEach((f) => { const span = document.createElement("span"); span.style.fontSize = `${pt}pt`; span.innerHTML = (f as HTMLElement).innerHTML; f.replaceWith(span); });
-    document.execCommand("styleWithCSS", false, "true");
-    saveSel(); changed(); readState();
-  };
-  const blocksInSelection = (): HTMLElement[] => {
-    const s = window.getSelection(); if (!s || !s.rangeCount || !ed.current) return [];
-    const r = s.getRangeAt(0);
-    const all = Array.from(ed.current.querySelectorAll<HTMLElement>("p,h1,h2,h3,h4,li,blockquote,pre"));
-    const hit = all.filter((b) => r.intersectsNode(b) && !b.querySelector("p,h1,h2,h3,h4,li"));
-    if (hit.length) return hit;
-    const el = (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement) as HTMLElement;
-    const b = el?.closest<HTMLElement>("p,h1,h2,h3,h4,li,blockquote,pre");
-    return b ? [b] : [];
-  };
-  const lineSpacing = (lh: string) => { restoreSel(); blocksInSelection().forEach((b) => { b.style.lineHeight = lh; }); changed(); };
-  const checklist = () => {
-    restoreSel();
-    const s = window.getSelection(); const el = s?.anchorNode ? ((s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement) as HTMLElement) : null;
-    const ul = el?.closest("ul");
-    if (ul && ul.hasAttribute("data-check")) { ul.removeAttribute("data-check"); ul.querySelectorAll("li").forEach((li) => li.removeAttribute("data-checked")); changed(); return; }
-    if (!ul) document.execCommand("insertUnorderedList");
-    const s2 = window.getSelection(); const el2 = s2?.anchorNode ? ((s2.anchorNode.nodeType === 1 ? s2.anchorNode : s2.anchorNode.parentElement) as HTMLElement) : null;
-    const list = el2?.closest("ul");
-    if (list) { list.setAttribute("data-check", ""); list.querySelectorAll(":scope > li").forEach((li) => li.setAttribute("data-checked", li.getAttribute("data-checked") || "false")); }
-    changed();
-  };
-  const insertHtml = (html: string) => { restoreSel(); document.execCommand("insertHTML", false, html); saveSel(); changed(); };
+  const fontSize = (pt: number) => { const e = editorRef.current; if (e) { setFontSizePt(e, pt); readState(); } };
+  const lineSpacing = (lh: string) => { const e = editorRef.current; if (e) setLineSpacing(e, lh); };
+  const checklist = () => { const e = editorRef.current; if (e) toggleChecklist(e); };
+  const insertHtml = (html: string) => { editorRef.current?.chain().focus().insertContent(html).run(); };
   const insertImage = async () => {
     const f = await pickFile("image/*");
     if (!f) return;
@@ -222,101 +234,39 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     const url = await shrinkImage(f, 1400);
     insertHtml(`<img src="${url}" style="width: ${Math.min(560, 560)}px; max-width: 100%">`);
   };
-  const insertTable = (rows: number, cols: number) => {
-    const head = `<tr>${Array.from({ length: cols }, () => '<th style="border: 1px solid #94a3b8; background-color: #f1f5f9"><br></th>').join("")}</tr>`;
-    const body = Array.from({ length: rows - 1 }, () => `<tr>${Array.from({ length: cols }, () => '<td style="border: 1px solid #94a3b8"><br></td>').join("")}</tr>`).join("");
-    insertHtml(`<table style="border-collapse: collapse; width: 100%">${head}${body}</table><p><br></p>`);
-  };
+  const insertTable = (rows: number, cols: number) => { (editorRef.current?.chain().focus() as any)?.insertTable({ rows, cols, withHeaderRow: true }).run(); };
   const tableOp = (op: "rowAbove" | "rowBelow" | "colLeft" | "colRight" | "delRow" | "delCol" | "delTable") => {
-    restoreSel();
-    const s = window.getSelection(); const el = s?.anchorNode ? ((s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement) as HTMLElement) : null;
-    const cell = el?.closest<HTMLTableCellElement>("td,th"); const row = cell?.parentElement as HTMLTableRowElement | null; const table = cell?.closest("table");
-    if (!cell || !row || !table) { say("Put the cursor in a table first."); return; }
-    const ci = cell.cellIndex;
-    const blank = (tag = "td") => { const c = document.createElement(tag); c.setAttribute("style", "border: 1px solid #94a3b8"); c.innerHTML = "<br>"; return c; };
-    if (op === "rowAbove" || op === "rowBelow") { const r = document.createElement("tr"); for (let i = 0; i < row.cells.length; i++) r.appendChild(blank()); row.parentElement!.insertBefore(r, op === "rowAbove" ? row : row.nextSibling); }
-    if (op === "colLeft" || op === "colRight") Array.from(table.querySelectorAll("tr")).forEach((tr) => { const ref = (tr as HTMLTableRowElement).cells[ci]; const c = blank(ref?.tagName.toLowerCase() || "td"); if (ref?.tagName === "TH") c.setAttribute("style", "border: 1px solid #94a3b8; background-color: #f1f5f9"); tr.insertBefore(c, op === "colLeft" ? ref : ref?.nextSibling || null); });
-    if (op === "delRow") { if (table.querySelectorAll("tr").length <= 1) table.remove(); else row.remove(); }
-    if (op === "delCol") { const trs = Array.from(table.querySelectorAll("tr")); if (row.cells.length <= 1) table.remove(); else trs.forEach((tr) => (tr as HTMLTableRowElement).cells[ci]?.remove()); }
-    if (op === "delTable") table.remove();
-    changed();
+    const e = editorRef.current; if (!e) return;
+    if (!e.isActive("table")) { say("Put the cursor in a table first."); return; }
+    tableCommand(e, op);
   };
 
-  // ─── Keyboard and typing shortcuts ───
-  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  // ─── Keyboard shortcuts ─── (bold, lists, headings from "# ", "- ", "1. ", "[] ", "> ", Tab in lists and tables,
+  // Ctrl+Enter for a page break are the editor's own)
+  const onKeyDown = (e: KeyboardEvent): boolean => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === "k") { e.preventDefault(); saveSel(); setDialog("link"); return; }
-    if (mod && e.key.toLowerCase() === "f") { e.preventDefault(); saveSel(); setDialog("find"); return; }
-    if (mod && e.key.toLowerCase() === "h") { e.preventDefault(); saveSel(); setDialog("find"); return; }
-    if (mod && e.key.toLowerCase() === "p") { e.preventDefault(); print(); return; }
-    if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); flushHtml(); void doc.flush(); say("Saved."); return; }
-    if (mod && e.altKey && /^[0-4]$/.test(e.key)) { e.preventDefault(); setBlock(e.key === "0" ? "p" : `h${e.key}`); return; }
-    if (mod && e.shiftKey && (e.key === "7" || e.key === "&")) { e.preventDefault(); exec("insertOrderedList"); return; }
-    if (mod && e.shiftKey && (e.key === "8" || e.key === "*")) { e.preventDefault(); exec("insertUnorderedList"); return; }
-    if (mod && e.shiftKey && (e.key === "9" || e.key === "(")) { e.preventDefault(); checklist(); return; }
-    if (mod && e.key === "\\") { e.preventDefault(); exec("removeFormat"); return; }
-    if (mod && e.key === "Enter") { e.preventDefault(); insertHtml('<div data-page-break=""></div><p><br></p>'); return; }
-    if (e.key === "Tab") {
-      const s = window.getSelection(); const el = s?.anchorNode ? ((s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement) as HTMLElement) : null;
-      if (el?.closest("li")) { e.preventDefault(); exec(e.shiftKey ? "outdent" : "indent"); return; }
-      if (el?.closest("td,th")) {
-        e.preventDefault();
-        const cell = el.closest("td,th")!; const cells = Array.from(cell.closest("table")!.querySelectorAll("td,th")); const next = cells[cells.indexOf(cell) + (e.shiftKey ? -1 : 1)];
-        if (next) { const r = document.createRange(); r.selectNodeContents(next); r.collapse(false); s!.removeAllRanges(); s!.addRange(r); } else if (!e.shiftKey) { tableOp("rowBelow"); }
-        return;
-      }
-      e.preventDefault(); document.execCommand("insertText", false, " "); changed(); return;
-    }
-    if (e.key === " ") {
-      // Markdown-style shortcuts at the start of a line: "# ", "## ", "- ", "1. ", "[] ", "> ".
-      const s = window.getSelection();
-      const node = s?.anchorNode;
-      if (node && node.nodeType === 3 && s!.anchorOffset === (node.textContent || "").length) {
-        const block = (node.parentElement as HTMLElement).closest("p,div");
-        const t = (node.textContent || "");
-        if (block && block.textContent === t) {
-          const map: Record<string, () => void> = {
-            "#": () => document.execCommand("formatBlock", false, "h1"), "##": () => document.execCommand("formatBlock", false, "h2"), "###": () => document.execCommand("formatBlock", false, "h3"),
-            "-": () => document.execCommand("insertUnorderedList"), "*": () => document.execCommand("insertUnorderedList"), "1.": () => document.execCommand("insertOrderedList"),
-            "[]": () => checklist(), ">": () => document.execCommand("formatBlock", false, "blockquote"),
-          };
-          const fn = map[t.trim()];
-          if (fn && t === t.trim()) {
-            e.preventDefault();
-            const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, t.length);
-            s!.removeAllRanges(); s!.addRange(r); document.execCommand("delete");
-            fn(); saveSel(); changed(); return;
-          }
-        }
-      }
-    }
+    const k = e.key.toLowerCase();
+    if (mod && k === "k") { e.preventDefault(); setDialog("link"); return true; }
+    if (mod && (k === "f" || k === "h")) { e.preventDefault(); setDialog("find"); return true; }
+    if (mod && k === "p") { e.preventDefault(); print(); return true; }
+    if (mod && k === "s") { e.preventDefault(); flushHtml(); void doc.flush(); say("Saved."); return true; }
+    if (mod && e.altKey && /^[0-4]$/.test(e.key)) { e.preventDefault(); setBlock(e.key === "0" ? "p" : `h${e.key}`); return true; }
+    if (mod && e.key === "\\") { e.preventDefault(); exec("removeFormat"); return true; }
+    const ed2 = editorRef.current;
+    if (e.key === "Tab" && ed2 && !ed2.isActive("listItem") && !ed2.isActive("checkItem") && !ed2.isActive("table")) { e.preventDefault(); ed2.commands.insertContent("\u00a0\u00a0\u00a0\u00a0"); return true; }
+    return false;
   };
-  const onPaste = (e: React.ClipboardEvent) => {
-    const html = e.clipboardData.getData("text/html");
-    const text = e.clipboardData.getData("text/plain");
-    const file = (Array.from(e.clipboardData.files || []) as File[]).find((f) => f.type.startsWith("image/"));
-    e.preventDefault();
-    if (file) { void shrinkImage(file, 1400).then((url) => insertHtml(`<img src="${url}" style="width: 560px; max-width: 100%">`)); return; }
-    if (html) { insertHtml(sanitizeHtml(html.replace(/<!--StartFragment-->|<!--EndFragment-->/g, ""))); return; }
-    document.execCommand("insertText", false, text);
-    changed();
-  };
+  const onKeyDownRef = useRef<((e: KeyboardEvent) => boolean) | null>(null);
+  onKeyDownRef.current = onKeyDown;
   const onClick = (e: React.MouseEvent) => {
-    const li = (e.target as HTMLElement).closest("li");
-    if (li && li.parentElement?.hasAttribute("data-check")) {
-      const rect = li.getBoundingClientRect();
-      if (e.clientX - rect.left < 22) { li.setAttribute("data-checked", li.getAttribute("data-checked") === "true" ? "false" : "true"); changed(); }
-    }
-    const pic = (e.target as HTMLElement).closest("img[data-ink]");
-    if (pic) { const k = pic.getAttribute("data-ink") || ""; const pg = inkOf(content.inks?.[k]); if (pg) { saveSel(); setInk({ id: k, page: pg, isNew: false }); return; } }
     const a = (e.target as HTMLElement).closest("a");
     const noteId = noteIdOfHref(a?.getAttribute("href"));
     if (noteId) { e.preventDefault(); flushHtml(); setNotesScreen({ note: noteId, since: Date.now() }); return; }
-    if (a && (e.ctrlKey || e.metaKey)) window.open(a.getAttribute("href") || "", "_blank", "noopener");
+    if (a && (e.ctrlKey || e.metaKey || !editorRef.current?.isEditable)) { e.preventDefault(); window.open(a.getAttribute("href") || "", "_blank", "noopener"); }
   };
 
   // ─── Files ───
-  const html = () => sanitizeHtml(ed.current?.innerHTML || content.html);
+  const html = () => sanitizeHtml(editorRef.current && !editorRef.current.isDestroyed ? editorRef.current.getHTML() : content.html);
   const now = (): DocContent => ({ ...content, html: html() });
   const print = () => {
     const w = window.open("", "_blank"); if (!w) { say("Allow pop-ups for Arise to print."); return; }
@@ -367,7 +317,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     const measure = () => { const last = el.lastElementChild as HTMLElement | null; setHeight(last ? last.offsetTop + last.offsetHeight : 0); };
     const ro = new ResizeObserver(measure); ro.observe(el); const mo = new MutationObserver(measure); mo.observe(el, { childList: true, subtree: true, characterData: true }); measure();
     return () => { ro.disconnect(); mo.disconnect(); };
-  }, []);
+  }, [editor]);
   const pages = Math.max(1, Math.ceil((height + margin) / ph));
 
   const startInk = () => { saveSel(); setInk({ id: newInkId(), page: blankInk("lined"), isNew: true }); };
@@ -456,6 +406,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
           <button type="button" onClick={() => { const n = !starred; setStarred(n); void api.save(id, { starred: n }).catch(() => setStarred(!n)); }} aria-label={starred ? "Unstar" : "Star"} className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100"><Star size={15} className={starred ? "fill-amber-400 text-amber-500" : ""} /></button>
           {/* Share it with people or a team (Dec 13, 2026, ShareFile.tsx). */}
           <ShareFileButton id={id} kind="doc" name={doc.name} access={doc.access} onShared={doc.markShared} onLeft={onBack} />
+          {room && <LiveBadge people={people} status={roomState.status} />}
           <span className={`hidden truncate text-xs sm:inline ${doc.state === "error" || doc.state === "conflict" ? "font-bold text-rose-600" : "text-slate-500"}`}>{saveLabel(doc.state)}</span>
           {/* What's new in Arise Docs, out where it's seen (Dec 2, 2026): record, Ask AI, AI tools, handwriting, lock.
               On a phone they get their own row, with labels; beside the title on an iPad (icons) and a computer (labels). Each is in the menus too. */}
@@ -482,7 +433,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     </div>
     {doc.state === "conflict" && <div className="mx-3 mt-1 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">This document was changed on another device.
       <button type="button" onClick={doc.keepMine} className="rounded-md bg-amber-600 px-2.5 py-1 text-xs font-bold text-white">Keep what's here</button>
-      <button type="button" onClick={async () => { await doc.reload(); loadedFor.current = ""; setTick((t) => t + 1); }} className="rounded-md bg-white px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300">Load the other copy</button></div>}
+      <button type="button" onClick={async () => { await doc.reload(); setReloads((n) => n + 1); }} className="rounded-md bg-white px-2.5 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-300">Load the other copy</button></div>}
 
     {/* Toolbar */}
     <div className="px-2 pb-1.5 pt-1 sm:px-3">
@@ -541,9 +492,9 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
           <div className="relative origin-top-left bg-white shadow-[0_1px_3px_rgba(0,0,0,.15),0_8px_24px_rgba(0,0,0,.06)]" data-paper={content.paper?.theme || "paper"} style={{ ...paperStyle, width: viewW, minHeight: phone ? fitW * 1.2 : ph * pages, transform: zoom === 1 ? undefined : `scale(${zoom})`, marginBottom: (zoom - 1) * ph * pages }}>
             {Array.from({ length: phone ? 0 : pages - 1 }, (_, i) => <div key={i} className="pointer-events-none absolute inset-x-0 border-t-[10px] border-[#eef1f5]" style={{ top: ph * (i + 1) - 5 }}><span className="absolute right-2 top-0.5 text-[10px] text-slate-400">Page {i + 2}</span></div>)}
             {content.header && <div className="absolute inset-x-0 top-0 px-[1in] pt-6 text-[11px] text-slate-500" style={{ paddingLeft: margin, paddingRight: margin }} dangerouslySetInnerHTML={{ __html: content.header }} />}
-            <div ref={ed} contentEditable suppressContentEditableWarning spellCheck data-testid="docs-page" role="textbox" aria-multiline="true" aria-label="Document"
-              onInput={changed} onKeyDown={onKeyDown} onPaste={onPaste} onClick={onClick} onBlur={() => { saveSel(); flushHtml(); }} onKeyUp={readState} onMouseUp={readState}
-              className="arise-doc min-h-full text-[11pt] leading-[1.5] outline-none" style={{ color: paper.ink, padding: margin, minHeight: phone ? fitW * 1.2 : ph * pages, fontFamily: "Arial, sans-serif" }} />
+            <div onClick={onClick} style={{ color: paper.ink, padding: margin, minHeight: phone ? fitW * 1.2 : ph * pages, fontFamily: "Arial, sans-serif" }} className="docs-page-wrap">
+              {editor && <EditorContent editor={editor} className="h-full" />}
+            </div>
             {!phone && (content.footer || content.pageNumbers) && <div className="pointer-events-none absolute inset-x-0 text-[11px] text-slate-500" style={{ top: ph * pages - 40, paddingLeft: margin, paddingRight: margin }}><span dangerouslySetInnerHTML={{ __html: content.footer }} />{content.pageNumbers && <span className="float-right">Page {pages} of {pages}</span>}</div>}
           </div>
         </div>
@@ -566,13 +517,13 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
     </div>
     <style>{DOC_CSS}</style>
 
-    {dialog === "find" && <FindReplace root={ed.current} onClose={() => setDialog(null)} onChange={changed} say={say} />}
-    {dialog === "link" && <LinkDlg onClose={() => setDialog(null)} restore={restoreSel} onDone={changed} />}
+    {dialog === "find" && editor && <FindReplace editor={editor} onClose={() => setDialog(null)} say={say} />}
+    {dialog === "link" && editor && <LinkDlg editor={editor} onClose={() => setDialog(null)} />}
     {dialog === "table" && <Dialog title="Insert table" onClose={() => setDialog(null)}><TablePicker onPick={(r, c) => { setDialog(null); insertTable(r, c); }} /></Dialog>}
     {dialog === "words" && <Dialog title="Word count" onClose={() => setDialog(null)}><dl className="grid grid-cols-2 gap-y-2">{[["Pages", pages], ["Words", stats.words], ["Characters", stats.chars], ["Characters without spaces", stats.charsNoSpaces], ["Paragraphs", stats.paragraphs], ["Reading time", `${stats.minutes} min`]].flatMap(([k, v]) => [<dt key={`k${k}`} className="text-slate-600">{k}</dt>, <dd key={`v${k}`} className="text-right font-bold">{typeof v === "number" ? v.toLocaleString() : v}</dd>])}</dl></Dialog>}
     {dialog === "page" && <PageSetup content={content} onClose={() => setDialog(null)} onSave={(p) => { setPage(p); setDialog(null); }} />}
     {dialog === "chars" && <Dialog title="Special characters" onClose={() => setDialog(null)}><div className="grid grid-cols-10 gap-1">{"©®™°±×÷≠≤≥≈∞√π∑µ½¼¾²³€£¥¢§¶•…–—«»‹›“”‘’←→↑↓↔⇒✓✗★☆♥♦♣♠☐☑☺✉☎✏✂⚠".split("").map((ch) => <button key={ch} type="button" onClick={() => { setDialog(null); insertHtml(ch); }} className="h-9 rounded-md text-lg hover:bg-slate-100">{ch}</button>)}</div></Dialog>}
-    {dialog === "ai" && <AiWriter start={aiStart} token={token} docName={doc.name} onRename={(n) => { doc.setName(n.slice(0, 120)); say("Renamed."); }} say={say} getSelection={() => { restoreSel(); return window.getSelection()?.toString() || ""; }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
+    {dialog === "ai" && <AiWriter start={aiStart} token={token} docName={doc.name} onRename={(n) => { doc.setName(n.slice(0, 120)); say("Renamed."); }} say={say} getSelection={() => { const e = editorRef.current; if (!e) return ""; const { from, to } = e.state.selection; return e.state.doc.textBetween(from, to, "\n"); }} fullText={() => htmlText(html())} onInsert={(h, replace) => { setDialog(null); restoreSel(); if (replace === "all") replaceAll(h); else insertHtml(h); say("Added by the AI helper. Undo removes it."); }} onClose={() => setDialog(null)} />}
     {dialog === "versions" && <Versions token={token} id={id} onClose={() => setDialog(null)} onRestore={(c) => { setDialog(null); replaceAll(c.html); setPage({ page: c.page, header: c.header, footer: c.footer, pageNumbers: c.pageNumbers }); say("Restored. Undo brings back what you had."); }} />}
     {dialog === "shortcuts" && <Dialog title="Keyboard shortcuts" onClose={() => setDialog(null)} wide><div className="grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">{[["Ctrl + B / I / U", "Bold, italic, underline"], ["Ctrl + Alt + 1–4", "Heading 1–4"], ["Ctrl + Alt + 0", "Normal text"], ["Ctrl + Shift + 7 / 8 / 9", "Numbered list / bullets / checklist"], ["Tab / Shift + Tab", "Indent list item, next table cell"], ["Ctrl + K", "Link"], ["Ctrl + Enter", "Page break"], ["Ctrl + F / H", "Find / replace"], ["Ctrl + \\", "Clear formatting"], ["Ctrl + P", "Print or PDF"], ["# + space", "Heading 1 (## for 2)"], ["- + space", "Bulleted list"], ["1. + space", "Numbered list"], ["[] + space", "Checklist"], ["> + space", "Quote"]].map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-slate-100 py-1"><span>{v}</span><kbd className="rounded bg-slate-100 px-1.5 font-mono text-xs">{k}</kbd></div>)}</div></Dialog>}
     {dialog === "recording" && <RecordingPicker onClose={() => setDialog(null)} onPick={(h) => { setDialog(null); insertHtml(h); say("Added the recording to your document."); }} />}
@@ -581,7 +532,7 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
       const k = ink.id, wasNew = ink.isNew; setInk(null);
       if (!png) { if (!wasNew) say("Nothing written, so the picture stays as it was."); return; }
       if (wasNew) insertHtml(`<p><img src="${png}" data-ink="${k}" alt="Handwriting" style="${pg.bg || pg.paper !== "blank" ? "width: 560px; " : ""}max-width: 100%"></p><p><br></p>`);
-      else { const el = ed.current?.querySelector(`img[data-ink="${k}"]`); if (el) el.setAttribute("src", png); }
+      else if (editorRef.current) setInkPicture(editorRef.current, k, png);
       flushHtml(); doc.setContent((c) => ({ ...c, html: html(), inks: { ...(c.inks || {}), [k]: pg } }));
       say(wasNew ? "Added. Tap it to keep writing." : "Updated.");
     }} />}
@@ -590,12 +541,29 @@ function Writer({ doc, id, onBack, onOpen, lock }: { doc: DocHandle; id: string;
   </div>;
 }
 
+/** Who else is in this document right now (live typing), and whether it's connected. */
+export function LiveBadge({ people, status }: { people: LivePerson[]; status: string }) {
+  const others = people.filter((p) => !p.you);
+  return <span className="inline-flex shrink-0 items-center gap-1" data-testid="docs-live" title={status === "live" ? (others.length ? `Here now: ${others.map((p) => p.name).join(", ")}` : "Live: changes show up for everyone as they're made") : status === "offline" ? "Offline: your changes go out when you're back" : "Connecting…"}>
+    <span className={`h-2 w-2 rounded-full ${status === "live" ? "bg-emerald-500" : status === "offline" ? "bg-rose-500" : "animate-pulse bg-amber-400"}`} aria-hidden />
+    <span className="flex -space-x-1.5">{others.slice(0, 4).map((p) => <span key={p.clientId} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white ring-2 ring-white" style={{ background: p.color }} aria-label={p.name}>{p.name.slice(0, 1).toUpperCase()}</span>)}</span>
+    {others.length > 4 && <span className="text-[11px] font-semibold text-slate-500">+{others.length - 4}</span>}
+  </span>;
+}
+
 const DOC_CSS = `
+.arise-doc .collaboration-carets__caret { border-left: 2px solid; border-right: 0; margin-left: -1px; margin-right: -1px; pointer-events: none; position: relative; word-break: normal; }
+.arise-doc .collaboration-carets__label { border-radius: 4px 4px 4px 0; color: #fff; font-size: 11px; font-weight: 700; left: -1px; line-height: 1.2; padding: 1px 5px; position: absolute; top: -1.3em; user-select: none; white-space: nowrap; font-family: system-ui, sans-serif; font-style: normal; }
+.arise-doc .collaboration-carets__selection { opacity: .25; }
+.arise-doc.ProseMirror { white-space: pre-wrap; word-wrap: break-word; }
+.arise-doc .ProseMirror-selectednode { outline: 2px solid #38bdf8; }
+.arise-doc p.is-empty:first-child::before { content: ""; }
 .arise-doc h1 { font-size: 20pt; font-weight: 700; margin: 0.5em 0 0.25em; line-height: 1.25; }
 .arise-doc h2 { font-size: 16pt; font-weight: 700; margin: 0.6em 0 0.25em; line-height: 1.3; }
 .arise-doc h3 { font-size: 13.5pt; font-weight: 700; margin: 0.5em 0 0.2em; }
 .arise-doc h4 { font-size: 12pt; font-weight: 700; margin: 0.4em 0 0.2em; }
 .arise-doc p { margin: 0 0 0.45em; }
+.arise-doc li > p { margin: 0; }
 .arise-doc ul { list-style: disc; padding-left: 1.6em; margin: 0 0 0.5em; } .arise-doc ul ul { list-style: circle; } .arise-doc ol { list-style: decimal; padding-left: 1.6em; margin: 0 0 0.5em; } .arise-doc ol ol { list-style: lower-alpha; }
 .arise-doc ul[data-check] { list-style: none; padding-left: 0.4em; }
 .arise-doc ul[data-check] > li { position: relative; padding-left: 1.6em; }
@@ -672,43 +640,43 @@ function tocHtml(root: HTMLElement | null): string {
 }
 
 // ─── Dialogs ───
-function FindReplace({ root, onClose, onChange, say }: { root: HTMLElement | null; onClose: () => void; onChange: () => void; say: (m: string) => void }) {
+function FindReplace({ editor, onClose, say }: { editor: Editor; onClose: () => void; say: (m: string) => void }) {
   const [q, setQ] = useState(""); const [rep, setRep] = useState(""); const [matchCase, setMatchCase] = useState(false);
   const [i, setI] = useState(-1);
-  const hits = useMemo(() => {
-    if (!root || !q) return [] as { node: Text; at: number }[];
-    const out: { node: Text; at: number }[] = [];
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const needle = matchCase ? q : q.toLowerCase();
-    let n: Node | null;
-    while ((n = w.nextNode())) { const t = matchCase ? n.textContent || "" : (n.textContent || "").toLowerCase(); let at = t.indexOf(needle); while (at >= 0) { out.push({ node: n as Text, at }); at = t.indexOf(needle, at + needle.length); } }
-    return out;
-  }, [root, q, matchCase, i]); // eslint-disable-line react-hooks/exhaustive-deps
-  const show = (k: number) => { const h = hits[k]; if (!h) return; const r = document.createRange(); r.setStart(h.node, h.at); r.setEnd(h.node, h.at + q.length); const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(r); (h.node.parentElement as HTMLElement)?.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  const [, setTick] = useState(0);
+  useEffect(() => { const f = () => setTick((t) => t + 1); editor.on("update", f); return () => { editor.off("update", f); }; }, [editor]);
+  const hits = findHits(editor, q, matchCase);
+  const show = (k: number) => { const h = hits[k]; if (!h) return; editor.chain().setTextSelection(h).scrollIntoView().run(); };
   const next = (d: 1 | -1) => { if (!hits.length) { say(`No matches for "${q}".`); return; } const k = (i + d + hits.length) % hits.length; setI(k); show(k); };
-  const replaceOne = () => { const h = hits[i]; if (!h) { next(1); return; } const t = h.node.textContent || ""; h.node.textContent = t.slice(0, h.at) + rep + t.slice(h.at + q.length); onChange(); setI(i - 1); };
-  const replaceEvery = () => { let n = 0; for (const h of [...hits].reverse()) { const t = h.node.textContent || ""; h.node.textContent = t.slice(0, h.at) + rep + t.slice(h.at + q.length); n++; } onChange(); say(`Replaced ${n}.`); setI(-1); };
-  return <Dialog title="Find and replace" onClose={onClose} footer={<><button type="button" className={btnGhost} onClick={replaceOne} disabled={!q}>Replace</button><button type="button" className={btnGhost} onClick={replaceEvery} disabled={!q}>Replace all</button><button type="button" className={btnGhost} onClick={() => next(-1)} disabled={!q}>Previous</button><button type="button" className={btnPrimary} onClick={() => next(1)} disabled={!q}>Next</button></>}>
+  const replaceOne = () => { const h = hits[i]; if (!h) { next(1); return; } editor.chain().insertContentAt(h, rep ? { type: "text", text: rep } : []).run(); setI(i - 1); };
+  const replaceEvery = () => {
+    let n = 0; const tr = editor.state.tr;
+    for (const h of [...hits].reverse()) { if (rep) tr.insertText(rep, h.from, h.to); else tr.delete(h.from, h.to); n++; }
+    editor.view.dispatch(tr); say(`Replaced ${n}.`); setI(-1);
+  };
+  const ro = !editor.isEditable;
+  return <Dialog title={ro ? "Find" : "Find and replace"} onClose={onClose} footer={<>{!ro && <><button type="button" className={btnGhost} onClick={replaceOne} disabled={!q}>Replace</button><button type="button" className={btnGhost} onClick={replaceEvery} disabled={!q}>Replace all</button></>}<button type="button" className={btnGhost} onClick={() => next(-1)} disabled={!q}>Previous</button><button type="button" className={btnPrimary} onClick={() => next(1)} disabled={!q}>Next</button></>}>
     <div className="space-y-3">
       <Label text="Find"><input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setI(-1); }} onKeyDown={(e) => { if (e.key === "Enter") next(e.shiftKey ? -1 : 1); }} className={field} /></Label>
-      <Label text="Replace with"><input value={rep} onChange={(e) => setRep(e.target.value)} className={field} /></Label>
+      {!ro && <Label text="Replace with"><input value={rep} onChange={(e) => setRep(e.target.value)} className={field} /></Label>}
       <label className="flex items-center gap-2"><input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} />Match case</label>
       {q && <p className="text-xs font-semibold text-slate-500">{hits.length ? `${i >= 0 ? `${i + 1} of ` : ""}${hits.length} found` : "No matches"}</p>}
     </div>
   </Dialog>;
 }
 
-function LinkDlg({ onClose, restore, onDone }: { onClose: () => void; restore: () => void; onDone: () => void }) {
-  const [url, setUrl] = useState(""); const [text, setText] = useState(() => window.getSelection()?.toString() || "");
+function LinkDlg({ editor, onClose }: { editor: Editor; onClose: () => void }) {
+  const { from, to } = editor.state.selection;
+  const picked = editor.state.doc.textBetween(from, to, " ");
+  const [url, setUrl] = useState(() => String(editor.getAttributes("link").href || ""));
+  const [text, setText] = useState(picked);
   const go = () => {
     const href = /^(https?:|mailto:|tel:)/i.test(url) ? url : `https://${url}`;
-    restore();
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && sel.toString() === text) document.execCommand("createLink", false, href);
-    else document.execCommand("insertHTML", false, `<a href="${href.replace(/"/g, "&quot;")}">${esc(text || url)}</a>`);
-    onDone(); onClose();
+    if (from !== to && text === picked) editor.chain().focus().extendMarkRange("link").setLink({ href }).run();
+    else editor.chain().focus().insertContent({ type: "text", text: text || url, marks: [{ type: "link", attrs: { href } }] }).run();
+    onClose();
   };
-  return <Dialog title="Link" onClose={onClose} footer={<><button type="button" className={btnGhost} onClick={() => { restore(); document.execCommand("unlink"); onDone(); onClose(); }}>Remove link</button><button type="button" className={btnPrimary} onClick={go} disabled={!url}>Apply</button></>}>
+  return <Dialog title="Link" onClose={onClose} footer={<><button type="button" className={btnGhost} onClick={() => { editor.chain().focus().extendMarkRange("link").unsetLink().run(); onClose(); }}>Remove link</button><button type="button" className={btnPrimary} onClick={go} disabled={!url}>Apply</button></>}>
     <div className="space-y-3"><Label text="Text"><input value={text} onChange={(e) => setText(e.target.value)} className={field} /></Label><Label text="Link"><input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && url) go(); }} placeholder="https://" className={field} /></Label></div>
   </Dialog>;
 }

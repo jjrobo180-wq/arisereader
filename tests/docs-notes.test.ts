@@ -19,15 +19,19 @@ test("the mic records into the document; the summary and whole transcript go in 
   assert.match(docs, /data-testid="docs-record"/);
   assert.match(docs, /const recording = useDocRecording\(\(h, quiet\) => \{ appendHtml\(h\);/);
   assert.match(docs, /<RecordingBar r=\{recording\} \/>/);
-  assert.match(docs, /if \(ed\.current\?\.isConnected\) \{[^\n]*\}\n\s+void \(async \(\) => \{ try \{ const d = await api\.open<DocContent>\(id\);/);
+  // Into the open page (the live editor, Dec 13, 2026), or straight into the saved file if it was closed.
+  assert.match(docs, /if \(e && !e\.isDestroyed && ed\.current\?\.isConnected\) \{ e\.commands\.insertContentAt\(e\.state\.doc\.content\.size[^\n]*\}\n\s+void \(async \(\) => \{ try \{ const d = await api\.open<DocContent>\(id\);/);
   assert.match(read("client/src/components/arise-notes/pages/useNoteRecording.ts"), /full\?\.title \|\| n\.title, quiet, n\.id\);/);
   // Pause, resume, "this part matters" and stop in the bar.
   for (const l of ["Mark this moment as important", "Pause recording", "Resume recording", "Stop and write it up"]) assert.match(bridge, new RegExp(`aria-label="${l}"`));
 });
 
 test("typing @ariserecord, @arisepause, @ariseresume, @arisestop or @arisemark in a document runs it and takes it out", () => {
-  assert.match(docs, /const cmds = takeTypedCommands\(ed\.current\); cmds\.forEach\(\(c\) => recording\.run\(c\)\);/);
-  assert.match(bridge, /t\.data = t\.data\.replace\(COMMAND_RE/);
+  // Since the live editor (Dec 13, 2026) the commands are found in the editor's text and taken out with a change to it.
+  assert.match(docs, /const cmds = takeTypedCommandsPM\(editorRef\.current\); cmds\.forEach\(\(c\) => recording\.run\(c\)\);/);
+  const tip = read("client/src/components/office/docsTiptap.ts");
+  assert.match(tip, /new RegExp\(COMMAND_RE\.source, "gi"\)/);
+  assert.match(tip, /for \(const f of \[\.\.\.found\]\.reverse\(\)\) tr\.delete\(f\.from, f\.to\);/);
 });
 
 test("upload, voice memo, Ask your recordings and a recording's own page open Arise Notes' screens over the document", async () => {
@@ -92,7 +96,7 @@ test("a drawing goes into the document as a picture that remembers its strokes, 
   assert.match(sanitizeHtml('<p><img src="data:image/png;base64,AAAA" data-ink="ink1" style="max-width: 100%"></p>'), /data-ink="ink1"/);
   const c = cleanDoc({ html: "<p>x</p>", inks: { ink1: { id: "p1", paper: "lined", tint: "paper", strokes: [] }, "bad key!": {}, ink2: "nope" } });
   assert.deepEqual(Object.keys(c.inks!), ["ink1"]);
-  assert.match(docs, /const pic = \(e\.target as HTMLElement\)\.closest\("img\[data-ink\]"\);/);
+  assert.match(docs, /if \(node\.type\.name === "image" && node\.attrs\.ink\) \{ const pg = inkOf\(contentRef\.current\.inks\?\.\[node\.attrs\.ink\]\);/);
   assert.match(docs, /label: "Handwriting or drawing…"/);
   assert.match(docs, /label: "Photo to write on…"/);
   // A drawing deleted from the document is forgotten when it saves.

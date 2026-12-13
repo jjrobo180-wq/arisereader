@@ -24,7 +24,7 @@ export const docsApi = (token: string | null) => ({
   list: (kind?: DocKind, trash = false) => call<{ docs: DocEntry[] }>(token, `/api/docs?${kind ? `kind=${kind}&` : ""}${trash ? "trash=1" : ""}`).then((r) => r.docs),
   create: (kind: DocKind, name: string, content: unknown, madeBy?: "ai") => call<{ doc: DocEntry }>(token, "/api/docs", { method: "POST", body: JSON.stringify({ kind, name, content, ...(madeBy ? { madeBy } : {}) }) }).then((r) => r.doc),
   open: <C>(id: string) => call<DocEntry & { content: C; access?: "view" | "edit" }>(token, docUrl(id)),
-  save: (id: string, body: { name?: string; content?: unknown; baseUpdatedAt?: string; force?: boolean; starred?: boolean; folder?: string | null; pinned?: boolean; color?: string | null; locked?: boolean }) => call<{ doc: DocEntry }>(token, docUrl(id), { method: "PUT", body: JSON.stringify(body) }).then((r) => r.doc),
+  save: (id: string, body: { name?: string; content?: unknown; baseUpdatedAt?: string; force?: boolean; starred?: boolean; folder?: string | null; pinned?: boolean; color?: string | null; locked?: boolean; live?: boolean }) => call<{ doc: DocEntry }>(token, docUrl(id), { method: "PUT", body: JSON.stringify(body) }).then((r) => r.doc),
   folders: () => call<{ folders: { id: string; name: string }[] }>(token, "/api/docs-folders").then((r) => r.folders),
   saveFolders: (folders: { id: string; name: string }[]) => call<{ folders: { id: string; name: string }[] }>(token, "/api/docs-folders", { method: "PUT", body: JSON.stringify({ folders }) }).then((r) => r.folders),
   trash: (id: string) => call<{ ok: true }>(token, `/api/docs/${id}`, { method: "DELETE" }),
@@ -84,6 +84,8 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
   const [access, setAccessState] = useState<"owner" | "view" | "edit">("owner");
   const accessRef = useRef<"owner" | "view" | "edit">("owner");
   const [sharedNow, setSharedNow] = useState(false);
+  /** Edited live (lib/liveDoc.ts): everyone has the same copy, so saving it never waits on anyone else's. */
+  const liveRef = useRef(false);
 
   useEffect(() => {
     if (!id) return;
@@ -123,7 +125,7 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     dirty.current = false;
     setState("saving");
     const snap = latest.current;
-    const run = api.save(id, { name: snap.name, content: snap.content, baseUpdatedAt: base.current, force }).then((doc) => {
+    const run = api.save(id, { name: snap.name, content: snap.content, baseUpdatedAt: base.current, force: force || liveRef.current, ...(liveRef.current ? { live: true } : {}) }).then((doc) => {
       base.current = doc.updatedAt;
       baseContent.current = snap.content;
       merges.current = 0;
@@ -194,7 +196,7 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     if (!id || !sharedNow) return;
     let alive = true;
     const tick = window.setInterval(async () => {
-      if (dirty.current || saving.current || document.visibilityState === "hidden") return;
+      if (liveRef.current || dirty.current || saving.current || document.visibilityState === "hidden") return;
       try {
         const doc = await api.open<C>(id);
         if (!alive || dirty.current || saving.current || doc.updatedAt === base.current) return;
@@ -210,6 +212,10 @@ export function useCloudDoc<C>(id: string | null, clean: (raw: unknown) => C) {
     content, name, setContent, setName, state, error, loading,
     /** "owner" for my own file; "edit" or "view" for one someone shared with me. */
     access,
+    /** Shared with anyone (mine or theirs): the file is edited live. */
+    shared: sharedNow,
+    /** Being edited live: saves go straight through, and nothing is polled. */
+    setLive: (on: boolean) => { liveRef.current = on; },
     /** Turned on once I share it, so other people's changes start showing up. */
     markShared: (on: boolean) => setSharedNow(on || isSharedId(id || "")),
     flush: () => save(),

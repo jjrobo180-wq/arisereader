@@ -64,3 +64,21 @@ test("two people type into one file and see each other's letters at once", async
     assert.equal(again.text(), ">Hello world"); again.ws.close(); await wait();
   } finally { close(); }
 });
+
+test("Docs is a live editor: a shared document joins its live room with everyone's cursors; mine alone stays as it was", async () => {
+  const { readFileSync } = await import("node:fs");
+  const docs = readFileSync("client/src/components/office/DocsEditor.tsx", "utf8");
+  const tip = readFileSync("client/src/components/office/docsTiptap.ts", "utf8");
+  assert.match(docs, /const live = doc\.shared && !lock\.locked;/);
+  assert.match(docs, /new LiveRoom\(id, token,/);
+  assert.match(docs, /<EditorContent editor=\{editor\}/);
+  assert.doesNotMatch(docs, /contentEditable suppressContentEditableWarning/);
+  assert.match(tip, /Collaboration\.configure\(\{ document: live\.room\.doc, field: "default" \}\)/);
+  assert.match(tip, /CollaborationCaret\.configure/);
+  // The saved HTML stays what Docs always kept: checklists, page breaks and handwriting.
+  assert.match(tip, /\["ul", mergeAttributes\(HTMLAttributes, \{ "data-check": "" \}\), 0\]/);
+  assert.match(tip, /\["div", \{ "data-page-break": "" \}\]/);
+  assert.match(tip, /"data-ink": a\.ink/);
+  const lib = readFileSync("client/src/lib/cloudDocs.ts", "utf8");
+  assert.match(lib, /force: force \|\| liveRef\.current, \.\.\.\(liveRef\.current \? \{ live: true \} : \{\}\)/);
+});
