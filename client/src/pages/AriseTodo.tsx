@@ -244,6 +244,7 @@ import { HubMenuHide, HubMenuShow, useHubMenu } from "@/components/HubMenuToggle
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
 import { useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
+import { roleOf } from "@shared/hubMirror";
 import { lifeSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { hubPeople, lifeItems, linkables, setLifeItems } from "@shared/ariseLink";
@@ -458,7 +459,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const goToSiteHome = () => onTodoSite ? window.location.assign("/") : navigate("/");
   /** The plugin waiting on "Remove it from your menu?" (asked in the page; see removeFromMenu). */
   const [removing, setRemoving] = useState<{ label: string; run: () => void } | null>(null);
-  const sync = useTodoCloud<Data>({ userId: user?.id, token: user ? token : null, blank: fresh, isValid: isValidTodo, space });
+  // A mirrored sub-hub (shared/hubMirror.ts) is kept live, and a viewer's changes are never saved.
+  const mirrorRole = custom && customSpace!.mirror && user ? roleOf(customSpace!, Number(user.id)) : null;
+  const sync = useTodoCloud<Data>({ userId: user?.id, token: user ? token : null, blank: fresh, isValid: isValidTodo, space, live: !!mirrorRole, viewOnly: mirrorRole === "viewer" });
   const data = useMemo(() => upgrade(sync.workspace), [sync.workspace]);
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {

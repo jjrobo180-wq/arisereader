@@ -7,12 +7,17 @@
 //   _hubspaces/<id>.ws.json    its workspace and when it was saved
 //   _hubspaces/codes/<CODE>    which hub a code joins
 //   <user>/_hubspaces.json     the hubs this person is in
+//
+// A mirrored hub (shared/hubMirror.ts) has roles: only the owner gets the private things, viewers can't save, and an
+// editor's or manager's save has the private things put back from the saved copy.
 import type { Express, RequestHandler } from "express";
 import type { DocStore } from "./userDocs";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { HUB_CONFLICT, MAX_WORKSPACE_BYTES } from "../shared/hubSave";
-import { cleanFamily } from "../shared/familyHub";
+import { cleanFamily, emptyFamily } from "../shared/familyHub";
 import { validateWorkspace } from "../shared/todoWorkspace";
+import { emptyWorkspace } from "../shared/teacherHub";
+import { canEdit, canManage, cleanMirror, defaultHidden, isMirrorRole, maySetRole, mergeMirrorSave, mirrorView, roleOf } from "../shared/hubMirror";
 import {
   HUB_MAX_MEMBERS, HUB_MAX_OWNED, cleanHubCode, cleanHubColor, cleanHubName, cleanHubSpace, isHubSpaceId, isParent, makeHubCode, makeHubId,
   type HubSpace,
@@ -49,8 +54,17 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
   const saveMeta = (s: HubSpace) => store.write(metaPath(s.id), JSON.stringify(s));
   const mine = async (u: number): Promise<string[]> => { const v = await readJson(minePath(u)); return Array.isArray(v) ? v.filter(isHubSpaceId) : []; };
   const setMine = (u: number, ids: string[]) => store.write(minePath(u), JSON.stringify([...new Set(ids)].slice(0, 200)));
-  /** What a member sees: the code only for the owner. */
-  const view = (s: HubSpace, u: number): HubSpace => { const { code, ...rest } = s; return s.ownerId === u ? s : rest as HubSpace; };
+  /** What a member sees: the code only for the owner (and a mirror's managers). In a mirror, editors and viewers see
+   *  only the owner and themselves in the list of people, and how many there are. */
+  const view = (s: HubSpace, u: number): HubSpace => {
+    if (s.ownerId === u) return s;
+    const role = roleOf(s, u);
+    if (s.mirror && role === "manager") return s;
+    const { code, ...rest } = s;
+    if (!s.mirror) return rest as HubSpace;
+    return { ...rest, members: s.members.filter((m) => m.owner || m.id === u), count: s.members.length } as HubSpace;
+  };
+  const blankOf = (s: HubSpace): Record<string, any> => (s.base === "life" ? emptyFamily() : emptyWorkspace()) as unknown as Record<string, any>;
   const member = (s: HubSpace | null, u: number) => !!s && s.members.some((m) => m.id === u);
   const withNames = async (s: HubSpace): Promise<HubSpace> => {
     const n = await names(s.members.map((m) => m.id)).catch(() => new Map<number, string>());
@@ -115,18 +129,20 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
       if (!s || s.code !== code) { wrongByPerson.fail(String(u)); wrongByPlace.fail(place); return res.status(404).json({ message: "No hub has that code. Check it with the person who sent it." }); }
       if (member(s, u)) return res.json({ space: view(await withNames(s), u) });
       if (s.members.length >= HUB_MAX_MEMBERS) return res.status(409).json({ message: `A hub can have up to ${HUB_MAX_MEMBERS} people.` });
-      const next = await withLock(`space:${s.id}`, async () => { const cur = (await meta(s.id))!; const n = { ...cur, members: [...cur.members, { id: u, name: "Member", owner: false }] }; await saveMeta(n); return n; });
+      const next = await withLock(`space:${s.id}`, async () => { const cur = (await meta(s.id))!; const n = { ...cur, members: [...cur.members, { id: u, name: "Member", owner: false, ...(cur.mirror ? { role: cur.mirror.joinAs } : {}) }] }; await saveMeta(n); return n; });
       await withLock(`mine:${u}`, async () => setMine(u, [...(await mine(u)), s.id]));
       return res.json({ space: view(await withNames(next), u) });
     } catch (e) { return fail(res, "join", e); }
   });
 
-  const owned = async (req: any, res: any, ownerOnly: boolean): Promise<{ u: number; s: HubSpace } | null> => {
+  /** ownerOnly: true for the owner only; "manage": the owner, or a manager of a mirror. */
+  const owned = async (req: any, res: any, ownerOnly: boolean | "manage"): Promise<{ u: number; s: HubSpace } | null> => {
     const u = me(req, res); if (u === null) return null;
     if (!isHubSpaceId(req.params.id)) { res.status(400).json({ message: "That isn't a hub." }); return null; }
     const s = await meta(req.params.id);
     if (!member(s, u)) { res.status(404).json({ code: "NO_HUB", message: "That hub doesn't exist any more, or you're not in it." }); return null; }
-    if (ownerOnly && s!.ownerId !== u) { res.status(403).json({ message: "Only the person who made this hub can do that." }); return null; }
+    const allowed = ownerOnly === "manage" ? s!.ownerId === u || (!!s!.mirror && canManage(roleOf(s!, u))) : !ownerOnly || s!.ownerId === u;
+    if (!allowed) { res.status(403).json({ message: ownerOnly === "manage" ? "Only the owner or a manager of this hub can do that." : "Only the person who made this hub can do that." }); return null; }
     return { u, s: s! };
   };
 
@@ -134,6 +150,7 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
   app.patch("/api/hub-spaces/:id", authMiddleware, async (req: any, res) => {
     try {
       const got = await owned(req, res, false); if (!got) return;
+      if (got.s.mirror && !canManage(roleOf(got.s, got.u))) return res.status(403).json({ message: "This is a mirror: only its owner or a manager can rename or recolour it." });
       const next = await withLock(`space:${got.s.id}`, async () => {
         const cur = (await meta(got.s.id))!;
         const n = { ...cur, ...(req.body?.name !== undefined ? { name: cleanHubName(req.body.name, cur.name) } : {}), ...(req.body?.color !== undefined ? { color: cleanHubColor(req.body.color, cur.color) } : {}) };
@@ -150,7 +167,7 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
   });
   app.post("/api/hub-spaces/:id/code", authMiddleware, async (req: any, res) => {
     try {
-      const got = await owned(req, res, true); if (!got) return;
+      const got = await owned(req, res, "manage"); if (!got) return;
       if (got.s.code) await store.remove([codePath(got.s.code)]).catch(() => {});
       const code = await freshCode(got.s.id);
       const n = await withLock(`space:${got.s.id}`, async () => { const cur = (await meta(got.s.id))!; const x = { ...cur, code }; await saveMeta(x); return x; });
@@ -159,9 +176,11 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
   });
   app.post("/api/hub-spaces/:id/remove", authMiddleware, async (req: any, res) => {
     try {
-      const got = await owned(req, res, true); if (!got) return;
+      const got = await owned(req, res, "manage"); if (!got) return;
       const who = Number(req.body?.userId);
       if (!Number.isSafeInteger(who) || who === got.u) return res.status(400).json({ message: "Choose someone else in the hub." });
+      // A manager can remove editors and viewers, not the owner or another manager.
+      if (got.s.ownerId !== got.u && (who === got.s.ownerId || roleOf(got.s, who) === "manager")) return res.status(403).json({ message: "Only the owner can remove a manager." });
       const n = await withLock(`space:${got.s.id}`, async () => { const cur = (await meta(got.s.id))!; const x = { ...cur, members: cur.members.filter((m) => m.id !== who) }; await saveMeta(x); return x; });
       await withLock(`mine:${who}`, async () => setMine(who, (await mine(who)).filter((x) => x !== got.s.id))).catch(() => {});
       return res.json({ space: view(await withNames(n), got.u) });
@@ -186,6 +205,48 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
     } catch (e) { return fail(res, "delete", e); }
   });
 
+  // Mirroring on or off, who joins as what, and what is kept private: the owner only.
+  app.post("/api/hub-spaces/:id/mirror", authMiddleware, async (req: any, res) => {
+    try {
+      const got = await owned(req, res, true); if (!got) return;
+      const on = req.body?.on !== false;
+      const n = await withLock(`space:${got.s.id}`, async () => {
+        const cur = (await meta(got.s.id))!;
+        let x: HubSpace;
+        if (!on) {
+          // Back to a plain shared hub: everyone in it can change everything again.
+          const { mirror: _gone, ...rest } = cur;
+          x = { ...rest, members: cur.members.map(({ role: _r, ...m }) => m) };
+        } else {
+          const prev = cur.mirror;
+          const mirror = cleanMirror({
+            since: prev?.since || new Date(now()).toISOString(),
+            joinAs: isMirrorRole(req.body?.joinAs) ? req.body.joinAs : prev?.joinAs ?? "viewer",
+            hidden: Array.isArray(req.body?.hidden) ? req.body.hidden : prev?.hidden ?? defaultHidden(cur.base),
+          }, cur.base)!;
+          x = { ...cur, mirror };
+        }
+        await saveMeta(x); return x;
+      });
+      return res.json({ space: view(await withNames(n), got.u) });
+    } catch (e) { return fail(res, "mirror", e); }
+  });
+  app.post("/api/hub-spaces/:id/role", authMiddleware, async (req: any, res) => {
+    try {
+      const got = await owned(req, res, "manage"); if (!got) return;
+      if (!got.s.mirror) return res.status(409).json({ message: "Turn on mirroring to give people roles." });
+      const who = Number(req.body?.userId), to = req.body?.role;
+      if (!Number.isSafeInteger(who) || !isMirrorRole(to)) return res.status(400).json({ message: "Choose a person and a role." });
+      if (!maySetRole(roleOf(got.s, got.u), roleOf(got.s, who), to)) return res.status(403).json({ message: "You can't give that person that role." });
+      const n = await withLock(`space:${got.s.id}`, async () => {
+        const cur = (await meta(got.s.id))!;
+        const x = { ...cur, members: cur.members.map((m) => (m.id === who ? { ...m, role: to } : m)) };
+        await saveMeta(x); return x;
+      });
+      return res.json({ space: view(await withNames(n), got.u) });
+    } catch (e) { return fail(res, "role", e); }
+  });
+
   // The workspace: the same answers as /api/arise-todo/workspace and /api/teacher-hub/workspace.
   app.get("/api/hub-spaces/:id/workspace", authMiddleware, async (req: any, res) => {
     res.set("Cache-Control", "no-store");
@@ -194,7 +255,10 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
       const row = await readJson(wsPath(got.s.id));
       const updatedAt = typeof row?.updatedAt === "string" ? row.updatedAt : null;
       if (typeof req.query?.since === "string" && req.query.since && updatedAt === req.query.since) return res.json({ unchanged: true, updatedAt, seats: null });
-      return res.json({ workspace: row?.workspace ?? (got.s.base === "life" ? null : {}), updatedAt, seats: null });
+      const workspace = row?.workspace ?? (got.s.base === "life" ? null : {});
+      // A mirror: everyone but the owner gets it without the private things.
+      const shown = got.s.mirror && got.s.ownerId !== got.u && workspace ? mirrorView(got.s.base, workspace, got.s.mirror, blankOf(got.s)) : workspace;
+      return res.json({ workspace: shown, updatedAt, seats: null, ...(got.s.mirror ? { role: roleOf(got.s, got.u) } : {}) });
     } catch (e) { return fail(res, "workspace read", e); }
   });
   app.put("/api/hub-spaces/:id/workspace", authMiddleware, async (req: any, res) => {
@@ -203,20 +267,26 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
     if (!workspace || typeof workspace !== "object" || Array.isArray(workspace)) return res.status(400).json({ message: "That isn't a hub to save." });
     try {
       const got = await owned(req, res, false); if (!got) return;
+      const mirrored = got.s.mirror && got.s.ownerId !== got.u ? got.s.mirror : null;
+      if (mirrored && !canEdit(roleOf(got.s, got.u))) return res.status(403).json({ code: "MIRROR_VIEW_ONLY", message: "You can view this mirror, not change it. Ask its owner for edit access." });
       if (got.s.base === "life") {
         if (!validateWorkspace(workspace)) return res.status(400).json({ message: "This hub has invalid task or list data." });
         if (workspace.version === 2) workspace.family = cleanFamily(workspace.family);
       }
-      const body = JSON.stringify(workspace);
-      if (Buffer.byteLength(body) > MAX_WORKSPACE_BYTES) return res.status(413).json({ message: "This hub is too large to save.", code: "hub_too_large" });
+      if (Buffer.byteLength(JSON.stringify(workspace)) > MAX_WORKSPACE_BYTES) return res.status(413).json({ message: "This hub is too large to save.", code: "hub_too_large" });
       const out = await withLock(`ws:${got.s.id}`, async () => {
         const row = await readJson(wsPath(got.s.id));
         const previous = typeof row?.updatedAt === "string" ? row.updatedAt : null;
         if (!overwrite && previous && baseUpdatedAt !== previous) return { conflict: previous };
+        // An editor or manager of a mirror: the private things they weren't sent are put back as they were.
+        const keep = mirrored ? mergeMirrorSave(got.s.base, row?.workspace, workspace, mirrored) : workspace;
+        const body = JSON.stringify(keep);
+        if (Buffer.byteLength(body) > MAX_WORKSPACE_BYTES) return { tooBig: true } as const;
         const at = new Date(Math.max(now(), Date.parse(previous || "") + 1 || 0)).toISOString();
-        await store.write(wsPath(got.s.id), JSON.stringify({ workspace, updatedAt: at }));
+        await store.write(wsPath(got.s.id), JSON.stringify({ workspace: keep, updatedAt: at }));
         return { at };
       });
+      if ("tooBig" in out) return res.status(413).json({ message: "This hub is too large to save.", code: "hub_too_large" });
       if ("conflict" in out) return res.status(409).json({ code: HUB_CONFLICT, message: "Someone changed this hub on another device. Choose which copy to keep.", updatedAt: out.conflict });
       return res.json({ success: true, updatedAt: out.at, workspace: undefined });
     } catch (e) { return fail(res, "workspace save", e); }

@@ -26,7 +26,7 @@ import HubMark from "@/components/HubMark";
 import { ChevronRight, MoreHorizontal, Plus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import type { HubSpace } from "@shared/hubSpaces";
-import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
+import { HUBS_OPEN_EVENT, HubsSheetHost, MirrorMark, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 
 /** Which hub is showing: WorkHub ("hub"), LifeHub ("todo"), FamilyHub ("family") or one of your own ("space:<id>"). */
@@ -87,7 +87,7 @@ export default function HubSwitch({ current, night, list = false }: { current: H
     draggable={!archived} onDragStart={(e) => { setDrag(k.id); e.dataTransfer.effectAllowed = "move"; }} onDragEnd={() => setDrag(null)}
     onDragOver={drag && drag !== k.id ? (e) => e.preventDefault() : undefined} onDrop={drag && drag !== k.id ? (e) => { e.preventDefault(); moveTo(root, drag, k.id); setDrag(null); } : undefined}>
     <a href={hubHash(k.id)} onClick={(e) => switchHub(hubHash(k.id) as `#/hub/${string}`, e)} aria-current={openId === k.id ? "page" : undefined} className="quiet-row quiet-sub" title={`${k.name} (a sub-hub)`} data-testid={`sub-hub-${k.id}`}>
-      <span aria-hidden className="quiet-sub-dot" style={{ background: k.color }} /><span className="truncate">{k.name}</span></a>
+      <span aria-hidden className="quiet-sub-dot" style={{ background: k.color }} /><span className="truncate">{k.name}</span>{k.mirror && <MirrorMark className="ml-auto shrink-0" />}</a>
     <button type="button" onClick={() => setMenuFor(menuFor === k.id ? null : k.id)} aria-haspopup="menu" aria-expanded={menuFor === k.id} aria-label={`${k.name} options`} title="Options" className="quiet-sub-more" data-testid={`sub-hub-more-${k.id}`}><MoreHorizontal className="h-4 w-4" /></button>
     {menuFor === k.id && <>
       <button type="button" aria-hidden tabIndex={-1} className="fixed inset-0 z-[70] cursor-default" onClick={() => setMenuFor(null)} />
@@ -123,11 +123,11 @@ export default function HubSwitch({ current, night, list = false }: { current: H
     return withSubs(hub, builtInName(looks, hub), <a key={hub} href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
       <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>{builtInName(looks, hub)}</span></a>, href);
   };
-  const own = (id: string, name: string, color: string, sub = false) => {
+  const own = (id: string, name: string, color: string, sub = false, mirrored = false) => {
     const on = openId === id || (!list && inside === id);
     return withSubs(id, name, <a key={id} href={hubHash(id)} onClick={(e) => switchHub(hubHash(id) as `#/hub/${string}`, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={sub ? `${name} (a sub-hub)` : name} data-testid={`hub-switch-${id}`}>
       <span className="grid h-[15px] w-[15px] shrink-0 place-items-center rounded-[5px] text-[9px] font-black text-white" style={{ background: color }}>{name.slice(0, 1).toUpperCase()}</span>
-      <span className={list ? "truncate" : sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span></a>);
+      <span className={list ? "truncate" : sub ? "hidden max-w-[8rem] truncate md:inline" : "hidden max-w-[8rem] truncate sm:inline"}>{name}</span>{list && mirrored && <MirrorMark className="ml-auto shrink-0" />}</a>);
   };
   // At night the pill is charcoal like the rest of the night look, not navy (Dec 13, 2026).
   return <nav aria-label="Switch app" className={list ? "flex flex-col gap-px" : `inline-flex max-w-[calc(100vw-9rem)] shrink-0 items-center gap-0.5 overflow-x-auto rounded-xl p-1 ring-1 [scrollbar-width:none] ${night ? "" : "bg-slate-100 ring-slate-200"}`}
@@ -135,7 +135,7 @@ export default function HubSwitch({ current, night, list = false }: { current: H
     {builtIn("work", "hub", "#/workhub", "work")}
     {builtIn("life", "todo", "#/lifehub", "life")}
     {builtIn("family", "family", "#/familyhub", "family", "hub-switch-family")}
-    {topHubs(spaces).map((x) => own(x.id, x.name, x.color))}
+    {topHubs(spaces).map((x) => own(x.id, x.name, x.color, false, !!x.mirror))}
     <button type="button" onClick={() => window.dispatchEvent(new Event(HUBS_OPEN_EVENT))} aria-label="New hub, or manage hubs" title="New hub, or manage hubs"
       className={list ? "quiet-row" : `inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg ${night ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-white hover:text-slate-900"}`} data-testid="hub-switch-add"><Plus className="h-4 w-4" />{list && <span>New hub</span>}</button>
     <HubsSheetHost />

@@ -14,7 +14,7 @@ import { Home as HomeIcon, Plus, Search, ShoppingBag, Sparkles } from "lucide-re
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
-import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
+import { HUBS_OPEN_EVENT, HubsSheetHost, MirrorMark, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
 import { phoneMenuAZ, type PhoneLook, type SideMark } from "@shared/hubLayout";
 import { groupMenu, splitMenuEssentials } from "@shared/menuGroups";
@@ -33,14 +33,14 @@ export function usePhoneLookMenu() {
 }
 
 const HUB_COLORS: Record<"work" | "life" | "family", string> = { work: "#4b3fc8", life: "#0f766e", family: "#c2338a" };
-type HubChip = { id: string; name: string; href: string; color: string; on: boolean; subs: { id: string; name: string; href: string; color: string; on: boolean }[] };
+type HubChip = { id: string; name: string; href: string; color: string; on: boolean; mirror?: boolean; subs: { id: string; name: string; href: string; color: string; on: boolean; mirror?: boolean }[] };
 
 /** The hubs (WorkHub, LifeHub, FamilyHub and your own), for the iPad and Night chips and the rail on the page. */
 export function useHubChips(current: HubSwitchCurrent): HubChip[] {
   const { spaces, looks, menu } = useHubSpaces();
   const openId = current.startsWith("space:") ? current.slice(6) : "";
   const inside = spaces.find((s) => s.id === openId)?.parent ?? null;
-  const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color, on: openId === k.id }));
+  const subs = (root: string) => subHubsOf(spaces, root).filter((k) => !menu.archived.includes(k.id)).map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color, on: openId === k.id, mirror: !!k.mirror }));
   const built: ["work" | "life" | "family", HubSwitchCurrent, string][] = [["work", "hub", "#/workhub"], ["life", "todo", "#/lifehub"], ["family", "family", "#/familyhub"]];
   return [
     ...built.map(([hub, cur, href]) => ({ id: hub, name: builtInName(looks, hub), href, color: looks[hub]?.color || HUB_COLORS[hub], on: current === cur || inside === hub, subs: subs(hub) })),
@@ -73,7 +73,7 @@ export function PhoneRailStrip({ current, className = "" }: { current: HubSwitch
             {mark(h.name, h.color)}<span className="min-w-0 flex-1 truncate">{h.name}</span>{h.on && !sub && <span className="plm-hubmenu-check" aria-hidden>✓</span>}
           </a>
           {h.on && h.subs.map((k) => <a key={k.id} role="menuitem" href={k.href} onClick={(e) => { setOpen(false); go(k.href, e); }} aria-current={k.on ? "page" : undefined} className="plm-hubmenu-sub" data-testid={`phone-rail-${k.id}`}>
-            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: k.color }} /><span className="min-w-0 flex-1 truncate">{k.name}</span>{k.on && <span className="plm-hubmenu-check" aria-hidden>✓</span>}
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: k.color }} /><span className="min-w-0 flex-1 truncate">{k.name}</span>{k.mirror && <MirrorMark className="shrink-0" />}{k.on && <span className="plm-hubmenu-check" aria-hidden>✓</span>}
           </a>)}
         </Fragment>)}
         <div className="plm-hubmenu-line" />

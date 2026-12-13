@@ -14,6 +14,7 @@ import { HubSaver, type SaveView } from "@/lib/hubSaver";
 import { announceSaved, onOtherCopySaved } from "@/lib/paneSync";
 import { markHubOpen, prefetchHub, recallHub, rememberHub, type HubMemKey } from "@/lib/hubMemory";
 import { HUB_REQUIRED } from "@shared/plans";
+import { MIRROR_LIVE_MS } from "@shared/hubMirror";
 import { workspaceBytes } from "@shared/hubSave";
 import { emptyWorkspace, normalizeWorkspace, type Workspace } from "@shared/teacherHub";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -114,9 +115,17 @@ export function prefetchWorkSpace(userId: number | undefined, token: string | nu
   });
 }
 
-export function useHubWorkspace({ enabled, token, userId, space }: { enabled: boolean; token: string | null; userId?: number;
+export function useHubWorkspace({ enabled, token, userId, space, live = false, viewOnly = false }: { enabled: boolean; token: string | null; userId?: number;
   /** One of your own hubs that's like WorkHub (shared/hubSpaces.ts): its own saved copy, kept apart on the phone and in memory. */
-  space?: string }): HubSync {
+  space?: string;
+  /** A mirrored hub (shared/hubMirror.ts): asks for the newest copy every few seconds, so changes show up live. */
+  live?: boolean;
+  /** A mirror's viewer: nothing is saved (the server would refuse), and the next copy from the owner replaces any change. */
+  viewOnly?: boolean }): HubSync {
+  const viewOnlyRef = useRef(viewOnly);
+  viewOnlyRef.current = viewOnly;
+  const liveRef = useRef(live);
+  liveRef.current = live;
   const wsUrl = space ? `${API_BASE}/api/hub-spaces/${space}/workspace` : `${API_BASE}/api/teacher-hub/workspace`;
   const MEM: HubMemKey = space ? `space:${space}` : "work";
   const copyId = space && userId ? `${userId}~${space}` : userId;
@@ -212,7 +221,7 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
         const latest = recallHub<Workspace>(MEM, userId) ?? memo;
         saver.current?.dispose();
         saver.current = makeSaver(latest.saved, latest.updatedAt, live);
-        saver.current.change(memo.pending ? workspaceRef.current : memo.workspace);
+        if (!viewOnlyRef.current) saver.current.change(memo.pending ? workspaceRef.current : memo.workspace);
         window.setTimeout(() => { if (!cancelled) { lastCheck.current = 0; void checkRef.current(); } }, 60);
       })();
       return () => { cancelled = true; leave(); markHubOpen(MEM, userId, false); };
@@ -251,7 +260,7 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
 
   // Every change goes to the saver — once a real copy is showing. (On an instant open the saver can
   // exist before the remembered copy has rendered; the empty placeholder must never be handed over.)
-  useEffect(() => { if (loaded && saver.current) { saver.current.change(workspace); keepCopySoon(); } }, [workspace, loaded, keepCopySoon]);
+  useEffect(() => { if (loaded && saver.current && !viewOnlyRef.current) { saver.current.change(workspace); keepCopySoon(); } }, [workspace, loaded, keepCopySoon]);
 
   /** Leaving WorkHub (for LifeHub, say): what is waiting is saved first, and the copy is kept in
    *  memory so coming back is instant. Not after signing out (there is no token by then). */
@@ -275,7 +284,7 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
     const current = saver.current;
     const key = tokenRef.current;
     if (!current || !key || current.hasUnsaved()) return;
-    if (Date.now() - lastCheck.current < 10_000) return;
+    if (Date.now() - lastCheck.current < (liveRef.current ? MIRROR_LIVE_MS - 500 : 10_000)) return;
     lastCheck.current = Date.now();
     try {
       const since = current.baseUpdatedAt;
@@ -308,7 +317,8 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
     window.addEventListener("online", onOnline);
     window.addEventListener("beforeunload", onBeforeUnload);
     // A tab left open all day still catches up with work done on another device.
-    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, 90_000);
+    // A mirror asks every few seconds, so what the owner (or an editor) changes shows up live.
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, live ? MIRROR_LIVE_MS : 90_000);
     // The other pane (or tab) just saved: catch up now.
     const stopListening = onOtherCopySaved(space ? `space:${space}` : "workhub", userId, () => { lastCheck.current = 0; void check(); });
     return () => {
@@ -319,7 +329,7 @@ export function useHubWorkspace({ enabled, token, userId, space }: { enabled: bo
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.clearInterval(timer);
     };
-  }, [check, keepCopy]);
+  }, [check, keepCopy, live]);
 
   const useNewest = useCallback(async () => {
     const key = tokenRef.current;

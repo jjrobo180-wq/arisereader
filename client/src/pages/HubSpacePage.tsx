@@ -1,8 +1,8 @@
 // One of your own hubs (#/hub/<id>, shared/hubSpaces.ts): the same app as WorkHub or LifeHub, on its own saved
-// things, with the bar that says which hub you're in.
+// things, with the bar that says which hub you're in. A mirrored one (shared/hubMirror.ts) shows "Mirrored · Live".
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useRoute } from "wouter";
-import { HubSpaceContext, useHubSpaces } from "@/lib/hubSpaces";
+import { HubSpaceContext, MirrorPill, useHubSpaces } from "@/lib/hubSpaces";
 import type { HubSpace } from "@shared/hubSpaces";
 
 const TeacherHub = lazy(() => import("./TeacherHub"));
@@ -30,5 +30,6 @@ export default function HubSpacePage() {
     <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#f6f7fc] text-sm font-semibold text-slate-600">Opening {space.name}…</div>}>
       {space.base === "work" ? <TeacherHub key={space.id} /> : <AriseTodo key={space.id} space={`custom:${space.id}`} />}
     </Suspense>
+    {space.mirror && <MirrorPill space={space} />}
   </HubSpaceContext.Provider>;
 }

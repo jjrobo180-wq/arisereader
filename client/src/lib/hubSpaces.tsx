@@ -3,9 +3,10 @@
 // sub-hub" bar, and which hub is open (HubSpaceContext).
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { Check, Copy, Layers, Plus, Trash2, Users, X } from "lucide-react";
+import { Check, Copy, FlipHorizontal2, Layers, Lock, Plus, Trash2, Users, X } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { useAuth } from "@/context/AuthContext";
+import { MIRROR_ROLES, PRIVATE_GROUPS, ROLE_WORDS, canManage, maySetRole, mirrorLine, roleOf, type MirrorRole } from "@shared/hubMirror";
 import { BUILT_IN_NAMES, HUB_COLORS, cleanHubLooks, cleanHubSpace, subHubsOf, type BuiltInHub, type HubBase, type HubLooks, type HubSpace } from "@shared/hubSpaces";
 
 /** The custom hub that's open (null in WorkHub, LifeHub and FamilyHub). */
@@ -69,6 +70,10 @@ const hubApi = (token: string | null, uid: number) => {
     get: (id: string) => one(call(token, `/api/hub-spaces/${id}`)),
     edit: (id: string, patch: { name?: string; color?: string }) => one(call(token, `/api/hub-spaces/${id}`, { method: "PATCH", body: JSON.stringify(patch) })),
     newCode: (id: string) => one(call(token, `/api/hub-spaces/${id}/code`, { method: "POST" })),
+    /** Mirroring (shared/hubMirror.ts): on or off, who joins as what, what stays private. The owner only. */
+    setMirror: (id: string, body: { on: boolean; joinAs?: MirrorRole; hidden?: string[] }) => one(call(token, `/api/hub-spaces/${id}/mirror`, { method: "POST", body: JSON.stringify(body) })),
+    /** A person's role in a mirror (the owner, or a manager for editors and viewers). */
+    setRole: (id: string, userId: number, role: MirrorRole) => one(call(token, `/api/hub-spaces/${id}/role`, { method: "POST", body: JSON.stringify({ userId, role }) })),
     removeMember: (id: string, userId: number) => one(call(token, `/api/hub-spaces/${id}/remove`, { method: "POST", body: JSON.stringify({ userId }) })),
     leave: async (id: string) => { await call(token, `/api/hub-spaces/${id}/leave`, { method: "POST" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
     remove: async (id: string) => { await call(token, `/api/hub-spaces/${id}`, { method: "DELETE" }); set({ spaces: state.spaces.filter((s) => s.id !== id) }, uid); },
@@ -198,27 +203,44 @@ function BuiltInRow({ hub, full, look, onSave }: { hub: BuiltInHub; full: string
 function SpaceRow({ s, all, looks, me, open, onOpen, api, run }: { s: HubSpace; all: HubSpace[]; looks: HubLooks; me: number; open: boolean; onOpen: () => void; api: ReturnType<typeof hubApi>; run: (k: string, fn: () => Promise<unknown>) => Promise<void> }) {
   const [name, setName] = useState(s.name); const [copied, setCopied] = useState(false);
   const owner = s.ownerId === me;
+  const role = roleOf(s, me);
+  const manager = !!s.mirror && canManage(role);
+  // In a mirror only the owner and managers rename, recolour, invite and remove.
+  const canEditLook = !s.mirror || manager;
+  const people = s.count ?? s.members.length;
   const parentName = !s.parent ? "" : s.parent === "work" || s.parent === "life" || s.parent === "family" ? builtInName(looks, s.parent) : all.find((p) => p.id === s.parent)?.name || "a hub";
   useEffect(() => { if (open) void api.get(s.id).catch(() => {}); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="rounded-2xl border border-slate-200 p-3" data-testid={`hubs-row-${s.id}`}>
     <div className="flex items-center gap-2">
       <span className="h-3 w-3 rounded-full" style={{ background: s.color }} />
       <a href={hubHash(s.id)} className="min-w-0 flex-1 truncate text-sm font-bold hover:underline">{s.name}</a>
-      <span className="truncate text-xs text-slate-400">{parentName ? `in ${parentName}` : s.base === "work" ? "like WorkHub" : "like LifeHub"}{s.members.length > 1 ? ` · ${s.members.length} people` : ""}</span>
+      {s.mirror && <MirrorMark className="shrink-0" />}
+      <span className="truncate text-xs text-slate-400">{parentName ? `in ${parentName}` : s.base === "work" ? "like WorkHub" : "like LifeHub"}{people > 1 ? ` · ${people} people` : ""}</span>
       <button type="button" onClick={onOpen} className="rounded-lg px-2 py-1 text-xs font-bold text-indigo-700 hover:bg-indigo-50">{open ? "Close" : "Manage"}</button>
     </div>
     {open && <div className="mt-3 space-y-3 text-sm">
-      <div className="flex gap-2"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Hub name" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400" />
+      {canEditLook && <><div className="flex gap-2"><input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} aria-label="Hub name" className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 outline-none focus:border-slate-400" />
         <button type="button" onClick={() => void run(`n${s.id}`, () => api.edit(s.id, { name }))} className="h-10 rounded-xl bg-slate-900 px-3 font-bold text-white">Rename</button></div>
-      <Swatches value={s.color} onChange={(c) => void run(`c${s.id}`, () => api.edit(s.id, { color: c }))} />
-      {owner && s.code && <div className="rounded-xl bg-indigo-50 p-3"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Share it</p>
+      <Swatches value={s.color} onChange={(c) => void run(`c${s.id}`, () => api.edit(s.id, { color: c }))} /></>}
+      <MirrorSettings s={s} me={me} api={api} run={run} />
+      {(owner || manager) && s.code && <div className="rounded-xl bg-indigo-50 p-3"><p className="text-xs font-bold uppercase tracking-wide text-indigo-700">Share it</p>
         <p className="mt-1 text-slate-600">People join with this code: + → Join.</p>
         <div className="mt-2 flex items-center gap-2"><span className="font-mono text-xl font-bold tracking-[.25em] text-indigo-900">{s.code}</span>
           <button type="button" onClick={() => { void navigator.clipboard?.writeText(s.code!).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 1500); }).catch(() => {}); }} className="inline-flex h-8 items-center gap-1 rounded-lg bg-white px-2 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200">{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy"}</button>
           <button type="button" onClick={() => void run(`k${s.id}`, () => api.newCode(s.id))} className="h-8 rounded-lg px-2 text-xs font-semibold text-indigo-700 hover:bg-white">New code</button></div></div>}
       <div><p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-400"><Users className="h-3.5 w-3.5" />People</p>
-        <ul className="divide-y divide-slate-100">{s.members.map((m) => <li key={m.id} className="flex items-center gap-2 py-1.5"><span className="flex-1">{m.id === me ? "You" : m.name}{m.owner ? " · made it" : ""}</span>
-          {owner && m.id !== me && <button type="button" onClick={() => void run(`r${m.id}`, () => api.removeMember(s.id, m.id))} className="text-xs font-semibold text-rose-600 hover:underline">Remove</button>}</li>)}</ul></div>
+        <ul className="divide-y divide-slate-100">{s.members.map((m) => {
+          const theirs = roleOf(s, m.id);
+          const choices = s.mirror ? MIRROR_ROLES.filter((r) => r === theirs || maySetRole(role, theirs, r)) : [];
+          const mayRemove = m.id !== me && (owner || (manager && theirs !== "owner" && theirs !== "manager"));
+          return <li key={m.id} className="flex items-center gap-2 py-1.5" data-testid={`hubs-person-${m.id}`}><span className="min-w-0 flex-1 truncate">{m.id === me ? "You" : m.name}{m.owner ? " · made it" : ""}</span>
+            {s.mirror && theirs && (choices.length > 1 && m.id !== me
+              ? <select value={theirs} onChange={(e) => void run(`role${m.id}`, () => api.setRole(s.id, m.id, e.target.value as MirrorRole))} aria-label={`${m.name}'s role`} className="h-8 rounded-lg border border-slate-200 bg-white px-1.5 text-xs font-semibold" data-testid={`hubs-role-${m.id}`}>
+                  {choices.map((r) => <option key={r} value={r}>{ROLE_WORDS[r].name}</option>)}</select>
+              : <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{ROLE_WORDS[theirs].name}</span>)}
+            {mayRemove && <button type="button" onClick={() => void run(`r${m.id}`, () => api.removeMember(s.id, m.id))} className="text-xs font-semibold text-rose-600 hover:underline">Remove</button>}</li>;
+        })}</ul>
+        {s.count && s.count > s.members.length ? <p className="pt-1 text-xs text-slate-500">{s.count - s.members.length} more {s.count - s.members.length === 1 ? "person" : "people"} in this mirror.</p> : null}</div>
       {owner ? <button type="button" onClick={() => { if (window.confirm(`Delete ${s.name} for everyone in it? Its things are deleted too. This can't be undone.`)) void run(`d${s.id}`, async () => { await api.remove(s.id); if (window.location.hash.startsWith(hubHash(s.id))) window.location.hash = "#/workhub"; }); }} className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:underline"><Trash2 className="h-3.5 w-3.5" />Delete hub</button>
         : <button type="button" onClick={() => void run(`l${s.id}`, async () => { await api.leave(s.id); if (window.location.hash.startsWith(hubHash(s.id))) window.location.hash = "#/workhub"; })} className="text-xs font-bold text-rose-600 hover:underline">Leave hub</button>}
     </div>}
@@ -316,4 +338,87 @@ export function HubsSheetHost({ say }: { say?: (m: string) => void }): ReactNode
     return () => { window.removeEventListener(HUBS_OPEN_EVENT, o); if (hostClaimed === me) hostClaimed = 0; };
   }, []);
   return open ? <HubsSheet onClose={() => setOpen(false)} say={say} startInside={inside} manage={manage} /> : null;
+}
+
+// ─── Mirrors (shared/hubMirror.ts) ───────────────────────────────────────────
+/** The small mark beside a mirrored hub's name in every list. */
+export function MirrorMark({ className = "" }: { className?: string }) {
+  return <span className={`inline-flex items-center gap-0.5 rounded-full bg-violet-100 px-1.5 py-px text-[10px] font-extrabold uppercase tracking-wide text-violet-700 ${className}`} title="Mirrored: shared live" data-testid="mirror-mark">
+    <FlipHorizontal2 className="h-2.5 w-2.5" aria-hidden />Mirror</span>;
+}
+
+/** Manage › Mirror: on or off, who joins as what, and what stays private (the owner); everyone else sees what it means. */
+function MirrorSettings({ s, me, api, run }: { s: HubSpace; me: number; api: ReturnType<typeof hubApi>; run: (k: string, fn: () => Promise<unknown>) => Promise<void> }) {
+  const owner = s.ownerId === me;
+  const role = roleOf(s, me);
+  if (!owner && !s.mirror) return null;
+  const groups = PRIVATE_GROUPS[s.base];
+  const hidden = s.mirror?.hidden ?? groups.map((g) => g.id);
+  const owner_name = s.members.find((m) => m.owner)?.name || "the owner";
+  return <div className="rounded-xl bg-violet-50 p-3" data-testid="hubs-mirror">
+    <div className="flex items-start gap-2">
+      <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-600 text-white"><FlipHorizontal2 className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-bold uppercase tracking-wide text-violet-700">Mirror</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-slate-700">{s.mirror && role ? mirrorLine(role, owner_name, s.count ?? s.members.length) : "Share this exact hub, live, with your staff or family. You choose who can edit or only view, and private things stay private."}</p>
+      </div>
+      {owner && <button type="button" role="switch" aria-checked={!!s.mirror} aria-label="Mirror this hub" onClick={() => void run(`m${s.id}`, () => api.setMirror(s.id, { on: !s.mirror }))} data-testid="hubs-mirror-switch"
+        className={`relative mt-1 h-6 w-10 shrink-0 rounded-full transition ${s.mirror ? "bg-violet-600" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${s.mirror ? "left-[18px]" : "left-0.5"}`} /></button>}
+    </div>
+    {s.mirror && owner && <div className="mt-3 space-y-3">
+      <label className="flex items-center gap-2 text-[13px] text-slate-700">People who join are
+        <select value={s.mirror.joinAs} onChange={(e) => void run(`j${s.id}`, () => api.setMirror(s.id, { on: true, joinAs: e.target.value as MirrorRole }))} className="h-8 rounded-lg border border-violet-200 bg-white px-1.5 text-xs font-semibold" data-testid="hubs-mirror-join-as">
+          {MIRROR_ROLES.map((r) => <option key={r} value={r}>{ROLE_WORDS[r].name.toLowerCase()}s</option>)}</select></label>
+      <div>
+        <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-violet-700"><Lock className="h-3 w-3" />Keep private</p>
+        <p className="mb-1.5 text-xs text-slate-500">Only you see these. Your passcode, locked notes and apps behind your passcode are always private.</p>
+        <div className="grid gap-1">{groups.map((g) => { const on = hidden.includes(g.id); return <label key={g.id} className="flex items-center gap-2 rounded-lg bg-white px-2 py-1.5 text-[13px]">
+          <input type="checkbox" checked={on} onChange={() => void run(`h${g.id}`, () => api.setMirror(s.id, { on: true, hidden: on ? hidden.filter((x) => x !== g.id) : [...hidden, g.id] }))} className="h-4 w-4 accent-violet-600" data-testid={`hubs-private-${g.id}`} />{g.label}</label>; })}</div>
+      </div>
+      <p className="text-[11px] leading-snug text-slate-500">{MIRROR_ROLES.map((r) => `${ROLE_WORDS[r].name}: ${ROLE_WORDS[r].can.toLowerCase()}`).join(" ")}</p>
+    </div>}
+    {s.mirror && !owner && <p className="mt-2 text-[11px] leading-snug text-slate-500">Changes show up live. Private things in {owner_name}'s hub aren't shared.</p>}
+  </div>;
+}
+
+/**
+ * The pill on a mirrored hub, for the person who made it and everyone looking at it (Dec 13, 2026: "clearly show its
+ * mirrored so the person that made it and the person that views it knows it"): "Mirrored · Live" and their role; a tap
+ * says what that means, and the owner (or a manager) can open the mirror's settings. While it's open the hub's details
+ * are asked for again every 30 seconds, so a new role takes effect without reopening.
+ */
+export function MirrorPill({ space }: { space: HubSpace }) {
+  const { api } = useHubSpaces();
+  const { user } = useAuth();
+  const me = Number(user?.id || 0);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!space.mirror) return;
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") void api.get(space.id).catch(() => {}); }, 30_000);
+    return () => window.clearInterval(t);
+  }, [space.id, !!space.mirror]); // eslint-disable-line react-hooks/exhaustive-deps
+  const role = roleOf(space, me);
+  if (!space.mirror || !role) return null;
+  const ownerName = space.members.find((m) => m.owner)?.name || "the owner";
+  const people = space.count ?? space.members.length;
+  return createPortal(<div className="pointer-events-none fixed inset-x-0 z-[58] flex justify-center px-3 bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] lg:bottom-4" data-testid="mirror-pill">
+    <div className="pointer-events-auto max-w-sm">
+      {open && <div className="mb-2 rounded-2xl bg-white p-3 text-[13px] leading-snug text-slate-700 shadow-xl ring-1 ring-violet-200" role="dialog" aria-label="About this mirror" data-testid="mirror-pill-card">
+        <p className="font-bold text-slate-900">{role === "owner" ? "You're mirroring this hub" : `A mirror of ${ownerName}'s hub`}</p>
+        <p className="mt-1">{role === "owner" ? mirrorLine(role, ownerName, people) : `You're ${role === "editor" ? "an" : "a"} ${ROLE_WORDS[role].name.toLowerCase()}: ${ROLE_WORDS[role].can.toLowerCase()}`}</p>
+        <p className="mt-1 text-xs text-slate-500">{role === "owner" ? "Everything you change shows up for them within seconds. What you keep private never leaves your account." : "Changes show up here within seconds. Private things in it aren't shared with you."}
+          {role === "viewer" ? " Anything you change here isn't saved." : ""}</p>
+        <div className="mt-2 flex gap-2">
+          {canManage(role) && <button type="button" onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent(HUBS_OPEN_EVENT, { detail: { manage: space.id } })); }} className="h-8 rounded-lg bg-violet-600 px-3 text-xs font-bold text-white">People and privacy</button>}
+          <button type="button" onClick={() => setOpen(false)} className="h-8 rounded-lg px-3 text-xs font-semibold text-slate-600 hover:bg-slate-100">Close</button>
+        </div>
+      </div>}
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="mx-auto flex h-8 items-center gap-1.5 rounded-full bg-violet-600 pl-2 pr-3 text-xs font-bold text-white shadow-lg shadow-violet-900/20" data-testid="mirror-pill-button">
+        <FlipHorizontal2 className="h-3.5 w-3.5" aria-hidden />
+        <span>Mirrored</span>
+        <span className="inline-flex items-center gap-1 text-violet-100"><span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-300" />Live</span>
+        <span className="rounded-full bg-white/20 px-1.5 py-px text-[10px] uppercase tracking-wide">{role === "owner" ? (people > 1 ? `${people - 1} see it` : "Yours") : ROLE_WORDS[role].name}</span>
+      </button>
+    </div>
+  </div>, document.body);
 }

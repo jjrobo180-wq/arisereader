@@ -258,6 +258,7 @@ import { quietMenu } from "@shared/hubLayout";
 import { FocusButton, FocusExit } from "@/components/FocusMode";
 import { AriseLink } from "@/lib/ariseLink";
 import { useHubSetupSource, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
+import { roleOf } from "@shared/hubMirror";
 import { workSetup } from "@shared/hubSpaces";
 import { useKitFlowSource } from "@/components/plugin-kit/kitFlow";
 import { cleanClasses as cleanLessonClasses } from "@shared/lessonPlanner";
@@ -699,7 +700,9 @@ function TeacherHubPage() {
   // What stays paid is the A.R.I.S.E. programs inside, not the hub itself.
   const canUseHub = isHubAccount(user);
   // Opening the Hub and keeping it saved (see useHubWorkspace).
-  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id, space: space?.id });
+  // A mirrored sub-hub (shared/hubMirror.ts) is kept live, and a viewer's changes are never saved.
+  const mirrorRole = space?.mirror && user ? roleOf(space, Number(user.id)) : null;
+  const sync = useHubWorkspace({ enabled: canUseHub, token, userId: user?.id, space: space?.id, live: !!mirrorRole, viewOnly: mirrorRole === "viewer" });
   const { workspace, setWorkspace: setWorkspaceRaw, loaded, loadError, needsPlan, seats, view, bytes } = sync;
   // In the iPhone app, reminders are scheduled on the phone and redone a few seconds after each change.
   useEffect(() => {

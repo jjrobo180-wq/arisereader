@@ -3,13 +3,16 @@
 // sub-hub: a team inside WorkHub, one per location of a company). Each is the same app as the hub it's like
 // (WorkHub's or LifeHub's screens, themes, settings and layouts) with its own saved things, and can be shared:
 // people join with the hub's code. WorkHub, LifeHub and FamilyHub can be renamed and recoloured too.
+// A hub can be mirrored (shared/hubMirror.ts): shared live with roles, and private things left out.
 //
 // The server keeps each hub (server/hubSpaces.ts); a new one starts with the setup of the hub it's made from
 // (menu, layout, theme, plugins, settings) and none of its things (setupOf below).
 
+import { cleanMirror, isMirrorRole, type HubMirror, type MirrorRole } from "./hubMirror";
+
 export type HubBase = "work" | "life";
 export type BuiltInHub = "work" | "life" | "family";
-export type HubMember = { id: number; name: string; owner: boolean };
+export type HubMember = { id: number; name: string; owner: boolean; /** In a mirrored hub (shared/hubMirror.ts): manager, editor or viewer. */ role?: MirrorRole };
 export type HubSpace = {
   id: string;
   name: string;
@@ -19,9 +22,13 @@ export type HubSpace = {
   parent: BuiltInHub | string | null;
   ownerId: number;
   members: HubMember[];
-  /** The code people join with (only the owner is sent it). */
+  /** The code people join with (only the owner, and a mirror's managers, are sent it). */
   code?: string;
   createdAt: string;
+  /** Mirrored (shared/hubMirror.ts): everyone sees it live, with roles, and private things left out. */
+  mirror?: HubMirror;
+  /** How many people are in it, when the list sent is cut short (a mirror's editors and viewers see only the owner and themselves). */
+  count?: number;
 };
 
 export const HUB_COLORS = ["#4f46e5", "#7c3aed", "#db2777", "#e11d48", "#ea580c", "#d97706", "#16a34a", "#0d9488", "#0284c7", "#475569"] as const;
@@ -43,11 +50,15 @@ export function cleanHubSpace(raw: unknown): HubSpace | null {
   const r = raw as any;
   if (!isHubSpaceId(r.id) || (r.base !== "work" && r.base !== "life") || !Number.isSafeInteger(Number(r.ownerId))) return null;
   const members: HubMember[] = Array.isArray(r.members) ? r.members.filter((m: any) => m && Number.isSafeInteger(Number(m.id))).slice(0, HUB_MAX_MEMBERS)
-    .map((m: any) => ({ id: Number(m.id), name: String(m.name || "Member").slice(0, 80), owner: Number(m.id) === Number(r.ownerId) })) : [];
+    .map((m: any) => ({ id: Number(m.id), name: String(m.name || "Member").slice(0, 80), owner: Number(m.id) === Number(r.ownerId),
+      ...(isMirrorRole(m.role) && Number(m.id) !== Number(r.ownerId) ? { role: m.role } : {}) })) : [];
+  const mirror = cleanMirror(r.mirror, r.base);
   return {
     id: r.id, name: cleanHubName(r.name), color: cleanHubColor(r.color), base: r.base, parent: isParent(r.parent) && r.parent !== r.id ? r.parent : null,
     ownerId: Number(r.ownerId), members, ...(typeof r.code === "string" && cleanHubCode(r.code) ? { code: cleanHubCode(r.code) } : {}),
     createdAt: typeof r.createdAt === "string" ? r.createdAt : "",
+    ...(mirror ? { mirror } : {}),
+    ...(Number.isSafeInteger(r.count) && r.count > 0 ? { count: Math.min(r.count, HUB_MAX_MEMBERS) } : {}),
   };
 }
 
