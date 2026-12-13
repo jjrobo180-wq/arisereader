@@ -118,3 +118,46 @@ alter table public.biz_shares enable row level security;
 
 alter table public.biz_invites add column if not exists object_id text;
 alter table public.biz_invites add column if not exists share_level text check (share_level in ('view', 'comment', 'edit'));
+
+-- Part 3 (Dec 12, 2026): what happened (activity), each person's inbox (mentions, shares, comments), and comments.
+create table if not exists public.biz_activity (
+  id text primary key,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  object_id text,
+  actor integer not null,
+  verb text not null,
+  detail jsonb not null default '{}'::jsonb,
+  at timestamptz not null default now()
+);
+create index if not exists biz_activity_workspace_idx on public.biz_activity (workspace_id, at desc);
+create index if not exists biz_activity_object_idx on public.biz_activity (object_id, at desc);
+alter table public.biz_activity enable row level security;
+
+create table if not exists public.biz_inbox (
+  id text primary key,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  user_id integer not null,
+  kind text not null check (kind in ('mention', 'share', 'comment')),
+  object_id text,
+  actor integer not null,
+  text text not null default '',
+  at timestamptz not null default now(),
+  read_at timestamptz
+);
+create index if not exists biz_inbox_user_idx on public.biz_inbox (user_id, workspace_id, at desc);
+alter table public.biz_inbox enable row level security;
+
+create table if not exists public.biz_comments (
+  id text primary key,
+  workspace_id text not null references public.biz_workspaces (id) on delete cascade,
+  object_id text not null references public.biz_objects (id) on delete cascade,
+  author integer not null,
+  body text not null,
+  mentions jsonb not null default '[]'::jsonb,
+  at timestamptz not null default now(),
+  edited_at timestamptz,
+  deleted_at timestamptz,
+  resolved boolean not null default false
+);
+create index if not exists biz_comments_object_idx on public.biz_comments (object_id, at);
+alter table public.biz_comments enable row level security;

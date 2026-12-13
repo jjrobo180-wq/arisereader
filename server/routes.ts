@@ -147,6 +147,7 @@ import { registerHubSpaceRoutes } from "./hubSpaces";
 import { supabaseBizDb } from "./business/db";
 import { inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
 import { registerBusinessItemRoutes } from "./business/items";
+import { registerBusinessInboxRoutes } from "./business/events";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
@@ -1851,6 +1852,7 @@ export async function registerRoutes(
   };
   registerBusinessRoutes(app, authMiddleware, bizDeps);
   registerBusinessItemRoutes(app, authMiddleware, bizDeps);
+  registerBusinessInboxRoutes(app, authMiddleware, bizDeps);
   // Share links from LifeHub (a poll to vote in, a list, the calendar, bills, a trip...) that family open without an account.
   const todoOwnerAllowed = async (id: number) => {
     const owner: any = await storage.getUser(id);

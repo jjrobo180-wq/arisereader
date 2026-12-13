@@ -11,7 +11,7 @@ import { haptic } from "@/lib/haptics";
 import { lockPageScroll } from "@/lib/scrollLock";
 
 export const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', system-ui, sans-serif";
-export type BizTab = "home" | "docs" | "people" | "teams" | "settings";
+export type BizTab = "home" | "docs" | "inbox" | "people" | "teams" | "settings";
 
 export type BizCtx = {
   ws: BizWorkspaceView; me: BizMe | null; api: BizApi; userId: number; busy: boolean;
@@ -21,6 +21,9 @@ export type BizCtx = {
   toast: (text: string, bad?: boolean) => void;
   go: (tab: BizTab) => void;
   /** Switches to another of my workspaces. */ openWorkspace: (id: string) => void;
+  /** Opens a page or doc from anywhere (the inbox, search, activity): Docs opens it. */ openItem: (oid: string) => void;
+  /** The item waiting to be opened by Docs, and clearing it once it's open. */ pendingOpen: string | null; clearPending: () => void;
+  /** Unread lines in my inbox, for the tab's badge. */ unread: number; setUnread: (n: number) => void;
 };
 export const BizContext = createContext<BizCtx | null>(null);
 export function useBiz(): BizCtx { const c = useContext(BizContext); if (!c) throw new Error("outside the Business Hub"); return c; }

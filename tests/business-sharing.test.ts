@@ -184,7 +184,7 @@ test("the hub has Docs & Wiki, its editor saves over the version seen, and share
   const read = (p: string) => require("node:fs").readFileSync(p, "utf8") as string;
   const hub = read("client/src/pages/BusinessHub.tsx");
   assert.match(hub, /id: "docs", label: "Docs"/);
-  assert.match(hub, /ws\?\.me\.role === "guest" && t\.id === "teams"/, "guests have no Teams tab");
+  assert.match(read("client/src/components/business/BizPeople.tsx"), /ws\.me\.role !== "guest" && <div role="tablist"/, "guests have no Teams");
   const page = read("client/src/components/business/BizPage.tsx");
   assert.match(page, /baseVersion: overVersion \?\? sent\.version/, "a save names the version it was made over");
   assert.match(page, /Someone else changed this page/, "and a turned-back save asks whose version to keep");

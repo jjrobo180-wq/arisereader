@@ -9,7 +9,8 @@ import type { Express, RequestHandler } from "express";
 import { randomInt, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "../attemptLimiter";
 import { BizClash, type BizDb } from "./db";
-import { shareWith, type BizDeps } from "./workspaces";
+import type { BizDeps } from "./workspaces";
+import { activityView, logActivity, notify, type BizActivityRow } from "./events";
 import { accessTo, atLeast, canShareAt, chainOf, generalOf, isGeneral, isShareLevel, type AccessItem, type BizLevel } from "../../shared/business/access";
 import { can, type BizActor } from "../../shared/business/roles";
 import {
@@ -128,6 +129,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       };
       await db.insert("biz_objects", row);
       c.items.push(row); c.byId.set(row.id, row);
+      await logActivity(db, { workspace_id: c.ws.id, object_id: row.id, actor: c.u, verb: "created", detail: { title: row.title, kind } }, now());
       return res.json({ item: view(c, row) });
     } catch (e) { return fail(res, "new", e); }
   });
@@ -181,6 +183,11 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       } else await db.update("biz_objects", { id: i.id }, patch);
       const saved = (await db.select<BizItemRow>("biz_objects", { id: i.id }))[0] ?? { ...i, ...patch };
       c.byId.set(i.id, saved);
+      const base = { workspace_id: c.ws.id, object_id: i.id, actor: c.u };
+      if (patch.body !== undefined) await logActivity(db, { ...base, verb: "edited" }, now());
+      else if (patch.title !== undefined && patch.title !== i.title) await logActivity(db, { ...base, verb: "renamed", detail: { from: i.title, to: patch.title } }, now());
+      if (patch.parent_id !== undefined && patch.parent_id !== i.parent_id) await logActivity(db, { ...base, verb: "moved", detail: { to: patch.parent_id } }, now());
+      if (patch.general !== undefined) await logActivity(db, { ...base, verb: "shared", detail: { general: patch.general } }, now());
       return res.json({ item: view(c, saved) });
     } catch (e) { return fail(res, "save", e); }
   });
@@ -192,6 +199,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       const i = itemFor(c, req, res, "full"); if (!i) return;
       if (!deleteAllowed(c, i)) return res.status(403).json({ message: "You can't delete this. Ask whoever made it, or an admin." });
       await db.update("biz_objects", { id: i.id }, { deleted_at: iso(now()), deleted_by: c.u });
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "trashed" }, now());
       return res.json({ ok: true });
     } catch (e) { return fail(res, "trash", e); }
   });
@@ -205,6 +213,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       await db.update("biz_objects", { id: i.id }, { deleted_at: null, deleted_by: null, ...(parentGone ? { parent_id: null } : {}) });
       const saved = (await db.select<BizItemRow>("biz_objects", { id: i.id }))[0];
       c.byId.set(i.id, saved);
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "restored" }, now());
       return res.json({ item: view(c, saved) });
     } catch (e) { return fail(res, "restore", e); }
   });
@@ -242,6 +251,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       if (!n) return res.status(409).json({ code: "changed", message: "Someone else changed this just now. Try again." });
       const saved = (await db.select<BizItemRow>("biz_objects", { id: i.id }))[0];
       c.byId.set(i.id, saved);
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "reverted", detail: { version: v.version } }, now());
       return res.json({ item: view(c, saved) });
     } catch (e) { return fail(res, "put back", e); }
   });
@@ -268,19 +278,25 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
         if (had) await db.update("biz_shares", { id: had.id }, { level: row.level, expires_at: row.expires_at });
         else await db.insert("biz_shares", { id: makeShareId(rand), ...row });
       };
+      // Who gets "<name> shared … with you" in their inbox.
+      let targets: number[] = [];
+      let sharedTo = "";
       if (to.link === true) {
         if (!can(c.actor, "share.outside")) return res.status(403).json({ message: "You can't share outside the company." });
+        sharedTo = "link";
         const pw = typeof req.body?.password === "string" ? req.body.password : "";
         if (pw && (pw.length < 4 || pw.length > 100)) return res.status(400).json({ message: "Use a password of 4 to 100 characters." });
         await db.insert("biz_shares", { id: makeShareId(rand), ...base, to_kind: "link", to_user: null, to_team: null, level: "view", token: makeLinkToken(rand), password_hash: pw ? hashLinkPassword(pw) : null });
       } else if (isBizId(to.teamId, "t")) {
         if (!(await db.select("biz_teams", { id: to.teamId, workspace_id: c.ws.id })).length) return res.status(404).json({ message: "That team isn't here." });
         await upsert({ to_kind: "team", to_team: to.teamId }, { ...base, to_kind: "team", to_user: null, to_team: to.teamId });
+        targets = (await db.select<any>("biz_team_members", { team_id: to.teamId })).map((t) => Number(t.user_id)); sharedTo = "team";
       } else if (Number.isSafeInteger(Number(to.userId)) && to.userId !== undefined) {
         const who = cleanMemberRow((await db.select("biz_members", { workspace_id: c.ws.id, user_id: Number(to.userId) }))[0]);
         if (!who || who.status !== "active") return res.status(404).json({ message: "That person isn't in this workspace." });
         if (who.role === "guest" && !(can(c.actor, "guests.invite") || can(c.actor, "share.outside"))) return res.status(403).json({ message: "You can't share with guests." });
         await upsert({ to_kind: "user", to_user: who.user_id }, { ...base, to_kind: "user", to_user: who.user_id, to_team: null });
+        targets = [who.user_id]; sharedTo = "person";
       } else if (to.email !== undefined) {
         const email = cleanInviteEmail(to.email);
         if (!email) return res.status(400).json({ message: "Enter an email address." });
@@ -288,7 +304,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
         const members = (await db.select("biz_members", { workspace_id: c.ws.id, status: "active" })).map(cleanMemberRow).filter((x): x is BizMemberRow => !!x);
         const info = await deps.people(members.map((x) => x.user_id)).catch(() => new Map<number, { name: string; email: string | null }>());
         const known = members.find((x) => (info.get(x.user_id)?.email || "").toLowerCase() === email);
-        if (known) await upsert({ to_kind: "user", to_user: known.user_id }, { ...base, to_kind: "user", to_user: known.user_id, to_team: null });
+        if (known) { await upsert({ to_kind: "user", to_user: known.user_id }, { ...base, to_kind: "user", to_user: known.user_id, to_team: null }); targets = [known.user_id]; sharedTo = "person"; }
         else {
           if (!can(c.actor, "guests.invite")) return res.status(403).json({ message: "You can't invite guests. Ask a manager." });
           let inv: BizInviteRow | null = null;
@@ -300,10 +316,16 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
           const link = inviteLink(deps.origin, inv.id);
           const from = (await deps.people([c.u]).catch(() => new Map())).get(c.u)?.name || "Someone";
           const emailed = deps.sendInvite ? await deps.sendInvite(email, { workspace: c.ws.name, from, role: "guest", link }).catch(() => false) : false;
+          await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "shared", detail: { to: "guest", level: give } }, now());
           const fresh = await ctx(req, res); if (!fresh) return;
           return res.json({ item: view(fresh, fresh.byId.get(i.id)!), invited: { email, emailed, link } });
         }
       } else return res.status(400).json({ message: "Choose who to share it with." });
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "shared", detail: { to: sharedTo, level: give } }, now());
+      if (targets.length) {
+        const me = (await deps.people([c.u]).catch(() => new Map())).get(c.u)?.name || "Someone";
+        await notify(db, targets.map((u) => ({ workspace_id: c.ws.id, user_id: u, kind: "share" as const, object_id: i.id, actor: c.u, text: `${me} shared “${i.title}” with you` })), now());
+      }
       const fresh = await ctx(req, res); if (!fresh) return;
       return res.json({ item: view(fresh, fresh.byId.get(i.id)!) });
     } catch (e) { return fail(res, "share", e); }
@@ -318,9 +340,144 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       // Full access removes any share; editing access removes the ones it could have given.
       if (access(c, i.id) !== "full" && (s.to_kind === "link" || Number(s.created_by) !== c.u)) return res.status(403).json({ message: "Only people with full access can remove that." });
       await db.remove("biz_shares", { id: s.id });
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "unshared", detail: { to: s.to_kind } }, now());
       const fresh = await ctx(req, res); if (!fresh) return;
       return res.json({ item: view(fresh, fresh.byId.get(i.id)!) });
     } catch (e) { return fail(res, "unshare", e); }
+  });
+
+  // --- activity, comments, who's viewing, search ---
+
+  /** What happened to one item, or (with no item) in the workspace, keeping only what I can open. */
+  const activityFor = async (c: Ctx, objectId: string | null) => {
+    const rows = await db.select<BizActivityRow>("biz_activity", objectId ? { workspace_id: c.ws.id, object_id: objectId } : { workspace_id: c.ws.id }, { order: ["at", "desc"], limit: objectId ? 100 : 400 });
+    return rows.filter((r) => !r.object_id ? c.m.role !== "guest" : c.byId.has(r.object_id) && !inTrash(r.object_id, c.byId) && access(c, r.object_id) !== "none").slice(0, 150).map(activityView);
+  };
+  app.get("/api/business/workspaces/:id/items/:oid/activity", authMiddleware, async (req: any, res) => {
+    res.set("Cache-Control", "no-store");
+    try { const c = await ctx(req, res); if (!c) return; const i = itemFor(c, req, res, "view"); if (!i) return; return res.json({ activity: await activityFor(c, i.id) }); }
+    catch (e) { return fail(res, "activity", e); }
+  });
+  app.get("/api/business/workspaces/:id/activity", authMiddleware, async (req: any, res) => {
+    res.set("Cache-Control", "no-store");
+    try { const c = await ctx(req, res); if (!c) return; return res.json({ activity: await activityFor(c, null), titles: Object.fromEntries(c.items.map((i) => [i.id, i.title])) }); }
+    catch (e) { return fail(res, "activity", e); }
+  });
+
+  type CommentRow = { id: string; workspace_id: string; object_id: string; author: number; body: string; mentions: number[]; at: string; edited_at: string | null; deleted_at: string | null; resolved: boolean };
+  const commentView = (r: CommentRow) => ({ id: r.id, author: Number(r.author), body: r.body, mentions: (r.mentions ?? []).map(Number), at: r.at, editedAt: r.edited_at, resolved: !!r.resolved });
+  const commentsOf = async (i: BizItemRow) => (await db.select<CommentRow>("biz_comments", { object_id: i.id }, { order: ["at", "asc"] })).filter((r) => !r.deleted_at).map(commentView);
+
+  app.get("/api/business/workspaces/:id/items/:oid/comments", authMiddleware, async (req: any, res) => {
+    res.set("Cache-Control", "no-store");
+    try { const c = await ctx(req, res); if (!c) return; const i = itemFor(c, req, res, "view"); if (!i) return; return res.json({ comments: await commentsOf(i) }); }
+    catch (e) { return fail(res, "comments", e); }
+  });
+  // A comment, with @mentions: each person mentioned who can open the item gets it in their inbox; the people who
+  // can't are named back, so the writer can share it with them.
+  app.post("/api/business/workspaces/:id/items/:oid/comments", authMiddleware, async (req: any, res) => {
+    try {
+      const c = await ctx(req, res); if (!c) return;
+      const i = itemFor(c, req, res, "comment"); if (!i) return;
+      const body = typeof req.body?.body === "string" ? req.body.body.replace(/\r\n?/g, "\n").trim().slice(0, 4000) : "";
+      if (!body) return res.status(400).json({ message: "Write a comment first." });
+      const members = (await db.select("biz_members", { workspace_id: c.ws.id, status: "active" })).map(cleanMemberRow).filter((x): x is BizMemberRow => !!x);
+      const asked: number[] = Array.isArray(req.body?.mentions) ? [...new Set<number>(req.body.mentions.map(Number).filter((n: number) => Number.isSafeInteger(n)))].slice(0, 30) : [];
+      const mentions = asked.filter((u) => members.some((m) => m.user_id === u));
+      // Whether someone can open it (their role, their teams, its shares), the same check as everywhere.
+      const teamRows = await db.select<any>("biz_team_members", { workspace_id: c.ws.id });
+      const chain = chainOf(i.id, c.byId as Map<string, AccessItem>), shares = c.shares.filter((s) => s.to_kind !== "link");
+      const opens = (u: number) => { const m = members.find((x) => x.user_id === u); return !!m && accessTo({ userId: u, role: m.role, perms: m.perms, status: "active" }, chain, shares, m.role === "guest" ? [] : teamRows.filter((t) => Number(t.user_id) === u).map((t) => String(t.team_id)), now()) !== "none"; };
+      const row: CommentRow = { id: "c" + Array.from({ length: 13 }, () => "abcdefghijkmnpqrstuvwxyz23456789"[rand(32)]).join(""), workspace_id: c.ws.id, object_id: i.id, author: c.u, body, mentions, at: iso(now()), edited_at: null, deleted_at: null, resolved: false };
+      await db.insert("biz_comments", row);
+      const me = (await deps.people([c.u]).catch(() => new Map())).get(c.u)?.name || "Someone";
+      const reached = mentions.filter(opens);
+      const before = await db.select<CommentRow>("biz_comments", { object_id: i.id });
+      const followers = [...new Set([Number(i.created_by), ...before.filter((x) => !x.deleted_at).map((x) => Number(x.author))])].filter((u) => !reached.includes(u) && opens(u));
+      const snippet = body.length > 80 ? `${body.slice(0, 80)}…` : body;
+      await notify(db, [
+        ...reached.map((u) => ({ workspace_id: c.ws.id, user_id: u, kind: "mention" as const, object_id: i.id, actor: c.u, text: `${me} mentioned you on “${i.title}”: ${snippet}` })),
+        ...followers.map((u) => ({ workspace_id: c.ws.id, user_id: u, kind: "comment" as const, object_id: i.id, actor: c.u, text: `${me} commented on “${i.title}”: ${snippet}` })),
+      ], now());
+      await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "commented" }, now());
+      return res.json({ comments: await commentsOf(i), cannotSee: mentions.filter((u) => !opens(u)) });
+    } catch (e) { return fail(res, "comment", e); }
+  });
+  // Editing my comment, resolving one (anyone who can edit), deleting (mine, or full access).
+  app.patch("/api/business/workspaces/:id/items/:oid/comments/:cid", authMiddleware, async (req: any, res) => {
+    try {
+      const c = await ctx(req, res); if (!c) return;
+      const i = itemFor(c, req, res, "comment"); if (!i) return;
+      const cm = (await db.select<CommentRow>("biz_comments", { id: String(req.params?.cid), object_id: i.id }))[0];
+      if (!cm || cm.deleted_at) return res.status(404).json({ message: "That comment isn't here." });
+      const patch: Record<string, unknown> = {};
+      if (req.body?.body !== undefined) {
+        if (Number(cm.author) !== c.u) return res.status(403).json({ message: "You can only edit your own comments." });
+        const body = typeof req.body.body === "string" ? req.body.body.trim().slice(0, 4000) : "";
+        if (!body) return res.status(400).json({ message: "A comment can't be empty." });
+        patch.body = body; patch.edited_at = iso(now());
+      }
+      if (req.body?.resolved !== undefined) {
+        if (!atLeast(access(c, i.id), "edit") && Number(cm.author) !== c.u) return res.status(403).json({ message: "You can't resolve that." });
+        patch.resolved = req.body.resolved === true;
+      }
+      if (Object.keys(patch).length) await db.update("biz_comments", { id: cm.id }, patch);
+      return res.json({ comments: await commentsOf(i) });
+    } catch (e) { return fail(res, "edit comment", e); }
+  });
+  app.delete("/api/business/workspaces/:id/items/:oid/comments/:cid", authMiddleware, async (req: any, res) => {
+    try {
+      const c = await ctx(req, res); if (!c) return;
+      const i = itemFor(c, req, res, "view"); if (!i) return;
+      const cm = (await db.select<CommentRow>("biz_comments", { id: String(req.params?.cid), object_id: i.id }))[0];
+      if (!cm || cm.deleted_at) return res.status(404).json({ message: "That comment isn't here." });
+      if (Number(cm.author) !== c.u && access(c, i.id) !== "full") return res.status(403).json({ message: "You can only delete your own comments." });
+      await db.update("biz_comments", { id: cm.id }, { deleted_at: iso(now()) });
+      return res.json({ comments: await commentsOf(i) });
+    } catch (e) { return fail(res, "delete comment", e); }
+  });
+
+  // Who's looking at an item right now: each open page says so every 20 seconds (kept in memory, nothing saved).
+  const viewing = new Map<string, Map<number, number>>();
+  app.post("/api/business/workspaces/:id/items/:oid/presence", authMiddleware, async (req: any, res) => {
+    try {
+      const c = await ctx(req, res); if (!c) return;
+      const i = itemFor(c, req, res, "view"); if (!i) return;
+      const key = `${c.ws.id}:${i.id}`, t = now();
+      const here = viewing.get(key) ?? new Map<number, number>();
+      if (req.body?.leaving === true) here.delete(c.u); else here.set(c.u, t);
+      for (const [u, at] of here) if (t - at > 45_000) here.delete(u);
+      if (here.size) viewing.set(key, here); else viewing.delete(key);
+      if (viewing.size > 5000) for (const k of [...viewing.keys()].slice(0, 1000)) viewing.delete(k);
+      return res.json({ viewing: [...here.keys()].filter((u) => u !== c.u) });
+    } catch (e) { return fail(res, "presence", e); }
+  });
+
+  // One search across the workspace: pages, docs and projects I can open (title and text), people and teams.
+  app.get("/api/business/workspaces/:id/search", authMiddleware, async (req: any, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+      const c = await ctx(req, res); if (!c) return;
+      const q = typeof req.query?.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 80) : "";
+      if (q.length < 2) return res.json({ items: [], people: [], teams: [] });
+      const words = q.split(/\s+/).filter(Boolean);
+      const hits = c.items.filter((i) => !inTrash(i.id, c.byId) && access(c, i.id) !== "none").map((i) => {
+        const title = i.title.toLowerCase(), text = (i.text || "").toLowerCase();
+        if (!words.every((w) => title.includes(w) || text.includes(w))) return null;
+        const at = text.indexOf(words[0]);
+        const snippet = at >= 0 ? `${at > 40 ? "…" : ""}${(i.text || "").slice(Math.max(0, at - 40), at + 100)}` : "";
+        return { score: (words.every((w) => title.includes(w)) ? 2 : 0) + (title.startsWith(words[0]) ? 1 : 0), item: { ...card(c, i), snippet } };
+      }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.score - a.score || (a.item.updatedAt < b.item.updatedAt ? 1 : -1)).slice(0, 30).map((x) => x.item);
+      let people: { userId: number; name: string }[] = [], teams: { id: string; name: string }[] = [];
+      if (c.m.role !== "guest") {
+        const members = (await db.select("biz_members", { workspace_id: c.ws.id, status: "active" })).map(cleanMemberRow).filter((x): x is BizMemberRow => !!x);
+        const info = await deps.people(members.map((m) => m.user_id)).catch(() => new Map<number, { name: string; email: string | null }>());
+        people = members.map((m) => ({ userId: m.user_id, name: info.get(m.user_id)?.name || "Member", title: m.title }))
+          .filter((p) => words.every((w) => `${p.name} ${p.title}`.toLowerCase().includes(w))).slice(0, 10).map(({ userId, name }) => ({ userId, name }));
+        teams = (await db.select<any>("biz_teams", { workspace_id: c.ws.id })).filter((t) => words.every((w) => String(t.name).toLowerCase().includes(w))).slice(0, 10).map((t) => ({ id: String(t.id), name: String(t.name) }));
+      }
+      return res.json({ items: hits, people, teams });
+    } catch (e) { return fail(res, "search", e); }
   });
 
   // "Anyone with the link": read-only, no account. Wrong passwords and made-up links are limited.

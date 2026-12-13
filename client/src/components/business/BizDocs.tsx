@@ -14,7 +14,7 @@ const ago = (iso: string) => {
 };
 
 export default function BizDocs() {
-  const { ws, api, run } = useBiz();
+  const { ws, api, run, pendingOpen, clearPending } = useBiz();
   const guest = ws.me.role === "guest";
   const [items, setItems] = useState<BizItemCard[] | null>(null);
   const [err, setErr] = useState("");
@@ -25,6 +25,8 @@ export default function BizDocs() {
   const [shut, setShut] = useState<string[]>([]);
   const load = useCallback(() => api.items(ws.id).then((r) => { setItems(r.items.filter((i) => DOC_KINDS.includes(i.kind))); setErr(""); }, (e) => setErr(e?.message || "Docs didn't load.")), [api, ws.id]);
   useEffect(() => { void load(); }, [load]);
+  // Opened from the inbox, search or activity.
+  useEffect(() => { if (pendingOpen) { setOpen(pendingOpen); clearPending(); } }, [pendingOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const visible = useMemo(() => new Set((items ?? []).map((i) => i.id)), [items]);
   // Something inside a page I can't open shows at the top level.
   const top = (items ?? []).filter((i) => !i.parentId || !visible.has(i.parentId));

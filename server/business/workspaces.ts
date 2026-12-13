@@ -8,6 +8,7 @@ import type { Express, RequestHandler } from "express";
 import { randomInt } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "../attemptLimiter";
 import { BizClash, type BizDb } from "./db";
+import { logActivity } from "./events";
 import {
   canEditPerms, canInvite, canRemove, canSetRole, canTransfer, cleanPermEdits, isBizRole, permsOf, ROLE_RANK, tidyEdits,
   type BizActor, type BizRole,
@@ -209,7 +210,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       const x = await mine(req, res); if (!x) return;
       if (x.m.role !== "owner") return res.status(403).json({ message: "Only the owner can delete the workspace." });
       if (String(req.body?.name ?? "").trim().toLowerCase() !== x.ws.name.toLowerCase()) return res.status(400).json({ message: "Type the workspace's name to delete it." });
-      for (const t of ["biz_shares", "biz_object_versions", "biz_objects", "biz_team_members", "biz_teams", "biz_invites", "biz_members"] as const) await db.remove(t, { workspace_id: x.ws.id });
+      for (const t of ["biz_comments", "biz_inbox", "biz_activity", "biz_shares", "biz_object_versions", "biz_objects", "biz_team_members", "biz_teams", "biz_invites", "biz_members"] as const) await db.remove(t, { workspace_id: x.ws.id });
       await db.remove("biz_workspaces", { id: x.ws.id });
       return res.json({ ok: true, deleted: true });
     } catch (e) { return fail(res, "delete", e); }
@@ -328,6 +329,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       // Invited to one item (a guest asked in on a project or page): it's shared with them now.
       if (inv.object_id && inv.share_level) await shareWith(db, ws.id, inv.object_id, u, inv.share_level, Number(inv.created_by), t).catch((e) => console.error("[business] invite share:", e?.message));
       wrongByPerson.reset(String(u));
+      await logActivity(db, { workspace_id: ws.id, object_id: null, actor: u, verb: "joined", detail: { role: inv.role } }, t);
       return sendView(res, ws.id, u);
     } catch (e) { return fail(res, "join", e); }
   });
@@ -380,6 +382,7 @@ export function registerBusinessRoutes(app: Express, authMiddleware: RequestHand
       if (!canRemove(actor(x.m), actor(who))) return res.status(403).json({ message: who.role === "owner" ? "The owner can't be removed. Hand the workspace to someone first." : "You can't remove that person." });
       await db.update("biz_members", { workspace_id: x.ws.id, user_id: who.user_id }, { status: "removed", perms: { add: [], remove: [] } });
       await db.remove("biz_team_members", { workspace_id: x.ws.id, user_id: who.user_id });
+      await logActivity(db, { workspace_id: x.ws.id, object_id: null, actor: who.user_id, verb: "left", detail: who.user_id === x.u ? {} : { removedBy: x.u } }, now());
       if (who.user_id === x.u) return res.json({ left: true });
       return sendView(res, x.ws.id, x.u);
     } catch (e) { return fail(res, "remove member", e); }

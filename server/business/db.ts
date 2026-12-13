@@ -1,7 +1,7 @@
 // Arise Business Hub's storage (Dec 12, 2026): plain rows in its own Supabase tables
 // (migrations/business_suite.sql), read and written only by the server with the service key. The routes
 // use this small interface, so the same rules run against an in-memory copy in the tests.
-export type BizTable = "biz_workspaces" | "biz_members" | "biz_invites" | "biz_teams" | "biz_team_members" | "biz_objects" | "biz_object_versions" | "biz_shares";
+export type BizTable = "biz_workspaces" | "biz_members" | "biz_invites" | "biz_teams" | "biz_team_members" | "biz_objects" | "biz_object_versions" | "biz_shares" | "biz_activity" | "biz_inbox" | "biz_comments";
 type Where = Record<string, string | number | boolean>;
 export type SelectOpts = { in?: [string, (string | number)[]]; order?: [string, "asc" | "desc"]; limit?: number };
 
@@ -21,6 +21,7 @@ const KEYS: Record<BizTable, string[]> = {
   biz_workspaces: ["id"], biz_members: ["workspace_id", "user_id"], biz_invites: ["id"],
   biz_teams: ["id"], biz_team_members: ["team_id", "user_id"],
   biz_objects: ["id"], biz_object_versions: ["object_id", "version"], biz_shares: ["id"],
+  biz_activity: ["id"], biz_inbox: ["id"], biz_comments: ["id"],
 };
 
 export function supabaseBizDb(getAdminSupabase: () => any): BizDb {
@@ -57,7 +58,7 @@ export function supabaseBizDb(getAdminSupabase: () => any): BizDb {
 
 /** The same thing in memory, for the tests. */
 export function memoryBizDb(): BizDb & { rows: Record<BizTable, any[]> } {
-  const rows: Record<BizTable, any[]> = { biz_workspaces: [], biz_members: [], biz_invites: [], biz_teams: [], biz_team_members: [], biz_objects: [], biz_object_versions: [], biz_shares: [] };
+  const rows: Record<BizTable, any[]> = { biz_workspaces: [], biz_members: [], biz_invites: [], biz_teams: [], biz_team_members: [], biz_objects: [], biz_object_versions: [], biz_shares: [], biz_activity: [], biz_inbox: [], biz_comments: [] };
   const fits = (r: any, where: Where, opts: Pick<SelectOpts, "in"> = {}) =>
     Object.entries(where).every(([k, v]) => r[k] === v) && (!opts.in || opts.in[1].includes(r[opts.in[0]]));
   const copy = <T,>(x: T): T => JSON.parse(JSON.stringify(x));

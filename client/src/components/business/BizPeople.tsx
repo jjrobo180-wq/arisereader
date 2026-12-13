@@ -1,7 +1,8 @@
 // The Business Hub's People (Dec 12, 2026): everyone in the company with their role and title, open invites, inviting by
 // email or link, and each person's page (role, their own permissions, title, teams, remove, hand the company on).
 // What each button does is checked again on the server (server/business/workspaces.ts); these only hide what you can't do.
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import BizTeams from "./BizTeams";
 import { Link2, Mail, Search, UserPlus } from "lucide-react";
 import {
   BIZ_PERMS, PERM_LABEL, ROLE_BLURB, ROLE_LABEL, can, canEditPerms, canRemove, canSetRole, canTransfer, permsOf, rolePerms, rolesYouCanGive,
@@ -13,7 +14,16 @@ import { Avatar, Btn, Choice, Group, RoleBadge, Row, Sheet, TextField, Toggle, s
 const actorOf = (p: { userId: number; role: BizRole; perms?: BizPermEdits }): BizActor => ({ userId: p.userId, role: p.role, perms: p.perms, status: "active" });
 const daysLeft = (iso: string) => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86_400_000));
 
-export default function BizPeople() {
+export default function BizPeople({ start = "people" }: { start?: "people" | "teams" }) {
+  const { ws, userId, go } = useBiz();
+  // Teams sit beside People (one tab on the phone's bar). A guest has no teams to see.
+  const segs = ws.me.role !== "guest" && <div role="tablist" className="mb-4 grid grid-cols-2 gap-1 rounded-[11px] bg-[#e4e6ec] p-1">{([["people", "People"], ["teams", "Teams"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={start === id} data-haptic="selection" onClick={() => go(id)}
+    className={`h-9 rounded-[8px] text-[14.5px] font-semibold transition ${start === id ? "bg-white text-[#0f1222] shadow-[0_1px_3px_rgba(15,18,34,.14)]" : "text-[#626a80]"}`} data-testid={`biz-seg-${id}`}>{label}</button>)}</div>;
+  if (start === "teams" && ws.me.role !== "guest") return <>{segs}<BizTeams /></>;
+  return <PeopleList segs={segs} />;
+}
+
+function PeopleList({ segs }: { segs: ReactNode }) {
   const { ws, userId } = useBiz();
   const meActor = actorOf({ userId, role: ws.me.role, perms: ws.people.find((p) => p.userId === userId)?.perms });
   const [q, setQ] = useState("");
@@ -24,6 +34,7 @@ export default function BizPeople() {
   const shown = useMemo(() => { const s = q.trim().toLowerCase(); return s ? ws.people.filter((p) => `${p.name} ${p.title} ${p.email ?? ""} ${ROLE_LABEL[p.role]}`.toLowerCase().includes(s)) : ws.people; }, [ws.people, q]);
   const open = person !== null ? ws.people.find((p) => p.userId === person) ?? null : null;
   return <div className="biz-page">
+    {segs}
     <div className="mb-4 flex items-center justify-between gap-3 px-1">
       <h1 className="text-[28px] font-bold tracking-[-.02em]">People</h1>
       {canAsk && <Btn onClick={() => setInviting(true)} testId="biz-invite-open" className="h-10 px-4 text-[15px]"><UserPlus className="h-[18px] w-[18px]" />Invite</Btn>}

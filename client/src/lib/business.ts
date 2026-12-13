@@ -8,6 +8,11 @@ import type { BizPermEdits, BizRole } from "@shared/business/roles";
 import type { BizItemCard, BizItemKind, BizItemView, BizLinkView, BizVersionView } from "@shared/business/items";
 import type { BizGeneral, BizShareLevel } from "@shared/business/access";
 
+/** What the inbox, activity and comments look like here (server/business/events.ts, items.ts). */
+export type BizInboxView = { id: string; kind: "mention" | "share" | "comment"; objectId: string | null; actor: number; text: string; at: string; read: boolean };
+export type BizActivityView = { id: string; objectId: string | null; actor: number; verb: string; detail: Record<string, unknown>; at: string };
+export type BizComment = { id: string; author: number; body: string; mentions: number[]; at: string; editedAt: string | null; resolved: boolean };
+
 const ME_KEY = (u: string) => `arise-biz-me:${u}`;
 const OPEN_KEY = (u: string) => `arise-biz-open:${u}`;
 /** An invite code held while signing in or making an account (App.tsx sends the person back to the hub). */
@@ -78,6 +83,17 @@ export function bizApi(token: string | null | undefined) {
     share: (id: string, oid: string, body: { to: { userId?: number; teamId?: string; email?: string; link?: true }; level?: BizShareLevel; expiresAt?: string | null; password?: string }) =>
       call<{ item: BizItemView; invited?: { email: string; emailed: boolean; link: string } }>(`${w(id)}/items/${oid}/shares`, json("POST", body)),
     unshare: (id: string, oid: string, sid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}/shares/${sid}`, json("DELETE")),
+    // The inbox, activity, comments, who's viewing and search (server/business/events.ts, items.ts).
+    inbox: (id: string) => call<{ inbox: BizInboxView[]; unread: number }>(`${w(id)}/inbox`),
+    readInbox: (id: string, body: { ids?: string[]; all?: boolean }) => call<{ inbox: BizInboxView[]; unread: number }>(`${w(id)}/inbox/read`, json("POST", body)),
+    activity: (id: string) => call<{ activity: BizActivityView[]; titles: Record<string, string> }>(`${w(id)}/activity`),
+    itemActivity: (id: string, oid: string) => call<{ activity: BizActivityView[] }>(`${w(id)}/items/${oid}/activity`),
+    comments: (id: string, oid: string) => call<{ comments: BizComment[] }>(`${w(id)}/items/${oid}/comments`),
+    comment: (id: string, oid: string, body: string, mentions: number[]) => call<{ comments: BizComment[]; cannotSee: number[] }>(`${w(id)}/items/${oid}/comments`, json("POST", { body, mentions })),
+    editComment: (id: string, oid: string, cid: string, patch: { body?: string; resolved?: boolean }) => call<{ comments: BizComment[] }>(`${w(id)}/items/${oid}/comments/${cid}`, json("PATCH", patch)),
+    deleteComment: (id: string, oid: string, cid: string) => call<{ comments: BizComment[] }>(`${w(id)}/items/${oid}/comments/${cid}`, json("DELETE")),
+    presence: (id: string, oid: string, leaving = false) => call<{ viewing: number[] }>(`${w(id)}/items/${oid}/presence`, json("POST", { leaving })),
+    search: (id: string, q: string) => call<{ items: (BizItemCard & { snippet: string })[]; people: { userId: number; name: string }[]; teams: { id: string; name: string }[] }>(`${w(id)}/search?q=${encodeURIComponent(q)}`),
   };
 }
 
