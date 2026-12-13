@@ -981,7 +981,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
 
   const family = data.family;
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
-  useBankFeed(space, token, setFamily, sync.loaded && !sync.recovery);
+  useBankFeed(space, token, setFamily, sync.loaded && !sync.recovery, !!data.family.sections.money);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
   const [menuPins, toggleMenuPin] = usePinnedPlugins(space === "life" ? "todo" : space === "family" ? "family" : `space:${space.slice(7)}`);
   const bankBridge = useMemo(() => ({ space, hubName: hubTitle, bills: family.bills,

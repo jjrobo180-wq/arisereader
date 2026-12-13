@@ -408,9 +408,11 @@ export async function syncAllBanks(deps: BankDeps): Promise<void> {
 
 /** What a hub's Money hasn't had yet from the bank (the last 90 days): charges (spending, and bills paid), pay that
  *  came in, and the checking and savings balances, for Money in (shared/bankFeed.ts syncMoney, Dec 8, 2026). */
-export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[]; pendingIds: string[] }> {
+export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[]; pendingIds: string[]; connected?: boolean; feedHubs?: string[] }> {
   const bank = await readBank(deps, u);
-  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [], pendingIds: [] };
+  // Off for this hub: say whether a bank is connected and which hubs it fills, so a hub that Money was moved to can
+  // take the feed over from the hub it left (client/src/lib/bankBridge.tsx, Dec 13, 2026).
+  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [], pendingIds: [], connected: bank.items.length > 0, feedHubs: bank.feedHubs };
   const fed = new Set(bank.fed[hub] ?? []);
   const denied = new Set(bank.denied);
   const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);

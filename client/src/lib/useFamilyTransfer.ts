@@ -4,6 +4,7 @@
 import { useEffect, useRef } from "react";
 import { API_BASE } from "@/lib/queryClient";
 import { linksApi } from "@/lib/profileLinks";
+import { BANK_UPDATED, moveBankFeed } from "@/lib/bankBridge";
 import { cleanFamily, emptyFamily } from "@shared/familyHub";
 import { moveItem, type HubItem, type HubWorkspace } from "@shared/hubMove";
 import { intoFamily, outOfLife, pendingMoves } from "@shared/familyTransfer";
@@ -46,6 +47,8 @@ export async function moveToOtherHub(space: Space, token: string, item: HubItem,
   const done = await changeHub(otherHub(space), token, (other) => moveItem(current, other, item).to);
   if (done !== "ok") return false;
   setData((d) => moveItem(d, d, item).from);
+  // Money moved: the bank fills the hub it went to now (lib/bankBridge.tsx, Dec 13, 2026).
+  if (item.kind === "section" && item.section === "money") void moveBankFeed(token, null, space, otherHub(space)).then((changed) => { if (changed) window.dispatchEvent(new Event(BANK_UPDATED)); });
   return true;
 }
 

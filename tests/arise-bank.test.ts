@@ -106,7 +106,10 @@ test("connecting a bank: Plaid's hosted page, then the connection is picked up, 
   const fed = await feedFor(deps, 1, "life");
   assert.deepEqual(fed.tx.map((t) => t.id).sort(), ["t1", "t2"]);
   assert.deepEqual(fed.cash, [{ id: "acc1", name: "Plaid Checking", mask: "0000", institution: "First Platypus Bank", amount: 100 }], "checking and savings only, the available balance");
-  assert.equal((await feedFor(deps, 1, "family")).on, false);
+  const off = await feedFor(deps, 1, "family");
+  assert.equal(off.on, false);
+  assert.equal(off.connected, true, "off for FamilyHub, but it says a bank is connected");
+  assert.deepEqual(off.feedHubs, ["life"], "and which hubs it fills, so a hub Money moved to can take over");
   // A transaction the bank removes goes.
   await syncItem(deps, 1, "item1");
   assert.deepEqual(((await store.getJson("u/1/bank.json")) as any).tx.map((t: any) => t.id), ["t2"]);
@@ -123,7 +126,7 @@ test("Arise Bank is a page of the Money plugin (no separate store plugin), with 
   const app = readFileSync("client/src/components/bank/BankApp.tsx", "utf8");
   assert.match(app, /openOutside\(url\)/);
   assert.doesNotMatch(app, /cdn\.plaid\.com|link-initialize/, "no Plaid script loaded into the app (no remote code)");
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily, sync\.loaded && !sync\.recovery\)/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /useBankFeed\(space, token, setFamily, sync\.loaded && !sync\.recovery, !!data\.family\.sections\.money\)/);
 });
 
 // Refresh asks the bank for today's balances; the hourly check keeps Plaid's saved ones. A card below zero is a

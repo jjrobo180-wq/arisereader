@@ -21,16 +21,23 @@ export const BANK_UPDATED = "arise:bank-updated";
  *  back to the front, and when the Bank app says so.
  *  `ready`: the hub's own copy has loaded. Before that, charges put in a blank copy were thrown away when the account's
  *  copy arrived, but were already noted as taken, so they never came back (Dec 11, 2026). */
-export function useBankFeed(space: string, token: string | null, setFamily: (update: (f: Family) => Family) => void, ready: boolean) {
+export function useBankFeed(space: string, token: string | null, setFamily: (update: (f: Family) => Family) => void, ready: boolean, moneyOn = false) {
   useEffect(() => {
     if (!token || !ready) return;
-    let live = true;
-    const run = async () => {
+    let live = true, tookOver = false;
+    const run = async (): Promise<void> => {
       try {
         const res = await fetch(`${API_BASE}/api/bank/feed?hub=${encodeURIComponent(space)}`, { headers: { Authorization: `Bearer ${token}` } });
         if (!res.ok) return;
-        const j = await res.json() as { on: boolean; tx: BankTx[]; cash?: BankCash[]; pendingIds?: string[] };
-        if (!live || !j.on) return;
+        const j = await res.json() as { on: boolean; tx: BankTx[]; cash?: BankCash[]; pendingIds?: string[]; connected?: boolean; feedHubs?: string[] };
+        if (!live) return;
+        // Money was moved here from the other hub (LifeHub ↔ FamilyHub) and the bank still fills that one (the owner,
+        // Dec 13, 2026: "the amount in my bank updated on Arise Bank but didn't on the Money tab"): take the feed over.
+        if (!j.on && j.connected && moneyOn && !tookOver && (space === "life" || space === "family")) {
+          tookOver = true;
+          if (await takeFeedOver(space, token, j.feedHubs ?? [])) return run();
+        }
+        if (!j.on) return;
         const today = new Date().toLocaleDateString("en-CA");
         setFamily((f) => syncMoney(f, { tx: j.tx ?? [], cash: j.cash, pendingIds: j.pendingIds }, today).family);
         if (!j.tx?.length) return;
@@ -46,6 +53,28 @@ export function useBankFeed(space: string, token: string | null, setFamily: (upd
     document.addEventListener("visibilitychange", back);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(every); window.removeEventListener(BANK_UPDATED, now); document.removeEventListener("visibilitychange", back); };
   }, [space, token, setFamily, ready]);
+}
+
+/** The bank fills this hub's Money from now on; the other hub (LifeHub or FamilyHub) stops, if its Money is off.
+ *  True when the bank's list of hubs changed. */
+async function takeFeedOver(space: "life" | "family", token: string, feedHubs: string[]): Promise<boolean> {
+  // Only when the bank fills the other hub and Money isn't there any more: a hub left out on purpose in Arise Bank's
+  // "Which hubs" (with Money still in the other hub, or no hub at all) stays left out.
+  const other = space === "life" ? "family" : "life";
+  if (!feedHubs.includes(other)) return false;
+  const got = await fetch(`${API_BASE}/api/${other === "family" ? "family-space" : "arise-todo"}/workspace`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (!got?.workspace || got.workspace.family?.sections?.money === true) return false;
+  return moveBankFeed(token, feedHubs, other, space);
+}
+/** Moves the bank's feed from one hub to another (Money moved between hubs). */
+export async function moveBankFeed(token: string, feedHubs: string[] | null, from: string | null, to: string): Promise<boolean> {
+  let hubs = feedHubs;
+  if (!hubs) hubs = await fetch(`${API_BASE}/api/bank`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => (Array.isArray(j?.feedHubs) ? j.feedHubs : null)).catch(() => null);
+  if (!hubs) return false;
+  const next = [...hubs.filter((h) => h !== from && h !== to), to];
+  if (next.length === hubs.length && hubs.includes(to)) return false;
+  const put = await fetch(`${API_BASE}/api/bank/feed-hubs`, { method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ hubs: next }) }).catch(() => null);
+  return !!put?.ok;
 }
 
 // ─── New purchases to confirm or deny (server/plaidBank.ts reviewList, Dec 11, 2026) ───
