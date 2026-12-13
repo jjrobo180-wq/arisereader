@@ -50,6 +50,13 @@ export function searchHub<T extends SearchEntry>(entries: T[], typed: string, li
 
 /** Kinds that are "an app" for search: built-in sections, installed apps and settings screens. */
 export const APP_KINDS = ["Section", "App"] as const;
+
+/** A search entry's app id for its tile: "s-tasks", "tab-caseload", "store-podster" → the app; search's own
+ *  "store" and "notify" are the Plugin Store and Notifications. */
+export function searchTileId(id: string): string {
+  const key = id.replace(/^(s|tab|store)-/, "");
+  return key === "store" ? "app-store" : key === "notify" ? "notifications" : key;
+}
 export const STORE_KIND = "Plugin Store";
 export type ResultGroup<T> = { label: string; items: T[] };
 

@@ -8,6 +8,8 @@ const BUILT_IN: Record<string, string> = {
   goals: "#ea580c", habits: "#16a34a", lifescore: "#7c3aed", safety: "#0f766e", links: "#0891b2", journal: "#9333ea", focus: "#0d9488", money: "#16a34a",
   grocery: "#22c55e", meals: "#f97316", chores: "#d97706", "app-store": "#6a55dc", search: "#475569", plan: "#2563eb", students: "#0f766e",
   family: "#d97706", school: "#4f46e5", work: "#0f766e", tools: "#475569", arise: "#6d28d9",
+  // Search's own entries (components/HubSearch.tsx), so every app there is a colored tile too (Dec 12, 2026).
+  customize: "#475569", passcode: "#334155", brief: "#f59e0b",
 };
 const PALETTE = ["#6a55dc", "#2563eb", "#0891b2", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#e11d48", "#db2777", "#9333ea", "#4f46e5", "#475569"];
 /** The plugin store's colour for a section or tab, by its id. */

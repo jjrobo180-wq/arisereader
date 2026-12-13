@@ -6,7 +6,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { ClipboardCheck, MessagesSquare } from "lucide-react";
 import { tileColor } from "@shared/appTileColor";
 
-const SIZE = { sm: "h-6 w-6 rounded-md [&_svg]:h-3.5 [&_svg]:w-3.5", md: "h-7 w-7 rounded-lg [&_svg]:h-4 [&_svg]:w-4", lg: "h-9 w-9 rounded-xl [&_svg]:h-5 [&_svg]:w-5" } as const;
+const SIZE = { sm: "h-6 w-6 rounded-md [&_svg]:h-3.5 [&_svg]:w-3.5", md: "h-7 w-7 rounded-lg [&_svg]:h-4 [&_svg]:w-4", lg: "h-9 w-9 rounded-xl [&_svg]:h-5 [&_svg]:w-5", xl: "h-12 w-12 rounded-2xl [&_svg]:h-6 [&_svg]:w-6" } as const;
 const MARKS: Record<string, { icon: ReactNode; color: string }> = {
   quizzes: { icon: <ClipboardCheck strokeWidth={2.3} />, color: "#7c3aed" },
   teamchat: { icon: <MessagesSquare strokeWidth={2.3} />, color: "#4f46e5" },

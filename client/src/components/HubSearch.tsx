@@ -2,8 +2,10 @@
 // section, plugin or saved thing, use the arrow keys, and press Enter (or tap) to go straight to it.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from "react";
 import { CornerDownLeft, Search, X } from "lucide-react";
-import { APP_KINDS, STORE_KIND, groupResults, searchHub, type SearchEntry } from "@shared/hubSearch";
+import { APP_KINDS, STORE_KIND, groupResults, searchHub, searchTileId, type SearchEntry } from "@shared/hubSearch";
 import { lockPageScroll } from "@/lib/scrollLock";
+import { MenuTile } from "./MenuTile";
+
 
 /** One thing search can find. Apps show their icon (and colour) like on a phone. */
 export type HubSearchEntry = SearchEntry & { open: () => void; icon?: ReactNode; color?: string };
@@ -53,7 +55,11 @@ export function HubSearch({ entries, onClose, hubName, accent = "bg-slate-950" }
     else if (e.key === "ArrowUp") { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
     else if (e.key === "Enter") { e.preventDefault(); go(flat[at]); }
   };
-  const iconBox = (e: HubSearchEntry, big = false) => <span className={`inline-flex shrink-0 items-center justify-center rounded-xl ${big ? "h-12 w-12 [&_svg]:h-6 [&_svg]:w-6" : "h-9 w-9 [&_svg]:h-[18px] [&_svg]:w-[18px]"} ${e.color ? "text-white" : "bg-slate-100 text-slate-600"}`} style={e.color ? { background: e.color } : undefined} aria-hidden>{e.icon ?? <Search />}</span>;
+  // Every app is the same colored tile with a white symbol, as in the menus and the Plugin Store (MenuTile, one color
+  // rule: shared/appTileColor.ts). Before Dec 12, 2026 built-in pages were grey and plugins colored.
+  const iconBox = (e: HubSearchEntry, big = false) => (APP_KINDS as readonly string[]).includes(e.kind) || e.kind === STORE_KIND
+    ? <MenuTile id={searchTileId(e.id)} color={e.color} size={big ? "xl" : "lg"}>{e.icon}</MenuTile>
+    : <span className={`inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 ${big ? "h-12 w-12 [&_svg]:h-6 [&_svg]:w-6" : "h-9 w-9 [&_svg]:h-[18px] [&_svg]:w-[18px]"}`}>{e.icon}</span>;
   let n = top ? 0 : -1;
   const row = (e: HubSearchEntry, i: number) => { const on = i === at;
     return <li key={`${e.kind}-${e.id}`} role="option" aria-selected={on} data-i={i}>

@@ -49,3 +49,21 @@ test("no menu row anywhere in WorkHub, LifeHub or FamilyHub draws a plain icon (
   for (const k of kinds) assert.ok(life.includes(`data-testid={\`${k}`) || life.includes(`data-testid="${k}`), `the check sees LifeHub's ${k} rows`);
   assert.match(life, /<MenuTile id="app-store" color="#6a55dc"><ShoppingBag \/><\/MenuTile>Plugin Store/);
 });
+
+// The owner (Dec 12, 2026): "some plugins are colored some are not, some are half colored ... the plugins in search
+// needs to be uniform and if 1 has color the rest should also have it". Search draws every app with MenuTile.
+test("search: every app is a colored tile, the same rule as the menus, in every hub", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync("client/src/components/HubSearch.tsx", "utf8");
+  assert.match(src, /<MenuTile id=\{searchTileId\(e\.id\)\} color=\{e\.color\} size=\{big \? "xl" : "lg"\}>\{e\.icon\}<\/MenuTile>/);
+  assert.doesNotMatch(src, /e\.color \? "text-white" : "bg-slate-100/, "no grey app tiles");
+  const { searchTileId } = await import("../shared/hubSearch");
+  assert.equal(searchTileId("s-tasks"), "tasks");
+  assert.equal(searchTileId("tab-teamchat"), "teamchat");
+  assert.equal(searchTileId("store"), "app-store");
+  assert.equal(searchTileId("notify"), "notifications");
+  assert.equal(searchTileId("store-podster"), "podster");
+  for (const id of ["home", "tasks", "calendar", "notes", "notifications", "settings", "customize", "passcode", "brief", "app-store"]) assert.match(tileColor({ id }), /^linear-gradient/);
+  // Both hubs use this one search.
+  for (const page of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(page, "utf8"), /<HubSearch entries=/);
+});
