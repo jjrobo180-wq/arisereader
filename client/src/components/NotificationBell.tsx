@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import {
   AlertTriangle, BarChart3, Bell, BookPlus, Brain, CheckCircle2, ChevronRight, Eye, FileSearch, Gift,
-  ChevronLeft, GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, ShieldCheck, TrendingUp, UserPlus, Users, X,
+  ChevronLeft, GraduationCap, MessageSquare, PartyPopper, RefreshCw, School, Settings, ShieldCheck, TrendingUp, UserPlus, Users, X,
   Palmtree,
 } from "lucide-react";
 import { useLocation } from "wouter";
@@ -80,7 +80,7 @@ export function NotificationBell({
   extraItems?: FeedItem[];
   /** Replaces the bell button's look, for a header that has its own style. */
   triggerClassName?: string;
-  /** A word beside the bell ("Inbox", in the quiet side menu), with the count at the end of the row instead of a badge. */
+  /** A word beside the bell ("Notifications", in the quiet side menu), with the count at the end of the row instead of a badge. */
   label?: string;
   /** Adds a "Notification settings" row at the bottom of the dropdown. */
   onSettings?: () => void;
@@ -386,6 +386,12 @@ export function NotificationBell({
           {items.length > 0 && (
             <button type="button" onClick={() => void clearAll()} className="nf-btn px-2 py-1.5 text-xs font-bold">{words.clear}</button>
           )}
+          {/* Notification settings straight from the top, without scrolling to the bottom (Dec 13, 2026). */}
+          {onSettings && (
+            <button type="button" onClick={() => { setOpen(false); onSettings(); }} className="nf-btn grid grid-cols-1 h-8 w-8 place-items-center" aria-label="Notification settings" title="Notification settings" data-testid="notif-settings-top">
+              <Settings className="h-3.5 w-3.5" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -456,7 +462,7 @@ export function NotificationBell({
         onClick={toggle}
         data-testid="notification-bell"
         className={triggerClassName ?? "relative grid grid-cols-1 h-10 w-10 shrink-0 place-items-center rounded-full transition-colors hover:bg-muted"}
-        // A labelled row ("Inbox") is read by the name it shows, so voice control and screen readers agree with the screen.
+        // A labelled row ("Notifications") is read by the name it shows, so voice control and screen readers agree with the screen.
         aria-label={`${label || "Notifications"}${badge ? `, ${badge} new` : ""}`}
         aria-expanded={open}
         aria-haspopup="dialog"

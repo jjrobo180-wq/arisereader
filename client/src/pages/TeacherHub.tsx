@@ -1670,7 +1670,7 @@ function TeacherHubPage() {
               <HubMenuHide onHide={hubMenu.hide} /></div>
               <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><Search className="h-4 w-4 shrink-0" />Search</button>
               <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>
-              {!osCore && bellFor("quiet-row", "Inbox")}
+              {!osCore && bellFor("quiet-row", "Notifications")}
           {/* The Plugin Store, pinned for good right under the Inbox (the owner, Dec 11, 2026). */}
           <button type="button" onClick={() => setStore(true)} className="quiet-row" data-testid="hub-quiet-store"><ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />Plugin Store</button>
               <div className="quiet-label quiet-spaces-label">Hubs</div>
@@ -2512,7 +2512,7 @@ function TeacherHubPage() {
         status={view.kind === "retrying" || view.kind === "blocked" ? "Not saved yet" : view.kind === "waiting" || view.kind === "saving" ? "Saving…" : "Saved to your account"} />}
       {canUseHub && loaded && !loadError && !needsPlan && phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={phoneLookItems} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)}
         hubName={space?.name ?? "WorkHub"} owner={(user.displayName || "").split(" ")[0]} current={space ? `space:${space.id}` : "hub"} canSwitch
-        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")} />}
+        onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")} />}
       {quickEvent && <AddEventModal onClose={() => setQuickEvent(false)} onAdd={(items) => { setWorkspace((p) => addQuickItems(p, items, id)); if (items.task) reminderAdded(items); }} />}
       {homeTask === NEW_TASK && <TaskModal task={null} startTitle={homeQuick} today={TODAY()} lists={cleanTaskLists(workspace.taskLists)}
         onSave={addHomeTask} onClose={() => setHomeTask(null)} />}

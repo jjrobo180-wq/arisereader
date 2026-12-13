@@ -15,8 +15,8 @@ test("the Plugin Store has its own row right after the Inbox in every phone menu
 });
 
 test("the computer's quiet menu pins the Plugin Store under the Inbox in LifeHub, FamilyHub and WorkHub", () => {
-  assert.match(read("client/src/pages/AriseTodo.tsx"), /bellFor\("quiet-row", "Inbox"\)\}\s*\{\/\*[^*]*\*\/\}\s*<button type="button" onClick=\{\(\) => setStore\(true\)\} className="quiet-row" data-testid="life-quiet-store"/);
-  assert.match(read("client/src/pages/TeacherHub.tsx"), /bellFor\("quiet-row", "Inbox"\)\}\s*\{\/\*[^*]*\*\/\}\s*<button type="button" onClick=\{\(\) => setStore\(true\)\} className="quiet-row" data-testid="hub-quiet-store"/);
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /bellFor\("quiet-row", "Notifications"\)\}\s*\{\/\*[^*]*\*\/\}\s*<button type="button" onClick=\{\(\) => setStore\(true\)\} className="quiet-row" data-testid="life-quiet-store"/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /bellFor\("quiet-row", "Notifications"\)\}\s*\{\/\*[^*]*\*\/\}\s*<button type="button" onClick=\{\(\) => setStore\(true\)\} className="quiet-row" data-testid="hub-quiet-store"/);
 });
 
 test("Arise Podcasts asks the server, not the app itself, in the iPhone app", () => {

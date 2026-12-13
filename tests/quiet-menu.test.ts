@@ -61,7 +61,7 @@ test("LifeHub, FamilyHub and your own hubs: the same layout", () => {
   assert.ok(!life.includes("<HubBanner ")); // gone Dec 7, 2026: the hub line shows where you are
   assert.match(life, /renderSectionItems\(\["home"\], true\)[\s\S]*groupMenu\(sortByUse\(lifeMenuKeys/); // Home, then the plugins A–Z or by use, in groups (Dec 7, 2026) // A–Z, or by use (tests/menu-sort.test.ts)
   for (const id of ["quiet-search", "quiet-ask-ai", "quiet-workspace", "quiet-page-head"]) assert.ok(life.includes(`data-testid="${id}"`), id);
-  assert.match(life, /bellFor\("quiet-row", "Inbox"\)/);
+  assert.match(life, /bellFor\("quiet-row", "Notifications"\)/);
 });
 
 test("the prototype's colors and sizes", () => {
@@ -193,4 +193,14 @@ test("the computer's side menu: no lilac wash, one left edge, and it never slide
   assert.match(css, /aside\[data-quiet-menu\], aside\[data-quiet-menu="work"\] > div, aside\[data-hub-side\][^{]*\{\n  overflow-x: hidden !important; overscroll-behavior-x: none;/);
   assert.match(css, /aside\[data-quiet-menu\] button\.quiet-group > svg \{ order: -1; width: 14px; height: 14px; margin: 0 3px; \}/);
   for (const page of [work, life]) assert.ok(page.includes("onScroll={keepMenuStill}"));
+});
+
+test("the bell row says Notifications, and the pop-up opens its settings from the top (Dec 13, 2026)", () => {
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const s = readFileSync(f, "utf8");
+    assert.ok(!s.includes('"Inbox")'), f);
+    assert.match(s, /bellFor\(cls, "Notifications"\)/, f);
+  }
+  const bell = readFileSync("client/src/components/NotificationBell.tsx", "utf8");
+  assert.match(bell, /aria-label="Notification settings" title="Notification settings" data-testid="notif-settings-top"/);
 });

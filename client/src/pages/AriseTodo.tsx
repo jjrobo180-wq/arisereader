@@ -2118,7 +2118,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       status={isSampleMode() ? "Sample profile: nothing is saved" : sync.view.kind === "saved" ? "Saved to your account" : sync.view.kind === "blocked" ? "Not saved yet" : "Saving…"} />}
     {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
-      onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Inbox")} />}
+      onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")} />}
     {briefOpen && <DailyBrief hub="life" brief={buildLifeBrief(family, data.tasks, currentDay, new Date().getHours(), (user.displayName || "").split(" ")[0], !familySpace)} onClose={() => setBriefOpen(false)} onOpen={goSection} />}
     {/* On a computer the menu beside the page has Home, so the Start button is for phones and tablets. */}
     {awayFromStart && <button type="button" onClick={backToStart} aria-label="Back to Start" data-duo-chrome="" data-testid="life-start-back"
@@ -2135,7 +2135,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <HubMenuHide onHide={hubMenu.hide} /></div>
           <button type="button" onClick={() => setSearching(true)} className="quiet-row" data-testid="quiet-search"><QuietSearch className="h-4 w-4 shrink-0" />Search</button>
           <button type="button" onClick={() => openAi()} className="quiet-row" data-testid="quiet-ask-ai"><QuietSparkles className="h-4 w-4 shrink-0" />Ask AI</button>
-          {!osCore && bellFor("quiet-row", "Inbox")}
+          {!osCore && bellFor("quiet-row", "Notifications")}
           {/* The Plugin Store, pinned for good right under the Inbox (the owner, Dec 11, 2026). */}
           <button type="button" onClick={() => setStore(true)} className="quiet-row" data-testid="life-quiet-store"><ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />Plugin Store</button>
           {(user.role === "teacher" || user.role === "parent" || user.role === "todo" || user.isAdmin) && <><div className="quiet-label quiet-spaces-label">Hubs</div>
