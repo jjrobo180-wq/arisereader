@@ -44,6 +44,8 @@
 .todo-night .bg-white, .todo-night .hover\:bg-white:hover { background-color: #17162b; }
 .todo-night .bg-slate-50, .todo-night .bg-slate-50\/60, .todo-night .bg-slate-50\/70,
 .todo-night .hover\:bg-slate-50:hover, .todo-night .hover\:bg-\[\#fcfbff\]:hover { background-color: #1f1d38; }
+/* The Customize window's tab list (sm:bg-slate-50/60) was left light gray with white words at night (Dec 13, 2026). */
+@media (min-width: 640px) { .todo-night .sm\:bg-slate-50\/60 { background-color: #1f1d38; } }
 .todo-night .bg-slate-100, .todo-night .hover\:bg-slate-100:hover { background-color: #26244a; }
 .todo-night .bg-slate-800 { background-color: #e6e4f2; color: #17162b; }
 .todo-night .bg-slate-300 { background-color: #3b3961; }

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { searchHub } from "../shared/hubSearch";
 import { buildLifeBrief, buildWorkBrief, briefText } from "../shared/dailyBrief";
 import { cleanLayout, foldMenu } from "../shared/hubLayout";
@@ -54,4 +55,11 @@ test("the daily brief gathers today's schedule, to-dos and deadlines", () => {
   assert.equal(lb.sections.find((s) => s.id === "bills")!.lines[0].when, "2 days");
   assert.equal(lb.sections.find((s) => s.id === "birthdays")!.lines[0].when, "Tomorrow");
   assert.equal(lb.sections.find((s) => s.id === "tasks")!.lines[0].when, "9:00 AM");
+  assert.equal(lb.sections.find((s) => s.id === "calendar")!.empty, "Nothing on the family calendar today.", "FamilyHub keeps the family wording");
+  const mine = buildLifeBrief(f, [], "2026-10-12", 9, "", true);
+  assert.equal(mine.sections.find((s) => s.id === "calendar")!.empty, "Nothing on your calendar today.", "LifeHub is one person's hub, so its brief says your calendar (Dec 13, 2026)");
+});
+test("LifeHub's brief is personal, FamilyHub's is the family's", () => {
+  const page = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
+  assert.ok(page.includes('.split(" ")[0], !familySpace)}'));
 });

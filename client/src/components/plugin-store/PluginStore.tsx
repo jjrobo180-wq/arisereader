@@ -43,6 +43,7 @@ import { kitDef, type KitRecord } from "@shared/pluginKit";
 import type { Note } from "@shared/notesApp";
 import {
   familyShareable, packsFor, MINI_SHELVES, PREMIUM_SHELVES, connectionNeeds, isAddable, isConnection, pluginsFor, searchPlugins, templatePlugins, OPEN_STORE_KEY, type HubTemplate, type Plugin, type PluginHub, type PluginTier,
+  PLUGIN_COUNT_LABEL,
 } from "@shared/pluginStore";
 import { builtInName, hubHash, useHubSpace, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf } from "@shared/hubSpaces";
@@ -941,7 +942,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {/* 16px text, so an iPhone doesn't zoom the page when the box is tapped. In the store's own colors, day and night: the
               hub's night rule for every text box (.todo-night input) made it a navy box on the store's grey (Dec 12, 2026). */}
           <input value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
-            placeholder={tier === "all" ? `Search ${live.length.toLocaleString()} apps and plugins` : `Search ${tier === "premium" ? premiumCount : miniCount} ${TIER_NAME[tier].toLowerCase()}`}
+            placeholder={tier === "all" ? `Search ${PLUGIN_COUNT_LABEL} apps and plugins` : `Search ${tier === "premium" ? premiumCount : miniCount} ${TIER_NAME[tier].toLowerCase()}`}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
             className={`h-11 w-full rounded-xl border-0 !bg-[var(--s-raised)] pl-10 pr-11 text-base lg:h-9 lg:rounded-full lg:text-[14px] !text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`}
             data-testid="plugin-search" />
