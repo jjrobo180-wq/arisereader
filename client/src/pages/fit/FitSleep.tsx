@@ -37,12 +37,12 @@ export function nightFrom(wakeDay: string, bedHHMM: string, wakeHHMM: string) {
   if (bed.getTime() >= wake.getTime()) bed.setDate(bed.getDate() - 1);
   return { bed: bed.getTime(), wake: wake.getTime() };
 }
-const okNight = (bed: number, wake: number) => wake - bed >= 30 * 60_000 && wake - bed <= 20 * 3_600_000 && wake <= Date.now() + 5 * 60_000;
+export const okNight = (bed: number, wake: number) => wake - bed >= 30 * 60_000 && wake - bed <= 20 * 3_600_000 && wake <= Date.now() + 5 * 60_000;
 
 // ——— Phone down, phone up (recorded for the whole app by lib/phoneUse.ts) ——————————————————————
 const PHONE_ON = "arise-fit-sleep-phone";
 export const phoneGuessOn = () => { try { return localStorage.getItem(PHONE_ON) !== "0"; } catch { return true; } };
-const setPhoneGuessOn = (on: boolean) => { try { localStorage.setItem(PHONE_ON, on ? "1" : "0"); } catch { /* not kept */ } };
+export const setPhoneGuessOn = (on: boolean) => { try { localStorage.setItem(PHONE_ON, on ? "1" : "0"); } catch { /* not kept */ } };
 
 /** Last night, worked out without asking: a candidate for the morning check-in (or saved straight
  *  away when an Apple Watch or sleep app measured it). Checked when the app opens and whenever it comes back.
@@ -179,7 +179,7 @@ export function SleepChart({ data, height = 110, days = 7 }: { data: FitData; he
 }
 
 /** Fills in nights from Apple Health for the last two weeks (it wins over guesses; never over a night you typed). */
-async function syncHealthSleep(update: Update): Promise<number> {
+export async function syncHealthSleep(update: Update): Promise<number> {
   const samples = await readSleepHealth(15);
   if (!samples.length) return 0;
   let added = 0;
