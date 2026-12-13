@@ -37,3 +37,20 @@ export type LifeLayout = AnyLayout & { home: LifePart[]; homeHidden: LifePart[] 
  *  `pinnable`: installed Kit-plugin/Notes-app ids (see pinId in hubLayout.ts) that may be pinned to Home. */
 export const cleanLifeLayout = (raw: unknown, pinnable: readonly string[] = []): LifeLayout =>
   cleanAnyLayout(splitStats(raw, LIFE_STATS), LIFE_PARTS.map((p) => p.id), { menuSide: "tabs", menuClose: "button", homeHidden: ["widgets"] }, pinnable) as LifeLayout;
+
+/** LifeHub has no family bulletin board (it's FamilyHub's), so its Home leaves that part out of view and out
+ *  of Edit Home, where it showed as an empty "Nothing here right now" card. Saving puts the part back where it
+ *  was, so the saved order keeps its spot. */
+export function hidePart<L extends { home: string[]; homeHidden: string[] }>(layout: L, id: string): L {
+  return { ...layout, home: layout.home.filter((x) => x !== id), homeHidden: layout.homeHidden.filter((x) => x !== id) } as L;
+}
+export function keepPart<L extends { home: string[]; homeHidden: string[] }>(before: L, next: L, id: string): L {
+  const put = (list: string[], was: string[]) => {
+    const at = was.indexOf(id);
+    if (at < 0 || list.includes(id)) return list;
+    const out = [...list];
+    out.splice(Math.min(at, out.length), 0, id);
+    return out;
+  };
+  return { ...next, home: put(next.home, before.home), homeHidden: put(next.homeHidden, before.homeHidden) } as L;
+}

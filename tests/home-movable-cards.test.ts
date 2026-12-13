@@ -55,3 +55,15 @@ test("Home draws the recap, Health & Fitness, bulletins and each count as a part
   const edit = read("client/src/components/teacher-hub/HubHomeEdit.tsx");
   assert.match(edit, /counts\.includes\(id\) \? "medium"/);
 });
+
+test("LifeHub's Edit Home leaves out the FamilyHub-only bulletin board, and saving keeps its spot", async () => {
+  const { hidePart, keepPart, cleanLifeLayout } = await import("../shared/lifeLayout");
+  const layout = cleanLifeLayout({ home: ["recap", "bulletins", "fitness", "greeting"], homeHidden: [] }, []);
+  const shown = hidePart(layout, "bulletins");
+  assert.ok(!shown.home.includes("bulletins") && !shown.homeHidden.includes("bulletins"));
+  const moved = { ...shown, home: [shown.home[1], shown.home[0], ...shown.home.slice(2)] };
+  const saved = keepPart(layout, moved, "bulletins");
+  assert.deepEqual(saved.home.slice(0, 4), ["fitness", "bulletins", "recap", "greeting"]);
+  const src = (await import("node:fs")).readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
+  assert.match(src, /layout=\{setupFamily \? layout : hidePart\(layout, "bulletins"\)\}/);
+});
