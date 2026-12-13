@@ -6,20 +6,54 @@ import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 
 // ─── Floating panels ────────────────────────────────────────────────────────
 
+/** The iPhone's status bar height (env(safe-area-inset-top)), read once. */
+let safeTopCache: number | null = null;
+function safeAreaTop(): number {
+  if (safeTopCache !== null) return safeTopCache;
+  if (typeof document === "undefined") return 0;
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none";
+  document.body.appendChild(probe);
+  safeTopCache = probe.offsetHeight || 0;
+  probe.remove();
+  return safeTopCache;
+}
+
 /** A panel that floats under (or beside) the element it was opened from, kept on screen. */
 export function Floating({ anchor, onClose, children, side = "below", className = "" }: { anchor: HTMLElement | DOMRect | null; onClose: () => void; children: ReactNode; side?: "below" | "right"; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
-  useLayoutEffect(() => {
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number } | null>(null);
+  // Kept inside what can be seen: with the iPhone keyboard up the visible area is short, and a menu that flipped
+  // above its button covered the title and the clock (the owner, Dec 13, 2026). Now it stays under its button and
+  // scrolls inside if it's taller than the room left, goes above only when there's more room there, never under
+  // the status bar, and moves again when the keyboard opens or closes.
+  const place = () => {
     if (!anchor || !ref.current) return;
     const a = anchor instanceof HTMLElement ? anchor.getBoundingClientRect() : anchor;
-    const w = ref.current.offsetWidth, h = ref.current.offsetHeight;
-    let left = side === "right" ? a.right - 2 : a.left, top = side === "right" ? a.top - 6 : a.bottom + 4;
-    if (left + w > window.innerWidth - 8) left = side === "right" ? Math.max(8, a.left - w + 2) : Math.max(8, window.innerWidth - w - 8);
-    if (top + h > window.innerHeight - 8) top = side === "right" ? Math.max(8, window.innerHeight - h - 8) : Math.max(8, a.top - h - 4);
-    if (top < 8) top = 8;
-    setPos({ left, top });
-  }, [anchor, side]);
+    const vv = window.visualViewport;
+    const viewTop = vv ? vv.offsetTop : 0, viewH = vv ? vv.height : window.innerHeight, viewW = vv ? vv.width : window.innerWidth;
+    const safeTop = Math.max(8, safeAreaTop() + 4);
+    const minTop = viewTop + safeTop, maxBottom = viewTop + viewH - 8;
+    const w = ref.current.offsetWidth, h = ref.current.scrollHeight;
+    let left = side === "right" ? a.right - 2 : a.left;
+    if (left + w > viewW - 8) left = side === "right" ? Math.max(8, a.left - w + 2) : Math.max(8, viewW - w - 8);
+    let top: number, maxH: number;
+    if (side === "right") {
+      top = Math.min(a.top - 6, maxBottom - h); top = Math.max(minTop, top); maxH = maxBottom - top;
+    } else {
+      const below = maxBottom - (a.bottom + 4), above = a.top - 4 - minTop;
+      if (h <= below || below >= above || below >= 220) { top = a.bottom + 4; maxH = below; }
+      else { maxH = above; top = Math.max(minTop, a.top - 4 - Math.min(h, above)); }
+    }
+    setPos({ left, top, maxH: Math.max(120, Math.floor(maxH)) });
+  };
+  useLayoutEffect(place, [anchor, side]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const again = () => place();
+    vv?.addEventListener("resize", again); vv?.addEventListener("scroll", again); window.addEventListener("resize", again);
+    return () => { vv?.removeEventListener("resize", again); vv?.removeEventListener("scroll", again); window.removeEventListener("resize", again); };
+  }, [anchor, side]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -34,7 +68,7 @@ export function Floating({ anchor, onClose, children, side = "below", className 
     return () => { window.clearTimeout(t); document.removeEventListener("pointerdown", down); document.removeEventListener("keydown", key, true); };
   }, [anchor, onClose]);
   return createPortal(
-    <div ref={ref} data-office-float="" className={`fixed z-[1000] max-h-[80vh] overflow-auto rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl ${className}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}>{children}</div>,
+    <div ref={ref} data-office-float="" className={`fixed z-[1000] overflow-auto overscroll-contain rounded-xl border border-slate-200 bg-white text-slate-900 shadow-2xl ${className}`} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999, maxHeight: pos ? pos.maxH : "80vh" }}>{children}</div>,
     document.body,
   );
 }
@@ -71,6 +105,8 @@ export function MenuBar({ menus }: { menus: { label: string; items: () => MenuIt
   const [open, setOpen] = useState<{ i: number; el: HTMLElement } | null>(null);
   return <div className="flex min-w-0 items-center gap-0.5 overflow-x-auto text-[13px]" role="menubar">
     {menus.map((m, i) => <button key={m.label} type="button" data-testid={`menu-${m.label.toLowerCase()}`}
+      // Opening a menu keeps the cursor where it was (and the iPhone keyboard up), so Insert puts things there.
+      onMouseDown={(e) => e.preventDefault()}
       onClick={(e) => setOpen(open?.i === i ? null : { i, el: e.currentTarget })}
       onMouseEnter={(e) => { if (open && open.i !== i) setOpen({ i, el: e.currentTarget }); }}
       className={`shrink-0 rounded-md px-2 py-1 text-slate-700 hover:bg-slate-100 ${open?.i === i ? "bg-slate-200" : ""}`}>{m.label}</button>)}
