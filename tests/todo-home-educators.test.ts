@@ -100,7 +100,7 @@ test("pricing: unlimited hubs on Free; All Access is every plugin and AI, with t
   const { NOTES_PLANS } = await import("../shared/ariseNotes");
   const sec = home.slice(home.indexOf('id="pricing-title"'), home.indexOf('data-testid="pricing-schools"'));
   assert.ok(sec.includes("<li>Unlimited hubs: Work, Life, Family and more</li>"));
-  assert.ok(sec.includes('<li><strong>550+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium apps for fitness and health</small></li>'));
+  assert.ok(sec.includes('<li><strong>550+ plugins</strong><small class="perk-detail">Every plugin unlocked, including premium plugins for fitness and health</small></li>'));
   assert.ok(sec.includes("1,500 minutes of AI note taking a month"));
   assert.equal(NOTES_PLANS.plus.minutes, 1500, "the page states the real minutes");
   for (const gone of ["Podster", "Both hubs", "the paid tier of", "<strong>Arise Notes</strong>", "<strong>Cooked Fitness by Arise</strong>"]) assert.ok(!sec.includes(gone), gone);

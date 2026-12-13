@@ -75,7 +75,7 @@ export function pendingHubTab(): string {
 }
 
 /* Which hub the person is in (Nov 30, 2026: "when I'm on LifeHub and press a plugin like AI Apps, it opens WorkHub").
-   Pages that open from a hub on their own address (AI Apps, Office, the premium apps, Math Lessons…) used to send
+   Pages that open from a hub on their own address (AI Apps, Office, the premium plugins, Math Lessons…) used to send
    a teacher account "back" to WorkHub even when they came from LifeHub. Each hub notes itself here as it opens, and
    those pages go back to it. Kept for this visit (sessionStorage), so a new visit starts from the account's own hub. */
 export type HubName = "life" | "family" | "work";

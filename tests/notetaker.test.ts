@@ -34,7 +34,7 @@ test("Arise Notetaker is a premium plugin in both hubs, opened inside the hub", 
     assert.equal(pluginTier(p!), "premium");
     assert.equal(pluginShelf(p!), "Super apps");
     assert.ok(!RETIRED_IDS.has(p!.id));
-    assert.ok(officeAppPlugin(hub, p!.id), "it can be added like the other premium apps");
+    assert.ok(officeAppPlugin(hub, p!.id), "it can be added like the other premium plugins");
     assert.ok(pluginsFor(hub, { teacher: hub === "work" }).some((x) => x.id === p!.id), "it shows in the store");
   }
 });

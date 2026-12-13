@@ -1,4 +1,4 @@
-// Arise Intelligence acting in premium apps: "Track potty training, child just ate" logs the meal and starts the
+// Arise Intelligence acting in premium plugins: "Track potty training, child just ate" logs the meal and starts the
 // potty reminder, and it never says "I'll start the timer" without doing it. Run: npx tsx --test tests/ai-app-actions.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -42,7 +42,7 @@ test("no child set up, or an app that can't be changed: it says why instead of p
   assert.equal(pottyKind("accident"), "acc-pee"); assert.equal(pottyKind("pooped"), "poop"); assert.equal(pottyKind("dinner"), "food");
 });
 
-test("every other premium app: add, change, remove and settings, by the fields it already has", () => {
+test("every other premium plugin: add, change, remove and settings, by the fields it already has", () => {
   const d = { items: [{ id: "a", name: "Run", at: 1 }], goal: 5 };
   const add = runAppAct("pro-habit-tracker", d, { type: "app", app: "pro-habit-tracker", do: "add", args: { list: "items", item: { name: "Read" } } }, NOW);
   assert.ok(add.ok); assert.equal((add.data as any).items.length, 2); assert.ok((add.data as any).items.find((x: any) => x.name === "Read").id, "gets an id like the others");
@@ -76,7 +76,7 @@ test("promises with nothing behind them are caught ('Got it! I'll start the pott
 
 test("wired up: the server reads app data and lists apps; the chat saves, reloads the open app and rings the phone", () => {
   const srv = read("server/lifeAssistant.ts");
-  assert.match(srv, /Their premium apps:/); assert.match(srv, /k\.startsWith\("app:"\)/); assert.match(srv, /I can't do that from here yet/);
+  assert.match(srv, /Their premium plugins:/); assert.match(srv, /k\.startsWith\("app:"\)/); assert.match(srv, /I can't do that from here yet/);
   assert.match(read("server/routes.ts"), /readAppData: \(userId, appId\) => userDocStore\.read/);
   const chat = read("client/src/components/LifeAssistant.tsx");
   assert.match(chat, /await runAiAppAct\(token, a\)/); assert.match(chat, /I couldn't do that: /);

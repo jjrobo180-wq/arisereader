@@ -70,7 +70,7 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "CollectionPage", "@id": "https://arisetodo.com/plugin-store/", url: "https://arisetodo.com/plugin-store/", name: `Arise To Do Plugin Store: ${n} plugins and Templates`,
-        description: `Browse all ${n} Arise To Do plugins, Premium apps and Templates: meal tracking, workouts, budgets, Docs, Sheets, Slides, email, classroom tools and more. Free to look, free to start.`,
+        description: `Browse all ${n} Arise To Do plugins, Premium plugins and Templates: meal tracking, workouts, budgets, Docs, Sheets, Slides, email, classroom tools and more. Free to look, free to start.`,
         isPartOf: { "@id": "https://arisetodo.com/#site" }, about: { "@id": "https://arisetodo.com/#app" }, mainEntity: { "@id": "https://arisetodo.com/plugin-store/#list" } },
       { "@type": "ItemList", "@id": "https://arisetodo.com/plugin-store/#list", name: "Arise To Do plugins", numberOfItems: n,
         itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.name, description: p.tagline, url: `https://arisetodo.com/plugin-store/#${encodeURIComponent(p.id)}` })) },
@@ -82,7 +82,7 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
   const json = JSON.stringify(ld).replace(/</g, "\\u003c");
   return html
     .replace(/<title>[^<]*<\/title>/, () => `<title>Plugin Store: ${n} Plugins and Templates · Arise To Do</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Arise To Do plugins, Premium apps and Templates: meal tracking, budgets, Docs, Sheets, Slides and classroom tools. No account needed.">`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Arise To Do plugins, Premium plugins and Templates: meal tracking, budgets, Docs, Sheets, Slides and classroom tools. No account needed.">`)
     .replace("</head>", () => `<script type="application/ld+json">${json}</script>\n</head>`)
     .replace('<p class="wait">Opening the Plugin Store…</p>', () => list)
     .replace('placeholder="Search plugins"', `placeholder="Search ${n} plugins"`);

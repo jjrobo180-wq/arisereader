@@ -831,7 +831,7 @@ function AppRoutes() {
       <Route path="/reader">
         {!user ? <Redirect to="/signin" replace /> : <ReaderPlanGate><AriseReader /></ReaderPlanGate>}
       </Route>
-      {/* Office, the AI tools and the premium apps open from the hubs' App Store, so they let in
+      {/* Office, the AI tools and the premium plugins open from the hubs' App Store, so they let in
           whoever the hubs do: teachers, parents, personal accounts and admins. They don't use
           ProtectedRoute, which sends parents to the Reader and plan-less teachers to Billing. */}
       <Route path="/ai-apps">

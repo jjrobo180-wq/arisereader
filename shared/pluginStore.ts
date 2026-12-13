@@ -102,7 +102,7 @@ export type Plugin = {
    *  tile and card; "Add" sends to Billing to subscribe instead of switching the plugin on directly.
    *  $ is per month, per hub (one subscription covers everyone in that WorkHub or LifeHub). */
   premium?: { priceMonthly: number; note?: string };
-  /** Set by pluginsFor: a Premium app (a full app of its own, like Docs or Cooked) or a Mini plugin
+  /** Set by pluginsFor: a Premium plugin (a full app of its own, like Docs or Cooked) or a Mini plugin
    *  (one small job, like a final grade calculator). The gallery shows the two apart. */
   tier?: PluginTier;
   /** Set by pluginsFor: the shelf it sits on in the gallery (see PREMIUM_SHELVES and MINI_SHELVES). */
@@ -223,7 +223,7 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   { id: `${hub}-ai-party-plan`, hub, name: "Party Planner", tagline: "Organize a celebration checklist", description: "Organize a celebration checklist. Arise AI generation uses the Unlimited plan allowance; drafts are saved privately to your account.", features: ["AI-generated drafts and ideas", "Your creations saved across devices", "Uses your Arise To Do AI allowance"], category: "Premium", icon: "PartyPopper", color: "#7c3aed", target: { kind: "officeApp", id: `${hub}-ai-party-plan`, href: "#/ai-apps?task=party-plan" } },
 ];
 
-/** A premium app (shared/pro/apps.ts) as a store listing. It opens its own page, #/pro?app=<id>. */
+/** A premium plugin (shared/pro/apps.ts) as a store listing. It opens its own page, #/pro?app=<id>. */
 function proPlugin(hub: PluginHub, a: ProApp, id = `${hub}-pro-${a.id}`): Plugin {
   return {
     id, hub, name: a.name, tagline: a.tagline, description: a.description, features: a.features,
@@ -232,8 +232,8 @@ function proPlugin(hub: PluginHub, a: ProApp, id = `${hub}-pro-${a.id}`): Plugin
     ...(a.teacher && hub === "life" ? { recommendedFor: "work" as const } : {}),
   };
 }
-/** Office editors, AI tools and premium apps. An AI tool that a premium app has replaced keeps its
- *  id but shows and opens the premium app; that premium app then isn't listed a second time. */
+/** Office editors, AI tools and premium plugins. An AI tool that a premium plugin has replaced keeps its
+ *  id but shows and opens the premium plugin; that premium plugin then isn't listed a second time. */
 const PREMIUM_APPS = (hub: PluginHub): Plugin[] => {
   const live = liveProApps(); const taken = new Set<string>();
   const office = OFFICE_APPS(hub).map((p) => {
@@ -910,7 +910,7 @@ export const RETIRED_IDS = new Set<string>(["life-office-home", "work-office-hom
 // Arise Notes was replaced by Arise Docs (the owner, Dec 2, 2026): gone from the store and every hub's menu.
 /** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
  *  menu or the Plugin Store's lists: they have their own Connections section (the store's Connections tab, and
- *  ⋯ / You → Connections). Arise Messenger is filed under Connections too, but it's a Premium app. */
+ *  ⋯ / You → Connections). Arise Messenger is filed under Connections too, but it's a Premium plugin. */
 export const isConnection = (p: Pick<Plugin, "category" | "id"> & { tier?: string }) => p.category === "Connections" && p.tier !== "premium" && !/teamchat/.test(p.id);
 /** Bundles whose pages show in the gallery on their own (their bundle is retired above). */
 const RELEASED_BUNDLES = new Set<string>([]);
@@ -1323,7 +1323,7 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
     description: "For the two of you, added together: gifts and dates, relationships, a date night jar, at-home date ideas, questions for couples, travel ideas, cafés to try, shows and events, and movies you've seen.",
     plugins: ["life-datehub", "life-relationships", "life-kit-date-jar", "life-kit-home-dates", "life-kit-couple-questions", "life-kit-travel-ideas", "life-kit-coffee-shops", "life-kit-concerts", "life-kit-movies-seen"] },
   // Health & Fitness: each tracker is its own plugin, and this pack adds them all (the owner, Nov 29, 2026: name each
-  // plugin, show it with the bundles and packs, not as a premium app).
+  // plugin, show it with the bundles and packs, not as a premium plugin).
   { id: "life-pack-fitness", hub: "life", name: "Health & Fitness", tagline: FIT_PLUGINS.slice(0, 4).map((f) => f.name).join(", ") + ` and ${FIT_PLUGINS.length - 4} more`, icon: "HeartPulse", color: "#dc2626",
     description: `Every Health & Fitness tracker, each its own plugin in your menu: ${FIT_PLUGINS.map((f) => f.name).join(", ")}. They share one set of data, so water logged in Water counts everywhere.`,
     plugins: FIT_PLUGINS.map((f) => f.id) },

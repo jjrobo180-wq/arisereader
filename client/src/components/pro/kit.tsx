@@ -1,4 +1,4 @@
-// The building blocks every Arise premium app is made from: saved data, cards and fields, charts,
+// The building blocks every Arise premium plugin is made from: saved data, cards and fields, charts,
 // a calendar heat map, sounds, speech, keeping the screen awake, printing and CSV downloads.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { sayAI } from "@/lib/aiVoice";

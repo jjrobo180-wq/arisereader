@@ -1,4 +1,4 @@
-// Arise Intelligence acting inside a premium app (Potty Training and every pro-… / notes-… app): the app's saved
+// Arise Intelligence acting inside a premium plugin (Potty Training and every pro-… / notes-… app): the app's saved
 // data is read, changed by shared/appActions.ts, and saved back exactly the way the app saves it. An open copy of
 // the app reloads its data at once (APP_DATA_CHANGED, heard by lib/cloudDocs.ts useAppData), and a Potty reminder
 // is handed to the phone so it rings even with Potty Training closed.
@@ -36,7 +36,7 @@ async function pottyToPhone(token: string | null, saved: any, timer: { kid: stri
 
 export type AppActDone = { ok: true; label: string; undo: () => Promise<void> } | { ok: false; why: string };
 
-/** Runs one AI action in a premium app and saves it. */
+/** Runs one AI action in a premium plugin and saves it. */
 export async function runAiAppAct(token: string | null, act: AppAct, appName = ""): Promise<AppActDone> {
   if (!token) return { ok: false, why: "Sign in so I can change your apps." };
   let before: unknown = null;
@@ -58,7 +58,7 @@ export async function runAiAppAct(token: string | null, act: AppAct, appName = "
   };
 }
 
-/** The premium apps ("pro-potty"…) among the plugins they've added in this hub, from the Plugin Store. */
+/** The premium plugins ("pro-potty"…) among the plugins they've added in this hub, from the Plugin Store. */
 export function premiumAppsOn(info: { gallery: { id: string; installed: boolean }[] } | undefined, hub: "life" | "family" | "work"): string[] {
   if (!info?.gallery?.length) return [];
   const on = new Set(info.gallery.filter((g) => g.installed).map((g) => g.id));

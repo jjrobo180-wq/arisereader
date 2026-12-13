@@ -1,4 +1,4 @@
-// Potty Training — the premium app. This file is the shell: saved data, the child switcher and
+// Potty Training — the premium plugin. This file is the shell: saved data, the child switcher and
 // profile, setup for a new child, navigation, reminders (timer and today's schedule) and the
 // child-facing overlays. Each screen lives in its own file.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";

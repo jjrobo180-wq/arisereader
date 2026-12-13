@@ -96,7 +96,7 @@ export type AssistantDeps = {
   ask?: AssistantAsk;
   search?: (query: string, where: { tz?: string; place?: string }) => Promise<string>;
   configured?: () => boolean;
-  /** A premium app's saved data ({ data, updatedAt } as saved by /api/app-data), and which apps they have. */
+  /** A premium plugin's saved data ({ data, updatedAt } as saved by /api/app-data), and which apps they have. */
   readAppData?: (userId: number, app: string) => Promise<string | null>;
   listApps?: (userId: number) => Promise<string[]>;
 };
@@ -164,7 +164,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const where = hub === "work"
       ? "\n\nYou're in their WorkHub (work and school). Its to-dos and notes work like LifeHub's. Its other lists use keys like \"work.meetings\", \"work.lessons\", \"work.emails\" with data_add/data_update/data_remove (look first to see their fields). Don't bring up their personal life here."
       : hub === "family" ? "\n\nYou're in their FamilyHub, shared with their family: to-dos, calendar, groceries and plugins here are the family's. Anything you remember here, the family can see." : "";
-    // Their premium apps (Potty Training and the rest): named here so the AI knows it can act in them, with
+    // Their premium plugins (Potty Training and the rest): named here so the AI knows it can act in them, with
     // Potty Training's children and its running reminder, since "she just ate" needs no look first.
     const appData = async (id: string): Promise<any> => { try { const raw = await deps.readAppData?.(userId, id); return raw ? JSON.parse(raw).data ?? null : null; } catch { return null; } };
     let apps: string[] = [];
@@ -182,7 +182,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         const t = d?.timer && Number(d.timer.endAt) > Date.now() ? `reminder running, ${Math.max(1, Math.round((Number(d.timer.endAt) - Date.now()) / 60_000))} min left` : "no reminder running";
         bits.push(`pro-potty (Potty Training: ${kids.length ? `children ${kids.join(", ")}` : "no child set up yet"}; ${t})`);
       }
-      appsLine = `\n\nTheir premium apps: ${bits.join("; ")}. Look at ["app:<id>"] to see one's data.`;
+      appsLine = `\n\nTheir premium plugins: ${bits.join("; ")}. Look at ["app:<id>"] to see one's data.`;
     }
     const system = `${ASSISTANT_SYSTEM}${where}\n\nAbout them (from their Arise app, right now):\n${about || "(they chose not to share anything)"}${appsLine}`;
     // No JSON mode: some AIs fail outright when their JSON doesn't parse; readAnswer finds the JSON in the text.
@@ -231,7 +231,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         const want = answer.look.filter((k) => !looked.includes(k));
         for (const k of want) {
           looked.push(k);
-          // A premium app's data, read here on the server: "app:pro-potty".
+          // A premium plugin's data, read here on the server: "app:pro-potty".
           if (k.startsWith("app:") && isAiApp(k.slice(4))) {
             const d = await appData(k.slice(4));
             parts.push(d !== null ? `Their ${k.slice(4)} data (JSON):\n${JSON.stringify(d).slice(0, Math.floor(30000 / want.length))}` : `They have no "${k.slice(4)}" data yet.`);

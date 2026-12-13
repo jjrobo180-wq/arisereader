@@ -1,4 +1,4 @@
-// Arise premium apps (#/pro): a gallery of every app by group, and each app full-page at
+// Arise premium plugins (#/pro): a gallery of every app by group, and each app full-page at
 // #/pro?app=<id>. Apps are installed from the App Store (shared/pluginStore.ts) and saved to the
 // person's account (useAppData in lib/cloudDocs.ts).
 import { hubNightClass } from "@/lib/hubNight";
@@ -109,7 +109,7 @@ export default function ProApps() {
   </main>;
 }
 
-/** A premium app inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
+/** A premium plugin inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
 export function ProAppInHub({ id }: { id: string }) {
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
   // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).

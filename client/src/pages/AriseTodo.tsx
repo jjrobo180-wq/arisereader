@@ -209,7 +209,7 @@ const NotesInDuo = lazy(() => import("@/components/super-apps/NotesInDuo"));
 const PodsterInDuo = lazy(() => import("@/components/super-apps/PodsterInDuo"));
 import { BookOpen as BookOpenNav5, GraduationCap as GraduationCapNav5, MessageCircle as MessageCircleNav5, Music as MusicNav5, Radio as RadioNav5 } from "lucide-react";
 import { MEDIA_PLUGIN_BY_ID, type MediaPluginId } from "@shared/mediaPlugins";
-// Premium apps (Potty Training, Water, Sleep…) open inside LifeHub, with the menu beside them, not on a page of their own.
+// Premium plugins (Potty Training, Water, Sleep…) open inside LifeHub, with the menu beside them, not on a page of their own.
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
 const proAppOf = (href: string) => /^#\/pro\?app=([a-z0-9-]+)/i.exec(href)?.[1] ?? "";
 import QuickAddMenu, { type QuickItem } from "@/components/hub-pieces/QuickAddMenu";
@@ -445,7 +445,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const customSpace = useHubSpace();
   const { looks: hubLooks } = useHubSpaces();
   const custom = space.startsWith("custom:") && !!customSpace;
-  // Pages opened from here on their own address (AI tools, Office, premium apps) come back here, not to WorkHub.
+  // Pages opened from here on their own address (AI tools, Office, premium plugins) come back here, not to WorkHub.
   useEffect(() => { if (!inDuoPane() && !custom) rememberHub(familySpace ? "family" : "life"); }, [familySpace, custom]);
   // Arise Intelligence asked for while this hub doesn't have it: added, then opened (aiAdd is set further down).
   const aiAdd = useRef<() => void>(() => {});
@@ -621,7 +621,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // whichever Money tab was showing.
         if (opensBankReview(go, focus)) setBankReview(true);
       }
-      // A premium app (Potty Training's timer, a widget): opened inside LifeHub, menu and all.
+      // A premium plugin (Potty Training's timer, a widget): opened inside LifeHub, menu and all.
       if (go === "pro") {
         const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
         if (app) { dismissOverlays(); setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false); setKitOpenState(`pro:${app}`); }
@@ -1654,9 +1654,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         }
         if (p.target.kind === "sheetsApp" || p.target.kind === "officeApp") {
           setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, on) }));
-          // An app that opens inside the hub (Google, TTS Buddy…) opens right away, instead of leaving you to find it.
-          const proNow = on && p.target.kind === "officeApp" ? proAppOf(p.target.href) : "";
-          if (proNow) { setStore(false); closeApps(); setKitOpen(`pro:${proNow}`); setMessage(`${p.name} added.`); return; }
+          // Adding never leaves the Plugin Store (Dec 13, 2026): it only opens when you tap Open, so you can keep adding.
           if (on) setMessage(`${p.name} added. Find it in your menu.`);
           else if (p.target.kind === "sheetsApp" && sheetsAppOpen === p.target.id) setSheetsAppOpen(null);
           return;
@@ -1669,11 +1667,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // A widget (like the Widgets board) is a part of Home, not its own section: adding it
         // should land you looking at it, the same as tapping Open does below, not leave you to
         // go find it yourself.
-        if (p.target.kind === "widget" && p.target.widget === "board" && on) {
-          setMessage("Widgets added to Home. Tap Add widget to pick your first one.");
-          setStore(false);
-          goToHomePart("widgets");
-        }
+        if (p.target.kind === "widget" && p.target.widget === "board" && on) setMessage("Widgets added to Home. Tap Add widget to pick your first one.");
       };
   /** Removes an app from the menu right where it is (no trip to the Plugin Store). Its saved data stays; adding it
    *  back from the Plugin Store brings everything back. */

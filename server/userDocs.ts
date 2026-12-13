@@ -1,9 +1,9 @@
-// Arise WorkHub Essentials and the premium apps: each person's own saved files, kept on the server.
+// Arise WorkHub Essentials and the premium plugins: each person's own saved files, kept on the server.
 //
 // Sheets, Docs and Slides files can be big (a workbook with thousands of cells, a document with
 // many pages), far too big to ride along inside the one JSON a hub is saved as (capped at a few
 // megabytes for everything in it). So each file is its own JSON object in a private Supabase
-// Storage bucket, with a small index per person for the file lists. The premium apps keep their
+// Storage bucket, with a small index per person for the file lists. The premium plugins keep their
 // data here too (one object per app), so they never eat into the hub's space either.
 //
 //   GET    /api/docs?kind=sheet            list my files of a kind (newest first)
@@ -13,7 +13,7 @@
 //   DELETE /api/docs/:id                   move to trash (kept 30 days) — POST /api/docs/:id/restore brings it back
 //   GET    /api/docs/:id/versions          version history (a copy at most every 10 minutes, 25 kept)
 //   GET    /api/docs/:id/versions/:at      one old version
-//   GET/PUT /api/app-data/:app             a premium app's saved data (?owner=<id>: a linked profile's, if shared)
+//   GET/PUT /api/app-data/:app             a premium plugin's saved data (?owner=<id>: a linked profile's, if shared)
 //
 // Everything is private: paths start with the signed-in person's id, and only signed URLs or the
 // server itself ever read them.
@@ -102,7 +102,7 @@ function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
 /** Linked profiles (server/profileLinks.ts): may this person read or change another account's app? */
 export type OwnerAppAccess = (req: any, ownerId: number, appKey: string, need: "view" | "edit") => Promise<boolean>;
 
-/** A premium app was saved: what it held before and after, whose it is and who saved it (server/pottySync.ts). */
+/** A premium plugin was saved: what it held before and after, whose it is and who saved it (server/pottySync.ts). */
 export type AppSaved = { app: string; ownerId: number; editorId: number; before: unknown; after: unknown };
 export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandler, store: DocStore, now: () => number = Date.now, ownerAccess?: OwnerAppAccess, onSaved?: (s: AppSaved) => Promise<void> | void, watched: (app: string) => boolean = () => false) {
   const uid = (req: any) => (req.user?.id ? String(req.user.id) : "");
@@ -319,7 +319,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
     res.type("application/json").send(raw);
   });
 
-  // ── A premium app's own saved data ──
+  // ── A premium plugin's own saved data ──
   // With ?owner=<id>, the app's data of someone who shares it with this person (Linked profiles):
   // reading needs View, saving needs Edit, checked on the server every time.
   async function appOwner(req: any, res: any, need: "view" | "edit"): Promise<string | null> {

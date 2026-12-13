@@ -23,7 +23,7 @@ function route(p: any): string {
   switch (t.kind) {
     case "kit": return kitDef(t.id) ? "kit data (kitBlock + data_add/update/remove)" : "";
     case "officeApp": {
-      if (premiumAppOf(p)) return "premium app data (look app:<id> + app actions)";
+      if (premiumAppOf(p)) return "premium plugin data (look app:<id> + app actions)";
       if (/^#\/office\?/.test(t.href)) return "make_file (Docs, Sheets, Slides)";
       return "open_app / add_plugin (its own screen)";
     }
@@ -76,11 +76,11 @@ test("WorkHub's kits and lists are in its picture and can be added to", () => {
   assert.ok(r && /Added to/.test(r.label));
 });
 
-test("every premium app is one the AI may read and change", () => {
+test("every premium plugin is one the AI may read and change", () => {
   const pro = [...pluginsFor("life", { teacher: true, arise: true }), ...pluginsFor("work", { teacher: true, arise: true })].map(premiumAppOf).filter(Boolean);
   assert.ok(pro.length >= 60);
   for (const a of pro) assert.ok(isAiApp(a), a);
-  // Every premium app, including ones kept out of the gallery's list (Potty Training sits in the Health app).
+  // Every premium plugin, including ones kept out of the gallery's list (Potty Training sits in the Health app).
   for (const a of PRO_APPS) assert.ok(isAiApp(`pro-${a.id}`), a.id);
 });
 

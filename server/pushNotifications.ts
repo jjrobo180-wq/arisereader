@@ -299,7 +299,7 @@ async function sendFamilyChunk(userIds: number[], devicesOf: Map<number, Row[]>,
   return count;
 }
 
-// ─── Health Nudges (a premium app): motivation sent through the day to the phones of people who turned it on ───
+// ─── Health Nudges (a premium plugin): motivation sent through the day to the phones of people who turned it on ───
 
 let readNudgeSettings: (userId: number) => Promise<unknown | null> = async () => null;
 /** Where Health Nudges settings come from: the user's saved app data (set up in routes.ts; tests pass their own). */
@@ -370,13 +370,13 @@ async function saveDevice(userId: number, sub: { endpoint: string; p256dh: strin
   }
   const { data: existing } = await supabase.from("push_subscriptions").select("id, user_id").eq("endpoint", sub.endpoint).maybeSingle();
   if (existing && Number(existing.user_id) === userId) {
-    // A phone signed up for a premium app's notifications keeps whichever Hub or LifeHub reminders it already had.
+    // A phone signed up for a premium plugin's notifications keeps whichever Hub or LifeHub reminders it already had.
     const { error } = await supabase.from("push_subscriptions").update({ p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, ...(app === "pro" ? {} : { [app]: true }) }).eq("id", existing.id);
     if (error) throw error;
     return;
   }
   const { error } = await supabase.from("push_subscriptions").upsert(
-    { user_id: userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, sent: {}, hub: app === "hub", todo: app === "todo" }, // a premium app's phone gets neither Hub nor LifeHub reminders
+    { user_id: userId, endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth, time_zone: timeZone, sent: {}, hub: app === "hub", todo: app === "todo" }, // a premium plugin's phone gets neither Hub nor LifeHub reminders
     { onConflict: "endpoint" },
   );
   if (error) throw error;
@@ -397,7 +397,7 @@ async function forgetDevice(userId: number, endpoint: string, app?: PushApp): Pr
   return left;
 }
 
-/** Saves a phone for a premium app's notifications (the potty timer). It gets no Hub or LifeHub reminders from this. */
+/** Saves a phone for a premium plugin's notifications (the potty timer). It gets no Hub or LifeHub reminders from this. */
 export async function registerProDevice(userId: number, body: any): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   const sub = cleanSubscription(body);
   if (!sub) return { ok: false, status: 400, message: "That phone's notification details look wrong. Try turning notifications on again." };

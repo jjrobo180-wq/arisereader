@@ -1,4 +1,4 @@
-// What the premium apps may ask the site's AI to make. Each task is a fixed instruction written
+// What the premium plugins may ask the site's AI to make. Each task is a fixed instruction written
 // here; the app only fills in the blanks (the topic, the notes, the numbers), so the AI route can't
 // be used as a general chatbot. Every answer is one JSON object; each app checks what it gets.
 

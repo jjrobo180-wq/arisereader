@@ -2031,7 +2031,7 @@ export async function registerRoutes(
   { const extra = String(process.env.PODSCROLL_ORIGINS || "").split(",").map((x) => x.trim()).filter(Boolean); attachListenParties(httpServer, (origin) => podscrollAllowed(origin, extra)); }
   registerPassLockRoutes(app, authMiddleware, { passwordHash: async (id) => (await storage.getUser(id))?.password });
   registerAssistantRoutes(app, authMiddleware, { getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
-    // Premium apps' saved data (server/userDocs.ts), so Arise Intelligence can see and act in them.
+    // Premium plugins' saved data (server/userDocs.ts), so Arise Intelligence can see and act in them.
     readAppData: (userId, appId) => userDocStore.read(`${userId}/apps/${appId}.json`),
     listApps: async (userId) => (await userDocStore.list(`${userId}/apps`)).map((f) => f.split("/").pop()!.replace(/\.json$/, "")) });
   registerHubChatRoutes(app, authMiddleware, undefined, undefined, {
@@ -2126,9 +2126,9 @@ export async function registerRoutes(
   // Adding to the Hub from AI, photos, files, pasted text and connected calendars.
   registerTeacherHubImportRoutes(app, authMiddleware, { gate: createHubGate({ hubAccess: (user) => plans.hubAccess(user as any) }) });
   // The Lesson Planner's AI helper: ideas, full plans, standards, worksheets, slides, units and reteaches.
-  // Arise WorkHub Essentials (Sheets, Docs, Slides) and the premium apps: each person's own files and app data.
+  // Arise WorkHub Essentials (Sheets, Docs, Slides) and the premium plugins: each person's own files and app data.
   const userDocStore = supabaseDocStore(getAdminSupabase);
-  // Linked profiles: share premium apps (Potty Training…) and LifeHub pages with another account (server/profileLinks.ts).
+  // Linked profiles: share premium plugins (Potty Training…) and LifeHub pages with another account (server/profileLinks.ts).
   const profileLinks = registerProfileLinkRoutes(app, authMiddleware, {
     getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
     getUser: (id) => storage.getUser(id), lifeHub: (ownerId) => savedHub("life", ownerId),
@@ -2177,7 +2177,7 @@ export async function registerRoutes(
     return out;
   });
   registerUserDocRoutes(app, authMiddleware, userDocStore, undefined, profileLinks.canUseApp, pottyWatcher, (a) => a === POTTY_APP);
-  // Health Nudges (a premium app) sends phone notifications from the settings it saved with the person's app data.
+  // Health Nudges (a premium plugin) sends phone notifications from the settings it saved with the person's app data.
   // Arise Reader app: a message to a reader (from their teacher, being added to a class, a reward) is also a
   // notification on their iPhone. Its link opens the inbox (Library.tsx reads ?inbox=1).
   setReaderMessageListener((userId, senderType, text) => {

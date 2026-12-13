@@ -13,7 +13,7 @@ for (const hub of ["work", "life"] as const) {
     const catalog = pluginsFor(hub, { teacher: hub === "work" });
     const office = catalog.filter((p) => p.target.kind === "officeApp");
     const replaced = Object.values(AI_TOOL_TO_PRO).filter((id) => liveProApps().some((a) => a.id === id)).length;
-    // Premium apps that do the same job as another app were combined into it (GALLERY_MERGES, Oct 2026).
+    // Premium plugins that do the same job as another app were combined into it (GALLERY_MERGES, Oct 2026).
     const merged = new Set(GALLERY_MERGES.flatMap((m) => m.drop));
     // Health & fitness plugins aren't offered any more (shared/pluginStore.ts isHealthPlugin).
     const kept = liveProApps().filter((a) => !merged.has(a.name) && !isHealthPlugin({ id: "", category: PRO_GROUPS[a.group].category }));

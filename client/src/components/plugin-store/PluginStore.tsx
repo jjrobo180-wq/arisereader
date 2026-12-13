@@ -8,6 +8,7 @@
 // Its colours come from one palette, in day or night, so the hub's night mode can't half-darken it.
 import { isNativeApp } from "@/lib/nativeApp";
 import { inAppBack, isHubSwitch, replaceHub } from "@/lib/inAppBack";
+import { markNew, markUsed } from "@/lib/newPlugins";
 import "./pluginStore.css";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -191,7 +192,7 @@ function Tile({ p, size = "md" }: { p: Plugin; size?: "md" | "lg" | "xl" }) {
 
 /** How many apps a shelf shows before "See all". */
 const PER_CATEGORY = 6;
-const TIER_NAME: Record<PluginTier, string> = { premium: "Premium apps", mini: "Mini plugins" };
+const TIER_NAME: Record<PluginTier, string> = { premium: "Premium plugins", mini: "Mini plugins" };
 const TIER_BLURB: Record<PluginTier, string> = {
   premium: "Full apps of their own: documents, spreadsheets, files, Cooked, Podster and more.",
   mini: "Small tools that each do one job, like a grade calculator, gift dates or a chore chart.",
@@ -211,7 +212,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   } as CSSProperties;
   const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">("discover");
   const [category, setCategory] = useState<string | null>(null);
-  /** Premium apps, Mini plugins, or both. */
+  /** Premium plugins, Mini plugins, or both. */
   const [tier, setTier] = useState<"all" | PluginTier>("all");
   /** Templates (Notion-style tables with formulas), the gallery's third kind (Dec 1, 2026). */
   const [tplOn, setTplOn] = useState(false);
@@ -230,7 +231,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [running, setRunning] = useState<string | null>(null);
   const runningRef = useRef(running);
   runningRef.current = running;
-  const openPlugin = (p: Plugin) => { if (p.target.kind === "kit" && kit) { setRunning(p.target.id); setOpenId(null); } else if (p.target.kind === "notesApp" && notesApp) { setRunning(p.target.id); setOpenId(null); } else onOpen(p); };
+  const openPlugin = (p: Plugin) => { markUsed(p.id); if (p.target.kind === "kit" && kit) { setRunning(p.target.id); setOpenId(null); } else if (p.target.kind === "notesApp" && notesApp) { setRunning(p.target.id); setOpenId(null); } else onOpen(p); };
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLElement>(null);
@@ -365,8 +366,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const installedNow = useRef(isInstalled); installedNow.current = isInstalled;
   const toggle = (p: Plugin, on: boolean) => {
     onToggle(p, on);
-    if (!on) { setNote(`${p.name} was removed. Nothing in it was deleted: add it back any time.`); return; }
-    setTimeout(() => { if (installedNow.current(p)) setNote(`${p.name} was added to your ${HUB_NAME[hub]}.`); }, 60);
+    if (!on) { markUsed(p.id); setNote(`${p.name} was removed. Nothing in it was deleted: add it back any time.`); return; }
+    // Adding keeps you in the store (Dec 13, 2026): it shows "New" in the menu until it's first opened.
+    setTimeout(() => { if (installedNow.current(p)) { markNew(p); setNote(`${p.name} was added to your ${HUB_NAME[hub]}. Tap Open when you want it.`); } }, 60);
   };
 
   /** A pack's plugins, as this person is offered them. */
@@ -719,7 +721,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const todayStory = (p: Plugin) => <div key={p.id} role="button" tabIndex={0} onClick={() => setOpenId(p.id)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpenId(p.id); } }}
     className={`flex min-h-0 cursor-pointer items-end gap-4 rounded-[1.25rem] p-5 text-left text-white ${ring}`} style={{ background: mix(p.color, "#000000", 0.28) }} data-testid="today-story">
     <span className="min-w-0 flex-1">
-      <span className="block text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: mix(p.color, "#ffffff", 0.65) }}>{p.tier === "premium" ? "Premium app" : "Picked by Arise"}{p.shelf ? ` · ${p.shelf}` : ""}</span>
+      <span className="block text-[11px] font-extrabold uppercase tracking-[.14em]" style={{ color: mix(p.color, "#ffffff", 0.65) }}>{p.tier === "premium" ? "Premium plugin" : "Picked by Arise"}{p.shelf ? ` · ${p.shelf}` : ""}</span>
       <span className="mt-1 block truncate text-[21px] font-extrabold leading-tight">{p.name}</span>
       <span className="mt-0.5 line-clamp-2 text-[14px] text-white/85">{p.tagline}</span>
     </span>
@@ -950,7 +952,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             data-testid="plugin-search" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1.5 top-1.5 lg:top-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
         </label>
-        {/* Premium apps and Mini plugins: one gallery, shown together or apart. */}
+        {/* Premium plugins and Mini plugins: one gallery, shown together or apart. */}
         <div className={`flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5 ${phoneStore ? "hidden" : sidebarOn || quietStore ? "lg:hidden" : ""}`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
           {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
             className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
@@ -1041,7 +1043,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             <ul className="-mx-5 flex snap-x gap-3 overflow-x-auto overscroll-x-contain px-5 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">{templates.map((t) => <li key={t.id} className="w-[18rem] shrink-0 snap-start">{templateCard(t)}</li>)}</ul>
           </section>}
 
-          {/* Browsing everything: Premium apps first, as a row of cards, then the Mini plugins shelf by shelf. */}
+          {/* Browsing everything: Premium plugins first, as a row of cards, then the Mini plugins shelf by shelf. */}
           {view !== "templates" && browsing && tier === "all" && <>
             <section className="space-y-3" aria-label={TIER_NAME.premium}>
               {tierHead("premium", true)}
@@ -1070,7 +1072,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
               <span className="ml-2 text-[15px] font-medium text-[var(--s-faint)]">{shown.length}{query.trim() ? ` · “${query.trim()}”` : ""}</span>
             </h2>
             {shown.length
-              // Results come in two groups, Premium apps then Mini plugins, best match first in each.
+              // Results come in two groups, Premium plugins then Mini plugins, best match first in each.
               ? (["premium", "mini"] as const).map((t) => {
                   const group = shown.filter((p) => p.tier === t);
                   if (!group.length) return null;

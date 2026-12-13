@@ -206,7 +206,7 @@ test("tapping a purchase notification or the hub notice opens the confirm or den
   const hub = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   // In the "?go=" handler, after the section opens; and the pop-up is drawn by the hub itself, not inside Money
   // (money is a page of the Money bundle, so its panel isn't there on the Arise Bank tab).
-  const handler = hub.slice(hub.indexOf("const params = new URLSearchParams(hash.slice(q + 1));"), hub.indexOf("// A premium app (Potty Training's timer"));
+  const handler = hub.slice(hub.indexOf("const params = new URLSearchParams(hash.slice(q + 1));"), hub.indexOf("// A premium plugin (Potty Training's timer"));
   assert.match(handler, /if \(opensBankReview\(go, focus\)\) setBankReview\(true\);/);
   assert.match(hub, /\{user && bankReview && <BankReviewSheet family=\{family\} setFamily=\{setFamily\} say=\{setMessage\} onClose=\{\(\) => setBankReview\(false\)\} \/>\}/);
   const card = readFileSync("client/src/components/bank/BankReview.tsx", "utf8");

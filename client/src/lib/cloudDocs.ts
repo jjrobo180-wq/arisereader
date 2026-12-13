@@ -176,12 +176,12 @@ export function saveLabel(s: SaveState): string {
   return s === "saved" ? "All changes saved" : s === "saving" ? "Saving…" : s === "unsaved" ? "Saving soon…" : s === "offline" ? "Offline — kept on this device" : s === "conflict" ? "Changed on another device" : "Couldn't save — retrying";
 }
 
-// ─── A premium app's own data ───────────────────────────────────────────────
+// ─── A premium plugin's own data ───────────────────────────────────────────────
 
 const appKey = (app: string, userId: string | number | undefined, ownerId?: number) => `arise-app-data:${userId ?? "guest"}:${ownerId ? `of${ownerId}:` : ""}${app}`;
 
-/** Linked profiles: inside this, a premium app shows (and, with Edit, saves to) another account's copy.
- *  Set by the premium apps page when it is opened from "Shared with me" (pages/ProApps.tsx). */
+/** Linked profiles: inside this, a premium plugin shows (and, with Edit, saves to) another account's copy.
+ *  Set by the premium plugins page when it is opened from "Shared with me" (pages/ProApps.tsx). */
 export type SharedOwner = { ownerId: number; ownerName: string; access: "view" | "edit" };
 export const SharedOwnerContext = createContext<SharedOwner | null>(null);
 /** Fired when someone with View-only access tries to change something, so the page can say why nothing changed. */
@@ -190,7 +190,7 @@ export const READ_ONLY_EVENT = "arise-shared-read-only";
 export const APP_DATA_CHANGED = "arise-app-data-changed";
 
 /**
- * State for a premium app that saves itself to the account (and to this device, so it opens
+ * State for a premium plugin that saves itself to the account (and to this device, so it opens
  * instantly and works offline). `clean` makes whatever comes back safe to use.
  */
 export function useAppData<T>(app: string, clean: (raw: unknown) => T) {
@@ -347,7 +347,7 @@ export function useAppData<T>(app: string, clean: (raw: unknown) => T) {
   return { data, setData, state, loaded };
 }
 
-/** Ask the premium apps' AI (server/proAppsAI.ts) for one of its fixed tasks. */
+/** Ask the premium plugins' AI (server/proAppsAI.ts) for one of its fixed tasks. */
 export async function askAppAi<T = any>(token: string | null, task: string, input: Record<string, string | number>): Promise<T> {
   const r = await call<{ result: T }>(token, "/api/apps/ai", { method: "POST", body: JSON.stringify({ task, input }) });
   return r.result;

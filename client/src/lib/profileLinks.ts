@@ -36,7 +36,7 @@ export const linksApi = (token: string | null) => ({
   lifeView: (ownerId: number, item: string, today: string) => call<{ view: any; today: string; owner: string }>(token, `/api/profile-links/from/${ownerId}/life/${encodeURIComponent(item)}?today=${today}`),
 });
 
-/** Where a shared premium app opens: the apps page with the owner's id, which shows their copy. */
+/** Where a shared premium plugin opens: the apps page with the owner's id, which shows their copy. */
 export const sharedAppHref = (appId: string, ownerId: number) => `#/pro?app=${encodeURIComponent(appId)}&owner=${ownerId}&hub=life`;
 
 /** The address to send. The page at /join/<token> moves on to the app. */

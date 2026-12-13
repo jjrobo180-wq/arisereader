@@ -300,7 +300,7 @@ import AutomationsHost, { announceFired, localToday } from "@/components/Automat
 import { runOnChange } from "@shared/automations";
 import { hubToast, useAiOff } from "@/lib/aiOff";
 import { AI_OFF_MESSAGE } from "@shared/aiOff";
-// Arise Notes and the premium apps (Potty Training, Water…) open inside WorkHub with the menu beside them, like any
+// Arise Notes and the premium plugins (Potty Training, Water…) open inside WorkHub with the menu beside them, like any
 // plugin, not on a page of their own.
 const NotesInWork = lazy(() => import("@/components/super-apps/NotesInWork"));
 const ProAppInHub = lazy(() => import("@/pages/ProApps").then((m) => ({ default: m.ProAppInHub })));
@@ -379,7 +379,7 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   arise: <BookHeart className="h-4 w-4" />,
   records: <BookHeart className="h-4 w-4" />,
   admin: <ShieldCheck className="h-4 w-4" />,
-  // Arise's own premium apps show their mark; the rest use their tab's icon (they were blank in the menu).
+  // Arise's own premium plugins show their mark; the rest use their tab's icon (they were blank in the menu).
   quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
   retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
@@ -1299,10 +1299,8 @@ function TeacherHubPage() {
           if (p.target.kind === "kit") { if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else if (kitOpen === p.target.id) setKitOpen(null); }
           if (p.target.kind === "notesApp" && on) toasts.show(`${p.name} added. Find it in your menu.`, []);
           if (p.target.kind === "sheetsApp" || p.target.kind === "officeApp" || p.target.kind === "driveApp" || p.target.kind === "dropApp") {
-            // An app that opens inside the hub (Google, TTS Buddy…) opens right away, instead of leaving you to find it.
-            const inHubNow = on && p.target.kind === "officeApp" ? inHubOf(p.target.href) : "";
-            if (inHubNow) { setStore(false); closeApps(); setKitOpen(inHubNow); toasts.show(`${p.name} added.`, []); }
-            else if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else closeApps();
+            // Adding never leaves the Plugin Store (Dec 13, 2026): it only opens when you tap Open, so you can keep adding.
+            if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else closeApps();
           }
         };
   /** "Remove app" on a My plugins item that isn't a menu group (Notes, Sheets and Office apps, Drive, Dropbox), with Undo. */

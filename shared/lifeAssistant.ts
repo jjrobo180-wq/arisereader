@@ -478,7 +478,7 @@ export type Action =
   // The app itself (made by the screen, not here: see AppAction).
   | { type: "add_plugin"; id: string } | { type: "remove_plugin"; id: string }
   | { type: "set_theme"; id: string } | { type: "set_night"; on: boolean; auto?: boolean } | { type: "open_app"; id: string }
-  // A premium app's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
+  // A premium plugin's own data (Potty Training's reminder and log, any pro-… app): shared/appActions.ts.
   | AppAct
   // A new Doc, Sheet or Slides file (shared/officeActions.ts), saved by the screen, and opening one.
   | MakeFile | OpenFile;
@@ -761,7 +761,7 @@ const titleOf = (x: any) => one(String(x?.title ?? x?.name ?? x?.text ?? x?.labe
 export function applyAll(actions: Action[], w: World, prefs: AssistantPrefs, refs: Record<string, Ref>, now: Date, id: Ids): { world: World; prefs: AssistantPrefs; done: Done[] } {
   const done: Done[] = [];
   for (const a of actions) {
-    // The app itself and premium apps' own data are changed by the screen (LifeAssistant, lib/aiAppActions.ts).
+    // The app itself and premium plugins' own data are changed by the screen (LifeAssistant, lib/aiAppActions.ts).
     if (isAppAction(a) || a.type === "app" || a.type === "make_file" || a.type === "open_file") continue;
     const d = apply(a, w, prefs, refs, now, id);
     if (!d) continue;
@@ -1149,7 +1149,7 @@ export function asked(a: Action, q: string, titleOf: (ref: string) => string, la
     case "open_app": return /\b(open|go to|show|take me|launch|pull up)\b/i.test(q) || yes;
     case "data_add": case "data_set": return wantsChange(q) || !isQuestion(q) || yes;
     case "data_update": case "data_remove": return (wantsChange(q) || yes) && (named(a.ref) || follow || !titleOf(a.ref));
-    // A premium app (Potty Training…): anything they tell or ask it to do there ("she just ate", "start the timer").
+    // A premium plugin (Potty Training…): anything they tell or ask it to do there ("she just ate", "start the timer").
     case "app": return wantsChange(q) || !isQuestion(q) || yes || /\b(start|stop|log|track|set|add|timer|remind)\b/i.test(q);
     case "make_file": return /\b(make|create|write|draft|start|build|put together|new|turn|type up|set up)\b/i.test(q) || yes;
     case "open_file": return /\b(open|show|see|pull up|where|take me|go to|view)\b/i.test(q) || yes;

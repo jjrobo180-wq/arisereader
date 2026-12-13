@@ -4,20 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Plugin Store · Arise To Do</title>
-<meta name="description" content="Look through every Arise To Do plugin, Premium app and Template. No account needed: sign up free when you find ones you want.">
+<meta name="description" content="Look through every Arise To Do plugin, Premium plugin and Template. No account needed: sign up free when you find ones you want.">
 <link rel="canonical" href="https://arisetodo.com/plugin-store/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Arise To Do">
 <meta property="og:url" content="https://arisetodo.com/plugin-store/">
 <meta property="og:title" content="The Arise To Do Plugin Store">
-<meta property="og:description" content="Every Arise To Do plugin, Premium app and Template in one place. Free to browse, free to start.">
+<meta property="og:description" content="Every Arise To Do plugin, Premium plugin and Template in one place. Free to browse, free to start.">
 <meta property="og:image" content="https://arisetodo.com/todo-og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The Arise To Do Plugin Store">
-<meta name="twitter:description" content="Every Arise To Do plugin, Premium app and Template in one place. Free to browse, free to start.">
+<meta name="twitter:description" content="Every Arise To Do plugin, Premium plugin and Template in one place. Free to browse, free to start.">
 <meta name="twitter:image" content="https://arisetodo.com/todo-og.png">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="icon" type="image/svg+xml" href="/todo-favicon.svg?v=20261012" />
@@ -233,7 +233,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var box = $("#chips"); box.textContent = "";
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }).length;
     var mk = market().length;
-    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium apps · " + prem }, { id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
+    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium plugins · " + prem }, { id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
     list.forEach(function (c) {
       var b = el("button", "chip", c.label); b.type = "button"; b.setAttribute("aria-pressed", String(chip === c.id && !query));
       b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
@@ -255,7 +255,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     });
     wrap.append(hero, panel); v.append(wrap);
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; });
-    v.append(shelfHead("Premium apps", "@premium"));
+    v.append(shelfHead("Premium plugins", "@premium"));
     var g = el("div", "grid5"); prem.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
     drawMarketBlock(v);
     shelves().slice(0, 4).forEach(function (s) {
@@ -287,7 +287,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     }
     if (chip === "today") return drawToday(v);
     if (chip === "@market") return drawMarket(v);
-    if (chip === "@premium") return drawList(v, items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }), "Premium apps");
+    if (chip === "@premium") return drawList(v, items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }), "Premium plugins");
     drawList(v, items.filter(function (p) { return p.shelf === chip; }), chip);
   }
 
@@ -301,7 +301,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     $("#dTag").textContent = p.tagline; $("#dDesc").textContent = p.description || "";
     var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).concat((p.files || []).map(function (f) { return "Includes " + f; })).forEach(function (f) { ul.append(el("li", null, f)); });
     if (p.kind === "market") $("#dMeta").textContent = "Marketplace · by @" + p.by + " · " + money(p.cents) + " · checked by Arise";
-    else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium app" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
+    else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium plugin" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
     $("#dAdd").textContent = p.kind === "market" ? (p.cents > 0 ? "Buy · " + money(p.cents) : "Get " + p.name) : "Add " + p.name;
     if (location.hash !== "#" + encodeURIComponent(p.id)) history.replaceState(null, "", "#" + encodeURIComponent(p.id));
     open("#detail");

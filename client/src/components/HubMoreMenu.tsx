@@ -61,7 +61,7 @@ export function hubMoreGroups(o: {
 /** The Plugin Store on its own at the top of every hub, next to the ⋯ menu, so it's easy to spot (the owner, Dec 8, 2026).
  *  `quiet`: the plain top row of the quiet looks; otherwise the hub's header bar. */
 export function PluginStoreButton({ onClick, quiet, testId, className = "" }: { onClick: () => void; quiet?: boolean; testId: string; className?: string }) {
-  return <button type="button" onClick={onClick} data-testid={testId} aria-label="Plugin Store" title="Add plugins and Premium apps"
+  return <button type="button" onClick={onClick} data-testid={testId} aria-label="Plugin Store" title="Add plugins and Premium plugins"
     className={`hub-store-btn ${quiet ? "hub-store-quiet h-9 rounded-md px-3 text-[13px]" : "h-11 rounded-xl px-4 text-sm"} inline-flex shrink-0 items-center gap-1.5 bg-[#6e5ae0] font-semibold text-white shadow-[0_6px_16px_#6e5ae033] transition hover:bg-[#5d49d4] ${className}`}>
     <ShoppingBag size={quiet ? 15 : 16} aria-hidden />Plugin Store
   </button>;

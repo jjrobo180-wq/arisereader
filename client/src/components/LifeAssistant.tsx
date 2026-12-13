@@ -280,7 +280,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
           method: "POST",
           headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
           body: JSON.stringify({ hub, today: today(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, place: latest.current.data.family.weather?.place || "", about: pic.text, more: pic.more,
-            // Premium apps they've added (Potty Training…), even ones with nothing saved yet, so the AI can act in them.
+            // Premium plugins they've added (Potty Training…), even ones with nothing saved yet, so the AI can act in them.
             apps: premiumAppsOn(appNow?.info, hub),
             // Each answer carries what it changed (and what they undid), so the AI knows what's already done.
             messages: next.slice(-20).map((t) => ({ role: t.role, content: [t.content || (t.changes?.length ? "Done." : ""),
@@ -333,7 +333,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         let opened = false;
         for (const a of actions.filter(isAppAction)) { const c = appChange(a); if (c) { changes.push(c); if (a.type === "open_app") opened = true; } }
         if (opened) window.setTimeout(() => setOpen(false), 900);
-        // Premium apps' own data (Potty Training's log and reminder, any pro-… app): saved like the app saves it.
+        // Premium plugins' own data (Potty Training's log and reminder, any pro-… app): saved like the app saves it.
         for (const a of actions) {
           if (a.type !== "app") continue;
           const r = await runAiAppAct(token, a);

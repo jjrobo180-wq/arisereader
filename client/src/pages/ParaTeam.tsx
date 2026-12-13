@@ -70,7 +70,7 @@ export function ParaTeamOpenInHub() {
   return <PageShell><Centered><p className="text-sm text-slate-500">Opening Para Team…</p></Centered></PageShell>;
 }
 
-/** Para Team as a plugin inside LifeHub, FamilyHub or WorkHub (opened from the Plugin Store's Premium apps). */
+/** Para Team as a plugin inside LifeHub, FamilyHub or WorkHub (opened from the Plugin Store's Premium plugins). */
 export function ParaTeamInHub() { return <ParaTeam embedded />; }
 
 export default function ParaTeam({ embedded = false }: { embedded?: boolean }) {

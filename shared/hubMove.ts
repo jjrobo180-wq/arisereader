@@ -15,7 +15,7 @@ import { AI_TOOL_TO_PRO, liveProApps } from "./pro/apps";
 
 export type HubItem =
   | { kind: "section"; section: FamilySection }
-  /** An app from the Plugin Store kept in `sheetsInstalled` (a premium app like Potty Training, an AI tool). */
+  /** An app from the Plugin Store kept in `sheetsInstalled` (a premium plugin like Potty Training, an AI tool). */
   | { kind: "app"; app: string }
   /** The to-do lists. */
   | { kind: "tasks" };
@@ -46,13 +46,13 @@ export function partsFor(section: FamilySection): AppPart[] {
   return sharedAppFor(section)?.parts ?? [];
 }
 
-/** A premium app's LifeHub plugin id: "life-pro-potty", or the AI tool's id it took over ("life-ai-journal-reflect"),
+/** A premium plugin's LifeHub plugin id: "life-pro-potty", or the AI tool's id it took over ("life-ai-journal-reflect"),
  *  the same ids the Plugin Store installs (shared/pluginStore.ts, PREMIUM_APPS). */
 export function proPluginId(proId: string): string {
   const task = Object.entries(AI_TOOL_TO_PRO).find(([, pro]) => pro === proId)?.[0];
   return task ? `life-ai-${task}` : `life-pro-${proId}`;
 }
-/** The premium app a LifeHub plugin id is, if it is one. */
+/** The premium plugin a LifeHub plugin id is, if it is one. */
 export function proIdOf(app: string): string | null {
   const pro = /^life-pro-(.+)$/.exec(app)?.[1];
   if (pro) return pro;
@@ -62,7 +62,7 @@ export function proIdOf(app: string): string | null {
 const proName = (app: string) => { const id = proIdOf(app); return id ? liveProApps().find((a) => a.id === id)?.name : undefined; };
 
 /** Everything on in a hub that can move: its apps (not Home, Tasks, Calendar's place in the menu and the
- *  other built-in pages) and its premium apps. `label` names the ones the page has no name for. */
+ *  other built-in pages) and its premium plugins. `label` names the ones the page has no name for. */
 export function movableItems(f: Family, label: (s: FamilySection) => string | undefined = () => undefined): Array<{ item: HubItem; name: string }> {
   const out: Array<{ item: HubItem; name: string }> = [];
   for (const s of TOGGLEABLE) {

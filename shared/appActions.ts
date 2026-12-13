@@ -1,4 +1,4 @@
-// What Arise Intelligence can do inside a premium app (Potty Training, and every app built on pro/kit's usePro,
+// What Arise Intelligence can do inside a premium plugin (Potty Training, and every app built on pro/kit's usePro,
 // plus Arise Notes' apps): the app's own saved data (/api/app-data/<app>) is read, changed by one of these pure
 // functions, and saved back the same way the app saves it, so an open app shows the change right away.
 //
@@ -11,7 +11,7 @@ import { tripInterval } from "./pro/potty/agenda";
 export type AppAct = { type: "app"; app: string; do: string; args: Record<string, unknown> };
 export type AppActResult = { ok: true; data: unknown; label: string; potty?: { timer: PottyData["timer"]; kidName: string } } | { ok: false; why: string };
 
-/** Ids the AI may change: premium apps ("pro-…") and Arise Notes' apps ("notes-…"). */
+/** Ids the AI may change: premium plugins ("pro-…") and Arise Notes' apps ("notes-…"). */
 export const isAiApp = (app: string) => /^(pro|notes)-[a-z0-9-]{1,50}$/.test(app);
 
 const KIND_WORDS: [RegExp, Kind][] = [
@@ -141,16 +141,16 @@ export function cleanAppAct(x: any): AppAct | null {
 }
 
 /** For the AI's instructions. */
-export const APP_ACTIONS_HELP = `Premium apps (ids from "Their premium apps"; look at ["app:<id>"] to see an app's data first, except for Potty Training's actions below):
+export const APP_ACTIONS_HELP = `Premium plugins (ids from "Their premium plugins"; look at ["app:<id>"] to see an app's data first, except for Potty Training's actions below):
 {"type":"app","app":"pro-potty","do":"log","args":{"kind":"pee|poop|both|try|acc-pee|acc-poop|diaper-wet|diaper-dirty|food|drink|note","child":"<name>","at":"HH:MM","ml":120,"drink":"water|milk|juice|bottle","size":"meal|snack","note":"..."}}
   (logging food or a drink also starts the potty reminder: 20 minutes after a meal, their usual gap after a drink)
 {"type":"app","app":"pro-potty","do":"start_timer","args":{"minutes":20,"child":"<name>"}}  {"type":"app","app":"pro-potty","do":"stop_timer","args":{}}
-Any other premium app, using the field names you saw when you looked:
+Any other premium plugin, using the field names you saw when you looked:
 {"type":"app","app":"pro-<id>","do":"add","args":{"list":"<array field>","item":{...}}}  {"type":"app","app":"pro-<id>","do":"update","args":{"list":"<array field>","id":"<item id>","changes":{...}}}
 {"type":"app","app":"pro-<id>","do":"remove","args":{"list":"<array field>","id":"<item id>"}}  {"type":"app","app":"pro-<id>","do":"set","args":{"changes":{"<top-level field>":...}}}
 "She just ate" or "he drank a cup" with Potty Training: log it (that starts the reminder). "Start the potty timer": start_timer.`;
 
-/** The premium app a gallery plugin installs ("#/pro?app=potty" → "pro-potty"), or "" for any other plugin. */
+/** The premium plugin a gallery plugin installs ("#/pro?app=potty" → "pro-potty"), or "" for any other plugin. */
 export function premiumAppOf(p: { target?: { kind?: string; href?: string } }): string {
   if (p.target?.kind !== "officeApp") return "";
   const m = /^#\/pro\?(?:.*&)?app=([a-z0-9-]+)/.exec(String(p.target.href || ""));

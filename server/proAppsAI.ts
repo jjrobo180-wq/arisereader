@@ -1,4 +1,4 @@
-// The premium apps' AI helper: POST /api/apps/ai { task, input }. The task picks one of the fixed
+// The premium plugins' AI helper: POST /api/apps/ai { task, input }. The task picks one of the fixed
 // instructions in shared/pro/aiTasks.ts; the person's words only fill it in. Answers are JSON.
 import type { Express, RequestHandler } from "express";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";

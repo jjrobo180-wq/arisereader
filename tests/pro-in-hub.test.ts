@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("premium apps (Potty Training…) open inside LifeHub with the menu beside them, not on a page of their own", () => {
+test("premium plugins (Potty Training…) open inside LifeHub with the menu beside them, not on a page of their own", () => {
   const todo = read("../client/src/pages/AriseTodo.tsx");
   assert.ok(todo.includes("ProAppInHub") && todo.includes('data-testid="lifehub-pro-app"'));
   assert.match(todo, /if \(pro\) \{ closeApps\(\); setKitOpen\(`pro:\$\{pro\}`\); \}/, "opening it from the Plugin Store stays in LifeHub");

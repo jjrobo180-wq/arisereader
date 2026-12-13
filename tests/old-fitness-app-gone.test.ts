@@ -1,6 +1,6 @@
 // Nov 30, 2026: the old all-in-one Arise Health & Fitness app is gone on every account, and nothing opens it any more.
 // Its trackers (Water, Food Diary, Workouts…) are each their own app, and whatever used to open it opens the right one.
-// Also: AI Apps is out of LifeHub's menu, and pages opened from LifeHub (AI tools, Office, premium apps) go back to
+// Also: AI Apps is out of LifeHub's menu, and pages opened from LifeHub (AI tools, Office, premium plugins) go back to
 // LifeHub, not WorkHub.
 import { test } from "node:test";
 import assert from "node:assert/strict";

@@ -146,7 +146,7 @@ test("search ranks by name and category and doesn't match mid-word", () => {
 // ── Premium and Mini (November 2026) ──────────────────────────────────────────
 import { MINI_SHELVES, PREMIUM_SHELVES } from "../shared/pluginStore";
 
-test("the gallery splits into Premium apps and Mini plugins, and every plugin sits on exactly one shelf", () => {
+test("the gallery splits into Premium plugins and Mini plugins, and every plugin sits on exactly one shelf", () => {
   for (const [hub, teacher] of [["life", false], ["life", true], ["work", true], ["work", false]] as const) {
     const all = pluginsFor(hub, { teacher, arise: true });
     for (const p of all) {
@@ -181,7 +181,7 @@ test("Health Lite is gone from the gallery, even for anyone who had it; its tool
   assert.ok(!read("client/src/components/DuoSetup.tsx").includes('"life-healthlite"'));
 });
 
-test("TTS Buddy is a Premium app in both hubs' galleries, and opens inside the hub", () => {
+test("TTS Buddy is a Premium plugin in both hubs' galleries, and opens inside the hub", () => {
   for (const hub of ["life", "work"] as const) {
     const b = pluginsFor(hub, { teacher: true }).find((p) => p.id === `${hub}-buddy`);
     assert.ok(b, hub);
@@ -240,7 +240,7 @@ test("Arise Health & Fitness is one plugin per tracker (water, sleep, food, work
   const parts = fit.flatMap((p) => (p.target as any).parts as string[]);
   assert.deepEqual([...parts].sort(), FIT_GROUPS.flatMap((g) => g.parts.map((x) => x.id)).sort());
   for (const p of fit) { assert.equal(pluginOpens(p), null, "its own app, not a page of Health & Fitness"); assert.equal(familyShareable(p), false); assert.equal(isAddable(p), true); }
-  // Not a premium app any more: the Health & Fitness pack in Bundles & packs names and adds every tracker.
+  // Not a premium plugin any more: the Health & Fitness pack in Bundles & packs names and adds every tracker.
   assert.ok(!life.some((p) => p.id === "life-cooked"));
   const { packsFor, templatePlugins } = await import("../shared/pluginStore");
   const pack = packsFor("life", { teacher: false }).find((t) => t.id === "life-pack-fitness")!;

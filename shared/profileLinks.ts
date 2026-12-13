@@ -4,7 +4,7 @@
 // time. They can leave any time.
 //
 // What can be shared:
-//  - Every premium app (Potty Training, Water, Sleep, Steps, Weight, Workouts, Medication…): the other
+//  - Every premium plugin (Potty Training, Water, Sleep, Steps, Weight, Workouts, Medication…): the other
 //    person opens YOUR copy of the app. With Edit they can log and change things in it.
 //  - LifeHub pages (calendar, to-dos, chores, goals, bills, trips, food & fitness, link page): view
 //    only, the same pages a LifeHub share link shows. LifeHub is saved as one file per family, so two
@@ -59,7 +59,7 @@ export const healthShareId = (memberId: string) => `life:health:${memberId}`;
 export const isHealthShareId = (id: string) => /^life:health:[\w.-]{1,100}$/.test(id);
 
 export const appShareId = (appId: string) => `app:${appId}`;
-/** The premium app a stored app key belongs to ("pro-potty" → "potty"), or null for anything else. */
+/** The premium plugin a stored app key belongs to ("pro-potty" → "potty"), or null for anything else. */
 export const appIdFromKey = (key: string): string | null => { const m = /^pro-([a-z0-9-]{1,60})$/.exec(key); return m ? m[1] : null; };
 
 export type ShareItem = { id: string; label: string; emoji?: string; icon?: string; color?: string; kind: "app" | "life" | "together"; editable: boolean; blurb?: string };
@@ -132,7 +132,7 @@ export function accessFor(links: readonly ProfileLink[], viewerId: number, share
 /** Does this access allow what's being asked? Edit allows view. */
 export const allows = (have: Access | null, need: Access) => have === "edit" || (have === "view" && need === "view");
 
-/** Everything, at the most each thing allows: every premium app to Edit, every LifeHub page to View. */
+/** Everything, at the most each thing allows: every premium plugin to Edit, every LifeHub page to View. */
 /** A partner or spouse: Accountability together, and every app and family page to use and change together
  *  (personal ones like the journal stay off). */
 export function partnerGrants(healthPeople: { id: string }[] = []): Grants {

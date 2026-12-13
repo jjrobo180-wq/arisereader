@@ -129,7 +129,7 @@ export function registerProfileLinkRoutes(app: Express, authMiddleware: RequestH
     return out;
   }
 
-  /** May this signed-in person read (or change) this owner's premium app? Used by /api/app-data. */
+  /** May this signed-in person read (or change) this owner's premium plugin? Used by /api/app-data. */
   async function canUseApp(req: any, ownerId: number, appKey: string, need: Access): Promise<boolean> {
     const viewer = me(req);
     const appId = appIdFromKey(appKey);
@@ -137,7 +137,7 @@ export function registerProfileLinkRoutes(app: Express, authMiddleware: RequestH
     return allows(accessFor(await ownerLinks(ownerId), viewer.id, appShareId(appId)), need);
   }
 
-  /** Everyone this owner shares a premium app with (signed up and accepted), for telling them what's new. */
+  /** Everyone this owner shares a premium plugin with (signed up and accepted), for telling them what's new. */
   async function appPeople(ownerId: number, appKey: string): Promise<number[]> {
     const appId = appIdFromKey(appKey);
     if (!appId) return [];
