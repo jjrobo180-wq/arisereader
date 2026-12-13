@@ -40,7 +40,8 @@ export default function HubSwitch({ current, night, list = false }: { current: H
   const { spaces, looks, menu, api } = useHubSpaces();
   // The Business Hub is there only for business accounts and the people they invited (lib/business.ts).
   const { me: business } = useBusinessMe();
-  const hasBusiness = current === "business" || (business?.workspaces?.length ?? 0) > 0;
+  // The site admin sees it before starting a company too (canStart is only true for them then; the owner, Dec 13, 2026).
+  const hasBusiness = current === "business" || (business?.workspaces?.length ?? 0) > 0 || business?.canStart === true;
   const { user } = useAuth();
   const me = Number(user?.id || 0);
   // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
