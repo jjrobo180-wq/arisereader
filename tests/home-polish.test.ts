@@ -84,7 +84,8 @@ test("header prototype 1, the owner's pick (Dec 8, 2026): App Store pill in the 
   const css = home.slice(home.indexOf('<style id="header-pill">'), home.indexOf("</style>", home.indexOf('<style id="header-pill">')));
   assert.ok(css.length > 0);
   assert.match(home, /<div class="mn-copy"><a class="mn-newpill" data-app-link href="https:\/\/apps\.apple\.com\/[^"]+" target="_blank" rel="noopener" hidden>/);
-  assert.match(home, /<span class="np-tag">.*New<\/span>Arise To Do is now on the App Store/);
+  // Its words name every Apple device now (option 1, Dec 13, 2026).
+  assert.match(home, /<span class="np-tag">.*New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch and Apple TV/);
   assert.match(home, /<i class="logo-dot" aria-hidden="true"><\/i><\/a>/);
   assert.match(css, /@media\(min-width:701px\)\{html \.appbar:not\(\.in-nav\)\{display:none!important\}\}/, "phones keep the App Store link in their header row");
   assert.match(css, /\.nav-links\{gap:2px;padding:5px;margin:0 auto;border:1px solid #1f1f24;border-radius:999px;background:#111114\}/);
@@ -175,10 +176,9 @@ test("the App Store band lists every Apple device, with HomeView coming soon (De
   assert.match(polish, /\.mn-platforms\{display:flex;flex-wrap:wrap/);
 });
 
-test("the top of the homepage says which devices it's on, HomeView soon (option 2, Dec 13, 2026)", () => {
+test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", () => {
   const html = readFileSync("client/public/educator.html", "utf8");
-  assert.match(html, /or sign in on the web →<\/a><div class="mn-avail"><div class="mn-avail-k">Available on<\/div><ul aria-label="Available on">/);
-  for (const d of ["iPhone", "iPad", "Mac", "Apple Watch", "Apple TV", "Web"]) assert.match(html, new RegExp(`</svg>${d}</li>`));
-  assert.match(html, /<li class="soon"><svg[^>]*>.*?<\/svg>HomeView <em>Soon<\/em><\/li>/);
-  assert.match(polish, /\.mn-avail\{margin-top:22px;padding-bottom:64px;display:flex;flex-direction:column;align-items:center;gap:10px\}/);
+  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch and Apple TV<\/span><span class="np-short">iPhone · iPad · Mac · Watch · TV<\/span>/);
+  assert.match(polish, /@media \(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\}/);
+  assert.ok(!html.includes("mn-avail"), "option 2's row is gone");
 });
