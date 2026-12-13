@@ -1,6 +1,7 @@
 // Family calendar: a month view with one color per calendar, a filter per person,
 // and switchable layers for tasks, bills and trips. Teachers can also switch on their
 // Arise WorkHub calendar: its events are read live from the Hub and shown here, read-only.
+import SharedSection from "@/components/collab/SharedSection";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, GraduationCap, Link2, MapPin, Plane, Plus, Receipt, RefreshCw, Repeat, Repeat2, StickyNote, Trash2, Users } from "lucide-react";
@@ -509,5 +510,10 @@ export default function FamilyCalendar({ family, setFamily, today, makeId, say, 
         </div>
       </form>
     </Modal>}
+    {/* Calendars shared with people or a team (shared/collab.ts): "Share this" moves a calendar's events into a shared copy. */}
+    <SharedSection kind="calendar" seeds={family.calendars.filter((c) => c.id !== PHONE_CAL.id && family.events.some((e) => e.calendarId === c.id)).map((c) => ({ id: c.id, title: c.name,
+      data: () => ({ events: family.events.filter((e) => e.calendarId === c.id).map((e) => ({ id: e.id, title: e.title, date: e.date, start: e.time || "", end: e.endTime || "", notes: e.notes || "", by: null })) }),
+      moved: () => setFamily((f) => ({ ...f, events: f.events.filter((e) => e.calendarId !== c.id) })) }))}
+      onKeep={(_title, data) => setFamily((f) => ({ ...f, events: [...f.events, ...data.events.map((e) => ({ id: makeId(), title: e.title, date: e.date, time: e.start, endTime: e.end, calendarId: f.calendars[0]?.id ?? "", memberIds: [], location: "", notes: e.notes, repeat: "none" as const }))] }))} />
   </div>;
 }

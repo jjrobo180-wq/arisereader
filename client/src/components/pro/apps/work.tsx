@@ -1,6 +1,7 @@
 // Work & productivity apps: focus timer, kanban boards, time tracker, habits, goals with key
 // results, priority matrix, invoices, mind map, decision helper, countdowns, world clock and
 // meeting planner, password generator, QR code maker and bill splitter.
+import SharedSection from "@/components/collab/SharedSection";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { ArrowLeft, ArrowRight, Check, Copy, Download, Pause, Pencil, Play, Plus, Printer, RefreshCw, Trash2 } from "lucide-react";
 import { qrSvg, wifiPayload, type Ecc } from "@shared/pro/qr";
@@ -72,6 +73,11 @@ function Kanban() {
       <Btn onClick={() => upd((b) => ({ ...b, columns: [...b.columns, { id: uid(), name: "New column", cards: [] }] }))}><Plus size={14} />Column</Btn>
       {data.boards.length > 1 && <Btn kind="danger" onClick={() => { if (window.confirm(`Delete "${board.name}"?`)) setData((d) => ({ boards: d.boards.filter((b) => b.id !== board.id), active: d.boards.find((b) => b.id !== board.id)!.id })); }}><Trash2 size={14} /></Btn>}
     </div>
+    {/* Boards shared with people or a team (shared/collab.ts), next to my own: "Share this" moves one of my boards into a shared copy. */}
+    <SharedSection kind="board" compact seeds={data.boards.map((b) => ({ id: b.id, title: b.name,
+      data: () => ({ columns: b.columns.map((c) => ({ id: c.id, name: c.name, cards: c.cards.map((k) => ({ ...k, assignee: null })) })) }),
+      moved: () => setData((d) => { const rest = d.boards.filter((x) => x.id !== b.id); const keep = rest.length ? rest : [newBoard()]; return { boards: keep, active: keep.some((x) => x.id === d.active) ? d.active : keep[0].id }; }) }))}
+      onKeep={(title, shared) => { const b: KBoard = { id: uid(), name: title, columns: shared.columns.map((c) => ({ id: c.id, name: c.name, cards: c.cards.map(({ assignee: _a, ...k }) => k) })) }; setData((d) => ({ boards: [...d.boards, b], active: b.id })); }} />
     <div className="flex gap-3 overflow-x-auto pb-2">{board.columns.map((col, ci) => <div key={col.id} className="flex w-72 shrink-0 flex-col rounded-2xl bg-slate-100 p-2" onDragOver={(e) => e.preventDefault()} onDrop={() => { if (drag) move(drag.card, drag.from, col.id); setDrag(null); }}>
       <div className="mb-2 flex items-center gap-1 px-1"><input value={col.name} onChange={(e) => upd((b) => ({ ...b, columns: b.columns.map((c) => (c.id === col.id ? { ...c, name: e.target.value } : c)) }))} className="min-w-0 flex-1 rounded bg-transparent px-1 text-sm font-black focus:bg-white focus:outline-none" /><span className="rounded-full bg-white px-2 text-xs font-bold text-slate-500">{col.cards.length}</span>{col.cards.length === 0 && board.columns.length > 1 && <button type="button" aria-label="Delete column" onClick={() => upd((b) => ({ ...b, columns: b.columns.filter((c) => c.id !== col.id) }))} className="text-slate-400 hover:text-rose-600"><Trash2 size={13} /></button>}</div>
       <div className="flex min-h-[40px] flex-col gap-2">{col.cards.map((card, i) => { const doneN = card.checklist.filter((c) => c.done).length; const overdue = card.due && card.due < today(); return <div key={card.id} draggable onDragStart={() => setDrag({ card: card.id, from: col.id })} onDrop={(e) => { e.stopPropagation(); if (drag) move(drag.card, drag.from, col.id, i); setDrag(null); }} onClick={() => setEdit({ col: col.id, card })} className="cursor-pointer rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-slate-200 hover:ring-blue-300">

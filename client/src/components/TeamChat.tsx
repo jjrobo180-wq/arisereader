@@ -110,7 +110,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   // Every look, Original too: the hub's menu tucks away while the Messenger is open in a hub (the owner, Dec 6, 2026).
   useEffect(() => { if (!rootRef.current?.closest("main[data-tour]")) return; tuckHubMenu(true); return () => tuckHubMenu(false); }, [!!state]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loadError, setLoadError] = useState("");
-  const [view, setView] = useState<View>(hub === "family" || hub === "business" ? "teams" : "chat");
+  const [view, setView] = useState<View>(hub === "family" ? "teams" : "chat");
   const [open, setOpen] = useState<string | null>(null);
   /** A chat whose call should open as soon as it's shown (Answer on the ringer, or a call's notification). */
   const [autoCall, setAutoCall] = useState<string | null>(null);
@@ -282,8 +282,8 @@ function ChatList({ state, open, pick, newChat }: { state: State; open: string |
 }
 
 function TeamList({ state, hub, open, pick, closed, toggle, manage, addChannel, newTeam, join }: { state: State; hub: ChatHub; open: string | null; pick: (c: string) => void; closed: string[]; toggle: (id: string) => void; manage: (id: string) => void; addChannel: (id: string) => void; newTeam: () => void; join: () => void }) {
-  if (!state.teams.length) return <Empty icon={<Users className="h-6 w-6" />} title={hub === "family" ? "Start FamilyHub first" : hub === "business" ? "Your company's channels" : "No teams yet"}
-    text={hub === "family" ? "Your family's team appears here once you start or join a family in FamilyHub. You can also make your own teams." : hub === "business" ? "Everyone at your company shares a team with General and Announcements. Owners and admins add channels." : "A team is a group with channels, like 7th Grade Team › General. Make one, or join one with its code."}
+  if (!state.teams.length) return <Empty icon={<Users className="h-6 w-6" />} title={hub === "family" ? "Start FamilyHub first" : "No teams yet"}
+    text={hub === "family" ? "Your family's team appears here once you start or join a family in FamilyHub. You can also make your own teams." : "A team is a group with channels, like 7th Grade Team › General. Make one, or join one with its code."}
     action={<div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={newTeam} className={primary}><Plus className="h-4 w-4" />Create a team</button><button type="button" onClick={join} className={ghost}><KeyRound className="h-4 w-4" />Join with a code</button></div>} />;
   return <div className="space-y-1">{state.teams.map((t) => {
     const shut = closed.includes(t.id);
@@ -314,14 +314,14 @@ function Welcome({ hub, newChat, newTeam, join }: { hub: ChatHub; newChat: () =>
   return <div className="grid flex-1 place-items-center p-8"><div className="max-w-md text-center">
     <span className="mx-auto grid h-16 w-16 place-items-center rounded-[1.25rem] bg-gradient-to-br from-[#7c6cf0] to-[#5b4fe0] text-white shadow-lg"><MessageSquare className="h-8 w-8" /></span>
     <h2 className="mt-4 text-2xl font-black">Arise Chat</h2>
-    <p className="mt-2 text-[15px] leading-7 text-slate-600">{hub === "work" || hub === "business" ? "Chat with your team, share files, run polls, start a meeting and turn any message into a to-do." : hub === "family" ? "Your family's chat, with channels for plans, files, polls and shared to-dos." : "Chat with anyone on Arise: one person or a group, with files, polls and meetings."}</p>
+    <p className="mt-2 text-[15px] leading-7 text-slate-600">{hub === "work" ? "Chat with your team, share files, run polls, start a meeting and turn any message into a to-do." : hub === "family" ? "Your family's chat, with channels for plans, files, polls and shared to-dos." : "Chat with anyone on Arise: one person or a group, with files, polls and meetings."}</p>
     <div className="mt-5 flex flex-wrap justify-center gap-2"><button type="button" onClick={newChat} className={primary}><Pencil className="h-4 w-4" />New chat</button><button type="button" onClick={newTeam} className={ghost}><Plus className="h-4 w-4" />Create a team</button><button type="button" onClick={join} className={ghost}><KeyRound className="h-4 w-4" />Join a team</button></div>
   </div></div>;
 }
 
 function SearchResults({ found, q, hub, pick }: { found: Found[]; q: string; hub: ChatHub; pick: (c: string, m: string) => void }) {
   if (!found.length) return <p className="px-3 py-8 text-center text-sm text-slate-600">Nothing found for “{q.trim()}”.</p>;
-  return <div className="space-y-1">{found.map((f) => <button key={`${f.conv}/${f.msg.id}`} type="button" onClick={() => { if (f.hub !== hub) window.location.hash = `#/${f.hub === "work" ? "workhub" : f.hub === "family" ? "familyhub" : f.hub === "business" ? "businesshub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(f.conv)}&m=${f.msg.id}`; else pick(f.conv, f.msg.id); }}
+  return <div className="space-y-1">{found.map((f) => <button key={`${f.conv}/${f.msg.id}`} type="button" onClick={() => { if (f.hub !== hub) window.location.hash = `#/${f.hub === "work" ? "workhub" : f.hub === "family" ? "familyhub" : "lifehub"}?go=teamchat&c=${encodeURIComponent(f.conv)}&m=${f.msg.id}`; else pick(f.conv, f.msg.id); }}
     className="flex w-full gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-white" data-testid="tc-found">
     <Avatar id={f.msg.by} name={f.msg.name} size={32} />
     <span className="min-w-0 flex-1"><span className="flex gap-2 text-xs text-slate-500"><span className="min-w-0 flex-1 truncate font-semibold">{f.where}</span>{when(f.msg.at)}</span><span className="block text-sm font-semibold text-slate-900">{f.msg.name}</span><span className="line-clamp-2 block text-[13px] text-slate-600">{preview(f.msg)}</span></span>

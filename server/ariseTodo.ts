@@ -78,9 +78,6 @@ export type TodoSignupDeps = {
   /** Emails the code. False when it could not be sent. */
   sendCode(to: { email: string; displayName: string }, code: string): Promise<boolean>;
   turnOn(userId: number): Promise<void>;
-  /** Signing up as a business makes the company's workspace in the Arise Business Hub (server/business/workspaces.ts
-   *  startBusiness): only these accounts, and the people they invite, get that hub (the owner, Dec 12, 2026). */
-  startBusiness?(userId: number, name: string): Promise<void>;
 };
 
 /** An email address good enough to send to. Deliberately permissive: any real address should work,
@@ -142,9 +139,6 @@ export function registerAriseTodoRoutes(app: Express, authMiddleware: RequestHan
       });
       const userId = Number(created?.id);
       if (!Number.isFinite(userId)) throw new Error("the new account has no id");
-      // "For my business": the company's workspace is made with the account (a failure here never stops the sign-up).
-      const business = typeof req.body?.business === "string" ? req.body.business.trim().slice(0, 60) : "";
-      if (business && signup.startBusiness) await signup.startBusiness(userId, business).catch((e) => console.error("[arise-todo] business workspace:", e?.message));
       const issued = await signup.codes.issue(userId);
       if (!issued.ok || !(await signup.sendCode({ email, displayName }, issued.code))) {
         // The account exists but nothing was sent, so turn it on rather than stranding someone

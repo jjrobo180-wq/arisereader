@@ -4,16 +4,13 @@
 // sent later. Each chat and channel also has Files, Notes and To-dos tabs. FamilyHub's family is a team by itself.
 // Everything here is plain logic shared by the server and the app (and tested in tests/team-chat.test.ts).
 
-export type ChatHub = "work" | "life" | "family" | "business";
+export type ChatHub = "work" | "life" | "family";
 export type Member = { id: number; name: string; role: "owner" | "member" };
-export type Channel = { id: string; name: string; topic: string; createdAt: string;
-  /** Business Hub: other companies' teams this channel is shared with (a channel between companies). */ partners?: string[] };
+export type Channel = { id: string; name: string; topic: string; createdAt: string };
 export type Team = {
   id: string; kind: "team"; hub: ChatHub; name: string; color: string; ownerId: number; members: Member[]; channels: Channel[];
   /** 6 letters anyone can join with (Join a team). FamilyHub's family has none: it is the family. */ code: string;
   createdAt: string; /** FamilyHub's own team: the family's owner. */ family?: number;
-  /** A company's own team in the Arise Business Hub: its workspace (server/business/), everyone but guests. */ business?: string;
-  /** Business Hub: channels of other companies shared with this company. */ linked?: { teamId: string; channelId: string }[];
 };
 export type Chat = { id: string; kind: "chat"; hub: ChatHub; name: string; members: Member[]; ownerId: number; createdAt: string };
 
@@ -94,7 +91,7 @@ export const cleanName = (v: unknown, max: number = CHAT_LIMITS.name) => str(v, 
 /** A message's words: lines kept, at most two blank lines in a row. */
 export const cleanText = (v: unknown) => str(v, CHAT_LIMITS.text * 2).replace(/\r\n?/g, "\n").replace(/\n{4,}/g, "\n\n\n").slice(0, CHAT_LIMITS.text);
 export const cleanColor = (v: unknown) => (TEAM_COLORS as readonly string[]).includes(String(v)) ? String(v) : TEAM_COLORS[0];
-export const isHub = (v: unknown): v is ChatHub => v === "work" || v === "life" || v === "family" || v === "business";
+export const isHub = (v: unknown): v is ChatHub => v === "work" || v === "life" || v === "family";
 
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const isTeamCode = (v: unknown): v is string => typeof v === "string" && /^[A-HJ-NP-Z2-9]{6}$/.test(v);

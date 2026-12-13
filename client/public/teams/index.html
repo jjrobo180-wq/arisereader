@@ -21,8 +21,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap">
 <!-- Arise To Do Team checkout (Dec 12, 2026; the owner: "build checkout where a company picks how many people and
-     pays"). A Business Hub company's owner or admin picks 3 to 50 people and monthly or yearly, and pays with Stripe
-     (server/plans.ts /api/team/*). Its people (not guests) each get Arise All Access, first to join first.
+     pays"). The owner of one of their teams in Chat picks 3 to 50 people and monthly or yearly (Dec 13, 2026: Chat's
+     teams), and pays with Stripe (server/plans.ts /api/team/*). Its people each get Arise All Access, first to join first.
      Prices: shared/teams.ts. Signed out, the choice is kept and the page opens again after signing in
      (client/src/lib/teamCheckout.ts). -->
 <style>
@@ -95,13 +95,10 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
    <h2>What your team gets</h2>
    <ul class="inc" data-testid="team-features">
     <li><b>Everything in All Access, for every person:</b> 550+ plugins, AI and 1,500 minutes of AI note taking a month</li>
-    <li><b>Business Hub</b> for your whole company</li>
-    <li>Projects with board, list, timeline and calendar views</li>
-    <li>Team Chat: channels, threads, files and calls, and channels shared with other companies</li>
-    <li>Docs and wiki pages, with the last 50 versions of each kept to restore</li>
-    <li>Inbox with comments, @mentions and activity, and one search for the whole company</li>
-    <li>Roles, permissions person by person, and teams</li>
-    <li>Free guests who see only what you share with them</li>
+    <li>Shared to-do lists, notes, calendars and Kanban boards, in every hub</li>
+    <li>Share with people or a whole team, to view or to edit</li>
+    <li>Comments with @mentions, and an activity feed of who changed what</li>
+    <li>Team Chat: channels, threads, files and calls</li>
     <li>Works on iPhone, Mac, Windows and the web; add or remove people anytime</li>
    </ul>
    <p class="small">Over 50 people? <a href="mailto:support@arisetodo.com?subject=Arise%20To%20Do%20Enterprise">Talk to us</a> about Enterprise pricing and paying by invoice.</p>
@@ -162,7 +159,7 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
     const draw = (fromRange) => {
       box.innerHTML = `<h2>Pick your team</h2><p class="muted">You can change the number of people anytime.</p>${picker(T.min)}
         <button class="btn" type="button" id="go">Continue</button>
-        <p class="small">Next, sign in or make a free account (pick <b>For my business</b>). You'll come straight back here to pay.</p>`;
+        <p class="small">Next, sign in or make a free account. You'll come straight back here to pay.</p>`;
       wire(T.min, draw);
       if (fromRange) box.querySelector("[data-range]").focus();
       $("go").onclick = () => { keep(); try { localStorage.setItem("arise_team_return", JSON.stringify({ url: "/teams/", at: Date.now() })); } catch {} location.href = "/app#/signin?create"; };
@@ -173,14 +170,14 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
   const signedIn = (d) => {
     const mine = d.companies || [];
     if (!mine.length) {
-      box.innerHTML = `<h2>Set up your company first</h2><p class="muted">A Team plan pays for the people in your company in Arise Business Hub. Set up your company there, then come back to pick your team size.</p>
-        <a class="btn" href="/app#/businesshub">Open Business Hub</a>`;
+      box.innerHTML = `<h2>Make your team first</h2><p class="muted">A Team plan pays for the people on one of your teams in Arise Chat. Make a team in Chat (in any hub) and invite your people, then come back to pick your team size.</p>
+        <a class="btn" href="/app#/workhub?go=teamchat">Open Chat</a>`;
       try { localStorage.setItem("arise_team_return", JSON.stringify({ url: "/teams/", at: Date.now() })); } catch {}
       return;
     }
     const pick = mine.find((c) => c.id === st.ws) || mine.find((c) => c.plan && c.plan.live) || mine.find((c) => c.canBuy) || mine[0];
     st.ws = pick.id;
-    const chooser = mine.length > 1 ? `<label class="lbl" for="ws">Company</label><select id="ws">${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === pick.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>` : "";
+    const chooser = mine.length > 1 ? `<label class="lbl" for="ws">Team</label><select id="ws">${mine.map((c) => `<option value="${esc(c.id)}" ${c.id === pick.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>` : "";
     const wireChooser = () => { const s = $("ws"); if (s) s.onchange = () => { st.ws = s.value; keep(); signedIn(d); }; };
     const p = pick.plan;
     if (p && p.live) {
@@ -197,7 +194,7 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
       const draw = (fromRange) => {
         const changed = st.people !== p.seats;
         box.innerHTML = `<h2>${esc(pick.name)}'s Team plan</h2>${chooser}
-          <div class="stat"><div><b>${pick.people}</b><span>people in your company</span></div><div><b>${p.seats}</b><span>seats paid for</span></div></div>
+          <div class="stat"><div><b>${pick.people}</b><span>people on your team</span></div><div><b>${p.seats}</b><span>seats paid for</span></div></div>
           ${p.test ? `<p class="ok" data-testid="team-test-on"><b>Admin test plan.</b> No charge. Everything works like a paid plan until ${ends}.</p>` : ""}
           <p class="small">${p.test ? "Test plan" : `${money(per * p.seats)} a ${p.interval === "year" ? "year" : "month"}${ends ? ` · ${p.cancelAtPeriodEnd ? "ends" : "renews"} ${ends}` : ""}`}. ${pick.people > p.seats ? `${pick.people - p.seats} ${pick.people - p.seats === 1 ? "person is" : "people are"} waiting for a seat.` : `${p.seats - pick.people} seat${p.seats - pick.people === 1 ? "" : "s"} free for new people.`}</p>
           <label class="lbl" for="people">Change the number of people</label>
@@ -205,7 +202,7 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
           <input class="range" type="range" min="${T.min}" max="${T.max}" value="${st.people}" aria-label="People" data-range>
           ${changed && !p.test ? `<p class="small">New total: <b>${money(per * st.people)}</b> a ${p.interval === "year" ? "year" : "month"}. You're charged (or credited) the difference for the rest of this ${p.interval === "year" ? "year" : "month"}.</p>` : ""}
           <button class="btn" type="button" id="seats" ${changed ? "" : "disabled"}>${changed ? `Change to ${st.people} people` : "Pick a new number of people"}</button>
-          <a class="btn ghost" href="/app#/businesshub">Invite people in Business Hub</a>
+          <a class="btn ghost" href="/app#/workhub?go=teamchat">Invite people in Chat</a>
           ${p.test ? '<button class="btn ghost" type="button" id="endtest">End the test plan</button>' : '<button class="btn ghost" type="button" id="portal">Billing, receipts and card</button>'}`;
         wireChooser();
         wire(Math.max(T.min, pick.people), draw);
@@ -218,7 +215,7 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
       return;
     }
     if (!pick.canBuy) {
-      box.innerHTML = `<h2>Ask your company's owner</h2>${chooser}<p class="muted">Only the owner of ${esc(pick.name)}, or someone they gave Billing and plan to, can buy its Team plan.</p>`;
+      box.innerHTML = `<h2>Ask your team's owner</h2>${chooser}<p class="muted">Only the owner of ${esc(pick.name)} can buy its Team plan.</p>`;
       wireChooser(); return;
     }
     const minPeople = Math.max(T.min, pick.people);
@@ -226,14 +223,14 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
     const draw = (fromRange) => {
       box.innerHTML = `<h2>Pick your team</h2>${chooser}<p class="muted">${pick.people} ${pick.people === 1 ? "person is" : "people are"} in ${esc(pick.name)} now. Pick room for everyone you'll invite.</p>${picker(minPeople)}
         <button class="btn" type="button" id="pay" ${d.payment ? "" : "disabled"}>${d.payment ? "Continue to payment" : "Payments aren't set up yet"}</button>
-        <p class="small">You'll pay on Stripe's secure page. Each person you invite to ${esc(pick.name)} in Business Hub gets All Access.</p>
+        <p class="small">You'll pay on Stripe's secure page. Each person on ${esc(pick.name)} in Chat gets All Access.</p>
         ${d.admin ? `<button class="btn ghost" type="button" id="test" data-testid="team-test">Test it free (admin only)</button><p class="small">Turns on a Team plan for ${esc(pick.name)} with the people picked above, with no charge, for 30 days. You can end it anytime.</p>` : ""}`;
       wireChooser();
       wire(minPeople, draw);
       if (fromRange) box.querySelector("[data-range]").focus();
       if ($("test")) $("test").onclick = async () => {
         const b = $("test"); b.disabled = true; b.textContent = "Turning it on…";
-        try { await api("/api/team/test", { workspaceId: pick.id, people: st.people, yearly: st.yearly }); notice.innerHTML = '<p class="ok"><b>Test plan on.</b> Invite people in Business Hub to see them get All Access.</p>'; await load(); }
+        try { await api("/api/team/test", { workspaceId: pick.id, people: st.people, yearly: st.yearly }); notice.innerHTML = '<p class="ok"><b>Test plan on.</b> Invite people to the team in Chat to see them get All Access.</p>'; await load(); }
         catch (e) { err(e); b.disabled = false; b.textContent = "Test it free (admin only)"; }
       };
       $("pay").onclick = async () => {
@@ -255,7 +252,7 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
   const paid = new URLSearchParams(location.search).get("paid");
   (async () => {
     if (paid && /^cs_[A-Za-z0-9_]{8,200}$/.test(paid) && token()) {
-      try { await api("/api/billing/confirm", { sessionId: paid }); notice.innerHTML = '<p class="ok"><b>You\'re all set.</b> Your Team plan is on. Invite your people in Business Hub and each of them gets All Access.</p>'; }
+      try { await api("/api/billing/confirm", { sessionId: paid }); notice.innerHTML = '<p class="ok"><b>You\'re all set.</b> Your Team plan is on. Invite your people to the team in Chat and each of them gets All Access.</p>'; }
       catch { notice.innerHTML = '<p class="ok">Thanks! Your payment is going through. This page shows your plan as soon as it does.</p>'; }
       history.replaceState(null, "", "/teams/");
     }

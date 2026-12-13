@@ -12,7 +12,6 @@ import { useAuth } from "@/context/AuthContext";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
 import { API_BASE } from "@/lib/queryClient";
 import { isTodoHost } from "@/lib/hubs";
-import { markBizWelcome } from "@/lib/business";
 import "../signin-night.css";
 import {
   ArrowLeft, ArrowRight, BookOpen, Briefcase, Check, ChevronRight, Eye, EyeOff,
@@ -39,9 +38,6 @@ export default function SignIn() {
   // straight away (not Arise Reader's teacher or parent sign-up).
   const [personalSignup, setPersonalSignup] = useState(() => { try { return /[?&]create\b/.test(window.location.hash) && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname); } catch { return false; } });
   const [email, setEmail] = useState("");
-  /** "For my business" on arisetodo.com's sign-up, and the business's name. */
-  const [forBiz, setForBiz] = useState(false);
-  const [company, setCompany] = useState("");
   /** Set once the sign-up has sent a code: the form becomes "type the code we emailed you". */
   const [codeFor, setCodeFor] = useState("");
   const [code, setCode] = useState("");
@@ -157,16 +153,13 @@ export default function SignIn() {
       if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(email.trim())) {
         throw new Error("Enter an email address we can send your code to.");
       }
-      const asBusiness = onTodo && forBiz;
-      if (asBusiness && company.trim().length < 2) throw new Error("Enter your business's name.");
       const response = await fetch(`${API_BASE}/api/arise-todo/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: displayName.trim(), password, email: email.trim(), ...(asBusiness ? { business: company.trim() } : {}) }),
+        body: JSON.stringify({ displayName: displayName.trim(), password, email: email.trim() }),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.message || "Couldn't create your account.");
-      if (asBusiness) markBizWelcome();
       // Just name, email and password: the server makes the username from the email.
       const cleanUsername = String(data?.username || email.trim().toLowerCase());
       // The account is made switched off until the emailed code is typed back. If no code could be
@@ -298,17 +291,6 @@ export default function SignIn() {
                   <p className="mt-2 text-sm leading-6 text-[#737b94]">{onTodo ? "For anyone. No school or work email needed. You get both hubs, Work and Life." : "No school account needed. Your tasks and lists will be saved to your account."}</p>
                 </div>
                 <form onSubmit={handlePersonalSignup} className="space-y-5">
-                  {/* Who it's for: "For my business" makes the company's Business Hub workspace (business accounts and the
-                      people they invite are the only ones with that hub, the owner, Dec 12, 2026). */}
-                  {onTodo && <div role="radiogroup" aria-label="Who is this account for?" className="grid grid-cols-2 gap-1 rounded-2xl bg-[#f1f0fb] p-1" data-testid="signup-kind">
-                    {([[false, "For me"], [true, "For my business"]] as const).map(([biz, label]) => <button key={label} type="button" role="radio" aria-checked={forBiz === biz} onClick={() => { setForBiz(biz); setError(""); }}
-                      className={`min-h-11 rounded-xl text-sm font-black transition ${forBiz === biz ? "bg-white text-[#4d45cf] shadow-sm" : "text-[#6c7290] hover:text-[#3d3a7a]"}`}>{label}</button>)}
-                  </div>}
-                  {onTodo && forBiz && <div>
-                    <label htmlFor="signup-business" className="mb-2 block text-sm font-bold text-[#2e3653]">Business name</label>
-                    <input id="signup-business" required autoComplete="organization" maxLength={60} value={company} onChange={e => setCompany(e.target.value)} placeholder="Your business's name" className="h-12 w-full rounded-xl border border-[#dfe3f1] bg-[#fbfbff] px-4 text-base text-[#17213b] outline-none focus:border-[#665ae6]" data-testid="signup-business"/>
-                    <p className="mt-1.5 text-xs leading-5 text-[#7d839d]">Your business gets the Business Hub: invite your team, give everyone a role and work together.</p>
-                  </div>}
                   <div>
                     <label htmlFor="personal-display-name" className="mb-2 block text-sm font-bold text-[#2e3653]">Your name</label>
                     <input id="personal-display-name" required autoComplete="name" maxLength={80} value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Your name" className="h-12 w-full rounded-xl border border-[#dfe3f1] bg-[#fbfbff] px-4 text-base text-[#17213b] outline-none focus:border-[#665ae6]"/>

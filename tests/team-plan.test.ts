@@ -1,6 +1,7 @@
 // Arise To Do Team (Dec 12, 2026; the owner: "build checkout where a company picks how many people and pays"):
-// shared/teams.ts, server/plans.ts /api/team/*, client/public/teams/. A Business Hub company's owner or admin picks
-// 3 to 50 people, pays with Stripe, and the company's people (not guests), first to join first, get All Access.
+// shared/teams.ts, server/plans.ts /api/team/*, client/public/teams/. The owner of a team in Chat (Dec 13, 2026: Chat's
+// teams, server/teamChat.ts chatTeamsForPlan) picks 3 to 50 people, pays with Stripe, and the team's people, first to
+// join first, get All Access.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -52,8 +53,8 @@ async function setup(t: any) {
     userForToken: async (tk) => USERS[Number(tk)] ?? null, getUser: async (id) => USERS[id] ?? null,
     countTeacherStudents: async () => 0, countSchoolStudents: async () => 0, schoolName: async () => "", schools: async () => [],
     envStripeKey: () => "sk_test_ABCDEFGHIJKLMNOP1234", envWebhookSecret: () => WHSEC, now: () => NOW,
-    bizMemberships: async (userId) => MEMBERS.filter((m) => m.user === userId).map((m) => ({ workspaceId: m.ws, name: "Acme", role: m.role })),
-    bizSeatOrder: async (ws) => MEMBERS.filter((m) => m.ws === ws && m.role !== "guest").map((m) => m.user),
+    chatTeamsOf: async (userId) => MEMBERS.filter((m) => m.user === userId).map((m) => ({ workspaceId: m.ws, name: "Acme", role: m.role })),
+    teamSeatOrder: async (ws) => MEMBERS.filter((m) => m.ws === ws && m.role !== "guest").map((m) => m.user),
     fetch: (async (url: any, init: any) => {
       const c = { method: init?.method || "GET", url: String(url), form: new URLSearchParams(init?.body || "") };
       calls.push(c);
@@ -153,17 +154,21 @@ test("the site admin can test a Team plan with no charge, change its seats and e
   assert.equal((await call(2, "GET", "/api/all-access")).body.live, false, "ended");
 });
 
-test("buying needs Billing and plan: the owner, or someone the owner gave it to", async (t) => {
+test("only the team's owner buys; the plan pays for one of Chat's teams", async (t) => {
   const { call } = await setup(t);
-  assert.equal((await call(6, "POST", "/api/team/checkout", { workspaceId: "acme1234", people: 5 })).status, 403, "an admin without Billing and plan");
-  assert.match(readFileSync("server/routes.ts", "utf8"), /canBill: isBizRole\(r\.role\) && bizPermsOf\(\{ userId, role: r\.role, perms: r\.perms, status: r\.status \}\)\.has\("billing"\)/);
+  assert.equal((await call(6, "POST", "/api/team/checkout", { workspaceId: "acme1234", people: 5 })).status, 403, "someone on the team who doesn't own it");
+  const routes = readFileSync("server/routes.ts", "utf8");
+  assert.match(routes, /chatTeamsOf: \(userId\) => chatTeamsForPlan\(/);
+  assert.match(routes, /teamSeatOrder: \(teamId\) => chatTeamSeatOrder\(/);
+  assert.match(readFileSync("server/teamChat.ts", "utf8"), /if \(!t \|\| !m \|\| t\.family\) continue;/, "not a family's own team");
 });
 
 test("the Team card and the Teams page list what a company gets for the higher price", () => {
   for (const f of ["client/public/educator.html", "client/public/teams/index.html"]) {
     const h = readFileSync(f, "utf8");
     const list = h.slice(h.indexOf('data-testid="team-features"'), h.indexOf("</ul>", h.indexOf('data-testid="team-features"')));
-    for (const x of ["Everything in All Access", "Business Hub", "board, list, timeline and calendar", "Team Chat", "last 50 versions", "@mentions", "permissions person by person", "Free guests"]) assert.ok(list.includes(x), `${f}: ${x}`);
+    for (const x of ["Everything in All Access", "Shared to-do lists, notes, calendars and Kanban boards", "a whole team", "@mentions", "activity feed", "Team Chat"]) assert.ok(list.includes(x), `${f}: ${x}`);
+    assert.ok(!h.includes("Business Hub"), `${f}: the Business Hub is gone`);
   }
   const page = readFileSync("client/public/teams/index.html", "utf8");
   assert.ok(page.includes('"/api/team/test"') && page.includes('"/api/team/test/end"') && page.includes("d.admin ?"), "the admin's test button");

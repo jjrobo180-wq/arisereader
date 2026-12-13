@@ -1,4 +1,5 @@
 // Family notes: wifi passwords, school info, grocery lists, gift ideas. Pin the ones you need most.
+import SharedSection from "@/components/collab/SharedSection";
 import { useEffect, useState } from "react";
 import { Pin, Plus, Search, StickyNote } from "lucide-react";
 import { NOTE_COLORS, type Note } from "@shared/familyHub";
@@ -57,5 +58,8 @@ export default function Notes({ family, setFamily, makeId, say, heading }: Secti
 
     {editing && <FullNoteEditor note={editing} colors={NOTE_COLORS} pinLabel="Pin to Home" onSave={upsert} onClose={() => setEditing(null)}
       onDelete={family.notes.some((n) => n.id === editing.id) ? () => { if (confirmed("Delete this note?")) { setFamily((f) => ({ ...f, notes: f.notes.filter((n) => n.id !== editing.id) })); setEditing(null); say("Note deleted"); } } : undefined} />}
+    {/* Notes shared with people or a team (shared/collab.ts): "Share this" moves one of my notes into a shared copy. */}
+    <SharedSection kind="note" seeds={family.notes.filter((n) => !n.locked).map((n) => ({ id: n.id, title: n.title, data: () => ({ body: n.body }), moved: () => setFamily((f) => ({ ...f, notes: f.notes.filter((x) => x.id !== n.id) })) }))}
+      onKeep={(title, data) => upsert({ ...blank(title), body: data.body })} />
   </div>;
 }

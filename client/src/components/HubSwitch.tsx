@@ -7,13 +7,12 @@ import { inDuoPane } from "@/lib/useAriseDuo";
 import { replaceHub } from "@/lib/inAppBack";
 
 /** Switches hubs in place: the switch is not a step in the browser's history, so Back never flips Work and Life. */
-export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub" | "#/businesshub" | `#/hub/${string}`, e?: MouseEvent) {
+export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub" | `#/hub/${string}`, e?: MouseEvent) {
   if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1)) return; // a new tab or window: leave it be
   e?.preventDefault();
   if (window.location.hash === hash) return;
   // On one side of the split screen, the split screen changes what that side shows (so it's kept, and the
-  // other side stays as it is). The Business Hub opens in place, like your own hubs (the split screen knows the three).
-  if (hash === "#/businesshub") { replaceHub(hash); return; }
+  // other side stays as it is).
   if (inDuoPane() && !hash.startsWith("#/hub/")) {
     const msg: DuoSwitchMessage = { type: DUO_SWITCH_MESSAGE, hub: hash.slice(2) as DuoSwitchMessage["hub"] };
     try { window.parent.postMessage(msg, window.location.origin); return; } catch { /* go on in this side */ }
@@ -29,19 +28,13 @@ import { useAuth } from "@/context/AuthContext";
 import type { HubSpace } from "@shared/hubSpaces";
 import { HUBS_OPEN_EVENT, HubsSheetHost, builtInName, hubHash, useHubSpaces } from "@/lib/hubSpaces";
 import { subHubsOf, topHubs } from "@shared/hubSpaces";
-import { useBusinessMe } from "@/lib/business";
 
-/** Which hub is showing: WorkHub ("hub"), LifeHub ("todo"), FamilyHub ("family"), the Business Hub ("business") or one
- *  of your own ("space:<id>"). */
-export type HubSwitchCurrent = "hub" | "todo" | "family" | "business" | `space:${string}`;
+/** Which hub is showing: WorkHub ("hub"), LifeHub ("todo"), FamilyHub ("family") or one of your own ("space:<id>"). */
+export type HubSwitchCurrent = "hub" | "todo" | "family" | `space:${string}`;
 
 export default function HubSwitch({ current, night, list = false }: { current: HubSwitchCurrent; night?: boolean; /** One row per hub, for the quiet side menu on a computer. */ list?: boolean }) {
   // Your names and colours for the three hubs, your own hubs, and their sub-hubs (Dec 2, 2026: lib/hubSpaces.tsx).
   const { spaces, looks, menu, api } = useHubSpaces();
-  // The Business Hub is there only for business accounts and the people they invited (lib/business.ts).
-  const { me: business } = useBusinessMe();
-  // The site admin sees it before starting a company too (canStart is only true for them then; the owner, Dec 13, 2026).
-  const hasBusiness = current === "business" || (business?.workspaces?.length ?? 0) > 0 || business?.canStart === true;
   const { user } = useAuth();
   const me = Number(user?.id || 0);
   // A hub's colour is only on its icon (Dec 3, 2026); the open one is lit the same way for every hub.
@@ -142,8 +135,6 @@ export default function HubSwitch({ current, night, list = false }: { current: H
     {builtIn("work", "hub", "#/workhub", "work")}
     {builtIn("life", "todo", "#/lifehub", "life")}
     {builtIn("family", "family", "#/familyhub", "family", "hub-switch-family")}
-    {hasBusiness && <a key="business" href="#/businesshub" onClick={(e) => switchHub("#/businesshub", e)} aria-current={current === "business" ? "page" : undefined} className={item(current === "business")} style={style(current === "business")} title="Arise Business Hub" data-testid="hub-switch-business">
-      <HubMark tone="business" className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>Business Hub</span></a>}
     {topHubs(spaces).map((x) => own(x.id, x.name, x.color))}
     <button type="button" onClick={() => window.dispatchEvent(new Event(HUBS_OPEN_EVENT))} aria-label="New hub, or manage hubs" title="New hub, or manage hubs"
       className={list ? "quiet-row" : `inline-flex h-9 w-8 shrink-0 items-center justify-center rounded-lg ${night ? "text-slate-300 hover:bg-white/10" : "text-slate-500 hover:bg-white hover:text-slate-900"}`} data-testid="hub-switch-add"><Plus className="h-4 w-4" />{list && <span>New hub</span>}</button>

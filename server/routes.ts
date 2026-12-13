@@ -1,5 +1,4 @@
 import { existsSync as turnFileExists, readFileSync } from "node:fs";
-import { isBizRole, permsOf as bizPermsOf } from "../shared/business/roles";
 import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
 import { registerVersionRoute } from "./version";
@@ -147,10 +146,7 @@ import { registerWartimeDayRoutes } from "./wartimeDay";
 import { publicMarket, registerCreatorRoutes } from "./creatorStore";
 import { registerUserDocRoutes, supabaseDocStore } from "./userDocs";
 import { registerHubSpaceRoutes } from "./hubSpaces";
-import { supabaseBizDb } from "./business/db";
-import { businessChatTeams, inviteEmail as bizInviteEmail, registerBusinessRoutes, startBusiness } from "./business/workspaces";
-import { registerBusinessItemRoutes } from "./business/items";
-import { registerBusinessInboxRoutes } from "./business/events";
+import { registerCollabRoutes, teamChatTeams } from "./collab";
 import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
@@ -180,7 +176,7 @@ import { createSupabaseKv } from "./fitKv";
 import { registerMathPrepRoutes } from "./ariseMathPrep";
 import { registerSpedExemplarRoutes } from "./spedExemplar";
 import { registerOnlineQuizRoutes } from "./onlineQuizzes";
-import { chatPeopleOf, registerTeamChatRoutes } from "./teamChat";
+import { chatPeopleOf, chatTeamSeatOrder, chatTeamsForPlan, registerTeamChatRoutes } from "./teamChat";
 import { registerTaskTagRoutes } from "./taskTags";
 import { familyOf, familyPeople, readFamilyWorkspace, saveFamilyWorkspace } from "./familySpace";
 import { registerAutomationRoutes } from "./hubAutomations";
@@ -1477,18 +1473,10 @@ export async function registerRoutes(
   // Plans and billing. Registered first: its teacher check has to run before every other route.
   // It locks nothing until the admin turns plan rules on, and takes no payment until a Stripe key is set.
   const plans = registerPlanRoutes(app, authMiddleware, adminMiddleware, {
-    // Arise To Do Team pays for a Business Hub company's people (shared/teams.ts). bizDb is set up further down;
-    // these only run once a request comes in.
-    bizMemberships: async (userId) => {
-      const rows = await bizDb.select<{ workspace_id: string; role: string; status: string; perms: any }>("biz_members", { user_id: userId, status: "active" });
-      if (!rows.length) return [];
-      const ws = await bizDb.select<{ id: string; name: string }>("biz_workspaces", {}, { in: ["id", rows.map((r) => r.workspace_id)] });
-      // "Billing and plan" is the owner's, or anyone the owner gave it to (shared/business/roles.ts).
-      return rows.map((r) => ({ workspaceId: r.workspace_id, role: r.role, name: ws.find((w) => w.id === r.workspace_id)?.name || "Your company",
-        canBill: isBizRole(r.role) && bizPermsOf({ userId, role: r.role, perms: r.perms, status: r.status }).has("billing") }));
-    },
-    bizSeatOrder: async (workspaceId) => (await bizDb.select<{ user_id: number; role: string }>("biz_members", { workspace_id: workspaceId, status: "active" }, { order: ["joined_at", "asc"] }))
-      .filter((r) => r.role !== "guest").map((r) => Number(r.user_id)),
+    // Arise To Do Team pays for one of Chat's teams (shared/teams.ts, server/teamChat.ts): its owner buys, its people
+    // take the seats in the order they joined.
+    chatTeamsOf: (userId) => chatTeamsForPlan(supabaseKV(getAdminSupabase), userId),
+    teamSeatOrder: (teamId) => chatTeamSeatOrder(supabaseKV(getAdminSupabase), teamId),
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
     // storage.getSetting turns a database error into "", which would read as "no plan" and lock a paying teacher out.
@@ -1849,8 +1837,6 @@ export async function registerRoutes(
   registerFamilySpaceRoutes(app, authMiddleware);
   // Family Safety (shared/familySafety.ts): location sharing, place alerts, drives and SOS inside a FamilyHub family.
   registerFamilySafetyRoutes(app, authMiddleware, { kv: createSupabaseKv(), family: familyPeople, notify: (userId, m) => notifyUser(userId, m) });
-  // Arise Business Hub (server/business/): companies, their people, roles, teams and invites, in their own tables.
-  const bizDb = supabaseBizDb(getAdminSupabase);
   registerAriseTodoRoutes(app, authMiddleware, {
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
@@ -1859,28 +1845,7 @@ export async function registerRoutes(
       if (!result.sent) console.error("[arise-todo] could not email a code:", result.error);
       return result.sent;
     },
-    startBusiness: async (userId, name) => { await startBusiness(bizDb, userId, name); },
   });
-  const bizDeps: Parameters<typeof registerBusinessRoutes>[2] = {
-    db: bizDb,
-    origin: "https://arisetodo.com",
-    people: async (ids) => {
-      const out = new Map<number, { name: string; email: string | null }>();
-      if (!ids.length) return out;
-      const { data } = await getAdminSupabase().from("users").select("id, display_name, username, email").in("id", ids);
-      for (const p of data ?? []) out.set(Number((p as any).id), { name: String((p as any).display_name || (p as any).username || "Member"), email: (p as any).email ? String((p as any).email) : null });
-      return out;
-    },
-    sendInvite: async (to, info) => {
-      const mail = bizInviteEmail(info);
-      const result = await sendEmail(to, mail.subject, mail.html, { brand: "Arise To Do" });
-      if (!result.sent) console.error("[business] could not email an invite:", result.error);
-      return result.sent;
-    },
-  };
-  registerBusinessRoutes(app, authMiddleware, bizDeps);
-  registerBusinessItemRoutes(app, authMiddleware, bizDeps);
-  registerBusinessInboxRoutes(app, authMiddleware, bizDeps);
   // Share links from LifeHub (a poll to vote in, a list, the calendar, bills, a trip...) that family open without an account.
   const todoOwnerAllowed = async (id: number) => {
     const owner: any = await storage.getUser(id);
@@ -2689,19 +2654,27 @@ export async function registerRoutes(
       res.set("Cache-Control", "no-store");
       res.send(readFileSync(where, "utf8"));
     });
+    // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here (Chat and sharing).
+    const findGrownUp = async (who: string) => {
+      const w = who.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
+      if (!w) return null;
+      const col = w.includes("@") ? "email" : "username";
+      const { data } = await getAdminSupabase().from("users").select("id, username, display_name, role").ilike(col, w).is("archived_at", null).neq("role", "student").limit(1);
+      const u: any = data?.[0];
+      return u ? { id: Number(u.id), name: String(u.display_name || u.username || "Someone").slice(0, 60) } : null;
+    };
+    const chatKv = supabaseKV(getAdminSupabase);
+    // Sharing lists, notes, calendars and boards with people and Chat's teams (shared/collab.ts, Dec 13, 2026).
+    registerCollabRoutes(app, authMiddleware, {
+      kv: chatKv,
+      findUser: findGrownUp,
+      ...teamChatTeams(chatKv),
+      peopleOf: (userId) => chatPeopleOf(chatKv, userId),
+      notify: (userId, message) => notifyUser(userId, message),
+    });
     registerTeamChatRoutes(app, authMiddleware, {
-      kv: supabaseKV(getAdminSupabase),
-      // The Business Hub's companies: each is a team in Chat, with everyone but guests (server/business/).
-      businessOf: (userId) => businessChatTeams(bizDb, bizDeps.people, userId),
-      // Only grown-ups' accounts: a kid's Reader account can't be found or messaged here.
-      findUser: async (who) => {
-        const w = who.trim().replace(/[\\%_]/g, (c) => `\\${c}`);
-        if (!w) return null;
-        const col = w.includes("@") ? "email" : "username";
-        const { data } = await getAdminSupabase().from("users").select("id, username, display_name, role").ilike(col, w).is("archived_at", null).neq("role", "student").limit(1);
-        const u: any = data?.[0];
-        return u ? { id: Number(u.id), name: String(u.display_name || u.username || "Someone").slice(0, 60) } : null;
-      },
+      kv: chatKv,
+      findUser: findGrownUp,
       familyOf: (userId) => familyPeople(userId),
       notify: (userId, message) => notifyUser(userId, message),
       files: {
@@ -3829,10 +3802,6 @@ export async function registerRoutes(
           email: claims.email || null, role: fromApp === EDUCATOR_APP || fromApp === EYEGAZER_APP ? "parent" : "todo", approvedByTeacher: true, accountApproved: true,
         });
         made = true;
-        // "For my business" on the sign-up: a new account made this way gets its company's workspace in the
-        // Arise Business Hub (only new accounts: signing in again never adds one).
-        const business = typeof req.body?.business === "string" ? req.body.business.trim().slice(0, 60) : "";
-        if (business && fromApp === ARISE_APP) await startBusiness(bizDb, Number(user.id), business).catch((e: any) => console.error("[apple-sign-in] business workspace:", e?.message));
         alertAdmin("teacher_signup", { title: "A personal account was made with Apple", summary: `${name || username} signed up with Sign in with Apple.`, lines: [["Username", username], ["Email", claims.email || "(hidden by Apple)"]] });
       }
       if (!user) throw new Error("no account");

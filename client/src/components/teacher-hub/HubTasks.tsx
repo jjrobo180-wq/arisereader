@@ -26,6 +26,7 @@ import { checkinIdOf, checkinTasks, isCheckinTask } from "@shared/checkinTasks";
 import { RiseCard } from "@/components/daily/Rise";
 import type { DailyApi } from "@/components/daily/useDailyCheckins";
 import { TaggedYou } from "@/components/teacher-hub/TaskTags";
+import SharedSection from "@/components/collab/SharedSection";
 
 /** "Julian Sikora + 2 more" for a to-do's links (the things still there). */
 function linkSummary(workspace: Workspace, links: HubLink[]): string {
@@ -234,6 +235,13 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
         customize: lookMenu, fill: () => setFilling(true), hubKey: arise?.hub ?? (plain ? "life" : "work"), toast, empty: emptyText }} />
       {/* To-dos other people tagged you on (shared/taskTags.ts), on the design's own surface. */}
       <TaggedYou design={design} view={view} today={today} search={search} toast={(t) => toast(t)} />
+      {/* Lists shared with people or a team (shared/collab.ts): "Share this" moves one of my lists into a shared copy. */}
+      {(view === "all" || view === "today") && !search.trim() && <SharedSection kind="list"
+        seeds={lists.map((l) => ({ id: l.id, title: l.name,
+          data: () => ({ tasks: workspace.tasks.filter((t) => t.listId === l.id).map((t) => ({ id: t.id, title: t.title, done: t.done, due: t.dueDate || "", assignee: null, notes: t.notes || "", doneBy: null })) }),
+          moved: () => setWorkspace((p) => ({ ...p, tasks: p.tasks.filter((t) => t.listId !== l.id), taskLists: cleanTaskLists(p.taskLists).filter((x) => x.id !== l.id) })) }))}
+        onKeep={(title, data) => { const listId = makeId(); setWorkspace((p) => ({ ...p, taskLists: [...cleanTaskLists(p.taskLists), { id: listId, name: title.slice(0, 60), color: TASK_LIST_COLORS[cleanTaskLists(p.taskLists).length % TASK_LIST_COLORS.length] }],
+          tasks: [...data.tasks.map((t) => ({ id: makeId(), title: t.title, dueDate: t.due, recurring: "", done: t.done, listId, ...(t.notes ? { notes: t.notes } : {}) })), ...p.tasks] })); }} />}
       {filling && <HubImport token={token} students={plain ? [] : workspace.students.map((x) => x.name)} only="tasks" onAdd={fillTasks} onClose={() => setFilling(false)} />}
       {daily && checkinOpen && <CheckinSheet d={daily} id={checkinOpen} onClose={() => setCheckinOpen(null)} />}
       {(view === "all" || view === "today") && extra && <DesignTail design={design}><div>{extra}</div></DesignTail>}

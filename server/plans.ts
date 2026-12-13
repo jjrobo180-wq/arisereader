@@ -66,11 +66,11 @@ export type PlanDeps = {
   /** The signed-in user for a session token, or null. Used to check teachers before a route runs. */
   userForToken(token: string): Promise<AnyUser | null>;
   getUser(id: number): Promise<AnyUser | null | undefined>;
-  /** Arise To Do Team (shared/teams.ts) pays for a Business Hub company: the companies this person is in (active,
-   *  not as a guest), with their role. Left out, nobody gets All Access from a team. */
-  bizMemberships?(userId: number): Promise<{ workspaceId: string; name: string; role: string; canBill?: boolean }[]>;
-  /** A company's people who take seats (active, not guests), the first to join first. */
-  bizSeatOrder?(workspaceId: string): Promise<number[]>;
+  /** Arise To Do Team (shared/teams.ts) pays for one of Chat's teams (server/teamChat.ts chatTeamsForPlan): the teams
+   *  this person is in, with their role. Left out, nobody gets All Access from a team. */
+  chatTeamsOf?(userId: number): Promise<{ workspaceId: string; name: string; role: string; canBill?: boolean }[]>;
+  /** A team's people who take seats, the first to join first. */
+  teamSeatOrder?(workspaceId: string): Promise<number[]>;
   /** A parent account by its email (Reader scholarships). */
   findParentByEmail?(email: string): Promise<{ id: number; username?: string; display_name?: string } | null>;
   sendEmail?(to: string, subject: string, html: string): Promise<{ sent: boolean; error?: string }>;
@@ -1081,7 +1081,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const g = await current(kind, userId);
       if (grantLive(g, now())) return { live: true, admin: false, grant: g };
     }
-    // A seat on a company's Arise To Do Team plan (Dec 12, 2026).
+    // A seat on a team's Arise To Do Team plan (Dec 12, 2026; Chat's teams since Dec 13).
     const team = await teamSeatOf(userId).catch((e: any) => { console.error("[plans] team check failed:", e?.message); return null; });
     if (team) return { live: true, admin: false, grant: team.grant };
     return { live: false, admin: false, grant };
@@ -1161,9 +1161,9 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   });
 
 
-  // ─── Arise To Do Team: a company pays for a number of people (shared/teams.ts) ─────────────────────────────────
-  // Bought on arisetodo.com/teams/ by an owner or admin of a Business Hub company. The plan is kept with the buyer
-  // (kind "team" monthly, "team_year" yearly); TEAM_KEY.ws says which company it pays for. The company's people
+  // ─── Arise To Do Team: a team pays for a number of people (shared/teams.ts) ─────────────────────────────────────
+  // Bought on arisetodo.com/teams/ by the owner of one of Chat's teams (Dec 13, 2026: the Business Hub is gone). The
+  // plan is kept with the buyer (kind "team" monthly, "team_year" yearly); TEAM_KEY.ws says which team it pays for. The team's people
   // (not guests) take the seats in the order they joined, so a full team's newest person waits for a seat.
   const TEAM_KEY = { ws: (wsId: string) => `team_ws_${wsId}`, buyer: (buyerId: number) => `team_buyer_${buyerId}` };
   const WS_ID = /^[A-Za-z0-9_-]{4,64}$/;
@@ -1180,17 +1180,17 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   const teamWsOf = async (buyerId: number): Promise<string> => { const v = await read(TEAM_KEY.buyer(buyerId)); return WS_ID.test(v) ? v : ""; };
   /** This person's seat on a company's Team plan, if they have one. Remembered for a minute. */
   const teamSeatOf = async (userId: number): Promise<{ grant: PlanGrant; workspaceId: string } | null> => {
-    if (!deps.bizMemberships || !deps.bizSeatOrder) return null;
+    if (!deps.chatTeamsOf || !deps.teamSeatOrder) return null;
     const hit = teamCache.get(userId);
     if (hit && now() - hit.at < 60_000) return hit.value;
     let value: { grant: PlanGrant; workspaceId: string } | null = null;
-    for (const m of await deps.bizMemberships(userId)) {
+    for (const m of await deps.chatTeamsOf(userId)) {
       if (m.role === "guest" || !WS_ID.test(m.workspaceId)) continue;
       const buyerId = await teamBuyerOf(m.workspaceId);
       if (!buyerId || (await teamWsOf(buyerId)) !== m.workspaceId) continue;
       const grant = await liveTeamGrant(buyerId);
       if (!grant) continue;
-      const order = await deps.bizSeatOrder(m.workspaceId);
+      const order = await deps.teamSeatOrder(m.workspaceId);
       const at = order.indexOf(userId);
       if (at >= 0 && at < grant.seats) { value = { grant, workspaceId: m.workspaceId }; break; }
     }
@@ -1200,20 +1200,20 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
   /** A company this person may buy or manage the Team plan for (its owner or an admin). */
   const managedWs = async (user: AnyUser, wsId: unknown) => {
     const id = String(wsId || "");
-    if (!WS_ID.test(id) || !deps.bizMemberships) throw new Refused("Pick your company.", 400);
-    const m = (await deps.bizMemberships(user.id)).find((x) => x.workspaceId === id);
-    if (!m || !(m.role === "owner" || m.canBill)) throw new Refused("Only the company's owner, or someone they gave Billing and plan to, can buy or change its Team plan.", 403);
+    if (!WS_ID.test(id) || !deps.chatTeamsOf) throw new Refused("Pick your team.", 400);
+    const m = (await deps.chatTeamsOf(user.id)).find((x) => x.workspaceId === id);
+    if (!m || !(m.role === "owner" || m.canBill)) throw new Refused("Only the team's owner can buy or change its Team plan.", 403);
     return m;
   };
   app.get("/api/team", auth, async (req: any, res: any) => {
     try {
       const user: AnyUser = req.user;
-      const mine = deps.bizMemberships ? (await deps.bizMemberships(user.id)).filter((m) => m.role !== "guest") : [];
+      const mine = deps.chatTeamsOf ? (await deps.chatTeamsOf(user.id)).filter((m) => m.role !== "guest") : [];
       const companies = [];
       for (const m of mine) {
         const buyerId = await teamBuyerOf(m.workspaceId);
         const g = buyerId && (await teamWsOf(buyerId)) === m.workspaceId ? await teamGrantOf(buyerId) : null;
-        const people = deps.bizSeatOrder ? (await deps.bizSeatOrder(m.workspaceId)).length : 0;
+        const people = deps.teamSeatOrder ? (await deps.teamSeatOrder(m.workspaceId)).length : 0;
         const manage = m.role === "owner" || !!m.canBill;
         companies.push({
           id: m.workspaceId, name: m.name, role: m.role, people, canBuy: manage,
@@ -1228,14 +1228,14 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     try {
       const buyer: AnyUser = req.user;
       if (req.adminPreview || !buyer) throw new Refused("Sign in to your own account to buy a Team plan.", 403);
-      if (buyer.role === "student") throw new Refused("Ask a grown-up at your company to buy the Team plan.", 403);
+      if (buyer.role === "student") throw new Refused("Ask a grown-up on your team to buy the Team plan.", 403);
       const m = await managedWs(buyer, req.body?.workspaceId);
       const yearly = req.body?.yearly === true;
       const kind: PlanKind = yearly ? "team_year" : "team";
       const people = clampPeople(req.body?.people);
-      const order = deps.bizSeatOrder ? await deps.bizSeatOrder(m.workspaceId) : [];
+      const order = deps.teamSeatOrder ? await deps.teamSeatOrder(m.workspaceId) : [];
       const other = await teamBuyerOf(m.workspaceId);
-      if (other && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This company already has a Team plan. Change its number of people instead.", 409, "has_plan");
+      if (other && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This team already has a Team plan. Change its number of people instead.", 409, "has_plan");
       if (await liveTeamGrant(buyer.id)) throw new Refused("You already pay for a Team plan. One plan per person who pays.", 409, "has_plan");
       const pending = await readPending(kind, buyer.id);
       if (pending && now() - Date.parse(pending.at) < 2 * 60_000) throw new Refused("A payment page for this was just opened. Finish it there, or try again in two minutes.", 409);
@@ -1276,7 +1276,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const user: AnyUser = req.user;
       const m = await managedWs(user, req.body?.workspaceId);
       const other = await teamBuyerOf(m.workspaceId);
-      if (other && other !== user.id && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This company already has a paid Team plan.", 409, "has_plan");
+      if (other && other !== user.id && (await teamWsOf(other)) === m.workspaceId && (await liveTeamGrant(other))) throw new Refused("This team already has a paid Team plan.", 409, "has_plan");
       const held = await liveTeamGrant(user.id);
       if (held && held.source !== "admin") throw new Refused("You already pay for a Team plan.", 409, "has_plan");
       const kind: PlanKind = req.body?.yearly === true ? "team_year" : "team";
@@ -1304,8 +1304,8 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       if ((await teamBuyerOf(m.workspaceId)) !== user.id || (await teamWsOf(user.id)) !== m.workspaceId) throw new Refused("Only the person who pays for the Team plan can change it.", 403);
       const g = await liveTeamGrant(user.id);
       const people = clampPeople(req.body?.people);
-      const order = deps.bizSeatOrder ? await deps.bizSeatOrder(m.workspaceId) : [];
-      if (people < order.length) throw new Refused(`Your company has ${order.length} people. Remove some in Business Hub first, or pick ${order.length} or more.`, 409);
+      const order = deps.teamSeatOrder ? await deps.teamSeatOrder(m.workspaceId) : [];
+      if (people < order.length) throw new Refused(`Your team has ${order.length} people. Take some off the team in Chat first, or pick ${order.length} or more.`, 409);
       // The admin's test plan (no charge): just the number changes.
       if (g?.source === "admin") { await saveGrant({ ...g, seats: people, updatedAt: iso(now()) }); teamCache.clear(); forget(); return res.json({ ok: true, seats: people }); }
       if (!g?.stripeSubscriptionId || !g.stripeItemId) throw new Refused("There is no Team plan to change.", 409);

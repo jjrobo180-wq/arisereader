@@ -144,8 +144,6 @@ const AriseTodo = lazyPage(() => import("./pages/AriseTodo"));
 const FamilyHub = lazyPage(() => import("./pages/FamilyHub"));
 // Your own hubs and sub-hubs (Dec 2, 2026, shared/hubSpaces.ts).
 const HubSpacePage = lazyPage(() => import("./pages/HubSpacePage"));
-const BusinessHub = lazyPage(() => import("./pages/BusinessHub"));
-const BizSharePage = lazyPage(() => import("./pages/BizSharePage"));
 const Register = lazyPage(() => import("./pages/Register"));
 const TeacherSignup = lazyPage(() => import("./pages/TeacherSignup"));
 const ParentSignup = lazyPage(() => import("./pages/ParentSignup"));
@@ -170,7 +168,6 @@ import TodoGate from "@/components/TodoGate";
 import { HubWaiting } from "@/lib/hubBackdrop";
 import { ReaderAdminToTodoRedirect, ReaderToHubHandoff, TodoAdminHandoff } from "@/components/AdminDomainHandoff";
 import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
-import { bizWelcomePending, joinInAddress, pendingBizJoin, rememberBizJoin } from "@/lib/business";
 import { takeTeamReturn } from "@/lib/teamCheckout";
 import NativePlans from "@/components/NativePlans";
 import CallHost from "@/components/CallHost";
@@ -513,8 +510,6 @@ function AfterSignIn({ onReaderDomain, onTodoDomain }: { onReaderDomain: boolean
   // Started buying a Team plan on arisetodo.com/teams/ before signing in: back there to pay (website only).
   const teamReturn = isHubAccount(user) ? takeTeamReturn() : null;
   if (teamReturn) { window.location.replace(teamReturn); return null; }
-  // Signed in (or signed up) from a Business Hub invite, or just signed up as a business: the Business Hub opens.
-  if ((pendingBizJoin() || bizWelcomePending()) && isHubAccount(user)) return <Redirect to="/businesshub" replace />;
   // Signed in to finish signing in an Apple TV (pages/TvLink.tsx): straight back to type the code.
   const tvCode = (() => { try { const c = sessionStorage.getItem("tv_link_code"); sessionStorage.removeItem("tv_link_code"); return c; } catch { return null; } })();
   if (tvCode !== null) return <Redirect to={`/tv${tvCode ? `?code=${encodeURIComponent(tvCode)}` : ""}`} replace />;
@@ -531,13 +526,6 @@ function AfterSignIn({ onReaderDomain, onTodoDomain }: { onReaderDomain: boolean
   }
   if (onTodoDomain) return <StudentOnTodo />;
   return <Redirect to="/" replace />;
-}
-
-/** Signed out with a Business Hub invite link: keep the code, then sign in or make an account. */
-function BizSignInFirst() {
-  const code = joinInAddress();
-  if (code) rememberBizJoin(code);
-  return <Redirect to="/signin" replace />;
 }
 
 /** The invite code someone was holding when they went to sign in or make an account (pages/ParaTeam.tsx). */
@@ -738,15 +726,6 @@ function AppRoutes() {
       </Route>
       <Route path="/hub/:id">
         {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : !user ? <Redirect to="/signin" replace /> : <TodoGate><HubSpacePage /></TodoGate>}
-      </Route>
-      <Route path="/bshare/:token">
-        {/* A Business Hub page shared with anyone who has the link: read only, no account (pages/BizSharePage.tsx). */}
-        <BizSharePage />
-      </Route>
-      <Route path="/businesshub">
-        {/* The Arise Business Hub (pages/BusinessHub.tsx): business accounts and the people they invite. Signed out with an
-            invite link, the code is kept and the hub opens again after signing in or making an account. */}
-        {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : onReaderDomain ? <ReaderToTodoRedirect /> : !user ? <BizSignInFirst /> : <BusinessHub />}
       </Route>
       <Route path="/familyhub">
         {eyeGazerApp ? <Redirect to={user ? "/eye-gaze-home" : "/signin"} replace /> : onReaderDomain && isHubAccount(user) ? <ReaderToHubHandoff /> : onReaderDomain && !user ? <Redirect to="/signin" replace /> : onReaderDomain ? <ReaderToTodoRedirect /> : !user ? <Redirect to="/signin" replace /> : <FamilyHub />}

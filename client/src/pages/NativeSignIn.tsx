@@ -16,7 +16,6 @@ import { BACKDROP_REFRESH, sendBackdrop } from "@/lib/nativeBackdrop";
 import { TEACHER_CONFIRM_KEY } from "@shared/schoolEmail";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginCount";
 import { haptic, tapFeel } from "@/lib/haptics";
-import { markBizWelcome } from "@/lib/business";
 /** True only in the Arise To Do iPhone app's own build (vite.todo.config.ts); unset in tests. */
 declare const __TODO_APP__: boolean | undefined;
 
@@ -104,12 +103,6 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   const [code, setCode] = useState("");
   const [codeFor, setCodeFor] = useState("");
   const [show, setShow] = useState(false);
-  // Arise To Do's sign-up asks who it's for: "For my business" makes the company's Business Hub workspace (only business
-  // accounts and the people they invite get that hub, the owner, Dec 12, 2026).
-  const bizChoice = flavor === "todo";
-  const [forBiz, setForBiz] = useState(false);
-  const [company, setCompany] = useState("");
-  const asBusiness = bizChoice && forBiz;
   const [busy, setBusy] = useState<"" | "apple" | "form">("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -135,14 +128,10 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
 
   // Sign in with Apple: signs in, or makes a free account the first time.
   const withApple = () => run("apple", async () => {
-    // Signing up as a business with Apple: the company's name goes along (only a new account gets the workspace).
-    const business = screen === "signup" && asBusiness ? company.trim() : "";
-    if (screen === "signup" && asBusiness && business.length < 2) throw new Error("Enter your business's name first.");
     haptic("medium");
     const apple = await askApple(nativeAppInfo().bundle);
     if (!apple) return; // closed the Apple sheet
-    const made = await signInWithApple(business ? { ...apple, business } : apple);
-    if (business && made) markBizWelcome();
+    await signInWithApple(apple);
     haptic("success"); showHubMenus();
   });
 
@@ -170,12 +159,10 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
       if (name.trim().length < 2) throw new Error("Enter your name.");
       if (!/^[^\s@]+@[^\s@.]+\.[^\s@]{2,}$/.test(email.trim())) throw new Error("Enter your email address.");
       if (password.length < 8) throw new Error("Use a password with at least 8 characters.");
-      if (asBusiness && company.trim().length < 2) throw new Error("Enter your business's name.");
-      // Just name, email and password (and the business's name): the server makes the username from the email.
-      const res = await fetch(`${API_BASE}/api/arise-todo/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName: name.trim(), password, email: email.trim(), ...(asBusiness ? { business: company.trim() } : {}) }) });
+      // Just name, email and password: the server makes the username from the email.
+      const res = await fetch(`${API_BASE}/api/arise-todo/register`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ displayName: name.trim(), password, email: email.trim() }) });
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.message || "Couldn't create your account.");
-      if (asBusiness) markBizWelcome();
       const clean = String(data?.username || email.trim().toLowerCase());
       // The account stays off until the emailed code is typed back (unless no code could be sent).
       if (data?.confirmEmail) { haptic("success"); dir.current = "fwd"; setCodeFor(clean); setNotice(data?.message || ""); setScreen("code"); return; }
@@ -264,14 +251,9 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
   return <Shell anim={screen} dir={dir.current}>
     <NavBar title="" onBack={() => go("welcome")} />
     <form onSubmit={signingUp ? signUp : signIn} className="flex min-h-0 flex-1 flex-col overflow-y-auto [&>*]:shrink-0 px-5">
-      <Heading title={signingUp ? (eyeGazer ? "Create an Arise AAC account" : "Create your account") : "Sign in"} text={signingUp ? (eyeGazer ? "No school or teacher needed. Just a name, a username and a password, and every Arise AAC game, lesson and the talker are ready." : flavor === "fit" || flavor === "trainer" ? "Free, for anyone. The same account works in Cooked Fitness by Arise and Arise To Do." : flavor === "notes" ? "Free, for anyone, with 60 minutes a month. The same account works in Arise To Do." : asBusiness ? "Your business gets the Business Hub: invite your team, give everyone a role and work together. You also get LifeHub, FamilyHub and WorkHub." : `Free to start, for anyone. You get LifeHub, FamilyHub and WorkHub, and ${PLUGIN_COUNT_LABEL} plugins to pick from.`) : copy.signInHint} />
-      {signingUp && bizChoice && <div role="radiogroup" aria-label="Who is this account for?" className="nsi-rise mb-3 grid grid-cols-2 gap-1 rounded-[12px] bg-[#e9e8f0] p-1" style={{ animationDelay: "100ms" }} data-testid="native-signup-kind">
-        {([[false, "For me"], [true, "For my business"]] as const).map(([biz, label]) => <button key={label} type="button" role="radio" aria-checked={forBiz === biz} onClick={() => { haptic("selection"); setForBiz(biz); setError(""); }}
-          className={`h-10 rounded-[9px] text-[15px] font-semibold transition ${forBiz === biz ? "bg-white text-[#111018] shadow-[0_1px_3px_rgba(17,16,24,.12)]" : "text-[#6b6879]"}`}>{label}</button>)}
-      </div>}
+      <Heading title={signingUp ? (eyeGazer ? "Create an Arise AAC account" : "Create your account") : "Sign in"} text={signingUp ? (eyeGazer ? "No school or teacher needed. Just a name, a username and a password, and every Arise AAC game, lesson and the talker are ready." : flavor === "fit" || flavor === "trainer" ? "Free, for anyone. The same account works in Cooked Fitness by Arise and Arise To Do." : flavor === "notes" ? "Free, for anyone, with 60 minutes a month. The same account works in Arise To Do." : `Free to start, for anyone. You get LifeHub, FamilyHub and WorkHub, and ${PLUGIN_COUNT_LABEL} plugins to pick from.`) : copy.signInHint} />
       <Group>
         {signingUp && <Field label="Name" value={name} onChange={setName} autoComplete="name" placeholder="Your name" testId="native-name" />}
-        {signingUp && asBusiness && <Field label="Business" value={company} onChange={setCompany} autoComplete="organization" placeholder="Your business's name" testId="native-signup-business" />}
         {(!signingUp || eyeGazer) && <Field label="Username" value={username} onChange={setUsername} autoComplete="username" placeholder={signingUp ? "Choose a username" : "Username or email"} testId="native-username" plain />}
         {signingUp && !eyeGazer && <Field label="Email" value={email} onChange={setEmail} type="email" autoComplete="username" placeholder="you@example.com" testId="native-signup-email" plain />}
         <Field label="Password" value={password} onChange={setPassword} type={show ? "text" : "password"} autoComplete={signingUp ? "new-password" : "current-password"} placeholder={signingUp ? (eyeGazer ? "6 or more characters" : "8 or more characters") : "Required"} testId="native-password" plain
@@ -282,7 +264,7 @@ export default function NativeSignIn({ flavor: forced, start }: { flavor?: Nativ
       {signingUp && !eyeGazer && <p className="mt-3 px-1 text-[13px] leading-snug text-[#8e8b9c]">You sign in with your email. We'll send it a 6-digit code to confirm.</p>}
       <Message error={error} notice={notice} />
       <div className="mt-auto space-y-3 pb-2 pt-8">
-        <Primary busy={busy === "form"} disabled={!password || (signingUp ? (!name.trim() || (asBusiness && !company.trim()) || (eyeGazer ? !username.trim() : !email.trim())) : !username.trim())}>{signingUp ? "Create account" : "Sign in"}</Primary>
+        <Primary busy={busy === "form"} disabled={!password || (signingUp ? (!name.trim() || (eyeGazer ? !username.trim() : !email.trim())) : !username.trim())}>{signingUp ? "Create account" : "Sign in"}</Primary>
         {apple && <button type="button" onClick={withApple} disabled={!!busy}
           className="flex h-[52px] w-full items-center justify-center gap-2 rounded-[14px] bg-black text-[17px] font-semibold text-white active:opacity-80 disabled:opacity-60">
           {busy === "apple" ? <Loader2 className="h-5 w-5 animate-spin" /> : <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={APPLE_LOGO_PATH} /></svg>}
