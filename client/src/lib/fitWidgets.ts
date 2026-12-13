@@ -115,3 +115,60 @@ export function fitHomeStats(data: FitData, kg: number | undefined, now = Date.n
   const pick = (id: string) => all.find((s) => s.id === id);
   return { calories: pick("fit.calories"), water: pick("fit.water"), protein: pick("fit.protein"), workouts: pick("fit.workouts"), streak: pick("fit.streak") };
 }
+
+/** Arise To Do's food and fitness widgets (Dec 13, 2026, native/widget-extension/DuoFit.swift): Food, Workouts, Food
+ *  Stats and Fitness Stats on the Home Screen, and Lock Screen ones. One data slot, "duo.fit" (lib/duoBoard.ts
+ *  publishFitWidgets). Everything is worked out here, so the widgets only draw. Weeks run Monday to Sunday. */
+export type FitWidgetData = {
+  date: string;
+  food: { eaten: number; goal: number; left: number; protein: [number, number]; carbs: [number, number]; fat: [number, number]; logged: number; meals: { name: string; kcal: number }[]; last: string };
+  water: { now: number; goal: number; unit: string };
+  foodWeek: { days: number[]; labels: string[]; today: number; goal: number; average: number; onTarget: number; proteinAverage: number; logged: number };
+  move: { week: number; goal: number; minutes: number; streak: number; days: number[]; today: number; last: { name: string; mins: number; when: string } | null; next: { name: string; plan: string } | null; total: number; best: number };
+  weight: { now: number; change: number; unit: string; points: number[] } | null;
+};
+
+export function fitWidgetData(data: FitData, kg: number | undefined, now = Date.now()): FitWidgetData {
+  const d = new Date(now), today = dayKey(d);
+  const t = sumFoods(data, today), g = dayGoals(data, kg, d);
+  const r = Math.round;
+  const lb = data.profile.units === "lb";
+  const dow = (d.getDay() + 6) % 7; // Monday 0
+  const week = Array.from({ length: 7 }, (_, i) => dayKey(new Date(now - (dow - i) * 864e5)));
+  const labels = ["M", "T", "W", "T", "F", "S", "S"];
+  // Food this week: calories a day (days still to come are -1).
+  const days = week.map((k, i) => (i > dow ? -1 : r(sumFoods(data, k).kcal)));
+  const pastLogged = days.filter((x, i) => i <= dow && x > 0);
+  const avg = pastLogged.length ? r(pastLogged.reduce((a, x) => a + x, 0) / pastLogged.length) : 0;
+  const onTarget = pastLogged.filter((x) => g.kcal > 0 && Math.abs(x - g.kcal) <= g.kcal * 0.1).length;
+  const proteinDays = week.slice(0, dow + 1).map((k) => sumFoods(data, k).p).filter((p) => p > 0);
+  const todayFoods = data.foods.filter((f) => f.date === today);
+  const mealNames: [string, string][] = [["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["snack", "Snacks"]];
+  const meals = mealNames.map(([m, name]) => ({ name, kcal: r(todayFoods.filter((f) => f.meal === m).reduce((a, f) => a + f.kcal * f.servings, 0)) }));
+  // Moving this week: minutes each day from workouts and GPS runs.
+  const localDay = (iso: string) => dayKey(new Date(iso));
+  const moves = [...data.workouts.map((w) => ({ day: localDay(w.date), secs: w.secs })), ...(data.runs ?? []).map((x) => ({ day: localDay(x.date), secs: x.secs }))];
+  const mins = week.map((k, i) => (i > dow ? -1 : r(moves.filter((m) => m.day === k).reduce((a, m) => a + m.secs, 0) / 60)));
+  const sessions = moves.filter((m) => week.indexOf(m.day) >= 0 && week.indexOf(m.day) <= dow).length;
+  const prog = data.program ? PROGRAM_BY_ID.get(data.program.id) : undefined;
+  const next = prog && data.program ? nextProgramDay(prog, data.program.done) : null;
+  const lw = [...data.workouts].sort((a, b) => a.date.localeCompare(b.date)).pop();
+  const ago = (iso: string) => { const n = Math.round((Date.parse(`${today}T12:00:00`) - Date.parse(`${localDay(iso)}T12:00:00`)) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : `${n} days ago`; };
+  const byWeek = new Map<string, number>();
+  for (const m of moves) { const x = new Date(`${m.day}T12:00:00`); const mon = dayKey(new Date(x.getTime() - ((x.getDay() + 6) % 7) * 864e5)); byWeek.set(mon, (byWeek.get(mon) ?? 0) + 1); }
+  const ws = [...data.weights].sort((a, b) => a.date.localeCompare(b.date));
+  const conv = (k: number) => Math.round(fromKg(k, data.profile.units) * 10) / 10;
+  const recent = ws.filter((w) => Date.parse(w.date) >= now - 30 * 864e5);
+  const last = ws[ws.length - 1];
+  return {
+    date: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
+    food: { eaten: r(t.kcal), goal: r(g.kcal), left: r(g.kcal - t.kcal), protein: [r(t.p), r(g.p)], carbs: [r(t.c), r(g.c)], fat: [r(t.f), r(g.f)], logged: todayFoods.length, meals, last: todayFoods.length ? todayFoods[todayFoods.length - 1].name.slice(0, 40) : "" },
+    water: { now: r((data.water[today] ?? 0) / (lb ? OZ : 1)), goal: r(data.profile.waterGoalMl / (lb ? OZ : 1)), unit: lb ? "oz" : "ml" },
+    foodWeek: { days, labels, today: dow, goal: r(g.kcal), average: avg, onTarget, proteinAverage: proteinDays.length ? r(proteinDays.reduce((a, p) => a + p, 0) / proteinDays.length) : 0, logged: pastLogged.length },
+    move: { week: sessions, goal: prog?.daysPerWeek ?? 3, minutes: mins.filter((x) => x > 0).reduce((a, x) => a + x, 0), streak: streak(data, d), days: mins, today: dow,
+      last: lw ? { name: lw.name.slice(0, 30), mins: Math.max(1, r(lw.secs / 60)), when: ago(lw.date) } : null,
+      next: next && prog ? { name: next.day.name.slice(0, 30), plan: `${prog.name.slice(0, 24)} · week ${next.week}` } : null,
+      total: moves.length, best: Math.max(0, ...byWeek.values()) },
+    weight: last ? { now: conv(last.kg), change: recent.length > 1 ? Math.round((conv(last.kg) - conv(recent[0].kg)) * 10) / 10 : 0, unit: lb ? "lb" : "kg", points: ws.slice(-10).map((w) => conv(w.kg)) } : null,
+  };
+}

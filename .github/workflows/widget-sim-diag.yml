@@ -2,6 +2,7 @@ name: Widgets on the iOS simulator
 # Installs the app with its widgets on an iOS simulator, fails if the widget extension crashes (a crash on load
 # means iOS lists none of the app's widgets), and renders the widget designs to a picture in the log.
 on:
+  workflow_dispatch:
   push:
     branches: ['diag/widget-sim']
   pull_request:
@@ -68,6 +69,8 @@ jobs:
           xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" ${{ matrix.flavor }} > "$RUNNER_TEMP/out.txt" 2>&1 || true
           head -c 300 "$RUNNER_TEMP/out.txt"; echo
           sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/out.txt" | sed 's/^/IMG|/'
+          # Arise To Do's food and fitness widgets (native/widget-extension/DuoFit.swift), light and dark.
+          if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duofit > "$RUNNER_TEMP/fit.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/fit.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/fit.txt" | sed 's/^/FIT|/'; fi
       - name: Install, launch and read what iOS says about the widgets
         working-directory: ${{ matrix.dir }}/ios-app
         run: |

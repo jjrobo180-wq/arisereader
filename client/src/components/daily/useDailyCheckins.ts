@@ -3,8 +3,8 @@
 // partner asked for today, and (LifeHub) habits, routines, pills and chores. FamilyHub: the family's own
 // shared check-ins, chores, habits, routines and pills, which anyone in the family can add, change and tick
 // (each tick says who). Every action writes to the plugin itself.
-import { publishWidgets } from "@/lib/widgets";
-import { fitDuoSlot } from "@/lib/fitWidgets";
+import { fitWidgetData } from "@/lib/fitWidgets";
+import { publishFitWidgets } from "@/lib/duoBoard";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setPluginDots } from "@/lib/pluginDots";
 import { pendingDots } from "@shared/pluginDots";
@@ -188,7 +188,7 @@ export function useDailyCheckins(input: DailyInput): DailyApi {
 
 /** Keeps today's done list (for reminders) current while LifeHub is open, even when Tasks isn't: a meal logged in
  *  Health & Fitness then stops its reminder without the list ever being opened. It also keeps the iPhone's Health &
- *  Fitness widget (lib/fitWidgets.ts, fitDuoSlot) up to date. Draws nothing. */
+ *  Fitness widgets (lib/fitWidgets.ts, fitWidgetData) up to date. Draws nothing. */
 export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFamily: DailyInput["setFamily"]; on: DailyInput["on"] }) {
   const { token } = useAuth();
   const { data: fit } = useFitData(token);
@@ -198,7 +198,8 @@ export function DailyDoneSync({ family, setFamily, on }: { family: Family; setFa
   // The Home Screen widget, a moment after the numbers change.
   useEffect(() => {
     if (!on.cooked) return;
-    const t = window.setTimeout(() => publishWidgets([fitDuoSlot(fit, fit.weights.length ? fit.weights[fit.weights.length - 1].kg : undefined)]), 1500);
+    // Food, Workouts, Food Stats, Fitness Stats and the Lock Screen ones (Dec 13, 2026; native/widget-extension/DuoFit.swift).
+    const t = window.setTimeout(() => publishFitWidgets(fitWidgetData(fit, fit.weights.length ? fit.weights[fit.weights.length - 1].kg : undefined)), 1500);
     return () => window.clearTimeout(t);
   }, [fit, on.cooked]);
   // Red dots on plugins (shared/pluginDots.ts), checked again every minute as times come round.
