@@ -167,3 +167,10 @@ test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterpri
   assert.match(co, /<h3>Enterprise<\/h3>\s*<div class="price">Custom<\/div>/);
   assert.match(co, /<a class="button button-primary" href="\/teams\/">Start a Team plan<\/a>/, "Team opens the checkout");
 });
+
+test("the App Store band lists every Apple device, with HomeView coming soon (Dec 13, 2026)", () => {
+  const html = readFileSync("client/public/educator.html", "utf8");
+  assert.match(html, /free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV, and on the web at arisetodo\.com\./);
+  assert.match(html, /<ul class="mn-platforms" aria-label="Where Arise To Do runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
+  assert.match(polish, /\.mn-platforms\{display:flex;flex-wrap:wrap/);
+});
