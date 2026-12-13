@@ -63,3 +63,9 @@ test("Eat Out keeps the whole 'What should I order?' question in one card", () =
   assert.match(near, /data-testid="fit-menu-place" \/>\n      \{askRow\}\n    <\/Card>\}/);
   assert.doesNotMatch(read("client/src/pages/fit/FitRun.tsx"), /Location is off for Cooked/);
 });
+
+test("the daily brief's phone-size icon buttons say what they do", () => {
+  const b = read("client/src/components/DailyBrief.tsx");
+  assert.match(b, /onClick=\{speak\} aria-label=\{speaking \? "Stop reading" : "Read aloud"\}/);
+  assert.match(b, /onClick=\{\(\) => void copy\(\)\} aria-label=\{copied \? "Copied" : "Copy the brief"\}/);
+});
