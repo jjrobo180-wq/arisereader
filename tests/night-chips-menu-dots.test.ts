@@ -13,3 +13,8 @@ test("a plugin's dot in the phone menu keeps its colour when the list reorders b
 test("at night the chosen chip (dark fill, white words) turns light so the choice stands out", () => {
   assert.match(gaps, /:is\(\.todo-night, \.hub-night\) button\.rounded-full\.bg-slate-900\.text-white:not\(:has\(\.text-white\)\):not\(\[data-light-island\] \*\) \{ background-color: #ece9f7 !important; color: #14121f !important; \}/);
 });
+
+test("a plugin's screenshot row snaps with its side room, so the first picture is never cut at the edge", () => {
+  const shots = readFileSync("client/src/components/plugin-store/PluginShots.tsx", "utf8");
+  assert.equal((shots.match(/snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-1 \[scrollbar-width:none\] sm:scroll-px-6 sm:px-6/g) || []).length, 2);
+});
