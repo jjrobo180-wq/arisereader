@@ -41,3 +41,10 @@ html.kb-lift-on { --sab-live: 0px; }
 .kb-pad-anim { transition: padding-bottom .28s cubic-bezier(.2, .8, .2, 1); }
 html.kb-lift-snap .kb-pad-anim { transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .kb-pad-anim { transition: none; } }
+
+/* A pop-up's dimmed backdrop covers the whole screen, whatever list it is written in (Dec 13, 2026).
+   A list's spacing (Tailwind space-y-* / space-x-* / divide-*) gives every item after the first a margin or a
+   border. A full-screen sheet written as one of those items took that margin too, so its backdrop started
+   20px down and left a thin uncovered strip across the top (the Family calendar's New event, Gifts and more). */
+:is([class*="space-y-"], [class*="space-x-"]) > :is(.fixed, .absolute.inset-0, .kb-sheet):not(.m-auto) { margin: 0 !important; }
+[class*="divide-"] > :is(.fixed.inset-0, .absolute.inset-0, .kb-sheet) { border-width: 0 !important; }
