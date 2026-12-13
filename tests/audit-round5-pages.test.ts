@@ -34,9 +34,9 @@ test("trackers name Arise To Do, not the old Cooked app", () => {
 });
 
 test("the plain phone look keeps fitness pages and the App Store card grey, not violet", () => {
-  const css = read("client/src/quiet-menu.css");
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\)\[data-fit-duo="dark"\] \{/);
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]:not\(\[data-phone-night\]\)\)\[data-fit-duo="light"\] \{/);
+  const css = read("client/src/quiet-menu.css"), fit = read("client/src/pages/fit/fitUi.tsx");
+  assert.match(fit, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\)\[data-fit-duo="dark"\]\{--fit-bg:#191919!important;/);
+  assert.match(fit, /html:has\(\[data-phone-look="lilac"\]:not\(\[data-phone-night\]\)\)\[data-fit-duo="light"\]\{--fit-bg:#ffffff!important;/);
   assert.match(css, /\[data-phone-look="lilac"\]:not\(\[data-phone-night\]\) \[data-testid="get-todo-app"\] \{/);
 });
 

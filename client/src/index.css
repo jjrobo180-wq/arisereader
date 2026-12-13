@@ -233,7 +233,7 @@
 }
 
 @layer utilities {
-  /* A sideways row of chips or days scrolls by swipe with no scrollbar showing (used across the app; it was never defined). */
+  /* Sideways rows scroll with no scrollbar showing. */
   .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   input[type='search']::-webkit-search-cancel-button {

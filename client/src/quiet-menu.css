@@ -348,14 +348,10 @@ html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] 
 html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: #2f2f2f !important; box-shadow: none !important; }
 html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px 10px 40px rgba(0,0,0,.45); }
 /* Inside the page at night: the hub's navy night colors (buttons, chips, cards) in the same charcoal as the panel. */
-/* The "Arise To Do app" card on Home in the Lilac look: soft gray like the page, not a lavender wash (the owner's audit, Dec 13, 2026). */
+/* Home's App Store card in the Lilac look: gray, not lavender (audit, Dec 13, 2026). */
 [data-phone-look="lilac"]:not([data-phone-night]) [data-testid="get-todo-app"] { background: #f7f7f5 !important; border-color: #e9e9e7 !important; }
 [data-phone-look="lilac"] [data-testid="get-todo-app"] > span[aria-hidden] { display: none; }
 [data-phone-look="lilac"]:not([data-phone-night]) [data-testid="get-todo-app"] p[style] { color: #6b6a66 !important; }
-/* Health & Fitness pages (Water, Sleep, Food Diary…) in the phone's Lilac look: the same charcoal and grays as the
-   page around them, at night and by day, not their own navy-violet (the owner's audit, Dec 13, 2026). */
-html:has([data-phone-look="lilac"][data-phone-night])[data-fit-duo="dark"] { --fit-bg: #191919 !important; --fit-glow: linear-gradient(#191919, #191919) !important; --fit-card: #202020 !important; --fit-card-bg: #202020 !important; --fit-card-shadow: 0 0 0 1px #2f2f2f !important; --fit-card2: #2c2c2c !important; --fit-line: #2f2f2f !important; --fit-text: #e3e3e1 !important; --fit-dim: #9b9a97 !important; --fit-steel: #d4d4d2 !important; --fit-ember-soft: #2a2a2a !important; --fit-glow-tint: #2a2a2a !important; --fit-tint: #2a2a2a !important; --fit-nav: rgba(32,32,32,.96) !important; --fit-nav-border: #2f2f2f !important; --fit-body: #2a2a2a !important; --fit-muscle: #3a3a3a !important; --fit-gap: #202020 !important; }
-html:has([data-phone-look="lilac"]:not([data-phone-night]))[data-fit-duo="light"] { --fit-bg: #ffffff !important; --fit-glow: linear-gradient(#ffffff, #ffffff) !important; --fit-card-shadow: 0 0 0 1px #e9e9e7 !important; --fit-card2: #f1f1ef !important; --fit-line: #e9e9e7 !important; --fit-text: #37352f !important; --fit-dim: #787774 !important; --fit-steel: #55534e !important; --fit-track: #efefed !important; --fit-body: #e9e9e7 !important; --fit-muscle: #d6d6d3 !important; --fit-tint: #f1f1ef !important; --fit-ember-soft: #f1f1ef !important; --fit-glow-tint: #f1f1ef !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"], [class*="bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #2c2c2c !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #2f2f2f !important; }
 
@@ -467,8 +463,7 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 /* The Plugin Store on a phone (prototype 3, Dec 4, 2026: data-phone-store): the bottom bar and its menus stay on top. */
 body:has([data-phone-store]) .plm { z-index: 82; }
 body:has([data-phone-store]) [data-phone-bar] { z-index: 83 !important; }
-/* A plugin's page in the store (a sheet), or a plugin opened from it, covers the store: the tab bar steps aside so it
-   doesn't sit over the sheet's words or its Add button (the owner, Dec 13, 2026). */
+/* A plugin's store sheet hides the tab bar so its Add button shows (Dec 13, 2026). */
 body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-running"], [data-testid="plugin-detail"]) [data-phone-bar] { display: none !important; }
 /* LifeHub's page has no padding around it on a phone, so its Lilac panel keeps its own 10px from the screen's edges. */
 [data-phone-hub="life"][data-phone-look="lilac"] main[data-tour] { margin: 6px 10px 0 !important; }
