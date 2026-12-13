@@ -88,7 +88,7 @@ export function BoardEditor({ item, data, canEdit, change }: Props<BoardData>) {
       {canEdit && <form onSubmit={(e) => { e.preventDefault(); const title = (adding[col.id] || "").trim(); if (!title) return; setAdding({ ...adding, [col.id]: "" }); saveCard(col.id, { id: rid(), title, notes: "", label: "", due: "", checklist: [], assignee: null }); }} className="mt-2 flex items-center gap-1">
         <Plus size={15} className="shrink-0 text-slate-400" /><input value={adding[col.id] || ""} onChange={(e) => setAdding({ ...adding, [col.id]: e.target.value })} placeholder="Add a card" aria-label={`Add a card to ${col.name}`} className="h-9 min-w-0 flex-1 bg-transparent text-[14px] outline-none" /></form>}
     </div>)}</div>
-    {card && <div className="fixed inset-0 z-[9600] flex items-end justify-center bg-black/30 sm:items-center" role="dialog" aria-modal="true" aria-label="Card" onClick={() => setCard(null)}>
+    {card && <div className="fixed inset-0 z-[9600] flex items-end justify-center bg-black/30 sm:items-center kb-sheet" role="dialog" aria-modal="true" aria-label="Card" onClick={() => setCard(null)}>
       <div className="w-full max-w-md space-y-3 rounded-t-3xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <input value={card.card.title} disabled={!canEdit} onChange={(e) => setCard({ ...card, card: { ...card.card, title: e.target.value } })} aria-label="Card title" className={`${input} font-bold`} />
         <div className="flex gap-2"><input type="date" value={card.card.due} disabled={!canEdit} onChange={(e) => setCard({ ...card, card: { ...card.card, due: e.target.value } })} aria-label="Due" className={input} />
