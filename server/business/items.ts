@@ -13,6 +13,7 @@ import type { BizDeps } from "./workspaces";
 import { activityView, logActivity, notify, type BizActivityRow } from "./events";
 import { accessTo, atLeast, canShareAt, chainOf, generalOf, isGeneral, isShareLevel, type AccessItem, type BizLevel } from "../../shared/business/access";
 import { can, type BizActor } from "../../shared/business/roles";
+import { cleanProjectFields, cleanTaskFields, newlyAssigned, type BizStage } from "../../shared/business/projects";
 import {
   BIZ_MAX_ITEMS, ITEM_VERSIONS_KEPT, cleanItemHtml, cleanItemTitle, inTrash, isItemId, isItemKind, isLinkToken, isShareId, itemTextOf, makeItemId,
   makeLinkToken, makeShareId, makesLoop, shareLink,
@@ -69,7 +70,22 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
   const card = (c: Ctx, i: BizItemRow): BizItemCard => ({
     id: i.id, kind: i.kind, parentId: i.parent_id && c.byId.has(i.parent_id) ? i.parent_id : null, title: i.title, general: i.general, level: access(c, i.id),
     version: i.version, sort: Number(i.sort) || 0, createdBy: Number(i.created_by), updatedBy: Number(i.updated_by), updatedAt: i.updated_at, deletedAt: i.deleted_at,
+    ...((i.kind === "project" || i.kind === "task") && i.body?.fields ? { fields: i.body.fields as Record<string, unknown> } : {}),
   });
+  /** A project's stages (a task's are its project's). */
+  const stagesOf = (c: Ctx, projectId: string | null): BizStage[] => cleanProjectFields((projectId ? c.byId.get(projectId)?.body?.fields : null) ?? {}).stages;
+  /** "<name> assigned you …" for people newly on a task who can open it. */
+  const tellAssigned = async (c: Ctx, task: BizItemRow, before: number[], after: number[]) => {
+    const fresh = newlyAssigned(before, after).filter((u) => u !== c.u);
+    if (!fresh.length) return;
+    const members = (await db.select("biz_members", { workspace_id: c.ws.id, status: "active" })).map(cleanMemberRow).filter((x): x is BizMemberRow => !!x);
+    const teamRows = await db.select<any>("biz_team_members", { workspace_id: c.ws.id });
+    const chain = chainOf(task.id, c.byId as Map<string, AccessItem>), shares = c.shares.filter((s) => s.to_kind !== "link");
+    const opens = (u: number) => { const m = members.find((x) => x.user_id === u); return !!m && accessTo({ userId: u, role: m.role, perms: m.perms, status: "active" }, chain, shares, m.role === "guest" ? [] : teamRows.filter((t) => Number(t.user_id) === u).map((t) => String(t.team_id)), now()) !== "none"; };
+    const me = (await deps.people([c.u]).catch(() => new Map())).get(c.u)?.name || "Someone";
+    const project = task.parent_id ? c.byId.get(task.parent_id)?.title : "";
+    await notify(db, fresh.filter(opens).map((u) => ({ workspace_id: c.ws.id, user_id: u, kind: "assign" as const, object_id: task.id, actor: c.u, text: `${me} assigned you “${task.title}”${project ? ` in ${project}` : ""}` })), now());
+  };
   const shareView = (s: BizShareRow): BizShareView => ({
     id: s.id, to: s.to_kind, userId: s.to_user == null ? null : Number(s.to_user), teamId: s.to_team, level: s.level, expiresAt: s.expires_at,
     hasPassword: !!s.password_hash, link: s.to_kind === "link" && s.token ? shareLink(deps.origin, s.token) : null, by: Number(s.created_by),
@@ -117,6 +133,7 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       if (req.body?.parentId && (!parent || inTrash(parent.id, c.byId))) return res.status(404).json({ message: "That isn't here any more." });
       if (parent ? !atLeast(access(c, parent.id), "edit") : c.m.role === "guest") return res.status(403).json({ message: "You can't add things here." });
       if (kind === "project" && !can(c.actor, "projects.create") && !parent) return res.status(403).json({ message: "You can't start projects here." });
+      if (kind === "task" && parent?.kind !== "project") return res.status(400).json({ message: "A task goes in a project." });
       if (c.items.length >= BIZ_MAX_ITEMS) return res.status(409).json({ message: "This workspace is full." });
       const html = cleanItemHtml(req.body?.html);
       if (html === null) return res.status(413).json({ message: "That's too long to save in one page. Split it into two." });
@@ -124,12 +141,14 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       const siblings = c.items.filter((i) => (i.parent_id ?? null) === (parent?.id ?? null));
       const row: BizItemRow = {
         id: makeItemId(rand), workspace_id: c.ws.id, kind, parent_id: parent?.id ?? null, title: cleanItemTitle(req.body?.title) || "Untitled",
-        body: html ? { html } : {}, text: itemTextOf(html), general: isGeneral(req.body?.general) ? req.body.general : null, version: 1,
+        body: kind === "project" ? { fields: cleanProjectFields(req.body?.fields) } : kind === "task" ? { fields: cleanTaskFields(req.body?.fields, stagesOf(c, parent!.id)) } : html ? { html } : {},
+        text: kind === "task" ? itemTextOf(String((req.body?.fields as any)?.notes ?? "")) : itemTextOf(html), general: isGeneral(req.body?.general) ? req.body.general : null, version: 1,
         sort: siblings.reduce((mx, i) => Math.max(mx, Number(i.sort) || 0), 0) + 1, created_by: c.u, created_at: t, updated_by: c.u, updated_at: t, deleted_at: null, deleted_by: null,
       };
       await db.insert("biz_objects", row);
       c.items.push(row); c.byId.set(row.id, row);
       await logActivity(db, { workspace_id: c.ws.id, object_id: row.id, actor: c.u, verb: "created", detail: { title: row.title, kind } }, now());
+      if (kind === "task") await tellAssigned(c, row, [], ((row.body.fields as any)?.assignees as number[]) ?? []);
       return res.json({ item: view(c, row) });
     } catch (e) { return fail(res, "new", e); }
   });
@@ -147,7 +166,9 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
       const i = itemFor(c, req, res, "edit"); if (!i) return;
       const level = access(c, i.id);
       const patch: Record<string, unknown> = {};
-      const writes = req.body?.title !== undefined || req.body?.html !== undefined;
+      // Tasks and projects change field by field (a title too), with no version to name.
+      const quick = (i.kind === "task" || i.kind === "project") && req.body?.baseVersion === undefined;
+      const writes = !quick && (req.body?.title !== undefined || req.body?.html !== undefined);
       if (writes) {
         if (Number(req.body?.baseVersion) !== i.version) return res.status(409).json({ code: "changed", message: "Someone else changed this while you were editing.", item: view(c, i) });
         if (req.body.title !== undefined) patch.title = cleanItemTitle(req.body.title) || "Untitled";
@@ -170,6 +191,26 @@ export function registerBusinessItemRoutes(app: Express, authMiddleware: Request
         patch.parent_id = to?.id ?? null;
       }
       if (req.body?.sort !== undefined && Number.isFinite(Number(req.body.sort))) patch.sort = Number(req.body.sort);
+      // A task's stage, people, dates and notes, or a project's stages: merged field by field, no version needed (two
+      // people moving two cards, or one moving a card while another sets its date, both stick).
+      let assignedBefore: number[] | null = null;
+      if (quick && (req.body?.fields !== undefined || req.body?.title !== undefined)) {
+        const prev = (i.body?.fields ?? {}) as any;
+        if (req.body?.title !== undefined) patch.title = cleanItemTitle(req.body.title) || "Untitled";
+        if (req.body?.fields === undefined) { /* only the title */ }
+        else if (i.kind === "task") {
+          const next = cleanTaskFields(req.body.fields, stagesOf(c, i.parent_id), prev);
+          assignedBefore = Array.isArray(prev.assignees) ? prev.assignees : [];
+          patch.body = { ...(i.body || {}), fields: next }; patch.text = itemTextOf(next.notes);
+        } else patch.body = { ...(i.body || {}), fields: cleanProjectFields(req.body.fields) };
+        const n = await db.update("biz_objects", { id: i.id }, { ...patch, version: i.version + 1, updated_by: c.u, updated_at: iso(now()) });
+        if (!n) return res.status(404).json({ message: "This isn't here any more." });
+        const saved = (await db.select<BizItemRow>("biz_objects", { id: i.id }))[0];
+        c.byId.set(i.id, saved);
+        await logActivity(db, { workspace_id: c.ws.id, object_id: i.id, actor: c.u, verb: "edited" }, now());
+        if (assignedBefore) await tellAssigned(c, saved, assignedBefore, ((saved.body?.fields as any)?.assignees as number[]) ?? []);
+        return res.json({ item: view(c, saved) });
+      }
       if (!Object.keys(patch).length) return res.json({ item: view(c, i) });
       const t = iso(now());
       if (writes) {

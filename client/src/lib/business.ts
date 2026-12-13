@@ -72,9 +72,9 @@ export function bizApi(token: string | null | undefined) {
     teamMember: (id: string, teamId: string, body: { userId: number; on: boolean; lead?: boolean }) => call<WithView>(`${w(id)}/teams/${teamId}/members`, json("PUT", body)),
     // Pages, docs and projects (server/business/items.ts).
     items: (id: string, opts: { trash?: boolean; kind?: BizItemKind } = {}) => call<{ items: BizItemCard[] }>(`${w(id)}/items?${opts.trash ? "trash=1&" : ""}${opts.kind ? `kind=${opts.kind}` : ""}`),
-    newItem: (id: string, body: { kind: BizItemKind; title?: string; parentId?: string | null; html?: string; general?: BizGeneral | null }) => call<{ item: BizItemView }>(`${w(id)}/items`, json("POST", body)),
+    newItem: (id: string, body: { kind: BizItemKind; title?: string; parentId?: string | null; html?: string; general?: BizGeneral | null; fields?: Record<string, unknown> }) => call<{ item: BizItemView }>(`${w(id)}/items`, json("POST", body)),
     item: (id: string, oid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}`),
-    saveItem: (id: string, oid: string, body: { title?: string; html?: string; baseVersion?: number; general?: BizGeneral | null; parentId?: string | null; sort?: number }) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}`, json("PATCH", body)),
+    saveItem: (id: string, oid: string, body: { title?: string; html?: string; baseVersion?: number; general?: BizGeneral | null; parentId?: string | null; sort?: number; fields?: Record<string, unknown> }) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}`, json("PATCH", body)),
     trashItem: (id: string, oid: string) => call<{ ok: true }>(`${w(id)}/items/${oid}`, json("DELETE")),
     restoreItem: (id: string, oid: string) => call<{ item: BizItemView }>(`${w(id)}/items/${oid}/restore`, json("POST")),
     versions: (id: string, oid: string) => call<{ versions: BizVersionView[] }>(`${w(id)}/items/${oid}/versions`),

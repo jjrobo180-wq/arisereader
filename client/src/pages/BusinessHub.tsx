@@ -6,7 +6,7 @@
 // Everything here is kept row by row on the server (server/business/), which checks every change; this page shows the
 // workspace exactly as the server last answered.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookOpen, ChevronDown, Home, Inbox, Loader2, Plus, Search, Settings, Users } from "lucide-react";
+import { BookOpen, ChevronDown, FolderKanban, Home, Inbox, Loader2, Plus, Search, Settings, Users } from "lucide-react";
 import HubSwitch from "@/components/HubSwitch";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -20,14 +20,15 @@ import { BIZ_MOTION, BizContext, Btn, FONT, Group, RoleBadge, Row, Sheet, TextFi
 import BizHome from "@/components/business/BizHome";
 import BizPeople from "@/components/business/BizPeople";
 import BizDocs from "@/components/business/BizDocs";
+import BizProjects from "@/components/business/BizProjects";
 import BizInbox, { BizSearch } from "@/components/business/BizInbox";
 import BizSettings, { StartWorkspace } from "@/components/business/BizSettings";
 
 const PAGE_BG = "#f4f5f9";
 const TAB_KEY = "arise-biz-tab";
 const TABS: { id: BizTab; label: string; icon: typeof Home }[] = [
-  { id: "home", label: "Home", icon: Home }, { id: "docs", label: "Docs", icon: BookOpen }, { id: "inbox", label: "Inbox", icon: Inbox },
-  { id: "people", label: "People", icon: Users }, { id: "settings", label: "Settings", icon: Settings },
+  { id: "home", label: "Home", icon: Home }, { id: "projects", label: "Projects", icon: FolderKanban }, { id: "docs", label: "Docs", icon: BookOpen },
+  { id: "inbox", label: "Inbox", icon: Inbox }, { id: "people", label: "People", icon: Users },
 ];
 
 export default function BusinessHub() {
@@ -119,7 +120,8 @@ export default function BusinessHub() {
   const tabs = TABS;
   /** Teams is part of People's tab. */
   const on = (id: BizTab) => tab === id || (id === "people" && tab === "teams");
-  const openItem = (oid: string) => { setPendingOpen(oid); go("docs"); };
+  // A task or project opens in Projects, a page or doc in Docs.
+  const openItem = (oid: string) => { setPendingOpen(oid); if (!ws) return; api.item(ws.id, oid).then((r) => go(r.item.kind === "task" || r.item.kind === "project" ? "projects" : "docs"), (e) => { setPendingOpen(null); toast.show(e?.message || "That isn't here any more.", true); }); };
   const ctx: BizCtx | null = ws ? { ws, me, api, userId: Number(uid), busy, run, toast: toast.show, go, openWorkspace, openItem, pendingOpen, clearPending: () => setPendingOpen(null), unread, setUnread } : null;
   const body = join
     ? <JoinScreen code={join} api={api} onJoined={(w) => { doneJoining(); setWs(w); setWsId(w.id); go("home"); refresh(); haptic("success"); toast.show(`Welcome to ${w.name}`); }} onSkip={doneJoining} />
@@ -130,6 +132,7 @@ export default function BusinessHub() {
     : !ctx ? <Loading />
     : <BizContext.Provider value={ctx}>
         {tab === "home" && <BizHome welcome={welcome} />}
+        {tab === "projects" && <BizProjects />}
         {tab === "docs" && <BizDocs />}
         {tab === "inbox" && <BizInbox />}
         {(tab === "people" || tab === "teams") && <BizPeople start={tab} />}
@@ -170,7 +173,7 @@ function Problem({ text, onRetry }: { text: string; onRetry: () => void }) {
 }
 
 function WorkspaceSwitcher({ onClose }: { onClose: () => void }) {
-  const { ws, me, openWorkspace } = useBiz();
+  const { ws, me, openWorkspace, go } = useBiz();
   const [starting, setStarting] = useState(false);
   return <Sheet title="Workspaces" onClose={onClose} testId="biz-switcher">
     <Group>
@@ -178,6 +181,7 @@ function WorkspaceSwitcher({ onClose }: { onClose: () => void }) {
         onClick={w.id === ws.id ? onClose : () => openWorkspace(w.id)} right={w.id === ws.id ? <span className="text-[13px] font-semibold text-[#2f5bea]">Open</span> : <RoleBadge role={w.role} />} />)}
       {me?.canStart && <Row icon={<span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-[#eef1fb] text-[#2f5bea]"><Plus className="h-[18px] w-[18px]" /></span>} title={<span className="text-[#2f5bea]">New workspace</span>} arrow={false} onClick={() => setStarting(true)} />}
     </Group>
+    <Group><Row icon={<span className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] bg-[#eef0f5] text-[#4b5267]"><Settings className="h-[18px] w-[18px]" /></span>} title="Workspace settings" detail="Name, color, leaving and deleting" onClick={() => { onClose(); go("settings"); }} testId="biz-open-settings" /></Group>
     {starting && <StartWorkspace onClose={() => { setStarting(false); onClose(); }} />}
   </Sheet>;
 }

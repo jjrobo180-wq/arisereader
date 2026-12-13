@@ -161,3 +161,7 @@ create table if not exists public.biz_comments (
 );
 create index if not exists biz_comments_object_idx on public.biz_comments (object_id, at);
 alter table public.biz_comments enable row level security;
+
+-- Part 4 (Dec 12, 2026): projects and tasks are items (kinds "project" and "task"); "assigned you" in the inbox.
+alter table public.biz_inbox drop constraint if exists biz_inbox_kind_check;
+alter table public.biz_inbox add constraint biz_inbox_kind_check check (kind in ('mention', 'share', 'comment', 'assign'));

@@ -4,10 +4,10 @@
 import { htmlText, sanitizeHtml } from "../office/docModel";
 import type { BizGeneral, BizLevel, BizShareLevel } from "./access";
 
-export const ITEM_KINDS = ["page", "doc", "project", "folder"] as const;
+export const ITEM_KINDS = ["page", "doc", "project", "task", "folder"] as const;
 export type BizItemKind = (typeof ITEM_KINDS)[number];
 export const isItemKind = (v: unknown): v is BizItemKind => typeof v === "string" && (ITEM_KINDS as readonly string[]).includes(v);
-export const ITEM_LABEL: Record<BizItemKind, string> = { page: "Wiki page", doc: "Doc", project: "Project", folder: "Folder" };
+export const ITEM_LABEL: Record<BizItemKind, string> = { page: "Wiki page", doc: "Doc", project: "Project", task: "Task", folder: "Folder" };
 
 export const ITEM_TITLE_MAX = 120;
 /** A page's formatted text (pictures aren't kept yet). */
@@ -33,6 +33,8 @@ export type BizShareRow = {
 export type BizItemCard = {
   id: string; kind: BizItemKind; parentId: string | null; title: string; general: BizGeneral | null; level: BizLevel;
   version: number; sort: number; createdBy: number; updatedBy: number; updatedAt: string; deletedAt: string | null;
+  /** A project's stages, a task's stage, people, dates and notes (shared/business/projects.ts). */
+  fields?: Record<string, unknown>;
 };
 export type BizShareView = { id: string; to: "user" | "team" | "link"; userId: number | null; teamId: string | null; level: BizShareLevel; expiresAt: string | null; hasPassword: boolean; link: string | null; by: number };
 /** An item opened: its body, my access, who it's shared with (for people who can share), and its general access in force. */

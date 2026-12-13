@@ -82,7 +82,7 @@ export function BizSearch({ onClose }: { onClose: () => void }) {
       {busy && <Loader2 className="h-4 w-4 animate-spin text-[#8d92a3]" />}</label>
     {!res && <p className="px-2 py-6 text-center text-[14px] text-[#7a8094]">Pages, docs, people and teams, in one place.</p>}
     {none && <p className="px-2 py-6 text-center text-[14px] text-[#7a8094]">Nothing found for “{q.trim()}”.</p>}
-    {res && res.items.length > 0 && <Group title="Pages and docs">{res.items.map((i) => <Row key={i.id} onClick={() => { onClose(); openItem(i.id); }} icon={<BookOpen className="h-[18px] w-[18px] shrink-0 text-[#0f766e]" />}
+    {res && res.items.length > 0 && <Group title="Projects, tasks, pages and docs">{res.items.map((i) => <Row key={i.id} onClick={() => { onClose(); openItem(i.id); }} icon={<BookOpen className="h-[18px] w-[18px] shrink-0 text-[#0f766e]" />}
       title={i.title || "Untitled"} detail={i.snippet || undefined} testId={`biz-search-item-${i.id}`} />)}</Group>}
     {res && res.people.length > 0 && <Group title="People">{res.people.map((p) => <Row key={p.userId} onClick={() => { onClose(); go("people"); }} icon={<Avatar id={p.userId} name={p.name} size={32} />} title={p.name} />)}</Group>}
     {res && res.teams.length > 0 && <Group title="Teams">{res.teams.map((t) => <Row key={t.id} onClick={() => { onClose(); go("teams"); }} title={t.name} />)}</Group>}

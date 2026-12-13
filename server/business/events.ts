@@ -15,7 +15,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 export type BizVerb = "created" | "edited" | "renamed" | "shared" | "unshared" | "trashed" | "restored" | "reverted" | "commented" | "joined" | "left" | "moved";
 export type BizActivityRow = { id: string; workspace_id: string; object_id: string | null; actor: number; verb: BizVerb; detail: Record<string, unknown>; at: string };
-export type BizInboxKind = "mention" | "share" | "comment";
+export type BizInboxKind = "mention" | "share" | "comment" | "assign";
 export type BizInboxRow = { id: string; workspace_id: string; user_id: number; kind: BizInboxKind; object_id: string | null; actor: number; text: string; at: string; read_at: string | null };
 export type BizInboxView = { id: string; kind: BizInboxKind; objectId: string | null; actor: number; text: string; at: string; read: boolean };
 export type BizActivityView = { id: string; objectId: string | null; actor: number; verb: BizVerb; detail: Record<string, unknown>; at: string };
