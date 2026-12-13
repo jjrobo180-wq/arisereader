@@ -7,6 +7,8 @@ import { clock12, type Workspace } from "@shared/teacherHub";
 import HubNotifications from "./HubNotifications";
 import { Card } from "./ui";
 import { PluginNotificationsCard } from "@/components/PluginNotify";
+import { WorkSmartNotifications } from "@/components/family-hub/SmartNotifications";
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
@@ -44,6 +46,8 @@ export default function HubNotifySettings({ token, workspace, setWorkspace, devi
     <HubVacationCard workspace={workspace} setWorkspace={setWorkspace} />
     {deviceCard && <HubNotifications token={token} collapseKey={inModal ? "" : undefined} />}
     {/* Mail and Messenger: the same choices as in each plugin (components/PluginNotify.tsx), in every hub. */}
+    {/* Smart notifications (Dec 13, 2026): WorkHub's check-ins on today's timeline, to change (family-hub/SmartNotifications.tsx). */}
+    <WorkSmartNotifications workspace={workspace} setWorkspace={(fn) => setWorkspace((w) => fn(w))} today={localToday()} Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     <PluginNotificationsCard Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     <Card title="Which reminders" collapseKey={inModal ? undefined : "home-reminders"}>
       <p className="mb-1 text-sm text-slate-600">Pick the reminders you want and when they arrive. Your choices are saved to your account and work on every device where notifications are on.</p>
