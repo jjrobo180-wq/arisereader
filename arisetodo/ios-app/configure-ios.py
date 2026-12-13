@@ -108,3 +108,24 @@ splash_pngs = glob.glob(os.path.join(SPLASH_SET, "*.png"))
 for png in splash_pngs:
     shutil.copyfile(os.path.join(HERE, "splash-2732.png"), png)
 print(f"Launch screen: Arise To Do splash ({len(splash_pngs)} images)" if splash_pngs else "Launch screen: no Splash.imageset found")
+
+# No scroll bars (the owner, Dec 12, 2026: "get rid of the scroll line bar from mobile & desktop"): the page's own
+# scroll indicator is drawn by iOS, not the web page, so the CSS in client/src/index.css can't hide it. The app's web
+# view stops showing it once it's up (it still scrolls and bounces as before).
+if os.path.exists(DELEGATE):
+    src = open(DELEGATE, encoding="utf-8").read()
+    if "showsVerticalScrollIndicator" not in src:
+        src, n = re.subn(r"(didFinishLaunchingWithOptions launchOptions: \[UIApplication\.LaunchOptionsKey: Any\]\?\) -> Bool \{\n)",
+                         r"""\1        for delay in [0.3, 1.0, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let bridge = self?.window?.rootViewController as? CAPBridgeViewController, let scroll = bridge.webView?.scrollView else { return }
+                scroll.showsVerticalScrollIndicator = false
+                scroll.showsHorizontalScrollIndicator = false
+            }
+        }
+""", src, count=1)
+        if n and "import Capacitor" in src:
+            open(DELEGATE, "w", encoding="utf-8").write(src)
+            print("AppDelegate: no scroll bar on the page")
+        else:
+            print("AppDelegate: scroll bar left as is")

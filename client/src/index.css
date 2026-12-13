@@ -1233,3 +1233,8 @@ html[data-hub-night="1"] body [data-testid="get-todo-app-hide"] { color: #a3a2a8
 html body :is(.todo-night, .hub-night, .hub-look, [data-dark-island], [data-light-island], [data-msg-night], [data-msg-look]) :is(input, textarea, select):is(.bg-transparent, .bg-none, .\!bg-transparent) { background-color: transparent !important; background-image: none !important; }
 
 /* A toast never covers or hides behind an open pop-up: lib/toastSpot.ts moves it (Dec 13, 2026). */
+
+/* No scroll bars anywhere, on phones or computers (the owner, Dec 12, 2026: "get rid of the scroll line bar from mobile
+   & desktop"). Everything still scrolls by swipe, wheel, trackpad and keyboard; only the bar is gone. */
+*, *::before, *::after { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+*::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
