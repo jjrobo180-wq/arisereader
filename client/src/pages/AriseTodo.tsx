@@ -43,6 +43,7 @@ import LinkPage from "@/components/family-hub/LinkPage";
 import { LinkPageWidgetFeed } from "@/components/family-hub/LinkPageCard";
 import DuoSetup, { duoSetupDone, rememberDuoSetupDone } from "@/components/DuoSetup";
 import { fetchSeen } from "@/lib/seenOnce";
+import { useLilacColor } from "@/lib/lilacColor";
 import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import LifePlanApp, { PLAN_FOCUS_KEY } from "@/components/family-hub/LifePlanApp";
 import LinkedProfiles from "@/components/family-hub/LinkedProfiles";
@@ -1142,7 +1143,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // thin-divider list for Minimalist.
   const hubLook = useHubLook(layout.theme, night, "todo-night");
   const hubRootRef = useRef<HTMLDivElement | null>(null);
-  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id, setupOpen]);
+  useLilacColor(layout.lilacBg); // the Lilac panel's background (Dec 13, 2026)
+  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, layout.lilacBg, hubLook.look?.id, setupOpen]);
   const taskLayout = hubThemeOf(layout.theme).homeLayout ?? "cards";
   // The Tile theme is a Windows-Phone start screen: every app is a tile on Home, so there is no menu strip beside it.
   const tileMode = taskLayout === "tiles";

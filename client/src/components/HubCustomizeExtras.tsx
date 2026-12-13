@@ -3,7 +3,7 @@
 // in WorkHub's and LifeHub's Customize.
 import { Fragment, useRef, useState } from "react";
 import { Check, Folder, FolderPlus, Trash2 } from "lucide-react";
-import { DEFAULT_MENU_SORT, DESK_SIDES, FOLDER_LIMIT, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, SIDE_MARKS, quietMenu, setMenuLook, setSideMark, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
+import { DEFAULT_MENU_SORT, DESK_SIDES, FOLDER_LIMIT, LILAC_DEFAULT, LILAC_SWATCHES, MENU_LOOKS, MENU_SORTS, SHOWN_THEMES, SIDE_MARKS, lilacPalette, quietMenu, setLilacBg, setMenuLook, setSideMark, setTheme, type AnyLayout, type MenuFolder } from "@shared/hubLayout";
 import { HUB_THEMES, type HubThemeId } from "@shared/appThemes";
 import LookPicker from "@/components/looks/LookPicker";
 import type { PreviewColors } from "@/components/looks/HubLookPreview";
@@ -66,7 +66,7 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
     <div role="radiogroup" aria-label="Theme" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {MENU_LOOKS.filter((o) => o.id !== "classic").map((o) => { const on = now === o.id; return <Fragment key={o.id}><button type="button" role="radio" aria-checked={on} onClick={() => { if (o.id === "side") sidePicked.current = true; setLayout(setMenuLook(layout, o.id)); }} data-testid={`menu-look-${o.id}`} title={o.detail}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
-        <MenuLookPreview id={o.id} />
+        <MenuLookPreview id={o.id} lilac={layout.lilacBg} />
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
         {o.id === "quiet" && <span className="-mt-1 px-0.5 text-[11px] text-slate-500">Default</span>}
       </button>
@@ -79,7 +79,10 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
               style={pick ? { borderColor: dark, color: dark, ["--tw-ring-color" as any]: dark } : undefined} data-testid={`side-mark-${m.id}`}>
               {m.label}</button>; })}
           </div>
-        </div>}</Fragment>; })}
+        </div>}
+        {/* Lilac's background colour (the owner, Dec 13, 2026): lilac, a few soft colours, or any colour. Any pick is
+            softened by day and deepened at night (shared/hubLayout.ts lilacPalette), so it always reads well. */}
+        {o.id === "lilac" && on && <LilacBgPicker value={layout.lilacBg ?? LILAC_DEFAULT} dark={dark} onPick={(hex) => setLayout(setLilacBg(layout, hex))} />}</Fragment>; })}
       {OLDER_THEMES.map((o) => { const t = HUB_THEMES.find((x) => x.id === o.id); if (!t) return null; const on = now === "classic" && (layout.theme || "classic") === o.id;
         return <button key={o.id} type="button" role="radio" aria-checked={on} onClick={() => setLayout(setTheme(layout, o.id as HubThemeId))} data-testid={`hub-theme-${o.id}`} title={t.tagline}
         className={`flex flex-col gap-1.5 rounded-xl border p-2 text-left ${on ? "ring-2" : "border-slate-200 bg-white hover:bg-slate-50"}`} style={on ? { borderColor: dark, ["--tw-ring-color" as any]: dark } : undefined}>
@@ -87,6 +90,23 @@ export function MenuLookPicker<L extends AnyLayout>({ layout, setLayout, dark = 
         <span className="flex items-center gap-1 px-0.5 text-[13px] font-bold text-slate-900">{o.label}{on && <Check className="h-3.5 w-3.5" style={{ color: dark }} />}</span>
       </button>; })}
     </div>
+  </div>;
+}
+
+function LilacBgPicker({ value, dark, onPick }: { value: string; dark: string; onPick: (hex: string) => void }) {
+  const swatch = LILAC_SWATCHES.some((w) => w.hex === value);
+  return <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-2.5 sm:col-span-4" data-testid="lilac-bg-picker">
+    <p className="mb-1.5 text-xs font-bold text-slate-500">Background colour</p>
+    <div role="radiogroup" aria-label="Lilac background colour" className="flex flex-wrap items-center gap-2">
+      {LILAC_SWATCHES.map((w) => { const pick = value === w.hex; return <button key={w.id} type="button" role="radio" aria-checked={pick} aria-label={w.label} title={w.label} onClick={() => onPick(w.hex)}
+        className={`grid h-9 w-9 place-items-center rounded-full border border-black/10 ${pick ? "ring-2 ring-offset-2" : ""}`} style={{ background: w.hex, ["--tw-ring-color" as any]: dark }} data-testid={`lilac-bg-${w.id}`}>
+        {pick && <Check className="h-4 w-4" style={{ color: lilacPalette(w.hex).ink }} />}</button>; })}
+      <label className={`relative grid h-9 min-w-9 cursor-pointer place-items-center rounded-full border border-dashed border-slate-300 px-2.5 text-[12px] font-bold text-slate-600 ${!swatch ? "ring-2 ring-offset-2" : ""}`} style={{ background: swatch ? "#ffffff" : lilacPalette(value).bg, ["--tw-ring-color" as any]: dark }} title="Any colour">
+        Any colour
+        <input type="color" value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Pick any background colour" data-testid="lilac-bg-any" />
+      </label>
+    </div>
+    <p className="mt-1.5 text-[11px] text-slate-500">Arise Mail and Messages stay plain gray while you're in them.</p>
   </div>;
 }
 
@@ -113,12 +133,13 @@ function ThemePreview({ colors: c }: { colors: ThemeColors }) {
 }
 
 /** A small picture of each menu style: its side menu, rows and page. */
-function MenuLookPreview({ id }: { id: string }) {
+function MenuLookPreview({ id, lilac }: { id: string; lilac?: string }) {
+  const lp = lilacPalette(lilac);
   const p: Record<string, { bg: string; side: string; row: string; on: string; page?: string; right?: boolean; rail?: boolean; top?: boolean; lights?: boolean; big?: boolean }> = {
     quiet: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3" },
     finder: { bg: "#ffffff", side: "#e8e8ec", row: "#c8c8ce", on: "#0a84ff", lights: true },
     ipad: { bg: "#ffffff", side: "#f2f2f7", row: "#d1d1d6", on: "#ffffff", big: true },
-    lilac: { bg: "#f7f7f5", side: "#f7f7f5", row: "#d6d5d1", on: "#ffffff", page: "#ffffff" },
+    lilac: { bg: lp.bg, side: lp.bg, row: lp.hover, on: "#ffffff", page: "#ffffff" },
     right: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", right: true },
     rail: { bg: "#ffffff", side: "#f7f7f5", row: "#d6d5d1", on: "#e6e6e3", rail: true },
     side: { bg: "#ffffff", side: "#ecebe9", row: "#d6d5d1", on: "#e6e6e3", rail: true },

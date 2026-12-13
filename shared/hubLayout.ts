@@ -173,6 +173,9 @@ export type AnyLayout = {
   /** LifeHub's and FamilyHub's accent colour (Dec 11, 2026, like WorkHub's, which keeps its own with the workspace):
    *  a six-digit hex, or not set for the usual purple. */
   accent?: string;
+  /** The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac" and let people change it): a
+   *  six-digit hex, or not set for lilac. Shared between the hubs like the look itself (client/src/lib/sharedLook.ts). */
+  lilacBg?: string;
 };
 
 export type MenuSort = "set" | "recent" | "used";
@@ -215,7 +218,7 @@ export type MenuLook = "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" 
 // a layout on it goes back to Quiet. Side hubs shows its strip of hubs on a computer too since then (it was Quiet there).
 export const MENU_LOOKS: { id: MenuLook; label: string; detail: string }[] = [
   { id: "quiet", label: "Quiet", detail: "A soft gray side menu with everything in it: search, AI, inbox, spaces and every plugin A–Z." },
-  { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac." },
+  { id: "lilac", label: "Lilac panel", detail: "The page floats as a white panel on soft lilac, or a colour you pick." },
   { id: "rail", label: "Spaces rail", detail: "Your spaces in a narrow strip beside the menu." },
   { id: "side", label: "Side hubs", detail: "Your hubs down the left side as letters in circles, or their names, beside the Quiet menu." },
   { id: "classic", label: "Classic", detail: "The menu as it was: a top bar with the hub switch and buttons, and colored tiles in the side menu." },
@@ -300,6 +303,7 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
   return { ...(menuLook ? { menuLook } : {}), menuSort, ...(sideMark ? { sideMark } : {}), menuSide, deskSide, folders: cleanFolders(r.folders), ...(drawerOrder.length ? { drawerOrder } : {}), ...(drawerHidden.length ? { drawerHidden } : {}), ...(quickAdd ? { quickAdd } : {}), menuClose, home, homeHidden, homeSize, theme, ...(shortcut ? { shortcut } : {}), menuV: 2 as const,
     ...(lookAt ? { lookAt } : {}), ...(typeof r.night === "boolean" ? { night: r.night } : {}),
     ...(typeof r.accent === "string" && /^#[0-9a-f]{6}$/i.test(r.accent) ? { accent: r.accent.toLowerCase() } : {}),
+    ...(typeof r.lilacBg === "string" && /^#[0-9a-f]{6}$/i.test(r.lilacBg) ? { lilacBg: r.lilacBg.toLowerCase() } : {}),
     ...(Array.isArray(r.menuPins) ? { menuPins: cleanIds(r.menuPins, 20) } : {}) };
 }
 
@@ -394,3 +398,51 @@ export const SETUP_LOOKS: SetupLook[] = [
 /** Is this setup look the one the layout is on now? */
 export const onSetupLook = (layout: { menuLook?: MenuLook; theme?: string }, look: SetupLook): boolean =>
   look.kind === "menu" ? quietMenu(layout) && (layout.menuLook ?? "quiet") === look.id : !quietMenu(layout) && (layout.theme || "classic") === look.id;
+
+// ─── Lilac panel's background (the owner, Dec 13, 2026) ─────────────────────────────────────────────────────────
+// "Bring back lilac": the Lilac panel is lilac again (it had gone gray on Dec 12 and 13), and people can pick another
+// background. Whatever they pick is turned into a soft day colour and a deep night one of the same hue, with text dark
+// or light enough to read on it, so no pick can make the menu hard to read. Arise Mail and Messages show the plain
+// gray instead while they're open (client/src/lib/lilacColor.ts), so nobody mistakes the colour for something there.
+export const LILAC_DEFAULT = "#e7e1fb";
+export const LILAC_SWATCHES: { id: string; label: string; hex: string }[] = [
+  { id: "lilac", label: "Lilac", hex: LILAC_DEFAULT }, { id: "sky", label: "Sky", hex: "#dbe9fb" }, { id: "mint", label: "Mint", hex: "#d9f2e6" },
+  { id: "peach", label: "Peach", hex: "#fde4d3" }, { id: "rose", label: "Rose", hex: "#fbe0ea" }, { id: "sand", label: "Sand", hex: "#f1ead8" },
+  { id: "gray", label: "Gray", hex: "#ebebea" },
+];
+export type LilacPalette = { bg: string; ink: string; muted: string; hover: string; night: string; nightActive: string; nightInk: string; nightMuted: string };
+const LILAC_ORIGINAL: LilacPalette = { bg: "#e7e1fb", ink: "#2a1f5a", muted: "#5d5385", hover: "#dcd4f7", night: "#17132a", nightActive: "#332c55", nightInk: "#ece8ff", nightMuted: "#a9a1d0" };
+function hexToHsl(hex: string): [number, number, number] {
+  const v = parseInt(hex.slice(1), 16), r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, s, l];
+}
+function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + [r, g, b].map((n) => Math.round((n + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+/** A hex's relative luminance (WCAG). */
+export function luminance(hex: string): number {
+  const v = parseInt(hex.slice(1), 16);
+  const ch = (n: number) => { const c = n / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * ch((v >> 16) & 255) + 0.7152 * ch((v >> 8) & 255) + 0.0722 * ch(v & 255);
+}
+export const contrast = (a: string, b: string): number => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+/** The colours of the Lilac panel for a picked background: lilac's own for lilac (or nothing picked), and for any other
+ *  pick a soft day colour and a deep night colour of its hue, with readable text on each. */
+export function lilacPalette(pick?: string | null): LilacPalette {
+  const hex = typeof pick === "string" && /^#[0-9a-f]{6}$/i.test(pick) ? pick.toLowerCase() : LILAC_DEFAULT;
+  if (hex === LILAC_DEFAULT) return { ...LILAC_ORIGINAL };
+  const [h, s0, l0] = hexToHsl(hex);
+  const s = Math.min(s0, 0.7), bgL = Math.min(0.96, Math.max(0.9, l0));
+  return {
+    bg: hslToHex(h, s, bgL), ink: hslToHex(h, Math.min(s, 0.5), 0.2), muted: hslToHex(h, Math.min(s, 0.25), 0.32), hover: hslToHex(h, s, bgL - 0.04),
+    night: hslToHex(h, Math.min(s, 0.42), 0.11), nightActive: hslToHex(h, Math.min(s, 0.3), 0.24), nightInk: hslToHex(h, Math.min(s, 0.6), 0.94), nightMuted: hslToHex(h, Math.min(s, 0.25), 0.72),
+  };
+}
+// Kept even when it's lilac again, so the other hub (and the copy this device keeps for it) follows back to lilac.
+export const setLilacBg = <L extends AnyLayout>(layout: L, hex: string): L => ({ ...layout, lilacBg: hex.toLowerCase() });

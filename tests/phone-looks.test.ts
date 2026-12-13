@@ -31,7 +31,7 @@ test("Lilac keeps its slide-aside menu at night, in its night colors, in every h
   const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
   assert.match(bar, /darkYou = look === "night" \|\| \(night && look === "lilac"\)/);
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: #202020/);
+  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\[data-phone-night\]\) \.plm-lilac \{ background: var\(--lilac-night\)/);
   assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] \{ background: #191919/);
 });
 
@@ -99,7 +99,7 @@ test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with n
 test("Lilac on a phone: the page is a padded white panel on lilac, nothing reaching its edge", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 0 0 !important; padding: 18px 14px [^;]+!important;[^}]*overflow-x: clip; \}/);
-  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: #f7f7f5 !important; \}/);
+  assert.match(css, /html:has\(\[data-phone-look="lilac"\]\), html:has\(\[data-phone-look="lilac"\]\) body \{ background: var\(--lilac-bg\) !important; \}/);
   assert.match(css, /\[data-phone-hub="life"\]\[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 6px 10px 0 !important; \}/);
 });
 

@@ -84,17 +84,25 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
 [data-quiet-look="ipad"] aside[data-quiet-menu="life"] { width: 290px !important; }
 
 /* Lilac panel (Q16): the page as a floating white panel. On a computer the menu around it is the plain quiet gray now,
-   not lilac (the owner, Dec 12, 2026: "change the color on the lilac"); the phone's Lilac look went gray too on Dec 13, 2026. */
+   not lilac (the owner, Dec 12, 2026: "change the color on the lilac"); the phone's Lilac look went gray too on Dec 13, 2026.
+   Lilac came back later on Dec 13, 2026, with a colour people can pick (below). */
+/* Lilac is lilac again (the owner, Dec 13, 2026: "bring back lilac"), or the colour picked in Customize › Look: the
+   hub sets --lilac-* on <html> (client/src/lib/lilacColor.ts, shared/hubLayout.ts lilacPalette). While Arise Mail or
+   Messages is open (html[data-lilac-off]) the plain grays come back, so the colour is never mistaken for part of them. */
+:root { --lilac-bg: #e7e1fb; --lilac-ink: #2a1f5a; --lilac-muted: #5d5385; --lilac-hover: #dcd4f7; --lilac-night: #17132a; --lilac-night-active: #332c55; --lilac-night-ink: #ece8ff; --lilac-night-muted: #a9a1d0; }
+html[data-lilac-off] { --lilac-bg: #f7f7f5 !important; --lilac-ink: #37352f !important; --lilac-muted: #6b6a66 !important; --lilac-hover: #ebebea !important; --lilac-night: #202020 !important; --lilac-night-active: #2f2f2f !important; --lilac-night-ink: #e3e3e1 !important; --lilac-night-muted: #9b9a97 !important; }
 /* Only the hub page itself: the notification panel carries data-quiet-look too, and must keep its own day and night colors. */
-[data-quiet-page][data-quiet-look="lilac"] { background: #f7f7f5 !important; }
+[data-quiet-page][data-quiet-look="lilac"] { background: var(--lilac-bg) !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
-[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: #37352f !important; }
-[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: #ebebea !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]) { min-height: 34px !important; border-radius: 10px !important; color: var(--lilac-ink) !important; }
+[data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: var(--lilac-hover) !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: #ffffff !important; box-shadow: 0 1px 4px rgba(15,15,15,.1) !important; }
-[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] .quiet-crumbs { color: #6b6a66; }
+[data-quiet-look="lilac"] .quiet-crumbs { color: #6b6a66; }
+[data-quiet-look="lilac"] .quiet-label, [data-quiet-look="lilac"] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--lilac-muted) !important; }
 [data-quiet-look="lilac"] .quiet-main { max-width: none; margin: 14px 14px 14px 0; background: #ffffff; border-radius: 18px; box-shadow: 0 1px 3px rgba(15,15,15,.06), 0 10px 40px rgba(15,15,15,.06); padding: 20px 48px 112px !important; }
-[data-quiet-look="lilac"] .quiet-title, [data-quiet-look="lilac"] .quiet-ws { color: #37352f; }
+[data-quiet-look="lilac"] .quiet-title { color: #37352f; }
+[data-quiet-look="lilac"] .quiet-ws { color: var(--lilac-ink); }
 
 /* Menu on the right (Q18). */
 @media (min-width: 768px) {
@@ -200,7 +208,7 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 
 /* The page and the side menu. */
 [data-quiet-night][data-quiet-look][data-quiet-page] { background: var(--qn-page) !important; color: var(--qn-text); }
-[data-quiet-night][data-quiet-look="lilac"][data-quiet-page] { background: var(--qn-side) !important; }
+[data-quiet-night][data-quiet-look="lilac"][data-quiet-page] { background: var(--lilac-night) !important; }
 [data-quiet-night][data-quiet-look] aside[data-quiet-menu], [data-quiet-night][data-quiet-look] aside[data-quiet-menu="work"] > div { background: var(--qn-side) !important; border-color: var(--qn-line) !important; }
 [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
 [data-quiet-night][data-quiet-look] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
@@ -224,6 +232,12 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 /* Spaces rail and Lilac panel. */
 [data-quiet-night][data-quiet-look="rail"] aside[data-quiet-menu] nav[aria-label="Switch app"] { background: var(--qn-rail); border-color: var(--qn-line); }
 [data-quiet-night][data-quiet-look="lilac"] .quiet-main { background: var(--qn-page); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
+/* Lilac's menu at night: the picked colour's own deep shade around the page, with its light text. */
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"]),
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu="life"] nav :is(button, a)[data-testid^="life"]:not([data-testid*="remove"]), [data-quiet-night][data-quiet-look="lilac"] .quiet-ws { color: var(--lilac-night-ink) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, button, a):hover { background: rgba(255,255,255,.06) !important; }
+[data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], .quiet-row, button, a)[aria-current="page"] { background: var(--lilac-night-active) !important; color: var(--lilac-night-ink) !important; }
+[data-quiet-night][data-quiet-look="lilac"] :is(.quiet-label, .quiet-hub-toggle, .quiet-sub-more), [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--lilac-night-muted) !important; }
 /* Pages: cards, lines, fields and words in the style's dark colors; white-text tiles and dots keep theirs. */
 [data-quiet-night][data-quiet-look][data-quiet-page] main { color: var(--qn-text); }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"], [class*="bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: var(--qn-card) !important; }
@@ -319,13 +333,12 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 .plm-isearch input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; color: #1c1c1e; font: 400 16px var(--quiet-apple); }
 .plm-ilabel { margin: 2px 12px 4px; font-size: 12px; font-weight: 700; color: #6e6e73; }
 
-/* 4 · Lilac panel: the page slides right and shrinks, showing the menu behind it. Plain grays, not lilac, in day and
-   night (the owner, Dec 13, 2026: the lilac strip behind the clock and the violet top of a plugin page had to go), the
-   same neutral colors as the computer's Lilac panel. */
-.plm-lilac { background: #f7f7f5 !important; color: #37352f; animation: plm-fade .2s ease-out; }
+/* 4 · Lilac panel: the page slides right and shrinks, showing the menu behind it, on the Lilac colour (lilac, or the
+   one picked; plain gray while Mail or Messages is open). Inside the page stays white by day and charcoal at night. */
+.plm-lilac { background: var(--lilac-bg) !important; color: var(--lilac-ink); animation: plm-fade .2s ease-out; }
 .plm-lilac .plm-panel { top: calc(54px + env(safe-area-inset-top, 0px)); left: 14px; width: 230px; bottom: 0; padding: 0 0 calc(100px + env(safe-area-inset-bottom, 0px)) !important; background: transparent !important; }
 .plm-lilac .plm-panel :is(.quiet-row)[aria-current="page"] { font-weight: 600 !important; }
-.plm-lilac-title { margin: 0 0 10px; padding: 0 10px; font: 700 18px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
+.plm-lilac-title { margin: 0 0 10px; padding: 0 10px; font: 700 18px/1.3 "Inter", system-ui, sans-serif; color: var(--lilac-ink); }
 /* The real page slides aside, the same page that was on screen (no drawing of it to swap for the real one at the end,
    which made the title jump, the owner, Dec 5, 2026), held above the gray while the menu is drawn; the Plugin Store
    instead when it is open. Taps on it go through to .plm-lilac-page, which closes the menu. */
@@ -339,14 +352,14 @@ html.plm-lilac-lift body:has([data-phone-store]) [data-phone-bar] { z-index: 84 
 .plm-lilac-page { position: absolute; top: 0; right: 0; bottom: 0; left: 250px; padding: 0; border: 0; background: transparent; }
 /* Lilac at night (the owner, Dec 8, 2026: "in the dark it just pulls up a lame plugin app menu"): the same menu that
    slides the page aside, in Lilac's night colors (the desktop Lilac night palette). The hub root carries data-phone-night. */
-html:has([data-phone-look="lilac"][data-phone-night]), html:has([data-phone-look="lilac"][data-phone-night]) body, [data-phone-look="lilac"][data-phone-night] { background: #202020 !important; }
+html:has([data-phone-look="lilac"][data-phone-night]), html:has([data-phone-look="lilac"][data-phone-night]) body, [data-phone-look="lilac"][data-phone-night] { background: var(--lilac-night) !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] { background: #191919; color: #e3e3e1; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac { background: #202020 !important; color: #e3e3e1; color-scheme: dark; }
-html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac-title { color: #e3e3e1; }
-html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .quiet-label { color: #9b9a97; }
-html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a) { color: #e3e3e1 !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac { background: var(--lilac-night) !important; color: var(--lilac-night-ink); color-scheme: dark; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac-title { color: var(--lilac-night-ink); }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac .quiet-label { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a) { color: var(--lilac-night-ink) !important; }
 html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a):hover { background: rgba(255,255,255,.06) !important; }
-html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: #2f2f2f !important; box-shadow: none !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: var(--lilac-night-active) !important; box-shadow: none !important; }
 html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px 10px 40px rgba(0,0,0,.45); }
 /* Inside the page at night: the hub's navy night colors (buttons, chips, cards) in the same charcoal as the panel. */
 /* Home's App Store card in the Lilac look: gray, not lavender (audit, Dec 13, 2026). */
@@ -398,7 +411,7 @@ html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px
 .plm-you-looks > button { border: 0; border-radius: 10px; padding: 12px 4px; font: 600 12px "Inter", system-ui, sans-serif; text-align: center; }
 .plm-you-looks > [data-look="quiet"] { background: #f7f7f5; color: #37352f; }
 .plm-you-looks > [data-look="finder"] { background: #e8e8ec; color: #1d1d1f; }
-.plm-you-looks > [data-look="lilac"] { background: #ebebea; color: #37352f; }
+.plm-you-looks > [data-look="lilac"] { background: var(--lilac-bg); color: var(--lilac-ink); }
 .plm-you-looks > [data-look="night"] { background: #191919; color: #e9e8ee; border: 1px solid #333333; }
 .plm-you-looks > [aria-checked="true"] { outline: 2px solid #a99cff; outline-offset: 0; }
 .plm-you-row { display: block; width: 100%; padding: 11px 0; border: 0; border-bottom: 1px solid #2e2e2e; background: transparent; color: #e9e8ee; font: 400 15px/1.3 "Inter", system-ui, sans-serif; text-align: left; }
@@ -408,10 +421,10 @@ html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px
 [data-phone-look]:is([data-phone-look="quiet"], [data-phone-look="rail"], [data-phone-look="lilac"]) main { font-family: "Inter", system-ui, sans-serif; }
 [data-phone-look="finder"] main, [data-phone-look="ipad"] main { font-family: var(--quiet-apple); }
 [data-phone-look="ipad"] { background: #f2f2f7 !important; }
-[data-phone-look="lilac"] { background: #f7f7f5 !important; }
+[data-phone-look="lilac"] { background: var(--lilac-bg) !important; }
 /* Lilac on a phone (the owner, Dec 4, 2026: "a huge layout fix"): the page is a white panel with room inside it, on
    a soft gray reaching the top and bottom of the screen; nothing in it reaches the panel's edge or spills past it. */
-html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { background: #f7f7f5 !important; }
+html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { background: var(--lilac-bg) !important; }
 /* The hub's own page only (main[data-tour]): an app with its own <main> inside it, like Arise Messenger's open chat,
    became a second card with 7.5rem of empty space under it (the owner, Dec 12, 2026). */
 [data-phone-look="lilac"] main[data-tour] { margin: 6px 0 0 !important; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 7.5rem) !important; background: #ffffff; border-radius: 26px; box-shadow: 0 10px 40px rgba(15,15,15,.10); color: #37352f; overflow-x: clip; }
@@ -441,14 +454,14 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 [data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"]:first-child { background: #f1f1ef; }
 [data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] > span:first-child, [data-phone-look] [data-testid$="add-menu"] > button[role="menuitem"] .text-xs { display: none; }
 [data-phone-look]:is([data-phone-look="finder"], [data-phone-look="ipad"]) [data-testid$="add-menu"] > button[role="menuitem"] { font-family: var(--quiet-apple); }
-[data-phone-look="lilac"] [data-testid$="add-menu"] { position: fixed !important; left: 12px !important; right: 12px !important; bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; transform: none !important; translate: none !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px !important; border: 0 !important; border-radius: 26px !important; background: #f7f7f5 !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.12), 0 18px 44px rgba(15,15,15,.25) !important; }
-[data-phone-look="lilac"] [data-testid$="add-menu"]::before { content: attr(aria-label); grid-column: 1 / -1; margin: 0 4px 4px; font: 700 15px/1.3 "Inter", system-ui, sans-serif; color: #37352f; }
-[data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"] { justify-content: center; padding: 14px 8px; border-radius: 16px; background: #ffffff !important; text-align: center; font-size: 13px; font-weight: 600; color: #37352f; }
+[data-phone-look="lilac"] [data-testid$="add-menu"] { position: fixed !important; left: 12px !important; right: 12px !important; bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; transform: none !important; translate: none !important; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px !important; border: 0 !important; border-radius: 26px !important; background: var(--lilac-bg) !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.12), 0 18px 44px rgba(15,15,15,.25) !important; }
+[data-phone-look="lilac"] [data-testid$="add-menu"]::before { content: attr(aria-label); grid-column: 1 / -1; margin: 0 4px 4px; font: 700 15px/1.3 "Inter", system-ui, sans-serif; color: var(--lilac-ink); }
+[data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"] { justify-content: center; padding: 14px 8px; border-radius: 16px; background: #ffffff !important; text-align: center; font-size: 13px; font-weight: 600; color: var(--lilac-ink); }
 [data-phone-look="lilac"] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #5b4bc4 !important; color: #ffffff; }
 [data-phone-look="lilac"] [data-testid$="add-menu"] > div:last-child { grid-column: 1 / -1; border: 0; }
-[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] { background: #2c2c2c !important; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.5) !important; }
-[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"]::before { color: #e3e3e1; }
-[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"] { background: #2f2f2f !important; color: #e3e3e1; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] { background: var(--lilac-night) !important; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 18px 44px rgba(0,0,0,.5) !important; }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"]::before { color: var(--lilac-night-ink); }
+[data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"] { background: var(--lilac-night-active) !important; color: var(--lilac-night-ink); }
 [data-phone-look="lilac"][data-phone-night] [data-testid$="add-menu"] > button[role="menuitem"]:is([data-testid$="-add-ai"]) { background: #7968e5 !important; color: #ffffff; }
 [data-phone-look="night"] [data-testid$="add-menu"] { background: #222222 !important; border-color: #333333 !important; color: #e9e8ee; box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 16px 40px rgba(0,0,0,.5) !important; }
 [data-phone-look="night"] [data-testid$="add-menu"] > button[role="menuitem"] { color: #e9e8ee; }

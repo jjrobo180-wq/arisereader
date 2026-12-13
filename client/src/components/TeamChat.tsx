@@ -18,6 +18,7 @@ import "@/messengerLooks.css";
 import { DEFAULT_MESSENGER_LOOK, MESSENGER_LOOKS, MESSENGER_LOOK_KEY, isMessengerLook, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
 import { useNight } from "@/lib/useNight";
 import { startCall, useActiveCall } from "@/lib/activeCall";
+import { useLilacOff } from "@/lib/lilacColor";
 import {
   CHAT_LIMITS, PRESENCE_LABEL, REACTIONS, REACTION_LABEL, TEAM_COLORS, callLine, channelConv, fileSize, initials, isImage, mergeMsgs, msgHtml, personColor, preview, threads,
   type Activity, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type Member, type Msg, type Presence, type Reaction, type Summary, type Team,
@@ -88,6 +89,7 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
 }
 
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {
+  useLilacOff(); // the Lilac panel shows plain gray while Messages is open (the owner, Dec 13, 2026)
   // The look (shared/messengerLooks.ts), picked with the Look button and kept on this device.
   const [look, setLookState] = useState<MessengerLook>(() => { try { const v = localStorage.getItem(MESSENGER_LOOK_KEY); return isMessengerLook(v) ? v : DEFAULT_MESSENGER_LOOK; } catch { return DEFAULT_MESSENGER_LOOK; } });
   const setLook = (l: MessengerLook) => { setLookState(l); try { localStorage.setItem(MESSENGER_LOOK_KEY, l); } catch { /* this visit only */ } };

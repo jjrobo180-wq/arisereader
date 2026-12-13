@@ -29,7 +29,7 @@ test("every hub draws the strip, and its menu opens Quiet's way (Night's at nigh
   assert.match(css, /\[data-phone-look="side"\] main(?:\[data-tour\])? \{ padding-left: 76px !important; \}/);
   // The choice shows right under the Side hubs card as soon as it is picked.
   assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /\{o\.id === "side" && on && <div className="col-span-2[^"]*" data-testid="side-mark-picker"/);
-  assert.match(readFileSync("client/src/lib/sharedLook.ts", "utf8"), /"menuLook", "sideMark"\]/);
+  assert.match(readFileSync("client/src/lib/sharedLook.ts", "utf8"), /"menuLook", "sideMark"(, "lilacBg")?\]/);
 });
 
 // The Plugin Store's side menu is a Side hubs choice too, and picking another hub in the store opens the store there

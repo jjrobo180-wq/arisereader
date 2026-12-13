@@ -38,7 +38,7 @@ test("Customize has the Menu style choice in every hub, and it carries across hu
   // One grid of the same cards: the older themes are drawn there too, not by the big look picker.
   assert.ok(!theme.includes("<LookPicker"), "no separate picker for the older themes");
   assert.match(extras, /<ThemePreview colors=\{themeColors\(t\)\} \/>/);
-  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook", "sideMark"\]/);
+  assert.match(read("client/src/lib/sharedLook.ts"), /"menuClose", "menuLook", "sideMark", "lilacBg"\]/);
 });
 
 test("the stylesheet and its font load with the app", () => {
@@ -186,8 +186,8 @@ test("Side hubs shows its strip of hubs on a computer too, in every hub (Dec 8, 
   assert.ok(!MENU_LOOKS.find((m) => m.id === "side")!.detail.includes("On a computer, the Quiet menu"));
 });
 
-test("the computer's side menu: no lilac wash, one left edge, and it never slides sideways (Dec 12, 2026)", () => {
-  assert.ok(css.includes('[data-quiet-page][data-quiet-look="lilac"] { background: #f7f7f5 !important; }'), "the menu around the page is the plain quiet gray");
+test("the computer's side menu: Lilac's colour (lilac again since Dec 13, 2026), one left edge, and it never slides sideways (Dec 12, 2026)", () => {
+  assert.ok(css.includes('[data-quiet-page][data-quiet-look="lilac"] { background: var(--lilac-bg) !important; }'), "the menu around the page is Lilac's colour");
   assert.ok(!/^\[data-quiet-look="lilac"\] \{ background/m.test(css), "the gray is for the page only, so the notifications panel (which also carries the look) stays white by day and dark at night (Dec 13, 2026)");
   assert.ok(!/hub-notif\[data-skin="quiet"\]\[data-quiet-look="lilac"\] \{[^}]*--nf-(ink|hover|chip)/.test(read("client/src/components/notifSkins.css")), "the notifications panel is plain white / plain dark");
   assert.match(css, /aside\[data-quiet-menu\], aside\[data-quiet-menu="work"\] > div, aside\[data-hub-side\][^{]*\{\n  overflow-x: hidden !important; overscroll-behavior-x: none;/);

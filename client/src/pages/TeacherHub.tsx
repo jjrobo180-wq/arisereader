@@ -138,6 +138,7 @@ import { cleanGroupOrder, HUB_GROUPS, SUB_LABELS, groupLabel, groupOf, groupTabs
 import "@/components/teacher-hub/hubNight.css";
 import "@/nightGaps.css";
 import "./hubThemes.css";
+import { useLilacColor } from "@/lib/lilacColor";
 import { useNativeBackdrop } from "@/lib/nativeBackdrop";
 import { useHubLook } from "@/components/HubLook";
 import { focusTask } from "@/lib/taskFocus";
@@ -997,7 +998,8 @@ function TeacherHubPage() {
     if (window.scrollX) window.scrollTo({ left: 0, top: window.scrollY });
     return () => { html.style.overflowX = before[0]; body.style.overflowX = before[1]; };
   }, []);
-  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, hubLook.look?.id]);
+  useLilacColor(layout.lilacBg); // the Lilac panel's background (Dec 13, 2026)
+  useNativeBackdrop(hubRootRef, [night, layout.theme, layout.menuLook, layout.lilacBg, hubLook.look?.id]);
   const setLayout = (next: HubLayout) => { const stamped = stampLook(layout, next); setWorkspace((p) => ({ ...p, layout: stamped })); window.dispatchEvent(new Event(SHARED_LOOK_EVENT)); };
   // Stars are saved with this hub (after setLayout, which they use).
   const [menuPins, toggleMenuPin] = usePinnedPlugins(space ? `space:${space.id}` : "hub", { pins: layout.menuPins, save: (pins) => setLayout({ ...layout, menuPins: pins }) });
