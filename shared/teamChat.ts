@@ -40,7 +40,42 @@ export type ChatTask = { id: string; title: string; done: boolean; assignee?: nu
 export type ChatNotes = { text: string; by?: string; at?: string };
 export type Activity = { id: string; kind: "mention" | "reply" | "reaction" | "added" | "urgent" | "task"; conv: string; msg?: string; by: string; text: string; at: string; read?: boolean };
 export type Summary = { last?: { name: string; text: string; at: string }; seq: number; unread: number; mentioned?: boolean };
-export type MeState = { read: Record<string, number>; saved: string[]; muted: string[]; status: string; presence: Presence; chats: string[]; teams: string[] };
+export type MeState = { read: Record<string, number>; saved: string[]; muted: string[]; status: string; presence: Presence; chats: string[]; teams: string[]; notify: ChatNotify };
+
+/** Which messages ring this phone (Dec 13, 2026). Kept with the person's Chat state, so Messenger's own setting and
+ *  the hub's Notifications page change the same thing. Muted chats (`muted`) stay quiet whatever this says. */
+export type ChatNotify = {
+  on: boolean;
+  /** "all": every message in your chats, and channels when you're named or in the thread; "direct": one-to-one
+   *  chats, mentions and urgent; "mentions": only when you're named, and urgent. */
+  level: "all" | "direct" | "mentions";
+  /** Calls ring as notifications. */
+  calls: boolean;
+  /** Show who wrote and what; off says only "New message". */
+  preview: boolean;
+};
+export const DEFAULT_CHAT_NOTIFY: ChatNotify = { on: true, level: "all", calls: true, preview: true };
+export function cleanChatNotify(raw: unknown): ChatNotify {
+  const d: any = raw && typeof raw === "object" ? raw : {};
+  return {
+    on: typeof d.on === "boolean" ? d.on : true,
+    level: d.level === "direct" || d.level === "mentions" ? d.level : "all",
+    calls: typeof d.calls === "boolean" ? d.calls : true,
+    preview: typeof d.preview === "boolean" ? d.preview : true,
+  };
+}
+/** Whether a new message should ring someone, by their choices. Urgent rings through a muted chat and Do not
+ *  disturb (as before), but not through notifications turned off. */
+export function chatShouldNotify(n: ChatNotify, m: { chat: boolean; direct: boolean; named: boolean; inThread: boolean; urgent: boolean; muted: boolean; dnd: boolean }): boolean {
+  if (!n.on) return false;
+  const wanted = m.urgent || m.named || m.inThread || m.chat;
+  if (!wanted) return false;
+  if ((m.muted || m.dnd) && !m.urgent && !m.named) return false;
+  if (m.urgent || m.named) return true;
+  if (n.level === "mentions") return false;
+  if (n.level === "direct") return m.direct;
+  return true;
+}
 /** What's kept about each chat and channel so lists don't read every message: the newest one, the newest numbers
  *  and who sent them (for unread counts), and the newest message naming each person. */
 export type ConvMeta = { seq: number; last?: { name: string; text: string; at: string }; recent: [number, number][]; mentionN: Record<string, number>; everyoneN: number };
@@ -64,7 +99,7 @@ export function cleanMe(raw: any): MeState {
   const read: Record<string, number> = {};
   if (r.read && typeof r.read === "object") for (const [k, v] of Object.entries(r.read)) if (typeof v === "number" && Number.isFinite(v)) read[k] = v;
   return { read, saved: ids(r.saved, CHAT_LIMITS.saved), muted: ids(r.muted, 500), status: typeof r.status === "string" ? r.status.slice(0, 100) : "",
-    presence: (PRESENCES as readonly string[]).includes(r.presence) ? r.presence : "auto", chats: ids(r.chats, 1000), teams: ids(r.teams, 500) };
+    presence: (PRESENCES as readonly string[]).includes(r.presence) ? r.presence : "auto", chats: ids(r.chats, 1000), teams: ids(r.teams, 500), notify: cleanChatNotify(r.notify) };
 }
 /** Available, away or offline from when the app last checked in, unless the person set their own. */
 export function presenceOf(set: Presence, lastSeen: number | undefined, now: number): "available" | "busy" | "dnd" | "away" | "offline" {

@@ -6,6 +6,7 @@ import { HUB_HEADS_UP_CHOICES, cleanHubNotify, type HubNotify } from "@shared/hu
 import { clock12, type Workspace } from "@shared/teacherHub";
 import HubNotifications from "./HubNotifications";
 import { Card } from "./ui";
+import { PluginNotificationsCard } from "@/components/PluginNotify";
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}
@@ -42,6 +43,8 @@ export default function HubNotifySettings({ token, workspace, setWorkspace, devi
   return <div className="space-y-4" data-testid="hub-notify-settings">
     <HubVacationCard workspace={workspace} setWorkspace={setWorkspace} />
     {deviceCard && <HubNotifications token={token} collapseKey={inModal ? "" : undefined} />}
+    {/* Mail and Messenger: the same choices as in each plugin (components/PluginNotify.tsx), in every hub. */}
+    <PluginNotificationsCard Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     <Card title="Which reminders" collapseKey={inModal ? undefined : "home-reminders"}>
       <p className="mb-1 text-sm text-slate-600">Pick the reminders you want and when they arrive. Your choices are saved to your account and work on every device where notifications are on.</p>
       <ul className="divide-y divide-slate-100">

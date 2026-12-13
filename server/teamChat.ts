@@ -9,7 +9,7 @@ import type { KV } from "./podcastDirectory";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
 import { CallHub, iceServersFor, type Call } from "./teamCall";
 import {
-  CHAT_LIMITS, REACTIONS, channelConv, chatTitle, cleanColor, cleanMe, cleanName, cleanPoll, cleanText, convParts, directChatId, findMentions,
+  CHAT_LIMITS, REACTIONS, channelConv, chatTitle, cleanColor, cleanMe, cleanName, chatShouldNotify, cleanChatNotify, cleanPoll, cleanText, convParts, directChatId, findMentions,
   CALL_LIMITS, callLine, isCallId, isConvId, isHub, isItemId, isSignalKind, isTeamCode, matches, mentionsMe, metaAfter, newTeamCode, presenceOf, preview, summaryFor, toggleReaction, vote,
   type Activity, type CallNote, type Channel, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type ConvMeta, type Importance, type Member, type MeState, type Msg, type Presence, type Reaction, type Team,
 } from "../shared/teamChat";
@@ -222,11 +222,13 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       if (named) await addActivity(o.id, { kind: "mention", conv, msg: msg.id, by: me.name, text: preview(msg) });
       else if (inThread && root?.by === o.id) await addActivity(o.id, { kind: "reply", conv, msg: msg.id, by: me.name, text: preview(msg) });
       else if (urgent) await addActivity(o.id, { kind: "urgent", conv, msg: msg.id, by: me.name, text: preview(msg) });
-      const wanted = urgent || named || inThread || !!where.chat;
-      const quiet = (st.muted.includes(conv) || st.presence === "dnd") && !urgent && !named;
-      if (!wanted || quiet) continue;
-      const title = where.chat ? (where.chat.members.length > 2 ? `${me.name} in ${where.title}` : me.name) : `${me.name} in ${where.title}`;
-      await deps.notify(o.id, { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg).slice(0, 170), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }).catch(() => {});
+      // Rings only as the person chose (Messenger's setting or the hub's Notifications page, the same state).
+      const direct = !!where.chat && where.chat.members.length <= 2;
+      if (!chatShouldNotify(st.notify, { chat: !!where.chat, direct, named, inThread, urgent, muted: st.muted.includes(conv), dnd: st.presence === "dnd" })) continue;
+      const title = where.chat ? (direct ? me.name : `${me.name} in ${where.title}`) : `${me.name} in ${where.title}`;
+      await deps.notify(o.id, st.notify.preview
+        ? { title: `${urgent ? "Urgent: " : ""}${title}`.slice(0, 90), body: preview(msg).slice(0, 170), url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }
+        : { title: urgent ? "Urgent message" : "Arise Chat", body: "New message", url: hubUrl(where.hub, conv, msg.id), tag: `tc-${conv}` }).catch(() => {});
     }
   }
 
@@ -261,7 +263,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     for (const x of [...teams, ...chats]) for (const m of x.members) if (m.id !== me.id) people.set(m.id, m.name);
     res.json({
       me: { ...me, status: st.status, presence: st.presence }, teams, chats: chats.map((c) => ({ ...c, title: chatTitle(c, me.id) })), summaries,
-      muted: st.muted, saved: st.saved, activityUnread: act.filter((a) => !a.read).length,
+      muted: st.muted, saved: st.saved, notify: st.notify, activityUnread: act.filter((a) => !a.read).length,
       presence: Object.fromEntries([...people.keys()].map((id) => [id, presenceOf("auto", seen.get(id), nowMs())])),
       people: [...people].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     });
@@ -643,10 +645,11 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
       if (typeof b.status === "string") n.status = b.status.replace(/\s+/g, " ").trim().slice(0, 100);
       if (["auto", "busy", "dnd", "away", "offline"].includes(b.presence)) n.presence = b.presence as Presence;
       if (isConvId(b.mute)) n.muted = n.muted.includes(b.mute) ? n.muted.filter((x) => x !== b.mute) : [...n.muted, b.mute];
+      if (b.notify && typeof b.notify === "object") n.notify = cleanChatNotify({ ...n.notify, ...b.notify });
       if (typeof b.save === "string" && /^[a-z0-9.-]+\/[a-z0-9-]+$/.test(b.save)) n.saved = n.saved.includes(b.save) ? n.saved.filter((x) => x !== b.save) : [...n.saved, b.save].slice(-CHAT_LIMITS.saved);
       return n;
     });
-    res.json({ status: st.status, presence: st.presence, muted: st.muted, saved: st.saved });
+    res.json({ status: st.status, presence: st.presence, muted: st.muted, saved: st.saved, notify: st.notify });
   }));
   app.get("/api/team-chat/activity", auth, route(async (_req, res, me) => {
     res.set("Cache-Control", "no-store");
@@ -805,7 +808,7 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
         c.ringing.set(other.id, nowMs() + CALL_LIMITS.ringMs);
         calls.push(other.id, { kind: "ring", conv, callId: c.id, from: me.id, name: me.name, video: c.video, hub: c.hub, title: me.name });
         // Do not disturb: it still rings in the app, without a notification.
-        if (st.presence !== "dnd") await deps.notify(other.id, { title: `${me.name} is calling`.slice(0, 90), body: c.video ? "Video call in Arise Chat. Tap to answer." : "Call in Arise Chat. Tap to answer.", url: `${hubUrl(where.hub, conv)}&call=1`, tag: `tc-call-${conv}` }).catch(() => {});
+        if (st.presence !== "dnd" && st.notify.on && st.notify.calls) await deps.notify(other.id, { title: `${me.name} is calling`.slice(0, 90), body: c.video ? "Video call in Arise Chat. Tap to answer." : "Call in Arise Chat. Tap to answer.", url: `${hubUrl(where.hub, conv)}&call=1`, tag: `tc-call-${conv}` }).catch(() => {});
       }
     }
     res.json({ call: calls.view(c), you: me.id, peers: [...c.peers.values()].filter((p) => p.id !== me.id).map((p) => ({ id: p.id, name: p.name, mic: p.mic, cam: p.cam, screen: p.screen, rec: !!p.rec })), ...iceServersFor(me.id, nowMs()) });

@@ -10,6 +10,7 @@ import { NEWS_TOPICS } from "@shared/todoNews";
 import { HEADS_UP_CHOICES, NEWS_MAX, NOTIFY_LEVELS, WATER_MAX, dailyEstimate, defaultNotify, spreadTimes, type NotifyPrefs, type Weekday } from "@shared/todoNotify";
 import { goalsFor, healthPeople } from "@shared/familyHealth";
 import TodoNotifications from "./TodoNotifications";
+import { PluginNotificationsCard } from "@/components/PluginNotify";
 import { useState } from "react";
 import { HeartHandshake, NotebookPen, Podcast } from "lucide-react";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -43,6 +44,9 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       action={<div className="rounded-2xl bg-violet-50 px-4 py-3 text-right"><p className="text-2xl font-black text-violet-800">{perDay}</p><p className="text-[11px] font-bold uppercase tracking-wider text-violet-600">a day today</p></div>} />
 
     <TodoNotifications />
+
+    {/* Mail and Messenger: the same choices as in each plugin (components/PluginNotify.tsx). */}
+    <PluginNotificationsCard Frame={({ eyebrow, title, children }) => <Panel eyebrow={eyebrow} title={title}>{children}</Panel>} />
 
     <Panel eyebrow="How hard to push" title="Reminder level">
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Reminder level" data-testid="notify-level">

@@ -10,6 +10,7 @@ import {
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
   Palette, Phone, Pin, PinOff, Plus, Quote, RefreshCw, Reply, Search, Send, Smile, Sparkles, Strikethrough, ThumbsUp, Trash2, UserPlus, Users, Video, Wand2, X,
 } from "lucide-react";
+import { ChatNotifyEditor } from "@/components/PluginNotify";
 import { API_BASE } from "@/lib/queryClient";
 import { TEAM_CHAT_OPEN, takeTeamChatOpen } from "@/lib/teamChatLink";
 import "@/messengerLooks.css";
@@ -19,12 +20,13 @@ import { startCall, useActiveCall } from "@/lib/activeCall";
 import {
   CHAT_LIMITS, PRESENCE_LABEL, REACTIONS, REACTION_LABEL, TEAM_COLORS, callLine, channelConv, fileSize, initials, isImage, mergeMsgs, msgHtml, personColor, preview, threads,
   type Activity, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type Member, type Msg, type Presence, type Reaction, type Summary, type Team,
+  cleanChatNotify, type ChatNotify,
 } from "@shared/teamChat";
 
 type ChatRow = Chat & { title: string };
 type State = {
   me: { id: number; name: string; status: string; presence: Presence }; teams: Team[]; chats: ChatRow[]; summaries: Record<string, Summary>;
-  muted: string[]; saved: string[]; activityUnread: number; presence: Record<string, string>; people: { id: number; name: string }[];
+  muted: string[]; saved: string[]; notify?: ChatNotify; activityUnread: number; presence: Record<string, string>; people: { id: number; name: string }[];
 };
 type Where = { conv: string; title: string; sub: string; members: Member[]; team?: Team; chat?: ChatRow; channelId?: string };
 type View = "activity" | "chat" | "teams" | "saved";
@@ -117,7 +119,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const [focusMsg, setFocusMsg] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null>(null);
-  const [dialog, setDialog] = useState<null | { kind: "newchat" } | { kind: "newteam" } | { kind: "join" } | { kind: "team"; id: string } | { kind: "channel"; teamId: string; channelId?: string } | { kind: "status" }>(null);
+  const [dialog, setDialog] = useState<null | { kind: "newchat" } | { kind: "newteam" } | { kind: "join" } | { kind: "team"; id: string } | { kind: "channel"; teamId: string; channelId?: string } | { kind: "status" } | { kind: "notify" }>(null);
   const [toast, setToast] = useState("");
   const say = useCallback((t: string) => { setToast(t); window.setTimeout(() => setToast((x) => (x === t ? "" : x)), 3500); }, []);
   const [closedTeams, setClosedTeams] = useState<string[]>([]);
@@ -187,6 +189,8 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
         <div className="flex items-center gap-2 px-4 pb-2 pt-4">
           <button type="button" onClick={() => setDialog({ kind: "status" })} className="rounded-full lg:hidden" aria-label="Set your status"><Avatar id={state.me.id} name={state.me.name} size={34} dot={meDot} /></button>
           <h2 className="flex-1 text-[26px] font-black tracking-tight">{proto ? "Messages" : rail.find((r) => r.id === view)?.label}</h2>
+          {/* Which messages ring this phone: the same setting as the hub's Notifications page (components/PluginNotify.tsx). */}
+          <button type="button" onClick={() => setDialog({ kind: "notify" })} className={iconBtn} aria-label="Notifications" title="Notifications" data-testid="tc-notify"><Bell className="h-5 w-5" /></button>
           <div className="relative">
             <button type="button" onClick={() => setLookOpen((o) => !o)} className={iconBtn} aria-label="Messenger look" aria-expanded={lookOpen} title="Look" data-testid="tc-look"><Palette className="h-5 w-5" /></button>
             {lookOpen && <div className="absolute right-0 top-11 z-40 w-[280px] max-w-[calc(100vw-2rem)] max-h-[min(70vh,560px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Messenger look" data-testid="tc-look-menu">
@@ -243,6 +247,7 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
       {dialog?.kind === "join" && <JoinTeam api={api} close={() => setDialog(null)} done={(t) => { setDialog(null); setView("teams"); void load().then(() => pick(channelConv(t.id, "general"))); say(`You joined ${t.name}.`); }} />}
       {dialog?.kind === "team" && (() => { const t = state.teams.find((x) => x.id === dialog.id); return t ? <ManageTeam api={api} team={t} me={state.me.id} people={state.people} close={() => setDialog(null)} changed={() => void load()} gone={() => { setDialog(null); setOpen(null); void load(); }} say={say} /> : null; })()}
       {dialog?.kind === "channel" && (() => { const t = state.teams.find((x) => x.id === dialog.teamId); return t ? <ChannelDialog api={api} team={t} channelId={dialog.channelId} me={state.me.id} close={() => setDialog(null)} done={(conv) => { setDialog(null); void load().then(() => { if (conv) pick(conv); }); }} /> : null; })()}
+      {dialog?.kind === "notify" && <NotifyDialog api={api} state={state} close={() => { setDialog(null); void load(); }} />}
       {dialog?.kind === "status" && <StatusDialog api={api} state={state} close={() => setDialog(null)} done={() => { setDialog(null); void load(); }} />}
       {toast && <div role="status" className="pointer-events-none absolute inset-x-0 bottom-4 z-50 flex justify-center px-4"><span className="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-lg">{toast}</span></div>}
     </div>
@@ -1096,6 +1101,22 @@ function ChannelDialog({ api, team, channelId, me, close, done }: { api: Api; te
     <div className="mt-4 flex flex-wrap justify-end gap-2">
       {ch && ch.id !== "general" && owner && <button type="button" className={`${ghost} mr-auto text-rose-700`} onClick={async () => { if (!window.confirm(`Delete #${ch.name} and its messages?`)) return; try { await api(`/teams/${team.id}/channels/${ch.id}`, "DELETE"); done(); } catch (e: any) { setErr(e?.message); } }}><Trash2 className="h-4 w-4" />Delete</button>}
       <button type="button" onClick={close} className={ghost}>Cancel</button><button type="button" onClick={() => void save()} disabled={!name.trim()} className={primary}>{ch ? "Save" : "Add channel"}</button></div>
+  </Modal>;
+}
+
+/** Messenger's notifications, saved at once to the same place the hub's Notifications page reads. */
+function NotifyDialog({ api, state, close }: { api: Api; state: State; close: () => void }) {
+  const [n, setN] = useState<ChatNotify>(cleanChatNotify(state.notify));
+  const [err, setErr] = useState("");
+  const save = async (next: ChatNotify) => {
+    setN(next); setErr("");
+    try { const r = await api<{ notify?: ChatNotify }>("/me", "POST", { notify: next }); if (r?.notify) setN(cleanChatNotify(r.notify)); } catch (e: any) { setErr(e?.message || "Couldn't save that."); }
+  };
+  return <Modal title="Notifications" onClose={close}>
+    <ChatNotifyEditor value={n} onChange={(next) => void save(next)} mutedCount={state.muted.length} />
+    {err && <p className="mt-2 text-sm font-semibold text-rose-700">{err}</p>}
+    <p className="mt-2 text-xs text-slate-500">Also on your hub's Notifications page. Changing it in either place changes both.</p>
+    <div className="mt-4 flex justify-end"><button type="button" onClick={close} className={primary}>Done</button></div>
   </Modal>;
 }
 

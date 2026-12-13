@@ -417,3 +417,8 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
 .amail[data-mail-look="finder"]:not(:is([data-mail-look="night"])) .am-nav { color: var(--m-text); }
 /* Every picked look: the prototypes' filled Compose button. */
 .amail[data-mail-look] .am-compose-btn { background: var(--m-accent); color: #fff; border-radius: 12px; box-shadow: none; font-weight: 700; }
+
+/* Back to the mail from Settings, Clean up and Accounts (Dec 13, 2026: a phone had no way out of them). */
+.amail .am-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -6px 0 10px -8px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--m-accent, #1a73e8); font: 600 15px/1 inherit; cursor: pointer; }
+.amail .am-back:hover { background: var(--m-hover, rgba(0,0,0,.05)); }
+@media (max-width: 899px) { .amail .am-panel { padding: 14px 16px 120px; } }

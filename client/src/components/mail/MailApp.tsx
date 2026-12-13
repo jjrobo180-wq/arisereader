@@ -4,8 +4,9 @@
 // reply, reply all, forward, files, signature, templates, send later, undo send, auto-reply, rules, blocked senders,
 // unsubscribe, keyboard shortcuts, Arise Intelligence summaries and replies, and Clean up for deleting in bulk
 // (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useHubFill } from "@/lib/hubFill";
+import { MailNotifyEditor } from "@/components/PluginNotify";
 import { useHubTasks } from "@/lib/hubTasksBridge";
 import {
   AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
@@ -19,6 +20,7 @@ import {
   CATEGORY_NAME, FOLDER_NAME, LABEL_COLORS, MAIL_LIMITS, cleanLocal, escapeHtml, forwardSubject, guideFor, inView, isSnoozed, matches, parseQuery, replyAllTo,
   replySubject, senderGroups, sizeLabel, splitAddresses, textToHtml, threads, MICROSOFT_MAIL, presetFor, type MailAccountView, type MailCategory, type MailFile, type MailFolder, type MailLabel, type MailMessage,
   type MailRule, type MailSettings, type MailSummary, type MailView,
+  cleanMailNotify,
 } from "@shared/ariseMail";
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
 import "./mail.css";
@@ -533,13 +535,23 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
           : <div className="am-reader-empty"><Mail size={30} /><p>{rows.length ? "Pick an email to read it" : ""}</p><p className="am-faint">Press c to write, / to search, j and k to move.</p></div>}
       </section>
     </>}
+    <BackContext.Provider value={() => setPanel("mail")}>
     {panel === "cleanup" && <CleanUp list={list} settings={settings} api={api} change={change} removeForever={removeForever} saveSettings={saveSettings} say={say} onOpenSender={(email) => { setPanel("mail"); setView({ folder: "all" }); setQuery(`from:${email}`); }} />}
     {panel === "settings" && <MailSettingsPanel home={home} api={api} save={saveSettings} reload={reload} />}
     {panel === "accounts" && <Accounts address={address} settings={settings} list={list} save={saveSettings} say={say} api={api} logins={logins} msReady={msReady} reloadLogins={loadLogins} reload={reload} />}
+    </BackContext.Provider>
     {compose && <Compose key={compose.key} start={compose} api={api} settings={settings} list={list} address={address} logins={logins}
       onClose={(saved) => { setCompose(null); if (saved) void reload(true); }} onMin={(min) => setCompose((c) => (c ? { ...c, min } : c))} say={say} reload={reload} reopen={(c) => setCompose({ ...c, key: rid() })} />}
     {toast && <div className="am-toast" role="status" data-testid="mail-toast"><span>{toast.text}</span>{toast.undo && <button type="button" onClick={() => { toast.undo!(); setToast(null); }} data-testid="mail-undo">Undo</button>}<button type="button" onClick={() => setToast(null)} aria-label="Close"><X size={14} /></button></div>}
   </div>;
+}
+
+/** Back to the mail from Settings, Clean up and Accounts. On a phone those fill the screen and the folders button
+ *  lives on the mail list, so without this there was no way out (the owner, Dec 13, 2026). */
+const BackContext = createContext<() => void>(() => {});
+function PanelBack() {
+  const back = useContext(BackContext);
+  return <button type="button" className="am-back" onClick={back} data-testid="mail-panel-back"><ArrowLeft size={18} />Inbox</button>;
 }
 
 // ─── One conversation ──────────────────────────────────────────────────────
@@ -899,6 +911,7 @@ function CleanUp({ list, settings, api, change, removeForever, saveSettings, say
   const run = async (key: string, fn: () => Promise<unknown>) => { setBusy(key); try { await fn(); } finally { setBusy(""); } };
   const total = list.reduce((n, s) => n + s.size, 0);
   return <section className="am-panel" aria-label="Clean up" data-testid="mail-cleanup">
+    <PanelBack />
     <h2><Wand2 size={18} />Clean up</h2>
     <div className="am-stats">
       <span><b>{list.length.toLocaleString()}</b> emails</span>
@@ -983,6 +996,7 @@ function Accounts({ address, settings, list, save, say, api, logins, msReady, re
   };
   const g = guide ? guideFor(guide) : null;
   return <section className="am-panel" aria-label="Email accounts" data-testid="mail-accounts">
+    <PanelBack />
     <h2><Users size={18} />Your email accounts</h2>
     <p className="am-muted">Log in to the email you already have (Gmail, Outlook, iCloud, Yahoo, school or work) and it comes into Arise Mail by itself, every few minutes. You can answer from that address too.</p>
     <div className="am-address-card">
@@ -1060,7 +1074,12 @@ const RULE_ACTIONS: { id: MailRule["action"]; label: string }[] = [
 function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: MailApi; save: (s: MailSettings, w?: string) => Promise<void>; reload: (q?: boolean) => Promise<void> }) {
   const s = home.settings;
   const [draft, setDraft] = useState<MailSettings>(s);
-  useEffect(() => setDraft(s), [s]);
+  // Saved settings coming back: take them, but keep anything typed here and not saved yet (notifications save at once).
+  const before = useRef(s);
+  useEffect(() => {
+    const old = before.current; before.current = s;
+    setDraft((d) => (JSON.stringify({ ...d, notify: old.notify }) === JSON.stringify(old) ? s : { ...d, notify: s.notify }));
+  }, [s]);
   const [rule, setRule] = useState<MailRule>({ id: "", field: "from", contains: "", action: "archive" });
   const [block, setBlock] = useState("");
   const [tpl, setTpl] = useState({ name: "", subject: "", body: "" });
@@ -1069,6 +1088,7 @@ function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: M
   const changed = JSON.stringify(draft) !== JSON.stringify(s);
   const set = (p: Partial<MailSettings>) => setDraft((d) => ({ ...d, ...p }));
   return <section className="am-panel" aria-label="Mail settings" data-testid="mail-settings">
+    <PanelBack />
     <h2><Settings size={18} />Settings</h2>
     <div className="am-set-group">
       <h3>You</h3>
@@ -1080,6 +1100,12 @@ function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: M
         <button type="button" className="am-btn" onClick={() => { if (!window.confirm(`Change your address to ${cleanLocal(newAddr)}@${home.domain}? Mail sent to ${home.address} will stop arriving.`)) return; api.claim(newAddr).then((r) => { setAddrMsg(`You're now ${r.address}`); void reload(true); }).catch((e) => setAddrMsg(e.message)); }} disabled={!cleanLocal(newAddr)}>Change address</button>
       </div>
       {addrMsg && <p className="am-faint">{addrMsg}</p>}
+    </div>
+    {/* Which new mail rings this phone: saved at once, and the same setting the hub's Notifications page shows
+        (components/PluginNotify.tsx). */}
+    <div className="am-set-group" data-testid="mail-settings-notify">
+      <h3>Notifications</h3>
+      <MailNotifyEditor value={cleanMailNotify(s.notify)} onChange={(notify) => void save({ ...s, notify }, "Notifications saved")} />
     </div>
     <div className="am-set-group">
       <h3>Inbox</h3>

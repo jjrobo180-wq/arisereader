@@ -15,6 +15,7 @@ import {
   DEFAULT_SETTINGS, MAIL_FOLDERS, MAIL_LIMITS, applyRules, baseSubject, categorize, cleanLocal, cleanSettings, escapeHtml, forwardSubject, gmailConfirmation,
   headerOf, htmlToText, isEmail, localProblem, parsePerson, snippetOf, splitAddresses, subjectThread, textToHtml, threadOf, trimToLimit, unsubscribeOf, usesCid,
   type MailCategory, type MailFile, type MailFolder, type MailMessage, type MailSettings, type MailSummary,
+  mailShouldNotify,
 } from "../shared/ariseMail";
 
 export const MAIL_BUCKET = "arise-mail";
@@ -275,7 +276,11 @@ export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, 
       if (!(last > deps.now() - 4 * 864e5)) { box.away[from.email] = now; away = { to: from.email, subject: v.subject || `Re: ${subject}`, html: textToHtml(v.message) }; }
     }
     await writeBox(deps, u, box);
-    if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify) void deps.notify(u, { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) }).catch(() => undefined);
+    // New mail rings only as the person chose (Mail's Settings or the hub's Notifications page, the same settings).
+    if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify && mailShouldNotify(settings.notify, { from: from.email, category: ruled.category })) {
+      const n = settings.notify;
+      void deps.notify(u, n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Mail", body: "New email" }).catch(() => undefined);
+    }
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;
       void deps.send({ from: `"${name.replace(/["\\]/g, "")}" <${me}>`, to: [away.to], cc: [], bcc: [], subject: away.subject, html: away.html, text: htmlToText(away.html),

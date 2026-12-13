@@ -123,7 +123,53 @@ export type MailSettings = {
   /** Remote pictures in emails load only after you ask, per sender. */
   loadImages: boolean;
   imageSenders: string[];
+  /** Which new mail rings this phone (Dec 13, 2026). Kept here, with the rest of Mail's settings, so Mail's Settings
+   *  and the hub's Notifications page change the same thing. */
+  notify: MailNotify;
 };
+
+// ─── Notifications ─────────────────────────────────────────────────────────
+
+export type MailNotify = {
+  /** Any notifications for new mail at all. */
+  on: boolean;
+  /** Which inbox tabs ring. Spam and Trash never do. */
+  primary: boolean; updates: boolean; promotions: boolean;
+  /** Only the people (or @domains) in `vips` ring. */
+  vipOnly: boolean;
+  vips: string[];
+  /** These people (or @domains) never ring. */
+  muted: string[];
+  /** Show who it's from and the subject; off says only "New email". */
+  preview: boolean;
+};
+export const DEFAULT_MAIL_NOTIFY: MailNotify = { on: true, primary: true, updates: true, promotions: true, vipOnly: false, vips: [], muted: [], preview: true };
+
+/** An address or "@domain", lower-cased, or "" when it's neither. */
+export function cleanSenderKey(v: unknown): string {
+  const x = String(v ?? "").trim().toLowerCase().replace(/^.*<([^>]+)>.*$/, "$1");
+  return isEmail(x) || /^@[a-z0-9.-]+\.[a-z]{2,}$/.test(x) ? x : /^[a-z0-9.-]+\.[a-z]{2,}$/.test(x) ? `@${x}` : "";
+}
+const senders = (v: unknown, max: number) => Array.from(new Set((Array.isArray(v) ? v : []).map(cleanSenderKey).filter(Boolean))).slice(0, max) as string[];
+export function cleanMailNotify(raw: unknown): MailNotify {
+  const d: any = raw && typeof raw === "object" ? raw : {};
+  const yes = (k: keyof MailNotify) => (typeof d[k] === "boolean" ? d[k] : DEFAULT_MAIL_NOTIFY[k]) as boolean;
+  return { on: yes("on"), primary: yes("primary"), updates: yes("updates"), promotions: yes("promotions"), vipOnly: yes("vipOnly"), vips: senders(d.vips, 200), muted: senders(d.muted, 500), preview: yes("preview") };
+}
+/** Whether this sender is the address or under the "@domain". */
+export function senderMatches(list: string[], email: string): boolean {
+  const e = email.trim().toLowerCase();
+  return list.some((k) => (k.startsWith("@") ? e.endsWith(k) : e === k));
+}
+/** Whether new mail in the inbox should ring, by the person's choices. */
+export function mailShouldNotify(n: MailNotify, mail: { from: string; category?: MailCategory }): boolean {
+  if (!n.on) return false;
+  const tab = mail.category ?? "primary";
+  if (!n[tab]) return false;
+  if (senderMatches(n.muted, mail.from)) return false;
+  if (n.vipOnly && !senderMatches(n.vips, mail.from)) return false;
+  return true;
+}
 
 export const LABEL_COLORS = ["#2f6fde", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2", "#db2777", "#64748b"];
 
@@ -309,6 +355,7 @@ export function applyRules(s: MailSummary, settings: Pick<MailSettings, "rules" 
 export const DEFAULT_SETTINGS: MailSettings = {
   name: "", signature: "", accounts: [], labels: [], rules: [], blocked: [], templates: [],
   vacation: { on: false, subject: "Away", message: "" }, undoSeconds: 10, tabs: true, conversation: true, loadImages: false, imageSenders: [],
+  notify: DEFAULT_MAIL_NOTIFY,
 };
 
 const str = (v: unknown, max: number) => String(v ?? "").slice(0, max);
@@ -355,6 +402,7 @@ export function cleanSettings(raw: unknown): MailSettings {
     conversation: d.conversation !== false,
     loadImages: d.loadImages === true,
     imageSenders: splitAddresses(Array.isArray(d.imageSenders) ? d.imageSenders : []).slice(0, 2000),
+    notify: cleanMailNotify(d.notify),
   };
 }
 
