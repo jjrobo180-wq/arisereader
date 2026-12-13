@@ -30,11 +30,14 @@ const USERS: Record<number, any> = {
   5: { id: 5, displayName: "Owner", role: "parent", email: "boss@acme.co" },
   6: { id: 6, displayName: "Admin", role: "parent" }, 7: { id: 7, displayName: "Worker", role: "parent" },
   8: { id: 8, displayName: "Late", role: "parent" }, 9: { id: 9, displayName: "Guest", role: "parent" },
+  1: { id: 1, displayName: "Site admin", role: "parent", isAdmin: true }, 2: { id: 2, displayName: "Tester", role: "parent" },
 };
 // Company "acme1234": owner 5, admin 6, member 7, member 8 (joined last), guest 9.
 const MEMBERS = [
   { ws: "acme1234", user: 5, role: "owner" }, { ws: "acme1234", user: 6, role: "admin" }, { ws: "acme1234", user: 7, role: "member" },
   { ws: "acme1234", user: 8, role: "member" }, { ws: "acme1234", user: 9, role: "guest" },
+  // The site admin's own test company, with one person in it.
+  { ws: "admin123", user: 1, role: "owner" }, { ws: "admin123", user: 2, role: "member" },
 ];
 
 async function setup(t: any) {
@@ -44,7 +47,7 @@ async function setup(t: any) {
   const app = express();
   app.use(express.json({ verify: (req, _res, buf) => { (req as any).rawBody = Buffer.from(buf); } }));
   const auth = (req: any, res: any, next: any) => { const u = USERS[Number(String(req.headers.authorization || "").replace("Bearer ", ""))]; if (!u) return res.status(401).json({}); req.user = u; next(); };
-  registerPlanRoutes(app, auth, (_q: any, r: any) => r.status(403).end(), {
+  registerPlanRoutes(app, auth, (q: any, r: any, next: any) => (q.user?.isAdmin ? next() : r.status(403).json({})), {
     getSetting: async (k) => settings.get(k) ?? "", upsertSetting: async (k, v) => { settings.set(k, v); }, readSetting: async (k) => settings.get(k) ?? "",
     userForToken: async (tk) => USERS[Number(tk)] ?? null, getUser: async (id) => USERS[id] ?? null,
     countTeacherStudents: async () => 0, countSchoolStudents: async () => 0, schoolName: async () => "", schools: async () => [],
@@ -132,4 +135,36 @@ test("the checkout page: website only, linked from pricing, back here after sign
 test("LifeHub search lists the Plugin Store once", () => {
   const src = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(src, /if \(!phoneItems\.some\(\(it\) => it\.id === "app-store"\)\) out\.push\(\{ id: "store", kind: "Section", title: "Plugin Store"/);
+});
+
+test("the site admin can test a Team plan with no charge, change its seats and end it; nobody else can", async (t) => {
+  const { call, calls } = await setup(t);
+  assert.equal((await call(5, "POST", "/api/team/test", { workspaceId: "acme1234", people: 5 })).status, 403, "only the site admin");
+  assert.equal((await call(2, "GET", "/api/all-access")).body.live, false);
+  assert.equal((await call(1, "GET", "/api/team")).body.admin, true);
+  const on = await call(1, "POST", "/api/team/test", { workspaceId: "admin123", people: 3 });
+  assert.equal(on.status, 200, JSON.stringify(on.body));
+  assert.ok(!calls.some((c) => c.url.includes("/checkout/") || c.url.includes("/subscriptions")), "no Stripe, no charge");
+  const view = (await call(1, "GET", "/api/team")).body.companies.find((c: any) => c.id === "admin123");
+  assert.deepEqual([view.plan.live, view.plan.test, view.plan.seats, view.plan.canManage], [true, true, 3, true]);
+  assert.equal((await call(2, "GET", "/api/all-access")).body.live, true, "the admin's test company's people get All Access");
+  assert.equal((await call(1, "POST", "/api/team/seats", { workspaceId: "admin123", people: 7 })).body.seats, 7);
+  assert.equal((await call(1, "POST", "/api/team/test/end", {})).status, 200);
+  assert.equal((await call(2, "GET", "/api/all-access")).body.live, false, "ended");
+});
+
+test("buying needs Billing and plan: the owner, or someone the owner gave it to", async (t) => {
+  const { call } = await setup(t);
+  assert.equal((await call(6, "POST", "/api/team/checkout", { workspaceId: "acme1234", people: 5 })).status, 403, "an admin without Billing and plan");
+  assert.match(readFileSync("server/routes.ts", "utf8"), /canBill: isBizRole\(r\.role\) && bizPermsOf\(\{ userId, role: r\.role, perms: r\.perms, status: r\.status \}\)\.has\("billing"\)/);
+});
+
+test("the Team card and the Teams page list what a company gets for the higher price", () => {
+  for (const f of ["client/public/educator.html", "client/public/teams/index.html"]) {
+    const h = readFileSync(f, "utf8");
+    const list = h.slice(h.indexOf('data-testid="team-features"'), h.indexOf("</ul>", h.indexOf('data-testid="team-features"')));
+    for (const x of ["Everything in All Access", "Business Hub", "board, list, timeline and calendar", "Team Chat", "last 50 versions", "@mentions", "permissions person by person", "Free guests"]) assert.ok(list.includes(x), `${f}: ${x}`);
+  }
+  const page = readFileSync("client/public/teams/index.html", "utf8");
+  assert.ok(page.includes('"/api/team/test"') && page.includes('"/api/team/test/end"') && page.includes("d.admin ?"), "the admin's test button");
 });

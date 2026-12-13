@@ -1,4 +1,5 @@
 import { existsSync as turnFileExists, readFileSync } from "node:fs";
+import { isBizRole, permsOf as bizPermsOf } from "../shared/business/roles";
 import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
 import { registerVersionRoute } from "./version";
@@ -1477,10 +1478,12 @@ export async function registerRoutes(
     // Arise To Do Team pays for a Business Hub company's people (shared/teams.ts). bizDb is set up further down;
     // these only run once a request comes in.
     bizMemberships: async (userId) => {
-      const rows = await bizDb.select<{ workspace_id: string; role: string; status: string }>("biz_members", { user_id: userId, status: "active" });
+      const rows = await bizDb.select<{ workspace_id: string; role: string; status: string; perms: any }>("biz_members", { user_id: userId, status: "active" });
       if (!rows.length) return [];
       const ws = await bizDb.select<{ id: string; name: string }>("biz_workspaces", {}, { in: ["id", rows.map((r) => r.workspace_id)] });
-      return rows.map((r) => ({ workspaceId: r.workspace_id, role: r.role, name: ws.find((w) => w.id === r.workspace_id)?.name || "Your company" }));
+      // "Billing and plan" is the owner's, or anyone the owner gave it to (shared/business/roles.ts).
+      return rows.map((r) => ({ workspaceId: r.workspace_id, role: r.role, name: ws.find((w) => w.id === r.workspace_id)?.name || "Your company",
+        canBill: isBizRole(r.role) && bizPermsOf({ userId, role: r.role, perms: r.perms, status: r.status }).has("billing") }));
     },
     bizSeatOrder: async (workspaceId) => (await bizDb.select<{ user_id: number; role: string }>("biz_members", { workspace_id: workspaceId, status: "active" }, { order: ["joined_at", "asc"] }))
       .filter((r) => r.role !== "guest").map((r) => Number(r.user_id)),

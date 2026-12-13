@@ -92,13 +92,17 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
    <div id="box"><p class="muted">Loading…</p></div>
   </section>
   <aside class="card">
-   <h2>What each person gets</h2>
-   <ul class="inc">
-    <li>All 550+ plugins, including premium fitness and health apps</li>
-    <li>AI built in, and 1,500 minutes of AI note taking a month</li>
-    <li>WorkHub, Business Hub, tasks, calendars, Docs, Sheets and Slides</li>
-    <li>Works on iPhone, Mac, Windows and the web</li>
-    <li>Add or remove people anytime; the bill follows</li>
+   <h2>What your team gets</h2>
+   <ul class="inc" data-testid="team-features">
+    <li><b>Everything in All Access, for every person:</b> 550+ plugins, AI and 1,500 minutes of AI note taking a month</li>
+    <li><b>Business Hub</b> for your whole company</li>
+    <li>Projects with board, list, timeline and calendar views</li>
+    <li>Team Chat: channels, threads, files and calls, and channels shared with other companies</li>
+    <li>Docs and wiki pages, with the last 50 versions of each kept to restore</li>
+    <li>Inbox with comments, @mentions and activity, and one search for the whole company</li>
+    <li>Roles, permissions person by person, and teams</li>
+    <li>Free guests who see only what you share with them</li>
+    <li>Works on iPhone, Mac, Windows and the web; add or remove people anytime</li>
    </ul>
    <p class="small">Over 50 people? <a href="mailto:support@arisetodo.com?subject=Arise%20To%20Do%20Enterprise">Talk to us</a> about Enterprise pricing and paying by invoice.</p>
   </aside>
@@ -194,25 +198,27 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
         const changed = st.people !== p.seats;
         box.innerHTML = `<h2>${esc(pick.name)}'s Team plan</h2>${chooser}
           <div class="stat"><div><b>${pick.people}</b><span>people in your company</span></div><div><b>${p.seats}</b><span>seats paid for</span></div></div>
-          <p class="small">${money(per * p.seats)} a ${p.interval === "year" ? "year" : "month"}${ends ? ` · ${p.cancelAtPeriodEnd ? "ends" : "renews"} ${ends}` : ""}. ${pick.people > p.seats ? `${pick.people - p.seats} ${pick.people - p.seats === 1 ? "person is" : "people are"} waiting for a seat.` : `${p.seats - pick.people} seat${p.seats - pick.people === 1 ? "" : "s"} free for new people.`}</p>
+          ${p.test ? `<p class="ok" data-testid="team-test-on"><b>Admin test plan.</b> No charge. Everything works like a paid plan until ${ends}.</p>` : ""}
+          <p class="small">${p.test ? "Test plan" : `${money(per * p.seats)} a ${p.interval === "year" ? "year" : "month"}${ends ? ` · ${p.cancelAtPeriodEnd ? "ends" : "renews"} ${ends}` : ""}`}. ${pick.people > p.seats ? `${pick.people - p.seats} ${pick.people - p.seats === 1 ? "person is" : "people are"} waiting for a seat.` : `${p.seats - pick.people} seat${p.seats - pick.people === 1 ? "" : "s"} free for new people.`}</p>
           <label class="lbl" for="people">Change the number of people</label>
           <div class="stepper"><button type="button" data-step="-1" aria-label="One fewer person" ${st.people <= Math.max(T.min, pick.people) ? "disabled" : ""}>−</button><input id="people" type="number" min="${Math.max(T.min, pick.people)}" max="${T.max}" value="${st.people}" aria-label="People"><button type="button" data-step="1" aria-label="One more person" ${st.people >= T.max ? "disabled" : ""}>+</button></div>
           <input class="range" type="range" min="${T.min}" max="${T.max}" value="${st.people}" aria-label="People" data-range>
-          ${changed ? `<p class="small">New total: <b>${money(per * st.people)}</b> a ${p.interval === "year" ? "year" : "month"}. You're charged (or credited) the difference for the rest of this ${p.interval === "year" ? "year" : "month"}.</p>` : ""}
+          ${changed && !p.test ? `<p class="small">New total: <b>${money(per * st.people)}</b> a ${p.interval === "year" ? "year" : "month"}. You're charged (or credited) the difference for the rest of this ${p.interval === "year" ? "year" : "month"}.</p>` : ""}
           <button class="btn" type="button" id="seats" ${changed ? "" : "disabled"}>${changed ? `Change to ${st.people} people` : "Pick a new number of people"}</button>
           <a class="btn ghost" href="/app#/businesshub">Invite people in Business Hub</a>
-          <button class="btn ghost" type="button" id="portal">Billing, receipts and card</button>`;
+          ${p.test ? '<button class="btn ghost" type="button" id="endtest">End the test plan</button>' : '<button class="btn ghost" type="button" id="portal">Billing, receipts and card</button>'}`;
         wireChooser();
         wire(Math.max(T.min, pick.people), draw);
         if (fromRange) box.querySelector("[data-range]").focus();
         $("seats").onclick = async () => { const b = $("seats"); b.disabled = true; b.textContent = "Changing…"; try { await api("/api/team/seats", { workspaceId: pick.id, people: st.people }); notice.innerHTML = `<p class="ok">Done: ${pick.name ? esc(pick.name) : "your team"} now has ${st.people} seats.</p>`; await load(); } catch (e) { err(e); b.disabled = false; b.textContent = `Change to ${st.people} people`; } };
-        $("portal").onclick = async () => { try { location.href = (await api("/api/team/portal", {})).url; } catch (e) { err(e); } };
+        if ($("portal")) $("portal").onclick = async () => { try { location.href = (await api("/api/team/portal", {})).url; } catch (e) { err(e); } };
+        if ($("endtest")) $("endtest").onclick = async () => { try { await api("/api/team/test/end", {}); notice.innerHTML = '<p class="ok">The test plan is off.</p>'; await load(); } catch (e) { err(e); } };
       };
       draw();
       return;
     }
     if (!pick.canBuy) {
-      box.innerHTML = `<h2>Ask your company's owner</h2>${chooser}<p class="muted">Only the owner or an admin of ${esc(pick.name)} can buy its Team plan.</p>`;
+      box.innerHTML = `<h2>Ask your company's owner</h2>${chooser}<p class="muted">Only the owner of ${esc(pick.name)}, or someone they gave Billing and plan to, can buy its Team plan.</p>`;
       wireChooser(); return;
     }
     const minPeople = Math.max(T.min, pick.people);
@@ -220,10 +226,16 @@ footer{border-top:1px solid #1d1d21;padding:24px 0 40px;color:#71717a;font-size:
     const draw = (fromRange) => {
       box.innerHTML = `<h2>Pick your team</h2>${chooser}<p class="muted">${pick.people} ${pick.people === 1 ? "person is" : "people are"} in ${esc(pick.name)} now. Pick room for everyone you'll invite.</p>${picker(minPeople)}
         <button class="btn" type="button" id="pay" ${d.payment ? "" : "disabled"}>${d.payment ? "Continue to payment" : "Payments aren't set up yet"}</button>
-        <p class="small">You'll pay on Stripe's secure page. Each person you invite to ${esc(pick.name)} in Business Hub gets All Access.</p>`;
+        <p class="small">You'll pay on Stripe's secure page. Each person you invite to ${esc(pick.name)} in Business Hub gets All Access.</p>
+        ${d.admin ? `<button class="btn ghost" type="button" id="test" data-testid="team-test">Test it free (admin only)</button><p class="small">Turns on a Team plan for ${esc(pick.name)} with the people picked above, with no charge, for 30 days. You can end it anytime.</p>` : ""}`;
       wireChooser();
       wire(minPeople, draw);
       if (fromRange) box.querySelector("[data-range]").focus();
+      if ($("test")) $("test").onclick = async () => {
+        const b = $("test"); b.disabled = true; b.textContent = "Turning it on…";
+        try { await api("/api/team/test", { workspaceId: pick.id, people: st.people, yearly: st.yearly }); notice.innerHTML = '<p class="ok"><b>Test plan on.</b> Invite people in Business Hub to see them get All Access.</p>'; await load(); }
+        catch (e) { err(e); b.disabled = false; b.textContent = "Test it free (admin only)"; }
+      };
       $("pay").onclick = async () => {
         const b = $("pay"); b.disabled = true; b.textContent = "Opening the payment page…";
         try { location.href = (await api("/api/team/checkout", { workspaceId: pick.id, people: st.people, yearly: st.yearly })).url; }
