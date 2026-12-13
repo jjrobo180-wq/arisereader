@@ -11,7 +11,7 @@ import { clearSessionBackup, keepStorage, readSessionBackup, saveSessionBackup }
 import { keepNativeSession } from "@/lib/nativeSession";
 import { SAMPLE_TOKEN, SAMPLE_USER, isSampleMode, resetSample } from "@/lib/sampleMode";
 import { setEyeGazeUser } from "@/lib/gazeDefaults";
-import { wasInAppBack } from "@/lib/inAppBack";
+import { isHubSwitch, wasInAppBack } from "@/lib/inAppBack";
 
 interface AuthUser {
   id: number;
@@ -533,6 +533,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const browserBack = () => {
       // The app closing one of its own screens (the Plugin Store's Back) is not the person leaving the sample.
       if (wasInAppBack()) return;
+      if (isHubSwitch()) return; // switching hubs is not leaving the sample
       if (sessionStorage.getItem(SAMPLE_SESSION_KEY) === "true") exitSample();
     };
     window.addEventListener("arise-exit-sample", exitSample);

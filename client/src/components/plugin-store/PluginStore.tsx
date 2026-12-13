@@ -7,7 +7,7 @@
 // buttons keep their width when Add turns into Added, so tapping one never moves anything else.
 // Its colours come from one palette, in day or night, so the hub's night mode can't half-darken it.
 import { isNativeApp } from "@/lib/nativeApp";
-import { inAppBack } from "@/lib/inAppBack";
+import { inAppBack, isHubSwitch, replaceHub } from "@/lib/inAppBack";
 import "./pluginStore.css";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
@@ -286,6 +286,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try { window.history.pushState({ ...(window.history.state ?? {}), ariseStore: id }, ""); step.current = id; } catch { /* Back leaves the hub, as before */ }
     const onPop = (e: PopStateEvent) => {
+      if (isHubSwitch()) return; // going to another hub, not Back: stay open until that hub draws its own store
       const id = step.current;
       if (!id || (e.state as { ariseStore?: string } | null)?.ariseStore === id) return; // a step taken after the store's went, not the store's
       const layer = !!(runningRef.current || openIdRef.current || openTemplateIdRef.current);
@@ -414,10 +415,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const subRootName = subRootBuilt ? builtInName(hubLooks, subRoot as "work" | "life" | "family") : allSpaces.find((x) => x.id === subRoot)?.name || "Hub";
   const subRootHref = subRootBuilt ? (subRoot === "work" ? "#/workhub" : subRoot === "life" ? "#/lifehub" : "#/familyhub") : hubHash(subRoot);
   const subOpenId = inSpace ? inSpace.id : subRoot;
-  const openStoreIn = (href: string) => { try { sessionStorage.setItem(OPEN_STORE_KEY, "1"); } catch { /* it just opens the hub */ } window.location.replace(href); };
+  // The store stays on screen until the other hub draws its own store (Dec 12, 2026): replaceHub keeps this store and
+  // this hub from closing or jumping Home on the "Back" the address change causes.
+  const openStoreIn = (href: string) => { try { sessionStorage.setItem(OPEN_STORE_KEY, "1"); } catch { /* it just opens the hub */ } replaceHub(href); };
   const switchHub = (to: "work" | "life" | "family") => {
     try { sessionStorage.setItem(OPEN_STORE_KEY, "1"); } catch { /* the other hub just opens normally */ }
-    window.location.replace(to === "work" ? "#/workhub" : to === "life" ? "#/lifehub" : "#/familyhub");
+    replaceHub(to === "work" ? "#/workhub" : to === "life" ? "#/lifehub" : "#/familyhub");
   };
 
   const ring = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--s-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--s-bg)]";

@@ -17,3 +17,19 @@ export function wasInAppBack(): boolean {
   own = 0;
   return yes;
 }
+
+// Switching hubs (Dec 12, 2026). The switch replaces the address, and the browser reports that as a "Back" (popstate).
+// The Plugin Store closed itself and the hub jumped to its Home on it, so for a moment the old hub's page showed before
+// the new hub drew: Family's spinner, Life's notes, then the store again. Screens that treat Back as "close" ask here.
+let hubSwitchAt = 0;
+
+/** Goes to another hub (or sub-hub) in place, with no step in history, and without the old hub reacting as if to Back. */
+export function replaceHub(hash: string): void {
+  hubSwitchAt = Date.now();
+  window.location.replace(hash);
+}
+
+/** True for the "Back" a hub switch causes (and briefly after it), so nothing closes or jumps Home on it. */
+export function isHubSwitch(): boolean {
+  return hubSwitchAt > 0 && Date.now() - hubSwitchAt < 1500;
+}

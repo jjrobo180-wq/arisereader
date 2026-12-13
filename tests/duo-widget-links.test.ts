@@ -46,7 +46,8 @@ test("the widget extension uses the tap addresses, and the app listens for them"
 
 test("switching Work and Life replaces the page, so Back never flips hubs", () => {
   const sw = readFileSync(new URL("../client/src/components/HubSwitch.tsx", import.meta.url), "utf8");
-  assert.ok(sw.includes("window.location.replace(hash);"));
+  assert.ok(sw.includes("replaceHub(hash);"));
+  assert.match(readFileSync(new URL("../client/src/lib/inAppBack.ts", import.meta.url), "utf8"), /hubSwitchAt = Date\.now\(\);\n  window\.location\.replace\(hash\);/);
   assert.ok(sw.includes('onClick={(e) => switchHub(href, e)}') && sw.includes('builtIn("work", "hub", "#/workhub", "work")') && sw.includes('builtIn("life", "todo", "#/lifehub", "life")'));
 });
 
@@ -92,4 +93,17 @@ test("Siri, Spotlight, the Action Button and Control Center open Arise Intellige
   assert.ok(readFileSync("native/widget-extension/DuoDesigns.swift", "utf8").includes("ControlWidgetButton(action: OpenAriseIntelligenceIntent())"));
   const plist = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
   assert.ok(plist.includes("NSSpeechRecognitionUsageDescription") && plist.includes("INAlternativeAppNames"));
+});
+
+test("switching hubs from the Plugin Store keeps the store on screen: no flash of the old hub's page", async () => {
+  // The address change reports a "Back" (popstate). The store and the hub's Start step ignore it during a hub switch,
+  // so the old hub neither closes its store nor jumps Home before the new hub draws its own store (Dec 12, 2026).
+  const { isHubSwitch } = await import("../client/src/lib/inAppBack");
+  assert.equal(isHubSwitch(), false);
+  const store = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(store, /replaceHub\(to === "work" \? "#\/workhub" : to === "life" \? "#\/lifehub" : "#\/familyhub"\)/);
+  assert.match(store, /const onPop = \(e: PopStateEvent\) => \{\n      if \(isHubSwitch\(\)\) return;/);
+  assert.ok(!/window\.location\.replace\((href|to ===)/.test(store));
+  assert.match(readFileSync(new URL("../client/src/lib/useBackToStart.ts", import.meta.url), "utf8"), /if \(!pushed\.current \|\| isHubSwitch\(\)\) return;/);
+  assert.match(readFileSync(new URL("../client/src/context/AuthContext.tsx", import.meta.url), "utf8"), /if \(isHubSwitch\(\)\) return;/);
 });

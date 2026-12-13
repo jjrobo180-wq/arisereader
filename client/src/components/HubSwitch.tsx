@@ -4,6 +4,7 @@
 // the active pill's dark text turn light (invisible on its light background).
 import { useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { inDuoPane } from "@/lib/useAriseDuo";
+import { replaceHub } from "@/lib/inAppBack";
 
 /** Switches hubs in place: the switch is not a step in the browser's history, so Back never flips Work and Life. */
 export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub" | "#/businesshub" | `#/hub/${string}`, e?: MouseEvent) {
@@ -12,12 +13,12 @@ export function switchHub(hash: "#/workhub" | "#/lifehub" | "#/familyhub" | "#/b
   if (window.location.hash === hash) return;
   // On one side of the split screen, the split screen changes what that side shows (so it's kept, and the
   // other side stays as it is). The Business Hub opens in place, like your own hubs (the split screen knows the three).
-  if (hash === "#/businesshub") { window.location.replace(hash); return; }
+  if (hash === "#/businesshub") { replaceHub(hash); return; }
   if (inDuoPane() && !hash.startsWith("#/hub/")) {
     const msg: DuoSwitchMessage = { type: DUO_SWITCH_MESSAGE, hub: hash.slice(2) as DuoSwitchMessage["hub"] };
     try { window.parent.postMessage(msg, window.location.origin); return; } catch { /* go on in this side */ }
   }
-  window.location.replace(hash);
+  replaceHub(hash);
 }
 /** A side of the split screen asking to show another hub (pages/DuoSplit.tsx). */
 export const DUO_SWITCH_MESSAGE = "arise-duo-switch-hub";

@@ -156,7 +156,7 @@ test("the Plugin Store picks the sub-hub plugins go into: All or a sub-hub, whic
   assert.match(src, /const subRoot: string = inSpace \? \(inSpace\.parent \|\| inSpace\.id\) : here;/);
   assert.match(src, /data-testid="plugin-store-subhubs"/);
   assert.match(src, /onClick=\{on \? undefined : \(\) => openStoreIn\(t\.href\)\}/);
-  assert.match(src, /sessionStorage\.setItem\(OPEN_STORE_KEY, "1"\); \} catch \{ \/\* it just opens the hub \*\/ \} window\.location\.replace\(href\)/);
+  assert.match(src, /sessionStorage\.setItem\(OPEN_STORE_KEY, "1"\); \} catch \{ \/\* it just opens the hub \*\/ \} replaceHub\(href\)/);
   assert.match(src, /Plugins you add go into <b/);
   // Each sub-hub is its own page that opens the store when asked, so Add saves into that sub-hub.
   assert.match(read("client/src/pages/HubSpacePage.tsx"), /<TeacherHub key=\{space\.id\} \/>/);
