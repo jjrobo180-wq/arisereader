@@ -29,6 +29,7 @@ import { programArt } from "./fitArt";
 import { SoundsScreen, PillowTracker } from "./FitSleepLab";
 import { CounterScreen } from "./FitMindExtras";
 import { SleepCheckIn, SleepSheet, sleepLine, useSleepAuto, type SleepGuess } from "./FitSleep";
+import { QuietSleep, QuietSounds } from "./QuietSleep";
 import { firstUpToday } from "@/lib/phoneUse";
 import { MedsApp, PeriodApp } from "./FitTrackers";
 import { MaxesApp, TemplateEditor, TemplatesApp } from "./FitMaxes";
@@ -643,7 +644,13 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;
-      case "sleep": return <SleepSheet inline={inline} data={data} update={update} say={say} onClose={close} onBreathe={() => openApp("mind")}
+      // Inside Arise To Do, Sleep Score is in the To Do look with every page and setting (QuietSleep, Dec 13, 2026);
+      // the Cooked app keeps its own Sleep screen.
+      case "sleep": if (embed) {
+        const page = <QuietSleep data={data} update={update} say={say} onBreathe={() => openApp("mind")} guess={sleepAuto.guess} onSkipGuess={sleepAuto.skip} onClose={inline ? undefined : close} />;
+        return inline ? page : <Layer><div className="qp fixed inset-0 z-[90] overflow-y-auto" style={{ paddingTop: "var(--sat,env(safe-area-inset-top,0px))", background: "var(--q-bg)" }} data-testid="quiet-sleep-layer">{page}</div></Layer>;
+      }
+      return <SleepSheet inline={inline} data={data} update={update} say={say} onClose={close} onBreathe={() => openApp("mind")}
         checkin={sleepAuto.guess ? <SleepCheckIn guess={sleepAuto.guess} data={data} update={update} say={say} onSkip={sleepAuto.skip} /> : null} />;
       case "yoga": case "mobility": case "hiit": case "c25k": return <GuidedApp kind={id} inline={inline} data={data} update={update} say={say} onClose={close} />;
       case "mind": return <GuidedApp kind="mind" inline={inline} data={data} update={update} say={say} onClose={close} />;
@@ -700,7 +707,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {over === "eat" && <EatOut data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "recipes" && <RecipesSheet data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "siri" && <SiriSheet onClose={() => setOver("")} />}
-    {over === "sounds" && <SoundsScreen onClose={() => setOver("")} />}
+    {over === "sounds" && (embed ? <QuietSounds onClose={() => setOver("")} /> : <SoundsScreen onClose={() => setOver("")} />)}
     {over === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setOver("")} />}
     {over === "counter" && <CounterScreen kind="mind" update={update} say={say} onClose={() => setOver("")} />}
     {over === "grocery" && <GroceryList token={token} data={data} update={update} say={say} onClose={() => setOver("")} />}

@@ -11,7 +11,9 @@ export type SleepSource = "health" | "schedule" | "phone" | "button" | "manual" 
 export type SleepStages = { deep: number; rem: number; core: number; awake: number };
 export type SleepNight = { date: string; bed: number; wake: number; q?: number; src?: SleepSource; stages?: SleepStages;
   /** Minutes actually asleep, when known (Health); otherwise bed to wake counts. */
-  asleepMin?: number };
+  asleepMin?: number;
+  /** What happened that day or night (shared/sleepInsights.ts SLEEP_TAGS: "caffeine", "alcohol"…), and a note or dream. */
+  tags?: string[]; note?: string };
 export type Nap = { start: number; end: number };
 /** Usual bedtime and wake time ("22:30", "06:30"). */
 export type SleepSchedule = { bed: string; wake: string };
@@ -19,7 +21,9 @@ export type Sleep = { goalH: number; nights: SleepNight[]; asleepAt?: number; na
   /** Reminders: wind down before bed, at bedtime, and the morning check-in. */
   remind?: { windDown: boolean; morning: boolean; bedtime?: boolean };
   /** Nights the morning check-in was dismissed (date keys), so it doesn't ask again. */
-  skipped?: string[] };
+  skipped?: string[];
+  /** A wind-down routine: its steps, and which were done on which evening (shared/sleepInsights.ts). */
+  routine?: string[]; routineDone?: { date: string; idx: number[] }[] };
 
 export const SLEEP_MAX = 400;
 const MIN_MS = 30 * 60_000, MAX_MS = 20 * 3_600_000;
@@ -37,7 +41,9 @@ export function cleanSleep(raw: any): Sleep | undefined {
     const s = n?.stages;
     const stages = s && typeof s === "object" ? { deep: num(s.deep, 0, 900), rem: num(s.rem, 0, 900), core: num(s.core, 0, 1200), awake: num(s.awake, 0, 900) } : undefined;
     byDate.set(date, { date, bed, wake, ...(n?.q ? { q: Math.round(num(n.q, 1, 5, 3)) } : {}), ...(SOURCES.includes(n?.src) ? { src: n.src } : {}),
-      ...(stages && stages.deep + stages.rem + stages.core > 0 ? { stages } : {}), ...(n?.asleepMin ? { asleepMin: Math.round(num(n.asleepMin, 10, 1200)) } : {}) });
+      ...(stages && stages.deep + stages.rem + stages.core > 0 ? { stages } : {}), ...(n?.asleepMin ? { asleepMin: Math.round(num(n.asleepMin, 10, 1200)) } : {}),
+      ...(Array.isArray(n?.tags) && n.tags.length ? { tags: [...new Set(n.tags.map(String).filter((t: string) => /^[a-z][a-z-]{1,19}$/.test(t)))].slice(0, 12) as string[] } : {}),
+      ...(typeof n?.note === "string" && n.note.trim() ? { note: n.note.trim().slice(0, 600) } : {}) });
   }
   const nights = [...byDate.values()].sort((a, b) => a.wake - b.wake).slice(-SLEEP_MAX);
   const asleepAt = Number(raw.asleepAt);
@@ -51,7 +57,12 @@ export function cleanSleep(raw: any): Sleep | undefined {
   if (raw.remind && typeof raw.remind === "object") out.remind = { windDown: !!raw.remind.windDown, morning: !!raw.remind.morning, bedtime: raw.remind.bedtime !== false };
   const skipped = (Array.isArray(raw.skipped) ? raw.skipped : []).map(String).filter((k: string) => /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(-14);
   if (skipped.length) out.skipped = skipped;
-  if (!nights.length && !out.asleepAt && out.goalH === 8 && !naps.length && !out.schedule && !out.remind) return undefined;
+  const routine = (Array.isArray(raw.routine) ? raw.routine : []).map((x: unknown) => String(x ?? "").trim().slice(0, 60)).filter(Boolean).slice(0, 12);
+  if (routine.length) out.routine = routine;
+  const rdone = (Array.isArray(raw.routineDone) ? raw.routineDone : []).filter((x: any) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date)) && Array.isArray(x.idx))
+    .map((x: any) => ({ date: String(x.date), idx: [...new Set((x.idx as unknown[]).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < 12))] as number[] })).slice(-60);
+  if (routine.length && rdone.length) out.routineDone = rdone;
+  if (!nights.length && !out.asleepAt && out.goalH === 8 && !naps.length && !out.schedule && !out.remind && !routine.length) return undefined;
   return out;
 }
 
@@ -64,7 +75,8 @@ export function addNight(s: Sleep | undefined, bed: number, wake: number, q?: nu
   const base = s ?? emptySleep();
   const date = dayKey(new Date(wake));
   const old = base.nights.find((n) => n.date === date);
-  const night: SleepNight = { date, bed, wake, ...(q ?? old?.q ? { q: q ?? old?.q } : {}), ...(extra.src ? { src: extra.src } : {}), ...(extra.stages ? { stages: extra.stages } : {}), ...(extra.asleepMin ? { asleepMin: extra.asleepMin } : {}) };
+  const night: SleepNight = { date, bed, wake, ...(q ?? old?.q ? { q: q ?? old?.q } : {}), ...(extra.src ? { src: extra.src } : {}), ...(extra.stages ? { stages: extra.stages } : {}), ...(extra.asleepMin ? { asleepMin: extra.asleepMin } : {}),
+    ...(old?.tags?.length ? { tags: old.tags } : {}), ...(old?.note ? { note: old.note } : {}) };
   return { ...base, asleepAt: undefined, nights: [...base.nights.filter((n) => n.date !== date), night].sort((a, b) => a.wake - b.wake) };
 }
 /** Rates a saved night 1-5. */
