@@ -1,12 +1,20 @@
 // Arise LifeHub: how a family arranges the hub, chosen in Customize or on Home itself. The same choices as
 // WorkHub's (shared/hubLayout.ts): where the phone menu sits, how it closes, and Home's parts in order and size.
-import { cleanAnyLayout, type AnyLayout } from "./hubLayout";
+import { cleanAnyLayout, splitStats, type AnyLayout } from "./hubLayout";
 
-/** The parts of LifeHub's Home, in the order they start in. */
+/** The parts of LifeHub's Home, in the order they start in. Every card on Home is one of them, so each one can be
+ *  held and dragged to a new place (the owner, Dec 13, 2026: "Make all these movable widgets"). The bulletin board,
+ *  the recap and Health & Fitness used to sit above the parts, fixed; the quick counts were one part of four tiles. */
 export const LIFE_PARTS = [
+  { id: "bulletins", label: "Family bulletin board" },
+  { id: "recap", label: "Recap" },
+  { id: "fitness", label: "Health & Fitness" },
   { id: "greeting", label: "Today's greeting" },
   { id: "widgets", label: "Widgets" },
-  { id: "stats", label: "Quick counts" },
+  { id: "stat-tasks", label: "Tasks due" },
+  { id: "stat-chores", label: "Chores left today" },
+  { id: "stat-events", label: "Events today" },
+  { id: "stat-bills", label: "Bills due this week" },
   { id: "agenda", label: "Today's agenda" },
   { id: "chores", label: "Chores" },
   { id: "polls", label: "Open polls" },
@@ -20,10 +28,12 @@ export const LIFE_PARTS = [
   { id: "links", label: "My link page" },
 ] as const;
 export type LifePart = (typeof LIFE_PARTS)[number]["id"];
+/** The four quick counts, each its own card now (they were the one "stats" part). */
+export const LIFE_STATS = ["stat-tasks", "stat-chores", "stat-events", "stat-bills"] as const;
 
 export type LifeLayout = AnyLayout & { home: LifePart[]; homeHidden: LifePart[] };
 
 /** LifeHub starts with the floating tab bar on a phone, same as WorkHub (see cleanAnyLayout for the one-time move).
  *  `pinnable`: installed Kit-plugin/Notes-app ids (see pinId in hubLayout.ts) that may be pinned to Home. */
 export const cleanLifeLayout = (raw: unknown, pinnable: readonly string[] = []): LifeLayout =>
-  cleanAnyLayout(raw, LIFE_PARTS.map((p) => p.id), { menuSide: "tabs", menuClose: "button", homeHidden: ["widgets"] }, pinnable) as LifeLayout;
+  cleanAnyLayout(splitStats(raw, LIFE_STATS), LIFE_PARTS.map((p) => p.id), { menuSide: "tabs", menuClose: "button", homeHidden: ["widgets"] }, pinnable) as LifeLayout;

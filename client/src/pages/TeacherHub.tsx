@@ -154,7 +154,7 @@ import { GoalsTab, MinutesTab } from "@/components/teacher-hub/HubProgress";
 import { IepPage } from "@/components/teacher-hub/HubIep";
 import WorkspaceBanner from "@/components/teacher-hub/HubBanner";
 import { HomeParts, WORK_PARTS, type HomePart } from "@/components/teacher-hub/HubHomeEdit";
-import { HOME_SECTIONS, MENU_CLOSES, MENU_SIDES, cleanLayout, isPinId, moveSection, pinId, showSection, unpinId, type HomeSection, type HubLayout } from "@shared/hubLayout";
+import { HOME_SECTIONS, WORK_STATS, MENU_CLOSES, MENU_SIDES, cleanLayout, isPinId, moveSection, pinId, showSection, unpinId, type HomeSection, type HubLayout } from "@shared/hubLayout";
 import { HubModal } from "@/components/teacher-hub/HubModal";
 import {
   HUB_IMPORT, HUB_IMPORT_KINDS, clock12, cleanHubImport, describeHubAdded, mergeHubImport, updateStudent, type HubImportKind,
@@ -2222,23 +2222,23 @@ function TeacherHubPage() {
                         <p className="mt-1.5 text-sm leading-6 text-slate-500 sm:mt-2">Here's what's happening in your workspace today.</p></div>
                     </header>;
                   })(),
-                  // LifeHub's quick counts, with WorkHub's numbers. Each one opens its screen.
-                  stats: (() => {
+                  // LifeHub's quick counts, with WorkHub's numbers, each its own card to move (Dec 13, 2026). Each one opens its screen.
+                  ...(() => {
                     const today = TODAY();
                     const eventsToday = workspace.events.filter((e) => e.date === today).length + workspace.meetings.filter((m) => !m.done && m.date === today).length;
                     const tile = (label: string, value: number, icon: ReactNode, tint: string, go: () => void, testid: string) =>
-                      <button type="button" onClick={go} className="text-left" data-testid={testid}><LifeStat label={label} value={value} icon={icon} tint={tint} /></button>;
-                    return <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 duo-book:grid-cols-2">
-                      {tile("To-dos open", openTasks, <CheckSquare size={17} />, "bg-violet-50 text-violet-600", () => setTab("tasks"), "home-stat-tasks")}
-                      {tile("Events today", eventsToday, <CalendarDays size={17} />, "bg-sky-50 text-sky-600", () => setTab("calendar"), "home-stat-events")}
-                      {/* Students and meetings only once those screens are added (nothing assumes a teacher). */}
-                      {isTabOn("caseload", visible, seeAll)
+                      <button type="button" onClick={go} className="block w-full text-left" data-testid={testid}><LifeStat label={label} value={value} icon={icon} tint={tint} /></button>;
+                    return {
+                      "stat-tasks": tile("To-dos open", openTasks, <CheckSquare size={17} />, "bg-violet-50 text-violet-600", () => setTab("tasks"), "home-stat-tasks"),
+                      "stat-events": tile("Events today", eventsToday, <CalendarDays size={17} />, "bg-sky-50 text-sky-600", () => setTab("calendar"), "home-stat-events"),
+                      // Students and meetings only once those screens are added (nothing assumes a teacher).
+                      "stat-people": isTabOn("caseload", visible, seeAll)
                         ? tile("Students", workspace.students.length, <Users size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("caseload"), "home-stat-students")
-                        : tile("Notes", workspace.notes.length, <StickyNote size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("notes"), "home-stat-notes")}
-                      {isTabOn("iep", visible, seeAll)
+                        : tile("Notes", workspace.notes.length, <StickyNote size={17} />, "bg-emerald-50 text-emerald-600", () => setTab("notes"), "home-stat-notes"),
+                      "stat-goals": isTabOn("iep", visible, seeAll)
                         ? tile("Meetings ahead", workspace.meetings.filter((m) => !m.done).length, <Calendar size={17} />, "bg-rose-50 text-rose-600", () => setTab("iep"), "home-stat-meetings")
-                        : tile("Goals", boardGoals(workspace).length + workspace.goals.length, <Target size={17} />, "bg-rose-50 text-rose-600", () => setTab("goals"), "home-stat-goals")}
-                    </div>;
+                        : tile("Goals", boardGoals(workspace).length + workspace.goals.length, <Target size={17} />, "bg-rose-50 text-rose-600", () => setTab("goals"), "home-stat-goals"),
+                    };
                   })(),
                   picture: (
               <WorkspaceBanner workspace={workspace} setWorkspace={setWorkspace} firstName={(user.displayName || "").split(" ")[0]} stats={isTabOn("caseload", visible, seeAll) ? [{ label: "Students", value: workspace.students.length }, { label: "Open to-dos", value: openTasks }, { label: "Meetings ahead", value: upcomingMeetings.length }] : [{ label: "Open to-dos", value: openTasks }, { label: "Notes", value: workspace.notes.length }, { label: "Events", value: workspace.events.length }]} />
@@ -2328,13 +2328,14 @@ function TeacherHubPage() {
                 const partLive: Record<string, { faces?: { big?: string; text: string }[]; photos?: string[] }> = {
                   picture: { photos: bannerImg ? [bannerImg] : PICTURE_ART },
                   day: { faces: [{ big: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }] },
-                  stats: { faces: [{ big: String(openT.length), text: openT.length === 1 ? "open task" : "open tasks" }, { big: String(workspace.students.length), text: workspace.students.length === 1 ? "student" : "students" }] },
+                  "stat-tasks": { faces: [{ big: String(openT.length), text: openT.length === 1 ? "open task" : "open tasks" }] },
+                  "stat-people": { faces: [{ big: String(workspace.students.length), text: workspace.students.length === 1 ? "student" : "students" }] },
                   todo: { faces: [{ big: String(openT.length), text: "to do" }, ...(dueT.length ? [{ big: String(dueT.length), text: "due today or late" }] : []), ...openT.slice(0, 2).map((t) => ({ text: t.title }))] },
                   agenda: { faces: [{ big: String(dueT.length), text: dueT.length ? `due today: ${dueT[0].title}` : "nothing due today" }] },
                   calendar: { faces: [{ big: String(new Date().getDate()), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long" }) }] },
                   meetings: { faces: nextM ? [{ big: new Date(`${nextM.date}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }), text: `${nextM.type} · ${nextM.student}` }] : [{ text: "No meetings coming up" }] },
                 };
-                return <div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div>;
+                return <div className="hub-home-life"><HomeParts parts={part} partLive={partLive} layout={layout} onChange={setLayout} widgets={{ items: (workspace as any).widgetItems, makeId: id, setItems: (update) => setWorkspace((prev) => ({ ...prev, widgetItems: update(cleanWidgets((prev as any).widgetItems)) })) }} plugins={quick} onOpenStore={() => setStore(true)} catalog={[...WORK_PARTS, ...pinnedCatalog]} counts={WORK_STATS} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} /></div>;
               })()}
             </>
           )}
