@@ -363,7 +363,7 @@ html body [data-light-island][data-task-design] :is(h1, h2, h3) { color: inherit
 /* Dark island: Arise Intelligence's chat in night mode (Nov 30, 2026). Its own dark colors, set as strongly as the
    light island's, so no theme makes it see-through or leaves dark words on dark. */
 html body [data-dark-island] { color-scheme: dark; }
-html body [data-dark-island] section, html body [data-dark-island] .bg-white, html body [data-dark-island] .bg-white\/95, html body [data-dark-island] .bg-white\/90 { background-color: #16141f !important; }
+html body [data-dark-island] section, html body [data-dark-island] .bg-white:not(.h-2), html body [data-dark-island] .bg-white\/95, html body [data-dark-island] .bg-white\/90 { background-color: #16141f !important; }
 html body [data-dark-island] section { color: #e7e4f3; border-color: #2a2738 !important; }
 html body [data-dark-island] .bg-slate-50, html body [data-dark-island] .hover\:bg-slate-50:hover { background-color: #1d1a29 !important; }
 html body [data-dark-island] .bg-slate-100, html body [data-dark-island] .hover\:bg-slate-100:hover { background-color: #25222f !important; }
