@@ -26,7 +26,7 @@ test("every hub draws the strip, and its menu opens Quiet's way (Night's at nigh
   }
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
   assert.match(css, /\.plm-side-circle \.plm-side-mark \{ border-radius: 50%; \}/);
-  assert.match(css, /\[data-phone-look="side"\] main \{ padding-left: 76px !important; \}/);
+  assert.match(css, /\[data-phone-look="side"\] main(?:\[data-tour\])? \{ padding-left: 76px !important; \}/);
   // The choice shows right under the Side hubs card as soon as it is picked.
   assert.match(readFileSync("client/src/components/HubCustomizeExtras.tsx", "utf8"), /\{o\.id === "side" && on && <div className="col-span-2[^"]*" data-testid="side-mark-picker"/);
   assert.match(readFileSync("client/src/lib/sharedLook.ts", "utf8"), /"menuLook", "sideMark"\]/);

@@ -187,7 +187,8 @@ test("Side hubs shows its strip of hubs on a computer too, in every hub (Dec 8, 
 });
 
 test("the computer's side menu: no lilac wash, one left edge, and it never slides sideways (Dec 12, 2026)", () => {
-  assert.ok(css.includes('[data-quiet-look="lilac"] { background: #f7f7f5 !important; }'), "the menu around the page is the plain quiet gray");
+  assert.ok(css.includes('[data-quiet-page][data-quiet-look="lilac"] { background: #f7f7f5 !important; }'), "the menu around the page is the plain quiet gray");
+  assert.ok(!/^\[data-quiet-look="lilac"\] \{ background/m.test(css), "the gray is for the page only, so the notifications panel (which also carries the look) stays white by day and dark at night (Dec 13, 2026)");
   assert.ok(!/hub-notif\[data-skin="quiet"\]\[data-quiet-look="lilac"\] \{[^}]*--nf-(ink|hover|chip)/.test(read("client/src/components/notifSkins.css")), "the notifications panel is plain white / plain dark");
   assert.match(css, /aside\[data-quiet-menu\], aside\[data-quiet-menu="work"\] > div, aside\[data-hub-side\][^{]*\{\n  overflow-x: hidden !important; overscroll-behavior-x: none;/);
   assert.match(css, /aside\[data-quiet-menu\] button\.quiet-group > svg \{ order: -1; width: 14px; height: 14px; margin: 0 3px; \}/);

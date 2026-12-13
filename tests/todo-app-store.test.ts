@@ -35,6 +35,9 @@ test("the card in every hub, never inside the app itself", () => {
   // In the quiet layouts the card is the first thing on Home, above "Work / Home" (the owner, Dec 3, 2026).
   const work = read("client/src/pages/TeacherHub.tsx");
   assert.ok(work.includes('{quiet && tab === "overview" && <GetTodoApp className="mb-4" />}\n          {(quiet || phoneLook) && <div className={`quiet-page-head'), "WorkHub, quiet: at the top");
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.ok(life.includes('{quiet && shown === "home" && !osCore && <GetTodoApp className="mb-4" />}\n        {(quiet || phoneLook) && <div className={`quiet-page-head'), "LifeHub and FamilyHub, quiet: at the top too (Dec 13, 2026)");
+  assert.ok(life.includes('{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}'), "and not a second time lower down");
 });
 
 // The "Arise To Do is now an app" card was only on WorkHub's home (and LifeHub's computer looks); every hub's home

@@ -15,7 +15,7 @@ function useStats() {
   return fitHomeStats(data, kg);
 }
 
-function Ring({ value, size = 64, stroke = 7, color = "#ff5a1f", track = "#ffe3d6", children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
+function Ring({ value, size = 64, stroke = 7, color = "#ff5a1f", track = "rgba(255, 90, 31, 0.18)", children }: { value: number; size?: number; stroke?: number; color?: string; track?: string; children?: ReactNode }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(1, value || 0));
   return (
     <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
