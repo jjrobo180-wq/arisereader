@@ -409,9 +409,10 @@ struct DuoWatchHome: View {
         }
         .tint(duoViolet)
         .onAppear {
-            if let s = UserDefaults.standard.string(forKey: "duoHub"), s == "work" || s == "life" || s == "family" { hub = s }
-            if !hubs.contains(hub) { hub = "life" }
             if UserDefaults.standard.bool(forKey: "watchSample") && link.payload.isEmpty { link.preview(duoWatchSample()) }
+            if let s = UserDefaults.standard.string(forKey: "duoHub"), s == "work" || s == "life" || s == "family" { hub = s }
+            // A hub that isn't there (any more) goes back to Life, once the watch has its copy to tell.
+            if !link.payload.isEmpty && !hubs.contains(hub) { hub = "life" }
         }
     }
 
