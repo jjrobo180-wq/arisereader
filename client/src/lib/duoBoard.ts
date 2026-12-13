@@ -122,6 +122,11 @@ export function publishDuoLinks(hub: "life" | "work", links: { id: string; title
 
 /** The Life Score widgets (native/widget-extension/DuoScores.swift) read this one "duo.scores" slot (made by
  *  shared/lifeInsights.ts lifeWidgetData). */
+/** Arise To Do's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
+export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData): void {
+  publishRaw({ id: "duo.fit", title: "Health & Fitness", value: `${fit.food.left}`, fit });
+}
+
 export function publishLifeScores(scores: ReturnType<typeof import("@shared/lifeInsights").lifeWidgetData>): void {
   publishRaw({ id: "duo.scores", title: "Life Score", value: `${scores.today}`, scores: {
     ...scores, next: cut(scores.next, 70), tip: cut(scores.tip, 80),
