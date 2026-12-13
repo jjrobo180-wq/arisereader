@@ -124,7 +124,8 @@ export function PhoneSideRail({ current, mark, night = false, onHome, onHide }: 
 }
 
 const DOTS = ["#4b3fc8", "#0f766e", "#c2338a", "#2563eb", "#dc2626", "#b45309", "#0d9488", "#7c3aed", "#ea580c", "#0284c7"];
-const dot = (item: PhoneMenuItem, i: number) => item.color || DOTS[i % DOTS.length];
+// Each plugin keeps its own dot colour, whatever its place in the list (the list reorders by use; Dec 13, 2026).
+const dot = (item: PhoneMenuItem, _i?: number) => item.color || DOTS[[...item.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % DOTS.length];
 
 /** Drag a sheet down to close it (and up to pull it to full), or swipe a drawer back to the left. */
 function useSwipe({ down, up, left }: { down?: () => void; up?: () => void; left?: () => void }) {

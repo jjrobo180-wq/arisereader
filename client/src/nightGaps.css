@@ -107,3 +107,5 @@
 :is(.todo-night, .hub-night) :is(.bg-amber-300, .bg-amber-400, .bg-yellow-300, .bg-yellow-400, .bg-lime-300, .bg-lime-400, .bg-cyan-300, .bg-cyan-400, .bg-sky-300, .bg-sky-400, .bg-emerald-300, .bg-emerald-400, .bg-teal-300, .bg-teal-400, .bg-orange-300, .bg-orange-400, .bg-green-300, .bg-green-400, .bg-amber-500, .bg-yellow-500, .bg-lime-500):is(.text-slate-950, .text-slate-900, .text-amber-950, .text-amber-900, .text-emerald-950, .text-emerald-900, .text-teal-950, .text-sky-950, .text-lime-950, .text-yellow-950, .text-orange-950, .text-green-950, .text-black) { color: #14121f; }
 /* The Customize window's tab list at night, in WorkHub too (Dec 13, 2026). */
 @media (min-width: 640px) { :where(.hub-night) .sm\:bg-slate-50\/60 { background-color: #1a2540; } }
+/* The chosen chip (dark fill, white words, as Recent in Sheets) turns light at night, so the choice stands out (Dec 13, 2026). */
+:is(.todo-night, .hub-night) button.rounded-full.bg-slate-900.text-white:not(:has(.text-white)):not([data-light-island] *) { background-color: #ece9f7 !important; color: #14121f !important; }
