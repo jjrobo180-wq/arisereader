@@ -29,12 +29,11 @@ test("the board shows notes still up, important first, then newest", () => {
   assert.deepEqual(bulletinsUp(f, "2026-12-02").map((b) => b.id), ["imp", "new", "older"]);
 });
 
-test("the board sits at the very top of FamilyHub's Home only, and a note opens in full", () => {
+test("the board starts at the very top of FamilyHub's Home only (a card to move since Dec 13, 2026), and a note opens in full", async () => {
   const home = readFileSync("client/src/components/family-hub/FamilyHome.tsx", "utf8");
-  const top = home.indexOf('<div className="space-y-4 sm:space-y-6">');
-  const board = home.indexOf("<FamilyBulletins ");
-  assert.ok(top > 0 && board > top && board < home.indexOf("{setupFamily && !family.members.length && !tileMode"), "first thing on Home");
-  assert.match(home, /\{setupFamily && !tileMode && <FamilyBulletins /, "FamilyHub only (setupFamily is FamilyHub's)");
+  assert.match(home, /bulletins: setupFamily && !tileMode \? <FamilyBulletins /, "FamilyHub only (setupFamily is FamilyHub's)");
+  const { LIFE_PARTS } = await import("../shared/lifeLayout");
+  assert.equal(LIFE_PARTS[0].id, "bulletins", "first thing on Home to start with");
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<FamilyHome \{\.\.\.common\} setupFamily=\{familySpace\}/);
   const src = readFileSync("client/src/components/family-hub/FamilyBulletins.tsx", "utf8");
   assert.match(src, /onClick=\{\(\) => setReading\(b\.id\)\} aria-label=\{`Read: /);

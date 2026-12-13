@@ -29,8 +29,11 @@ const isControl = (el: EventTarget | null) => el instanceof HTMLElement && !!el.
 // Columns are doubled (6 on a phone) so a small widget can take half the width while small parts stay a third.
 const GRID = "grid grid-cols-6 gap-3 sm:grid-cols-8 sm:gap-5 md:grid-cols-10 xl:grid-cols-12";
 const SPAN: Record<HomeSize, string> = { small: "col-span-2", medium: "col-span-full", large: "col-span-full" };
+/** A count card (Tasks due, Chores left today and the like) at medium: half the width, two across on a phone and
+ *  four across on a wide screen, the way the quick counts always sat. Large is the full width; small its tile. */
+const HALF = "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-3";
 /** The picture on each part's small tile. */
-const PART_ICON: Record<HomeSection, LucideIcon> = { day: Sun, widgets: AlarmClock, stats: LayoutGrid, picture: ImageIcon, agenda: ListChecks, add: WandSparkles, calendar: CalendarDays, meetings: Users, todo: CheckSquare, profile: School };
+const PART_ICON: Record<HomeSection, LucideIcon> = { day: Sun, widgets: AlarmClock, "stat-tasks": CheckSquare, "stat-events": CalendarDays, "stat-people": Users, "stat-goals": LayoutGrid, picture: ImageIcon, agenda: ListChecks, add: WandSparkles, calendar: CalendarDays, meetings: Users, todo: CheckSquare, profile: School };
 /** One part of a hub's Home: its name and the picture on its small tile. */
 export type HomePart = { id: string; label: string; icon?: LucideIcon };
 /** WorkHub's parts of Home. */
@@ -119,7 +122,9 @@ type Drag = {
   last: string | null;
 };
 
-export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugins = [], onOpenStore, catalog = WORK_PARTS, accent = "bg-slate-950", homeLayout = "cards", leadTiles, appTiles, widgets, partLive }: {
+export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugins = [], onOpenStore, catalog = WORK_PARTS, accent = "bg-slate-950", homeLayout = "cards", leadTiles, appTiles, widgets, partLive, counts = [] }: {
+  /** Count cards (see HALF): they start at medium, which is half the width. */
+  counts?: readonly string[];
   /** In the Tiles look: what each part's tile shows live (facts it flips between, or pictures). */
   partLive?: Record<string, { faces?: LiveFace[]; photos?: string[] }>;
   /** Each part's content. null is a part with nothing to show right now: it is left out of Home, and shown as its tile while editing. */
@@ -214,11 +219,11 @@ export function HomeParts<L extends AnyLayout>({ parts, layout, onChange, plugin
   const sizeHere = (id: string): HomeSize => {
     const w = widgetOf(id); if (w) return W_TO_HOME[w.size];
     const own = layout.homeSize[id]; if (own) return own;
-    if (!isTiles) return sizeOf(layout, id);
+    if (!isTiles) return counts.includes(id) ? "medium" : sizeOf(layout, id);
     return startSize(Math.max(0, (editing ? order : shownIds()).indexOf(id)));
   };
   /** Where a part sits in the grid. Widgets get their own widths in the usual (cards) layout. */
-  const spanHere = (id: string) => { const w = widgetOf(id); return w && homeLayout === "cards" ? W_SPAN[w.size] : spanOf[sizeHere(id)]; };
+  const spanHere = (id: string) => { const w = widgetOf(id); return w && homeLayout === "cards" ? W_SPAN[w.size] : homeLayout === "cards" && counts.includes(id) && sizeHere(id) === "medium" ? HALF : spanOf[sizeHere(id)]; };
   const widgetBox = (w: WidgetItem, live: boolean) => <div className="min-w-0" style={{ height: W_HEIGHT[w.size] }}><WidgetCell item={w} now={kit.now} onChange={live ? (p) => kit.patch(w.id, p) : undefined} /></div>;
   const emptyWidgets = <button type="button" onClick={kit.openGallery} className="flex w-full flex-col items-center gap-2 rounded-[1.6rem] border-2 border-dashed border-slate-300 bg-white/60 px-6 py-8 text-center transition hover:bg-white" data-testid="widget-empty">
     <span className="text-3xl" aria-hidden>🕰️</span><span className="text-base font-bold text-slate-900">Add your first widget</span>

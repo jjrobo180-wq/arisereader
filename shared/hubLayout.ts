@@ -24,7 +24,10 @@ export const MENU_CLOSES: { id: MenuClose; label: string; detail: string }[] = [
 export const HOME_SECTIONS = [
   { id: "day", label: "Today's greeting" },
   { id: "widgets", label: "Widgets" },
-  { id: "stats", label: "Quick counts" },
+  { id: "stat-tasks", label: "To-dos open" },
+  { id: "stat-events", label: "Events today" },
+  { id: "stat-people", label: "Students or notes" },
+  { id: "stat-goals", label: "Meetings or goals" },
   { id: "picture", label: "Picture box" },
   { id: "agenda", label: "Today's agenda" },
   { id: "add", label: "Add things fast" },
@@ -297,7 +300,21 @@ export function cleanAnyLayout<Id extends string>(raw: unknown, parts: readonly 
 }
 
 /** WorkHub's saved layout made safe. `pinnable`: installed Kit-plugin/Notes-app ids (see pinId) that may be pinned to Home. */
-export const cleanLayout = (raw: unknown, pinnable: readonly string[] = []): HubLayout => cleanAnyLayout(raw, HOME_SECTIONS.map((s) => s.id), DEFAULT_LAYOUT, pinnable);
+export const cleanLayout = (raw: unknown, pinnable: readonly string[] = []): HubLayout => cleanAnyLayout(splitStats(raw, WORK_STATS), HOME_SECTIONS.map((s) => s.id), DEFAULT_LAYOUT, pinnable);
+/** WorkHub's four quick counts, each its own card on Home (they were the one "stats" part until Dec 13, 2026). */
+export const WORK_STATS = ["stat-tasks", "stat-events", "stat-people", "stat-goals"] as const;
+
+/** A saved layout from before the quick counts were split (Dec 13, 2026): the one "stats" part becomes its four
+ *  counts, in its place, hidden if it was hidden. Anything else is left as it is. */
+export function splitStats(raw: unknown, stats: readonly string[]): unknown {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return raw;
+  const r: any = raw;
+  const swap = (list: unknown) => (Array.isArray(list) ? list.flatMap((x) => (x === "stats" ? stats.filter((s) => !list.includes(s)) : [x])) : list);
+  if (!(Array.isArray(r.home) && r.home.includes("stats")) && !(Array.isArray(r.homeHidden) && r.homeHidden.includes("stats"))) return raw;
+  const homeSize = r.homeSize && typeof r.homeSize === "object" ? { ...r.homeSize } : r.homeSize;
+  if (homeSize && "stats" in homeSize) delete homeSize.stats;
+  return { ...r, home: swap(r.home), homeHidden: swap(r.homeHidden), ...(homeSize ? { homeSize } : {}) };
+}
 
 /** The parts of Home that show, in order. */
 export const homeShown = <L extends AnyLayout>(layout: L): L["home"] => layout.home.filter((s) => !layout.homeHidden.includes(s));

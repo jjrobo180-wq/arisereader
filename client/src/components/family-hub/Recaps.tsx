@@ -8,7 +8,9 @@ import { DEFAULT_RECAPS, RECAP_APPS, buildRecaps, recapRange, type RecapPrefs } 
 
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-export default function Recaps({ family, setFamily, tasks, go }: { family: Family; setFamily: (fn: (f: Family) => Family) => void; tasks: { title: string; done: boolean; completedAt?: string; due?: string }[]; go: (id: string) => void }) {
+export default function Recaps({ family, setFamily, tasks, go, flush = false }: { family: Family; setFamily: (fn: (f: Family) => Family) => void; tasks: { title: string; done: boolean; completedAt?: string; due?: string }[]; go: (id: string) => void;
+  /** No space below it: it is one of Home's movable cards (FamilyHome), and the grid spaces the cards. */
+  flush?: boolean }) {
   const prefs = family.recaps ?? DEFAULT_RECAPS;
   const [edit, setEdit] = useState(false);
   const today = localDay();
@@ -17,7 +19,7 @@ export default function Recaps({ family, setFamily, tasks, go }: { family: Famil
   const toggle = (id: string) => save({ off: prefs.off.includes(id) ? prefs.off.filter((x) => x !== id) : [...prefs.off, id] });
   if (!prefs.on && !edit) return null;
   const apps = RECAP_APPS.filter((a) => a.id === "tasks" || isOn(a.id as FamilySection, family));
-  return <section className="mb-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="recaps">
+  return <section className={`${flush ? "" : "mb-4 "}rounded-3xl border border-slate-200 bg-white p-4 shadow-sm`} data-testid="recaps">
     <div className="mb-2 flex items-center gap-2">
       <History size={17} className="text-violet-600" />
       <h2 className="flex-1 text-sm font-black text-slate-900">{recapRange(today, prefs.period).label}</h2>
