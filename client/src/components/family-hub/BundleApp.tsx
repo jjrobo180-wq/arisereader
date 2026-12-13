@@ -10,7 +10,7 @@ import { LIFE_VIEWS } from "./lifeApps";
 import { SECTION_INFO } from "./Members";
 import KitchenShop from "./KitchenShop";
 import KitchenPlan from "./KitchenPlan";
-import { Modal, ModalPageCtx, plain, primary, type SectionProps } from "./ui";
+import { ModalPageCtx, plain, primary, type SectionProps } from "./ui";
 import "./money-quiet.css";
 
 /** Arise Bank (its own stylesheet and Plaid connection) is a page of the Money plugin. Loads only when opened. */
@@ -71,11 +71,10 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
       </div>
       <button type="button" onClick={open} aria-label={`${bundle.name} settings`} data-testid="bundle-settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50"><Settings2 size={17} /></button>
     </div>
-    {current ? <div key={current}>{body(current)}</div> : <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-      <p className="text-sm font-semibold text-slate-600">Nothing picked yet.</p>
-      <button type="button" onClick={open} className={`${primary} mt-3`}>Pick your tools</button>
-    </div>}
-    {picker && <Modal title={bundle.pickerTitle} eyebrow={bundle.name} onClose={() => (asked ? setPicker(false) : save())}>
+    {/* The pages picker opens in the page itself, not as a pop-up over it: a pop-up inside the hub's page left a strip
+        of the page uncovered at the top and bottom on the web (Dec 13, 2026). */}
+    {picker ? <section aria-label={bundle.pickerTitle} data-testid="bundle-picker" className="rounded-[1.5rem] border border-slate-200 bg-white p-5 sm:p-7">
+      <div className="mb-5 flex items-center justify-between gap-3"><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.15em] text-violet-600">{bundle.name}</p><h2 className="mt-1 text-xl font-black">{bundle.pickerTitle}</h2></div><button type="button" onClick={() => (asked ? setPicker(false) : save())} aria-label="Close" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>
       <p className="mb-4 text-sm text-slate-500">{bundle.pickerIntro}</p>
       <div className="space-y-5">
         {bundle.groups.map((g) => <div key={g.title}>
@@ -93,7 +92,10 @@ export default function BundleApp({ bundleId, ...p }: SectionProps & { bundleId:
         {asked && <button type="button" onClick={() => setPicker(false)} className={`${plain} flex-1`}><X size={16} />Cancel</button>}
         <button type="button" onClick={save} className={`${primary} flex-1`} data-testid="bundle-save">Done</button>
       </div>
-    </Modal>}
+    </section> : current ? <div key={current}>{body(current)}</div> : <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center">
+      <p className="text-sm font-semibold text-slate-600">Nothing picked yet.</p>
+      <button type="button" onClick={open} className={`${primary} mt-3`}>Pick your tools</button>
+    </div>}
   </div>;
   return quiet ? <div className="money-quiet" data-money-quiet="">
     <ModalPageCtx.Provider value={pageHost}><div data-money-body="">{content}</div></ModalPageCtx.Provider>

@@ -62,10 +62,10 @@ const DUO_TOKENS = {
     nav: "rgba(255,255,255,.96)", "nav-border": "#e7e8f0", "nav-shadow": "0 10px 30px rgba(23,21,43,.10)", body: "#e9eaf2", muscle: "#d4d6e2", gap: "#ffffff",
   },
   dark: {
-    bg: "#0e0d1a", glow: "linear-gradient(#0e0d1a, #0e0d1a)", card: "#191730", "card-bg": "#191730", "card-shadow": "0 0 0 1px #2c2a4c",
-    card2: "#1f1d38", line: "#2c2a4c", text: "#f1effa", dim: "#9a97b8", steel: "#cfcce3", track: "rgba(255,255,255,.09)",
-    accent: "#a99cf5", "on-accent": "#16132a", "accent-rgb": "169,156,245", "accent-deep": "#6e5ae0", "accent-hi": "#c6bdfa", "ember-soft": "#26234a", tint: "rgba(169,156,245,.16)", "glow-tint": "#26234a",
-    nav: "rgba(25,23,48,.96)", "nav-border": "#2c2a4c", "nav-shadow": "0 12px 32px rgba(0,0,0,.5)", body: "#26234a", muscle: "#36325e", gap: "#191730",
+    bg: "#191919", glow: "linear-gradient(#191919, #191919)", card: "#202020", "card-bg": "#202020", "card-shadow": "0 0 0 1px #2f2f2f",
+    card2: "#262626", line: "#2f2f2f", text: "#ededeb", dim: "#9b9a97", steel: "#c9c9c6", track: "rgba(255,255,255,.09)",
+    accent: "#a99cf5", "on-accent": "#16132a", "accent-rgb": "169,156,245", "accent-deep": "#6e5ae0", "accent-hi": "#c6bdfa", "ember-soft": "#2c2c2c", tint: "rgba(169,156,245,.16)", "glow-tint": "#2c2c2c",
+    nav: "rgba(32,32,32,.96)", "nav-border": "#2f2f2f", "nav-shadow": "0 12px 32px rgba(0,0,0,.5)", body: "#2c2c2c", muscle: "#3a3a3a", gap: "#202020",
   },
 } as const;
 /** To Do's type: Barlow throughout, headings heavy but not shouting (no capitals, no condensed face). */

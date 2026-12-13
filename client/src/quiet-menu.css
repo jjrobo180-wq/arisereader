@@ -428,6 +428,12 @@ html:has([data-phone-look="lilac"]), html:has([data-phone-look="lilac"]) body { 
 .plm-hubmenu > a.plm-hubmenu-sub { padding-left: 32px; min-height: 36px; font-size: 14px; }
 .plm-hubmenu-check { color: #2383e2; font-weight: 700; }
 .plm-hubmenu-line { height: 1px; margin: 4px 6px; background: #e9e9e7; }
+/* At night the phone's Switch hub menu is charcoal like the rest of the night look, not a white box (Dec 13, 2026). */
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu { background: #252525; color: #e9e8ee; box-shadow: 0 12px 32px rgba(0,0,0,.5), 0 0 0 1px #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-label { color: #9b9a97; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu > :is(a, button):is(:hover, :active) { background: #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-line { background: #333333; }
+:is(html[data-hub-night="1"], .todo-night, .hub-night) .plm-hubmenu-check { color: #5aa9f5; }
 :is(.todo-night, .hub-night, [data-quiet-night]) .plm-hubline > button { color: #a8a29e; }
 /* The + menu: a small quiet menu over the + (Lilac: a gray card of big buttons; Night: dark). */
 [data-phone-look] [data-testid$="add-menu"] { width: 250px !important; padding: 4px !important; border: 1px solid #e9e9e7 !important; border-radius: 12px !important; background: #ffffff !important; box-shadow: 0 0 0 100vmax rgba(15,15,15,.18), 0 16px 40px rgba(15,15,15,.18) !important; }

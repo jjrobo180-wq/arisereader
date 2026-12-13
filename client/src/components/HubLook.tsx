@@ -39,7 +39,7 @@ export function useHubLook(themeId: unknown, night: boolean, nightClass?: string
   // Remembered so a hub that is still arriving shows this background, not a white flash (lib/hubBackdrop).
   useEffect(() => {
     const plain = hubThemeOf(themeId).vars["--hub-bg"];
-    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#14121f" : "#f6f7fc"), look ? !!look.dark : !!plain || night);
+    rememberHubBackdrop(look ? look.bg : plain ?? (night ? "#191919" : "#f6f7fc"), look ? !!look.dark : !!plain || night);
   }, [look, themeId, night]);
   useEffect(() => {
     const html = document.documentElement, body = document.body;
@@ -65,7 +65,7 @@ export function useHubLook(themeId: unknown, night: boolean, nightClass?: string
     }
     if (sent.current && isNativeApp()) {
       sent.current = false;
-      void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: night ? "#14121f" : "#ffffff" }).catch(() => {});
+      void nativeCall(/arisewidgets/i, "AriseWidgets", "setBackdrop", { color: night ? "#191919" : "#ffffff" }).catch(() => {});
       void nativeCall(/statusbar/i, "StatusBar", "setStyle", { style: night ? "DARK" : "LIGHT" }).catch(() => {});
     }
     return undefined;

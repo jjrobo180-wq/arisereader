@@ -124,8 +124,8 @@ export function storePalette(hub: PluginHub, night: boolean, accentIn?: string):
   const accent = /^#[0-9a-f]{6}$/i.test(accentIn || "") ? accentIn!.toLowerCase() : HUB_ACCENT[hub];
   const base = night
     ? hub === "work"
-      ? { bg: "#070c17", surface: "#121b2f", raised: "#1b2640", line: "#27344f", text: "#f1f5f9", sub: "#bac6d8", faint: "#9aa8bd", chipOn: "#f1f5f9", chipOnText: "#0b1220" }
-      : { bg: "#0a0915", surface: "#18162c", raised: "#221f3c", line: "#2e2b4f", text: "#f3f1fb", sub: "#c6c2de", faint: "#a29fc0", chipOn: "#f3f1fb", chipOnText: "#0e0d1a" }
+      ? { bg: "#191919", surface: "#202020", raised: "#2c2c2c", line: "#2f2f2f", text: "#f1f5f9", sub: "#c9c9c6", faint: "#a3a29e", chipOn: "#f1f5f9", chipOnText: "#191919" }
+      : { bg: "#191919", surface: "#202020", raised: "#2c2c2c", line: "#2f2f2f", text: "#ededeb", sub: "#c9c9c6", faint: "#a3a29e", chipOn: "#ededeb", chipOnText: "#191919" }
     : { bg: "#f6f6fa", surface: "#ffffff", raised: "#f1f1f6", line: "#e6e6ee", text: "#131220", sub: "#4f4c60", faint: "#6a6778", chipOn: "#131220", chipOnText: "#ffffff" };
   // A solid button keeps the accent; its words are white, or near-black for a pale accent.
   const onAccent = contrast("#ffffff", accent) >= 4.5 ? "#ffffff" : "#111111";
