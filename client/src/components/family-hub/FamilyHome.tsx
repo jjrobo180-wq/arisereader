@@ -7,7 +7,7 @@ const FitHomeCard = lazy(() => import("@/components/super-apps/FitHomeCard"));
 const FitTileBody = lazy(() => import("@/components/super-apps/FitHomeCard").then((m) => ({ default: m.FitTileBody })));
 import { HomeParts, type HomePart, type StartTile } from "@/components/teacher-hub/HubHomeEdit";
 import { LinkPageCard } from "./LinkPageCard";
-import { LIFE_PARTS, LIFE_STATS, cleanLifeLayout, type LifePart } from "@shared/lifeLayout";
+import { LIFE_PARTS, LIFE_STATS, cleanLifeLayout, hidePart, keepPart, type LifePart } from "@shared/lifeLayout";
 import { withSharedLook } from "@/lib/sharedLook";
 import { pinId, type HomeSize } from "@shared/hubLayout";
 import { addDays, billDue, billState, choreDoneOn, choreDueOn, choreOwner, daysBetween, eventsOn, isOn, money, starBalance, tally, toggleChore, type FamilySection } from "@shared/familyHub";
@@ -220,7 +220,7 @@ export default function FamilyHome({ family, setFamily, today, makeId, say, task
       <div className="min-w-0 flex-1"><p className="text-lg font-black">Set up your family</p><p className="mt-1 text-sm text-slate-300">Add each person once. Then you can assign tasks and chores, track stars, and let everyone vote.</p></div>
       <button onClick={() => go("family")} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#a38cfa] px-5 text-sm font-bold text-[#1d1838] hover:bg-[#b6a4ff]">Add your family <ChevronRight size={16} /></button>
     </section>}
-    <HomeParts parts={part} layout={layout} onChange={(next) => setFamily((f) => ({ ...f, layout: next }))} widgets={{ items: family.widgetBoard, makeId, setItems: (update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) })) }} catalog={[...CATALOG, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} counts={LIFE_STATS}
+    <HomeParts parts={part} layout={setupFamily ? layout : hidePart(layout, "bulletins")} onChange={(next) => setFamily((f) => ({ ...f, layout: setupFamily ? next : keepPart(layout, next, "bulletins") }))} widgets={{ items: family.widgetBoard, makeId, setItems: (update) => setFamily((f) => ({ ...f, widgetBoard: update(cleanWidgets(f.widgetBoard)) })) }} catalog={[...CATALOG, ...pinnedCatalog]} accent="bg-[#292446]" homeLayout={hubThemeOf(layout.theme).homeLayout} counts={LIFE_STATS}
       leadTiles={tileMode ? startLeads : undefined} appTiles={tileMode ? liveApps : undefined}
       partLive={tileMode ? { greeting: { faces: [{ big: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), text: new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) }] }, "stat-tasks": { faces: faces.tasks }, "stat-chores": { faces: faces.chores }, "stat-events": { faces: faces.calendar }, "stat-bills": { faces: faces.money }, agenda: { faces: faces.calendar }, chores: { faces: faces.chores }, bills: { faces: faces.money } } : undefined} />
   </div></WidgetLinksProvider>;
