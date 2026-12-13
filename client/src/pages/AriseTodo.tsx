@@ -1055,7 +1055,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     : null;
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
   const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
-  const lifeEssentials = essentialsIds("life").map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !installedOffice.some((x) => x.id === p.id));
+  // A sub hub starts with just Home and Tasks (shared/subHubSetup.ts): Docs, Slides, Sheets and Designs are added there
+  // from the Plugin Store like the rest.
+  const lifeEssentials = (customSpace?.parent ? [] : essentialsIds("life")).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !installedOffice.some((x) => x.id === p.id));
   // Already on a para team: Para Team is added to LifeHub's apps once.
   // The old all-in-one Health & Fitness app becomes its trackers, each its own app, once (shared/fitGroups.ts
   // splitCombinedFit). Only after the account has loaded, so it acts on their real data.

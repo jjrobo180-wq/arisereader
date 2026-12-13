@@ -95,8 +95,11 @@ function fakeApp() {
 
 test("a boss mirrors a sub-hub: staff join as viewers, a manager is made, privacy holds on the server", async () => {
   const a = fakeApp();
-  const made = await a.send(1, "POST", "/api/hub-spaces", { name: "Front desk", color: "#db2777", base: "life", parent: "life", workspace: lifeWs() });
+  const made = await a.send(1, "POST", "/api/hub-spaces", { name: "Front desk", color: "#db2777", base: "life", parent: "life" });
   const id = made.data.space.id, code = made.data.space.code;
+  // A sub-hub starts empty (Dec 13, 2026); the owner fills it.
+  const first = await a.send(1, "GET", "/api/hub-spaces/:id/workspace", undefined, { id });
+  assert.equal((await a.send(1, "PUT", "/api/hub-spaces/:id/workspace", { workspace: lifeWs(), baseUpdatedAt: first.data.updatedAt }, { id })).status, 200);
   // Someone already in it before mirroring keeps editing.
   await a.send(2, "POST", "/api/hub-spaces/join", { code });
   const on = await a.send(1, "POST", "/api/hub-spaces/:id/mirror", { on: true }, { id });

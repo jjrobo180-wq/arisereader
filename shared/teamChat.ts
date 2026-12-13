@@ -9,10 +9,11 @@ export type Member = { id: number; name: string; role: "owner" | "member" };
 export type Channel = { id: string; name: string; topic: string; createdAt: string };
 export type Team = {
   id: string; kind: "team"; hub: ChatHub; name: string; color: string; ownerId: number; members: Member[]; channels: Channel[];
+  /** Made in a sub hub (shared/subHubScope.ts, Dec 13, 2026): shown only there. None: the main hub's. */ sub?: string;
   /** 6 letters anyone can join with (Join a team). FamilyHub's family has none: it is the family. */ code: string;
   createdAt: string; /** FamilyHub's own team: the family's owner. */ family?: number;
 };
-export type Chat = { id: string; kind: "chat"; hub: ChatHub; name: string; members: Member[]; ownerId: number; createdAt: string };
+export type Chat = { id: string; kind: "chat"; hub: ChatHub; name: string; members: Member[]; ownerId: number; createdAt: string; /** Its sub hub, like a Team's. */ sub?: string };
 
 export const REACTIONS = ["like", "heart", "laugh", "wow", "sad", "check"] as const;
 export type Reaction = (typeof REACTIONS)[number];
@@ -144,7 +145,7 @@ export const isConvId = (v: unknown): v is string => typeof v === "string" && /^
 export const isItemId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{4,40}$/.test(v);
 
 /** A 1:1 chat has the same id whoever starts it, so starting it again opens the same one. */
-export const directChatId = (hub: ChatHub, a: number, b: number) => `dm-${hub[0]}-${Math.min(a, b)}-${Math.max(a, b)}`;
+export const directChatId = (hub: ChatHub, a: number, b: number, sub: string | null = null) => `dm-${hub[0]}-${sub ? `${sub.slice(-8)}-` : ""}${Math.min(a, b)}-${Math.max(a, b)}`;
 /** The name a chat shows for this person: its own name, else the other people's first names. */
 export function chatTitle(chat: Chat, me: number): string {
   if (chat.name) return chat.name;

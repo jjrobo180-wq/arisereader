@@ -2,6 +2,7 @@
 // "Classic Teams" one: a rail (Activity, Chat, Teams, Saved), the list beside it, and the conversation with its tabs
 // (Chat, Files, Notes, To-dos). Threads, pinned messages, people and "Catch me up" open in a panel on the right.
 // On a phone it's one column at a time.
+import { withSubHub } from "@/lib/hubScope";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useHubFill } from "@/lib/hubFill";
 import { tuckHubMenu } from "@/components/HubMenuToggle";
@@ -98,7 +99,8 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
   const colorVars = nightColors ? lookVars(look === "lilac" ? "lilacnight" : "night") : lookVars(look);
   const auth = useMemo(() => (token ? { Authorization: `Bearer ${token}` } : {}), [token]);
   const api = useCallback(async <T,>(path: string, method = "GET", body?: unknown): Promise<T> => {
-    const r = await fetch(`${API_BASE}/api/team-chat${path}`, { method, cache: "no-store", headers: { ...auth, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
+    // In a sub hub, its own teams and chats (shared/subHubScope.ts).
+    const r = await fetch(`${API_BASE}${withSubHub(`/api/team-chat${path}`)}`, { method, cache: "no-store", headers: { ...auth, ...(body !== undefined ? { "Content-Type": "application/json" } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j?.message || "Chat couldn't do that. Please try again.");
     return j as T;

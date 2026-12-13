@@ -83,9 +83,9 @@ export const topHubs = (all: HubSpace[]) => all.filter((s) => !s.parent || (!["w
 // widget settings) comes along; everything that is your things (tasks, notes, students, lessons, events,
 // plugin records, files…) doesn't. Unknown settings come along when they're plain values or lists of names.
 
-const LIFE_SETUP = new Set(["sections", "sectionOrder", "layers", "chorePointsCount", "notify", "widgets", "news", "weather", "mileageRate", "layout", "theme",
+export const LIFE_SETUP = new Set(["sections", "sectionOrder", "layers", "chorePointsCount", "notify", "widgets", "news", "weather", "mileageRate", "layout", "theme",
   "kitInstalled", "fitInstalled", "notesInstalled", "sheetsInstalled", "driveInstalled", "dropInstalled", "briefOff", "bundleSet", "lock"]);
-const WORK_SETUP = new Set(["version", "profile", "visibleTabs", "tabsV2", "tabsV3", "groupOrder", "layout", "theme",
+export const WORK_SETUP = new Set(["version", "profile", "visibleTabs", "tabsV2", "tabsV3", "groupOrder", "layout", "theme",
   "kitInstalled", "sheetsInstalled", "notesInstalled", "aiChat", "widgetsOn", "briefOff", "driveInstalled", "dropInstalled", "lessonState", "lessonCalendar"]);
 const plain = (v: unknown) => v === null || ["string", "number", "boolean"].includes(typeof v) || (Array.isArray(v) && v.every((x) => typeof x === "string"));
 

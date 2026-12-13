@@ -1,5 +1,6 @@
 // Talking to the Arise Notes server (server/ariseNotes.ts) and the shapes it answers with.
 import { API_BASE } from "@/lib/queryClient";
+import { openSubHub } from "@/lib/hubScope";
 import type { IepDraft, NoteSummary, NotesPlanId, NotesSettings, NotesTemplateId, ParentEmail, Segment, StudyTools, UsageView, MemoIdea, NotesPlan, NotesProduct } from "@shared/ariseNotes";
 
 export class NotesError extends Error {
@@ -10,7 +11,10 @@ let tokenGetter: () => string | null = () => null;
 export const setNotesToken = (get: () => string | null) => { tokenGetter = get; };
 
 export async function api<T = any>(path: string, init: { method?: string; body?: unknown; raw?: Blob; query?: Record<string, string | number>; signal?: AbortSignal } = {}): Promise<T> {
-  const q = init.query ? `?${new URLSearchParams(Object.entries(init.query).map(([k, v]) => [k, String(v)]))}` : "";
+  // Notes made in a sub hub are its own (shared/subHubScope.ts).
+  const sub = openSubHub();
+  const query = sub ? { ...(init.query || {}), sub } : init.query;
+  const q = query ? `?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, String(v)]))}` : "";
   const token = tokenGetter();
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   let body: BodyInit | undefined;

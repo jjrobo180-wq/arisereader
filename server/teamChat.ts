@@ -3,6 +3,7 @@
 // presence and status, an Activity feed, search, and Arise's AI (catch me up, help me write). FamilyHub's family is
 // a team by itself, kept in step with who is in the family. Kept in the site's key-value store; each chat's messages
 // are changed one at a time, so two people sending at once never lose a message.
+import { inSubHub, subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { randomBytes } from "node:crypto";
 import type { KV } from "./podcastDirectory";
@@ -250,11 +251,15 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
   app.get("/api/team-chat/state", auth, route(async (req, res, me) => {
     res.set("Cache-Control", "no-store");
     const hub: ChatHub = isHub(req.query.hub) ? req.query.hub : "life";
+    // In a sub hub, only its own teams and chats; in a main hub, only the main hub's (shared/subHubScope.ts).
+    const sub = subHubOf(req.query.sub);
+    // Someone else's team or chat made in a sub hub of theirs shows in my main hub (their sub hub isn't mine).
+    const here = (x: { sub?: string; ownerId: number }) => inSubHub(x.sub, sub) || (!sub && !!x.sub && x.ownerId !== me.id);
     const st = await meOf(me.id);
     const rows = await getMany([...st.teams.map(K.team), ...st.chats.map(K.chat)]);
-    let teams = st.teams.map((id) => rows.get(K.team(id))?.value as Team | undefined).filter((t): t is Team => !!t && t.members.some((m) => m.id === me.id) && t.hub === hub);
-    if (hub === "family") { const fam = await familyTeam(me); if (fam) teams = [fam, ...teams.filter((t) => t.id !== fam.id)]; }
-    const chats = st.chats.map((id) => rows.get(K.chat(id))?.value as Chat | undefined).filter((c): c is Chat => !!c && c.members.some((m) => m.id === me.id) && (c.hub ?? "life") === hub);
+    let teams = st.teams.map((id) => rows.get(K.team(id))?.value as Team | undefined).filter((t): t is Team => !!t && t.members.some((m) => m.id === me.id) && t.hub === hub && here(t));
+    if (hub === "family" && !sub) { const fam = await familyTeam(me); if (fam) teams = [fam, ...teams.filter((t) => t.id !== fam.id)]; }
+    const chats = st.chats.map((id) => rows.get(K.chat(id))?.value as Chat | undefined).filter((c): c is Chat => !!c && c.members.some((m) => m.id === me.id) && (c.hub ?? "life") === hub && here(c));
     const convs = [...teams.flatMap((t) => t.channels.map((c) => channelConv(t.id, c.id))), ...chats.map((c) => c.id)];
     const metas = await getMany(convs.map(K.meta));
     const summaries = Object.fromEntries(convs.map((c) => [c, summaryFor(metas.get(K.meta(c))?.value, st.read[c] ?? 0, me.id)]));
@@ -277,7 +282,8 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     let code = newTeamCode(random);
     for (let i = 0; i < 5 && (await get(K.code(code))); i++) code = newTeamCode(random);
     const extra = (Array.isArray(req.body?.channels) ? req.body.channels : []).map((c: unknown) => cleanName(c, 40)).filter(Boolean).slice(0, 5);
-    const team: Team = { id: newId(), kind: "team", hub, name, color: cleanColor(req.body?.color), ownerId: me.id, members: [{ id: me.id, name: me.name, role: "owner" }], code, createdAt: now(),
+    const sub = subHubOf(req.query.sub);
+    const team: Team = { id: newId(), kind: "team", hub, ...(sub ? { sub } : {}), name, color: cleanColor(req.body?.color), ownerId: me.id, members: [{ id: me.id, name: me.name, role: "owner" }], code, createdAt: now(),
       channels: [{ id: "general", name: "General", topic: "", createdAt: now() }, ...extra.map((n: string) => ({ id: newId(), name: n, topic: "", createdAt: now() }))] };
     await kv.set(K.team(team.id), team);
     await kv.set(K.code(code), team.id);
@@ -420,9 +426,10 @@ export function registerTeamChatRoutes(app: Express, auth: RequestHandler, deps:
     if (!people.length) return res.status(400).json({ message: "Who do you want to chat with?" });
     if (people.length + 1 > CHAT_LIMITS.chatMembers) return res.status(400).json({ message: "A group chat can have 50 people." });
     const name = cleanName(req.body?.name);
-    const id = people.length === 1 && !name ? directChatId(hub, me.id, people[0].id) : newId();
+    const sub = subHubOf(req.query.sub);
+    const id = people.length === 1 && !name ? directChatId(hub, me.id, people[0].id, sub) : newId();
     const members: Member[] = [{ id: me.id, name: me.name, role: "owner" }, ...people.map((p) => ({ id: p.id, name: p.name, role: "member" as const }))];
-    const chat = await update<Chat>(K.chat(id), (c) => c ?? { id, kind: "chat", hub, name, members, ownerId: me.id, createdAt: now() });
+    const chat = await update<Chat>(K.chat(id), (c) => c ?? { id, kind: "chat", hub, ...(sub ? { sub } : {}), name, members, ownerId: me.id, createdAt: now() });
     for (const m of chat.members) await updateMe(m.id, (s) => (s.chats.includes(chat.id) ? s : { ...s, chats: [...s.chats, chat.id] }));
     res.json({ chat: { ...chat, title: chatTitle(chat, me.id) } });
   }));

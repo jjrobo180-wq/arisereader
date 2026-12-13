@@ -11,6 +11,7 @@
 //
 // The server and every device run their copies through cleanPage(), so whatever is stored is safe
 // to show and within the limits.
+import { subHubOf } from "./subHubScope";
 import { htmlText, sanitizeHtml } from "./office/docModel";
 
 // ─── Limits ──────────────────────────────────────────────────────────────────
@@ -94,6 +95,8 @@ export type Page = {
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
+  /** Made in a sub hub (shared/subHubScope.ts, Dec 13, 2026): listed only there. None: the main hubs'. */
+  sub?: string;
 };
 /** A note in a list: everything but the content. */
 export type PageMeta = Omit<Page, "content" | "cipher" | "search"> & { title: string };
@@ -200,6 +203,8 @@ export function cleanPage(raw: unknown, now: string, prev?: Page | null): Page {
     createdAt: prev?.createdAt ?? iso(r.createdAt, now),
     updatedAt: now,
     deletedAt: prev?.deletedAt ?? null,
+    // Where a note was made stays where it is.
+    ...((prev ? prev.sub : subHubOf(r.sub)) ? { sub: (prev ? prev.sub : subHubOf(r.sub))! } : {}),
   };
 }
 

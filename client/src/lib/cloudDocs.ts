@@ -6,6 +6,8 @@
 // which copy to keep: both devices' changes are merged by themselves (shared/mergeJson.ts).
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/queryClient";
+import { openSubHub, withSubHub } from "./hubScope";
+import { scopedAppId } from "@shared/subHubScope";
 import { useAuth } from "@/context/AuthContext";
 import { merge3 } from "@shared/mergeJson";
 import * as Y from "yjs";
@@ -17,6 +19,8 @@ export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: str
 export type SaveState = "saved" | "saving" | "unsaved" | "offline" | "conflict" | "error";
 
 async function call<T>(token: string | null, path: string, init: RequestInit = {}): Promise<T> {
+  // Docs, Sheets and Slides in a sub hub are its own (shared/subHubScope.ts).
+  if (/^\/api\/docs(-folders)?([/?]|$)/.test(path)) path = withSubHub(path);
   const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init.headers || {}) } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error((data as any).message || "Something went wrong. Try again."), { status: res.status, data });
@@ -289,7 +293,9 @@ export const APP_DATA_CHANGED = "arise-app-data-changed";
  * State for a premium plugin that saves itself to the account (and to this device, so it opens
  * instantly and works offline). `clean` makes whatever comes back safe to use.
  */
-export function useAppData<T>(app: string, clean: (raw: unknown) => T) {
+export function useAppData<T>(appName: string, clean: (raw: unknown) => T) {
+  // The Notes apps and Kanban keep their own copy in each sub hub (shared/subHubScope.ts).
+  const app = scopedAppId(appName, openSubHub());
   const { token, user } = useAuth();
   const shared = useContext(SharedOwnerContext);
   const ownerQ = shared ? `?owner=${shared.ownerId}` : "";

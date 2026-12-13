@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useRoute } from "wouter";
 import { HubSpaceContext, MirrorPill, useHubSpaces } from "@/lib/hubSpaces";
+import { markSubHub } from "@/lib/hubScope";
 import type { HubSpace } from "@shared/hubSpaces";
 
 const TeacherHub = lazy(() => import("./TeacherHub"));
@@ -26,6 +27,8 @@ export default function HubSpacePage() {
     {fetched === "missing" ? <><p className="text-lg font-bold text-slate-900">This hub isn't here</p><p className="max-w-sm text-sm">It was deleted, or you're not in it any more. Ask the person who made it for its code.</p><a href="#/workhub" className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Back to your hubs</a></>
       : <p className="text-sm font-semibold">Opening your hub…</p>}
   </div>;
+  // A sub hub keeps its own documents, notes, boards and chats (lib/hubScope.ts): said before anything in it loads.
+  markSubHub(space.id, !!space.parent);
   return <HubSpaceContext.Provider value={space}>
     <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-[#f6f7fc] text-sm font-semibold text-slate-600">Opening {space.name}…</div>}>
       {space.base === "work" ? <TeacherHub key={space.id} /> : <AriseTodo key={space.id} space={`custom:${space.id}`} />}

@@ -61,9 +61,9 @@ test("make a sub-hub, share it with a code, someone joins, both save, and a stal
   const joined = await a.send(2, "POST", "/api/hub-spaces/join", { code: s.code.toLowerCase() });
   assert.equal(joined.data.space.members.length, 2); assert.equal(joined.data.space.code, undefined);
   assert.deepEqual((await a.send(2, "GET", "/api/hub-spaces")).data.spaces.map((x: any) => x.id), [id]);
-  // Its workspace started with the setup.
+  // A sub-hub starts empty (Dec 13, 2026): nothing of the hub it's in is copied (tests/sub-hub-own-setup.test.ts).
   const ws = await a.send(2, "GET", "/api/hub-spaces/:id/workspace", undefined, { id });
-  assert.deepEqual(ws.data.workspace, { version: 3, kitInstalled: ["abc-data"] });
+  assert.equal(ws.data.workspace.kitInstalled, undefined);
   const saved = await a.send(2, "PUT", "/api/hub-spaces/:id/workspace", { workspace: { version: 3, tasks: [{ id: "t1" }] }, baseUpdatedAt: ws.data.updatedAt }, { id });
   assert.equal(saved.status, 200);
   const stale = await a.send(1, "PUT", "/api/hub-spaces/:id/workspace", { workspace: { version: 3 }, baseUpdatedAt: ws.data.updatedAt }, { id });

@@ -17,6 +17,7 @@ import { HUB_CONFLICT, MAX_WORKSPACE_BYTES } from "../shared/hubSave";
 import { cleanFamily, emptyFamily } from "../shared/familyHub";
 import { validateWorkspace } from "../shared/todoWorkspace";
 import { emptyWorkspace } from "../shared/teacherHub";
+import { emptySubHub, resetSubHubSetup } from "../shared/subHubSetup";
 import { canEdit, canManage, cleanMirror, defaultHidden, isMirrorRole, maySetRole, mergeMirrorSave, mirrorView, roleOf } from "../shared/hubMirror";
 import {
   HUB_MAX_MEMBERS, HUB_MAX_OWNED, cleanHubCode, cleanHubColor, cleanHubName, cleanHubSpace, isHubSpaceId, isParent, makeHubCode, makeHubId,
@@ -94,8 +95,9 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
     if (base !== "work" && base !== "life") return res.status(400).json({ message: "Choose what the hub is like: WorkHub or LifeHub." });
     const parent = req.body?.parent ?? null;
     if (parent !== null && !isParent(parent)) return res.status(400).json({ message: "That hub to put it in doesn't exist." });
-    // Nothing to copy: a LifeHub-like hub opens fresh (the page makes its usual start), a WorkHub-like one empty.
-    const workspace = req.body?.workspace ?? (base === "life" ? null : {});
+    // A sub hub starts empty (shared/subHubSetup.ts, Dec 13, 2026): Home and Tasks, nothing copied from the hub it's in.
+    // A hub of its own with nothing to copy: a LifeHub-like one opens fresh (the page's usual start), a WorkHub-like one empty.
+    const workspace = parent !== null ? emptySubHub(base) : req.body?.workspace ?? (base === "life" ? null : {});
     if (workspace !== null && (typeof workspace !== "object" || Array.isArray(workspace))) return res.status(400).json({ message: "The new hub's setup isn't right." });
     if (base === "life" && workspace !== null && !validateWorkspace(workspace)) return res.status(400).json({ message: "The new hub's setup isn't a LifeHub." });
     if (Buffer.byteLength(JSON.stringify(workspace)) > MAX_WORKSPACE_BYTES) return res.status(413).json({ message: "That setup is too big to copy." });
@@ -108,7 +110,7 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
       const s: HubSpace = { id, name: cleanHubName(req.body?.name), color: cleanHubColor(req.body?.color), base, parent, ownerId: u, members: [{ id: u, name: "You", owner: true }], createdAt: new Date(now()).toISOString() };
       s.code = await freshCode(id);
       if (base === "life" && workspace?.version === 2) workspace.family = cleanFamily(workspace.family);
-      await store.write(wsPath(id), JSON.stringify(workspace === null ? { workspace: null, updatedAt: null } : { workspace, updatedAt: new Date(now()).toISOString() }));
+      await store.write(wsPath(id), JSON.stringify({ ...(workspace === null ? { workspace: null, updatedAt: null } : { workspace, updatedAt: new Date(now()).toISOString() }), ...(parent !== null ? { setupReset: true } : {}) }));
       await saveMeta(s);
       await withLock(`mine:${u}`, async () => setMine(u, [...(await mine(u)), id]));
       return res.json({ space: await withNames(s) });
@@ -252,7 +254,15 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
     res.set("Cache-Control", "no-store");
     try {
       const got = await owned(req, res, false); if (!got) return;
-      const row = await readJson(wsPath(got.s.id));
+      let row = await readJson(wsPath(got.s.id));
+      // A sub hub made before sub hubs started empty: its copied plugins and settings are cleared, once (its things stay).
+      if (got.s.parent && row && !row.setupReset) row = await withLock(`ws:${got.s.id}`, async () => {
+        const fresh = await readJson(wsPath(got.s.id));
+        if (!fresh || fresh.setupReset) return fresh;
+        const next = { ...fresh, workspace: resetSubHubSetup(got.s.base, fresh.workspace), setupReset: true, updatedAt: new Date(Math.max(now(), Date.parse(fresh.updatedAt || "") + 1 || 0)).toISOString() };
+        await store.write(wsPath(got.s.id), JSON.stringify(next));
+        return next;
+      });
       const updatedAt = typeof row?.updatedAt === "string" ? row.updatedAt : null;
       if (typeof req.query?.since === "string" && req.query.since && updatedAt === req.query.since) return res.json({ unchanged: true, updatedAt, seats: null });
       const workspace = row?.workspace ?? (got.s.base === "life" ? null : {});
@@ -283,7 +293,8 @@ export function registerHubSpaceRoutes(app: Express, authMiddleware: RequestHand
         const body = JSON.stringify(keep);
         if (Buffer.byteLength(body) > MAX_WORKSPACE_BYTES) return { tooBig: true } as const;
         const at = new Date(Math.max(now(), Date.parse(previous || "") + 1 || 0)).toISOString();
-        await store.write(wsPath(got.s.id), JSON.stringify({ workspace: keep, updatedAt: at }));
+        // "setupReset" (a sub hub already cleared to its own setup, shared/subHubSetup.ts) is kept, so it's cleared only once.
+        await store.write(wsPath(got.s.id), JSON.stringify({ workspace: keep, updatedAt: at, ...(row?.setupReset ? { setupReset: true } : {}) }));
         return { at };
       });
       if ("tooBig" in out) return res.status(413).json({ message: "This hub is too large to save.", code: "hub_too_large" });

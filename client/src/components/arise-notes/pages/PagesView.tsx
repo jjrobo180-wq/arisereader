@@ -15,6 +15,8 @@ import PageScreen from "./PageScreen";
 import { drafts } from "./drafts";
 import { lockNow } from "./pagesLock";
 import { FolderSheet, SYNC_WORDS, VaultSheet, usePages, useUnlocked } from "./pagesUi";
+import { openSubHub } from "@/lib/hubScope";
+import { inSubHub } from "@shared/subHubScope";
 import { newPageId } from "./pagesSync";
 import { groupNotes } from "./pagesGroups";
 import "./pages-pro.css";
@@ -26,7 +28,10 @@ const FKEY = "arise-pages-filter", PKEY = "arise-pages-pane";
 export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: AppCtx; openId: string | null; tabs: React.ReactNode; /** Meetings recorded or uploaded for AI notes (they used to be on the Recordings page). */ recorded?: ListNote[] }) {
   const userId = ctx.me.user.id;
   const say = useToast();
-  const { sync, metas, settings, state, message } = usePages(userId);
+  const { sync, metas: allMetas, settings, state, message } = usePages(userId);
+  // A sub hub's notes are its own (shared/subHubScope.ts): only the ones made where we are.
+  const here = openSubHub();
+  const metas = useMemo(() => allMetas.filter((m) => inSubHub(m.sub, here)), [allMetas, here]);
   const key = useUnlocked(settings.vault);
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Set<string> | null>(null);
@@ -164,7 +169,7 @@ export default function PagesView({ ctx, openId, tabs, recorded = [] }: { ctx: A
     const page: Page = {
       id, kind: t.kind, folderId: filter.kind === "folder" ? filter.id : "", color: "", pinned: false, tags: [], locked: false,
       content: { title: t.title, html: t.html ?? "", ink: t.kind === "ink" ? [blankInkPage(t.paper ?? "lined")] : [], look }, cipher: null,
-      preview: "", search: "", rev: 0, createdAt: now, updatedAt: now, deletedAt: null,
+      preview: "", search: "", rev: 0, createdAt: now, updatedAt: now, deletedAt: null, ...(here ? { sub: here } : {}),
     };
     drafts.set(id, page);
     setSheet("");

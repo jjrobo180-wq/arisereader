@@ -17,6 +17,7 @@
 //
 // Everything is private: paths start with the signed-in person's id, and only signed URLs or the
 // server itself ever read them.
+import { inSubHub, subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { randomUUID } from "node:crypto";
 import { cleanFolders, isDocColor, isFolderId } from "@shared/office/docOrganize";
@@ -35,6 +36,7 @@ export type DocEntry = { id: string; kind: DocKind; name: string; createdAt: str
   /** Made by Arise Intelligence (the AI Files plugin lists these). */ ai?: boolean;
   /** Organizing (Dec 2, 2026, shared/office/docOrganize.ts): its folder, pinned to the top, a colour. */
   folder?: string; pinned?: boolean; color?: string;
+  /** Made in a sub hub (shared/subHubScope.ts, Dec 13, 2026): listed only there. None: the main hubs'. */ sub?: string;
   /** Locked with the notes password: the file holds only a sealed copy (docsLock.tsx). */
   locked?: boolean;
   /** Shared with people or teams (Dec 13, 2026): who, and whether they can edit or only view. */
@@ -149,7 +151,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
     if (!u) return res.status(401).json({ message: "Sign in to see your files." });
     try {
       const kind = req.query?.kind;
-      const list = await sweepTrash(u, await readIndex(u));
+      const list = (await sweepTrash(u, await readIndex(u))).filter((e) => inSubHub(e.sub, subHubOf(req.query?.sub)));
       const trash = req.query?.trash === "1";
       res.set("Cache-Control", "no-store");
       res.json({ docs: list.filter((e) => (!kind || e.kind === kind) && (trash ? !!e.trashedAt : !e.trashedAt)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
@@ -172,7 +174,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
         const list = await readIndex(u);
         if (list.length >= MAX_FILES) throw Object.assign(new Error("full"), { status: 409 });
         const at = new Date(now()).toISOString();
-        const e: DocEntry = { id: randomUUID().replace(/-/g, "").slice(0, 20), kind, name: cleanName(req.body?.name, kind), createdAt: at, updatedAt: at, size: Buffer.byteLength(body), ...(req.body?.madeBy === "ai" ? { ai: true } : {}) };
+        const e: DocEntry = { id: randomUUID().replace(/-/g, "").slice(0, 20), kind, name: cleanName(req.body?.name, kind), createdAt: at, updatedAt: at, size: Buffer.byteLength(body), ...(req.body?.madeBy === "ai" ? { ai: true } : {}), ...(subHubOf(req.query?.sub) ? { sub: subHubOf(req.query?.sub)! } : {}) };
         await store.write(docPath(u, e.id), JSON.stringify({ ...e, content }));
         await writeIndex(u, [e, ...list]);
         return e;
@@ -453,12 +455,13 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
   app.delete("/api/docs/:id", authMiddleware, trashMove(true));
 
   // Folders for files (Docs, Sheets, Slides). A file in a folder that's gone just shows with no folder.
-  const foldersPath = (u: string) => `${u}/_folders.json`;
+  // A sub hub has its own folders too (shared/subHubScope.ts).
+  const foldersPath = (u: string, sub: string | null = null) => `${u}/_folders${sub ? `.${sub}` : ""}.json`;
   app.get("/api/docs-folders", authMiddleware, async (req: any, res) => {
     const u = uid(req);
     if (!u) return res.status(401).json({ message: "Sign in first." });
     try {
-      const raw = await store.read(foldersPath(u));
+      const raw = await store.read(foldersPath(u, subHubOf(req.query?.sub)));
       let list: unknown = [];
       try { list = raw ? JSON.parse(raw) : []; } catch { list = []; }
       res.set("Cache-Control", "no-store");
@@ -471,7 +474,7 @@ export function registerUserDocRoutes(app: Express, authMiddleware: RequestHandl
     if (!Array.isArray(req.body?.folders)) return res.status(400).json({ message: "Send the folders." });
     try {
       const folders = cleanFolders(req.body.folders);
-      await withLock(`${u}:folders`, () => store.write(foldersPath(u), JSON.stringify(folders)));
+      await withLock(`${u}:folders`, () => store.write(foldersPath(u, subHubOf(req.query?.sub)), JSON.stringify(folders)));
       res.json({ folders });
     } catch { res.status(500).json({ message: "Couldn't save your folders. Try again." }); }
   });

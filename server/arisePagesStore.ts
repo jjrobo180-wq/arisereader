@@ -33,22 +33,25 @@ const metaOf = (p: Page): PageMeta => {
 type Db = { from: (t: string) => any };
 const PAGE_COLS = "id, owner_id, kind, folder_id, color, pinned, tags, locked, content, cipher, preview, search, rev, created_at, updated_at, deleted_at";
 // The list leaves the content out (it can be megabytes); the title and look come from it.
-const META_COLS = "id, owner_id, kind, folder_id, color, pinned, tags, locked, title:content->>title, look:content->look, preview, rev, created_at, updated_at, deleted_at";
+const META_COLS = "id, owner_id, kind, folder_id, color, pinned, tags, locked, title:content->>title, look:content->look, sub:content->>sub, preview, rev, created_at, updated_at, deleted_at";
 
 const fromRow = (r: any): Page & { ownerId: number } => ({
   id: r.id, ownerId: Number(r.owner_id), kind: r.kind === "ink" ? "ink" : "text", folderId: r.folder_id ?? "", color: r.color ?? "", pinned: !!r.pinned, tags: r.tags ?? [], locked: !!r.locked,
   content: { title: r.content?.title ?? "", html: r.content?.html ?? "", ink: r.content?.ink ?? [], look: r.content?.look ?? {} },
   cipher: r.cipher ?? null, preview: r.preview ?? "", search: r.search ?? "", rev: Number(r.rev) || 1,
   createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(), deletedAt: r.deleted_at ? new Date(r.deleted_at).toISOString() : null,
+  ...(typeof r.content?.sub === "string" && r.content.sub ? { sub: r.content.sub } : {}),
 });
 const metaFromRow = (r: any): PageMeta => ({
   id: r.id, kind: r.kind === "ink" ? "ink" : "text", folderId: r.folder_id ?? "", color: r.color ?? "", pinned: !!r.pinned, tags: r.tags ?? [], locked: !!r.locked,
   content: { title: r.title ?? "", html: "", ink: [], look: r.look ?? {} } as any, title: r.title ?? "", preview: r.preview ?? "", rev: Number(r.rev) || 1,
   createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(), deletedAt: r.deleted_at ? new Date(r.deleted_at).toISOString() : null,
+  ...(typeof r.sub === "string" && r.sub ? { sub: r.sub } : {}),
 });
+// A sub hub's note (shared/subHubScope.ts) keeps the sub hub in its content, so no new column is needed.
 const toRow = (ownerId: number, p: Page, rev: number, bytes: number) => ({
   id: p.id, owner_id: ownerId, kind: p.kind, folder_id: p.folderId || null, color: p.color, pinned: p.pinned, tags: p.tags, locked: p.locked,
-  content: p.content, cipher: p.cipher, preview: p.preview, search: p.search, bytes, rev, created_at: p.createdAt, updated_at: p.updatedAt, deleted_at: p.deletedAt,
+  content: p.sub ? { ...p.content, sub: p.sub } : p.content, cipher: p.cipher, preview: p.preview, search: p.search, bytes, rev, created_at: p.createdAt, updated_at: p.updatedAt, deleted_at: p.deletedAt,
 });
 const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 

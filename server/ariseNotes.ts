@@ -10,6 +10,7 @@
 // Privacy: audio is deleted once it's written down unless the person chose to keep it (30 days, or
 // always). Each note is only ever read by its owner (or, if they share it with their Family plan or
 // turn on a view-only link, by those people). "Delete everything" removes all of it.
+import { subHubOf } from "../shared/subHubScope";
 import type { Express, RequestHandler } from "express";
 import { createHash, randomBytes } from "node:crypto";
 import { clientAddress, createAttemptLimiter, waitWords } from "./attemptLimiter";
@@ -292,10 +293,12 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const q = cut(req.query?.q, 120);
       let ids: string[] | undefined;
       if (q) ids = await store.findNotes(user.id, searchQuery([q]) || q);
-      const mine = await store.listNotes([user.id], { ids, limit: 300 });
+      // In a sub hub, only the notes made there; in the main hubs, only theirs (shared/subHubScope.ts).
+      const sub = subHubOf(req.query?.sub);
+      const mine = await store.listNotes([user.id], { ids, limit: 300, sub });
       // Notes family members shared with everyone on the plan.
       const group = (await familyGroup(user.id)).filter((id) => id !== user.id);
-      const shared = group.length && !q ? await store.listNotes(group, { sharedOnly: true, limit: 100 }) : [];
+      const shared = group.length && !q ? await store.listNotes(group, { sharedOnly: true, limit: 100, sub }) : [];
       const names = new Map<number, string>();
       for (const n of shared) if (!names.has(n.ownerId)) names.set(n.ownerId, cut((await deps.getUser(n.ownerId).catch(() => null))?.displayName, 60) || "Family");
       res.set("Cache-Control", "no-store");
@@ -325,7 +328,7 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const privateMode = req.body?.privacy === "private";
       const note = await store.createNote({
         ownerId: user.id, title: typed || cut(req.body?.defaultTitle, 140) || (source === "upload" ? "Uploaded recording" : "New recording"),
-        template, source, status: source === "upload" ? "processing" : "recording", audioKeep: privateMode ? "delete" : ctx.me.settings.audio, folder: cut(req.body?.folder, 40),
+        template, source, status: source === "upload" ? "processing" : "recording", audioKeep: privateMode ? "delete" : ctx.me.settings.audio, folder: cut(req.body?.folder, 40), sub: subHubOf(req.query?.sub),
         extras: { autoTitle: !typed, speakers: !privateMode && allows(ctx.plan, "speakers") && req.body?.speakers !== false, ...(privateMode ? { privacy: "private" } : {}) },
       });
       res.status(201).json({ note: await noteView(note, user), usage: ctx.usage, limits: { pieceSecs: allows(ctx.plan, "speakers") && deps.hear.speakersAvailable() && req.body?.speakers !== false ? DIARIZE_PIECE_SECS : PIECE_SECS, maxSecs: ctx.usage.maxSecs } });
@@ -760,7 +763,7 @@ export function registerAriseNotesRoutes(app: Express, auth: RequestHandler, dep
       const ext = String(req.query?.ext || "").toLowerCase();
       if (!audio?.length || !EXTS.has(ext)) return res.status(400).json({ message: "No voice memo arrived. Try again." });
       if (secs > MEMO_MAX_SECS + 10 || audio.length > 8_000_000) return res.status(413).json({ message: "Voice memos can be up to 2 minutes." });
-      const note = await store.createNote({ ownerId: user.id, title: "Voice memo", source: "memo", status: "processing", audioKeep: ctx.me.settings.audio, extras: { autoTitle: true, speakers: false } });
+      const note = await store.createNote({ ownerId: user.id, sub: subHubOf(req.query?.sub), title: "Voice memo", source: "memo", status: "processing", audioKeep: ctx.me.settings.audio, extras: { autoTitle: true, speakers: false } });
       const piece: PieceRow = { noteId: note.id, idx: 0, ownerId: user.id, startSecs: 0, secs: r2(secs), ext, state: "new", path: null, provider: "", error: "", bytes: audio.length, createdAt: new Date(now()).toISOString(), updatedAt: new Date(now()).toISOString() };
       await store.savePiece(piece);
       const out = await transcribePiece(ctx, note, piece, audio, String(req.headers?.["content-type"] || ""));

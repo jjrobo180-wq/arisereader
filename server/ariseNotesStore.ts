@@ -22,6 +22,8 @@ export type NoteRow = {
   summary: StoredSummary | null;
   extras: Record<string, any>;
   folder: string;
+  /** Made in a sub hub (shared/subHubScope.ts, Dec 13, 2026), kept in `extras.hub`; null: the main hubs'. */
+  sub?: string | null;
   tags: string[];
   transcript: string;
   audioKeep: AudioKeep;
@@ -57,7 +59,8 @@ export interface NotesStore {
   getNote(id: string): Promise<NoteRow | null>;
   updateNote(id: string, patch: Partial<NoteRow>): Promise<NoteRow | null>;
   deleteNote(id: string): Promise<void>;
-  listNotes(ownerIds: number[], opts?: { ids?: string[]; limit?: number; sharedOnly?: boolean }): Promise<NoteRow[]>;
+  /** `sub`: only one sub hub's notes; null: only the main hubs'; left out: all. */
+  listNotes(ownerIds: number[], opts?: { ids?: string[]; limit?: number; sharedOnly?: boolean; sub?: string | null }): Promise<NoteRow[]>;
   findNotes(ownerId: number, query: string): Promise<string[]>;
   noteByShare(token: string): Promise<NoteRow | null>;
 
@@ -98,7 +101,7 @@ const noteFrom = (r: any): NoteRow => ({
   durationSecs: num(r.duration_secs), chargedSecs: num(r.charged_secs), chargedMinutes: num(r.charged_minutes),
   highlights: Array.isArray(r.highlights) ? r.highlights.map(Number).filter((n: number) => Number.isFinite(n)) : [],
   speakers: r.speakers && typeof r.speakers === "object" ? r.speakers : {}, summary: r.summary && typeof r.summary === "object" ? r.summary : null,
-  extras: r.extras && typeof r.extras === "object" ? r.extras : {}, folder: String(r.folder || ""), tags: Array.isArray(r.tags) ? r.tags.map(String) : [],
+  extras: r.extras && typeof r.extras === "object" ? r.extras : {}, folder: String(r.folder || ""), sub: typeof r.hub === "string" && r.hub ? r.hub : typeof r.extras?.hub === "string" && r.extras.hub ? r.extras.hub : null, tags: Array.isArray(r.tags) ? r.tags.map(String) : [],
   transcript: String(r.transcript || ""), audioKeep: r.audio_keep === "30d" || r.audio_keep === "keep" ? r.audio_keep : "delete",
   shareToken: r.share_token || null, shareOn: !!r.share_on, familyShared: !!r.family_shared, createdAt: iso(r.created_at), updatedAt: iso(r.updated_at),
 });
@@ -128,7 +131,7 @@ type Db = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unk
 export function createSupabaseNotesStore(db: () => Db): NotesStore {
   const must = <T,>(r: { data: T; error: any }): T => { if (r.error) throw new Error(r.error.message || String(r.error)); return r.data; };
   // Notes rows can be large (a two-hour transcript): the list leaves the transcript out.
-  const LIST_COLS = "id, owner_id, title, template, source, status, duration_secs, charged_secs, charged_minutes, highlights, speakers, summary, folder, tags, audio_keep, share_token, share_on, family_shared, created_at, updated_at";
+  const LIST_COLS = "id, owner_id, title, template, source, status, duration_secs, charged_secs, charged_minutes, highlights, speakers, summary, folder, hub:extras->>hub, tags, audio_keep, share_token, share_on, family_shared, created_at, updated_at";
   return {
     async getAccount(userId) {
       const row = must(await db().from("arise_notes_accounts").select("*").eq("user_id", userId).maybeSingle());
@@ -160,7 +163,7 @@ export function createSupabaseNotesStore(db: () => Db): NotesStore {
     async removeFamilyMember(memberId) { must(await db().from("arise_notes_family").delete().eq("member_id", memberId)); },
 
     async createNote(n) {
-      const row = { owner_id: n.ownerId, ...noteTo(n) };
+      const row = { owner_id: n.ownerId, ...noteTo(n.sub ? { ...n, extras: { ...(n.extras || {}), hub: n.sub } } : n) };
       return noteFrom(must(await db().from("arise_notes").insert(row).select("*").single()));
     },
     async getNote(id) {
@@ -178,6 +181,7 @@ export function createSupabaseNotesStore(db: () => Db): NotesStore {
       let q = db().from("arise_notes").select(LIST_COLS).in("owner_id", ownerIds).order("created_at", { ascending: false }).limit(Math.min(500, opts.limit ?? 300));
       if (opts.ids) { if (!opts.ids.length) return []; q = q.in("id", opts.ids); }
       if (opts.sharedOnly) q = q.eq("family_shared", true);
+      if (opts.sub !== undefined) q = opts.sub ? q.eq("extras->>hub", opts.sub) : q.is("extras->>hub", null);
       return ((must(await q) as any[]) || []).map(noteFrom);
     },
     async findNotes(ownerId, query) {
@@ -348,7 +352,7 @@ export function createMemoryNotesStore(nowMs: () => number = Date.now): NotesSto
       const row: NoteRow = {
         id: randomUUID(), ownerId: n.ownerId, title: n.title ?? "", template: n.template ?? "general", source: n.source ?? "record", status: n.status ?? "recording",
         durationSecs: n.durationSecs ?? 0, chargedSecs: 0, chargedMinutes: 0, highlights: n.highlights ?? [], speakers: n.speakers ?? {}, summary: null, extras: n.extras ?? {},
-        folder: n.folder ?? "", tags: n.tags ?? [], transcript: "", audioKeep: n.audioKeep ?? "delete", shareToken: null, shareOn: false, familyShared: false, createdAt: stamp(), updatedAt: stamp(),
+        folder: n.folder ?? "", sub: n.sub ?? null, tags: n.tags ?? [], transcript: "", audioKeep: n.audioKeep ?? "delete", shareToken: null, shareOn: false, familyShared: false, createdAt: stamp(), updatedAt: stamp(),
       };
       notes.set(row.id, row);
       return { ...row };
@@ -367,7 +371,7 @@ export function createMemoryNotesStore(nowMs: () => number = Date.now): NotesSto
       for (const [k, a] of actions) if (a.noteId === id) actions.delete(k);
     },
     async listNotes(ownerIds, opts = {}) {
-      return [...notes.values()].filter((n) => ownerIds.includes(n.ownerId) && (!opts.ids || opts.ids.includes(n.id)) && (!opts.sharedOnly || n.familyShared))
+      return [...notes.values()].filter((n) => ownerIds.includes(n.ownerId) && (!opts.ids || opts.ids.includes(n.id)) && (!opts.sharedOnly || n.familyShared) && (opts.sub === undefined || (n.sub ?? null) === opts.sub))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, opts.limit ?? 300).map((n) => ({ ...structuredClone(n), transcript: "" }));
     },
     async findNotes(ownerId, query) { return [...notes.values()].filter((n) => n.ownerId === ownerId && (matches(`${n.title} ${n.transcript}`, query) || n.title.toLowerCase().includes(query.toLowerCase()))).map((n) => n.id); },

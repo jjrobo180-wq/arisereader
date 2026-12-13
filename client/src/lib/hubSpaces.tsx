@@ -134,8 +134,9 @@ export function HubsSheet({ onClose, say, startInside = false, manage }: { onClo
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
 
   const make = () => run("make", async () => {
-    // The new hub starts with the setup of the open hub when it's the same kind, else a fresh one of its kind.
-    const from = here && here.base === (inside ? here.base : base) ? here.setup() : null;
+    // A sub hub starts empty, its own (server/hubSpaces.ts, shared/subHubSetup.ts, Dec 13, 2026). A hub of its own starts
+    // with the setup of the open hub when it's the same kind, else a fresh one of its kind.
+    const from = !inside && here && here.base === base ? here.setup() : null;
     const s = await api.create({ name: name || "New hub", color, base: inside && here ? here.base : base, parent: inside && here ? here.hub : null, workspace: from ?? null });
     toast(`${s.name} is ready.`);
     onClose();
@@ -166,7 +167,7 @@ export function HubsSheet({ onClose, say, startInside = false, manage }: { onClo
               <span className={`block text-[13px] font-bold ${base === b ? "text-slate-900" : "text-slate-500"}`}>{b === "work" ? "Work" : "Personal"}</span>
               <span className="block truncate text-[11px] text-slate-500">{b === "work" ? "Students, lessons, meetings" : "Lists, calendar, home"}</span></button>)}</div>
           </div>}
-          <p className="text-xs leading-snug text-slate-500">{here && (inside || here.base === base) ? `It gets the same menu and plugins you have in ${here.name}, with nothing saved in it yet.` : "It starts with the usual menu and plugins, with nothing saved in it yet."} You can invite people to it afterward.</p>
+          <p className="text-xs leading-snug text-slate-500">{inside ? `It starts empty, with just Home and Tasks: add its own plugins from the Plugin Store. Nothing from ${here?.name ?? "this hub"} is copied.` : here && here.base === base ? `It gets the same menu and plugins you have in ${here.name}, with nothing saved in it yet.` : "It starts with the usual menu and plugins, with nothing saved in it yet."} You can invite people to it afterward.</p>
         </div>
         <div className="border-t border-slate-100 px-4 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3">
           <button type="submit" disabled={!!busy} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-900 text-sm font-bold text-white disabled:opacity-60" data-testid="hubs-make"><span aria-hidden className="grid h-5 w-5 place-items-center rounded-md text-[10px] font-black text-white ring-1 ring-white/30" style={{ background: color }}>{(name.trim() || "H").slice(0, 1).toUpperCase()}</span>{busy ? "Making it…" : `Make ${name.trim() || "hub"}`}</button>
