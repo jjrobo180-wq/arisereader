@@ -166,6 +166,8 @@ aside[data-quiet-menu] .quiet-row.quiet-sub { padding-left: 36px !important; }
 [data-quiet-store] [class*="rounded-[1.1rem]"], [data-quiet-store] [class*="rounded-[1.4rem]"] { border-radius: 10px !important; }
 [data-quiet-store] [class*="shadow-[0_10px_24px"]:hover { box-shadow: none !important; background: #f7f7f5; }
 [data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:hover { background: var(--s-raised); }
+/* On that lighter card, its Add button and Premium tag go one step lighter again, so they do not vanish into it (Dec 13, 2026). */
+[data-quiet-store][data-quiet-night] [class*="shadow-[0_10px_24px"]:is(:hover,:active) * { --s-raised: #3a3a3a; --s-accent-soft: #3a3a3a; }
 [data-quiet-store="finder"], [data-quiet-store="ipad"] { font-family: -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif; --s-accent: #0a84ff !important; --s-accent-text: #0a84ff !important; --s-accent-soft: #eef4ff !important; }
 [data-quiet-store="lilac"] { --s-bg: #ffffff !important; --s-text: #37352f !important; --s-sub: #6b6a66 !important; --s-raised: #f1f1ef !important; --s-line: #e9e9e7 !important; --s-accent: #37352f !important; --s-accent-text: #37352f !important; --s-accent-soft: #f1f1ef !important; --s-chip-on: #37352f !important; }
 
