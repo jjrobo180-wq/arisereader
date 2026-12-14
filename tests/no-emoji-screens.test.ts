@@ -19,13 +19,6 @@ test("Chores, the daily check-in and Arise Wiki show line icons, not emoji", () 
   for (const p of CHORE_PACKS) assert.match(packs, new RegExp(`\\b${p.id}: [A-Z]`), `an icon for the ${p.id} pack`);
 });
 
-test("the Tasks look menu stays on screen on a phone", () => {
-  const src = readFileSync("client/src/components/teacher-hub/TaskLooks.tsx", "utf8");
-  assert.match(src, /position: "fixed"/);
-  assert.match(src, /Math\.max\(gap, Math\.min\(r\.right - width, vw - width - gap\)\)/, "never past either edge");
-  assert.match(src, /maxHeight: pos\.maxH/, "scrolls instead of running under the tab bar");
-});
-
 test("Arise Wiki opens: the LifeHub passes it the page's message function", () => {
   const src = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");
   assert.match(src, /<WikiFeed say=\{appProps\.say\}/);

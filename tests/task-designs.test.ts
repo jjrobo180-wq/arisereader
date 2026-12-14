@@ -12,15 +12,11 @@ import type { Task } from "../shared/teacherHub";
 const today = "2026-12-04"; // a Friday
 const t = (id: string, x: Partial<Task> = {}): Task => ({ id, title: id, dueDate: "", recurring: "", done: false, ...x });
 
-// The owner's pick (Dec 5, 2026): these fourteen, Simple list the default, the older looks and Quiet bells gone, each
-// named for what it shows, and Day timeline and Focus timer white like the rest.
-test("fourteen designs, Simple list first and the default, named for what they show", () => {
-  assert.deepEqual([...TASK_DESIGNS], ["quietList", "ring", "finderLists", "lilacBoard", "nightAgenda", "quietDay", "matrix", "table", "week", "caseload", "split", "focus", "compact", "cards"]);
+// The owner's pick (Dec 13, 2026): "get rid of all the task themes other than this one called simple list".
+test("Simple list is the only design, and the default", () => {
+  assert.deepEqual([...TASK_DESIGNS], ["quietList"]);
   assert.equal(DEFAULT_TASK_DESIGN, "quietList");
-  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].n), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
-  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].name), ["Simple list", "Today's progress", "Lists overview", "To do, Doing, Done", "Day timeline", "Morning, afternoon, evening", "Priority boxes", "Table", "Week planner", "By list", "List and details", "Focus timer", "Compact", "Sticky notes"]);
-  assert.deepEqual(TASK_DESIGNS.map((d) => TASK_DESIGN_INFO[d].theme), ["quiet", "quiet", "finder", "lilac", "quiet", "quiet", "finder", "quiet", "ipad", "lilac", "finder", "quiet", "night", "lilac"]);
-  for (const d of TASK_DESIGNS) assert.ok(!/\b(Quiet|Finder|Lilac|Night|iPad|Mac)\b/.test(TASK_DESIGN_INFO[d].name), `${d}: no theme word in the name`);
+  assert.equal(TASK_DESIGN_INFO.quietList.name, "Simple list");
 });
 
 test("Simple list's groups: late, today, this week, no date and done today; archived never shows", () => {
@@ -138,26 +134,24 @@ test("LifeHub's family member is the designs' person, both ways", () => {
   assert.deepEqual(back.map((x) => x.student), ["Mom", undefined]);
 });
 
-test("every design is a choice in Customize, in every hub, and each has its view", async () => {
-  const { readFileSync } = await import("node:fs");
-  const menu = readFileSync(new URL("../client/src/components/teacher-hub/TaskLooks.tsx", import.meta.url), "utf8");
-  assert.match(menu, /TASK_DESIGNS\.map/);
+test("Simple list is the only design in every hub, with no Customize, and done to-dos stay on the page", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
   const view = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesigns.tsx", import.meta.url), "utf8");
-  for (const d of TASK_DESIGNS) assert.match(view, new RegExp(`\\b${d}:`), d);
-  // One Tasks screen serves WorkHub, LifeHub and FamilyHub (LifeTasksScreen), so the designs reach all three.
+  assert.match(view, /const VIEW: Record<TaskDesign, \(x: \{ p: DesignProps \}\) => JSX\.Element> = \{ quietList: QuietList \};/);
+  for (const f of ["TaskDesignsB.tsx", "TaskDesignsC.tsx", "TaskLooks.tsx"]) assert.ok(!existsSync(`client/src/components/teacher-hub/${f}`), `${f} is gone`);
+  // One Tasks screen serves WorkHub, LifeHub and FamilyHub (LifeTasksScreen), so this reaches all three.
   const hub = readFileSync(new URL("../client/src/components/teacher-hub/HubTasks.tsx", import.meta.url), "utf8");
   assert.match(hub, /<TaskDesignView /);
-  // Only the designs (no older looks), Simple list for everyone: the "-v3" keys start every account on it once.
+  // A design picked before falls back to Simple list (useSavedChoice only keeps a value in TASK_DESIGNS).
   assert.match(hub, /useSavedChoice<TaskDesign>\(plain \? "life-tasks-look-v3" : "hub-tasks-look-v3", DEFAULT_TASK_DESIGN, TASK_DESIGNS\)/);
-  assert.ok(!/TaskLookView|TASK_LOOKS|"classic"/.test(hub), "no older looks");
-  assert.ok(!/TASK_LOOKS|Quiet bells/.test(menu));
-  // Day timeline and Focus timer are white like the others now.
-  const a = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesignsA.tsx", import.meta.url), "utf8");
-  const c = readFileSync(new URL("../client/src/components/teacher-hub/TaskDesignsC.tsx", import.meta.url), "utf8");
-  const agenda = a.slice(a.indexOf("export function NightAgenda("), a.indexOf("const shortDay"));
-  const focus = c.slice(c.indexOf("export function Focus("), c.indexOf("// ─── 13 · Compact"));
-  for (const part of [agenda, focus]) { assert.match(part, /const k = tok\("quiet", p\.night\);/); assert.ok(!/colorScheme: "dark"|#191919|#202020|#2a2a2a/.test(part)); }
-  assert.ok(!/export function Bells/.test(c), "Quiet bells is gone");
+  assert.ok(!/LookMenu|TaskLooks/.test(hub), "no Customize menu");
+  // "I set my task to priority, it went somewhere": the sheet's big button said "Done" and checked it off. It says
+  // "Mark done" now, and what's checked off today stays on Today and All, crossed out.
+  const parts = readFileSync("client/src/components/teacher-hub/TaskDesignParts.tsx", "utf8");
+  assert.match(parts, /\{task\.done \? "Mark not done" : "Mark done"\}/);
+  const a = readFileSync("client/src/components/teacher-hub/TaskDesignsA.tsx", "utf8");
+  assert.equal((a.match(/group\("Done today", g\.doneToday\)/g) || []).length, 2);
+  assert.ok(!/export function (Ring|FinderLists|LilacBoard|NightAgenda)\(/.test(a));
 });
 
 // On a phone every design runs edge to edge on one surface, a bit smaller, with no second "Life / Tasks" (Dec 5, 2026).
@@ -168,7 +162,7 @@ test("on a phone the designs fill the screen and the sections below match", asyn
   assert.match(css, /zoom: 0\.86/);
   assert.match(css, /html\[data-td-page\] main \{ background: var\(--td-page\)|html\[data-td-page\] main[^{]*\{ background: var\(--td-page\)/);
   assert.match(css, /html\[data-td-dark\] main \[data-plugin-anchor\] \{ background-color: #202020/);
-  for (const f of ["A", "B", "C"]) assert.doesNotMatch(readFileSync(`client/src/components/teacher-hub/TaskDesigns${f}.tsx`, "utf8"), /\/ Tasks<\/p>/);
+  assert.doesNotMatch(readFileSync("client/src/components/teacher-hub/TaskDesignsA.tsx", "utf8"), /\/ Tasks<\/p>/);
 });
 
 // The day's check-ins are rows of the same list in every design, not a box of their own (Dec 5, 2026).
@@ -186,26 +180,13 @@ test("check-ins join the to-dos of today in the designs", async () => {
   assert.doesNotMatch(hub.slice(hub.indexOf("<DesignTail"), hub.indexOf("</DesignTail>")), /DailySection/);
 });
 
-// Compact follows the app: light in day mode, dark in night mode (Dec 5, 2026); the others keep their own surface.
-test("Compact is light in day mode and dark in night mode", async () => {
-  const { designTheme } = await import("../shared/taskDesigns");
-  assert.equal(designTheme("compact", false), "quiet");
-  assert.equal(designTheme("compact", true), "night");
-  assert.equal(designTheme("nightAgenda", false), "quiet", "Day timeline is white now");
-  assert.equal(designTheme("focus", true), "quiet", "and so is Focus timer");
-  assert.equal(designTheme("lilacBoard", true), "lilac");
-});
-
 // "I turned on dark mode and it's still showing it in light" (the owner, Dec 5, 2026): every design follows night mode.
 test("every design takes night colors in night mode", async () => {
   const { readFileSync } = await import("node:fs");
   const parts = readFileSync("client/src/components/teacher-hub/TaskDesignParts.tsx", "utf8");
   assert.match(parts, /export const NIGHT_TOKENS: Record<DesignTheme, Tokens> = \{/);
   assert.match(parts, /export const tok = \(theme: DesignTheme, night: boolean\): Tokens => \(night \? NIGHT_TOKENS\[theme\] : TOKENS\[theme\]\);/);
-  for (const f of ["A", "B", "C"]) {
-    const src = readFileSync(`client/src/components/teacher-hub/TaskDesigns${f}.tsx`, "utf8");
-    assert.ok(!/const k = TOKENS\.(quiet|finder|ipad|lilac);/.test(src), `TaskDesigns${f}: every design uses tok(…, p.night)`);
-  }
+  assert.match(readFileSync("client/src/components/teacher-hub/TaskDesignsA.tsx", "utf8"), /const k = tok\("quiet", p\.night\);/);
   const view = readFileSync("client/src/components/teacher-hub/TaskDesigns.tsx", "utf8");
   assert.match(view, /if \(night\) html\.setAttribute\("data-td-night", ""\)/);
   assert.match(view, /data-td-theme=\{night \? "night" : theme\}/);

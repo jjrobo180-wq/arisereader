@@ -1,21 +1,15 @@
-// The Tasks designs (shared/taskDesigns.ts), the only ways Tasks looks, picked in Customize. Each lives in TaskDesignsA,
-// B or C and gets the same props (TaskDesignParts.tsx), so every hub shows them the same way.
+// The Tasks design (shared/taskDesigns.ts): Simple list, the only way Tasks looks since the owner's pick on Dec 13, 2026.
+// It gets the same props in every hub (TaskDesignParts.tsx), so every hub shows it the same way.
 import { useEffect, type CSSProperties } from "react";
 import { TASK_DESIGN_INFO, designTheme, type TaskDesign } from "@shared/taskDesigns";
 import { useNight } from "@/lib/useNight";
 import { TOKENS, tok, type DesignProps } from "./TaskDesignParts";
-import { FinderLists, LilacBoard, NightAgenda, QuietList, Ring } from "./TaskDesignsA";
-import { Caseload, IpadWeek, Matrix, QuietDay, QuietTable } from "./TaskDesignsB";
-import { Compact, Focus, Notes, Split } from "./TaskDesignsC";
+import { QuietList } from "./TaskDesignsA";
 import "./taskDesigns.css";
 
 export type { DesignProps } from "./TaskDesignParts";
 
-const VIEW: Record<TaskDesign, (x: { p: DesignProps }) => JSX.Element> = {
-  quietList: QuietList, ring: Ring, finderLists: FinderLists, lilacBoard: LilacBoard, nightAgenda: NightAgenda,
-  quietDay: QuietDay, matrix: Matrix, table: QuietTable, week: IpadWeek, caseload: Caseload,
-  split: Split, focus: Focus, compact: Compact, cards: Notes,
-};
+const VIEW: Record<TaskDesign, (x: { p: DesignProps }) => JSX.Element> = { quietList: QuietList };
 
 /** The design's surface for what sits around it: on a phone the whole page takes its background (taskDesigns.css),
  *  so the design fills the screen edge to edge and the sections under it carry on with no seam. */

@@ -6,37 +6,19 @@
 import { addDays, dueState } from "./hubDates";
 import type { Task } from "./teacherHub";
 
-/** The Tasks designs (the owner, Dec 5, 2026: these fourteen, the older looks and Quiet bells taken away, and each
- *  named for what it shows). Simple list comes first and is where every account starts. */
-export const TASK_DESIGNS = [
-  "quietList", "ring", "finderLists", "lilacBoard", "nightAgenda",
-  "quietDay", "matrix", "table", "week", "caseload",
-  "split", "focus", "compact", "cards",
-] as const;
+/** The Tasks designs: Simple list only (the owner, Dec 13, 2026: "get rid of all the task themes other than this one
+ *  called simple list"). A design picked before that falls back to Simple list. */
+export const TASK_DESIGNS = ["quietList"] as const;
 export type TaskDesign = (typeof TASK_DESIGNS)[number];
 export type DesignTheme = "quiet" | "finder" | "ipad" | "lilac" | "night";
-/** Where every account starts, in every hub (and where a design that was taken away goes). */
+/** Where every account is, in every hub. */
 export const DEFAULT_TASK_DESIGN: TaskDesign = "quietList";
 
 export const TASK_DESIGN_INFO: Record<TaskDesign, { n: number; name: string; blurb: string; theme: DesignTheme }> = {
   quietList: { n: 1, name: "Simple list", blurb: "Your to-dos in groups, with an add row that understands dates", theme: "quiet" },
-  ring: { n: 2, name: "Today's progress", blurb: "A ring of how much of today is done; swipe to finish", theme: "quiet" },
-  finderLists: { n: 3, name: "Lists overview", blurb: "Counts on top, then each of your lists", theme: "finder" },
-  lilacBoard: { n: 4, name: "To do, Doing, Done", blurb: "Three columns of cards to drag across", theme: "lilac" },
-  nightAgenda: { n: 5, name: "Day timeline", blurb: "The week across the top, today hour by hour", theme: "quiet" },
-  quietDay: { n: 6, name: "Morning, afternoon, evening", blurb: "Today split into the parts of the day", theme: "quiet" },
-  matrix: { n: 7, name: "Priority boxes", blurb: "Do now, Plan, Hand off and Later", theme: "finder" },
-  table: { n: 8, name: "Table", blurb: "A row for each to-do, a column for each detail", theme: "quiet" },
-  week: { n: 9, name: "Week planner", blurb: "A column for each day, Monday to Friday", theme: "ipad" },
-  caseload: { n: 10, name: "By list", blurb: "A card for each of your lists; drag to move", theme: "lilac" },
-  split: { n: 11, name: "List and details", blurb: "The list beside the open to-do, like Mail", theme: "finder" },
-  focus: { n: 12, name: "Focus timer", blurb: "One to-do at a time, with a 25-minute timer", theme: "quiet" },
-  compact: { n: 13, name: "Compact", blurb: "Thin rows to see the most at once", theme: "night" },
-  cards: { n: 14, name: "Sticky notes", blurb: "Each to-do as a colored card", theme: "lilac" },
 };
-/** The surface a design is drawn on now: Compact follows the app, light in day mode and dark in night mode
- *  (Dec 5, 2026); the others keep their own. */
-export const designTheme = (d: TaskDesign, night: boolean): DesignTheme => (d === "compact" ? (night ? "night" : "quiet") : TASK_DESIGN_INFO[d].theme);
+/** The surface the design is drawn on. */
+export const designTheme = (d: TaskDesign, _night: boolean): DesignTheme => TASK_DESIGN_INFO[d].theme;
 
 
 type T = Pick<Task, "id" | "title" | "dueDate" | "done"> & Partial<Pick<Task, "dueTime" | "listId" | "archived" | "doneAt" | "priority" | "student" | "steps" | "status" | "quad" | "color">>;
