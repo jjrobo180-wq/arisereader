@@ -300,6 +300,7 @@ import { REMINDERS_CHANGED, installReminderTaps, scheduleNativeReminders } from 
 import { lockPageScroll } from "@/lib/scrollLock";
 import AppItemMenu from "@/components/hub-pieces/AppItemMenu";
 import AutomationsHost, { announceFired, localToday } from "@/components/AutomationsHost";
+import FeedbackHost from "@/components/FeedbackHost";
 import { runOnChange } from "@shared/automations";
 import { hubToast, useAiOff } from "@/lib/aiOff";
 import { AI_OFF_MESSAGE } from "@shared/aiOff";
@@ -1538,6 +1539,7 @@ function TeacherHubPage() {
     <div ref={hubRootRef} data-phone-look={phoneLook ?? undefined} data-phone-hub={phoneLook ? "work" : undefined} data-phone-night={phoneLook && night ? "" : undefined} data-quiet-page={quiet ? "" : undefined} data-quiet-look={quiet ? layout.menuLook ?? "quiet" : undefined} data-quiet-night={quiet && night ? "" : undefined} className={`${hubLook.look ? "" : "hub-paper hub-lifelook "}min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 text-slate-950 ${night && !hubLook.look ? "hub-night" : ""} ${layout.theme && layout.theme !== "classic" ? `hub-theme-${layout.theme}` : ""} ${hubLook.className}`}
       style={{ ...hubLook.style, "--hub-accent": accent, "--hub-accent-deep": deepenAccent(accent) } as React.CSSProperties}>
       <UpgradeHost hub="work" />
+      <FeedbackHost hub={space?.name ?? "WorkHub"} />
       <AutomationsHost hub="work" lists={workspace.taskLists ?? []} set={(workspace as any).automations} onChange={(automations) => setWorkspace((prev) => ({ ...prev, automations }))} />
       {canUseHub && loaded && !loadError && !needsPlan && <AppWalkthrough userId={user.id} hub="work" space="work" arise={user.role === "teacher" || user.role === "parent"}
         place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : tab === "overview" ? "home" : `tab:${tab}`}

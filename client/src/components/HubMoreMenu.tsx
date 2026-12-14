@@ -2,7 +2,7 @@
 // same items in the same order in both hubs, in groups so it's easy to find things. The tab bar's You
 // sheet (PhoneTabBar) shows the same items.
 import { useEffect, useRef, type ReactNode } from "react";
-import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
+import { Bell, BellRing, HeartPulse, HelpCircle, Link2, Lock, LogOut, Maximize2, MessageSquareWarning, Plug, Moon, Settings2, ShieldCheck, ShoppingBag, Smartphone, Sparkles, Sun, Workflow } from "lucide-react";
 import { aiOffNow } from "@/lib/aiOff";
 import { setFocusMode } from "@/lib/focusMode";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -16,6 +16,8 @@ export const WALKTHROUGH_EVENT = "arise:walkthrough";
 export const OPEN_AUTOMATIONS_EVENT = "arise:automations-open";
 /** Asks to switch the AI off or on (AutomationsHost does it, with the account's sign-in). */
 export const TOGGLE_AI_EVENT = "arise:ai-toggle";
+/** Opens Feedback & issues (components/FeedbackHost.tsx, in every hub). */
+export const OPEN_FEEDBACK_EVENT = "arise:feedback-open";
 /** Opens the iPhone setup (notifications, iPhone Calendar, Apple Reminders) on its own, from the ⋯ menu. */
 export const IPHONE_SETUP_EVENT = "arise:iphone-setup";
 
@@ -51,6 +53,7 @@ export function hubMoreGroups(o: {
     ] },
     { title: "Help & account", items: [
       { id: "walkthrough", label: "How to use Arise To Do", detail: "The quick tour again", icon: <HelpCircle />, onClick: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
+      { id: "feedback", label: "Feedback & issues", detail: "Report a problem or send an idea", icon: <MessageSquareWarning />, onClick: () => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT)) },
       { id: "privacy", label: "Account & privacy", detail: "Your account, data and deleting it", icon: <ShieldCheck />, onClick: o.privacy },
       { id: "signout", label: "Sign out", icon: <LogOut />, danger: true, onClick: o.signOut },
     ] },
