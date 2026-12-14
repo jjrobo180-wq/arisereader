@@ -111,7 +111,9 @@ struct VisionToast: Identifiable {
 
 @MainActor
 final class VisionModel: ObservableObject {
-    @Published var token: String? = VisionKeychain.read()
+    @Published var token: String? = VisionModel.sample ? "sample" : VisionKeychain.read()
+    /** Launched with -duoSample YES (the simulator screenshots in vision-sim.yml): a made-up family, no account. */
+    static let sample = UserDefaults.standard.bool(forKey: "duoSample")
     @Published var life: VSummary?
     @Published var family: VSummary?
     @Published var work: VWork?
@@ -148,6 +150,11 @@ final class VisionModel: ObservableObject {
 
     func load() async {
         guard token != nil else { return }
+        if Self.sample {
+            life = try? JSONDecoder().decode(VSummary.self, from: Data(visionSampleJSON(Self.today()).utf8))
+            updated = Date(); error = nil
+            return
+        }
         async let f: Void = loadFamily()
         async let w: Void = loadWork()
         do {
@@ -186,6 +193,7 @@ final class VisionModel: ObservableObject {
     /** Sends a change for the hub that's showing. Returns what the server said, or nil (with a message) if it didn't save. */
     @discardableResult
     func act(_ body: [String: Any]) async -> (created: String?, message: String)? {
+        if Self.sample { return (nil, "Saved") }
         let path = hub == .work && work?.available == true ? "/api/tv/work/act" : hub == .family && family != nil ? "/api/tv/family/act" : "/api/arise-todo/tv/act"
         var req = request(path)
         req.httpMethod = "POST"
@@ -338,7 +346,7 @@ enum VisionTab: String, CaseIterable { case today, tasks, calendar, groceries, y
 
 struct VisionRoot: View {
     @EnvironmentObject var model: VisionModel
-    @State private var tab: VisionTab = .today
+    @State private var tab: VisionTab = VisionTab(rawValue: UserDefaults.standard.string(forKey: "visionTab") ?? "") ?? .today
     var body: some View {
         Group {
             if model.token == nil {
@@ -775,4 +783,35 @@ enum VisionQR {
               let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
         return UIImage(cgImage: cg)
     }
+}
+
+// MARK: - A made-up family for the simulator screenshots (-duoSample YES)
+
+func visionSampleJSON(_ day: String) -> String {
+    let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"
+    let base = f.date(from: day) ?? Date()
+    func d(_ n: Int) -> String { f.string(from: Calendar.current.date(byAdding: .day, value: n, to: base) ?? base) }
+    return """
+    {"name":"Jeremy Smith","day":"\(day)",
+     "tasks":[
+      {"id":"t1","title":"Renew car registration","due":"\(d(-2))","time":"","list":"Errands","who":"Jeremy"},
+      {"id":"t2","title":"Take out the recycling","due":"\(day)","time":"19:00","list":"Home","who":"Leo"},
+      {"id":"t3","title":"Sign Ava's field trip form","due":"\(day)","time":"","list":"School","who":"Jeremy"},
+      {"id":"t4","title":"Grocery run: milk, eggs, apples","due":"\(day)","time":"17:30","list":"Errands","who":""},
+      {"id":"t5","title":"Science project poster","due":"\(d(2))","time":"","list":"School","who":"Ava"},
+      {"id":"t6","title":"Call the dentist","due":"\(d(3))","time":"10:00","list":"Home","who":"Jeremy"},
+      {"id":"t7","title":"Fix the porch light","due":"","time":"","list":"Home","who":""}],
+     "events":[
+      {"date":"\(day)","title":"Soccer practice","time":"16:00","endTime":"17:30","location":"Riverside Park","color":"#10b981"},
+      {"date":"\(day)","title":"Family movie night","time":"19:30","endTime":"","location":"Living room","color":"#7566e8"},
+      {"date":"\(d(1))","title":"Piano lesson","time":"15:30","endTime":"","location":"","color":"#ec4899"},
+      {"date":"\(d(3))","title":"Parent-teacher night","time":"18:00","endTime":"","location":"Lincoln Elementary","color":"#f59e0b"},
+      {"date":"\(d(5))","title":"Grandma's birthday","time":"","endTime":"","location":"","color":"#e11d48"}],
+     "chores":[
+      {"id":"c1","title":"Feed the dog","who":"Leo","emoji":"🦖","color":"#10b981","points":2,"done":true},
+      {"id":"c2","title":"Unload dishwasher","who":"Ava","emoji":"🦄","color":"#ec4899","points":3,"done":false},
+      {"id":"c3","title":"Make your bed","who":"Leo","emoji":"🦖","color":"#10b981","points":1,"done":false},
+      {"id":"c4","title":"Water the plants","who":"","emoji":"","color":"","points":1,"done":false}],
+     "apps":{"grocery":[{"id":"g1","name":"Milk","qty":"1 gal","aisle":"Dairy"},{"id":"g2","name":"Eggs","qty":"18","aisle":"Dairy"},{"id":"g3","name":"Apples","qty":"6","aisle":"Produce"},{"id":"g4","name":"Spinach","qty":"","aisle":"Produce"},{"id":"g5","name":"Pasta","qty":"2 boxes","aisle":"Pantry"},{"id":"g6","name":"Tortillas","qty":"","aisle":"Pantry"}]}}
+    """
 }

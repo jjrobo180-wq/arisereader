@@ -98,3 +98,19 @@ test("the signed release adds Vision Pro to the listing, then archives, validate
   assert.equal(step.match(/APPROVED_UPLOAD: .*/)?.[0], tv.match(/APPROVED_UPLOAD: .*/)?.[0]);
   assert.match(read(".github/scripts/add_tvos_platform.py"), /platform = os\.environ\.get\("PLATFORM", "TV_OS"\)/);
 });
+
+test("Vision Pro goes to App Review: screenshots from its simulator, and the submit script knows visionOS", () => {
+  const sim = read(".github/workflows/vision-sim.yml");
+  assert.match(sim, /xcodebuild -downloadPlatform visionOS/);
+  assert.match(sim, /-sdk xrsimulator -destination 'generic\/platform=visionOS Simulator'/);
+  assert.match(sim, /shot 1-today -duoSample YES -visionTab today/);
+  const app = read("native/duo-vision/DuoVisionApp.swift");
+  assert.match(app, /static let sample = UserDefaults\.standard\.bool\(forKey: "duoSample"\)/);
+  assert.match(app, /UserDefaults\.standard\.string\(forKey: "visionTab"\)/);
+  const py = read(".github/scripts/app_store_submit.py");
+  assert.match(py, /PLATFORM = \(os\.environ\.get\("PLATFORM"\) or "IOS"\)\.strip\(\)\.upper\(\)/);
+  assert.ok(!/"filter\[platform\]": "IOS"\}/.test(py.replace('"filter[platform]": "IOS", "limit": 10', "")), "every lookup uses PLATFORM");
+  assert.match(py, /"screenshotDisplayType": "APP_APPLE_VISION_PRO"/);
+  assert.match(py, /arisetodo\.com\/tv/, "the reviewer is told how the headset signs in");
+  assert.match(read(".github/workflows/app-store-submit.yml"), /PLATFORM: \$\{\{ github\.event\.inputs\.platform \|\| 'IOS' \}\}/);
+});

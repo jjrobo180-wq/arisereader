@@ -1,0 +1,72 @@
+name: Apple Vision Pro app (simulator screenshots)
+# Builds Arise To Do for Apple Vision Pro (native/duo-vision) for the visionOS simulator, without Apple signing, opens
+# it with a made-up family (-duoSample YES: no account) on each tab, and keeps the screenshots as the "vision-shots"
+# artifact. They're what the App Store listing's Apple Vision Pro screenshots are made from
+# (store/com.arisereader.arisetodo/vision/, uploaded by .github/scripts/app_store_submit.py with PLATFORM=VISION_OS).
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'native/duo-vision/**'
+      - '.github/workflows/vision-sim.yml'
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode 27
+        shell: bash
+        run: |
+          X=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -1 || true)
+          if [[ -z "$X" ]]; then X=$(xcode-select -p | sed 's#/Contents/Developer$##'); fi
+          echo "DEVELOPER_DIR=$X/Contents/Developer" >> "$GITHUB_ENV"
+      - name: The visionOS simulator
+        run: |
+          set -uo pipefail
+          if ! xcrun simctl list runtimes | grep -q visionOS; then xcodebuild -downloadPlatform visionOS; fi
+          xcrun simctl list runtimes | grep visionOS
+      - name: A stand-in project with the Vision Pro app
+        run: |
+          set -euo pipefail
+          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION' 2>/dev/null || gem install xcodeproj --no-document --user-install
+          mkdir -p "$RUNNER_TEMP/c/App"
+          cd "$RUNNER_TEMP/c"
+          ruby -rxcodeproj -e 'p = Xcodeproj::Project.new("App.xcodeproj"); t = p.new_target(:application, "App", :ios, "16.0"); t.build_configurations.each { |c| c.build_settings["MARKETING_VERSION"] = "1.0"; c.build_settings["CURRENT_PROJECT_VERSION"] = "1" }; p.save'
+          ruby "$GITHUB_WORKSPACE/.github/scripts/add_companion.rb" App.xcodeproj --kind vision --name DuoVision --display "Arise To Do" --host com.arisereader.arisetodo --sources native/duo-vision/DuoVisionApp.swift --assets native/duo-vision/Assets.xcassets
+      - name: Compile
+        working-directory: ${{ runner.temp }}/c
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme DuoVision -configuration Debug -sdk xrsimulator -destination 'generic/platform=visionOS Simulator' -derivedDataPath d CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || { grep -E "error:" build.log | head -30; exit 1; }
+      - name: Screenshots
+        working-directory: ${{ runner.temp }}/c
+        run: |
+          set +e
+          mkdir -p out
+          V=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin); print(next((x['udid'] for k,g in sorted(d['devices'].items(), reverse=True) if 'xrOS' in k or 'visionOS' in k for x in g), ''))")
+          if [[ -z "$V" ]]; then
+            RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; print(next((r['identifier'] for r in json.load(sys.stdin)['runtimes'] if 'xrOS' in r['identifier'] or 'visionOS' in r['name']), ''))")
+            DT=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys; print(next((t['identifier'] for t in json.load(sys.stdin)['devicetypes'] if 'Vision' in t['name']), ''))")
+            V=$(xcrun simctl create "Vision Pro" "$DT" "$RT")
+          fi
+          echo "Simulator: $V"
+          xcrun simctl boot "$V"; xcrun simctl bootstatus "$V" -b
+          sleep 20
+          xcrun simctl install "$V" d/Build/Products/Debug-xrsimulator/DuoVision.app
+          shot() { xcrun simctl terminate "$V" com.arisereader.arisetodo 2>/dev/null; xcrun simctl launch "$V" com.arisereader.arisetodo "${@:2}"; sleep 18; xcrun simctl io "$V" screenshot "out/vision-$1.png"; }
+          shot 1-today -duoSample YES -visionTab today
+          shot 2-tasks -duoSample YES -visionTab tasks
+          shot 3-calendar -duoSample YES -visionTab calendar
+          shot 4-groceries -duoSample YES -visionTab groceries
+          shot 5-you -duoSample YES -visionTab you
+          shot 6-sign-in -duoSample NO
+          xcrun simctl spawn "$V" launchctl list | grep arisetodo >/dev/null || echo "::warning title=Vision Pro::the app wasn't running at the end"
+          ls -la out
+          sips -g pixelWidth -g pixelHeight out/*.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vision-shots
+          path: ${{ runner.temp }}/c/out

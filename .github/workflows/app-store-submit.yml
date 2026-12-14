@@ -15,6 +15,10 @@ on:
         description: check, submit, or replace (take back the version waiting for review and send the newest build)
         required: true
         default: check
+      platform:
+        description: IOS (iPhone and iPad) or VISION_OS (Apple Vision Pro)
+        required: false
+        default: IOS
       version:
         description: Version number for the App Store (blank = the build's own)
         required: false
@@ -40,6 +44,7 @@ jobs:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           BUNDLE: ${{ github.event.inputs.bundle || 'com.arisereader.reader' }}
           MODE: ${{ github.event.inputs.mode || 'check' }}
+          PLATFORM: ${{ github.event.inputs.platform || 'IOS' }}
           VERSION: ${{ github.event.inputs.version || '' }}
           WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}
           # A branch can carry App Review files (the screen recording) in app-review/; they're attached before submitting.
