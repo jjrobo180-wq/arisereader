@@ -57,14 +57,15 @@ export type DEl = {
   qr?: string;
 };
 export type DPage = { id: string; bg: string; bgImage?: string; elements: DEl[] };
-export type Design = { v: 1; size: string; w: number; h: number; pages: DPage[]; uploads: string[] };
+export type Design = { v: 1; size: string; w: number; h: number; pages: DPage[]; uploads: string[];
+  /** Its words were checked once for ones that can't be seen (inkVisible, Dec 13, 2026). */ inked?: 1 };
 
 let n = 0;
 export const dId = () => `d${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 export const blankDesign = (sizeId = "ig-post", bg = "#ffffff"): Design => {
   const s = sizeOf(sizeId) || SIZES[0];
-  return { v: 1, size: s.id, w: s.w, h: s.h, pages: [{ id: dId(), bg, elements: [] }], uploads: [] };
+  return { v: 1, size: s.id, w: s.w, h: s.h, pages: [{ id: dId(), bg, elements: [] }], uploads: [], inked: 1 };
 };
 
 // ─── Colors and backgrounds ───
@@ -327,7 +328,51 @@ export function cleanDesign(raw: any): Design {
     elements: (Array.isArray(p.elements) ? p.elements : []).slice(0, LIMITS.elements).map(cleanEl).filter((e: DEl | null): e is DEl => !!e),
   }));
   const uploads = (Array.isArray(raw.uploads) ? raw.uploads : []).filter((u: unknown) => okSrc(u) && (u as string).length <= LIMITS.src).slice(0, LIMITS.uploads);
-  return { v: 1, size, w, h, pages: pages.length ? pages : [{ id: dId(), bg: "#ffffff", elements: [] }], uploads };
+  const out: Design = { v: 1, size, w, h, pages: pages.length ? pages : [{ id: dId(), bg: "#ffffff", elements: [] }], uploads, inked: 1 };
+  // Once for each design made before Dec 13, 2026: words that couldn't be seen on what's behind them. The screen used
+  // to show them dark (a safety net, client/src/lib/contrastGuard.ts) while the saved picture kept them invisible; now
+  // the screen shows the real colors, so they become the dark (or white) the screen showed. Never again after that,
+  // so a color you pick is always the one you get.
+  if (raw.inked !== 1) out.pages = out.pages.map(inkVisible);
+  return out;
+}
+
+const hexRgb = (c: string): number[] | null => {
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+const luminance = (c: number[]) => { const v = c.map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+export const contrastOf = (a: number[], b: number[]) => { const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const fillColors = (fill: string): number[][] => (gradientParts(fill)?.stops ?? [fill]).map(hexRgb).filter((c): c is number[] => !!c);
+
+/** What a text element sits on: the fill of the topmost shape under its middle, or the page. Null on a picture. */
+export function behindText(page: DPage, i: number): string | null {
+  const e = page.elements[i], cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  for (let j = i - 1; j >= 0; j--) {
+    const s = page.elements[j];
+    if (cx < s.x || cx > s.x + s.w || cy < s.y || cy > s.y + s.h) continue;
+    if (s.type === "image") return null;
+    if ((s.type === "shape" || s.type === "qr") && s.fill && s.fill !== "none" && (s.opacity ?? 1) > 0.6) return s.fill;
+  }
+  return page.bgImage ? null : page.bg;
+}
+
+/** Words that can't be seen on what's behind them (under 2:1) become dark or white, whichever reads. */
+export function inkVisible(page: DPage): DPage {
+  let changed = false;
+  const elements = page.elements.map((e, i) => {
+    if (e.type !== "text" || e.highlight || !e.color) return e;
+    const fg = hexRgb(e.color), under = behindText(page, i);
+    if (!fg || !under) return e;
+    const bgs = fillColors(under);
+    if (!bgs.length || Math.min(...bgs.map((b) => contrastOf(fg, b))) >= 2) return e;
+    const dark = Math.min(...bgs.map((b) => contrastOf([17, 17, 17], b))), light = Math.min(...bgs.map((b) => contrastOf([255, 255, 255], b)));
+    changed = true;
+    return { ...e, color: dark >= light ? "#111111" : "#ffffff" };
+  });
+  return changed ? { ...page, elements } : page;
 }
 
 /** A design's text, for search and its name (the biggest words on the first page). */

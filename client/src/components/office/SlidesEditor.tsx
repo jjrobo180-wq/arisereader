@@ -35,7 +35,8 @@ export function SlideView({ slide, theme, scale, children, onPointerDown, editin
 }) {
   const bg = slide.bg || theme.bg;
   const grad = !slide.bg && theme.bg2 ? `linear-gradient(135deg, ${theme.bg} 0%, ${theme.bg2} 100%)` : bg;
-  return <div className={`relative overflow-hidden ${className}`} style={{ width: CW * scale, height: CH * scale, ...style }} onPointerDown={(e) => onPointerDown?.(e, null)}>
+  // data-user-content: the slide's own colors are never changed on screen (lib/contrastGuard.ts).
+  return <div data-user-content className={`relative overflow-hidden ${className}`} style={{ width: CW * scale, height: CH * scale, ...style }} onPointerDown={(e) => onPointerDown?.(e, null)}>
     <div className="absolute left-0 top-0 origin-top-left" style={{ width: CW, height: CH, transform: `scale(${scale})`, background: grad, fontFamily: `'${theme.body}', Arial, sans-serif` }}>
       {slide.elements.map((e, i) => <ElementView key={e.id} el={e} theme={theme} editing={editingId === e.id} editRef={editingId === e.id ? editRef : undefined} onPointerDown={onPointerDown} hidden={animStep !== undefined && e.anim && e.anim !== "none" ? i >= 0 && animIndex(slide, e) >= animStep : false} />)}
       {children}

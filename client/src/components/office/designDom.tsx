@@ -83,7 +83,9 @@ export function PageView({ design, page, scale, children, onBgDown, onElDown, on
   onElDown?: (e: RPointerEvent, el: DEl) => void; onElDouble?: (el: DEl) => void; editingId?: string | null; editRef?: React.RefObject<HTMLDivElement>;
   live?: Map<string, DEl> | null; frameHints?: boolean; className?: string; style?: CSSProperties;
 }) {
-  return <div className={`relative overflow-hidden ${className}`} style={{ width: design.w * scale, height: design.h * scale, ...style }} onPointerDown={onBgDown}>
+  // data-user-content: the page's own colors are never changed on screen (lib/contrastGuard.ts), so what you see is
+  // what is saved.
+  return <div data-user-content className={`relative overflow-hidden ${className}`} style={{ width: design.w * scale, height: design.h * scale, ...style }} onPointerDown={onBgDown}>
     <div className="absolute left-0 top-0 origin-top-left" style={{ width: design.w, height: design.h, transform: `scale(${scale})`, background: fillCss(page.bg) }}>
       {page.bgImage && <img src={page.bgImage} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />}
       {page.elements.map((e) => { const shown = live?.get(e.id) || e; return <ElView key={e.id} el={shown} editing={editingId === e.id} editRef={editingId === e.id ? editRef : undefined} onDown={onElDown} onDouble={onElDouble} frameHint={frameHints} />; })}
