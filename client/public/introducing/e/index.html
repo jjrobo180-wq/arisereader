@@ -23,15 +23,15 @@ body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe 
 @media (prefers-color-scheme:dark){:root{--bg:#000;--bg2:#141416;--t:#f5f5f7;--s:#98989d;--l:#2c2c2e}}
 body{background:var(--bg);color:var(--t)}a{color:#7c3aed}@media (prefers-color-scheme:dark){a{color:#c4b5fd}}
 .w{max-width:1080px;margin:0 auto;padding:0 22px}.c{text-align:center}
-.g{background:linear-gradient(90deg,#7c3aed,#db2777 50%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.g{background:linear-gradient(90deg,#7c3aed,#db2777 50%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent}span.g{padding:0 .1em;margin:0 -.1em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .hero{padding:90px 0 40px}.hero small{font-size:15px;font-weight:700;color:var(--s)}
 h1{font-size:clamp(48px,10vw,120px);line-height:.92;letter-spacing:-.055em;font-weight:900;margin:14px 0 22px}
 .lede{font-size:clamp(19px,2.6vw,26px);line-height:1.35;max-width:780px;margin:0 auto;font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:56px 0}
-.tile{border-radius:28px;background:var(--bg2);padding:30px;overflow:hidden;position:relative}
+.tile{border-radius:28px;background:var(--bg2);padding:30px;overflow:hidden;position:relative;container-type:inline-size}
 .s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}
 .tile .k{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--s)}
-.tile .num{font-size:clamp(46px,7vw,84px);font-weight:900;letter-spacing:-.05em;line-height:1;margin:12px 0 8px}
+.tile .num{font-size:clamp(40px,7vw,84px);font-size:clamp(40px,min(7vw,19cqi),84px);white-space:nowrap;font-weight:900;letter-spacing:-.05em;line-height:1;margin:12px 0 8px}
 .tile p{margin:0;color:var(--s);line-height:1.5;font-size:17px}.tile h3{font-size:26px;letter-spacing:-.02em;margin:10px 0 8px;line-height:1.15}
 .tile.photo{padding:0;min-height:480px}.tile.photo img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;position:absolute;inset:0}
 .tile.photo .over{position:absolute;left:0;right:0;bottom:0;padding:28px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78))}
