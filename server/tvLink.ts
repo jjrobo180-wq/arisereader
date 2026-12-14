@@ -219,7 +219,7 @@ function lifeApps(family: Family, day: string, on: (s: Parameters<typeof isOn>[0
   };
   const kitchen = on("kitchen");
   return {
-    grocery: on("grocery") || kitchen ? family.groceries.filter((g) => !g.checked).slice(0, 60).map((g) => ({ name: g.name.slice(0, 60), qty: g.qty.slice(0, 20), aisle: g.aisle.slice(0, 30) })) : null,
+    grocery: on("grocery") || kitchen ? family.groceries.filter((g) => !g.checked).slice(0, 60).map((g) => ({ id: g.id, name: g.name.slice(0, 60), qty: g.qty.slice(0, 20), aisle: g.aisle.slice(0, 30) })) : null,
     meals: on("meals") || kitchen ? week.map((d) => ({ date: d, meals: family.meals.filter((m) => m.date === d).sort((a, b) => ["breakfast", "lunch", "dinner"].indexOf(a.slot) - ["breakfast", "lunch", "dinner"].indexOf(b.slot))
       .map((m) => ({ slot: m.slot, text: (m.text || family.recipes.find((r) => r.id === m.recipeId)?.title || "").slice(0, 80) })).filter((m) => m.text) })) : null,
     countdowns: on("countdowns") ? family.countdowns.filter((c) => c.date >= day).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 12)

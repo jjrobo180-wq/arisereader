@@ -217,7 +217,7 @@ jobs:
             echo "::warning title=Share to Arise To Do::No usable profile for com.arisereader.arisetodo.share. Building without the share extension."
           fi
           if [[ -n "$USE_ENT" ]]; then echo "HEALTH_ENTITLEMENTS=CODE_SIGN_ENTITLEMENTS=App/App.entitlements" >> "$GITHUB_ENV"; else echo "HEALTH_ENTITLEMENTS=" >> "$GITHUB_ENV"; fi
-      - name: Profiles for the Apple Watch and Apple TV apps
+      - name: Profiles for the Apple Watch, Apple TV and Apple Vision Pro apps
         env:
           APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -228,6 +228,8 @@ jobs:
           # as the iPhone app (one App Store listing) with a tvOS profile.
           SEED_PROFILE="$RUNNER_TEMP/profile.mobileprovision" CREATE_APP_ID="Arise Duo Watch" python3 .github/scripts/apple_signing.py com.arisereader.arisetodo.watchkitapp "$RUNNER_TEMP/watch.mobileprovision"
           python3 .github/scripts/add_tvos_platform.py com.arisereader.arisetodo
+          # Apple Vision Pro: the same App ID and listing; the iPhone app's App Store profile covers visionOS.
+          PLATFORM=VISION_OS python3 .github/scripts/add_tvos_platform.py com.arisereader.arisetodo
           SEED_PROFILE="$RUNNER_TEMP/profile.mobileprovision" PROFILE_TYPE=TVOS_APP_STORE python3 .github/scripts/apple_signing.py com.arisereader.arisetodo "$RUNNER_TEMP/tv.mobileprovision"
           for kind in watch tv; do
             f="$RUNNER_TEMP/$kind.mobileprovision"
@@ -259,6 +261,11 @@ jobs:
           if [[ -n "${TV_PROFILE_NAME:-}" ]]; then
             (cd ../.. && COMPANION_PROFILE="$TV_PROFILE_NAME" ruby .github/scripts/add_companion.rb "$OLDPWD/ios/App/App.xcodeproj" --kind tv --name DuoTV --display "Arise To Do" --host com.arisereader.arisetodo --sources native/duo-tv/DuoTVApp.swift --tv-assets native/duo-tv/Assets.xcassets)
             echo "TV_ADDED=1" >> "$GITHUB_ENV"
+          fi
+          # Apple Vision Pro (native/duo-vision): archived on its own below, like the TV app.
+          if [[ -n "${PROFILE_NAME:-}" ]]; then
+            (cd ../.. && COMPANION_PROFILE="$PROFILE_NAME" ruby .github/scripts/add_companion.rb "$OLDPWD/ios/App/App.xcodeproj" --kind vision --name DuoVision --display "Arise To Do" --host com.arisereader.arisetodo --sources native/duo-vision/DuoVisionApp.swift --assets native/duo-vision/Assets.xcassets)
+            echo "VISION_ADDED=1" >> "$GITHUB_ENV"
           fi
       - name: Add Share to Arise To Do (signed)
         if: env.WIDGETS == '1' && env.SHARE == '1'
@@ -393,6 +400,32 @@ jobs:
           xcrun altool --validate-app -f "${IPA[0]}" -t appletvos --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
           if [[ "$APPROVED_UPLOAD" == "true" ]]; then
             xcrun altool --upload-app -f "${IPA[0]}" -t appletvos --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+          fi
+      - name: Vision Pro build (archive, validate, and upload with the same approval)
+        if: env.VISION_ADDED == '1'
+        continue-on-error: true
+        working-directory: arisetodo/ios-app
+        env:
+          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          security unlock-keychain -p "" "$RUNNER_TEMP/arisetodo.keychain-db"
+          # The runner may not have the visionOS platform installed yet.
+          if ! xcodebuild -showsdks 2>/dev/null | grep -q xros; then xcodebuild -downloadPlatform visionOS; fi
+          xcodebuild -project ios/App/App.xcodeproj -scheme DuoVision -configuration Release -destination 'generic/platform=visionOS' -archivePath "$RUNNER_TEMP/DuoVision.xcarchive" archive
+          python3 - <<'PY'
+          import os, plistlib
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "VisionExportOptions.plist"), "wb") as f:
+              plistlib.dump({"method": "app-store-connect", "destination": "export", "signingStyle": "manual", "teamID": "6TYWWNKX6P",
+                             "provisioningProfiles": {"com.arisereader.arisetodo": os.environ["PROFILE_NAME"]}}, f)
+          PY
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/DuoVision.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/VisionExportOptions.plist" -exportPath "$RUNNER_TEMP/vision-export"
+          IPA=("$RUNNER_TEMP"/vision-export/*.ipa)
+          xcrun altool --validate-app -f "${IPA[0]}" -t visionos --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+          if [[ "$APPROVED_UPLOAD" == "true" ]]; then
+            xcrun altool --upload-app -f "${IPA[0]}" -t visionos --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
           fi
       - name: Remove temporary signing keychain
         if: always()

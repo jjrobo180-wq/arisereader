@@ -1,4 +1,5 @@
-// arisetodo.com/tv: sign in Arise Duo on an Apple TV by typing the code the TV shows (server/tvLink.ts).
+// arisetodo.com/tv: sign in Arise Duo on an Apple TV, or Arise To Do on Apple Vision Pro (native/duo-vision), by typing
+// the code it shows (server/tvLink.ts).
 // Signed out, it sends you to sign in first and back here.
 import { useState, type FormEvent } from "react";
 import { Tv, Check } from "lucide-react";
@@ -30,24 +31,24 @@ export default function TvLink() {
     <main className="min-h-screen bg-[#f6f7fc] px-4 py-16 text-slate-900">
       <div className="mx-auto max-w-md rounded-3xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white"><Tv size={28} /></div>
-        <h1 className="text-2xl font-bold">Sign in your Apple TV</h1>
+        <h1 className="text-2xl font-bold">Sign in your Apple TV or Vision Pro</h1>
         {!user ? (
           <>
-            <p className="mt-2 text-slate-600">Sign in here first, then type the code your TV is showing.</p>
+            <p className="mt-2 text-slate-600">Sign in here first, then type the code your TV or Vision Pro is showing.</p>
             <a className="mt-6 inline-flex rounded-xl bg-slate-900 px-5 py-3 font-semibold text-white" href="#/signin" onClick={() => { try { sessionStorage.setItem("tv_link_code", code); } catch { /* comes back without the code */ } }}>Sign in</a>
           </>
         ) : done ? (
           <div className="mt-4 flex items-start gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-900">
             <Check className="mt-0.5 shrink-0" />
-            <p>Your Apple TV is signed in as <b>{user.displayName || user.username}</b>. It will show your day in a moment.</p>
+            <p>Your device is signed in as <b>{user.displayName || user.username}</b>. It will show your day in a moment.</p>
           </div>
         ) : (
           <form onSubmit={send}>
-            <p className="mt-2 text-slate-600">Open Arise To Do or Cooked on your Apple TV and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
+            <p className="mt-2 text-slate-600">Open Arise To Do or Cooked on your Apple TV, or Arise To Do on Apple Vision Pro, and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
-              inputMode="text" autoCapitalize="characters" autoComplete="one-time-code" aria-label="Code from your TV"
+              inputMode="text" autoCapitalize="characters" autoComplete="one-time-code" aria-label="Code from your TV or Vision Pro"
               placeholder="K7QX2M"
               className="mt-6 w-full rounded-2xl border border-slate-300 px-4 py-4 text-center font-mono text-3xl tracking-[0.4em] outline-none focus:border-slate-900"
             />

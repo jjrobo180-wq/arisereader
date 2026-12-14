@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
-# Adds an Apple Watch or Apple TV app to a generated Capacitor project (the Arise apps' companions:
-# native/duo-watch, native/fit-watch, native/notes-watch, native/duo-tv, native/fit-tv).
+# Adds an Apple Watch, Apple TV or Apple Vision Pro app to a generated Capacitor project (the Arise apps'
+# companions: native/duo-watch, native/fit-watch, native/notes-watch, native/duo-tv, native/fit-tv, native/duo-vision).
 #
-#   ruby add_companion.rb <App.xcodeproj> --kind watch|tv --name DuoWatch --display "Arise To Do"
+#   ruby add_companion.rb <App.xcodeproj> --kind watch|tv|vision --name DuoWatch --display "Arise To Do"
 #        --host com.arisereader.arisetodo [--bundle <id>] --sources a.swift,b.swift [--resources x.json]
 #        [--icon icon-1024.png] [--embed] [--healthkit] [--mic]
 #
@@ -13,6 +13,10 @@
 #   tv     tvOS 17+, the same bundle id as the iPhone app unless --bundle (one App Store listing). Its icon
 #          and Top Shelf come from native/tv-app/make_tv_assets.py --icon (run here when Pillow is there,
 #          otherwise a plain icon set is written so the build still works).
+#   vision visionOS 2.0+ (SDKROOT xros, TARGETED_DEVICE_FAMILY 7), the same bundle id as the iPhone app unless
+#          --bundle (one App Store listing, signed with the iPhone app's App Store profile, which covers visionOS).
+#          Its layered icon comes from --assets (native/duo-vision/Assets.xcassets, AppIcon.solidimagestack). It
+#          can open more than one window (UIApplicationSupportsMultipleScenes), to place around the room.
 # Signing (Release): SIGN_TEAM and COMPANION_PROFILE (a provisioning profile name) in the environment.
 # A scheme named after the target is saved, so `xcodebuild -scheme <name>` builds or archives it.
 require "xcodeproj"
@@ -20,7 +24,7 @@ require "fileutils"
 require "optparse"
 
 opts = { sources: [], resources: [] }
-project_path = ARGV.shift or abort "usage: add_companion.rb <App.xcodeproj> --kind watch|tv ..."
+project_path = ARGV.shift or abort "usage: add_companion.rb <App.xcodeproj> --kind watch|tv|vision ..."
 OptionParser.new do |o|
   o.on("--kind KIND") { |v| opts[:kind] = v }
   o.on("--name NAME") { |v| opts[:name] = v }
@@ -31,12 +35,15 @@ OptionParser.new do |o|
   o.on("--resources LIST") { |v| opts[:resources] = v.split(",") }
   o.on("--icon PATH") { |v| opts[:icon] = v }
   o.on("--tv-assets DIR") { |v| opts[:tv_assets] = v }
+  o.on("--assets DIR") { |v| opts[:tv_assets] = v }
   o.on("--embed") { opts[:embed] = true }
   o.on("--healthkit") { opts[:healthkit] = true }
   o.on("--mic") { opts[:mic] = true }
 end.parse!(ARGV)
 %i[kind name display host].each { |k| abort "--#{k} is needed" unless opts[k] }
+abort "--kind must be watch, tv or vision" unless %w[watch tv vision].include?(opts[:kind])
 watch = opts[:kind] == "watch"
+vision = opts[:kind] == "vision"
 root = File.expand_path("../..", __dir__)
 abs = ->(p) { File.expand_path(p, root) }
 name = opts[:name]
@@ -85,7 +92,7 @@ if watch
   end
 else
   src = opts[:tv_assets] && abs.(opts[:tv_assets])
-  abort "--tv-assets #{src} is missing (make it with native/tv-app/make_tv_assets.py)" unless src && File.directory?(src)
+  abort "--#{vision ? 'assets' : 'tv-assets'} #{src} is missing#{vision ? '' : ' (make it with native/tv-app/make_tv_assets.py)'}" unless src && File.directory?(src)
   FileUtils.cp_r(src, assets)
 end
 
@@ -114,6 +121,9 @@ if watch
     # Recording with the screen off: UIBackgroundModes "audio" (App Store Connect rejects "audio" in WKBackgroundModes).
     info["UIBackgroundModes"] = ["audio"]
   end
+elsif vision
+  # Windows of its own (Tasks, Calendar, Groceries) to place around the room need more than one scene.
+  info["UIApplicationSceneManifest"] = { "UIApplicationSupportsMultipleScenes" => true, "UIApplicationPreferredDefaultSceneSessionRole" => "UIWindowSceneSessionRoleApplication", "UISceneConfigurations" => {} }
 else
   info["UILaunchScreen"] = {}
   info["UIRequiredDeviceCapabilities"] = ["arm64"]
@@ -123,8 +133,11 @@ if opts[:healthkit]
   write_plist(File.join(dir, "#{name}.entitlements"), { "com.apple.developer.healthkit" => true, "com.apple.developer.healthkit.access" => [] })
 end
 
-platform = watch ? :watchos : :tvos
-target = proj.new_target(:application, name, platform, watch ? "10.0" : "17.0")
+# xcodeproj knows visionOS only in newer versions; otherwise the target starts as an iOS one and the settings
+# below make it visionOS.
+vision_known = Xcodeproj::Constants.const_defined?(:LAST_KNOWN_VISIONOS_SDK)
+platform = watch ? :watchos : vision ? (vision_known ? :visionos : :ios) : :tvos
+target = proj.new_target(:application, name, platform, watch ? "10.0" : vision ? (vision_known ? "2.0" : "17.0") : "17.0")
 group = proj.main_group.new_group(name, name)
 swift = files.select { |f| f.end_with?(".swift") }
 other = files.reject { |f| f.end_with?(".swift") }
@@ -150,6 +163,13 @@ target.build_configurations.each do |c|
     s["TARGETED_DEVICE_FAMILY"] = "4"
     s["WATCHOS_DEPLOYMENT_TARGET"] = "10.0"
     s["SKIP_INSTALL"] = "YES"
+    s["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
+  elsif vision
+    s.delete("IPHONEOS_DEPLOYMENT_TARGET")
+    s["SDKROOT"] = "xros"
+    s["SUPPORTED_PLATFORMS"] = "xros xrsimulator"
+    s["TARGETED_DEVICE_FAMILY"] = "7"
+    s["XROS_DEPLOYMENT_TARGET"] = "2.0"
     s["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
   else
     s["SDKROOT"] = "appletvos"
@@ -178,4 +198,4 @@ proj.save
 scheme = Xcodeproj::XCScheme.new
 scheme.configure_with_targets(target, nil)
 scheme.save_as(project_path, name, true)
-puts "Added #{name} (#{watch ? 'Apple Watch' : 'Apple TV'}, #{bundle}#{opts[:embed] ? ', inside the iPhone app' : ''})"
+puts "Added #{name} (#{watch ? 'Apple Watch' : vision ? 'Apple Vision Pro' : 'Apple TV'}, #{bundle}#{opts[:embed] ? ', inside the iPhone app' : ''})"

@@ -137,7 +137,7 @@ test("the TV's LifeHub apps: grocery, meals, countdowns, birthdays, habits and r
   const family = { sections: { grocery: true, countdowns: true, birthdays: true }, groceries: [{ id: "g", name: "Milk", qty: "1", aisle: "Dairy", checked: false }, { id: "h", name: "Got it", qty: "", aisle: "", checked: true }],
     countdowns: [{ id: "c", title: "Trip", date: "2026-11-19", emoji: "🏜️", color: "#ea580c" }], birthdays: [{ id: "b", name: "Grandma", month: 11, day: 12, year: 1948, kind: "birthday" }] };
   const s = tvSummary({ family }, "2026-11-07");
-  assert.deepEqual(s.apps.grocery, [{ name: "Milk", qty: "1", aisle: "Dairy" }]);
+  assert.deepEqual(s.apps.grocery, [{ id: "g", name: "Milk", qty: "1", aisle: "Dairy" }], "with its id, to check it off on Vision Pro (Dec 13, 2026)");
   assert.deepEqual(s.apps.countdowns?.map((c) => c.days), [12]);
   assert.deepEqual(s.apps.birthdays?.map((b) => [b.name, b.days, b.turns]), [["Grandma", 5, 78]]);
   assert.equal(s.apps.habits, null, "Habits is off, so the TV has no page for it");
