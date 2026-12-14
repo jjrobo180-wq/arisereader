@@ -10,11 +10,25 @@ test("the page and its photo are in the site's public files, and the page loads 
   assert.match(readFileSync("client/public/introducing/index.html", "utf8"), /jermaine-robinson\.jpg/);
 });
 
-test("/introducing and /introducing/ open that page, before the app's catch-all", () => {
+test("/introducing goes to /introducing/, and /introducing/ answers with the page, never a redirect loop", async () => {
+  const { serveStatic } = await import("../server/static");
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const dir = mkdtempSync(path.join(tmpdir(), "intro-"));
+  mkdirSync(path.join(dir, "introducing")); mkdirSync(path.join(dir, "assets"));
+  writeFileSync(path.join(dir, "introducing", "index.html"), "<h1>Introducing</h1>");
+  writeFileSync(path.join(dir, "index.html"), "app");
+  // Express treats both addresses as one route, like the real server does.
+  const handlers: any[] = [];
+  const app: any = { get: (p: string, h: any) => handlers.push({ p, h }), use: () => {} };
+  serveStatic(app, dir);
+  const route = handlers.find((x) => x.p === "/introducing")!.h;
+  const ask = (url: string) => new Promise<{ redirect?: string; file?: string }>((resolve) => route({ originalUrl: url, url }, { redirect: (_c: number, to: string) => resolve({ redirect: to }), sendFile: (f: string) => resolve({ file: f }) }));
+  assert.deepEqual(await ask("/introducing"), { redirect: "/introducing/" });
+  assert.deepEqual(await ask("/introducing?from=mail"), { redirect: "/introducing/?from=mail" });
+  assert.deepEqual(await ask("/introducing/"), { file: path.join(dir, "introducing", "index.html") });
+  assert.deepEqual(await ask("/introducing/?from=mail"), { file: path.join(dir, "introducing", "index.html") });
   const src = readFileSync("server/static.ts", "utf8");
-  const page = src.indexOf('app.get("/introducing/", (_req, res) => res.sendFile(path.resolve(distPath, "introducing", "index.html")))');
-  const bare = src.indexOf('app.get("/introducing", (req, res) => {');
-  const catchAll = src.indexOf('app.use("/{*path}"');
-  assert.ok(page > 0 && bare > 0 && page < catchAll && bare < catchAll);
-  assert.match(src, /res\.redirect\(301, `\/introducing\/\$\{q \? `\?\$\{q\}` : ""\}`\)/, "keeps the photo's relative link working");
+  assert.ok(src.indexOf('app.get("/introducing"') < src.indexOf('app.use("/{*path}"'));
 });
