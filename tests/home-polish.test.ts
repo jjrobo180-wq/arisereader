@@ -138,6 +138,7 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
   assert.match(home, /<aside class="af-strip" id="reading-gift"/);
   assert.ok(!home.includes("af-give"), "no big gift section any more");
   assert.match(home, /We gave 555 kids <b>\$4,800\+<\/b> of free reading tools\.<span class="af-strip-later"> Now let us organize your life\.<\/span>/);
+  assert.match(home, /<span class="af-strip-short">555 kids got <b>\$4,800\+<\/b> in free reading tools<\/span>/, "one line on a phone (Dec 13, 2026)");
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
   assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
   assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do get checked off\.<\/h3>/);
@@ -178,7 +179,7 @@ test("the App Store band lists every Apple device, with HomeView coming soon (De
 
 test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", () => {
   const html = readFileSync("client/public/educator.html", "utf8");
-  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">iPhone · iPad · Mac · Watch · TV<br>Vision&nbsp;Pro · HomeView<\/span>/ /* Vision Pro and HomeView added Dec 13, 2026 */);
-  assert.match(polish, /@media \(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\}/);
+  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">Now on Vision Pro &amp; HomeView<\/span>/ /* Vision Pro and HomeView added Dec 13, 2026 */);
+  assert.match(polish, /@media \(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\.mn-newpill\{white-space:nowrap/);
   assert.ok(!html.includes("mn-avail"), "option 2's row is gone");
 });
