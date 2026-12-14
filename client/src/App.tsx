@@ -1248,6 +1248,21 @@ function AppRoutes() {
 // Cooked, Cooked PT, the trainer directory and Arise Talk are whole apps of their own on the
 // website too, so the site's side tabs (points, Avatar World) and pop-ups stay off them.
 const FULLSCREEN_GAME_ROUTES = ["/to-do", "/lifehub", "/familyhub", "/family", "/games", "/study", "/paintball-arena", "/aurora-rally", "/skybound-sprint", "/twinlight-run", "/chime-of-aoren", "/present", "/tutorial/present", "/fit", "/trainer", "/trainers", "/talk"];
+// Sticky notes go on any page (the owner, Dec 13, 2026: "the sticky note doesn't show on LifeHub, only WorkHub"):
+// LifeHub, FamilyHub, To Do, Cooked and Talk are on the full-screen list above for the site's pop-ups, but a note is
+// yours, so it shows there too. Only the games (their controls fill the screen) and pages for someone else's visitors
+// (a trainer's website, a client page, a buddy invite) leave them off.
+const NO_STICKY_ROUTES = ["/games", "/study", "/paintball-arena", "/aurora-rally", "/skybound-sprint", "/twinlight-run", "/chime-of-aoren", "/present", "/tutorial/present"];
+export const stickiesAllowedOn = (hash: string) => { const p = hash.replace(/^#/, "").split("?")[0]; return !(NO_STICKY_ROUTES.includes(p) || p.startsWith("/t/") || p.startsWith("/c/") || p === "/buddy" || p.startsWith("/buddy/")); };
+function useStickiesAllowed() {
+  const [on, setOn] = useState(() => stickiesAllowedOn(window.location.hash));
+  useEffect(() => {
+    const update = () => setOn(stickiesAllowedOn(window.location.hash));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  return on;
+}
 function useFullscreenGameRoute() {
   // Trainer websites (#/t/<slug>) belong to the trainer: no Arise pop-ups or install prompts for their visitors.
   const read = () => { const p = window.location.hash.replace(/^#/, "").split("?")[0]; return FULLSCREEN_GAME_ROUTES.includes(p) || p.startsWith("/t/") || p.startsWith("/c/") || p === "/buddy" || p.startsWith("/buddy/"); };
@@ -1269,6 +1284,7 @@ function fitBootBg() {
 function AppInner() {
   const { user, realUser, adminPreviewMode, token } = useAuth();
   const inGame = useFullscreenGameRoute();
+  const stickiesHere = useStickiesAllowed();
   // The Reader first-run tour waits until the account has its plan (the plan page comes first).
   const { plan: readerPlan } = usePlan(isReaderApp() && user && !user.isAdmin ? token : null);
   const isStudent = user && !user.isAdmin && user.role !== 'teacher' && user.role !== 'parent' && user.role !== 'todo';
@@ -1317,8 +1333,8 @@ function AppInner() {
         <EyeGazeSiteShell>
           <ClubPlayGate><AppRoutes /></ClubPlayGate>
           <EyeGazeCelebrations />
-          {/* Sticky notes on any page, for everyone signed in to Arise To Do (not students, not in a game). */}
-          {overlays && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
+          {/* Sticky notes on any page, LifeHub and FamilyHub too, for everyone signed in to Arise To Do (not students, not in a game). */}
+          {stickiesHere && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
         </EyeGazeSiteShell>
       </Router>
     </>
