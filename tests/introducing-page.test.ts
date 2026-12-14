@@ -32,3 +32,16 @@ test("/introducing goes to /introducing/, and /introducing/ answers with the pag
   const src = readFileSync("server/static.ts", "utf8");
   assert.ok(src.indexOf('app.get("/introducing"') < src.indexOf('app.use("/{*path}"'));
 });
+
+test("five prototype announcements and a page to pick one, kept out of search", () => {
+  for (const k of ["a", "b", "c", "d", "e", "choose"]) {
+    const page = readFileSync(`client/public/introducing/${k}/index.html`, "utf8");
+    assert.match(page, /<meta name="robots" content="noindex">/, k);
+    if (k !== "choose") {
+      assert.match(page, /\/introducing\/jermaine-robinson\.jpg/, k);
+      assert.match(page, /648/, k);
+      assert.match(page, /Arise 2\.0|Arise <span class="(grad|g)">2\.0/, k);
+      for (const p of ["Android", "CarPlay", "Home View", "Scholarships"]) assert.match(page, new RegExp(p), `${k}: ${p}`);
+    }
+  }
+});
