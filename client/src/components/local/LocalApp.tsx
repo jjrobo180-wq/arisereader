@@ -1,11 +1,12 @@
 // Arise Local (shared/local.ts, server/local.ts): places near you, Arise's own reviews, a map, saved places and trips,
 // and Ari to plan a day from real places. A premium plugin that opens inside LifeHub, FamilyHub and WorkHub.
+// Dec 13, 2026: Deals (deals businesses post, coupon codes, what you saved: LocalDeals.tsx) and the quiet look (QuietKit).
 // The owner picked prototypes 1, 2 and 3 in one (Dec 12, 2026), then "first 2": places from a data provider
-// (OpenStreetMap, free and open) plus our own reviews. Deals wait for businesses to join; none are shown until real.
+// (OpenStreetMap, free and open) plus our own reviews. Deals are posted by the businesses themselves (LocalDeals.tsx); nothing is made up.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  Baby, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, Map as MapIcon, MapPin, Navigation, Pencil, Phone,
-  Plus, Search, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine, X,
+  Baby, CalendarDays, Check, ChevronLeft, Clock, Coffee, Globe, Heart, Loader2, LocateFixed, MapPin, Navigation, Pencil, Phone,
+  Plus, Search, ShoppingBag, Sparkles, Star, Ticket, Trash2, Trees, Users, Utensils, Wine,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
@@ -15,8 +16,10 @@ import {
   type LocalCat, type LocalData, type Place, type Review, type Trip, type TripStop,
 } from "@shared/local";
 import "./local.css";
+import LocalDeals from "./LocalDeals";
+import { QpHead, QpPage, QpSheet, QpTabs } from "@/components/quiet-plugin/QuietKit";
 
-type Tab = "explore" | "map" | "trips" | "saved";
+type Tab = "explore" | "deals" | "map" | "trips" | "saved";
 type View = { kind: "place"; id: string; from?: Place } | { kind: "trip"; id: string } | { kind: "plan"; tripId?: string; day?: string } | null;
 type Where = { lat: number; lon: number; label: string };
 const CAT_ICON: Record<LocalCat, typeof Utensils> = { food: Utensils, coffee: Coffee, todo: Ticket, outdoors: Trees, nightlife: Wine, family: Baby, shopping: ShoppingBag };
@@ -137,10 +140,11 @@ export default function LocalApp() {
     if (view?.kind === "plan") return <PlanView where={where} trips={data.trips} tripId={view.tripId} day={view.day} onPick={() => setPicking(true)}
       onBack={() => setView(view.tripId ? { kind: "trip", id: view.tripId } : null)}
       onAdd={(trip, stops) => { setData((d) => { const has = d.trips.some((t) => t.id === trip.id); const merged = { ...trip, stops: [...trip.stops, ...stops] }; return { ...d, trips: has ? d.trips.map((t) => (t.id === trip.id ? merged : t)) : [...d.trips, merged] }; }); setView({ kind: "trip", id: trip.id }); setTab("trips"); }} />;
+    if (tab === "deals") return <LocalDeals where={where} data={data} setData={setData} onPickWhere={() => setPicking(true)} />;
     if (tab === "map") return <MapTab where={where} places={places} saved={data.saved} onOpen={(id) => setView({ kind: "place", id, from: places.find((p) => p.id === id) })} />;
     if (tab === "trips") return <TripsTab trips={data.trips} onOpen={(id) => setView({ kind: "trip", id })} onPlan={() => setView({ kind: "plan" })}
       onCreate={(t) => { setData((d) => ({ ...d, trips: [...d.trips, t] })); setView({ kind: "trip", id: t.id }); }} />;
-    if (tab === "saved") return <section className="space-y-3"><h2 className="text-xl font-black">Saved places</h2>
+    if (tab === "saved") return <section className="space-y-3">
       {data.saved.length ? <ul>{data.saved.map((s) => <li key={s.placeId}><button type="button" onClick={() => setView({ kind: "place", id: s.placeId, from: knownPlace(s) })} className="flex w-full items-center gap-3 border-t l-line py-3 text-left"><CatTile cat={s.cat} /><span className="min-w-0 flex-1"><b className="block truncate">{s.name}</b><span className="text-[12.5px] l-soft">{s.kind || catOf(s.cat).label}</span></span><Heart size={18} className="l-accent" fill="currentColor" aria-label="Saved" /></button></li>)}</ul>
         : <Note>Tap the heart on any place to keep it here.</Note>}</section>;
     // Explore
@@ -164,8 +168,8 @@ export default function LocalApp() {
         : err ? <div className="space-y-2"><Note tone="bad">{err}</Note>
             <button type="button" className="l-btn" onClick={() => redo.current?.()}>Try again</button></div>
         : <>
-          {searched ? <h2 className="text-lg font-black">Results for “{searched}”</h2>
-            : <h2 className="text-lg font-black">{rated.length ? "Top rated near you" : "Near you"}</h2>}
+          {searched ? <h2 className="text-lg font-semibold">Results for “{searched}”</h2>
+            : <h2 className="text-lg font-semibold">{rated.length ? "Top rated near you" : "Near you"}</h2>}
           {places.length ? <ul>{places.slice(0, 40).map((p) => <PlaceRow key={p.id} p={p} onOpen={() => open(p)} />)}</ul>
             : <Note>Nothing mapped here for that yet. Try another kind of place, or a bigger town nearby.</Note>}
           {!rated.length && places.length > 0 && <Note>No reviews around here yet. Be the first: open a place you've been to and rate it.</Note>}
@@ -173,26 +177,22 @@ export default function LocalApp() {
     </section>;
   })();
 
-  return <div className="local-app mx-auto flex min-h-[70vh] max-w-2xl flex-col" data-testid="local-app">
-    <header className="flex items-center justify-between gap-3 px-4 pb-2 pt-4">
-      <button type="button" onClick={() => setPicking(true)} className="flex min-h-[44px] min-w-0 items-center gap-2 text-left text-sm font-bold">
-        <MapPin size={18} className="l-accent shrink-0" aria-hidden="true" /><span className="truncate">{where?.label || "Pick a place"}</span><span className="shrink-0 l-faint">Change</span>
-      </button>
-      <span className="shrink-0 whitespace-nowrap text-xs font-black tracking-[.14em] l-accent">ARISE LOCAL</span>
-    </header>
-    <main className="flex-1 px-4 pb-5">{body}</main>
-    <p className="px-4 pb-3 text-[11px] l-faint">{CREDIT}. Ratings and reviews are from people on Arise.</p>
-    {!view && <nav className="l-tabs" aria-label="Arise Local">
-      {([["explore", "Explore", Sparkles], ["map", "Map", MapIcon], ["trips", "Trips", CalendarDays], ["saved", "Saved", Heart]] as const).map(([id, label, Icon]) =>
-        <button key={id} type="button" className="l-tab" aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}><Icon size={22} aria-hidden="true" />{label}</button>)}
-    </nav>}
+  const TABS: { id: Tab; label: string }[] = [{ id: "explore", label: "Explore" }, { id: "deals", label: "Deals" }, { id: "map", label: "Map" }, { id: "trips", label: "Trips" }, { id: "saved", label: "Saved" }];
+  return <QpPage className="local-app mx-auto max-w-3xl" testId="local-app">
+    {!view && <>
+      <QpHead trail="Arise Local" title={TABS.find((t) => t.id === tab)!.label}
+        sub={<button type="button" onClick={() => setPicking(true)} className="l-where" data-testid="local-where-btn"><MapPin size={14} aria-hidden="true" />{where?.label || "Pick a place"}<span className="l-faint">Change</span></button>} />
+      <QpTabs value={tab} onChange={setTab} label="Arise Local" tabs={TABS.map((t) => ({ ...t, testId: `local-tab-${t.id}` }))} />
+    </>}
+    <main className="pt-3">{body}</main>
+    <p className="pt-4 text-[11px] l-faint">{CREDIT}. Ratings and reviews are from people on Arise. Deals are posted by the businesses.</p>
     {picking && <WherePicker onClose={() => setPicking(false)} onPick={setWhere} />}
-  </div>;
+  </QpPage>;
 }
 
 function WhereCard({ onPick }: { onPick: () => void }) {
   return <div className="l-card space-y-3 p-5 text-center"><MapPin size={28} className="mx-auto l-accent" aria-hidden="true" />
-    <p className="text-lg font-black">Where should we look?</p><p className="text-sm l-soft">Use where you are now, or pick any city you're going to.</p>
+    <p className="text-lg font-semibold">Where should we look?</p><p className="text-sm l-soft">Use where you are now, or pick any city you're going to.</p>
     <button type="button" className="l-btn l-btn-main w-full" onClick={onPick}>Pick a place</button></div>;
 }
 
@@ -215,9 +215,8 @@ function WherePicker({ onClose, onPick }: { onClose: () => void; onPick: (w: Whe
     try { const r = await api<{ places: Where[] }>(`/api/local/where?q=${encodeURIComponent(q.trim())}`); setList(r.places); if (!r.places.length) setMsg("No place by that name. Try a city and state."); }
     catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   };
-  return <div className="fixed inset-0 z-[700] flex items-end justify-center bg-black/40 sm:items-center kb-sheet" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div role="dialog" aria-modal="true" aria-label="Pick a place" className="local-app w-full max-w-md space-y-3 rounded-t-3xl p-5 sm:rounded-3xl">
-      <div className="flex items-center justify-between"><b className="text-lg">Where should we look?</b><button type="button" onClick={onClose} className="l-btn !min-h-[44px] !px-3" aria-label="Close"><X size={18} aria-hidden="true" /></button></div>
+  return <QpSheet title="Where should we look?" onClose={onClose} testId="local-where-sheet">
+    <div className="local-app space-y-3">
       <button type="button" onClick={here} className="l-btn l-btn-main w-full" disabled={busy}><LocateFixed size={18} aria-hidden="true" />Use my location</button>
       <form onSubmit={find} className="flex gap-2"><label className="sr-only" htmlFor="local-where">City or address</label>
         <input id="local-where" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Denver, CO" className="l-field" />
@@ -226,7 +225,7 @@ function WherePicker({ onClose, onPick }: { onClose: () => void; onPick: (w: Whe
       {msg && <Note tone="bad">{msg}</Note>}
       <ul>{list.map((w) => <li key={`${w.lat},${w.lon}`}><button type="button" onClick={() => onPick(w)} className="flex w-full items-center gap-2 border-t l-line py-3 text-left text-sm font-semibold"><MapPin size={16} className="l-accent" aria-hidden="true" />{w.label}</button></li>)}</ul>
     </div>
-  </div>;
+  </QpSheet>;
 }
 
 function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip, onBack }: {
@@ -259,9 +258,9 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
     <div className="flex items-center justify-between"><Back onClick={onBack} />
       <button type="button" onClick={() => onSave(place)} className="l-btn !px-3" aria-pressed={saved}><Heart size={18} className="l-accent" fill={saved ? "currentColor" : "none"} aria-hidden="true" />{saved ? "Saved" : "Save"}</button></div>
     <div className="flex items-start gap-3"><CatTile cat={place.cat} size={60} />
-      <div className="min-w-0"><h2 className="text-2xl font-black leading-tight">{place.name}</h2><p className="text-sm l-soft">{[place.kind, milesText(place.km)].filter(Boolean).join(" · ")}</p></div></div>
+      <div className="min-w-0"><h2 className="text-2xl font-semibold leading-tight">{place.name}</h2><p className="text-sm l-soft">{[place.kind, milesText(place.km)].filter(Boolean).join(" · ")}</p></div></div>
     <div className="l-card flex items-center gap-4 p-4">
-      <div className="text-center"><b className="block text-3xl font-black l-rate">{summary?.count ? summary.avg.toFixed(1) : "–"}</b><Stars value={summary?.avg || 0} size={12} /><span className="mt-1 block text-[11.5px] l-soft">{summary?.count || 0} {summary?.count === 1 ? "review" : "reviews"}</span></div>
+      <div className="text-center"><b className="block text-3xl font-semibold l-rate">{summary?.count ? summary.avg.toFixed(1) : "–"}</b><Stars value={summary?.avg || 0} size={12} /><span className="mt-1 block text-[11.5px] l-soft">{summary?.count || 0} {summary?.count === 1 ? "review" : "reviews"}</span></div>
       <div className="flex-1 space-y-1">{[5, 4, 3, 2, 1].map((s, i) => { const n = summary?.bars[i] || 0; const w = summary?.count ? Math.round((n / summary.count) * 100) : 0;
         return <div key={s} className="flex items-center gap-2 text-[12px] l-soft"><span className="w-2">{s}</span><span className="h-1.5 flex-1 rounded-full l-sunk"><span className="block h-full rounded-full" style={{ width: `${w}%`, background: "var(--l-rate)" }} /></span></div>; })}</div>
     </div>
@@ -279,7 +278,7 @@ function PlaceView({ id, from, where, saved, onSave, trips, onAddStop, onNewTrip
       {!place.address && !place.hours && !place.phone && !place.website && <dd className="l-soft">No address or hours on the map for this place yet.</dd>}
     </dl>
     <section className="space-y-2" aria-label="Reviews">
-      <div className="flex items-center justify-between"><h3 className="text-lg font-black">Reviews</h3>
+      <div className="flex items-center justify-between"><h3 className="text-lg font-semibold">Reviews</h3>
         <button type="button" className="l-btn l-btn-main" onClick={() => setWriting((v) => !v)} aria-expanded={writing}>{mine ? <><Pencil size={16} aria-hidden="true" />Edit yours</> : <><Plus size={16} aria-hidden="true" />Write one</>}</button></div>
       {writing && <ReviewForm place={place} mine={mine} onDone={(r, s) => { setReviews(r); setSummary(s); setWriting(false); }} />}
       {reviews.length ? <ul className="space-y-0">{reviews.map((r) => <li key={r.userId} className="border-t l-line py-3">
@@ -356,7 +355,7 @@ function TripsTab({ trips, onOpen, onCreate, onPlan }: { trips: Trip[]; onOpen: 
   const [budget, setBudget] = useState("");
   const sorted = [...trips].sort((a, b) => b.start.localeCompare(a.start));
   return <section className="space-y-3">
-    <div className="flex items-center justify-between"><h2 className="text-xl font-black">Trips</h2><button type="button" className="l-btn l-btn-main" onClick={() => setMaking((v) => !v)} aria-expanded={making}><Plus size={17} aria-hidden="true" />New trip</button></div>
+    <div className="flex items-center justify-between"><h2 className="text-xl font-semibold">Trips</h2><button type="button" className="l-btn l-btn-main" onClick={() => setMaking((v) => !v)} aria-expanded={making}><Plus size={17} aria-hidden="true" />New trip</button></div>
     <button type="button" onClick={onPlan} className="flex w-full items-center gap-3 rounded-2xl p-3 text-left" style={{ background: "var(--l-accent-soft)", color: "var(--l-accent-ink)" }}>
       <Sparkles size={22} aria-hidden="true" /><span><b className="block">Plan a day with Ari</b><span className="text-[13px]">Tell Ari who's going and what you like. It picks real places nearby.</span></span></button>
     {making && <form className="l-card space-y-3 p-4" onSubmit={(e) => { e.preventDefault(); onCreate({ id: makeId(), name: name.trim() || "My trip", start, end: end < start ? start : end, stops: [], ...(Number(budget) > 0 ? { budget: Math.round(Number(budget)) } : {}) }); setMaking(false); setName(""); }}>
@@ -379,7 +378,7 @@ function TripView({ trip, onBack, onChange, onDelete, onPlan, onOpenPlace }: { t
   const stops = stopsOn(trip, day);
   return <article className="space-y-4" aria-label={trip.name}>
     <div className="flex items-center justify-between"><Back onClick={onBack} label="Trips" /><button type="button" className="l-btn l-btn-main" onClick={() => onPlan(day)}><Sparkles size={16} aria-hidden="true" />Plan with Ari</button></div>
-    <div><span className="text-xs font-black tracking-[.1em] l-accent">{dayLabel(trip.start)}{trip.end !== trip.start ? ` – ${dayLabel(trip.end)}` : ""}</span><h2 className="text-2xl font-black leading-tight">{trip.name}</h2>
+    <div><span className="text-xs font-semibold tracking-[.1em] l-accent">{dayLabel(trip.start)}{trip.end !== trip.start ? ` – ${dayLabel(trip.end)}` : ""}</span><h2 className="text-2xl font-semibold leading-tight">{trip.name}</h2>
       {trip.budget ? <p className="text-sm l-soft">Budget ${trip.budget.toLocaleString()}</p> : null}</div>
     {days.length > 1 && <div className="flex gap-2 overflow-x-auto" role="tablist" aria-label="Days">{days.map((d) => <button key={d} type="button" role="tab" aria-selected={d === day} onClick={() => setDay(d)} className="l-chip !min-h-[52px] !rounded-2xl" aria-pressed={d === day}>{dayLabel(d)}</button>)}</div>}
     {stops.length ? <ol className="space-y-0">{stops.map((s, i) => <li key={s.id} className="flex gap-3">
@@ -421,7 +420,7 @@ function PlanView({ where, trips, tripId, day: startDay, onBack, onAdd, onPick }
   };
   return <section className="space-y-4" aria-label="Plan a day with Ari">
     <Back onClick={onBack} />
-    <h2 className="flex items-center gap-2 text-2xl font-black"><Sparkles size={22} className="l-accent" aria-hidden="true" />Plan a day with Ari</h2>
+    <h2 className="flex items-center gap-2 text-2xl font-semibold"><Sparkles size={22} className="l-accent" aria-hidden="true" />Plan a day with Ari</h2>
     <form onSubmit={ask} className="l-card space-y-3 p-4">
       <div className="grid grid-cols-2 gap-2">
         <label className="block text-sm font-bold">Day{trip ? <select value={day} onChange={(e) => setDay(e.target.value)} className="l-field mt-1">{tripDays(trip).map((d) => <option key={d} value={d}>{dayLabel(d)}</option>)}</select>
@@ -481,7 +480,7 @@ function MapTab({ where, places, saved, onOpen }: { where?: Where; places: Place
   }, [where?.lat, where?.lon, pins]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
   if (!where) return <WhereCard onPick={() => document.querySelector<HTMLButtonElement>(".local-app header button")?.click()} />;
-  return <section className="space-y-3"><h2 className="text-xl font-black">Map</h2>
+  return <section className="space-y-3"><h2 className="text-xl font-semibold">Map</h2>
     {err ? <Note tone="bad">{err}</Note> : <div ref={box} className="l-map" role="region" aria-label="Map of places" data-testid="local-map" />}
     <p className="text-[12.5px] l-soft">Stars show Arise ratings. Coral pins are your saved places. Tap a pin to open it.</p></section>;
 }
