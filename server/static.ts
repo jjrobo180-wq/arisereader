@@ -57,6 +57,13 @@ export function serveStatic(app: Express, distPath = path.resolve(__dirname, "pu
   app.use("/assets", express.static(path.resolve(distPath, "assets"), {
     immutable: true, maxAge: "365d", fallthrough: true, index: false,
   }));
+  // The Introducing page (client/public/introducing/, Dec 13, 2026) is its own page, never the app's: /introducing goes to
+  // /introducing/ (so the photo beside it, linked by name, loads) and that answers with the page.
+  app.get("/introducing", (req, res) => {
+    const q = String(req.originalUrl || "").split("?")[1];
+    res.redirect(301, `/introducing/${q ? `?${q}` : ""}`);
+  });
+  app.get("/introducing/", (_req, res) => res.sendFile(path.resolve(distPath, "introducing", "index.html")));
   app.use(express.static(distPath));
 
   // An API address that doesn't exist answers in JSON, not with the app's page.

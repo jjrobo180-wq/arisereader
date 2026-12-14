@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introducing Arise To Do</title>
+<meta name="description" content="Arise To Do is a free super app with 550+ plugins, from Jermaine Robinson, a Special Education teacher at DSST Conservatory Green Middle School and the founder of A.R.I.S.E.">
+<link rel="canonical" href="https://arisetodo.com/introducing/">
+<meta property="og:title" content="Introducing Arise To Do">
+<meta property="og:description" content="One free app for meals, workouts, banking, Docs, Sheets, Slides, email and messages, built by a teacher in a real classroom.">
+<meta property="og:image" content="https://arisetodo.com/introducing/jermaine-robinson.jpg">
+<meta property="og:url" content="https://arisetodo.com/introducing/">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0d1a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+  :root {
+    --bg: #ffffff; --bg2: #f6f4fb; --card: #ffffff; --text: #17152b; --soft: #55526b; --line: #e7e4f0;
+    --brand: #7c3aed; --brand2: #db2777; --accent: #f59e0b; --btn-text: #ffffff;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f0d1a; --bg2: #171428; --card: #1c1930; --text: #f3f1fa; --soft: #b4b0c8; --line: #2c2843; --brand: #a78bfa; --brand2: #f472b6; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  a { color: var(--brand); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; }
+  .brand img { width: 32px; height: 32px; border-radius: 9px; }
+  header nav a { font-weight: 700; text-decoration: none; font-size: 15px; }
+  .hero { padding: 72px 0 56px; text-align: center; background: radial-gradient(1200px 400px at 50% -10%, color-mix(in srgb, var(--brand) 16%, transparent), transparent); }
+  .kicker { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin-bottom: 14px; }
+  h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.05; letter-spacing: -.03em; margin: 0 auto 18px; max-width: 14ch; }
+  h1 span { background: linear-gradient(90deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lede { font-size: clamp(18px, 2.4vw, 21px); color: var(--soft); max-width: 40em; margin: 0 auto 28px; }
+  .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 16px; }
+  .btn-main { background: linear-gradient(90deg, var(--brand), var(--brand2)); color: var(--btn-text); }
+  .btn-soft { background: var(--bg2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  section { padding: 64px 0; }
+  .alt { background: var(--bg2); }
+  h2 { font-size: clamp(28px, 4.4vw, 40px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 14px; }
+  .founder { display: grid; grid-template-columns: 300px 1fr; gap: 44px; align-items: center; }
+  .photo { position: relative; }
+  .photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 22px; box-shadow: 0 18px 40px rgba(23, 21, 43, .18); background: var(--card); }
+  .photo figcaption { margin-top: 12px; font-size: 14px; color: var(--soft); text-align: center; }
+  .role { font-weight: 700; color: var(--soft); margin: 0 0 18px; }
+  .founder p { margin: 0 0 14px; }
+  .press { margin-top: 22px; padding: 18px 20px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .press b { display: block; margin-bottom: 4px; }
+  .press small { color: var(--soft); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+  .card { padding: 22px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+  .card h3 { margin: 0 0 6px; font-size: 19px; }
+  .card p { margin: 0; color: var(--soft); font-size: 16px; }
+  .sub { color: var(--soft); max-width: 42em; margin: 0; }
+  .price { text-align: center; }
+  .price .sub { margin: 0 auto 26px; }
+  footer { padding: 32px 0 44px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  footer a { color: var(--soft); }
+  @media (max-width: 820px) {
+    .hero { padding: 52px 0 40px; }
+    section { padding: 48px 0; }
+    .founder { grid-template-columns: 1fr; gap: 26px; }
+    .photo { max-width: 280px; margin: 0 auto; }
+    .grid3 { grid-template-columns: 1fr; }
+    .btn { width: 100%; }
+    .ctas { flex-direction: column; max-width: 340px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/icon-192.png" alt="" width="32" height="32">Arise To Do</a>
+    <nav><a href="/app#/signin">Sign in</a></nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <div class="kicker">Introducing</div>
+      <h1><span>Arise To Do</span>, the first super app</h1>
+      <p class="lede">One free app for meals, workouts, banking, Docs, Sheets, Slides, email and messages. 550+ plugins for every kind of job and every family, built by a teacher in a real classroom.</p>
+      <div class="ctas">
+        <a class="btn btn-main" href="/app#/signin?create">Start free</a>
+        <a class="btn btn-soft" href="https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417">Download on the App Store</a>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap founder">
+      <figure class="photo">
+        <img src="jermaine-robinson.jpg" alt="Jermaine Robinson in a school hallway, wearing a white cap and an All In Together T-shirt" width="600" height="800">
+        <figcaption>Jermaine Robinson</figcaption>
+      </figure>
+      <div>
+        <div class="kicker">Meet the founder</div>
+        <h2>Jermaine Robinson</h2>
+        <p class="role">Special Education teacher, DSST Conservatory Green Middle School · Founder of A.R.I.S.E.</p>
+        <p>A.R.I.S.E. started with one question from his first year at DSST: what would actually make students want to read? That question became Arise Reader: books students choose, quizzes, points and rewards, with eye-gaze and text-to-speech so every student can take part.</p>
+        <p>Arise To Do grew from the same place. Everything in it, from Arise Reader to Arise To Do, is built and tested with real students and teachers.</p>
+        <p>The "A.R.I." in A.R.I.S.E. is for his daughter, Ariana.</p>
+        <div class="press">
+          <b>Featured by DSST Public Schools</b>
+          <a href="https://blog.dsstpublicschools.org/helix/a-teacher-an-idea-and-a-new-way-to-inspire-reading-1">A teacher, an idea and a new way to inspire reading →</a><br>
+          <small>DSST Circuit · October 2, 2026</small>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt">
+    <div class="wrap">
+      <div class="kicker">What's inside</div>
+      <h2>Three hubs, one app</h2>
+      <p class="sub">Keep your life, your family and your work each in its own place, and add the plugins you need from the Plugin Store.</p>
+      <div class="grid3">
+        <div class="card"><h3>LifeHub</h3><p>Your tasks, calendar, notes, meals, workouts, water, sleep and money, all in one place.</p></div>
+        <div class="card"><h3>FamilyHub</h3><p>One shared home for the family: the calendar, groceries, chores, notes and lists everyone can see.</p></div>
+        <div class="card"><h3>WorkHub</h3><p>Docs, Sheets, Slides, email, Team Chat and Kanban boards for any kind of job.</p></div>
+      </div>
+      <div class="grid3">
+        <div class="card"><h3>Share anything</h3><p>Share to-do lists, notes, calendars and Kanban boards with people or a whole team, to view or to edit.</p></div>
+        <div class="card"><h3>550+ plugins</h3><p>From meal tracking and workouts to banking, sticky notes and AI note taking.</p></div>
+        <div class="card"><h3>Everywhere you are</h3><p>On iPhone, iPad and the web, with widgets on your Home Screen.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="price">
+    <div class="wrap">
+      <div class="kicker">Simple pricing</div>
+      <h2>Start free. One subscription, $10.</h2>
+      <p class="sub">Arise To Do is free to start, with unlimited hubs and 3 plugins from the Plugin Store. One subscription, Arise All Access, unlocks all 550+ plugins, including premium plugins for fitness and health, and AI, with 1,500 minutes of AI note taking a month. Subscribing in the iPhone app? Your first 3 days are free.</p>
+      <div class="ctas">
+        <a class="btn btn-main" href="/app#/signin?create">Start free</a>
+        <a class="btn btn-soft" href="/">See everything Arise To Do does</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 A.R.I.S.E.</span>
+    <span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></span>
+  </div>
+</footer>
+</body>
+</html>
