@@ -1726,6 +1726,9 @@ export async function registerRoutes(
     readWork: (id) => createSupabaseWorkspaceStore().get(id),
     saveWork: async (id, ws, expected) => !!(await createSupabaseWorkspaceStore().save(id, ws, expected)),
     makeId: () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+    // Sleep Score on the watch (shared/watchSleep.ts): the same Health & Fitness data the phone saves.
+    readFit: (id) => createSupabaseFitStore().get(id),
+    saveFit: (id, data) => createSupabaseFitStore().set(id, cleanFit(data)),
   });
   // Crash reports are also kept (newest 300) in settings "client_error_log", so they can be read without the host's logs.
   const crashes = crashKeeper(

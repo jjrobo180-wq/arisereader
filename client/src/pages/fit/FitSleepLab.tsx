@@ -14,6 +14,7 @@ import { usePlus } from "./FitPlus";
 import { connectHealth, healthConnected } from "./fitNative";
 import { isNativeApp } from "@/lib/nativeApp";
 import type { Update } from "./fitStore";
+import { QpButton, QpCard, QpChips, QpField, QpHead, QpIconButton, QpSection, QpSwitch } from "@/components/quiet-plugin/QuietKit";
 
 const hm = (ms: number) => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`; };
 const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -113,6 +114,9 @@ export function summarize(epochs: Epoch[]): { stages: SleepStages; asleepMin: nu
 
 export function PillowTracker({ data, update, say, onClose }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void }) {
   const sched = data.sleep?.schedule;
+  // Inside Arise To Do: To Do's look and name (the owner, Dec 13, 2026); the Cooked app keeps its own.
+  const duo = useContext(InDuoCtx);
+  const app = duo ? "Arise To Do" : "Cooked";
   const [phase, setPhase] = useState<"setup" | "night">("setup");
   const [alarmOn, setAlarmOn] = useState(true);
   const [alarm, setAlarm] = useState(sched?.wake || "07:00");
@@ -132,7 +136,7 @@ export function PillowTracker({ data, update, say, onClose }: { data: FitData; u
     haptic("medium");
     try {
       const DM: any = (window as any).DeviceMotionEvent;
-      if (DM && typeof DM.requestPermission === "function") { const r = await DM.requestPermission(); if (r !== "granted") { setProblem("Motion access was declined. In Settings > Cooked, allow Motion & Orientation, then try again."); return; } }
+      if (DM && typeof DM.requestPermission === "function") { const r = await DM.requestPermission(); if (r !== "granted") { setProblem(`Motion access was declined. In Settings > ${app}, allow Motion & Orientation, then try again.`); return; } }
       if (!DM) { setProblem("This device can't sense motion, so pillow tracking isn't available here."); return; }
     } catch { setProblem("Couldn't turn on the motion sensor."); return; }
     start.current = Date.now(); epochs.current = []; woke.current = false; setPhase("night"); setProblem("");
@@ -207,9 +211,36 @@ export function PillowTracker({ data, update, say, onClose }: { data: FitData; u
           <button type="button" onClick={(e) => { e.stopPropagation(); finish(true); }} className="h-12 rounded-full px-6 text-[16px] font-semibold" style={{ background: "#312e81", color: "#fff" }}>I'm awake</button>
           <button type="button" onClick={(e) => { e.stopPropagation(); if (window.confirm("Stop without saving?")) finish(false); }} className="h-12 rounded-full px-6 text-[16px] font-semibold" style={{ background: "#1f1f2b", color: "#c7d2fe" }}>Cancel</button>
         </div>
-        <p className="mt-6 max-w-xs px-4 text-[12px]" style={{ color: "#6b6f9a" }}>Keep the phone plugged in and Cooked open. Tap the screen to dim it.</p>
+        <p className="mt-6 max-w-xs px-4 text-[12px]" style={{ color: "#6b6f9a" }}>Keep the phone plugged in and {app} open. Tap the screen to dim it.</p>
       </>}
     </>}
+  </div></Layer>;
+
+  if (duo) return <Layer><div className="qp fixed inset-0 z-[95] overflow-y-auto" style={{ paddingTop: "var(--sat,env(safe-area-inset-top,0px))", background: "var(--q-bg)" }} role="dialog" aria-modal="true" aria-label="Pillow tracking" data-testid="fit-pillow">
+    <div style={{ maxWidth: 640, margin: "0 auto", padding: "16px 18px 40px" }}>
+      <QpHead trail="Sleep Score" title="Pillow tracking" actions={<QpIconButton onClick={onClose} label="Close"><X size={18} /></QpIconButton>} />
+      <QpCard className="qs-pillow-intro">
+        <Bed size={22} aria-hidden="true" />
+        <p style={{ margin: "8px 0 4px", fontSize: 18, fontWeight: 600, color: "var(--q-strong)" }}>Put your phone on the mattress or under your pillow.</p>
+        <p className="qp-muted" style={{ fontSize: 13.5, margin: 0 }}>Your phone feels how still you are and finds your lightest sleep, so the alarm wakes you gently. Plug it in and leave {app} open.</p>
+      </QpCard>
+      <QpSection title="Smart alarm">
+        <QpCard>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}><span style={{ flex: 1, fontWeight: 500 }}>Wake me gently</span><QpSwitch on={alarmOn} onChange={setAlarmOn} label="Wake me gently" /></div>
+          {alarmOn && <div className="qp-grid is-2" style={{ marginTop: 12 }}>
+            <QpField label="Wake by"><input type="time" className="qp-field" value={alarm} onChange={(e) => e.target.value && setAlarm(e.target.value)} /></QpField>
+            <QpField label="Window"><select className="qp-field" value={window_} onChange={(e) => setWindow_(Number(e.target.value))}>{[10, 20, 30, 45].map((m) => <option key={m} value={m}>{m} min</option>)}</select></QpField>
+          </div>}
+          {alarmOn && <p className="qp-muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>The alarm rings at the lightest moment in the {window_} minutes before {clock(alarmAt)}, or at {clock(alarmAt)} at the latest.</p>}
+        </QpCard>
+      </QpSection>
+      <QpSection title="Falling asleep">
+        <QpChips value={sound} onChange={setSound} label="Sound" options={[["", "Silence"], ...SOUNDS.slice(0, 5).map((x) => [x.id, x.name])] as [string, string][]} />
+      </QpSection>
+      {problem && <p className="qp-note is-bad" role="alert" style={{ marginTop: 14 }}>{problem}</p>}
+      <div style={{ marginTop: 20 }}><QpButton kind="main" big wide onClick={() => void begin()} testId="fit-pillow-start"><Moon size={16} />Start tonight</QpButton></div>
+      <p className="qp-muted" style={{ fontSize: 12, marginTop: 12 }}>Movement-based estimates of light and deep sleep. They can't see REM and aren't medical advice. For the full picture, wear an Apple Watch to bed too.</p>
+    </div>
   </div></Layer>;
 
   return <Layer><div className="fixed inset-0 z-[95] flex flex-col" style={{ backgroundColor: C.bg, backgroundImage: glowBg, color: C.text, ...font }} role="dialog" aria-modal="true" aria-label="Pillow tracking" data-testid="fit-pillow">
@@ -221,7 +252,7 @@ export function PillowTracker({ data, update, say, onClose }: { data: FitData; u
       <Card className="!p-5" style={{ background: "linear-gradient(170deg,#1e1b4b,#312e81)", color: "#eef" }}>
         <Bed className="h-8 w-8" style={{ color: "#c7d2fe" }} />
         <p className="mt-3 text-[26px] leading-tight" style={display}>Put the phone on your mattress or under your pillow.</p>
-        <p className="mt-2 text-[14px] leading-snug" style={{ color: "#c7d2fe" }}>Your phone feels how still you are, and finds your lightest sleep so the alarm wakes you gently. Plug it in and leave Cooked open.</p>
+        <p className="mt-2 text-[14px] leading-snug" style={{ color: "#c7d2fe" }}>Your phone feels how still you are, and finds your lightest sleep so the alarm wakes you gently. Plug it in and leave {app} open.</p>
       </Card>
       <Title>Smart alarm</Title>
       <Card className="!p-4">

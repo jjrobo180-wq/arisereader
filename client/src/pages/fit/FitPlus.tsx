@@ -11,7 +11,7 @@ import { isNativeApp, NATIVE_NO_PURCHASE } from "@/lib/nativeApp";
 import { CODE_LEN, cleanCode } from "@shared/fitCircle";
 import { PASS_SWITCH_DAYS, PLUS_FEATURES, PLUS_NAME, PLUS_REQUIRED, freeStatus, passLink, type PlusFeature, type PlusStatus } from "@shared/fitPlus";
 import { fitApi } from "./fitStore";
-import { Btn, C, Card, FitPlainCtx, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
+import { Btn, C, Card, FitPlainCtx, InDuoCtx, Sheet, Title, display, haptic, inputCls, inputStyle } from "./fitUi";
 import AllAccessOffer from "@/components/AllAccessOffer";
 
 type Ctx = { status: PlusStatus; loaded: boolean; plus: boolean; reload: () => Promise<void>; ask: (f?: PlusFeature) => void ; /** Workouts in a hub shows the Premium page in its own page (PlusHost), not over it. */ host?: (on: boolean) => void; sheet?: { feature?: PlusFeature } | null; closeSheet?: () => void };
@@ -66,7 +66,9 @@ export function PlusHost({ say, passCode }: { say: (m: string) => void; passCode
 /** A small "Fit+" tag beside things that need it, for people who don't have it. */
 export function PlusTag() {
   const { plus } = usePlus();
-  const plain = useContext(FitPlainCtx);
+  // Inside Arise To Do it's never called Fit+ (the owner, Dec 13, 2026): the plain "Premium" tag.
+  const plainCtx = useContext(FitPlainCtx), duo = useContext(InDuoCtx);
+  const plain = plainCtx || duo;
   if (!plus && plain) return <span className="ml-1.5 inline-flex items-center rounded-md px-1.5 py-[1px] align-middle text-[11px] font-semibold" style={{ boxShadow: `inset 0 0 0 1px ${C.line}`, color: C.lime }}>Premium</span>;
   return plus ? null : <span className="ml-1.5 inline-flex items-center rounded-full px-1.5 py-[1px] align-middle text-[10px] font-bold tracking-wide" style={{ background: C.lime, color: "var(--fit-on-accent)" }}>FIT+</span>;
 }
@@ -74,6 +76,11 @@ export function PlusTag() {
 export function PlusSheet({ status, feature, passCode, reload, say, onClose }: { status: PlusStatus; feature?: PlusFeature; passCode?: string; reload: () => Promise<void>; say: (m: string) => void; onClose: () => void }) {
   const { token } = useAuth();
   const native = isNativeApp();
+  // Inside Arise To Do (the owner, Dec 13, 2026: "get rid of the references to Cooked, Fit+"): Arise's names. The
+  // Cooked app keeps its own.
+  const duo = useContext(InDuoCtx);
+  const PREMIUM = duo ? "Arise To Do Unlimited" : "Cooked Fitness by Arise Premium";
+  const PLUS = duo ? "To Do Unlimited" : "Fit+";
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [code, setCode] = useState(passCode ?? "");
@@ -87,31 +94,31 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
   const redeem = async () => {
     const c = cleanCode(code);
     if (!c) { setErr(`Guest pass codes are ${CODE_LEN} letters and numbers.`); return; }
-    if (await call("/pass/redeem", { code: c })) { haptic("success"); await reload(); say("You have Cooked Fitness by Arise Premium now. Enjoy!"); setCode(""); }
+    if (await call("/pass/redeem", { code: c })) { haptic("success"); await reload(); say(`You have ${PREMIUM} now. Enjoy!`); setCode(""); }
   };
   const share = async () => {
     const r = status.pass.code ? { code: status.pass.code } : await call<{ code: string }>("/pass/code");
     if (!r?.code) return;
     await reload();
     const link = passLink(TODO_APP, r.code);
-    const text = `I'm sharing my Cooked Fitness by Arise Premium with you, free. Open ${link} or enter guest pass code ${r.code} in Cooked Fitness by Arise › Premium.`;
-    try { if (navigator.share) { await navigator.share({ title: "Cooked Fitness by Arise Premium guest pass", text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
+    const text = `I'm sharing my ${PREMIUM} with you, free. Open ${link} or enter guest pass code ${r.code} in ${duo ? "Arise To Do" : "Cooked Fitness by Arise"} › Premium.`;
+    try { if (navigator.share) { await navigator.share({ title: `${PREMIUM} guest pass`, text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); say("Guest pass copied. Paste it in a text."); } catch { say(`Your guest pass code is ${r.code}`); }
   };
   const end = async (who: string) => { if (window.confirm(who)) { if (await call("/pass/end")) { await reload(); say("Guest pass updated."); } } };
   const p = status.pass;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "");
   return <Sheet title="Premium" onClose={onClose} testId="fit-plus">
-    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">Cooked Fitness by Arise: Premium All in one Health & Fitness App</p>
+    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">{duo ? "Premium Health & Fitness, part of Arise To Do Unlimited" : "Cooked Fitness by Arise: Premium All in one Health & Fitness App"}</p>
     {status.plus ? <Card className="!p-4" testId="fit-plus-on"><div className="flex items-center gap-3"><Crown className="h-7 w-7 shrink-0" style={{ color: C.lime }} />
-      <div><p className="text-[22px] leading-none" style={display}>You have Fit+</p>
+      <div><p className="text-[22px] leading-none" style={display}>You have {PLUS}</p>
         <p className="mt-1 text-[13px]" style={{ color: C.steel }}>{status.via === "guest-pass" && !native ? `Shared with you by ${p.owner?.name} with their guest pass.` : status.via === "admin" ? "On your account." : status.endsAt ? `Renews or ends ${date(status.endsAt)}.` : "On your account."}</p></div></div>
       {status.canManage && !native && <Btn kind="soft" className="mt-3 w-full" onClick={() => void manage()} disabled={!!busy}>Manage billing</Btn>}
     </Card> : <>
-      {feature && <p className="px-1 text-[15px]" style={{ color: C.steel }}><b style={{ color: C.text }}>{PLUS_NAME[feature]}</b> is part of Cooked Fitness by Arise Premium.</p>}
+      {feature && <p className="px-1 text-[15px]" style={{ color: C.steel }}><b style={{ color: C.text }}>{PLUS_NAME[feature]}</b> is part of {PREMIUM}.</p>}
       {/* In the iPhone app the price shown is Apple's, in the offer below (the website price can differ). */}
       {!native && <p className="mt-1 px-1 text-[40px] leading-none" style={display}>{status.price}</p>}
-      <p className="mt-1 px-1 text-[13px]" style={{ color: C.dim }}>{native ? "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited and Arise Notes Plus." : "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited, Arise Notes Plus and ad-free Podster."}</p>
+      <p className="mt-1 px-1 text-[13px]" style={{ color: C.dim }}>{duo ? (native ? "One plan that unlocks every Arise To Do plugin and Arise Notes Plus." : "One plan that unlocks every Arise To Do plugin, Arise Notes Plus and ad-free Podster.") : native ? "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited and Arise Notes Plus." : "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited, Arise Notes Plus and ad-free Podster."}</p>
     </>}
 
     <Title>{status.plus ? "Included" : "What you get"}</Title>
@@ -131,10 +138,10 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
     <Title>Guest pass</Title>
     {p.role === "owner" ? <Card className="!p-4" testId="fit-pass-owner">
       {p.guest ? <>
-        <p className="text-[15px]"><Ticket className="mr-1.5 inline h-5 w-5" style={{ color: C.lime }} /><b>{p.guest.name}</b> has Fit+ with your guest pass.</p>
+        <p className="text-[15px]"><Ticket className="mr-1.5 inline h-5 w-5" style={{ color: C.lime }} /><b>{p.guest.name}</b> has {PLUS} with your guest pass.</p>
         <Btn kind="ghost" className="mt-3 w-full" onClick={() => void end(`Take back your guest pass from ${p.guest!.name}? You can give it to someone new after ${PASS_SWITCH_DAYS} days.`)} disabled={!!busy}><X className="h-4 w-4" />Take it back</Btn>
       </> : <>
-        <p className="text-[15px]">Share Fit+ free with one friend or family member. They use their own account.</p>
+        <p className="text-[15px]">Share {PLUS} free with one friend or family member. They use their own account.</p>
         {p.switchAfter ? <p className="mt-2 text-[13px]" style={{ color: C.dim }}>Your pass can go to someone new on {date(p.switchAfter)}.</p> : <>
           {p.code && <p className="mt-3 text-center text-[34px] leading-none tracking-[.18em]" style={display} data-testid="fit-pass-code">{p.code}</p>}
           <Btn className="mt-3 w-full" onClick={() => void share()} disabled={!!busy} testId="fit-pass-share">{busy === "/pass/code" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Share2 className="h-5 w-5" />}Send my guest pass</Btn>
@@ -142,10 +149,10 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
         </>}
       </>}
     </Card> : p.role === "guest" ? <Card className="!p-4" testId="fit-pass-guest">
-      <p className="text-[15px]"><Ticket className="mr-1.5 inline h-5 w-5" style={{ color: C.lime }} />You're using <b>{p.owner?.name}</b>'s guest pass. It lasts as long as their Fit+ does. Guest passes can't be shared again.</p>
-      <Btn kind="ghost" className="mt-3 w-full" onClick={() => void end("Give back this guest pass? You'll lose Fit+.")} disabled={!!busy}>Give it back</Btn>
+      <p className="text-[15px]"><Ticket className="mr-1.5 inline h-5 w-5" style={{ color: C.lime }} />You're using <b>{p.owner?.name}</b>'s guest pass. It lasts as long as their {PLUS} does. Guest passes can't be shared again.</p>
+      <Btn kind="ghost" className="mt-3 w-full" onClick={() => void end(`Give back this guest pass? You'll lose ${PLUS}.`)} disabled={!!busy}>Give it back</Btn>
     </Card> : <Card className="!p-4" testId="fit-pass-redeem">
-      <p className="text-[15px]">{status.plus ? "Your Fit+ was given to your account, so it has no guest pass." : "Someone with Fit+ can share it with you for free. Enter their guest pass code."}</p>
+      <p className="text-[15px]">{status.plus ? `Your ${PLUS} was given to your account, so it has no guest pass.` : `Someone with ${PLUS} can share it with you for free. Enter their guest pass code.`}</p>
       {!status.plus && <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void redeem(); }}>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, CODE_LEN))} placeholder="Code" className={`${inputCls} tracking-[.2em]`} style={inputStyle} autoCapitalize="characters" aria-label="Guest pass code" data-testid="fit-pass-code-input" />
         <Btn type="submit" disabled={!!busy || code.length !== CODE_LEN} testId="fit-pass-redeem-go">{busy === "/pass/redeem" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Ticket className="h-5 w-5" />}Use</Btn>

@@ -27,7 +27,7 @@ const longDay = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString([], 
 const pad = (n: number) => String(n).padStart(2, "0");
 const toInput = (t: number) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const STAGE = { deep: { name: "Deep", color: "#4338ca" }, rem: { name: "REM", color: "#8b5cf6" }, core: { name: "Core", color: "#60a5fa" }, awake: { name: "Awake", color: "#f59e0b" } } as const;
-const SRC_ICON: Record<SleepSource, typeof Moon> = { health: Watch, schedule: Clock, phone: Smartphone, button: Moon, manual: Pencil, pillow: Bed };
+const SRC_ICON: Record<SleepSource, typeof Moon> = { health: Watch, schedule: Clock, phone: Smartphone, button: Moon, manual: Pencil, pillow: Bed, watch: Watch };
 
 /** A time of day ("23:10") on the night that ends the morning of `wakeDay`: bed the evening before when it's later than the wake time. */
 export function nightFrom(wakeDay: string, bedHHMM: string, wakeHHMM: string) {
