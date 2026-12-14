@@ -52,7 +52,7 @@ test("a note put on a computer or an iPad shows whole on a phone", () => {
 
 test("on every page of the app, in both hubs' Add menus, saved to the account", () => {
   const app = readFileSync("client/src/App.tsx", "utf8");
-  assert.match(app, /overlays && user && !isStudent && !isReaderApp\(\) && <Suspense fallback=\{null\}><PageStickies \/><\/Suspense>/);
+  assert.match(app, /stickiesHere && user && !isStudent && !isReaderApp\(\) && <Suspense fallback=\{null\}><PageStickies \/><\/Suspense>/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
     const s = readFileSync(f, "utf8");
     assert.match(s, /key: "page-sticky", label: "Sticky note", detail: "On this page, anywhere"/, f);
@@ -63,4 +63,15 @@ test("on every page of the app, in both hubs' Add menus, saved to the account", 
   assert.match(ui, /aria-label="Resize note"/);
   assert.match(ui, /aria-label=\{every \? "Only on this page" : "Show on every page"\}/);
   assert.match(ui, /New sticky note here/);
+});
+
+// "The sticky note doesn't show on LifeHub, only WorkHub" (Dec 13, 2026): the hubs are on the full-screen list for the
+// site's pop-ups, but sticky notes show there too. Only games and pages for someone else's visitors leave them off.
+test("sticky notes show in LifeHub, FamilyHub, To Do and Cooked, not in games or on a trainer's site", async () => {
+  const app = readFileSync("client/src/App.tsx", "utf8");
+  assert.match(app, /const inGame = useFullscreenGameRoute\(\);\n  const stickiesHere = useStickiesAllowed\(\);/, "the hook runs before any early return");
+  const src = app.slice(app.indexOf("const NO_STICKY_ROUTES"), app.indexOf("function useStickiesAllowed"));
+  const stickiesAllowedOn = new Function(`${src.replace(/export const/g, "const").replace(/: string/g, "")}; return stickiesAllowedOn;`)() as (h: string) => boolean;
+  for (const h of ["#/lifehub", "#/familyhub", "#/to-do", "#/family", "#/fit", "#/talk", "#/hub", "#/lifehub?go=tasks", ""]) assert.equal(stickiesAllowedOn(h), true, h);
+  for (const h of ["#/games", "#/paintball-arena", "#/present", "#/t/coach-sam", "#/c/abc", "#/buddy/x"]) assert.equal(stickiesAllowedOn(h), false, h);
 });
