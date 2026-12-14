@@ -2,158 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Introducing Arise To Do</title>
-<meta name="description" content="Arise To Do is a free super app with 550+ plugins, from Jermaine Robinson, a Special Education teacher at DSST Conservatory Green Middle School and the founder of A.R.I.S.E.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Introducing Arise</title>
+<meta name="description" content="Arise To Do brings your tasks, money, meals, workouts, family and work into one American-made super app, and Arise Reader gives every student a reason to read. Today, Arise is officially here.">
 <link rel="canonical" href="https://arisetodo.com/introducing/">
-<meta property="og:title" content="Introducing Arise To Do">
-<meta property="og:description" content="One free app for meals, workouts, banking, Docs, Sheets, Slides, email and messages, built by a teacher in a real classroom.">
-<meta property="og:image" content="https://arisetodo.com/introducing/jermaine-robinson.jpg">
 <meta property="og:url" content="https://arisetodo.com/introducing/">
+<meta property="og:title" content="Introducing Arise">
+<meta property="og:description" content="Arise To Do brings your tasks, money, meals, workouts, family and work into one American-made super app, and Arise Reader gives every student a reason to read. Today, Arise is officially here.">
+<meta property="og:image" content="https://arisetodo.com/introducing/jermaine-robinson.jpg">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f0d1a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-  :root {
-    --bg: #ffffff; --bg2: #f6f4fb; --card: #ffffff; --text: #17152b; --soft: #55526b; --line: #e7e4f0;
-    --brand: #7c3aed; --brand2: #db2777; --accent: #f59e0b; --btn-text: #ffffff;
-    color-scheme: light dark;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f0d1a; --bg2: #171428; --card: #1c1930; --text: #f3f1fa; --soft: #b4b0c8; --line: #2c2843; --brand: #a78bfa; --brand2: #f472b6; }
-  }
-  * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  a { color: var(--brand); }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-  header { border-bottom: 1px solid var(--line); }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 12px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--text); text-decoration: none; }
-  .brand img { width: 32px; height: 32px; border-radius: 9px; }
-  header nav a { font-weight: 700; text-decoration: none; font-size: 15px; }
-  .hero { padding: 72px 0 56px; text-align: center; background: radial-gradient(1200px 400px at 50% -10%, color-mix(in srgb, var(--brand) 16%, transparent), transparent); }
-  .kicker { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--brand); margin-bottom: 14px; }
-  h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.05; letter-spacing: -.03em; margin: 0 auto 18px; max-width: 14ch; }
-  h1 span { background: linear-gradient(90deg, var(--brand), var(--brand2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .lede { font-size: clamp(18px, 2.4vw, 21px); color: var(--soft); max-width: 40em; margin: 0 auto 28px; }
-  .ctas { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 14px; font-weight: 800; text-decoration: none; font-size: 16px; }
-  .btn-main { background: linear-gradient(90deg, var(--brand), var(--brand2)); color: var(--btn-text); }
-  .btn-soft { background: var(--bg2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
-  section { padding: 64px 0; }
-  .alt { background: var(--bg2); }
-  h2 { font-size: clamp(28px, 4.4vw, 40px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 14px; }
-  .founder { display: grid; grid-template-columns: 300px 1fr; gap: 44px; align-items: center; }
-  .photo { position: relative; }
-  .photo img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 22px; box-shadow: 0 18px 40px rgba(23, 21, 43, .18); background: var(--card); }
-  .photo figcaption { margin-top: 12px; font-size: 14px; color: var(--soft); text-align: center; }
-  .role { font-weight: 700; color: var(--soft); margin: 0 0 18px; }
-  .founder p { margin: 0 0 14px; }
-  .press { margin-top: 22px; padding: 18px 20px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-  .press b { display: block; margin-bottom: 4px; }
-  .press small { color: var(--soft); }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
-  .card { padding: 22px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-  .card h3 { margin: 0 0 6px; font-size: 19px; }
-  .card p { margin: 0; color: var(--soft); font-size: 16px; }
-  .sub { color: var(--soft); max-width: 42em; margin: 0; }
-  .price { text-align: center; }
-  .price .sub { margin: 0 auto 26px; }
-  footer { padding: 32px 0 44px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
-  footer .wrap { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
-  footer a { color: var(--soft); }
-  @media (max-width: 820px) {
-    .hero { padding: 52px 0 40px; }
-    section { padding: 48px 0; }
-    .founder { grid-template-columns: 1fr; gap: 26px; }
-    .photo { max-width: 280px; margin: 0 auto; }
-    .grid3 { grid-template-columns: 1fr; }
-    .btn { width: 100%; }
-    .ctas { flex-direction: column; max-width: 340px; margin: 0 auto; }
-  }
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}img{max-width:100%}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.proto{position:fixed;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;gap:4px;padding:5px;border-radius:999px;background:rgba(20,20,30,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.proto a{min-width:40px;height:36px;display:grid;place-items:center;padding:0 10px;border-radius:999px;color:#fff;text-decoration:none;font:700 13px/1 -apple-system,BlinkMacSystemFont,sans-serif}
+.proto a[aria-current]{background:#fff;color:#111}
+
+:root{--bg:#fff;--bg2:#f5f5f7;--t:#1d1d1f;--s:#6e6e73;--l:#e5e5ea}
+@media (prefers-color-scheme:dark){:root{--bg:#000;--bg2:#141416;--t:#f5f5f7;--s:#98989d;--l:#2c2c2e}}
+body{background:var(--bg);color:var(--t)}a{color:#7c3aed}@media (prefers-color-scheme:dark){a{color:#c4b5fd}}
+.w{max-width:1080px;margin:0 auto;padding:0 22px}.c{text-align:center}
+.g{background:linear-gradient(90deg,#7c3aed,#db2777 50%,#f59e0b);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero{padding:90px 0 40px}.hero small{font-size:15px;font-weight:700;color:var(--s)}
+h1{font-size:clamp(48px,10vw,120px);line-height:.92;letter-spacing:-.055em;font-weight:900;margin:14px 0 22px}
+.lede{font-size:clamp(19px,2.6vw,26px);line-height:1.35;max-width:780px;margin:0 auto;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:56px 0}
+.tile{border-radius:28px;background:var(--bg2);padding:30px;overflow:hidden;position:relative}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s6{grid-column:span 6}
+.tile .k{font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--s)}
+.tile .num{font-size:clamp(46px,7vw,84px);font-weight:900;letter-spacing:-.05em;line-height:1;margin:12px 0 8px}
+.tile p{margin:0;color:var(--s);line-height:1.5;font-size:17px}.tile h3{font-size:26px;letter-spacing:-.02em;margin:10px 0 8px;line-height:1.15}
+.tile.photo{padding:0;min-height:480px}.tile.photo img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;position:absolute;inset:0}
+.tile.photo .over{position:absolute;left:0;right:0;bottom:0;padding:28px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.78))}
+.tile.photo .over b{font-size:24px;display:block}.tile.dark{background:#0b0a14;color:#fff}.tile.dark p{color:#b4b1c9}
+.tile.grad{background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff}.tile.grad p,.tile.grad .k{color:rgba(255,255,255,.85)}
+.tile a{font-size:13px}.tile.grad a,.tile.dark a{color:#fff}
+h2{font-size:clamp(34px,5.4vw,60px);letter-spacing:-.04em;line-height:1.02;margin:80px 0 0;font-weight:900}
+.story{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:30px}
+.q{font-size:clamp(24px,3.6vw,40px);font-weight:800;letter-spacing:-.025em;line-height:1.18;max-width:900px;margin:70px auto 0}.q cite{display:block;font-size:15px;font-style:normal;color:var(--s);margin-top:14px;font-weight:600;letter-spacing:0}
+.road{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:30px}
+.note{font-size:13px;color:var(--s);line-height:1.5}.src{font-size:13px;color:var(--s);line-height:1.5;padding-left:18px}
+.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:40px 0}.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 28px;border-radius:999px;background:var(--t);color:var(--bg);text-decoration:none;font-weight:800}.btn.o{background:var(--bg2);color:var(--t)}
+footer{padding:30px 22px 110px;font-size:12px;color:var(--s);text-align:center}
+@media (max-width:820px){.tiles{grid-template-columns:1fr 1fr}.s2,.s3{grid-column:span 1}.s4,.s6{grid-column:span 2}.story,.road{grid-template-columns:1fr}.tile{padding:22px}.tile.photo{min-height:460px}}
+@media (max-width:480px){.tiles{grid-template-columns:1fr}.s2,.s3,.s4,.s6{grid-column:span 1}}
+
 </style>
 </head>
 <body>
-<header>
-  <div class="wrap">
-    <a class="brand" href="/"><img src="/icon-192.png" alt="" width="32" height="32">Arise To Do</a>
-    <nav><a href="/app#/signin">Sign in</a></nav>
-  </div>
-</header>
 
-<main>
-  <div class="hero">
-    <div class="wrap">
-      <div class="kicker">Introducing</div>
-      <h1><span>Arise To Do</span>, the first super app</h1>
-      <p class="lede">One free app for meals, workouts, banking, Docs, Sheets, Slides, email and messages. 550+ plugins for every kind of job and every family, built by a teacher in a real classroom.</p>
-      <div class="ctas">
-        <a class="btn btn-main" href="/app#/signin?create">Start free</a>
-        <a class="btn btn-soft" href="https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417">Download on the App Store</a>
-      </div>
-    </div>
-  </div>
-
-  <section>
-    <div class="wrap founder">
-      <figure class="photo">
-        <img src="jermaine-robinson.jpg" alt="Jermaine Robinson in a school hallway, wearing a white cap and an All In Together T-shirt" width="600" height="800">
-        <figcaption>Jermaine Robinson</figcaption>
-      </figure>
-      <div>
-        <div class="kicker">Meet the founder</div>
-        <h2>Jermaine Robinson</h2>
-        <p class="role">Special Education teacher, DSST Conservatory Green Middle School · Founder of A.R.I.S.E.</p>
-        <p>A.R.I.S.E. started with one question from his first year at DSST: what would actually make students want to read? That question became Arise Reader: books students choose, quizzes, points and rewards, with eye-gaze and text-to-speech so every student can take part.</p>
-        <p>Arise To Do grew from the same place. Everything in it, from Arise Reader to Arise To Do, is built and tested with real students and teachers.</p>
-        <p>The "A.R.I." in A.R.I.S.E. is for his daughter, Ariana.</p>
-        <div class="press">
-          <b>Featured by DSST Public Schools</b>
-          <a href="https://blog.dsstpublicschools.org/helix/a-teacher-an-idea-and-a-new-way-to-inspire-reading-1">A teacher, an idea and a new way to inspire reading →</a><br>
-          <small>DSST Circuit · October 2, 2026</small>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="alt">
-    <div class="wrap">
-      <div class="kicker">What's inside</div>
-      <h2>Three hubs, one app</h2>
-      <p class="sub">Keep your life, your family and your work each in its own place, and add the plugins you need from the Plugin Store.</p>
-      <div class="grid3">
-        <div class="card"><h3>LifeHub</h3><p>Your tasks, calendar, notes, meals, workouts, water, sleep and money, all in one place.</p></div>
-        <div class="card"><h3>FamilyHub</h3><p>One shared home for the family: the calendar, groceries, chores, notes and lists everyone can see.</p></div>
-        <div class="card"><h3>WorkHub</h3><p>Docs, Sheets, Slides, email, Team Chat and Kanban boards for any kind of job.</p></div>
-      </div>
-      <div class="grid3">
-        <div class="card"><h3>Share anything</h3><p>Share to-do lists, notes, calendars and Kanban boards with people or a whole team, to view or to edit.</p></div>
-        <div class="card"><h3>550+ plugins</h3><p>From meal tracking and workouts to banking, sticky notes and AI note taking.</p></div>
-        <div class="card"><h3>Everywhere you are</h3><p>On iPhone, iPad and the web, with widgets on your Home Screen.</p></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="price">
-    <div class="wrap">
-      <div class="kicker">Simple pricing</div>
-      <h2>Start free. One subscription, $10.</h2>
-      <p class="sub">Arise To Do is free to start, with unlimited hubs and 3 plugins from the Plugin Store. One subscription, Arise All Access, unlocks all 550+ plugins, including premium plugins for fitness and health, and AI, with 1,500 minutes of AI note taking a month. Subscribing in the iPhone app? Your first 3 days are free.</p>
-      <div class="ctas">
-        <a class="btn btn-main" href="/app#/signin?create">Start free</a>
-        <a class="btn btn-soft" href="/">See everything Arise To Do does</a>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="wrap">
-    <span>© 2026 A.R.I.S.E.</span>
-    <span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a></span>
-  </div>
-</footer>
+<main class="w"><div class="hero c"><small>Officially announcing · December 13, 2026</small><h1>Arise is <span class="g">here</span>.</h1><p class="lede">One American-made super app for your life, and a reading program kids want to use. Built by a special education teacher. Priced for real people.</p></div>
+<div class="tiles">
+<div class="tile photo s4"><img src="/introducing/jermaine-robinson.jpg" alt="Jermaine Robinson in a school hallway, wearing a white cap and an All In Together T-shirt" width="600" height="800"><div class="over"><b>Jermaine Robinson</b>From Florida. Personal trainer in Colorado. Special Education teacher in Denver. Dad to Ariana.</div></div>
+<div class="tile grad s2"><div class="k">Kids helped</div><div class="num">555</div><p>kids given Arise Reader free, through the 2026–27 school year.</p></div>
+<div class="tile s2"><div class="k">Quizzes</div><div class="num g">1,863</div><p>book quizzes taken, across 588 books.</p></div>
+<div class="tile dark s2"><div class="k">Saved</div><div class="num">$4,800+</div><p>of free reading tools, money a school didn't have to spend.</p></div>
+<div class="tile s2"><div class="k">Plugins</div><div class="num g">550+</div><p>in one free app.</p></div>
+<div class="tile s6"><p class="note" style="margin:0">555 students who joined Arise Reader before Nov 9, 2026 keep it free through the 2026–27 school year. $4,800+ is 555 students at $8.75 each, the per-student price of a leading school reading program in a 2025–26 quote. Quizzes and books since September 8, 2026.</p></div>
+</div>
+<h2>Why it <span class="g">exists</span>.</h2>
+<div class="story"><div class="tile"><h3>From Florida to the gym floor</h3><p>Jermaine Robinson is from Florida. Before he ever taught a class, he was a personal trainer in Colorado. The job was never really about the weights. It was about helping people build one good habit, then the next, until their whole day looked different.</p></div><div class="tile"><h3>To a special education classroom in Denver</h3><p>Today Jermaine is a Special Education teacher at DSST Conservatory Green Middle School in Denver. He lives in Colorado with his wife and their daughter, Ariana, who is autistic. It&#x27;s just the three of them, and Ariana is the reason for the name: the “A.R.I.” in A.R.I.S.E. is for her.</p></div><div class="tile"><h3>A reading program students actually want</h3><p>Arise started with one question from his first year at DSST: what would actually make students want to read? The answer became Arise Reader: books students choose, quizzes, points and rewards, with eye-gaze, text-to-speech and talkers so every student can take part, including kids who communicate the way Ariana does.</p></div><div class="tile"><h3>Then, the rest of life</h3><p>Teaching, parenting and running a home meant a calendar in one app, a budget in another, workouts somewhere else, notes in a fourth, and a monthly bill for every one of them. None of them talked to each other. Arise To Do was built to balance all of it in one place: tasks, money, meals, workouts, the family calendar and work.</p></div></div>
+<p class="q c">“Big companies have schools, businesses and families by the throat. Every year the price goes up and the features don&#x27;t. That money should be going to kids.”<cite>Jermaine Robinson, founder</cite></p>
+<h2>The <span class="g">problem</span>.</h2>
+<div class="story"><div class="tile"><h3>Too many subscriptions that don&#x27;t connect</h3><p>Americans think they spend about $86 a month on subscriptions. The real number is closer to $219.</p><a href="https://fool.com/the-ascent/personal-finance/articles/survey-finds-americans-spend-133-more-than-they-realize-on-monthly-subscription-fees/">C+R Research, via The Motley Fool</a></div><div class="tile"><h3>Prices go up. Features don&#x27;t.</h3><p>In January 2025, Microsoft raised Microsoft 365 Personal by 43%, to $100 a year, and Family by about 30%.</p><a href="https://www.bloomberg.com/news/articles/2025-01-16/microsoft-raises-consumer-office-subscription-30-to-130-a-year">Bloomberg</a></div><div class="tile"><h3>And again for schools and businesses</h3><p>On July 1, 2026, Microsoft&#x27;s business plans went up again: Business Basic 17%, F3 25%, F1 33%.</p><a href="https://www.idc.com/resource-center/blog/microsoft-365-price-increase-announcement-december-2025/">IDC</a></div><div class="tile"><h3>Schools pay per student, every year</h3><p>A reading program like Accelerated Reader can cost a 500-student school $5,550 to $6,900 in its first year.</p><a href="https://www.thepricer.org/accelerated-reader-cost/">ThePricer</a></div></div>
+<h2>The <span class="g">mission</span>.</h2>
+<div class="road"><div class="tile"><h3>A super app made in America</h3><p>Other countries have super apps that run daily life. America didn&#x27;t have one. Arise To Do is built in Denver: one app with 550+ plugins for meals, workouts, banking, Docs, Sheets, Slides, email and messages.</p></div><div class="tile"><h3>Notion-style power, for everyone</h3><p>Tables, templates, boards and docs shouldn&#x27;t be only for business people. Arise gives that same power to parents, teachers, nurses, barbers, students and everyone else, in plain words.</p></div><div class="tile grad"><h3>Money back to kids</h3><p>Schools spend millions on rosters, reading programs and databases. Arise&#x27;s goal is to replace those costs, so the money goes to kids instead: scholarships, food, and the things that actually change a child&#x27;s day.</p></div></div>
+<h2>Arise 1.0. <span class="g">Now.</span></h2>
+<div class="road"><div class="tile"><h3>Arise Reader</h3><p>Books students choose, quizzes, points, rewards, eye-gaze, text-to-speech and talkers.</p></div><div class="tile"><h3>Three hubs</h3><p>LifeHub, FamilyHub and WorkHub, each in its own place.</p></div><div class="tile"><h3>550+ plugins</h3><p>Meals, workouts, water, sleep, money, Docs, Sheets, Slides, email, Team Chat and more.</p></div><div class="tile"><h3>Sharing</h3><p>Lists, notes, calendars and Kanban boards with people or a whole team.</p></div><div class="tile"><h3>iPhone, iPad and web</h3><p>With widgets on your Home Screen.</p></div><div class="tile"><h3>Free to start</h3><p>Unlimited hubs and 3 plugins free. Arise All Access, $10, unlocks everything.</p></div></div>
+<h2>Arise 2.0. <span class="g">Next.</span></h2>
+<div class="road"><div class="tile dark"><h3>More sellers</h3><p>More creators selling their own plugins in the Plugin Store.</p></div><div class="tile dark"><h3>Android</h3><p>Arise To Do on Android phones.</p></div><div class="tile dark"><h3>Home View</h3><p>An Arise app for the screen at home.</p></div><div class="tile dark"><h3>CarPlay</h3><p>Your day, hands-free, in the car.</p></div><div class="tile dark"><h3>Scholarships</h3><p>Arise scholarships for students.</p></div><div class="tile dark"><h3>Arise Reader, worldwide</h3><p>Bringing Arise Reader to schools and families around the world.</p></div></div>
+<p class="q c">“Ariana is the reason this exists. If it works for her, it can work for anyone.”<cite>Jermaine Robinson</cite></p>
+<div class="cta"><a class="btn" href="/app#/signin?create">Start free</a><a class="btn o" href="https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417">App Store</a><a class="btn o" href="https://blog.dsstpublicschools.org/helix/a-teacher-an-idea-and-a-new-way-to-inspire-reading-1">DSST's story</a></div>
+<p class="note"><b>Sources</b></p><ul class="src"><li><a href="https://fool.com/the-ascent/personal-finance/articles/survey-finds-americans-spend-133-more-than-they-realize-on-monthly-subscription-fees/">C+R Research, via The Motley Fool</a>: Americans think they spend about $86 a month on subscriptions. The real number is closer to $219.</li><li><a href="https://www.bloomberg.com/news/articles/2025-01-16/microsoft-raises-consumer-office-subscription-30-to-130-a-year">Bloomberg</a>: In January 2025, Microsoft raised Microsoft 365 Personal by 43%, to $100 a year, and Family by about 30%.</li><li><a href="https://www.idc.com/resource-center/blog/microsoft-365-price-increase-announcement-december-2025/">IDC</a>: On July 1, 2026, Microsoft&#x27;s business plans went up again: Business Basic 17%, F3 25%, F1 33%.</li><li><a href="https://www.thepricer.org/accelerated-reader-cost/">ThePricer</a>: A reading program like Accelerated Reader can cost a 500-student school $5,550 to $6,900 in its first year.</li></ul>
+</main><footer>© 2026 A.R.I.S.E. · Denver, Colorado · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
 </body>
 </html>
