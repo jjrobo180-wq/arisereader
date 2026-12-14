@@ -3,15 +3,24 @@
 // and in lists to change. Every change goes into the same settings those apps use (shared/smartNotify.ts), so this,
 // the AI Reminders app, the check-ins and the phone notifications always match.
 import { useState, type ReactNode } from "react";
-import { BrainCircuit, CalendarClock, Sparkles, TriangleAlert } from "lucide-react";
+import { BrainCircuit, CalendarClock, Clock, Sparkles, TriangleAlert } from "lucide-react";
 import { applySmartEdit, smartView, type SmartEdit, type SmartItem, type WorkSmart } from "@shared/smartNotify";
 import type { Family } from "@shared/familyHub";
 import { clock12 } from "@shared/lifePlan";
-import { Panel, Toggle, inputClass, type SectionProps } from "./ui";
+import { Panel, Toggle, type SectionProps } from "./ui";
 
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const timeInput = inputClass + " !min-h-9 !w-[7.25rem] shrink-0 px-2 !text-xs";
+/** The time as a neat chip (the owner, Dec 13, 2026: the iPhone's own time boxes were small, their numbers sat at
+ *  the top and they didn't line up). Tapping it opens the iPhone's time picker; the chip shows the time we draw. */
+function TimeChip({ value, label, dim, onChange }: { value: string; label: string; dim?: boolean; onChange: (v: string) => void }) {
+  return <label className={`relative inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold ring-1 transition focus-within:ring-2 focus-within:ring-violet-500 ${dim ? "bg-slate-50 text-slate-400 ring-slate-200" : "bg-violet-50 text-violet-800 ring-violet-200"}`} data-testid="smart-time">
+    <Clock size={14} aria-hidden className="shrink-0" />
+    <span className="tabular-nums leading-none">{clock12(value)}</span>
+    <input type="time" value={value} aria-label={label} onChange={(e) => e.target.value && onChange(e.target.value)}
+      className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0" />
+  </label>;
+}
 const minutesOf = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
 
 export default function SmartNotifications({ family, setFamily, today }: Pick<SectionProps, "family" | "setFamily" | "today">) {
@@ -75,17 +84,22 @@ function Timeline({ items, onPick }: { items: SmartItem[]; onPick: (x: SmartItem
   const now = new Date(), nowM = now.getHours() * 60 + now.getMinutes();
   // Bubbles close together go on alternating rows so none hides another.
   let lastAt = -100, row = 0;
-  const placed = items.map((x) => { const p = at(minutesOf(x.time)); row = p - lastAt < 7 ? (row + 1) % 3 : 0; lastAt = p; return { x, p, row }; });
+  // Rows sit a whole bubble apart (they used to overlap), each with a stem down to its time on the line.
+  const placed = items.map((x) => { const p = at(minutesOf(x.time)); row = p - lastAt < 9 ? (row + 1) % 3 : 0; lastAt = p; return { x, p, row }; });
   return <div className="mb-5 rounded-3xl bg-gradient-to-br from-violet-600 to-indigo-600 p-4 text-white shadow-sm" data-testid="smart-timeline">
     <div className="mb-3 flex items-center justify-between"><p className="text-xs font-black uppercase tracking-[0.16em] text-violet-100">Today</p>
       <p className="text-xs font-semibold text-violet-100">{items.length ? `${items.length} reminder${items.length === 1 ? "" : "s"} · first at ${clock12(items[0].time)}` : "Nothing scheduled"}</p></div>
-    <div className="relative h-[8.75rem] overflow-hidden">
+    <div className="relative h-[10.5rem] overflow-hidden">
       <div className="absolute inset-x-0 bottom-6 h-1 rounded-full bg-white/25" />
       {nowM >= from && nowM <= to && <div className="absolute bottom-4 h-5 w-0.5 rounded bg-amber-300" style={{ left: `${at(nowM)}%` }} title="Now" />}
       {ticks.map((t) => <span key={t} className="absolute bottom-0 -translate-x-1/2 text-[10px] font-bold text-violet-100" style={{ left: `${Math.min(94, Math.max(6, at(t)))}%` }}>{clock12(`${String(Math.floor(t / 60) % 24).padStart(2, "0")}:00`).replace(":00 ", "")}</span>)}
-      {placed.map(({ x, p, row: r }) => <button key={`${x.source}:${x.id}`} type="button" onClick={() => onPick(x)} title={`${clock12(x.time)} · ${x.title}`} aria-label={`${clock12(x.time)}: ${x.title}`}
-        className={`absolute grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full text-base shadow-md ring-2 transition hover:scale-110 ${x.source === "plan" ? "bg-white ring-violet-200" : "bg-emerald-50 ring-emerald-300"} ${minutesOf(x.time) < nowM ? "opacity-60" : ""}`}
-        style={{ left: `${Math.min(96, Math.max(4, p))}%`, bottom: `${34 + r * 26}px` }}>{x.emoji}</button>)}
+      {placed.map(({ x, p, row: r }) => { const left = `${Math.min(96, Math.max(4, p))}%`, bottom = 36 + r * 42, past = minutesOf(x.time) < nowM;
+        return <div key={`${x.source}:${x.id}`}>
+          <span className="absolute w-0.5 -translate-x-1/2 rounded bg-white/40" style={{ left, bottom: 26, height: bottom - 26 }} aria-hidden />
+          <button type="button" onClick={() => onPick(x)} title={`${clock12(x.time)} · ${x.title}`} aria-label={`${clock12(x.time)}: ${x.title}`}
+            className={`absolute grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full bg-white text-[17px] leading-none shadow-md ring-2 transition hover:scale-110 ${x.source === "plan" ? "ring-violet-200" : "ring-emerald-300"} ${past ? "saturate-50" : ""}`}
+            style={{ left, bottom }}>{x.emoji}</button>
+        </div>; })}
     </div>
     <div className="mt-2 flex gap-4 text-[11px] font-semibold text-violet-100"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-white" />AI Reminders</span><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-300" />Check-ins</span></div>
   </div>;
@@ -116,7 +130,7 @@ function Item({ x, lit, groupOn, onEdit }: { x: SmartItem; lit: boolean; groupOn
       <Toggle on={switchedOn} label={x.title} onChange={(on) => onEdit({ kind: "item-on", source: x.source, id: x.id, on })} />
     </div>
     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 pl-12">
-      <input type="time" className={timeInput} value={x.time} aria-label={`Time for ${x.title}`} onChange={(e) => e.target.value && onEdit({ kind: "time", source: x.source, id: x.id, time: e.target.value })} />
+      <TimeChip value={x.time} label={`Time for ${x.title}`} dim={!(switchedOn && groupOn)} onChange={(time) => onEdit({ kind: "time", source: x.source, id: x.id, time })} />
       {x.source === "plan" && <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`Days for ${x.title}`}>
         {DAY_LETTERS.map((d, i) => { const on = x.days.includes(i);
           return <button key={i} type="button" aria-pressed={on} aria-label={DAY_NAMES[i]} onClick={() => onEdit({ kind: "days", id: x.id, days: on ? x.days.filter((n) => n !== i) : [...x.days, i] })}
