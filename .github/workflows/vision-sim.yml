@@ -3,6 +3,9 @@ name: Apple Vision Pro app (simulator screenshots)
 # it with a made-up family (-duoSample YES: no account) on each tab, and keeps the screenshots as the "vision-shots"
 # artifact. They're what the App Store listing's Apple Vision Pro screenshots are made from
 # (store/com.arisereader.arisetodo/vision/, uploaded by .github/scripts/app_store_submit.py with PLATFORM=VISION_OS).
+# They're also saved to the vision-shots branch, so they can be fetched with git.
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -70,3 +73,11 @@ jobs:
         with:
           name: vision-shots
           path: ${{ runner.temp }}/c/out
+      - name: Save to the vision-shots branch
+        if: always()
+        working-directory: ${{ runner.temp }}/c/out
+        run: |
+          git init -q && git checkout -q -b vision-shots
+          git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add -A && git commit -qm "Vision Pro screenshots ${GITHUB_SHA::7}" || exit 0
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" vision-shots
