@@ -31,7 +31,7 @@ export type SleepWidget = {
   windDown: string; bedtime: string;
   tip: string;
 };
-export type LifeWidgetData = { date: string; acct?: AcctWidget; chores?: ChoresWidget; sleep?: SleepWidget };
+export type LifeWidgetData = { date: string; acct?: AcctWidget; chores?: ChoresWidget; sleep?: SleepWidget; home?: import("./homeWidgets").HomeWidget };
 
 const cut = (s: unknown, n: number) => { const t = String(s ?? ""); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const num = (v: unknown, lo = 0, hi = 1e6) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : 0; };
@@ -58,5 +58,7 @@ export function cleanLifeWidgets(d: LifeWidgetData): LifeWidgetData {
     week: (d.sleep.week || []).slice(-7).map((x) => Math.min(16, Math.max(0, Math.round((Number(x) || 0) * 10) / 10))),
     goalH: Math.min(14, Math.max(0, Number(d.sleep.goalH) || 0)), debt: cut(d.sleep.debt, 16), windDown: cut(d.sleep.windDown, 10), bedtime: cut(d.sleep.bedtime, 10), tip: cut(d.sleep.tip, 70),
   };
+  // Family today and Groceries (shared/homeWidgets.ts, already short).
+  if (d.home) out.home = d.home;
   return out;
 }

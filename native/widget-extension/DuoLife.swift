@@ -117,19 +117,54 @@ struct LifeSleep: Codable {
         windDown = c.lifeV(.windDown, ""); bedtime = c.lifeV(.bedtime, ""); tip = c.lifeV(.tip, "")
     }
 }
+// The family's day and the grocery list (Dec 13, 2026), made for Apple HomeView's kitchen screen as much as the
+// iPhone's: HomeView shows iPhone widgets ("From iPhone"). Made by shared/homeWidgets.ts.
+struct HomeEvent: Codable, Hashable {
+    var id: String = ""; var time: String = ""; var title: String = ""; var who: String = ""; var color: String = ""; var past: Bool = false
+    init() {}
+    init(id: String, time: String, title: String, who: String, color: String, past: Bool) { self.id = id; self.time = time; self.title = title; self.who = who; self.color = color; self.past = past }
+    enum CodingKeys: String, CodingKey { case id, time, title, who, color, past }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.lifeV(.id, ""); time = c.lifeV(.time, ""); title = c.lifeV(.title, ""); who = c.lifeV(.who, ""); color = c.lifeV(.color, ""); past = c.lifeV(.past, false)
+    }
+}
+struct HomeGrocery: Codable, Hashable {
+    var id: String = ""; var name: String = ""; var qty: String = ""; var aisle: String = ""
+    init() {}
+    init(id: String, name: String, qty: String, aisle: String) { self.id = id; self.name = name; self.qty = qty; self.aisle = aisle }
+    enum CodingKeys: String, CodingKey { case id, name, qty, aisle }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.lifeV(.id, ""); name = c.lifeV(.name, ""); qty = c.lifeV(.qty, ""); aisle = c.lifeV(.aisle, "")
+    }
+}
+struct HomeW: Codable {
+    var events: [HomeEvent] = []; var more: Int = 0; var tomorrow: [HomeEvent] = []
+    var groceries: [HomeGrocery] = []; var groceryLeft: Int = 0
+    init() {}
+    enum CodingKeys: String, CodingKey { case events, more, tomorrow, groceries, groceryLeft }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        events = c.lifeV(.events, [HomeEvent]()); more = c.lifeV(.more, 0); tomorrow = c.lifeV(.tomorrow, [HomeEvent]())
+        groceries = c.lifeV(.groceries, [HomeGrocery]()); groceryLeft = c.lifeV(.groceryLeft, 0)
+    }
+}
 struct LifeWidgetData: Codable {
     var date: String = ""
     var acct: LifeAcct? = nil
     var chores: LifeChores? = nil
     var sleep: LifeSleep? = nil
+    var home: HomeW? = nil
     init() {}
-    enum CodingKeys: String, CodingKey { case date, acct, chores, sleep }
+    enum CodingKeys: String, CodingKey { case date, acct, chores, sleep, home }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         date = c.lifeV(.date, "")
         acct = try? c.decodeIfPresent(LifeAcct.self, forKey: .acct)
         chores = try? c.decodeIfPresent(LifeChores.self, forKey: .chores)
         sleep = try? c.decodeIfPresent(LifeSleep.self, forKey: .sleep)
+        home = try? c.decodeIfPresent(HomeW.self, forKey: .home)
     }
 
     /// What the widget gallery shows before the app has sent anything.
@@ -153,6 +188,17 @@ struct LifeWidgetData: Codable {
         z.week = [6.8, 7.4, 7.9, 6.2, 7.1, 8.3, 7.5]; z.goalH = 8; z.debt = "2h 10m"
         z.windDown = "10:00 PM"; z.bedtime = "10:30 PM"; z.tip = "Same bedtime every night helps more than a lie-in."
         s.sleep = z
+        var h = HomeW()
+        h.events = [HomeEvent(id: "1", time: "7:30 AM", title: "School drop-off", who: "🧒👧", color: "#2563eb", past: true),
+                    HomeEvent(id: "2", time: "4:00 PM", title: "Soccer practice", who: "🧒", color: "#16a34a", past: false),
+                    HomeEvent(id: "3", time: "6:30 PM", title: "Family dinner", who: "", color: "#ea580c", past: false),
+                    HomeEvent(id: "4", time: "8:00 PM", title: "Piano lesson", who: "👧", color: "#7c3aed", past: false)]
+        h.tomorrow = [HomeEvent(id: "5", time: "9:00 AM", title: "Dentist", who: "👩", color: "#db2777", past: false)]
+        h.groceries = [HomeGrocery(id: "a", name: "Milk", qty: "2", aisle: "Dairy"), HomeGrocery(id: "b", name: "Eggs", qty: "12", aisle: "Dairy"),
+                       HomeGrocery(id: "c", name: "Bananas", qty: "", aisle: "Produce"), HomeGrocery(id: "d", name: "Spinach", qty: "", aisle: "Produce"),
+                       HomeGrocery(id: "e", name: "Bread", qty: "1", aisle: "Bakery"), HomeGrocery(id: "f", name: "Coffee", qty: "", aisle: "Pantry")]
+        h.groceryLeft = 6
+        s.home = h
         return s
     }
     static var empty: LifeWidgetData { LifeWidgetData() }
@@ -558,11 +604,156 @@ struct DuoLifeSheet: View {
     }
 }
 
-/// The Accountability, Chores and Sleep widgets (added to the bundle by add_widget.rb).
+// MARK: Family today and Groceries (Dec 13, 2026): big, calm and readable across a kitchen, for Apple HomeView
+// (it shows iPhone widgets) as well as the iPhone, iPad and Mac. A tap on a grocery's circle checks it off; the app
+// saves it ("duo.grocery" taps, lib/duoWidgets.ts applyDuoWidgetTaps) and the widget hides it at once.
+
+private let calendarOpen = URL(string: "arisetodo://open?s=calendar")
+private let groceryOpen = URL(string: "arisetodo://open?s=grocery")
+private func homeColor(_ hex: String) -> Color {
+    let h = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+    guard h.count == 6, let v = UInt32(h, radix: 16) else { return LifeLook.accent }
+    return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+}
+/// Groceries checked off on the widget that the app hasn't picked up yet.
+private func homeCheckedOnWidget() -> Set<String> {
+    let pending = (UserDefaults(suiteName: group())?.array(forKey: "pending") as? [[String: Any]]) ?? []
+    return Set(pending.compactMap { ($0["id"] as? String) == "duo.grocery" ? $0["item"] as? String : nil })
+}
+
+struct HomeFamilyView: View {
+    let d: LifeWidgetData
+    var forced: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var widgetFamily
+    private var family: WidgetFamily { forced ?? widgetFamily }
+    var body: some View {
+        if let h = d.home {
+            let upcoming = h.events.filter { !$0.past }
+            VStack(alignment: .leading, spacing: family == .systemSmall ? 6 : 8) {
+                HStack {
+                    LifeHeader(symbol: "calendar", title: "Today")
+                    Spacer(minLength: 4)
+                    Text(d.date).font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted).lineLimit(1)
+                }
+                if family == .systemSmall {
+                    if let e = upcoming.first {
+                        Text(e.time).font(lifeFont(13, .semibold)).foregroundStyle(homeColor(e.color))
+                        Text(e.title).font(lifeFont(17, .bold)).foregroundStyle(LifeLook.text).lineLimit(3)
+                        if !e.who.isEmpty { Text(e.who).font(.system(size: 15)) }
+                        Spacer(minLength: 0)
+                        if upcoming.count > 1 { Text("+\(upcoming.count - 1) more today").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted) }
+                    } else {
+                        Spacer(minLength: 0)
+                        Text(h.events.isEmpty ? "Nothing on the calendar today" : "That's everything for today").font(lifeFont(15, .semibold)).foregroundStyle(LifeLook.text)
+                        if let t = h.tomorrow.first { Text("Tomorrow \(t.time): \(t.title)").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted).lineLimit(2) }
+                    }
+                } else {
+                    let rows = family == .systemLarge ? 8 : 3
+                    let shown = Array((family == .systemLarge ? h.events : (upcoming.isEmpty ? h.events : upcoming)).prefix(rows))
+                    if shown.isEmpty {
+                        Spacer(minLength: 0)
+                        Text("Nothing on the calendar today").font(lifeFont(16, .semibold)).foregroundStyle(LifeLook.text)
+                    }
+                    ForEach(shown, id: \.self) { e in
+                        HStack(spacing: 10) {
+                            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(homeColor(e.color)).frame(width: 4, height: family == .systemLarge ? 34 : 28)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(e.title).font(lifeFont(family == .systemLarge ? 16 : 14, .semibold)).foregroundStyle(LifeLook.text).lineLimit(1)
+                                Text(e.time).font(lifeFont(12, .medium)).foregroundStyle(LifeLook.muted)
+                            }
+                            Spacer(minLength: 4)
+                            if !e.who.isEmpty { Text(e.who).font(.system(size: 15)).lineLimit(1) }
+                        }
+                        .opacity(e.past ? 0.45 : 1)
+                    }
+                    Spacer(minLength: 0)
+                    let left = (family == .systemLarge ? h.events.count : upcoming.count) - shown.count + h.more
+                    if left > 0 { Text("+\(left) more today").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted) }
+                    else if family == .systemLarge, let t = h.tomorrow.first { Text("Tomorrow \(t.time): \(t.title)").font(lifeFont(12, .medium)).foregroundStyle(LifeLook.muted).lineLimit(1) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            LifeEmpty(symbol: "calendar", title: "Today", text: "Open Arise To Do once to show your family's day here.")
+        }
+    }
+}
+
+struct HomeGroceryView: View {
+    let d: LifeWidgetData
+    var forced: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var widgetFamily
+    private var family: WidgetFamily { forced ?? widgetFamily }
+    var body: some View {
+        if let h = d.home {
+            let gone = homeCheckedOnWidget()
+            let items = h.groceries.filter { !gone.contains($0.id) }
+            let left = max(0, h.groceryLeft - (h.groceries.count - items.count))
+            let rows = family == .systemLarge ? 10 : family == .systemMedium ? 6 : 3
+            VStack(alignment: .leading, spacing: 7) {
+                HStack {
+                    LifeHeader(symbol: "cart", title: "Groceries")
+                    Spacer(minLength: 4)
+                    Text(left == 0 ? "All set" : "\(left) to get").font(lifeFont(11, .semibold)).foregroundStyle(LifeLook.muted)
+                }
+                if items.isEmpty {
+                    Spacer(minLength: 0)
+                    Text("The list is empty").font(lifeFont(16, .semibold)).foregroundStyle(LifeLook.text)
+                    Spacer(minLength: 0)
+                } else {
+                    let shown = Array(items.prefix(rows))
+                    let cols = family == .systemSmall ? 1 : 2
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .leading), count: cols), alignment: .leading, spacing: family == .systemLarge ? 10 : 7) {
+                        ForEach(shown, id: \.self) { g in
+                            Button(intent: CheckOffIntent(slot: "duo.grocery", item: g.id)) {
+                                HStack(spacing: 7) {
+                                    Image(systemName: "circle").font(.system(size: 15, weight: .regular)).foregroundStyle(LifeLook.muted)
+                                    Text(g.qty.isEmpty ? g.name : "\(g.name) · \(g.qty)").font(lifeFont(family == .systemLarge ? 15 : 13, .medium)).foregroundStyle(LifeLook.text).lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if items.count > shown.count { Text("+\(items.count - shown.count) more").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted) }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            LifeEmpty(symbol: "cart", title: "Groceries", text: "Open Arise To Do once to show the grocery list here.")
+        }
+    }
+}
+
+struct HomeFamilyWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Arise.duo.home.today", provider: LifeWidgetProvider()) { e in
+            HomeFamilyView(d: e.data).containerBackground(for: .widget) { LifeLook.background }.widgetURL(calendarOpen)
+        }
+        .configurationDisplayName("Family today").description("Everyone's day at a glance: what's next, who it's for, and tomorrow. Great on HomeView.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
+struct HomeGroceryWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "Arise.duo.home.grocery", provider: LifeWidgetProvider()) { e in
+            HomeGroceryView(d: e.data).containerBackground(for: .widget) { LifeLook.background }.widgetURL(groceryOpen)
+        }
+        .configurationDisplayName("Groceries").description("The family's grocery list. Tap a circle to check something off. Great on HomeView.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+    }
+}
+
+/// The Accountability, Chores, Sleep, Family today and Groceries widgets (added to the bundle by add_widget.rb).
 struct DuoLifeWidgets: WidgetBundle {
     var body: some Widget {
         LifeAcctWidget()
         LifeChoresWidget()
         LifeSleepWidget()
+        HomeFamilyWidget()
+        HomeGroceryWidget()
     }
 }

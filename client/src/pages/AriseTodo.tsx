@@ -153,7 +153,7 @@ import { useEmailInbox } from "@/components/family-hub/EmailForward";
 import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import type { Forecast } from "@shared/lifePlugins";
 import { publishWidgets } from "@/lib/widgets";
-import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeScores, watchHubWidgetTaps } from "@/lib/duoBoard";
+import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeScores, publishLifeWidgets, watchHubWidgetTaps } from "@/lib/duoBoard";
 import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { scrollToFocus, setIntent } from "@/lib/deepLink";
 import { lifeInputFrom, lifeScore } from "@shared/lifeScore";
@@ -162,6 +162,7 @@ import { publishWatchPart, watchActions } from "@/lib/watch";
 import { TASK_EDITS, applyLifeWatch, lifeWatchPart } from "@shared/watchDuo";
 import { applyWatchToLife } from "@shared/watchEdits";
 import { applyDuoWidgetTaps, duoWidgetSlots } from "@/lib/duoWidgets";
+import { homeWidget } from "@shared/homeWidgets";
 import { FOCUS_MINUTES, focusSupported, listenForFocusLinks, readFocus, startFocus, stopFocus, type FocusNow } from "@/lib/duoFocus";
 import Members, { SECTION_INFO } from "@/components/family-hub/Members";
 
@@ -987,6 +988,15 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   ];
 
   const family = data.family;
+  // Family today and Groceries widgets (iPhone, iPad, Mac and Apple HomeView, shared/homeWidgets.ts). Your own
+  // hubs keep theirs to themselves; LifeHub or FamilyHub, whichever was open last, fills them.
+  useEffect(() => {
+    if (custom || !sync.loaded) return;
+    const send = () => publishLifeWidgets({ home: homeWidget(family, new Date()) });
+    send();
+    const t = window.setInterval(send, 10 * 60_000); // so "what's next" moves along through the day
+    return () => window.clearInterval(t);
+  }, [custom, sync.loaded, family.events, family.groceries, family.members, family.calendars]); // eslint-disable-line react-hooks/exhaustive-deps
   // Arise Bank fills this hub's Budget & bills with bank spending, when the person has it on for this hub (lib/bankBridge.tsx).
   useBankFeed(space, token, setFamily, sync.loaded && !sync.recovery, !!data.family.sections.money);
   const [menuGroupsOpen, toggleMenuGroup] = useOpenMenuGroups();
@@ -1481,7 +1491,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       setMessage(sharedMessage(shared.length, "life"));
     }
     const tasks = latest.current.data.tasks.filter((t) => !t.archived).map((t) => ({ id: t.id, title: t.title, due: t.due, time: t.time, done: t.done }));
-    const chores = taps.some((t) => t.id === "duo.chores");
+    const chores = taps.some((t) => t.id === "duo.chores" || t.id === "duo.grocery");
     const { done } = applyDuoWidgetTaps(taps, tasks, emptyFamily(), today(), makeId);
     for (const id of done) { const t = latest.current.data.tasks.find((x) => x.id === id); if (t && !t.done) latest.current.toggleDone(t); }
     // "Later" on a widget: the task moves to tomorrow.

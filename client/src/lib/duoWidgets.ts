@@ -1,6 +1,7 @@
 // What the Arise To Do widgets show (client/src/lib/widgets.ts sends it to the iPhone): a simple and a detailed
 // widget for each slot. The potty ones are sent from the potty app itself (components/pro/potty/PottyApp.tsx),
 // accountability from its own page. Pure, so it's tested.
+import { checkGroceryFromWidget } from "@shared/homeWidgets";
 import { addDays, billDue, billState, choreDoneOn, choreDueOn, daysBetween, eventsOn, isOn, money, toggleChore, type Family } from "@shared/familyHub";
 import { weatherCode, type Forecast } from "@shared/lifePlugins";
 import type { WidgetSlot, WidgetTap } from "./widgets";
@@ -81,6 +82,9 @@ export function applyDuoWidgetTaps(taps: WidgetTap[], tasks: DuoTask[], family: 
     if (t.id === "duo.todos") {
       const task = tasks.find((x) => x.id === t.item);
       if (task && !task.done && !done.includes(task.id)) done.push(task.id);
+    } else if (t.id === "duo.grocery") {
+      // Groceries widget (Family today and Groceries, Dec 13, 2026).
+      next = checkGroceryFromWidget(next, t.item);
     } else if (t.id === "duo.chores") {
       const chore = next.chores.find((c) => c.id === t.item);
       if (chore && choreDueOn(chore, today, next.choreDone) && !choreDoneOn(next, chore.id, today)) next = toggleChore(next, chore, today, makeId);
