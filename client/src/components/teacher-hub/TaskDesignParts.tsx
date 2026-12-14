@@ -234,8 +234,8 @@ export function DetailBody({ p, task, k, onDone, actions = "quiet" }: { p: Desig
     <p className="mb-1.5 mt-4 text-[12px] font-semibold" style={{ color: k.muted }}>Notes</p>
     <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} rows={3} placeholder="Add a note…" aria-label="Notes" className="w-full resize-y rounded-lg px-3 py-2.5 text-[14px] outline-none" style={{ background: k.dark ? "#2a2a2a" : actions === "finder" ? "var(--tdc-f5f5f7,#f5f5f7)" : k.panel, color: k.ink }} />
     {actions !== "none" && <div className="mt-4 grid grid-cols-2 gap-2">
-      <button type="button" onClick={() => { p.toggle(task); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: actions === "lilac" ? "#5b4bc4" : k.accent, color: k.accentInk }}>{task.done ? "Not done" : actions === "finder" ? "Mark done" : "Done"}</button>
-      <button type="button" onClick={() => { p.act.patch(task.id, { dueDate: addDays(p.today, 1) }); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: k.raised, color: actions === "finder" ? k.accent : k.ink }}>{actions === "quiet" ? "Snooze" : "Tomorrow"}</button>
+      <button type="button" onClick={() => { p.toggle(task); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: actions === "lilac" ? "#5b4bc4" : k.accent, color: k.accentInk }}>{task.done ? "Mark not done" : "Mark done"}</button>
+      <button type="button" onClick={() => { p.act.patch(task.id, { dueDate: addDays(p.today, 1) }); onDone?.(); }} className="min-h-11 rounded-lg text-[14px] font-semibold" style={{ background: k.raised, color: actions === "finder" ? k.accent : k.ink }}>Move to tomorrow</button>
     </div>}
     <div className="mt-3 flex items-center justify-between text-[13px]">
       <button type="button" onClick={() => p.edit(task.id)} className="min-h-10" style={{ color: k.muted }}>More: repeat, links…</button>

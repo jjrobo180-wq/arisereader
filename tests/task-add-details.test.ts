@@ -22,19 +22,13 @@ test("quick days: this weekend and next week are always ahead", () => {
   assert.ok(REPEATS.some((r) => r.v === "Days:1,2,3,4,5"));
 });
 
-test("every design's add row has the ⋯ details button, and the Notes design's own box has the details too", () => {
+test("the add row has the ⋯ details button", () => {
   const parts = read("client/src/components/teacher-hub/TaskDesignParts.tsx");
   assert.match(parts, /data-testid="add-more"/);
   assert.match(parts, /<AddDetails p=\{p\} k=\{k\} draft=\{draft\}/);
   assert.match(parts, /addFromText\(p, text, \{ \.\.\.extra, \.\.\.draftFields\(draft, p\.today\) \}\)/);
-  const c = read("client/src/components/teacher-hub/TaskDesignsC.tsx");
-  assert.match(c, /<AddDetails p=\{p\} k=\{k\} draft=\{draft\} setDraft=\{setDraft\} \/>/);
-  // Every design adds through AddRow or the Notes box: no other add box.
-  for (const f of ["TaskDesignsA", "TaskDesignsB", "TaskDesignsC"]) {
-    const src = read(`client/src/components/teacher-hub/${f}.tsx`);
-    const boxes = (src.match(/data-testid="tasks-quick-add"/g) || []).length;
-    assert.equal(boxes, f === "TaskDesignsC" ? 1 : 0, f);
-  }
+  // Simple list (the only design since Dec 13, 2026) adds through AddRow: no other add box.
+  assert.equal((read("client/src/components/teacher-hub/TaskDesignsA.tsx").match(/data-testid="tasks-quick-add"/g) || []).length, 0);
   const d = read("client/src/components/teacher-hub/TaskAddDetails.tsx");
   for (const chip of ["date", "time", "repeat", "priority", "list", "person", "place", "note", "steps", "color"]) assert.match(d, new RegExp(`chip\\("${chip}"`), chip);
 });

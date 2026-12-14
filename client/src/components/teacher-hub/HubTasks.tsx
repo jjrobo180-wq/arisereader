@@ -15,7 +15,6 @@ import { PinButton } from "@/components/teacher-hub/HubPins";
 import { AriseAsks } from "@/components/teacher-hub/AriseAsks";
 import { openAsk, startTaskAsk } from "@/lib/ariseAsks";
 import { parseTaskAsk, type AriseAsk } from "@shared/ariseAsks";
-import { LookMenu } from "@/components/teacher-hub/TaskLooks";
 import { DesignTail, TaskDesignView, type DesignProps } from "@/components/teacher-hub/TaskDesigns";
 import { DEFAULT_TASK_DESIGN, TASK_DESIGNS, type TaskDesign } from "@shared/taskDesigns";
 import { CheckinSheet } from "@/components/daily/DailyCheckins";
@@ -144,7 +143,7 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
   // now (the owner, Dec 5, 2026: the older looks and Quiet bells taken away). Every account, in every hub and sub-hub,
   // starts on Simple list: the "-v3" keys moved everyone onto it once. A design picked after that is kept with the
   // account (lib/accountPrefs.ts), so every computer, iPad and phone shows it.
-  const [design, setDesign] = useSavedChoice<TaskDesign>(plain ? "life-tasks-look-v3" : "hub-tasks-look-v3", DEFAULT_TASK_DESIGN, TASK_DESIGNS);
+  const [design] = useSavedChoice<TaskDesign>(plain ? "life-tasks-look-v3" : "hub-tasks-look-v3", DEFAULT_TASK_DESIGN, TASK_DESIGNS);
   const [search, setSearch] = useState("");
   // A widget tap on one to-do (lib/taskFocus.ts): show the view and list it's in, then scroll to it and light it up.
   const tasksNow = useRef(workspace.tasks); tasksNow.current = workspace.tasks;
@@ -221,8 +220,8 @@ export function Tasks({ workspace, setWorkspace, remove, makeId, toast, controls
     patch: (id, fields) => { if (!isCheckinTask(id)) designActs.patch(id, fields); },
     remove: (id) => { if (!isCheckinTask(id)) designActs.remove(id); },
     archive: (id) => { if (!isCheckinTask(id)) designActs.archive(id); } };
-  // "Customize" (TaskLooks.tsx): the designs in one pop-up menu, beside each design's own buttons.
-  const lookMenu = (dark = false) => <LookMenu look={design} setLook={(l) => { setDesign(l); setAiTab(false); openAsk(null); }} dark={dark} />;
+  // Customize is gone: Simple list is the only design (the owner, Dec 13, 2026).
+  const lookMenu = (_dark = false) => null;
   return (
     <div className="space-y-3" data-testid="hub-todo">
     {aiTab && arise ? <AriseAsks asks={arise.asks} loaded={arise.loaded} open={arise.open} say={(t) => toast(t)} onBack={() => { setAiTab(false); openAsk(null); }} />
