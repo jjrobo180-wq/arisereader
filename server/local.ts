@@ -20,6 +20,7 @@ import {
   placesFromOsm, planPrompt, rankPlaces, ratingSummary, LOCAL_CATS, type LocalCat, type Place, type Review,
 } from "../shared/local";
 import { createAttemptLimiter, waitWords } from "./attemptLimiter";
+import { AUTO_HIDE_REPORTS, cleanCouponInput, cleanDealInput, cleanReport, rankCoupons, rankDeals, type Coupon, type Deal } from "../shared/localDeals";
 import type { KV } from "./podcastDirectory";
 
 export const OSM_CREDIT = "Places © OpenStreetMap contributors (ODbL)";
@@ -381,5 +382,178 @@ export function registerLocalRoutes(app: Express, authMiddleware: RequestHandler
       if (!out.stops.length) return res.status(502).json({ message: "Ari couldn't plan that. Try again with fewer wishes." });
       res.json({ ...out, credit: OSM_CREDIT });
     } catch (e) { fail(res, e, "plan"); }
+  });
+
+  // ─── Deals and coupons (Dec 13, 2026; shared/localDeals.ts, migrations/arise_local_deals.sql) ─────────────
+  //   GET    /api/local/deals?lat&lon&km      running deals near a point (and everywhere-deals) and coupon codes
+  //   POST   /api/local/deals                 a business posts its deal (it says it's the business or has its OK)
+  //   DELETE /api/local/deals/:id             the poster or the admin takes it down
+  //   POST   /api/local/coupons               add a coupon code
+  //   DELETE /api/local/coupons/:id           the poster or the admin takes it down
+  //   POST   /api/local/coupons/:id/vote      { vote: 1 | -1 | 0 } "worked", "didn't work", or take yours back
+  //   POST   /api/local/report                { kind, id, reason }; three reports hide it until the admin looks
+  //   GET    /api/local/moderation            the admin: everything reported or hidden
+  //   POST   /api/local/moderation            the admin: { kind, id, action: "show" | "hide" | "delete" }
+  const isAdmin = (req: any) => !!req.user?.isAdmin;
+  const today = () => new Date(now()).toISOString().slice(0, 10);
+  const NOT_READY = "Deals and coupons aren't switched on yet. Check back soon.";
+  /** Supabase says a table is missing until migrations/arise_local_deals.sql has run. */
+  const missing = (e: any) => /relation .* does not exist|could not find the table|schema cache/i.test(String(e?.message || e));
+  const dealOut = (r: any, u: number | null, from?: { lat: number; lon: number }): Deal => ({
+    id: r.id, kind: "deal", business: r.business, cat: isLocalCat(r.cat) ? r.cat : "shopping", title: r.title, terms: r.terms || "",
+    ...(r.place_id ? { placeId: r.place_id } : {}), ...(r.lat != null && r.lon != null ? { lat: r.lat, lon: r.lon } : {}),
+    ...(r.price_cents != null ? { price: r.price_cents } : {}), ...(r.was_cents != null ? { was: r.was_cents } : {}), ...(r.pct_off != null ? { pctOff: r.pct_off } : {}),
+    ...(r.code ? { code: r.code } : {}), ...(r.url ? { url: r.url } : {}), ...(r.starts ? { starts: r.starts } : {}), expires: r.expires,
+    ...(r.limit_note ? { limit: r.limit_note } : {}), postedBy: r.business, mine: r.user_id === u, createdAt: r.created_at,
+    ...(from && r.lat != null && r.lon != null ? { km: Math.round(kmBetween(from, { lat: r.lat, lon: r.lon }) * 10) / 10 } : {}),
+  });
+
+  app.get("/api/local/deals", authMiddleware, async (req: any, res) => {
+    const u = uid(req); const at = point(req.query);
+    const km = Math.min(80, Math.max(2, Number(req.query?.km) || 40));
+    try {
+      let q = db().from("local_deals").select("*").eq("hidden", false).gte("expires", today()).order("expires", { ascending: true }).limit(300);
+      if (at) { const [s, w, n, e] = boxAround(at.lat, at.lon, km); q = q.or(`lat.is.null,and(lat.gte.${s},lat.lte.${n},lon.gte.${w},lon.lte.${e})`); }
+      const d = await q;
+      if (d.error) throw d.error;
+      const c = await db().from("local_coupons").select("*").eq("hidden", false).order("created_at", { ascending: false }).limit(300);
+      if (c.error) throw c.error;
+      const ids = (c.data || []).map((x: any) => x.id);
+      const votes = ids.length ? await db().from("local_coupon_votes").select("coupon_id, user_id, vote").in("coupon_id", ids) : { data: [], error: null };
+      if (votes.error) throw votes.error;
+      const tally = new Map<string, { works: number; fails: number; mine: 1 | -1 | 0 }>();
+      for (const v of votes.data || []) {
+        const t = tally.get(v.coupon_id) || { works: 0, fails: 0, mine: 0 };
+        if (v.vote > 0) t.works++; else t.fails++;
+        if (v.user_id === u) t.mine = v.vote > 0 ? 1 : -1;
+        tally.set(v.coupon_id, t);
+      }
+      const coupons: Coupon[] = rankCoupons((c.data || []).map((r: any): Coupon => {
+        const t = tally.get(r.id) || { works: 0, fails: 0, mine: 0 as const };
+        return { id: r.id, kind: "coupon", store: r.store, code: r.code, what: r.what, ...(r.url ? { url: r.url } : {}), ...(r.expires ? { expires: r.expires } : {}),
+          ...(isLocalCat(r.cat) ? { cat: r.cat } : {}), works: t.works, fails: t.fails, myVote: t.mine, postedBy: "Arise member", mine: r.user_id === u, createdAt: r.created_at };
+      }), today());
+      res.set("Cache-Control", "no-store");
+      res.json({ ready: true, deals: rankDeals((d.data || []).map((r: any) => dealOut(r, u, at || undefined)), today(), "near"), coupons, admin: isAdmin(req) });
+    } catch (e: any) {
+      if (missing(e)) return res.json({ ready: false, message: NOT_READY, deals: [], coupons: [], admin: isAdmin(req) });
+      fail(res, e, "deals");
+    }
+  });
+
+  /** A deal or coupon's words checked for hate, threats and sexual content. */
+  const wordsOk = async (...parts: (string | undefined)[]) => { const t = parts.filter(Boolean).join("\n"); return t ? moderate(t) : { ok: true }; };
+  const posting = (req: any, res: any): number | null => {
+    const u = uid(req);
+    if (!u) { res.status(401).json({ message: "Sign in first." }); return null; }
+    if (req.user?.role === "student") { res.status(403).json({ message: "Ask a grown-up to post deals and coupons." }); return null; }
+    const wait = writes.retryAfter(`deal:${u}`);
+    if (wait) { res.status(429).json({ message: `That's a lot at once. Try again in ${waitWords(wait)}.` }); return null; }
+    writes.fail(`deal:${u}`);
+    return u;
+  };
+
+  app.post("/api/local/deals", authMiddleware, async (req: any, res) => {
+    const out = cleanDealInput(req.body, today());
+    if ("error" in out) return res.status(400).json({ message: out.error });
+    const u = posting(req, res); if (!u) return;
+    try {
+      const v = await wordsOk(out.deal.title, out.deal.terms, out.deal.business);
+      if (!v.ok) return res.status(422).json({ message: `That deal can't be posted (${v.reason || "it breaks the rules"}).` });
+      const d = out.deal;
+      const row = { user_id: u, business: d.business, place_id: d.placeId ?? null, cat: d.cat, lat: d.lat ?? null, lon: d.lon ?? null, title: d.title, terms: d.terms,
+        price_cents: d.price ?? null, was_cents: d.was ?? null, pct_off: d.pctOff ?? null, code: d.code ?? "", url: d.url ?? "", starts: d.starts ?? null, expires: d.expires,
+        limit_note: d.limit ?? "", owner_ok: true };
+      const { data, error } = await db().from("local_deals").insert(row).select("*").single();
+      if (error) throw error;
+      res.json({ ok: true, deal: dealOut(data, u) });
+    } catch (e: any) { if (missing(e)) return res.status(503).json({ message: NOT_READY }); fail(res, e, "deal post"); }
+  });
+
+  app.post("/api/local/coupons", authMiddleware, async (req: any, res) => {
+    const out = cleanCouponInput(req.body, today());
+    if ("error" in out) return res.status(400).json({ message: out.error });
+    const u = posting(req, res); if (!u) return;
+    try {
+      const v = await wordsOk(out.coupon.what, out.coupon.store);
+      if (!v.ok) return res.status(422).json({ message: `That coupon can't be posted (${v.reason || "it breaks the rules"}).` });
+      const c = out.coupon;
+      const { data, error } = await db().from("local_coupons").insert({ user_id: u, store: c.store, code: c.code, what: c.what, url: c.url ?? "", cat: c.cat ?? null, expires: c.expires ?? null }).select("*").single();
+      if (error) throw error;
+      res.json({ ok: true, coupon: { id: data.id, kind: "coupon", store: data.store, code: data.code, what: data.what, ...(data.url ? { url: data.url } : {}), ...(data.expires ? { expires: data.expires } : {}), works: 0, fails: 0, myVote: 0, postedBy: "Arise member", mine: true, createdAt: data.created_at } satisfies Coupon });
+    } catch (e: any) { if (missing(e)) return res.status(503).json({ message: NOT_READY }); fail(res, e, "coupon post"); }
+  });
+
+  const takeDown = (table: "local_deals" | "local_coupons") => async (req: any, res: any) => {
+    const u = uid(req); const id = String(req.params.id || "").toLowerCase();
+    if (!u || !/^[0-9a-f-]{36}$/.test(id)) return res.status(400).json({ message: "Unknown deal." });
+    try {
+      let q = db().from(table).delete().eq("id", id);
+      if (!isAdmin(req)) q = q.eq("user_id", u);
+      const { error } = await q;
+      if (error) throw error;
+      res.json({ ok: true });
+    } catch (e: any) { if (missing(e)) return res.status(503).json({ message: NOT_READY }); fail(res, e, "take down"); }
+  };
+  app.delete("/api/local/deals/:id", authMiddleware, takeDown("local_deals"));
+  app.delete("/api/local/coupons/:id", authMiddleware, takeDown("local_coupons"));
+
+  app.post("/api/local/coupons/:id/vote", authMiddleware, async (req: any, res) => {
+    const u = uid(req); const id = String(req.params.id || "").toLowerCase(); const vote = Number(req.body?.vote);
+    if (!u || !/^[0-9a-f-]{36}$/.test(id) || ![1, -1, 0].includes(vote)) return res.status(400).json({ message: "Say if the code worked." });
+    try {
+      const r = vote === 0 ? await db().from("local_coupon_votes").delete().eq("coupon_id", id).eq("user_id", u)
+        : await db().from("local_coupon_votes").upsert({ coupon_id: id, user_id: u, vote }, { onConflict: "coupon_id,user_id" });
+      if (r.error) throw r.error;
+      const all = await db().from("local_coupon_votes").select("vote").eq("coupon_id", id);
+      if (all.error) throw all.error;
+      const works = (all.data || []).filter((x: any) => x.vote > 0).length, fails = (all.data || []).length - works;
+      res.json({ ok: true, works, fails, myVote: vote });
+    } catch (e: any) { if (missing(e)) return res.status(503).json({ message: NOT_READY }); fail(res, e, "vote"); }
+  });
+
+  app.post("/api/local/report", authMiddleware, async (req: any, res) => {
+    const u = uid(req); const r = cleanReport(req.body);
+    if (!u || !r) return res.status(400).json({ message: "Unknown deal." });
+    const table = r.kind === "deal" ? "local_deals" : "local_coupons";
+    try {
+      const add = await db().from("local_reports").upsert({ kind: r.kind, item_id: r.id, user_id: u, reason: r.reason }, { onConflict: "kind,item_id,user_id" });
+      if (add.error) throw add.error;
+      const n = await db().from("local_reports").select("user_id", { count: "exact", head: true }).eq("kind", r.kind).eq("item_id", r.id);
+      const count = n.count || 0;
+      const up = await db().from(table).update({ reports: count, ...(count >= AUTO_HIDE_REPORTS ? { hidden: true } : {}) }).eq("id", r.id);
+      if (up.error) throw up.error;
+      res.json({ ok: true, hidden: count >= AUTO_HIDE_REPORTS });
+    } catch (e: any) { if (missing(e)) return res.status(503).json({ message: NOT_READY }); fail(res, e, "report"); }
+  });
+
+  app.get("/api/local/moderation", authMiddleware, async (req: any, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ message: "Only the admin can see this." });
+    try {
+      const d = await db().from("local_deals").select("*").or("hidden.eq.true,reports.gt.0").order("created_at", { ascending: false }).limit(200);
+      const c = await db().from("local_coupons").select("*").or("hidden.eq.true,reports.gt.0").order("created_at", { ascending: false }).limit(200);
+      if (d.error) throw d.error; if (c.error) throw c.error;
+      const ids = [...(d.data || []).map((x: any) => x.id), ...(c.data || []).map((x: any) => x.id)];
+      const why = ids.length ? await db().from("local_reports").select("kind, item_id, reason").in("item_id", ids) : { data: [] as any[] };
+      const reasons = (id: string) => (why.data || []).filter((x: any) => x.item_id === id).map((x: any) => x.reason);
+      res.json({
+        deals: (d.data || []).map((r: any) => ({ ...dealOut(r, null), hidden: r.hidden, reports: r.reports, reasons: reasons(r.id) })),
+        coupons: (c.data || []).map((r: any) => ({ id: r.id, kind: "coupon", store: r.store, code: r.code, what: r.what, hidden: r.hidden, reports: r.reports, reasons: reasons(r.id), createdAt: r.created_at })),
+      });
+    } catch (e: any) { if (missing(e)) return res.json({ deals: [], coupons: [] }); fail(res, e, "moderation"); }
+  });
+  app.post("/api/local/moderation", authMiddleware, async (req: any, res) => {
+    if (!isAdmin(req)) return res.status(403).json({ message: "Only the admin can do that." });
+    const r = cleanReport({ kind: req.body?.kind, id: req.body?.id }); const action = req.body?.action;
+    if (!r || !["show", "hide", "delete"].includes(action)) return res.status(400).json({ message: "Unknown deal." });
+    const table = r.kind === "deal" ? "local_deals" : "local_coupons";
+    try {
+      const q = action === "delete" ? db().from(table).delete().eq("id", r.id)
+        : db().from(table).update(action === "show" ? { hidden: false, reports: 0 } : { hidden: true }).eq("id", r.id);
+      const { error } = await q;
+      if (error) throw error;
+      if (action !== "hide") await db().from("local_reports").delete().eq("kind", r.kind).eq("item_id", r.id);
+      res.json({ ok: true });
+    } catch (e: any) { fail(res, e, "moderation"); }
   });
 }

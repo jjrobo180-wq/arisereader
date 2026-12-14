@@ -3,7 +3,8 @@
 //   - Places come from OpenStreetMap (free, open data, ODbL: shown with its credit) through Arise's server.
 //   - Ratings and reviews are Arise's own, written by people on Arise (server/local.ts, table local_reviews).
 //   - Trips and saved places are the person's own (useAppData "local"), with stops by day and time.
-// Deals (prototype 1) wait for businesses to sign up; nothing here shows a deal that isn't real.
+// Deals and coupons (Dec 13, 2026) are posted by businesses and people (shared/localDeals.ts); nothing is made up.
+import { cleanSavedOffers, cleanUsedOffers, type SavedOffer, type UsedOffer } from "./localDeals";
 
 export type LocalCat = "food" | "coffee" | "todo" | "outdoors" | "nightlife" | "family" | "shopping";
 export const LOCAL_CATS: { id: LocalCat; label: string; color: string; icon: string }[] = [
@@ -174,7 +175,8 @@ export function authorName(display: unknown): string {
 export type TripStop = { id: string; placeId?: string; name: string; cat: LocalCat; lat?: number; lon?: number; day: string; time: string; note?: string };
 export type Trip = { id: string; name: string; start: string; end: string; budget?: number; stops: TripStop[] };
 export type SavedPlace = { placeId: string; name: string; cat: LocalCat; lat: number; lon: number; kind?: string; savedAt: string };
-export type LocalData = { trips: Trip[]; saved: SavedPlace[]; where?: { lat: number; lon: number; label: string } };
+/** `offers`: deals and coupons you saved; `used`: what you used and saved (shared/localDeals.ts, Dec 13, 2026). */
+export type LocalData = { trips: Trip[]; saved: SavedPlace[]; where?: { lat: number; lon: number; label: string }; offers: SavedOffer[]; used: UsedOffer[] };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const okId = (v: unknown) => typeof v === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(v);
@@ -207,9 +209,9 @@ export function cleanLocalData(raw: any): LocalData {
     return [{ placeId: s.placeId, name: clip(s.name, 100), cat: isLocalCat(s.cat) ? s.cat : "todo", lat, lon, savedAt: typeof s.savedAt === "string" ? s.savedAt.slice(0, 30) : "", ...(clip(s.kind, 60) ? { kind: clip(s.kind, 60) } : {}) }];
   });
   const wl = num(raw?.where?.lat, -90, 90), wn = num(raw?.where?.lon, -180, 180);
-  return { trips, saved, ...(wl !== undefined && wn !== undefined ? { where: { lat: wl, lon: wn, label: clip(raw.where.label, 80) || "Here" } } : {}) };
+  return { trips, saved, offers: cleanSavedOffers(raw?.offers), used: cleanUsedOffers(raw?.used), ...(wl !== undefined && wn !== undefined ? { where: { lat: wl, lon: wn, label: clip(raw.where.label, 80) || "Here" } } : {}) };
 }
-export const emptyLocalData = (): LocalData => ({ trips: [], saved: [] });
+export const emptyLocalData = (): LocalData => ({ trips: [], saved: [], offers: [], used: [] });
 
 // ─── Plan a day with Ari ─────────────────────────────────────────────────────────────────────────
 export type PlanAsk = { lat: number; lon: number; day: string; people: number; kids: boolean; wants: string; start: string; end: string };

@@ -1,28 +1,24 @@
 /* Arise Local: its own light and dark colors (LifeHub and FamilyHub put .todo-night on the page, WorkHub .hub-night).
    Coral is for actions and saving, green for ratings, as in the design the owner picked (Dec 12, 2026). */
+/* Dec 13, 2026: Arise Local in the app's quiet look. Local's own names (--l-*) now take the quiet kit's colors (--q-*,
+   quiet-plugin/qp.css), so its places, trips and map follow the hub's day and night looks like every other plugin. */
 .local-app {
-  --l-bg: #ffffff; --l-card: #ffffff; --l-sunk: #f3f3f6; --l-line: #e7e7ec; --l-text: #16161a; --l-soft: #5f5f6b; --l-faint: #8a8a96;
-  --l-accent: #d63a1f; --l-accent-text: #ffffff; --l-accent-soft: #fde7e2; --l-accent-ink: #8a2a17;
-  --l-rate: #0f6b55; --l-rate-soft: #e7f4ee; --l-gold: #f5a524; --l-ink-btn: #16161a; --l-ink-btn-text: #ffffff;
-  --l-shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 22px rgba(0,0,0,.06);
-  background: var(--l-bg); color: var(--l-text); border-radius: 24px; color-scheme: light;
+  --l-bg: var(--q-bg, #ffffff); --l-card: var(--q-card, #ffffff); --l-sunk: var(--q-raised, #f7f7f5); --l-line: var(--q-line, #ebebea);
+  --l-text: var(--q-text, #37352f); --l-soft: var(--q-muted, #787774); --l-faint: var(--q-faint, #9b9a97);
+  --l-accent: var(--q-strong, #191919); --l-accent-text: var(--q-bg, #ffffff); --l-accent-soft: var(--q-sunk, #f1f1ef); --l-accent-ink: var(--q-strong, #191919);
+  --l-rate: var(--q-ok, #448361); --l-rate-soft: var(--q-ok-soft, #e8f1ec); --l-gold: var(--q-warn, #cb912f); --l-ink-btn: var(--q-ink, #191919); --l-ink-btn-text: var(--q-ink-text, #ffffff);
+  --l-shadow: none;
+  background: transparent; color: var(--l-text);
 }
-.todo-night .local-app, .hub-night .local-app, .dark .local-app, .local-app[data-night="1"] {
-  --l-bg: #121216; --l-card: #1b1b21; --l-sunk: #24242c; --l-line: #33333d; --l-text: #f4f4f7; --l-soft: #c3c3cd; --l-faint: #92929e;
-  --l-accent: #ff7a5c; --l-accent-text: #1d0a05; --l-accent-soft: #3a1d16; --l-accent-ink: #ffb9a6;
-  --l-rate: #4ade9a; --l-rate-soft: #133126; --l-gold: #fbbf24; --l-ink-btn: #f4f4f7; --l-ink-btn-text: #121216;
-  --l-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 22px rgba(0,0,0,.35);
-  color-scheme: dark;
-}
-.local-app .l-card { background: var(--l-card); border: 1px solid var(--l-line); border-radius: 20px; box-shadow: var(--l-shadow); }
+.local-app .l-card { background: var(--l-card); border: 1px solid var(--l-line); border-radius: var(--q-radius, 10px); box-shadow: none; }
 .local-app .l-sunk { background: var(--l-sunk); }
 .local-app .l-soft { color: var(--l-soft); }
 .local-app .l-faint { color: var(--l-faint); }
 .local-app .l-line { border-color: var(--l-line); }
 .local-app .l-accent { color: var(--l-accent); }
 .local-app .l-rate { color: var(--l-rate); }
-.local-app .l-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: 0 16px; border-radius: 14px;
-  font-weight: 700; font-size: 14px; border: 1px solid var(--l-line); background: var(--l-card); color: var(--l-text); }
+.local-app .l-btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: 0 16px; border-radius: 8px;
+  font-weight: 500; font-size: 14px; border: 1px solid var(--l-line); background: var(--l-card); color: var(--l-text); }
 .local-app .l-btn:hover { background: var(--l-sunk); }
 .local-app .l-btn:disabled { opacity: .55; cursor: default; }
 .local-app .l-btn-main { background: var(--l-accent); color: var(--l-accent-text); border-color: transparent; }
@@ -43,3 +39,34 @@
 .local-app .l-pin { display: inline-flex; align-items: center; gap: 3px; padding: 4px 8px; border-radius: 999px; background: #fff; color: #16161a; font: 800 12px/1 Inter, system-ui, sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,.25); white-space: nowrap; transform: translate(-50%, -100%); }
 .local-app .l-pin.is-saved { background: #d63a1f; color: #fff; }
 .local-app .l-pin.is-me { background: #2563eb; color: #fff; }
+
+/* The Deals tab (LocalDeals.tsx). */
+.local-app .ld-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.local-app .ld-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.local-app .ld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.local-app .ld-card { position: relative; padding: 0 !important; }
+.local-app .ld-card-main { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 14px 44px 14px 14px; text-align: left; }
+.local-app .ld-biz { font-size: 12.5px; color: var(--q-muted); }
+.local-app .ld-title { font-size: 15px; font-weight: 600; color: var(--q-strong); line-height: 1.3; }
+.local-app .ld-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 2px 0; }
+.local-app .ld-price b { font-size: 18px; color: var(--q-strong); }
+.local-app .ld-price s { color: var(--q-faint); }
+.local-app .ld-ends { font-size: 12.5px; color: var(--q-muted); }
+.local-app .ld-save { position: absolute; top: 8px; right: 8px; }
+.local-app .ld-list { border-top: 1px solid var(--q-line); }
+.local-app .ld-actions { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.local-app .ld-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; color: var(--q-muted); }
+.local-app .ld-icon:hover { background: var(--q-hover); color: var(--q-text); }
+.local-app .ld-icon.is-on { color: var(--q-strong); background: var(--q-sunk); }
+.local-app .ld-code { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px dashed var(--q-line); background: var(--q-raised);
+  font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; color: var(--q-strong); }
+.local-app .ld-terms { white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: var(--q-text); }
+.local-app .ld-row3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.local-app .ld-check { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; color: var(--q-text); }
+.local-app .ld-check input { margin-top: 3px; accent-color: var(--q-strong); }
+.local-app .ld-err { margin: 0; color: var(--q-bad); font-size: 13.5px; }
+.local-app .ld-link { text-decoration: underline; color: var(--q-strong); }
+.local-app .ld-note { margin: 8px 0; }
+@media (max-width: 520px) { .local-app .ld-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
+.local-app .l-where { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13.5px; color: var(--q-text); }
+.local-app .l-where:hover { text-decoration: underline; }
