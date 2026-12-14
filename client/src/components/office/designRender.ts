@@ -1,6 +1,7 @@
 // Arise Design exports: each page drawn on a canvas from the same numbers the screen uses (designDom.tsx),
 // saved as PNG or JPG, or as a PDF with one page per design page (a small PDF writer: each page is a JPEG).
-import { designShapePath, gradientParts, type DEl, type Design, type DPage } from "@shared/office/designModel";
+import { curveGeometry, designShapePath, gradientParts, imageFilterCss, type DEl, type Design, type DPage } from "@shared/office/designModel";
+import { qrMatrix } from "@shared/office/qrCode";
 
 const images = new Map<string, Promise<HTMLImageElement>>();
 const loadImg = (src: string) => {
@@ -65,9 +66,36 @@ async function drawEl(ctx: CanvasRenderingContext2D, e: DEl) {
     if (e.src) {
       const img = await loadImg(e.src);
       const r = e.fit === "contain" ? Math.min(e.w / img.width, e.h / img.height) : Math.max(e.w / img.width, e.h / img.height);
-      const dw = img.width * r, dh = img.height * r;
+      const dw = img.width * r, dh = img.height * r, f = imageFilterCss(e);
+      if (f && "filter" in ctx) ctx.filter = f;
       ctx.drawImage(img, (e.w - dw) / 2, (e.h - dh) / 2, dw, dh);
+      if (f && "filter" in ctx) ctx.filter = "none";
     } else { ctx.fillStyle = paint(ctx, e.fill || "#cbd5e1", e.w, e.h); ctx.fillRect(0, 0, e.w, e.h); }
+  } else if (e.type === "qr") {
+    const mat = qrMatrix(e.qr || ""); const n = mat ? mat.length + 8 : 1, cell = Math.min(e.w, e.h) / n, ox = (e.w - cell * n) / 2, oy = (e.h - cell * n) / 2;
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = e.fill && !e.fill.startsWith("linear") && e.fill !== "none" ? e.fill : "#ffffff"; ctx.fillRect(ox, oy, cell * n, cell * n);
+    ctx.fillStyle = e.color || "#111111";
+    // Whole pixels, so neighboring squares don't leave hairline gaps a phone camera might trip on.
+    if (mat) mat.forEach((row, y) => row.forEach((b, x) => { if (b) { const x0 = Math.round(ox + (x + 4) * cell), y0 = Math.round(oy + (y + 4) * cell); ctx.fillRect(x0, y0, Math.round(ox + (x + 5) * cell) - x0, Math.round(oy + (y + 5) * cell) - y0); } }));
+  } else if (e.type === "text" && curveGeometry(e)) {
+    const g = curveGeometry(e)!, size = e.size || 40;
+    ctx.font = `${e.italic ? "italic " : ""}${e.weight || 400} ${size}px '${e.font || "Inter"}', Inter, sans-serif`;
+    if ("letterSpacing" in ctx && e.letter) (ctx as any).letterSpacing = `${e.letter}px`;
+    ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+    const chars = Array.from(e.upper ? g.line.toUpperCase() : g.line), widths = chars.map((c) => ctx.measureText(c).width);
+    const total = widths.reduce((a, b) => a + b, 0);
+    let a = -total / g.r / 2;
+    chars.forEach((c, i) => {
+      const mid = a + widths[i] / g.r / 2;
+      ctx.save();
+      if (g.up) { ctx.translate(g.cx + g.r * Math.sin(mid), g.cy - g.r * Math.cos(mid)); ctx.rotate(mid); }
+      else { ctx.translate(g.cx + g.r * Math.sin(mid), g.cy + g.r * Math.cos(mid)); ctx.rotate(-mid); }
+      if (e.outline) { ctx.lineJoin = "round"; ctx.lineWidth = Math.max(1, size * 0.08); ctx.strokeStyle = e.outline; ctx.strokeText(c, 0, 0); }
+      ctx.fillStyle = e.color || "#111827"; ctx.fillText(c, 0, 0);
+      ctx.restore();
+      a += widths[i] / g.r;
+    });
   } else if (e.type === "sticker") {
     const s = Math.min(e.w, e.h) * 0.86;
     ctx.font = `${s}px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
