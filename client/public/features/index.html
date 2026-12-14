@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>All features · Arise To Do vs Notion vs ClickUp</title>
+<meta name="description" content="Everything Arise To Do does, from the small touches to every plugin, side by side with Notion and ClickUp: features, devices and prices.">
+<link rel="canonical" href="https://arisetodo.com/features/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Arise To Do">
+<meta property="og:url" content="https://arisetodo.com/features/">
+<meta property="og:title" content="All features · Arise To Do">
+<meta property="og:description" content="Everything Arise To Do does, side by side with Notion and ClickUp.">
+<meta property="og:image" content="https://arisetodo.com/todo-og.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" type="image/svg+xml" href="/todo-favicon.svg?v=20261012" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800;900&display=swap">
+<!-- All features (Dec 13, 2026; the owner: "a full feature list, everything Arise To Do offers, from the tiny features
+     to the huge plugins … and a comparison of 2 of my competitors on that same page"). The words are in
+     shared/featuresPage.ts; the server fills in every plugin and Template from the live catalog
+     (server/publicStore.ts renderFeaturesPage), so this page never falls behind the Plugin Store. -->
+<style>
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px}
+html,body{margin:0;background:#0b0b0d;color:#f4f4f5;font:16px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:Poppins,Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(28px,4.4vw,42px);line-height:1.08;font-weight:900}
+.lede{color:#a1a1aa;max-width:720px;margin:10px 0 0}
+section.band{padding:64px 0;border-top:1px solid #1c1c20}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<style>
+header.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{font:800 18px/1 Poppins,Inter,sans-serif;text-decoration:none}.logo b{color:#f59e0b}
+.nav a{margin-left:18px;font-size:14px;color:#a1a1aa;text-decoration:none}.nav a:hover{color:#fff}
+.hero{padding:40px 0 34px}
+.kick{font:800 12px/1 Inter,sans-serif;letter-spacing:.16em;color:#f59e0b}
+.hero h1{font-size:clamp(40px,7vw,76px);line-height:1;font-weight:900;margin:14px 0 14px;max-width:900px}
+.hero p{font-size:clamp(18px,2.2vw,21px);color:#a1a1aa;max-width:760px;margin:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin-top:34px}
+.stat{background:#141417;border:1px solid #24242a;border-radius:18px;padding:18px}
+.stat b{display:block;font:900 clamp(32px,4.6vw,44px)/1 Poppins,Inter,sans-serif;color:#f59e0b}
+.stat span{display:block;color:#a1a1aa;font-size:14px;margin-top:6px}
+.jump{position:sticky;top:0;z-index:5;background:rgba(11,11,13,.92);backdrop-filter:blur(10px);border-bottom:1px solid #1c1c20}
+.jump .wrap{display:flex;gap:6px;overflow-x:auto;padding-top:10px;padding-bottom:10px;scrollbar-width:none}
+.jump a{flex:none;font-size:14px;font-weight:600;color:#d4d4d8;text-decoration:none;padding:8px 14px;border-radius:999px;background:#17171b}
+.jump a:hover,.jump a:focus-visible{background:#26262c;color:#fff}
+</style>
+<div class="wrap"><header class="top"><a class="logo" href="/">Arise <b>To Do</b></a><nav class="nav"><a href="/#pricing">Pricing</a><a href="/plugin-store/">Plugin Store</a><a href="/app#/signin">Sign in</a></nav></header>
+<section class="hero">
+<div class="kick">ALL FEATURES</div>
+<h1>Everything Arise To Do does.</h1>
+<p>From the small touches to the biggest apps, every feature, every device and every price, side by side with Notion and ClickUp.</p>
+<div class="stats">
+<div class="stat"><b>{{PLUGINS}}</b><span>plugins in the Plugin Store</span></div>
+<div class="stat"><b>{{TEMPLATES}}</b><span>Templates: tables with formulas</span></div>
+<div class="stat"><b>{{BUILTIN}}</b><span>features built in before you add a thing</span></div>
+<div class="stat"><b>3+</b><span>hubs: Life, Family, Work and your own</span></div>
+<div class="stat"><b>$10</b><span>a month for all of it</span></div>
+</div>
+</section></div>
+<nav class="jump" aria-label="On this page"><div class="wrap"><a href="#compare">Compare</a><a href="#pricing">Pricing</a><a href="#devices">Devices</a><a href="#built-in">Built in</a><a href="#plugins">Every plugin</a><a href="#templates">Templates</a><a href="#coming">Coming in 2.0</a><a href="#sources">Sources</a></div></nav>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin:18px 0 0;color:#a1a1aa;font-size:14px}
+.m{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:800}
+.m.y{background:#14532d;color:#86efac}.m.p{background:#422006;color:#fcd34d}.m.n{background:#27272a;color:#a1a1aa}
+.m.p::after{content:"";width:9px;height:9px;border-radius:50%;border:1.5px solid #fcd34d;background:linear-gradient(90deg,#fcd34d 50%,transparent 50%)}
+.ctable{width:100%;border-collapse:separate;border-spacing:0;margin-top:26px;table-layout:fixed}
+.ctable th,.ctable td{padding:12px 12px;border-bottom:1px solid #1f1f24;vertical-align:top;text-align:left}
+.ctable thead th{position:sticky;top:57px;background:#0b0b0d;z-index:2;font:800 16px Poppins,Inter,sans-serif}
+.ctable thead th.us{color:#f59e0b}
+.ctable col.f{width:28%}
+.ctable td.us,.ctable th.us{background:#15130c}
+.ctable thead th.us{background:#17140b;border-radius:14px 14px 0 0}
+.ctable tr.g th{padding-top:28px;font:800 13px Inter,sans-serif;letter-spacing:.08em;color:#f59e0b;background:transparent;position:static}
+.ctable td.f{font-weight:600;color:#f4f4f5}
+.cell{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#d4d4d8;overflow-wrap:anywhere}
+.cell .m{margin-top:1px}
+@media(max-width:760px){
+  .ctable col.f{width:30%}
+  .ctable th,.ctable td{padding:10px 6px}
+  .ctable thead th{font-size:13px}
+  .cell{flex-direction:column;gap:4px;font-size:12.5px}
+  .ctable td.f{font-size:13px}
+}
+.note{color:#71717a;font-size:13px;margin-top:14px}
+</style>
+<section class="band" id="compare"><div class="wrap">
+<h2>Arise To Do, Notion and ClickUp</h2>
+<p class="lede">Feature by feature. Notion and ClickUp are what's on their own pricing, download and feature pages as of {{DATE}}.</p>
+<div class="legend"><span><span class="m y" aria-hidden="true">✓</span> Built in</span><span><span class="m p" aria-hidden="true"></span> Partly, with templates, or on a higher plan</span><span><span class="m n" aria-hidden="true">–</span> Not offered</span></div>
+<!--COMPARE-->
+</div></section>
+
+<style>
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px;margin-top:28px}
+.pcol{background:#121215;border:1px solid #24242a;border-radius:22px;padding:22px}
+.pcol.us{border:2px solid #f59e0b;background:#15130c}
+.pcol h3{font-size:22px;margin-bottom:12px}
+.plan{border-top:1px solid #24242a;padding:14px 0}
+.plan:first-of-type{border-top:0;padding-top:4px}
+.plan .row{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.plan b{font-size:16px}
+.plan .price{font:900 22px Poppins,Inter,sans-serif;color:#fff;white-space:nowrap}.pcol.us .plan .price{color:#f59e0b}
+.plan .per{font-size:13px;color:#a1a1aa;text-align:right}
+.plan .pn{font-size:13px;color:#fcd34d;margin-top:2px}
+.plan ul{margin:8px 0 0;padding-left:18px;color:#c4c4c8;font-size:14px}
+.extras{margin-top:10px;font-size:13px;color:#a1a1aa}
+.year{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-top:22px}
+.bar{background:#121215;border-radius:14px;padding:14px 16px}
+.bar .t{display:flex;justify-content:space-between;font-weight:700}
+.bar .track{height:10px;border-radius:6px;background:#202026;margin-top:8px;overflow:hidden}
+.bar .fill{height:100%;border-radius:6px;background:#52525b}.bar.us .fill{background:#f59e0b}
+</style>
+<section class="band" id="pricing"><div class="wrap">
+<h2>Pricing, side by side</h2>
+<p class="lede">Prices in US dollars. "Yearly" means the price a month when you pay for a year at once.</p>
+<!--YEAR-->
+<!--PRICES-->
+</div></section>
+
+<section class="band" id="devices"><div class="wrap">
+<h2>Where you can use it</h2>
+<p class="lede">The devices and places each one has its own app.</p>
+<!--DEVICES-->
+</div></section>
+
+<style>
+.bgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;margin-top:28px}
+.bgroup{background:#121215;border:1px solid #24242a;border-radius:20px;padding:20px 22px}
+.bgroup h3{font-size:19px;margin-bottom:10px}
+.bgroup ul{margin:0;padding:0;list-style:none}
+.bgroup li{position:relative;padding:6px 0 6px 24px;color:#d4d4d8;font-size:15px;border-top:1px solid #1c1c20}
+.bgroup li:first-child{border-top:0}
+.bgroup li::before{content:"✓";position:absolute;left:0;top:6px;color:#f59e0b;font-weight:800}
+</style>
+<section class="band" id="built-in"><div class="wrap">
+<h2>Built into Arise To Do</h2>
+<p class="lede">What every account has, before a single plugin is added.</p>
+<!--BUILTIN-->
+</div></section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:24px}
+.tools input{flex:1 1 260px;font:16px Inter,sans-serif;color:#fff;background:#141417;border:1px solid #2a2a30;border-radius:14px;padding:12px 16px;min-height:48px}
+.tools input:focus{outline:2px solid #f59e0b;outline-offset:1px}
+.count{color:#a1a1aa;font-size:14px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:4px;scrollbar-width:thin}
+.chips button{flex:none;font:600 13px Inter,sans-serif;color:#d4d4d8;background:#17171b;border:1px solid #26262c;border-radius:999px;padding:8px 13px;cursor:pointer;min-height:40px}
+.chips button[aria-pressed="true"]{background:#f59e0b;border-color:#f59e0b;color:#1a1300}
+.chips button:focus-visible{outline:2px solid #f59e0b;outline-offset:2px}
+.shelf{margin-top:30px}
+.shelf h3{font-size:20px;display:flex;gap:10px;align-items:baseline}
+.shelf h3 small{font:600 14px Inter,sans-serif;color:#71717a}
+.plist{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:8px}
+.plist li{display:flex;gap:12px;background:#121215;border:1px solid #1f1f24;border-radius:14px;padding:12px}
+.tile{flex:none;width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font:800 15px Poppins,Inter,sans-serif;color:#fff}
+.plist b{display:block;font-size:15px}
+.plist .d{display:block;font-size:13.5px;color:#a1a1aa}
+.plist .h{display:block;font-size:12px;color:#71717a;margin-top:2px}
+.badge{display:inline-block;margin-left:6px;font:800 10.5px Inter,sans-serif;letter-spacing:.06em;padding:2px 6px;border-radius:6px;background:#3b2a05;color:#fcd34d;vertical-align:2px}
+.badge.tpl{background:#1e293b;color:#93c5fd}.badge.mk{background:#14532d;color:#86efac}.badge.tch{background:#2e1065;color:#c4b5fd}
+.empty{color:#a1a1aa;margin-top:20px}
+</style>
+<section class="band" id="plugins"><div class="wrap">
+<h2>Every plugin</h2>
+<p class="lede">All {{PLUGINS}} of them, from full apps (Premium) to one-job tools. Add up to 3 on Free, or every one with All Access.</p>
+<div class="tools"><input id="q" type="search" placeholder="Search {{PLUGINS}} plugins and {{TEMPLATES}} Templates" aria-label="Search plugins and Templates" autocomplete="off"><span class="count" id="count" aria-live="polite"></span></div>
+<div class="chips" id="chips" role="group" aria-label="Show one shelf"></div>
+<!--PLUGINS-->
+<p class="empty" id="none" hidden>Nothing matches that. Try another word.</p>
+</div></section>
+
+<section class="band" id="templates"><div class="wrap">
+<h2>Templates</h2>
+<p class="lede">Notion-style tables with columns, views and formulas, ready to fill in. New ones arrive without an app update.</p>
+<!--TEMPLATES-->
+</div></section>
+
+<style>
+.cgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:24px}
+.cgrid div{background:#121215;border:1px solid #24242a;border-radius:18px;padding:18px}
+.cgrid b{font-size:17px}.cgrid p{margin:4px 0 0;color:#a1a1aa;font-size:14.5px}
+.src ul{color:#a1a1aa;font-size:14px;padding-left:18px}
+.src a{color:#fcd34d}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.cta a{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;border-radius:999px;font-weight:800;text-decoration:none}
+footer{border-top:1px solid #1c1c20;padding:26px 0 50px;color:#71717a;font-size:14px}
+footer a{color:#a1a1aa}
+</style>
+<section class="band" id="coming"><div class="wrap">
+<h2>Coming in Arise To Do 2.0</h2>
+<!--COMING-->
+<div class="cta"><a href="/app#/signin?create" style="background:#f59e0b;color:#1a1300">Start free</a><a href="/#pricing" style="border:1px solid #3f3f46">See pricing</a><a href="/plugin-store/" style="border:1px solid #3f3f46">Open the Plugin Store</a></div>
+</div></section>
+
+<section class="band src" id="sources"><div class="wrap">
+<h2>Sources</h2>
+<p class="lede">Arise To Do's features come from the app itself. Notion's and ClickUp's come from their own public pages, checked {{DATE}}. Prices and plans change; check their sites before you buy.</p>
+<!--SOURCES-->
+</div></section>
+
+<footer><div class="wrap">© Arise To Do · <a href="/">Home</a> · <a href="/plugin-store/">Plugin Store</a> · <a href="/teams/">Teams</a> · <a href="/privacy/">Privacy</a> · Notion and ClickUp are trademarks of their owners; Arise To Do isn't connected with either.</div></footer>
+
+<script>
+{
+  const q = document.getElementById("q"), chips = document.getElementById("chips"), count = document.getElementById("count"), none = document.getElementById("none");
+  const shelves = Array.from(document.querySelectorAll("#plugins .shelf"));
+  let pick = "";
+  const all = document.createElement("button");
+  all.type = "button"; all.textContent = "All"; all.setAttribute("aria-pressed", "true"); all.dataset.shelf = "";
+  chips.appendChild(all);
+  for (const s of shelves) {
+    const b = document.createElement("button");
+    b.type = "button"; b.textContent = s.dataset.name; b.dataset.shelf = s.dataset.name; b.setAttribute("aria-pressed", "false");
+    chips.appendChild(b);
+  }
+  const norm = (t) => t.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
+  const draw = () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const s of shelves) {
+      let inShelf = 0;
+      const on = !pick || s.dataset.name === pick;
+      for (const li of s.querySelectorAll("li")) {
+        const text = li.dataset.t || (li.dataset.t = norm(li.textContent));
+        const ok = on && words.every((w) => text.includes(w));
+        li.hidden = !ok; if (ok) inShelf++;
+      }
+      s.hidden = inShelf === 0; shown += inShelf;
+    }
+    count.textContent = shown + (shown === 1 ? " plugin" : " plugins");
+    none.hidden = shown !== 0;
+  };
+  chips.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    pick = b.dataset.shelf || "";
+    for (const c of chips.children) c.setAttribute("aria-pressed", String(c === b));
+    draw();
+  });
+  q.addEventListener("input", draw);
+  // The search also finds Templates (in their own section).
+  const tpl = Array.from(document.querySelectorAll("#templates li"));
+  q.addEventListener("input", () => { const words = norm(q.value).split(/\s+/).filter(Boolean); for (const li of tpl) li.hidden = !words.every((w) => norm(li.textContent).includes(w)); });
+  draw();
+}
+</script>
+</body>
+</html>

@@ -50,6 +50,8 @@ app.get("/robots.txt", (req, res, next) => {
 const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/", lastmod: "2026-12-10", priority: "1.0" },
   { path: "/plugin-store/", lastmod: "2026-12-10", priority: "0.9" },
+  // All features, compared with Notion and ClickUp (Dec 13, 2026), linked from the homepage's footer.
+  { path: "/features/", lastmod: "2026-12-13", priority: "0.9" },
   { path: "/teams/", lastmod: "2026-12-12", priority: "0.8" },
   // The Arise Notes homepage (served below for visitors; its own app links keep working on both sites).
   { path: "/notes/", lastmod: "2026-12-10", priority: "0.8" },
