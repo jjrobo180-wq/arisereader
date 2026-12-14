@@ -85,7 +85,7 @@ test("header prototype 1, the owner's pick (Dec 8, 2026): App Store pill in the 
   assert.ok(css.length > 0);
   assert.match(home, /<div class="mn-copy"><a class="mn-newpill" data-app-link href="https:\/\/apps\.apple\.com\/[^"]+" target="_blank" rel="noopener" hidden>/);
   // Its words name every Apple device now (option 1, Dec 13, 2026).
-  assert.match(home, /<span class="np-tag">.*New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch and Apple TV/);
+  assert.match(home, /<span class="np-tag">.*New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView/);
   assert.match(home, /<i class="logo-dot" aria-hidden="true"><\/i><\/a>/);
   assert.match(css, /@media\(min-width:701px\)\{html \.appbar:not\(\.in-nav\)\{display:none!important\}\}/, "phones keep the App Store link in their header row");
   assert.match(css, /\.nav-links\{gap:2px;padding:5px;margin:0 auto;border:1px solid #1f1f24;border-radius:999px;background:#111114\}/);
@@ -178,7 +178,7 @@ test("the App Store band lists every Apple device, with HomeView coming soon (De
 
 test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", () => {
   const html = readFileSync("client/public/educator.html", "utf8");
-  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch and Apple TV<\/span><span class="np-short">iPhone · iPad · Mac · Watch · TV<\/span>/);
+  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">iPhone · iPad · Mac · Watch · TV<br>Vision&nbsp;Pro · HomeView<\/span>/ /* Vision Pro and HomeView added Dec 13, 2026 */);
   assert.match(polish, /@media \(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\}/);
   assert.ok(!html.includes("mn-avail"), "option 2's row is gone");
 });
