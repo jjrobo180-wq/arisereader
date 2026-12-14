@@ -13,7 +13,8 @@ import { fetchPageText } from "./pageText";
 import { htmlToText } from "../shared/hubInbox";
 import { weatherFacts } from "./askLookup";
 import { WEATHER_ASK } from "@shared/ariseAsks";
-import { ASSISTANT_SYSTEM, aboutPlugins, agreedReminder, claimsWithoutDoing, galleryEntries, isKnowledgeQuestion, isQuestion, readAnswer, unknownPlugins, type Action } from "@shared/lifeAssistant";
+import { guideFor, guideLooks } from "../shared/ariKnowledge";
+import { ASSISTANT_SYSTEM, isRemoval, removalAsked, aboutPlugins, agreedReminder, claimsWithoutDoing, galleryEntries, isKnowledgeQuestion, isQuestion, readAnswer, unknownPlugins, type Action } from "@shared/lifeAssistant";
 import { isAiApp } from "@shared/appActions";
 import { FACT_CHECK_SYSTEM, aboutTheirData, knownFacts, madeUpFacts, readVerdict } from "./factCheck";
 
@@ -159,7 +160,9 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const about = typeof req.body?.about === "string" ? req.body.about.replace(/\u0000/g, "").slice(0, 30000) : "";
     // Each plugin's detail, sent only when the AI asks to look at it (keeps every message small and fast).
     const more: Record<string, string> = {};
-    if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k)) more[k] = v.slice(0, 30000);
+    if (req.body?.more && typeof req.body.more === "object") for (const [k, v] of Object.entries(req.body.more).slice(0, 200)) if (typeof v === "string" && /^[\w.]{1,40}$/.test(k) && !k.startsWith("guide")) more[k] = v.slice(0, 30000);
+    // Ari's knowledge base (shared/ariKnowledge.ts), from the server only: "guide" and "guide.<topic>".
+    Object.assign(more, guideLooks());
     const hub = req.body?.hub === "work" ? "work" : req.body?.hub === "family" ? "family" : "life";
     const where = hub === "work"
       ? "\n\nYou're in their WorkHub (work and school). Its to-dos and notes work like LifeHub's. Its other lists use keys like \"work.meetings\", \"work.lessons\", \"work.emails\" with data_add/data_update/data_remove (look first to see their fields). Don't bring up their personal life here."
@@ -222,6 +225,10 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       const lastReply = beforeTurn?.role === "assistant" && typeof beforeTurn.content === "string" ? beforeTurn.content : "";
       const gallery = galleryEntries(more.gallery);
       if (more.gallery && last?.role === "user" && aboutPlugins(lastText, lastReply)) { extra = `\n\nTheir gallery:\n${more.gallery.slice(0, 30000)}\nIf you suggest or add any plugin, use ONLY plugins from this list, by these exact names and ids.`; looked.push("gallery"); }
+      // About Arise itself: the guide's topics for this question go in from the start, so answers about plans,
+      // prices, plugins and settings come from the app's own facts, not a guess (Dec 13, 2026).
+      const topics = last?.role === "user" ? guideFor(lastText) : [];
+      if (topics.length) { extra += `\n\nFrom the Arise guide (facts about the app; answer questions about Arise only from these or other guide topics):\n${topics.map((t) => `[guide.${t.id}] ${t.text}`).join("\n")}`; }
       let answer = readAnswer(await call(extra));
       let searched = "";
       let found = "";
@@ -237,6 +244,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
             parts.push(d !== null ? `Their ${k.slice(4)} data (JSON):\n${JSON.stringify(d).slice(0, Math.floor(30000 / want.length))}` : `They have no "${k.slice(4)}" data yet.`);
             continue;
           }
+          if (k === "guide" || k.startsWith("guide.")) { parts.push(more[k] ? `The Arise guide${k === "guide" ? "" : ` (${k})`}:\n${more[k].slice(0, Math.floor(30000 / want.length))}` : `The guide has no "${k}" topic. If nothing in the guide covers it, say you're not sure.`); continue; }
           parts.push(more[k] ? `Their ${k}:\n${more[k].slice(0, Math.floor(30000 / want.length))}` : `There is no "${k}" data.`);
         }
         if (answer.search && !searched) {
@@ -296,9 +304,17 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
       // Still promising something with nothing behind it: say so plainly instead of pretending.
       if (claimsWithoutDoing(answer.reply, answer.actions)) answer = { ...answer, reply: "I can't do that from here yet, so nothing changed. You can do it in the app itself, and I'll tell the team it's something you want me to do." };
-      const actions: Action[] = answer.actions;
+      let actions: Action[] = answer.actions;
+      let said = answer.reply;
+      // Nothing is taken away unless they asked: a removal they didn't ask for is held back, and Ari asks first.
+      if (actions.some(isRemoval) && !removalAsked(lastText, lastReply)) {
+        const kept = actions.filter((x) => !isRemoval(x));
+        console.error(`[assistant] held back ${actions.length - kept.length} removal(s) nobody asked for`);
+        actions = kept;
+        said = `${kept.length ? "I did the rest. " : ""}Before I remove anything: do you want me to go ahead and remove it? Say yes and I will.`;
+      }
       // Web facts always say where they're from.
-      const reply = searched && found ? withSource(answer.reply, found) : answer.reply;
+      const reply = searched && found ? withSource(said, found) : said;
       return res.json({ reply, actions, searched, looked, show: answer.show, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
     } catch (e: any) {
       return res.status(503).json({ message: e?.message === "busy" ? "Arise Intelligence is busy. Try again in a minute." : "Arise Intelligence couldn't answer right now. Try again." });
