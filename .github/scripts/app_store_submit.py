@@ -51,6 +51,11 @@ def api(path, body=None, method=None):
         try:
             errs = json.loads(text).get("errors", [])
             msg = "; ".join(f"{x.get('title')}: {x.get('detail')}" for x in errs) or text[:400]
+            # "Check associated errors": App Store Connect says what's actually missing in meta.associatedErrors.
+            for x in errs:
+                for where, more in ((x.get("meta") or {}).get("associatedErrors") or {}).items():
+                    for m in more:
+                        msg += f"\n    - {m.get('code')}: {m.get('detail') or m.get('title')}"
         except Exception:
             msg = text[:400]
         raise RuntimeError(f"{e.code} {path.split('?')[0]}: {msg}")
@@ -348,6 +353,11 @@ open_subs = [x for x in q("reviewSubmissions", **{"filter[app]": app["id"], "fil
              if x["attributes"].get("state") in ("UNRESOLVED_ISSUES", "READY_FOR_REVIEW")]
 if open_subs:
     sub = open_subs[0]
+    # A submission left empty by an earlier try that stopped: put the version on it first.
+    if not q(f"reviewSubmissions/{sub['id']}/items")["data"]:
+        api("reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+                                               "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
+                                                                 "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version["id"]}}}}})
     api(f"reviewSubmissions/{sub['id']}", {"data": {"type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}}, method="PATCH")
     print(f"Resubmitted {app['attributes']['name']} {version['attributes']['versionString']} (build {build['attributes']['version']}) for App Review.")
     sys.exit(0)
