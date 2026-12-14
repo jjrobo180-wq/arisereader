@@ -114,3 +114,9 @@ test("Vision Pro goes to App Review: screenshots from its simulator, and the sub
   assert.match(py, /arisetodo\.com\/tv/, "the reviewer is told how the headset signs in");
   assert.match(read(".github/workflows/app-store-submit.yml"), /PLATFORM: \$\{\{ github\.event\.inputs\.platform \|\| 'IOS' \}\}/);
 });
+
+test("the sign-in code always shows whole, and violet text on glass is light enough to read (Dec 14, 2026)", () => {
+  const app = read("native/duo-vision/DuoVisionApp.swift");
+  assert.match(app, /size: 46, weight: \.heavy, design: \.monospaced\)\)\n\s+\.lineLimit\(1\)\.minimumScaleFactor\(0\.5\)/);
+  assert.match(app, /Text\("arisetodo\.com\/tv"\)[^\n]*Arise\.violetText/);
+});

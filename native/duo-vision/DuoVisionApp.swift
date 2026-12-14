@@ -48,6 +48,8 @@ enum Arise {
     static let green = Color(hex: "#10b981")
     static let amber = Color(hex: "#f59e0b")
     static let teal = Color(hex: "#0d9488")
+    /** The violet for text on glass, light enough to read (the darker one is for checkmarks and bars). */
+    static let violetText = Color(hex: "#b9adff")
 }
 
 extension Color {
@@ -635,7 +637,7 @@ struct VisionCalendar: View {
                         let tasks = s.tasks.filter { $0.due == d }
                         VStack(alignment: .leading, spacing: 6) {
                             Text(d == s.day ? "Today" : prettyDay(d, .dateTime.weekday(.wide)))
-                                .font(.title3.weight(.semibold)).foregroundStyle(d == s.day ? Arise.violet : .primary)
+                                .font(.title3.weight(.semibold)).foregroundStyle(d == s.day ? Arise.violetText : .primary)
                             Text(prettyDay(d, .dateTime.month(.abbreviated).day())).font(.subheadline).foregroundStyle(.secondary)
                             Divider().padding(.vertical, 4)
                             if events.isEmpty && tasks.isEmpty { Text("Free").foregroundStyle(.tertiary) }
@@ -736,7 +738,7 @@ struct VisionSignIn: View {
     var body: some View {
         HStack(spacing: 60) {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Arise To Do").font(.title2.weight(.semibold)).foregroundStyle(Arise.violet)
+                Text("Arise To Do").font(.title2.weight(.semibold)).foregroundStyle(Arise.violetText)
                 Text("Your day, all around you.").font(.extraLargeTitle)
                 Text("To-dos, chores, the calendar and the grocery list, in windows you can place anywhere. Look at something and tap to check it off.")
                     .font(.title3).foregroundStyle(.secondary)
@@ -752,9 +754,11 @@ struct VisionSignIn: View {
                     } else {
                         Text("On your phone or computer, go to").foregroundStyle(.secondary)
                     }
-                    Text("arisetodo.com/tv").font(.title.weight(.heavy)).foregroundStyle(Arise.violet)
+                    Text("arisetodo.com/tv").font(.title.weight(.heavy)).foregroundStyle(Arise.violetText)
                     Text("and type this code").foregroundStyle(.secondary)
-                    Text(code.map(String.init).joined(separator: " ")).font(.system(size: 60, weight: .heavy, design: .monospaced))
+                    // The whole code always shows (it was cut to "B 4 S W G…" at 60 points).
+                    Text(code.map(String.init).joined(separator: " ")).font(.system(size: 46, weight: .heavy, design: .monospaced))
+                        .lineLimit(1).minimumScaleFactor(0.5).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 10) { ProgressView(); Text("Waiting for your phone…").foregroundStyle(.secondary) }
                 } else if let e = model.error {
                     Text(e).font(.title3).multilineTextAlignment(.center)
