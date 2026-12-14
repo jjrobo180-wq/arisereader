@@ -241,6 +241,14 @@ jobs:
             fi
           done
           [[ -s "$RUNNER_TEMP/watch.mobileprovision" ]] || echo "::warning title=Apple Watch::No App Store profile for the watch app. Building without it."
+      # Never send a stripped build to TestFlight: without the widget profile the app is built with no widgets, no
+      # Apple Watch app and no Share, and installing it deletes the watch app from the owner's Apple Watch
+      # (Dec 13, 2026: build 575 did that after Apple's API timed out). Stop instead; run it again.
+      - name: Stop if the widgets, watch app or Share would be missing from a TestFlight build
+        if: env.WIDGETS != '1' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload))
+        run: |
+          echo "::error title=Not uploaded::The widget profile didn't come back from Apple, so this build would have no widgets, no Apple Watch app and no Share, and installing it would remove the watch app. Run the workflow again."
+          exit 1
       - name: Add the widget extension (signed)
         if: env.WIDGETS == '1'
         working-directory: arisetodo/ios-app

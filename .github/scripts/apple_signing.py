@@ -86,12 +86,24 @@ def main():
         url = p if p.startswith("https://") else "https://api.appstoreconnect.apple.com/v1/" + p
         req = urllib.request.Request(url, method=method, headers={"Authorization": "Bearer " + auth, "Content-Type": "application/json"},
                                      data=json.dumps(payload).encode() if payload is not None else None)
-        try:
-            with urllib.request.urlopen(req, timeout=30) as res:
-                return json.load(res)
-        except urllib.error.HTTPError as e:
-            detail = " ".join(e.read().decode(errors="replace").split())[:600]
-            raise RuntimeError(f"Apple API {e.code} on {p.split('?')[0]}: {detail}") from None
+        # Apple's API sometimes doesn't answer in time. A timeout once left the To Do build without its widget profile,
+        # and with it the widgets, the Apple Watch app and Share (Dec 13, 2026), so a slow or busy answer is tried again.
+        tries = 4 if (method or ("GET" if payload is None else "POST")) == "GET" else 2
+        for attempt in range(tries):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as res:
+                    return json.load(res)
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 502, 503, 504) and attempt < tries - 1:
+                    time.sleep(5 * (attempt + 1))
+                    continue
+                detail = " ".join(e.read().decode(errors="replace").split())[:600]
+                raise RuntimeError(f"Apple API {e.code} on {p.split('?')[0]}: {detail}") from None
+            except (TimeoutError, urllib.error.URLError, ConnectionError) as e:
+                if attempt == tries - 1:
+                    raise
+                print(f"Apple API slow on {p.split('?')[0]} ({e}); trying again", file=sys.stderr)
+                time.sleep(5 * (attempt + 1))
 
     ids = api("bundleIds?" + urllib.parse.urlencode({"filter[identifier]": bundle, "limit": 5}))["data"]
     ids = [x for x in ids if x["attributes"]["identifier"] == bundle]
