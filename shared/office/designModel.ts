@@ -36,7 +36,7 @@ export const sizeOf = (id: string) => SIZES.find((s) => s.id === id);
 
 export type ShapeKind = "rect" | "round" | "ellipse" | "triangle" | "diamond" | "pentagon" | "hexagon" | "star" | "star4" | "heart" | "arrow" | "speech" | "cross" | "blob" | "arch" | "badge";
 export type LineKind = "solid" | "dashed" | "dotted" | "arrow";
-export type DElType = "text" | "shape" | "line" | "image" | "sticker";
+export type DElType = "text" | "shape" | "line" | "image" | "sticker" | "qr";
 export type DEl = {
   id: string; type: DElType;
   x: number; y: number; w: number; h: number; rot?: number; opacity?: number; locked?: boolean; flipX?: boolean; flipY?: boolean;
@@ -50,6 +50,11 @@ export type DEl = {
   // Sticker (an emoji drawn big)
   emoji?: string;
   shadow?: boolean;
+  // Dec 13, 2026. Picture adjustments, in percent (brightness, contrast, saturation −100…100; warmth/sepia 0…100;
+  // hue −180…180 degrees; blur 0…40 px). Curved text: −100 (a smile) … 100 (an arch). A QR code: what it opens.
+  bright?: number; contrast?: number; sat?: number; sepia?: number; hue?: number; blur?: number;
+  curve?: number;
+  qr?: string;
 };
 export type DPage = { id: string; bg: string; bgImage?: string; elements: DEl[] };
 export type Design = { v: 1; size: string; w: number; h: number; pages: DPage[]; uploads: string[] };
@@ -185,7 +190,7 @@ const FONT_SET = new Set<string>(DESIGN_FONTS);
 const LIMITS = { pages: 50, elements: 150, text: 4000, uploads: 30, src: 4_000_000 };
 
 export function cleanEl(e: any): DEl | null {
-  if (!e || typeof e !== "object" || !["text", "shape", "line", "image", "sticker"].includes(e.type)) return null;
+  if (!e || typeof e !== "object" || !["text", "shape", "line", "image", "sticker", "qr"].includes(e.type)) return null;
   const out: DEl = { id: typeof e.id === "string" && /^[\w-]{1,40}$/.test(e.id) ? e.id : dId(), type: e.type, x: num(e.x, -20000, 40000, 0), y: num(e.y, -20000, 40000, 0), w: num(e.w, 1, 40000, 100), h: num(e.h, 1, 40000, 100) };
   if (e.rot) out.rot = ((num(e.rot, -3600, 3600, 0) % 360) + 360) % 360 || undefined;
   if (!out.rot) delete out.rot;
@@ -199,16 +204,116 @@ export function cleanEl(e: any): DEl | null {
     out.align = e.align === "left" || e.align === "right" ? e.align : "center";
     out.lineH = num(e.lineH, 0.6, 3, 1.2);
     if (e.letter) out.letter = num(e.letter, -20, 100, 0);
+    const c = Math.round(num(e.curve, -100, 100, 0)); if (c) out.curve = c;
   }
+  if (out.type === "qr") out.qr = typeof e.qr === "string" ? e.qr.slice(0, 500) : "";
   if (out.type === "shape") out.shape = SHAPE_IDS.includes(e.shape) ? e.shape : "rect";
   if (out.type === "line") out.line = ["solid", "dashed", "dotted", "arrow"].includes(e.line) ? e.line : "solid";
-  if (out.type === "image") { if (okSrc(e.src) && e.src.length <= LIMITS.src) out.src = e.src; out.fit = e.fit === "contain" ? "contain" : "cover"; if (SHAPE_IDS.includes(e.shape)) out.shape = e.shape; }
+  if (out.type === "image") { if (okSrc(e.src) && e.src.length <= LIMITS.src) out.src = e.src; out.fit = e.fit === "contain" ? "contain" : "cover"; if (SHAPE_IDS.includes(e.shape)) out.shape = e.shape;
+    for (const [k, lo, hi] of ADJUST_RANGES) { const v = Math.round(num(e[k], lo, hi, 0)); if (v) out[k] = v; } }
   if (out.type === "sticker") out.emoji = typeof e.emoji === "string" ? Array.from(e.emoji).slice(0, 8).join("") : "⭐";
   for (const k of ["color", "highlight", "outline", "stroke"] as const) if (isColor(e[k])) out[k] = e[k];
   if (isFill(e.fill)) out.fill = e.fill;
   if (e.strokeW !== undefined) out.strokeW = num(e.strokeW, 0, 200, 0);
   if (e.radius !== undefined) out.radius = num(e.radius, 0, 5000, 0);
   return out;
+}
+
+// ─── Pictures: adjustments and filters (the same CSS filter draws on screen and in downloads) ───
+export type AdjustKey = "bright" | "contrast" | "sat" | "sepia" | "hue" | "blur";
+const ADJUST_RANGES: [AdjustKey, number, number][] = [["bright", -100, 100], ["contrast", -100, 100], ["sat", -100, 100], ["sepia", 0, 100], ["hue", -180, 180], ["blur", 0, 40]];
+export const ADJUSTMENTS: { key: AdjustKey; label: string; min: number; max: number }[] = [
+  { key: "bright", label: "Brightness", min: -100, max: 100 }, { key: "contrast", label: "Contrast", min: -100, max: 100 },
+  { key: "sat", label: "Saturation", min: -100, max: 100 }, { key: "sepia", label: "Warmth", min: 0, max: 100 },
+  { key: "hue", label: "Tint", min: -180, max: 180 }, { key: "blur", label: "Blur", min: 0, max: 40 },
+];
+export const PHOTO_FILTERS: { id: string; label: string; set: Partial<Record<AdjustKey, number>> }[] = [
+  { id: "none", label: "Original", set: {} },
+  { id: "vivid", label: "Vivid", set: { sat: 45, contrast: 12 } },
+  { id: "warm", label: "Warm", set: { sepia: 25, sat: 15, bright: 4 } },
+  { id: "cool", label: "Cool", set: { hue: -15, sat: -10, bright: 3 } },
+  { id: "fade", label: "Fade", set: { contrast: -22, bright: 8, sat: -25 } },
+  { id: "mono", label: "Mono", set: { sat: -100, contrast: 10 } },
+  { id: "noir", label: "Noir", set: { sat: -100, contrast: 45, bright: -10 } },
+  { id: "retro", label: "Retro", set: { sepia: 45, contrast: -10, hue: -10, sat: 10 } },
+  { id: "dream", label: "Dream", set: { bright: 10, sat: 20, blur: 1, contrast: -8 } },
+];
+/** The adjustments as a CSS filter ("" when there are none). Canvas uses the same string (ctx.filter). */
+export function imageFilterCss(e: Partial<DEl>): string {
+  const out: string[] = [];
+  if (e.bright) out.push(`brightness(${1 + e.bright / 100})`);
+  if (e.contrast) out.push(`contrast(${1 + e.contrast / 100})`);
+  if (e.sat) out.push(`saturate(${1 + e.sat / 100})`);
+  if (e.sepia) out.push(`sepia(${e.sepia / 100})`);
+  if (e.hue) out.push(`hue-rotate(${e.hue}deg)`);
+  if (e.blur) out.push(`blur(${e.blur}px)`);
+  return out.join(" ");
+}
+/** A filter's adjustments on a picture (every other adjustment cleared). */
+export function withFilter(e: DEl, id: string): DEl {
+  const f = PHOTO_FILTERS.find((x) => x.id === id); const out: DEl = { ...e };
+  for (const [k] of ADJUST_RANGES) delete out[k];
+  return f ? { ...out, ...f.set } : out;
+}
+
+// ─── Curved text: the circle the letters sit on (the same numbers on screen and in downloads) ───
+export function curveGeometry(e: Pick<DEl, "text" | "size" | "letter" | "curve" | "w" | "h">): { r: number; cx: number; cy: number; up: boolean; line: string } | null {
+  if (!e.curve) return null;
+  const line = (e.text || "").replace(/\s*\n\s*/g, " "), size = e.size || 40;
+  const len = Array.from(line).length * (size * 0.55 + (e.letter || 0));
+  const theta = (Math.abs(e.curve) / 100) * Math.PI * 1.9;
+  const r = Math.max(size * 0.8, len / theta), up = e.curve > 0;
+  return { r, cx: e.w / 2, cy: up ? size * 0.85 + r : e.h - size * 0.25 - r, up, line };
+}
+/** How tall a curved text's box should be to hold its arc (straight text keeps the height it has). */
+export function curveHeight(e: Pick<DEl, "text" | "size" | "letter" | "curve" | "w" | "h">): number {
+  const size = e.size || 40, line = (e.text || "").replace(/\s*\n\s*/g, " ");
+  if (!e.curve) return e.h;
+  const len = Array.from(line).length * (size * 0.55 + (e.letter || 0)), theta = (Math.abs(e.curve) / 100) * Math.PI * 1.9;
+  const r = Math.max(size * 0.8, len / theta), arc = Math.min(len / r, Math.PI * 2);
+  return Math.round(size * 1.15 + r * (1 - Math.cos(arc / 2)));
+}
+/** SVG path for curved text: a whole circle that starts opposite the text, so the middle of the path is where the text sits. */
+export function curvePath(g: { r: number; cx: number; cy: number; up: boolean }): string {
+  const { r, cx, cy, up } = g;
+  return up ? `M ${cx} ${cy + r} A ${r} ${r} 0 1 1 ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx} ${cy + r}`
+    : `M ${cx} ${cy - r} A ${r} ${r} 0 1 0 ${cx} ${cy + r} A ${r} ${r} 0 1 0 ${cx} ${cy - r}`;
+}
+
+// ─── Brand kit: a person's colors, fonts and logos, kept with their account ───
+export type BrandKit = { name: string; colors: string[]; fonts: string[]; logos: string[] };
+export const emptyBrand = (): BrandKit => ({ name: "", colors: [], fonts: [], logos: [] });
+export function cleanBrand(raw: any): BrandKit {
+  const colors = (Array.isArray(raw?.colors) ? raw.colors : []).filter((c: unknown) => typeof c === "string" && HEX.test(c)).map((c: string) => c.toLowerCase());
+  const fonts = (Array.isArray(raw?.fonts) ? raw.fonts : []).filter((f: unknown) => typeof f === "string" && FONT_SET.has(f));
+  const logos = (Array.isArray(raw?.logos) ? raw.logos : []).filter((u: unknown) => okSrc(u) && (u as string).length <= 350_000);
+  return { name: typeof raw?.name === "string" ? raw.name.trim().slice(0, 60) : "", colors: Array.from(new Set<string>(colors)).slice(0, 12), fonts: Array.from(new Set<string>(fonts)).slice(0, 3), logos: logos.slice(0, 6) };
+}
+const lum = (hex: string) => {
+  const h = hex.replace("#", ""), f = h.length <= 4 ? h.slice(0, 3).split("").map((c) => c + c).join("") : h.slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(f.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const solid = (c?: string) => !!c && HEX.test(c);
+/** Puts a brand on a page: its colors take the place of the page's, darkest for darkest and lightest for lightest (so
+ *  dark words stay on light backgrounds), and its fonts go on the headings (first font) and the other words (second). */
+export function applyBrand(page: DPage, brand: BrandKit): DPage {
+  const used = new Map<string, number>();
+  const count = (c?: string) => { if (solid(c)) used.set(c!.toLowerCase(), (used.get(c!.toLowerCase()) || 0) + 1); };
+  count(page.bg); for (const e of page.elements) { count(e.fill); count(e.color); count(e.stroke); count(e.highlight); }
+  const map = new Map<string, string>();
+  if (brand.colors.length) {
+    const mine = Array.from(used.keys()).sort((a, b) => lum(a) - lum(b)), theirs = [...brand.colors].sort((a, b) => lum(a) - lum(b));
+    mine.forEach((c, i) => map.set(c, theirs[mine.length === 1 ? 0 : Math.round((i * (theirs.length - 1)) / (mine.length - 1))]));
+  }
+  const swap = (c?: string) => (solid(c) ? map.get(c!.toLowerCase()) || c : c);
+  const sizes = page.elements.filter((e) => e.type === "text").map((e) => e.size || 40), big = sizes.length ? Math.max(...sizes) : 0;
+  return { ...page, bg: swap(page.bg) || page.bg, elements: page.elements.map((e) => {
+    const out: DEl = { ...e };
+    for (const k of ["fill", "color", "stroke", "highlight"] as const) if (out[k]) out[k] = swap(out[k]);
+    if (e.type === "text" && brand.fonts.length) out.font = (e.size || 40) >= big * 0.6 ? brand.fonts[0] : brand.fonts[1] || brand.fonts[0];
+    return out;
+  }) };
 }
 
 export function cleanDesign(raw: any): Design {

@@ -1,11 +1,12 @@
-// Arise Design templates: 18 layouts ("recipes") that work at any size, filled with content for parties,
+// Arise Design templates: 27 layouts ("recipes") that work at any size (and 130 matching sets in designTemplateSets.ts), filled with content for parties,
 // sales, school, church, work, food, sports and more, in every size (Instagram, stories, flyers,
 // posters, invitations, business cards, thumbnails, certificates…). Each template makes a whole design.
 import { cleanDesign, dId, sizeOf, type DEl, type Design, type DesignCopy, type DPage } from "./designModel";
+import { TEMPLATE_SETS, type SetFill } from "./designTemplateSets";
 
-export type DesignTemplate = { id: string; name: string; category: string; size: string; make: () => Design };
+export type DesignTemplate = { id: string; name: string; category: string; size: string; make: () => Design; /** The matching set it belongs to (same words, other sizes). */ set?: string };
 type Pal = { bg: string; ink: string; accent: string; soft: string; on: string };
-type Fill = { headline: string; sub?: string; body?: string; cta?: string; emoji?: string; extra?: string[]; name?: string };
+type Fill = { headline: string; sub?: string; body?: string; cta?: string; emoji?: string; extra?: string[]; name?: string; kicker?: string };
 type Recipe = (W: number, H: number, p: Pal, f: Fill) => { bg: string; els: DEl[] };
 
 export const PALETTES: Record<string, Pal> = {
@@ -23,19 +24,35 @@ export const PALETTES: Record<string, Pal> = {
   ink: { bg: "#ffffff", ink: "#0f172a", accent: "#0f172a", soft: "#f1f5f9", on: "#ffffff" },
   coral: { bg: "#fff1f2", ink: "#4c0519", accent: "#f43f5e", soft: "#ffe4e6", on: "#ffffff" },
   royal: { bg: "linear:180:#1e1b4b:#4c1d95", ink: "#fefce8", accent: "#fbbf24", soft: "#312e81", on: "#1e1b4b" },
+  // Dec 13, 2026: quieter palettes (paper, graphite, sage…) to match the app's quiet look, and a few brighter ones.
+  paper: { bg: "#f7f6f3", ink: "#37352f", accent: "#191919", soft: "#ebeae6", on: "#ffffff" },
+  graphite: { bg: "#191919", ink: "#e6e6e4", accent: "#ffffff", soft: "#2a2a2a", on: "#191919" },
+  sage: { bg: "#eef2ea", ink: "#2f3b2a", accent: "#5f7a52", soft: "#dfe7d8", on: "#ffffff" },
+  clay: { bg: "#f6ede6", ink: "#4a2c20", accent: "#c2603d", soft: "#ecdccf", on: "#ffffff" },
+  denim: { bg: "#e9eef5", ink: "#1d2b40", accent: "#2f5d8a", soft: "#d6e0ec", on: "#ffffff" },
+  butter: { bg: "#fff8e1", ink: "#3d3220", accent: "#e0a100", soft: "#fcefc4", on: "#3d3220" },
+  rose: { bg: "#fbeff0", ink: "#4a1f27", accent: "#b4475a", soft: "#f4dde1", on: "#ffffff" },
+  noir: { bg: "#0d0d0d", ink: "#f5efe0", accent: "#c9a45c", soft: "#1c1c1c", on: "#0d0d0d" },
+  lagoon: { bg: "linear:160:#14b8a6:#0f766e", ink: "#ffffff", accent: "#fef08a", soft: "#ccfbf1", on: "#134e4a" },
+  berry: { bg: "linear:135:#be185d:#7e22ce", ink: "#ffffff", accent: "#fbcfe8", soft: "#fdf2f8", on: "#500724" },
+  olive: { bg: "#f3f1e4", ink: "#33331f", accent: "#6b6b2a", soft: "#e6e3cc", on: "#ffffff" },
+  mono: { bg: "#ffffff", ink: "#191919", accent: "#2383e2", soft: "#f1f1ef", on: "#ffffff" },
 };
 
 // ─── building blocks ───
 const el = (o: Partial<DEl> & { type: DEl["type"] }): DEl => ({ id: dId(), x: 0, y: 0, w: 100, h: 100, ...o });
-const lines = (t: string, size: number, w: number, lineH: number) => { const per = Math.max(1, Math.floor(w / (size * 0.55))); return t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0) * size * lineH; };
+const lines = (t: string, size: number, w: number, lineH: number, wide = 0.55) => { const per = Math.max(1, Math.floor(w / (size * wide))); return t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0) * size * lineH; };
 const text = (t: string, o: Partial<DEl>): DEl => {
   const size = o.size ?? 48, w = o.w ?? 600, lineH = o.lineH ?? 1.15;
-  return el({ type: "text", text: t, font: "Inter", weight: 400, align: "center", color: "#111827", lineH, h: Math.round(lines(o.upper ? t.toUpperCase() : t, size, w, lineH)), ...o, size, w });
+  return el({ type: "text", text: t, font: "Inter", weight: 400, align: "center", color: "#111827", lineH, h: Math.round(lines(o.upper ? t.toUpperCase() : t, size, w, lineH, o.weight === 900 ? 0.64 : o.upper ? 0.6 : 0.55)), ...o, size, w });
 };
 const box = (o: Partial<DEl>) => el({ type: "shape", shape: "rect", ...o });
 const frame = (o: Partial<DEl>) => el({ type: "image", fit: "cover", fill: "#cbd5e1", ...o });
 const sticker = (emoji: string, o: Partial<DEl>) => el({ type: "sticker", emoji, ...o });
 const centerX = (W: number, w: number) => Math.round((W - w) / 2);
+/** A headline size that shrinks for long words, so long headlines don't run into what's under them. */
+const fit = (t: string, base: number, roomChars: number) => Math.round(base * Math.min(1, Math.sqrt(roomChars / Math.max(1, t.length))));
+const below = (e: DEl, gap: number) => e.y + e.h + gap;
 
 // ─── the recipes (every number is relative to the page, so each works at any size) ───
 const R: Record<string, Recipe> = {
@@ -58,9 +75,11 @@ const R: Record<string, Recipe> = {
     return { bg: p.soft, els: [
       frame(wide ? { x: W * 0.5, y: 0, w: W * 0.5, h: H } : { x: 0, y: 0, w: W, h: half }),
       box({ shape: "rect", x: tx, y: ty - u * 6, w: u * 16, h: u * 1.6, fill: p.accent }),
-      text(f.headline, { x: tx, y: ty, w: tw, size: Math.round(u * 10), font: "DM Serif Display", color: p.ink, align: "left", lineH: 1.05 }),
-      text(f.sub || "", { x: tx, y: ty + u * 30, w: tw, size: Math.round(u * 4.2), font: "Inter", color: p.ink, align: "left", lineH: 1.45 }),
-      text((f.cta || "Find out more") + "  →", { x: tx, y: ty + u * 48, w: tw, size: Math.round(u * 4), font: "Inter", weight: 700, color: p.accent, align: "left" }),
+      ...(() => {
+        const head = text(f.headline, { x: tx, y: ty, w: tw, size: fit(f.headline, u * 10, (tw / (u * 10 * 0.55)) * 2), font: "DM Serif Display", color: p.ink, align: "left", lineH: 1.05 });
+        const sub = text(f.sub || "", { x: tx, y: Math.max(ty + u * 30, below(head, u * 5)) , w: tw, size: Math.round(u * 4.2), font: "Inter", color: p.ink, align: "left", lineH: 1.45 });
+        return [head, sub, text((f.cta || "Find out more") + "  →", { x: tx, y: Math.max(ty + u * 48, below(sub, u * 5)), w: tw, size: Math.round(u * 4), font: "Inter", weight: 700, color: p.accent, align: "left" })];
+      })(),
     ] };
   },
   photoBand: (W, H, p, f) => {
@@ -109,7 +128,7 @@ const R: Record<string, Recipe> = {
     return { bg: p.bg, els: [
       box({ x: 0, y: 0, w: W, h: H * 0.06, fill: p.accent }),
       text(date, { x: x0, y: H * 0.12, w: tw, size: Math.round(u * 5), font: "Bebas Neue", color: p.accent, letter: Math.round(u * 0.8) }),
-      text(f.headline, { x: x0, y: H * 0.2, w: tw, size: Math.round(u * 13), font: "Bebas Neue", color: p.ink, lineH: 0.95 }),
+      text(f.headline, { x: x0, y: H * 0.2, w: tw, size: fit(f.headline, u * 13, 16), font: "Bebas Neue", color: p.ink, lineH: 0.95 }),
       // The picture stays between the headline and the words under it at every size (on a square it used to sit on the words).
       sticker(f.emoji || "🎉", (() => { const s = Math.min(u * 22, H * 0.15); return { x: centerX(W, s), y: Math.min(H * 0.47, H * 0.62 - s), w: s, h: s }; })()),
       text(f.sub || "", { x: x0, y: H * 0.64, w: tw, size: Math.round(u * 4.4), font: "Poppins", color: p.ink, lineH: 1.4 }),
@@ -210,7 +229,7 @@ const R: Record<string, Recipe> = {
       text((f.sub || "Served daily 7am – 2pm").toUpperCase(), { x: x0, y: H * 0.25, w: tw, size: Math.round(u * 2.8), font: "Raleway", weight: 700, color: p.accent, letter: Math.round(u * 0.8) }),
       ...items.flatMap((it, i) => { const [name, price = ""] = it.split("|"); return [
         text(name, { x: x0, y: top + i * step, w: tw * 0.75, size: Math.round(u * 4.2), font: "Playfair Display", weight: 700, color: p.ink, align: "left" }),
-        text(price ? `$${price}` : "", { x: x0 + tw * 0.75, y: top + i * step, w: tw * 0.25, size: Math.round(u * 4.2), font: "Playfair Display", weight: 700, color: p.accent, align: "right" }),
+        text(price ? (/^[\d.,]+$/.test(price) ? `$${price}` : price) : "", { x: x0 + tw * 0.75, y: top + i * step, w: tw * 0.25, size: Math.round(u * 4.2), font: "Playfair Display", weight: 700, color: p.accent, align: "right" }),
         el({ type: "line", line: "dotted", x: x0, y: top + i * step + u * 5.8, w: tw, h: u * 1, stroke: p.ink, strokeW: Math.max(1, Math.round(u * 0.2)), opacity: 0.4 }),
       ]; }),
     ] };
@@ -235,9 +254,9 @@ const R: Record<string, Recipe> = {
     return { bg: p.bg, els: [
       box({ shape: "ellipse", x: W * 0.72, y: -H * 0.4, w: H * 1.6, h: H * 1.6, fill: p.soft }),
       box({ shape: "ellipse", x: W * 0.86, y: H * 0.3, w: H * 0.7, h: H * 0.7, fill: p.accent }),
-      text(f.headline, { x: W * 0.05, y: H * 0.18, w: W * 0.6, size: Math.round(u * 22), font: "Poppins", weight: 900, color: p.ink, align: "left", lineH: 1 }),
-      text(f.sub || "", { x: W * 0.05, y: H * 0.6, w: W * 0.6, size: Math.round(u * 9), font: "Poppins", color: p.ink, align: "left" }),
-      sticker(f.emoji || "🚀", { x: W * 0.88, y: H * 0.38, w: H * 0.5, h: H * 0.5 }),
+      ...(() => { const head = text(f.headline, { x: W * 0.05, y: H * 0.18, w: W * 0.6, size: Math.max(Math.round(u * 11), fit(f.headline, u * 22, (W * 0.6) / (u * 22 * 0.55))), font: "Poppins", weight: 900, color: p.ink, align: "left", lineH: 1 });
+        return [head, text(f.sub || "", { x: W * 0.05, y: Math.max(H * 0.6, below(head, u * 4)), w: W * 0.6, size: Math.round(u * 9), font: "Poppins", color: p.ink, align: "left" })]; })(),
+      sticker(f.emoji || "", { x: W * 0.88, y: H * 0.38, w: H * 0.5, h: H * 0.5 }),
     ] };
   },
   stat: (W, H, p, f) => {
@@ -249,12 +268,139 @@ const R: Record<string, Recipe> = {
     ] };
   },
 };
+
+// Dec 13, 2026: eight more layouts, so the sets below look different from each other.
+const kick = (f: Fill, d = "") => (f.kicker ?? f.extra?.[0] ?? d).trim();
+Object.assign(R, {
+  // A quiet page: a thin bar down the left, words set left (like a Notion page).
+  stripe: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, wide = W / H > 2.2, x0 = wide ? u * 16 : W * 0.14, tw = W - x0 - (wide ? W * 0.3 : W * 0.1);
+    const tall = H > W * 1.4, top = wide ? H * 0.2 : H * 0.22, hs = Math.round(u * (wide ? 15 : tall ? 11.5 : 9.5));
+    const head = text(f.headline, { x: x0, y: top + u * (wide ? 9 : 6), w: tw, size: hs, font: "Inter", weight: 700, color: p.ink, align: "left", lineH: 1.08 });
+    const subY = head.y + head.h + u * (wide ? 3 : 4);
+    return { bg: p.bg, els: [
+      box({ x: x0 - u * (wide ? 6 : 6), y: top, w: Math.max(4, u * 1.1), h: wide ? H * 0.6 : H * 0.56, fill: p.accent }),
+      text(kick(f).toUpperCase(), { x: x0, y: top, w: tw, size: Math.round(u * (wide ? 5.5 : 3)), font: "Inter", weight: 700, color: p.accent, align: "left", letter: Math.round(u * 0.5) }),
+      head,
+      wide ? el({ type: "text", text: "", x: 0, y: 0, w: 1, h: 1 }) : text(f.sub || "", { x: x0, y: subY, w: tw, size: Math.round(u * (tall ? 5 : 4.2)), font: "Inter", color: p.ink, align: "left", lineH: 1.5, opacity: 0.82 }),
+      text(wide ? f.sub || "" : f.cta ? `${f.cta}  →` : "", wide ? { x: W * 0.72, y: H * 0.42, w: W * 0.24, size: Math.round(u * 6), font: "Inter", color: p.ink, align: "left", lineH: 1.35 } : { x: x0, y: H * 0.8, w: tw, size: Math.round(u * 4), font: "Inter", weight: 700, color: p.ink, align: "left" }),
+    ] };
+  },
+  // One huge headline that fills the page.
+  bigType: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 7, tw = W - m * 2;
+    const size = Math.round(u * Math.max(9, Math.min(22, 240 / Math.max(9, f.headline.length))) * (W > H * 1.4 ? 0.8 : 1));
+    return { bg: p.bg, els: [
+      text(kick(f).toUpperCase(), { x: m, y: m, w: tw, size: Math.round(u * 3.2), font: "Space Grotesk", weight: 700, color: p.accent, align: "left", letter: Math.round(u * 0.6) }),
+      text(f.headline.toUpperCase(), { x: m, y: H * 0.16, w: tw, size, font: "Anton", color: p.ink, align: "left", lineH: 0.98 }),
+      box({ shape: "ellipse", x: W - m - u * 16, y: H - m - u * 16, w: u * 16, h: u * 16, fill: p.accent }),
+      text(f.sub || "", { x: m, y: H - m - u * 13, w: tw - u * 22, size: Math.round(u * 4), font: "Space Grotesk", color: p.ink, align: "left", lineH: 1.35 }),
+    ] };
+  },
+  // An event ticket: the words on a card, a dashed tear line, then date, time and place in three columns.
+  ticket: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 7, cw = W - m * 2, ch = H - m * 2, tw = cw * 0.86, x0 = centerX(W, tw);
+    const [date = "SAT · JUNE 14", time = "7:00 PM", place = "Main Hall"] = f.extra || [];
+    const tear = m + ch * 0.66, col = cw / 3;
+    return { bg: p.soft, els: [
+      box({ shape: "round", x: m, y: m, w: cw, h: ch, fill: p.bg, radius: u * 4, shadow: true }),
+      box({ shape: "ellipse", x: m - u * 4, y: tear - u * 4, w: u * 8, h: u * 8, fill: p.soft }),
+      box({ shape: "ellipse", x: W - m - u * 4, y: tear - u * 4, w: u * 8, h: u * 8, fill: p.soft }),
+      text(kick(f, "Admit one").toUpperCase(), { x: x0, y: m + ch * 0.1, w: tw, size: Math.round(u * 3.4), font: "Space Grotesk", weight: 700, color: p.accent, letter: Math.round(u * 0.8) }),
+      ...(() => { const head = text(f.headline, { x: x0, y: m + ch * 0.2, w: tw, size: fit(f.headline, u * 11, 18), font: "Bebas Neue", color: p.ink, lineH: 0.95 });
+        return [head, text(f.sub || "", { x: x0, y: Math.max(m + ch * 0.44, below(head, u * 4)), w: tw, size: Math.round(u * 3.8), font: "Inter", color: p.ink, lineH: 1.4 })]; })(),
+      el({ type: "line", line: "dashed", x: m + u * 6, y: tear - u, w: cw - u * 12, h: u * 2, stroke: p.ink, strokeW: Math.max(2, Math.round(u * 0.3)), opacity: 0.5 }),
+      ...[["Date", date], ["Time", time], ["Where", place]].flatMap(([k, v], i) => [
+        text(k.toUpperCase(), { x: m + col * i + u * 2, y: tear + ch * 0.08, w: col - u * 4, size: Math.round(u * 2.6), font: "Inter", weight: 700, color: p.accent, letter: Math.round(u * 0.4) }),
+        text(v, { x: m + col * i + u * 2, y: tear + ch * 0.08 + u * 5, w: col - u * 4, size: Math.round(u * 3.6), font: "Inter", weight: 700, color: p.ink, lineH: 1.2 }),
+      ]),
+    ] };
+  },
+  // Three photos and a caption.
+  collage: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 5, g = u * 2, wide = W > H * 1.2;
+    const ph = wide ? H - m * 2 : H * 0.64, bigW = wide ? W * 0.42 : (W - m * 2 - g) * 0.6, smallW = wide ? W * 0.2 : W - m * 2 - g - bigW;
+    const tx = wide ? m + bigW + g + smallW + u * 5 : m, tw = wide ? W - tx - m : W - m * 2, ty = wide ? H * 0.28 : m + ph + u * 6;
+    return { bg: p.bg, els: [
+      frame({ x: m, y: m, w: bigW, h: ph, radius: u * 2, shape: "round" }),
+      frame({ x: m + bigW + g, y: m, w: smallW, h: (ph - g) / 2, radius: u * 2, shape: "round" }),
+      frame({ x: m + bigW + g, y: m + (ph + g) / 2, w: smallW, h: (ph - g) / 2, radius: u * 2, shape: "round" }),
+      ...(() => { const head = text(f.headline, { x: tx, y: ty, w: tw, size: fit(f.headline, u * (wide ? 9 : 8), wide ? 20 : 26), font: "DM Serif Display", color: p.ink, align: "left", lineH: 1.05 });
+        return [head, text(f.sub || "", { x: tx, y: below(head, u * 2.5), w: tw, size: Math.round(u * (wide ? 4.2 : 3.8)), font: "Inter", color: p.ink, align: "left", lineH: 1.45, opacity: 0.85 })]; })(),
+    ] };
+  },
+  // A magazine cover: a big title across the top, a photo, the headline at the bottom.
+  magazine: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 6, tw = W - m * 2;
+    return { bg: p.bg, els: [
+      text(kick(f, "Weekly").toUpperCase(), { x: m, y: m * 0.8, w: tw, size: Math.round(Math.min(u * 15, tw / (Math.max(4, kick(f, "Weekly").length) * 0.72))), font: "Abril Fatface", color: p.ink, lineH: 1, letter: Math.round(u * 0.3) }),
+      frame({ x: m, y: H * 0.2, w: tw, h: H * 0.56 }),
+      box({ x: m, y: H * 0.2 + H * 0.56 - u * 1.2, w: u * 30, h: u * 1.2, fill: p.accent }),
+      ...(() => { const head = text(f.headline, { x: m, y: H * 0.79, w: tw, size: fit(f.headline, u * 7.5, 26), font: "Playfair Display", weight: 700, color: p.ink, align: "left", lineH: 1.05 });
+        return [head, text(f.sub || "", { x: m, y: below(head, u * 2), w: tw, size: Math.round(u * 3.6), font: "Lato", color: p.ink, align: "left", lineH: 1.4, opacity: 0.85 })]; })(),
+    ] };
+  },
+  // A double border with a classic serif headline (invitations, menus, thank-yous).
+  frame: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 4, m2 = u * 6.2, tw = W - m2 * 2 - u * 10, x0 = centerX(W, tw), sw = Math.max(2, Math.round(u * 0.3));
+    const head = text(f.headline, { x: x0, y: H * 0.3, w: tw, size: fit(f.headline, u * (W > H * 1.3 ? 9 : 10), 22), font: "DM Serif Display", color: p.ink, lineH: 1.08 });
+    const rule = head.y + head.h + u * 4;
+    return { bg: p.bg, els: [
+      box({ x: m, y: m, w: W - m * 2, h: H - m * 2, fill: "none", stroke: p.accent, strokeW: Math.max(3, Math.round(u * 0.7)) }),
+      box({ x: m2, y: m2, w: W - m2 * 2, h: H - m2 * 2, fill: "none", stroke: p.accent, strokeW: sw }),
+      sticker(f.emoji || "", { x: centerX(W, u * 10), y: H * 0.12, w: u * 10, h: u * 10 }),
+      text(kick(f).toUpperCase(), { x: x0, y: H * 0.23, w: tw, size: Math.round(u * 2.8), font: "Montserrat", weight: 700, color: p.accent, letter: Math.round(u * 0.9) }),
+      head,
+      box({ shape: "diamond", x: centerX(W, u * 3), y: rule, w: u * 3, h: u * 3, fill: p.accent }),
+      text(f.sub || "", { x: x0, y: rule + u * 7, w: tw, size: Math.round(u * 3.8), font: "Lato", color: p.ink, lineH: 1.5 }),
+      text((f.cta || "").toUpperCase(), { x: x0, y: H - m2 - u * 12, w: tw, size: Math.round(u * 3), font: "Montserrat", weight: 700, color: p.ink, letter: Math.round(u * 0.7) }),
+    ] };
+  },
+  // A bold diagonal band of color.
+  diagonal: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, m = u * 8, tw = W - m * 2;
+    return { bg: p.soft, els: [
+      box({ x: -W * 0.2, y: H * 0.6, w: W * 1.4, h: H * 0.7, fill: p.accent, rot: -8 }),
+      sticker(f.emoji || "✨", { x: W - m - u * 16, y: m, w: u * 16, h: u * 16 }),
+      text(kick(f).toUpperCase(), { x: m, y: m + u * 2, w: tw - u * 20, size: Math.round(u * 3.4), font: "Montserrat", weight: 700, color: p.ink, align: "left", letter: Math.round(u * 0.6) }),
+      ...(() => { const head = text(f.headline, { x: m, y: H * 0.2, w: tw, size: fit(f.headline, u * 12, 18), font: "Montserrat", weight: 900, color: p.ink, align: "left", lineH: 1 });
+        return [head, text(f.sub || "", { x: m, y: below(head, u * 4), w: tw, size: Math.round(u * 4.2), font: "Montserrat", color: p.ink, align: "left", lineH: 1.4 })]; })(),
+      text(f.cta || "", { x: m, y: H * 0.82, w: tw, size: Math.round(u * 5.5), font: "Montserrat", weight: 900, color: p.on, align: "left", rot: -8 }),
+    ] };
+  },
+  // A checklist with boxes to tick.
+  checklist: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, tw = W * 0.8, x0 = centerX(W, tw), items = (f.extra && f.extra.length ? f.extra : ["First thing", "Second thing", "Third thing"]).slice(0, 7);
+    const top = H * 0.3, step = Math.min(H * 0.1, (H * 0.6) / items.length), bx = u * 6;
+    return { bg: p.bg, els: [
+      text(kick(f).toUpperCase(), { x: x0, y: H * 0.08, w: tw, size: Math.round(u * 3), font: "Lexend", weight: 700, color: p.accent, align: "left", letter: Math.round(u * 0.5) }),
+      text(f.headline, { x: x0, y: H * 0.12, w: tw, size: Math.round(u * 8.5), font: "Lexend", weight: 700, color: p.ink, align: "left", lineH: 1.05 }),
+      ...items.flatMap((it, i) => [
+        box({ shape: "round", x: x0, y: top + i * step, w: bx, h: bx, fill: "none", stroke: p.accent, strokeW: Math.max(2, Math.round(u * 0.45)), radius: u * 1.2 }),
+        text(it, { x: x0 + bx + u * 4, y: top + i * step + bx / 2 - u * 2.6, w: tw - bx - u * 4, size: Math.round(u * 4.2), font: "Lexend", color: p.ink, align: "left" }),
+        el({ type: "line", line: "solid", x: x0, y: top + i * step + bx + u * 1.6, w: tw, h: u, stroke: p.soft, strokeW: Math.max(1, Math.round(u * 0.25)) }),
+      ]),
+    ] };
+  },
+  // A white card in the middle of a colored page.
+  centerCard: (W, H, p, f) => {
+    const u = Math.min(W, H) / 100, cw = Math.min(W * 0.8, W - u * 16), ch = H * 0.64, cx = centerX(W, cw), cy = (H - ch) / 2, tw = cw * 0.84, x0 = centerX(W, tw);
+    return { bg: p.bg, els: [
+      box({ shape: "round", x: cx, y: cy, w: cw, h: ch, fill: "#ffffff", radius: u * 3, shadow: true }),
+      text(kick(f).toUpperCase(), { x: x0, y: cy + ch * 0.12, w: tw, size: Math.round(u * 3), font: "Inter", weight: 700, color: "#787774", letter: Math.round(u * 0.6) }),
+      ...(() => { const head = text(f.headline, { x: x0, y: cy + ch * 0.22, w: tw, size: fit(f.headline, u * 9, 20), font: "Poppins", weight: 700, color: "#191919", lineH: 1.08 });
+        return [head, text(f.sub || "", { x: x0, y: below(head, u * 4), w: tw, size: Math.round(u * 3.8), font: "Inter", color: "#37352f", lineH: 1.45 })]; })(),
+      ...(f.cta ? [box({ shape: "round", x: centerX(W, u * 40), y: cy + ch * 0.8, w: u * 40, h: u * 9, fill: "#191919", radius: u * 4.5 }),
+        text(f.cta, { x: centerX(W, u * 40), y: cy + ch * 0.8 + u * 2.4, w: u * 40, size: Math.round(u * 3.8), font: "Inter", weight: 700, color: "#ffffff" })] : []),
+    ] };
+  },
+} as Record<string, Recipe>);
 export const RECIPES = Object.keys(R);
 
 const build = (size: string, recipe: string, pal: string, fill: Fill): Design => {
   const s = sizeOf(size)!;
   const out = R[recipe](s.w, s.h, PALETTES[pal], fill);
-  const page: DPage = { id: dId(), bg: out.bg, elements: out.els.filter((e) => e.type !== "text" || (e.text || "").trim()).map((e) => { const o = { ...e, x: Math.round(e.x), y: Math.round(e.y), w: Math.round(e.w), h: Math.round(e.h) }; if (o.rot) o.rot = ((o.rot % 360) + 360) % 360; return o; }) };
+  const page: DPage = { id: dId(), bg: out.bg, elements: out.els.filter((e) => (e.type === "text" ? (e.text || "").trim() : e.type === "sticker" ? !!e.emoji : true)).map((e) => { const o = { ...e, x: Math.round(e.x), y: Math.round(e.y), w: Math.round(e.w), h: Math.round(e.h) }; if (o.rot) o.rot = ((o.rot % 360) + 360) % 360; return o; }) };
   // Through the same check as anything saved, so a template is exactly what saving it would keep.
   return cleanDesign({ v: 1, size: s.id, w: s.w, h: s.h, pages: [page], uploads: [] });
 };
@@ -384,7 +530,34 @@ const ROWS: Row[] = [
   ["lemonade-sign", "Lemonade stand", "Fun", "poster", "playful", "lemon", { headline: "Fresh lemonade!", sub: "50¢ a cup · Ice cold", emoji: "🍋" }],
 ];
 
-export const TEMPLATES: DesignTemplate[] = ROWS.map(([id, name, category, size, recipe, pal, fill]) => ({ id, name, category, size, make: () => build(size, recipe, pal, fill) }));
+/** A set's words, put where each layout looks for them. */
+export function fillFor(layout: string, s: SetFill): Fill {
+  const when = s.when ? s.when.join("  ·  ") : "";
+  const base: Fill = { headline: s.headline, sub: s.sub, cta: s.cta, emoji: s.emoji, kicker: s.kicker, name: s.name };
+  switch (layout) {
+    case "event": case "ticket": return { ...base, extra: s.when ? [...s.when] : undefined };
+    case "list": case "checklist": case "worksheet": case "menu": return { ...base, extra: s.items };
+    case "sale": case "stat": case "circle": return { ...base, sub: s.sub || when, extra: [s.big || s.kicker || "NEW"] };
+    case "quote": return { ...base, sub: s.author || s.sub };
+    case "card": return { ...base, extra: s.contacts };
+    case "certificate": return { ...base, extra: [s.kicker || "of achievement"] };
+    case "minimal": case "arch": return { ...base, sub: when || s.sub, extra: [s.kicker || ""] };
+    default: return { ...base, sub: s.author ? `${s.sub ? `${s.sub} · ` : ""}${s.author}` : when ? (s.sub && s.sub.length < 60 ? `${s.sub}\n${when}` : when) : s.sub };
+  }
+}
+
+const SIZE_SHORT: Record<string, string> = { "ig-post": "post", "ig-portrait": "portrait post", story: "story", "fb-post": "Facebook post", pin: "pin", "x-header": "X header", "li-banner": "LinkedIn banner", "yt-thumb": "thumbnail", "yt-banner": "channel banner", presentation: "slide", flyer: "flyer", a4: "A4", poster: "poster", invite: "invitation", card: "card", postcard: "postcard", certificate: "certificate", menu: "menu", logo: "square", "email-header": "email header", "phone-wallpaper": "phone wallpaper", "desktop-wallpaper": "desktop wallpaper", worksheet: "worksheet", "classroom-poster": "classroom poster" };
+const FROM_SETS: DesignTemplate[] = TEMPLATE_SETS.flatMap(([setId, name, category, fill, formats]) => {
+  const seen = new Set<string>();
+  return formats.map(([size, layout, pal], i) => {
+    const key = seen.has(size) ? `${size}-${layout}` : size; seen.add(size);
+    return { id: `${setId}-${key}`, name: i === 0 ? name : `${name} ${SIZE_SHORT[size] || size}`, category, size, set: setId, make: () => build(size, layout, pal, fillFor(layout, fill)) };
+  });
+});
+
+export const TEMPLATES: DesignTemplate[] = [...ROWS.map(([id, name, category, size, recipe, pal, fill]) => ({ id, name, category, size, make: () => build(size, recipe, pal, fill) })), ...FROM_SETS];
+/** The other sizes of a template's set (for "matching designs"). */
+export const matchingTemplates = (t: DesignTemplate) => (t.set ? TEMPLATES.filter((x) => x.set === t.set && x.id !== t.id) : []);
 export const TEMPLATE_CATEGORIES = Array.from(new Set(TEMPLATES.map((t) => t.category)));
 
 /** Magic design: four different looks for what was asked, at the design's size. */

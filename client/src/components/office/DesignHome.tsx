@@ -20,7 +20,7 @@ const VARS = {
   "--dz-muted": "var(--an-muted, #64748b)",
   "--dz-line": "var(--an-line, #e5e7eb)",
   "--dz-soft": "color-mix(in srgb, var(--an-ink, #0f172a) 6%, transparent)",
-  "--dz-accent": "#7c3aed",
+  "--dz-accent": "var(--an-ink, #191919)",
 } as CSSProperties;
 
 /** The sizes shown first (the rest are behind "More sizes"). */
@@ -67,7 +67,9 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const [tab, setTab] = useState<"recent" | "starred" | "trash">("recent");
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
-  const [more, setMore] = useState(false);
+  // Templates show 24 at a time (500 at once would be slow on a phone).
+  const [more, setMore] = useState(24);
+  useEffect(() => setMore(24), [cat, q]);
   const [allSizes, setAllSizes] = useState(false);
   const [busy, setBusy] = useState("");
   const [menu, setMenu] = useState<{ doc: DocEntry; el: HTMLElement } | null>(null);
@@ -126,14 +128,15 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
   const needle = q.trim().toLowerCase();
   const mine = (tab === "trash" ? trash : (files || []).filter((d) => tab !== "starred" || d.starred))
     .filter((d) => !needle || d.name.toLowerCase().includes(needle));
-  const templates = useMemo(() => TEMPLATES.map((t) => ({ ...t, design: t.make() })), []);
-  const shownTemplates = templates.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.category}`.toLowerCase().includes(needle)));
-  const limit = more || needle || cat !== "All" ? shownTemplates.length : 12;
+  const made = useRef(new Map<string, Design>());
+  const designOf = (t: (typeof TEMPLATES)[number]) => { let d = made.current.get(t.id); if (!d) { d = t.make(); made.current.set(t.id, d); } return d; };
+  const shownTemplates = TEMPLATES.filter((t) => (cat === "All" || t.category === cat) && (!needle || `${t.name} ${t.category} ${SIZES.find((x) => x.id === t.size)?.name || ""}`.toLowerCase().includes(needle)));
+  const limit = cat === "All" && !needle ? Math.min(more, shownTemplates.length) : Math.min(Math.max(more, 24), shownTemplates.length);
   const sizes = allSizes ? SIZES : FIRST_SIZES.map((id) => SIZES.find((s) => s.id === id)!).filter(Boolean);
   const hasFiles = (files?.length || 0) + trash.length > 0;
 
   const H2 = ({ children, right }: { children: ReactNode; right?: ReactNode }) => <div className="mb-3 flex items-end justify-between gap-3">
-    <h2 className="text-[19px] font-extrabold tracking-tight text-[var(--dz-ink)]">{children}</h2>{right}
+    <h2 className="text-[19px] font-semibold tracking-tight text-[var(--dz-ink)]">{children}</h2>{right}
   </div>;
   const chip = (on: boolean) => `shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-semibold transition ${on ? "bg-[var(--dz-ink)] text-[var(--dz-card)]" : "bg-[var(--dz-soft)] text-[var(--dz-ink)] hover:bg-[color-mix(in_srgb,var(--dz-ink)_10%,transparent)]"}`;
 
@@ -150,7 +153,7 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
       <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0" data-testid="office-starts">
         <button type="button" onClick={() => void create("Untitled design", config.blank())} disabled={!!busy} data-testid="office-new-blank"
           className="flex w-[92px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1.5 py-3 text-center transition hover:bg-[var(--dz-soft)]">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--dz-accent)] text-white shadow-md"><Plus size={22} /></span>
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[var(--dz-accent)] text-[var(--dz-card)] shadow-md"><Plus size={22} /></span>
           <span className="text-[13px] font-bold leading-tight">Blank</span>
         </button>
         {sizes.map((s) => <button key={s.id} type="button" onClick={() => void create(`Untitled ${s.name}`, blankDesign(s.id))} disabled={!!busy} data-testid={`office-start-${s.id}`}
@@ -215,12 +218,12 @@ export default function DesignHome({ config, onOpen, say: sayOut }: { config: Of
         : <div className="columns-2 gap-3 sm:columns-3 lg:columns-5 [&>*]:mb-4" data-testid="design-templates">
           {shownTemplates.slice(0, limit).map((t) => <button key={t.id} type="button" onClick={() => void create(t.name, t.make())} disabled={!!busy} data-testid={`office-template-${t.id}`}
             className="group block w-full break-inside-avoid text-left">
-            <FitThumb design={t.design} className="rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,.12)] ring-1 ring-black/5 transition group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_24px_rgba(15,23,42,.18)]" />
+            <FitThumb design={designOf(t)} className="rounded-2xl shadow-[0_1px_3px_rgba(15,23,42,.12)] ring-1 ring-black/5 transition group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_24px_rgba(15,23,42,.18)]" />
             <p className="mt-2 truncate text-[13.5px] font-bold">{busy === t.name ? "Starting…" : t.name}</p>
             <p className="text-[12px] text-[var(--dz-muted)]">{t.category}</p>
           </button>)}
         </div>}
-      {shownTemplates.length > limit && <button type="button" onClick={() => setMore(true)} className="mt-1 w-full rounded-2xl bg-[var(--dz-soft)] py-3.5 text-[14.5px] font-bold text-[var(--dz-ink)]" data-testid="design-more-templates">See all {shownTemplates.length} templates</button>}
+      {shownTemplates.length > limit && <button type="button" onClick={() => setMore((n) => n + 48)} className="mt-1 w-full rounded-2xl bg-[var(--dz-soft)] py-3.5 text-[14.5px] font-bold text-[var(--dz-ink)]" data-testid="design-more-templates">Show more ({shownTemplates.length - limit} left)</button>}
     </section>
 
     {msg && <div role="status" className="fixed bottom-28 left-1/2 z-[800] -translate-x-1/2 rounded-full px-4 py-2 text-sm font-semibold shadow-lg" style={{ background: "#0f172a", color: "#ffffff" }}>{msg}</div>}

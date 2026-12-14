@@ -3,7 +3,8 @@
 // (designRender.ts), from the same numbers.
 import { memo, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { ImagePlus } from "lucide-react";
-import { DESIGN_FONT_LINK, designShapePath, fillCss, gradientParts, type DEl, type Design, type DPage } from "@shared/office/designModel";
+import { DESIGN_FONT_LINK, curveGeometry, curvePath, designShapePath, fillCss, gradientParts, imageFilterCss, type DEl, type Design, type DPage } from "@shared/office/designModel";
+import { qrMatrix, qrPath } from "@shared/office/qrCode";
 
 export function loadDesignFonts() {
   if (typeof document === "undefined" || document.getElementById("arise-design-fonts")) return;
@@ -30,7 +31,16 @@ export const ElView = memo(function ElView({ el, editing, onDown, onDouble, edit
       WebkitTextStroke: el.outline ? `${Math.max(1, (el.size || 40) * 0.04)}px ${el.outline}` : undefined, paintOrder: "stroke fill",
     };
     const inner = el.highlight ? <span style={{ background: el.highlight, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone", padding: `0 ${(el.size || 40) * 0.18}px` }}>{el.text}</span> : el.text;
-    body = editing
+    const g = !editing ? curveGeometry(el) : null;
+    body = g
+      ? <svg width="100%" height="100%" viewBox={`0 0 ${el.w} ${el.h}`} overflow="visible" style={{ display: "block", overflow: "visible" }} data-design-text>
+          <defs><path id={`c-${el.id}`} d={curvePath(g)} /></defs>
+          <text style={{ fontFamily: st.fontFamily, fontSize: el.size, fontWeight: el.weight || 400, fontStyle: st.fontStyle, letterSpacing: st.letterSpacing, textTransform: st.textTransform, paintOrder: "stroke fill" }}
+            fill={el.color || "#111827"} stroke={el.outline || undefined} strokeWidth={el.outline ? Math.max(1, (el.size || 40) * 0.08) : undefined}>
+            <textPath href={`#c-${el.id}`} startOffset="50%" textAnchor="middle">{el.upper ? g.line.toUpperCase() : g.line}</textPath>
+          </text>
+        </svg>
+      : editing
       ? <div ref={editRef} contentEditable="plaintext-only" suppressContentEditableWarning data-design-text style={{ ...st, cursor: "text", minHeight: "1em" }}>{el.text}</div>
       : <div data-design-text style={st}>{inner || "​"}</div>;
   } else if (el.type === "shape") {
@@ -49,10 +59,16 @@ export const ElView = memo(function ElView({ el, editing, onDown, onDouble, edit
     const clip = el.shape && el.shape !== "rect" ? `path('${designShapePath(el.shape, el.w, el.h, el.radius)}')` : undefined;
     const round = !clip && el.radius ? el.radius : 0;
     body = el.src
-      ? <img src={el.src} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: el.fit || "cover", display: "block", clipPath: clip, borderRadius: round, background: el.fit === "contain" ? "transparent" : undefined }} />
+      ? <img src={el.src} alt="" draggable={false} style={{ width: "100%", height: "100%", objectFit: el.fit || "cover", display: "block", clipPath: clip, borderRadius: round, background: el.fit === "contain" ? "transparent" : undefined, filter: imageFilterCss(el) || undefined }} />
       : <div style={{ width: "100%", height: "100%", clipPath: clip, borderRadius: round, background: fillCss(el.fill || "#cbd5e1"), display: "grid", placeItems: "center", color: "#475569" }}>
           {frameHint && <span style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: Math.min(el.w, el.h) * 0.03, fontFamily: "Inter, sans-serif", fontWeight: 700, fontSize: Math.max(12, Math.min(el.w, el.h) * 0.06) }}><ImagePlus style={{ width: Math.min(el.w, el.h) * 0.16, height: Math.min(el.w, el.h) * 0.16 }} />Add a photo</span>}
         </div>;
+  } else if (el.type === "qr") {
+    const mat = qrMatrix(el.qr || ""), n = mat ? mat.length + 8 : 1;
+    body = <svg width="100%" height="100%" viewBox={`0 0 ${n} ${n}`} preserveAspectRatio="xMidYMid meet" shapeRendering="crispEdges" style={{ display: "block" }}>
+      <rect width={n} height={n} fill={el.fill && el.fill !== "none" ? fillCss(el.fill).startsWith("linear") ? "#ffffff" : el.fill : "#ffffff"} />
+      {mat ? <path d={qrPath(mat, 4)} fill={el.color || "#111111"} /> : null}
+    </svg>;
   } else if (el.type === "sticker") {
     body = <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", fontSize: Math.min(el.w, el.h) * 0.86, lineHeight: 1, fontFamily: "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif" }}>{el.emoji}</div>;
   }
