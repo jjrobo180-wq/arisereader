@@ -23,6 +23,7 @@ final class DuoWatchDelegate: NSObject, WKApplicationDelegate {
     func applicationDidFinishLaunching() {
         Task { @MainActor in
             if UserDefaults.standard.bool(forKey: "watchSample") { AriseWatchLink.shared.preview(duoWatchSample()); return }
+            _ = DuoSync.shared  // decides what to take from the iPhone before its first copy arrives
             AriseWatchLink.shared.start()
             await DuoSync.shared.pull()
         }
@@ -128,6 +129,15 @@ final class DuoSync: ObservableObject {
     private var queue: [(hub: String, edit: [String: Any])] = []
     private var running = false
     private let keptKey = "duo.server"
+    /** Checked off (or back on) here and not yet in a copy the watch was given: kept over every copy that comes until
+     *  one has it, so a to-do checked off on the watch stays checked off (six hours at most). */
+    private var pending: [[String: Any]]
+    private let pendingKey = "duo.pending"
+
+    private init() {
+        pending = UserDefaults.standard.array(forKey: "duo.pending") as? [[String: Any]] ?? []
+        link.fromPhone = { [weak self] obj in self?.fromPhone(obj) }
+    }
 
     /** Where the account is and the watch's session: from the phone's last copy, or kept from before. */
     var server: (url: String, token: String)? {
@@ -152,7 +162,8 @@ final class DuoSync: ObservableObject {
             let (data, res) = try await URLSession.shared.data(for: req)
             let code = (res as? HTTPURLResponse)?.statusCode ?? 0
             if code == 401 { lostSession(); return }
-            guard code == 200, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], saving == 0, queue.isEmpty else { return }
+            if code != 200 { offline = true; return }
+            guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], saving == 0, queue.isEmpty else { return }
             take(obj)
             offline = false
         } catch { offline = true }
@@ -196,7 +207,7 @@ final class DuoSync: ObservableObject {
             let (data, res) = try await URLSession.shared.data(for: req)
             let code = (res as? HTTPURLResponse)?.statusCode ?? 0
             if code == 401 { lostSession(); return false }
-            guard code == 200 else { return false }
+            guard code == 200 else { offline = true; return false }
             offline = false
             // The account's copy, once nothing else is waiting to go (so a change still on its way doesn't flicker back).
             if queue.isEmpty, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] { take(obj) }
@@ -211,7 +222,54 @@ final class DuoSync: ObservableObject {
     private func take(_ obj: [String: Any]) {
         var p = obj
         if let s = link.payload["server"] { p["server"] = s }
+        keep(&p)
         link.replace(p)
+    }
+
+    /** A copy from the iPhone. While the watch reaches the account itself, the account's copy is the newer one: only a
+     *  new session from the phone is taken. Otherwise (no session yet, no internet) the phone's copy, with what was just
+     *  checked off here kept. */
+    private func fromPhone(_ obj: [String: Any]) -> [String: Any]? {
+        if connected && !offline && !link.payload.isEmpty {
+            if let s = obj["server"] as? [String: Any], let t = s["token"] as? String, !t.isEmpty, t != server?.token {
+                link.changeLocal { $0["server"] = s }
+            }
+            return nil
+        }
+        var p = obj
+        keep(&p)
+        return p
+    }
+
+    /** Remembers that something was checked off (or back on) here, until a copy has it. */
+    func remember(hub: String, key: String, id: String, done: Bool) {
+        pending.removeAll { $0["hub"] as? String == hub && $0["key"] as? String == key && $0["id"] as? String == id }
+        pending.append(["hub": hub, "key": key, "id": id, "done": done, "at": Date().timeIntervalSince1970])
+        if pending.count > 100 { pending.removeFirst(pending.count - 100) }
+        UserDefaults.standard.set(pending, forKey: pendingKey)
+    }
+
+    /** Puts what was checked off here over a copy that doesn't have it yet; forgets it once a copy does. */
+    private func keep(_ p: inout [String: Any]) {
+        guard !pending.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        var still: [[String: Any]] = []
+        for e in pending {
+            guard let hub = e["hub"] as? String, let key = e["key"] as? String, let id = e["id"] as? String, let done = e["done"] as? Bool,
+                  let at = e["at"] as? Double, now - at < 6 * 3600 else { continue }
+            var shown = false, had = true
+            if var hubs = p["hubs"] as? [String: Any], var part = hubs[hub] as? [String: Any], var l = part[key] as? [[String: Any]],
+               let i = l.firstIndex(where: { $0["id"] as? String == id }) {
+                shown = true
+                if (l[i]["done"] as? Bool ?? false) != done { had = false; l[i]["done"] = done; part[key] = l; hubs[hub] = part; p["hubs"] = hubs }
+            }
+            if hub == "life", var l = p[key] as? [[String: Any]], let i = l.firstIndex(where: { $0["id"] as? String == id }) {
+                shown = true
+                if (l[i]["done"] as? Bool ?? false) != done { had = false; l[i]["done"] = done; p[key] = l }
+            }
+            if !shown || !had { still.append(e) }
+        }
+        if still.count != pending.count { pending = still; UserDefaults.standard.set(pending, forKey: pendingKey) }
     }
 
     /** The session stopped working (signed out everywhere): the iPhone makes a new one. */
@@ -350,6 +408,7 @@ struct DuoHub {
     }
     /** Checks something off (or back on), saying which way. */
     func set(_ key: String, id: String, done: Bool, type: String, field: String = "done") {
+        if field == "done" { DuoSync.shared.remember(hub: hub, key: key, id: id, done: done) }
         send(["type": type, "id": id, "done": done], key: key) { l in
             if let i = l.firstIndex(where: { $0["id"] as? String == id }) { l[i][field] = done }
         }
@@ -1004,6 +1063,7 @@ struct DuoHabitsPage: View {
             ForEach(habits) { x in
                 Button {
                     WKInterfaceDevice.current().play(x.done ? .click : .success)
+                    DuoSync.shared.remember(hub: h.hub, key: "habits", id: x.id, done: !x.done)
                     h.send(["type": "habit", "id": x.id, "done": !x.done], key: "habits") { l in
                         if let i = l.firstIndex(where: { $0["id"] as? String == x.id }) {
                             l[i]["done"] = !x.done

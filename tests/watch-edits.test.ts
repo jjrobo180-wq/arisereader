@@ -106,3 +106,19 @@ test("wired up: the routes, the phone's session for the watch, and the watch app
   const app = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
   for (const s of ["/api/watch/duo/edit", "struct DuoTaskEditor", "struct DuoNoteEditor", "struct DuoEventEditor", "\"note-delete\"", "\"grocery-delete\"", ".lineLimit(1).minimumScaleFactor(0.65)"]) assert.ok(app.includes(s), s);
 });
+
+test("a to-do checked off on the watch stays checked off: the iPhone's older copy doesn't put it back", () => {
+  // The owner, Dec 13, 2026: "I can't mark off tasks on the Apple Watch". Each time the watch woke it asked the iPhone
+  // for its last copy, made before the check-off, and showed that instead of the account's newer one.
+  const link = readFileSync("native/watch-kit/AriseWatchLink.swift", "utf8");
+  assert.match(link, /var fromPhone: \(@MainActor \(\[String: Any\]\) -> \[String: Any\]\?\)\?/);
+  assert.match(link, /if let decide = fromPhone \{/, "copies from the iPhone go through the app's check");
+  assert.match(link, /func replace\(_ obj: \[String: Any\]\) \{\n\s+guard let data = try\? JSONSerialization\.data\(withJSONObject: obj\) else \{ return \}\n\s+save\(data\)/, "the account's copy is taken as is");
+  const app = readFileSync("native/duo-watch/DuoWatchApp.swift", "utf8");
+  assert.match(app, /link\.fromPhone = \{ \[weak self\] obj in self\?\.fromPhone\(obj\) \}/);
+  assert.match(app, /if connected && !offline && !link\.payload\.isEmpty \{/, "while the watch reaches the account, the phone's copy isn't shown");
+  assert.match(app, /if field == "done" \{ DuoSync\.shared\.remember\(hub: hub, key: key, id: id, done: done\) \}/, "check-offs are remembered");
+  assert.match(app, /DuoSync\.shared\.remember\(hub: h\.hub, key: "habits", id: x\.id, done: !x\.done\)/);
+  assert.match(app, /keep\(&p\)\n\s+link\.replace\(p\)/, "kept over the account's copy too until it has them");
+  assert.match(app, /_ = DuoSync\.shared  \/\/ decides what to take from the iPhone/);
+});

@@ -15,6 +15,10 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
     /** Files on their way to the phone (a recorded meeting), by file name. Kept until the phone has them. */
     @Published private(set) var sending: [String] = []
     private let key = "arise.watch.payload"
+    /** What to keep from a copy the iPhone sends, or nil to keep what's shown. Arise To Do sets it (Dec 13, 2026):
+     *  the iPhone answers with the last copy it made, which can be hours older than the watch's own copy from the
+     *  account, and taking it put back to-dos that had just been checked off on the watch. Other apps take it as is. */
+    var fromPhone: (@MainActor ([String: Any]) -> [String: Any]?)?
 
     override init() {
         super.init()
@@ -89,7 +93,7 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
     /** A newer copy the app fetched itself (from the account), kept like one from the phone. */
     func replace(_ obj: [String: Any]) {
         guard let data = try? JSONSerialization.data(withJSONObject: obj) else { return }
-        store(data)
+        save(data)
     }
 
     /** Shows `obj` without the phone: only for the simulator screenshots (launched with -watchSample YES). */
@@ -100,7 +104,17 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
     func text(_ name: String) -> String { payload[name] as? String ?? "" }
     func number(_ name: String) -> Double { (payload[name] as? NSNumber)?.doubleValue ?? 0 }
 
+    /** A copy from the iPhone (its last one, sent on or asked for). */
     private func store(_ data: Data) {
+        if let decide = fromPhone {
+            guard let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let keep = decide(obj),
+                  let kept = try? JSONSerialization.data(withJSONObject: keep) else { return }
+            save(kept)
+        } else {
+            save(data)
+        }
+    }
+    private func save(_ data: Data) {
         UserDefaults.standard.set(data, forKey: key)
         UserDefaults.standard.set(Date(), forKey: key + ".at")
         load(data, at: Date())
