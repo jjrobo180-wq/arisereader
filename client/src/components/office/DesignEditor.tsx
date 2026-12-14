@@ -374,7 +374,11 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
         {(selected.length > 0 || editing) && <ContextBar els={selected} editing={!!editing} design={design}
           onPatch={(patch) => updEls(sel, patch)} onRemove={remove} onDuplicate={duplicate} onOrder={order} onAlign={alignTo} onPicture={() => one && void addPicture(one)}
           onLock={() => updEls(sel, (e) => ({ ...e, locked: selected.every((x) => x.locked) ? undefined : true }))} onEditText={() => one && startEdit(one)} />}
-        <div ref={area} className="relative min-h-0 flex-1 overflow-auto" style={{ touchAction: drag.current ? "none" : "pan-x pan-y" }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        {/* Scrolling never gets stuck (the owner, Dec 13, 2026: "the app freezes and it stops me from scrolling"): the canvas
+            always scrolls with a finger; only the selected elements and their handles hold the finger to drag. Before,
+            the whole canvas was set to not scroll while dragging and could stay that way after. */}
+        <style>{`[data-testid="design-area"] [data-design-handle]{touch-action:none}${sel.map((x) => `[data-testid="design-area"] [data-el="${CSS.escape(x)}"]`).join(",")}${sel.length ? "{touch-action:none}" : ""}`}</style>
+        <div ref={area} className="relative min-h-0 flex-1 overflow-auto" style={{ touchAction: "pan-x pan-y" }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onLostPointerCapture={onUp}
           onPointerDown={(e) => { if (e.target === e.currentTarget) { if (editing) finishEdit(); setSel([]); } }} data-testid="design-area">
           <div className="flex min-h-full min-w-full items-center justify-center" style={{ padding: pad / 2, width: zoom === "fit" ? undefined : design.w * scale + pad, height: zoom === "fit" ? undefined : design.h * scale + pad }}
             onPointerDown={(e) => { if (e.target === e.currentTarget) { if (editing) finishEdit(); setSel([]); } }}>
@@ -387,11 +391,11 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
                   {sel.length === 1 && !e.locked && <>
                     {(e.type === "line" ? ["w", "e"] : (e.type === "text" ? ["nw", "ne", "sw", "se", "w", "e"] : ["nw", "n", "ne", "e", "se", "s", "sw", "w"])
                       // Too short or narrow for side handles between the corners: corners only (they'd overlap on a phone).
-                      .filter((h) => h.length === 2 || ("ew".includes(h) ? e.h > hs * 4 : e.w > hs * 4))).map((h) => <span key={h} onPointerDown={(ev) => onHandleDown(ev, h)} className="pointer-events-auto absolute rounded-full border-[#2383e2] bg-white shadow"
+                      .filter((h) => h.length === 2 || ("ew".includes(h) ? e.h > hs * 4 : e.w > hs * 4))).map((h) => <span key={h} data-design-handle="" onPointerDown={(ev) => onHandleDown(ev, h)} className="pointer-events-auto absolute rounded-full border-[#2383e2] bg-white shadow"
                       style={{ width: h.length === 1 && "ns".includes(h) ? hs * 1.8 : h.length === 1 ? hs * 0.7 : hs, height: h.length === 1 && "ew".includes(h) ? hs * 1.8 : h.length === 1 ? hs * 0.7 : hs, borderWidth: 1.5 / scale,
                         left: h.includes("w") ? -hs / 2 : h.includes("e") ? e.w - hs / 2 : e.w / 2 - (h === "n" || h === "s" ? hs * 0.9 : hs / 2), top: h.includes("n") ? -hs / 2 : h.includes("s") ? e.h - hs / 2 : e.h / 2 - (h === "e" || h === "w" ? hs * 0.9 : hs / 2),
                         cursor: `${h}-resize`, ...(h.length === 1 && "ew".includes(h) ? { left: (h === "w" ? -hs * 0.35 : e.w - hs * 0.35) } : {}), ...(h.length === 1 && "ns".includes(h) ? { top: (h === "n" ? -hs * 0.35 : e.h - hs * 0.35) } : {}) }} data-testid={`design-handle-${h}`} />)}
-                    <span onPointerDown={(ev) => onHandleDown(ev, "rot")} className="pointer-events-auto absolute grid place-items-center rounded-full border-[#2383e2] bg-white text-[#191919] shadow" title="Rotate"
+                    <span data-design-handle="" onPointerDown={(ev) => onHandleDown(ev, "rot")} className="pointer-events-auto absolute grid place-items-center rounded-full border-[#2383e2] bg-white text-[#191919] shadow" title="Rotate"
                       style={{ width: hs * 1.6, height: hs * 1.6, left: e.w / 2 - hs * 0.8, top: e.h + hs * 1.4, borderWidth: 1.5 / scale, cursor: "grab", fontSize: hs }} data-testid="design-rotate">↻</span>
                   </>}
                 </div>)}
@@ -401,7 +405,7 @@ function Studio({ doc, id, onBack }: { doc: Handle; id: string; onBack: () => vo
         </div>
         {/* Pages and zoom */}
         <div className="flex shrink-0 items-center gap-2 bg-[#eef0f5] px-3 pb-2 pt-1">
-          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1 [scrollbar-width:thin]" data-testid="design-pages">
+          <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1.5 pl-1.5 pr-1 [scrollbar-width:thin]" data-testid="design-pages">
             {design.pages.map((p, i) => <div key={p.id} className="group relative shrink-0">
               <button type="button" onClick={() => { finishEdit(); setPi(i); setSel([]); }} aria-label={`Page ${i + 1}`} aria-current={i === pageIndex} className={`block overflow-hidden rounded-md ring-2 ${i === pageIndex ? "ring-[#2383e2]" : "ring-transparent hover:ring-slate-300"}`}>
                 <PageView design={design} page={p} scale={Math.min(64 / design.w, 44 / design.h)} className="pointer-events-none" />
