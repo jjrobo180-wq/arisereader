@@ -1213,8 +1213,11 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   goSectionRef.current = goSection;
   useEffect(() => {
     if (!isNativeApp()) return;
-    listenForDuoLinks((section) => {
+    listenForDuoLinks((section, page) => {
       if (section === "tasks" && nativeTasksAvailable()) { latest.current.goTasks(); return; }
+      // A Health & Fitness page (the Sleep Score widget: "open?s=cooked&page=sleep") goes through "?go=cooked&page=",
+      // which opens that tracker the way a reminder does.
+      if (section === "cooked" && page) { window.location.hash = `#/lifehub?go=cooked&page=${encodeURIComponent(page)}`; return; }
       if ((FAMILY_SECTIONS as readonly string[]).includes(section)) goSectionRef.current(section);
     });
   }, []);

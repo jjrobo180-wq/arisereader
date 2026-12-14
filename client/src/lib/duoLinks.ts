@@ -6,7 +6,7 @@ import { isNativeApp, nativeCall, nativeFlavor, nativeListen, openOutside } from
 /** The Arise To Do iPhone app (the one with these widgets). */
 export const isTodoApp = () => isNativeApp() && nativeFlavor() === "todo";
 
-export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
+export type DuoLink = { kind: "section"; section: string; /** A page inside it (Sleep Score inside Health & Fitness: "open?s=cooked&page=sleep"). */ page?: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };
 /** What an Arise Intelligence link asks for: text to type in (and send now), the file picker, talk mode, the answer read aloud. */
 export type AiAsk = { text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean; /** Its own first words (a check-in's question). */ opener?: string };
 
@@ -19,8 +19,9 @@ export function readDuoLink(url: string): DuoLink | null {
   if (!m) return null;
   const q = new URLSearchParams(m[2]);
   if (m[1].toLowerCase() === "open") {
-    const section = (q.get("s") || "").trim();
-    return /^[a-z][a-z0-9-]{0,40}$/i.test(section) ? { kind: "section", section } : null;
+    const section = (q.get("s") || "").trim(), page = (q.get("page") || "").trim();
+    if (!/^[a-z][a-z0-9-]{0,40}$/i.test(section)) return null;
+    return /^[a-z][a-z0-9-]{0,40}$/i.test(page) ? { kind: "section", section, page } : { kind: "section", section };
   }
   const u = (q.get("u") || "").trim();
   return /^https?:\/\/[^\s"<>]{3,2000}$/i.test(u) ? { kind: "web", url: u } : null;
@@ -36,13 +37,13 @@ export function widgetWebUrl(url: string): string {
 
 let handled = "";
 /** Listens for widget taps on a section (and the link the app was opened with); `open` shows it. LifeHub's. */
-export function listenForDuoLinks(open: (section: string) => void): void {
+export function listenForDuoLinks(open: (section: string, page?: string) => void): void {
   const run = (url?: string, launch = false) => {
     const link = url ? readDuoLink(url) : null;
     if (!link || link.kind !== "section") return;
     // The launch link is read once: coming back to the app later must not open it again.
     if (launch) { if (handled === url) return; handled = url!; }
-    open(link.section);
+    open(link.section, link.page);
   };
   nativeCall(/^App$/, "App", "getLaunchUrl").then((r: any) => run(r?.url, true)).catch(() => {});
   void nativeListen("App", "appUrlOpen", (e: any) => run(e?.url));

@@ -57,7 +57,7 @@ if own.empty?
     if link.(w) then "        AriseLink#{i}()"
     elsif check.(w) then "        AriseCheck#{i}()"
     elsif live.(w) then "        AriseLive#{i}()"
-    elsif designs.(w) then "        DuoSmallWidgets().body\n        DuoMediumWidgets().body\n        DuoLargeWidgets().body\n        DuoLockWidgets().body\n        DuoMoreWidgets().body\n        RiseScoreWidgets().body\n        DuoFitWidgets().body"
+    elsif designs.(w) then "        DuoSmallWidgets().body\n        DuoMediumWidgets().body\n        DuoLargeWidgets().body\n        DuoLockWidgets().body\n        DuoMoreWidgets().body\n        RiseScoreWidgets().body\n        DuoFitWidgets().body\n        DuoLifeWidgets().body"
     else "        AriseSimple#{i}()
         AriseDetail#{i}()"
     end
@@ -68,6 +68,9 @@ if own.empty?
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoScores.swift")) if widgets.any? { |w| designs.(w) }
   # The food and fitness widgets (Food, Workouts, Water, Food Stats, Fitness Stats; Dec 13, 2026) come with them too.
   src += "\n" + File.read(File.join(root, "native/widget-extension/DuoFit.swift")) if widgets.any? { |w| designs.(w) }
+  # The Accountability, Chores and Sleep widgets (Small and Medium, in the quiet look; Dec 14, 2026) come with them too.
+  # With them the top-level bundle holds nine entries: WidgetBundle takes ten at a time.
+  src += "\n" + File.read(File.join(root, "native/widget-extension/DuoLife.swift")) if widgets.any? { |w| designs.(w) }
   # Arise Intelligence's Control Center button opens the app through this intent, built into the extension too
   # (its imports are already at the top of AriseWidgets.swift; the app-only part, which hands the link to Capacitor, is left out).
   src += "\n" + File.read(File.join(root, "native/arise-intents/AriseOpenIntent.swift")).gsub(/^import .*$/, "").gsub("#if canImport(Capacitor)", "#if false") if widgets.any? { |w| designs.(w) }
