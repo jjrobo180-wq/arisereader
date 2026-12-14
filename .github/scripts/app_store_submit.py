@@ -171,6 +171,14 @@ if version and MODE == "submit" and want and version["attributes"]["versionStrin
     api(f"appStoreVersions/{version['id']}", {"data": {"type": "appStoreVersions", "id": version["id"], "attributes": {"versionString": want}}}, method="PATCH")
     print(f"Version {version['attributes']['versionString']} is now {want}, the build's.")
     version["attributes"]["versionString"] = want
+# App motion information, required for every visionOS app: Arise To Do's windows never move the view on their own
+# (no fast movement, spinning or unusual turns), so it's "No, this app doesn't contain high motion".
+if VISION and version and MODE == "submit":
+    try:
+        api(f"appStoreVersions/{version['id']}", {"data": {"type": "appStoreVersions", "id": version["id"], "attributes": {"hasHighMotionLabel": False}}}, method="PATCH")
+        print("App motion: no high motion.")
+    except RuntimeError as e:
+        print(f"App motion couldn't be set here ({e}). Set it in App Store Connect: the visionOS version, App Motion Information.")
 # What the iPhone version already says (description, keywords, URLs) and its App Review contact, for a Vision Pro version that has none.
 ios_locs, ios_review = {}, None
 if VISION and version:
