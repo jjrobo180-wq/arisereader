@@ -43,9 +43,17 @@ def api(path, body=None, method=None):
     req = urllib.request.Request(url, data=data, method=method or ("POST" if body is not None else "GET"),
                                  headers={"Authorization": "Bearer " + AUTH, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=40) as r:
-            raw = r.read()
-            return json.loads(raw) if raw else {}
+        # Apple's API sometimes doesn't answer in time: a read (never a change) is tried again, up to 3 times.
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    raw = r.read()
+                    return json.loads(raw) if raw else {}
+            except (TimeoutError, urllib.error.URLError) as e:
+                if isinstance(e, urllib.error.HTTPError) or req.get_method() != "GET" or attempt == 2:
+                    raise
+                import time
+                time.sleep(10)
     except urllib.error.HTTPError as e:
         text = e.read().decode(errors="replace")
         try:
