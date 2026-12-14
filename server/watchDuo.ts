@@ -3,6 +3,8 @@
  *   POST /api/watch/duo/session   (signed in, from the phone)  -> { token }  the watch's own session, like the Apple TV's
  *   GET  /api/watch/duo?day=…     (the watch's session)        -> the watch payload, every hub the person has
  *   POST /api/watch/duo/edit { hub, day, edits }                -> saves the changes, answers with the new payload
+ *   POST /api/watch/duo/sleep { type, day, q? }                 -> Going to sleep / I'm awake / cancel / how rested,
+ *                                                                  saved to Sleep Score (shared/watchSleep.ts)
  * Changes are made with shared/watchEdits.ts and saved only over the copy that was read (tried again if a phone
  * saved in between), the same rule the apps follow; open phones merge them in on their next check.
  */
@@ -11,6 +13,8 @@ import { cleanFamily } from "../shared/familyHub";
 import { normalizeWorkspace } from "../shared/teacherHub";
 import { lifeWatchPart, workWatchPart, type WatchHub } from "../shared/watchDuo";
 import { applyWatchToLife, applyWatchToWork, type WatchEdit } from "../shared/watchEdits";
+import { cleanFit, type FitData } from "../shared/fit";
+import { applyWatchSleep, watchSleepPart, type WatchSleepAction } from "../shared/watchSleep";
 
 type Auth = (req: any, res: Response, next: any) => unknown;
 type Copy = { workspace: any; updatedAt: string | null } | null;
@@ -26,6 +30,9 @@ export type WatchDuoDeps = {
   saveWork: (userId: number, workspace: any, expected: string | null) => Promise<boolean>;
   makeId: () => string;
   now?: () => Date;
+  /** Health & Fitness (Sleep Score lives in it): read, and saved after a sleep tap. */
+  readFit?: (userId: number) => Promise<unknown>;
+  saveFit?: (userId: number, data: FitData) => Promise<void>;
 };
 
 const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -33,15 +40,17 @@ const MOST_EDITS = 60;
 
 /** Every hub the person has, as the watch shows it. */
 export async function watchDuoPayload(deps: WatchDuoDeps, userId: number, today: string): Promise<Record<string, unknown>> {
-  const [life, family, work, name] = await Promise.all([
+  const [life, family, work, name, fit] = await Promise.all([
     deps.readLife(userId).catch(() => null), deps.readFamily(userId).catch(() => null), deps.readWork(userId).catch(() => null), deps.nameOf(userId).catch(() => ""),
+    deps.readFit ? deps.readFit(userId).catch(() => null) : Promise.resolve(null),
   ]);
   const hubs: Partial<Record<WatchHub, Record<string, unknown>>> = {};
   const lifeLike = (ws: any) => lifeWatchPart(cleanFamily(ws?.family), Array.isArray(ws?.tasks) ? ws.tasks : [], Array.isArray(ws?.lists) ? ws.lists : [], today);
   if (life?.workspace) hubs.life = lifeLike(life.workspace);
   if (family?.workspace) hubs.family = lifeLike(family.workspace);
   if (work?.workspace) hubs.work = workWatchPart(normalizeWorkspace(work.workspace), today);
-  return { today, name: (name || "").split(" ")[0], hubs, ...(hubs.life ?? {}), fromServer: true };
+  const sleep = deps.readFit ? watchSleepPart(cleanFit(fit).sleep, today) : undefined;
+  return { today, name: (name || "").split(" ")[0], hubs, ...(hubs.life ?? {}), ...(sleep ? { sleep } : {}), fromServer: true };
 }
 
 /** Saves the watch's changes to one hub. True when they're saved (or there was nothing to change). */
@@ -78,6 +87,21 @@ export function registerWatchDuoRoutes(app: Express, auth: Auth, deps: WatchDuoD
     res.set("Cache-Control", "no-store");
     try { res.json(await watchDuoPayload(deps, id, dayOf(req.query?.day))); }
     catch { res.status(503).json({ message: "Your day couldn't be read just now." }); }
+  });
+
+  // Sleep from the watch: the same Sleep data as the phone, so a night started on one shows on the other.
+  app.post("/api/watch/duo/sleep", auth, async (req: any, res) => {
+    const id = who(req, res); if (id === null) return;
+    if (!deps.readFit || !deps.saveFit) return res.status(404).json({ message: "Sleep isn't on this server." });
+    const type = req.body?.type;
+    if (!["start", "awake", "cancel", "rate"].includes(type)) return res.status(400).json({ message: "Nothing to change." });
+    const action: WatchSleepAction = { type, day: dayOf(req.body?.day), ...(req.body?.q != null ? { q: Number(req.body.q) } : {}) };
+    try {
+      const fit = cleanFit(await deps.readFit(id));
+      const done = applyWatchSleep(fit.sleep, action, (deps.now?.() ?? new Date()).getTime());
+      if (done) await deps.saveFit(id, { ...fit, sleep: done.sleep });
+      res.json({ said: done?.said ?? "", ...(await watchDuoPayload(deps, id, action.day)) });
+    } catch { res.status(503).json({ message: "Sleep couldn't be saved just now." }); }
   });
 
   app.post("/api/watch/duo/edit", auth, async (req: any, res) => {

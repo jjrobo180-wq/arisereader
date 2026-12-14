@@ -6,7 +6,7 @@
 // are kept apart. A night in progress is kept as `asleepAt` until you tap "I'm awake".
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export type SleepSource = "health" | "schedule" | "phone" | "button" | "manual" | "pillow";
+export type SleepSource = "health" | "schedule" | "phone" | "button" | "manual" | "pillow" | "watch";
 /** Minutes in each stage (from Apple Health). `core` is Apple's light sleep. */
 export type SleepStages = { deep: number; rem: number; core: number; awake: number };
 export type SleepNight = { date: string; bed: number; wake: number; q?: number; src?: SleepSource; stages?: SleepStages;
@@ -27,7 +27,7 @@ export type Sleep = { goalH: number; nights: SleepNight[]; asleepAt?: number; na
 
 export const SLEEP_MAX = 400;
 const MIN_MS = 30 * 60_000, MAX_MS = 20 * 3_600_000;
-const SOURCES: SleepSource[] = ["health", "schedule", "phone", "button", "manual", "pillow"];
+const SOURCES: SleepSource[] = ["health", "schedule", "phone", "button", "manual", "pillow", "watch"];
 const num = (v: unknown, lo: number, hi: number, d = 0) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const hhmm = (v: unknown) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : "");
 
@@ -71,9 +71,10 @@ export const nightHours = (n: SleepNight) => (n.asleepMin ? n.asleepMin / 60 : (
 export const emptySleep = (): Sleep => ({ goalH: 8, nights: [] });
 
 /** Adds a night, replacing any other night that ends the same day. */
-export function addNight(s: Sleep | undefined, bed: number, wake: number, q?: number, extra: { src?: SleepSource; stages?: SleepStages; asleepMin?: number } = {}): Sleep {
+export function addNight(s: Sleep | undefined, bed: number, wake: number, q?: number, extra: { src?: SleepSource; stages?: SleepStages; asleepMin?: number; date?: string } = {}): Sleep {
   const base = s ?? emptySleep();
-  const date = dayKey(new Date(wake));
+  // The morning's day where the person is: the server (in UTC) is told it by the watch, which knows its own day.
+  const date = extra.date && /^\d{4}-\d{2}-\d{2}$/.test(extra.date) ? extra.date : dayKey(new Date(wake));
   const old = base.nights.find((n) => n.date === date);
   const night: SleepNight = { date, bed, wake, ...(q ?? old?.q ? { q: q ?? old?.q } : {}), ...(extra.src ? { src: extra.src } : {}), ...(extra.stages ? { stages: extra.stages } : {}), ...(extra.asleepMin ? { asleepMin: extra.asleepMin } : {}),
     ...(old?.tags?.length ? { tags: old.tags } : {}), ...(old?.note ? { note: old.note } : {}) };
@@ -214,7 +215,7 @@ export function healthNight(samples: { state: string; start: number; end: number
 export function healthWins(old: SleepNight | undefined, inBedOnly: boolean): boolean {
   if (inBedOnly) return false;
   if (!old) return true;
-  if (old.src === "manual" || old.src === "button" || old.src === "pillow") return false;
+  if (old.src === "manual" || old.src === "button" || old.src === "pillow" || old.src === "watch") return false;
   return !(old.src === "health" && old.stages);
 }
 
@@ -237,4 +238,4 @@ export function morningGuess(o: { schedule?: SleepSchedule; phone?: { bed: numbe
   return night;
 }
 
-export const SOURCE_NAME: Record<SleepSource, string> = { health: "Apple Health", schedule: "Your schedule", phone: "Phone down", button: "Sleep button", manual: "Logged by hand", pillow: "Pillow tracking" };
+export const SOURCE_NAME: Record<SleepSource, string> = { health: "Apple Health", schedule: "Your schedule", phone: "Phone down", button: "Sleep button", manual: "Logged by hand", pillow: "Pillow tracking", watch: "Apple Watch" };

@@ -280,6 +280,139 @@ final class DuoSync: ObservableObject {
     }
 }
 
+// MARK: - Sleep
+
+extension DuoSync {
+    /** Going to sleep, I'm awake, cancel, or how rested (1-5): saved to Sleep Score on the account
+     *  (server/watchDuo.ts, shared/watchSleep.ts), the same nights the phone shows. Answers with what to say. */
+    func sleep(_ type: String, q: Int? = nil) async -> String {
+        guard connected, let s = server, let url = URL(string: "\(s.url)/api/watch/duo/sleep") else {
+            return "Open Arise To Do on your iPhone once to connect your watch."
+        }
+        // Shown at once; the account's copy follows.
+        link.changeLocal { p in
+            var part = p["sleep"] as? [String: Any] ?? [:]
+            if type == "start" { part["asleepAt"] = Date().timeIntervalSince1970 * 1000 } else if type != "rate" { part.removeValue(forKey: "asleepAt") }
+            p["sleep"] = part
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("Bearer \(s.token)", forHTTPHeaderField: "Authorization")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 15
+        var body: [String: Any] = ["type": type, "day": duoToday()]
+        if let q { body["q"] = q }
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        saving += 1
+        defer { saving -= 1 }
+        do {
+            let (data, res) = try await URLSession.shared.data(for: req)
+            let code = (res as? HTTPURLResponse)?.statusCode ?? 0
+            if code == 401 { lostSession(); return "Open Arise To Do on your iPhone to connect your watch again." }
+            guard code == 200, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { offline = true; return "That didn't save. Try again." }
+            offline = false
+            lastSaved = Date()
+            take(obj)
+            return obj["said"] as? String ?? ""
+        } catch {
+            offline = true
+            return "No connection. Try again in a moment."
+        }
+    }
+}
+
+/** Sleep on the watch: last night's score, the week, and Going to sleep / I'm awake. */
+struct DuoSleepPage: View {
+    @ObservedObject private var link = AriseWatchLink.shared
+    @ObservedObject private var sync = DuoSync.shared
+    @State private var busy = false
+    @State private var said = ""
+    private var part: [String: Any] { link.payload["sleep"] as? [String: Any] ?? [:] }
+    private var asleepAt: Date? { (part["asleepAt"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) } }
+    private var last: [String: Any]? { part["last"] as? [String: Any] }
+    private var goal: Double { part["goalH"] as? Double ?? 8 }
+
+    var body: some View {
+        List {
+            if let at = asleepAt {
+                VStack(spacing: 4) {
+                    Image(systemName: "moon.zzz.fill").font(.title3).foregroundStyle(.indigo)
+                    Text(timerInterval: at...Date.distantFuture, countsDown: false)
+                        .font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
+                    Text("Asleep since \(at.formatted(date: .omitted, time: .shortened))").font(.footnote).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                Button { tap("awake") } label: { Label("I'm awake", systemImage: "sun.max.fill").frame(maxWidth: .infinity) }
+                    .tint(.orange).disabled(busy)
+                Button(role: .destructive) { tap("cancel") } label: { Text("Cancel").frame(maxWidth: .infinity) }.disabled(busy)
+            } else {
+                if let l = last, let score = l["score"] as? Int {
+                    HStack(spacing: 10) {
+                        Gauge(value: Double(score), in: 0...100) { EmptyView() } currentValueLabel: { Text("\(score)").font(.system(.body, design: .rounded).bold()) }
+                            .gaugeStyle(.accessoryCircularCapacity).tint(score >= 85 ? .green : score >= 70 ? .indigo : score >= 55 ? .orange : .red)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text((l["isToday"] as? Bool ?? false) ? "Last night" : "Last logged").font(.caption2).foregroundStyle(.secondary)
+                            Text(hours(l["hours"] as? Double ?? 0)).font(.system(.title3, design: .rounded).bold())
+                            Text(l["word"] as? String ?? "").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    if let bed = l["bed"] as? Double, let wake = l["wake"] as? Double {
+                        Text("\(time(bed)) to \(time(wake))").font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                    }
+                    if (l["isToday"] as? Bool ?? false) && !(l["rated"] as? Bool ?? true) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("How rested?").font(.caption2).foregroundStyle(.secondary)
+                            HStack(spacing: 4) {
+                                ForEach(1...5, id: \.self) { q in
+                                    Button { tap("rate", q: q) } label: { Text("\(q)").font(.footnote.bold()).frame(maxWidth: .infinity, minHeight: 28) }
+                                        .buttonStyle(.bordered).disabled(busy).accessibilityLabel("Rested \(q) of 5")
+                                }
+                            }
+                        }
+                        .listRowBackground(Color.clear)
+                    }
+                } else {
+                    Text("No nights yet. Tap Going to sleep at bedtime.").font(.footnote).foregroundStyle(.secondary)
+                }
+                Button { tap("start") } label: { Label("Going to sleep", systemImage: "moon.fill").frame(maxWidth: .infinity) }
+                    .tint(.indigo).disabled(busy)
+                if let week = part["week"] as? [Double], week.contains(where: { $0 > 0 }) {
+                    Section("This week") {
+                        HStack(alignment: .bottom, spacing: 4) {
+                            ForEach(Array(week.enumerated()), id: \.offset) { _, h in
+                                Capsule().fill(h >= goal - 0.25 ? Color.indigo : Color.gray.opacity(h > 0 ? 0.6 : 0.25))
+                                    .frame(maxWidth: .infinity).frame(height: max(4, 44 * min(h, goal + 2) / (goal + 2)))
+                            }
+                        }
+                        .frame(height: 46)
+                        .accessibilityLabel("Hours slept, the last 7 nights")
+                        if let avg = part["avg"] as? Double, avg > 0 { Text("Average \(hours(avg)) · goal \(hours(goal))").font(.caption2).foregroundStyle(.secondary) }
+                    }
+                }
+                if let bed = part["bed"] as? String, let wake = part["wake"] as? String {
+                    Text("Bedtime \(duoTime(bed)) · up at \(duoTime(wake))").font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if !said.isEmpty { Text(said).font(.footnote) }
+            Section {
+                Text("Wear your watch to bed with Sleep turned on in the Sleep app: nights with deep and REM sleep come in through Apple Health.")
+                    .font(.caption2).foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Sleep")
+        .task { await sync.pull() }
+    }
+
+    private func tap(_ type: String, q: Int? = nil) {
+        busy = true
+        WKInterfaceDevice.current().play(type == "start" ? .start : type == "awake" ? .success : .click)
+        Task { said = await sync.sleep(type, q: q); busy = false }
+    }
+    private func hours(_ h: Double) -> String { "\(Int(h))h \(String(format: "%02d", Int((h - Double(Int(h))) * 60 + 0.5) % 60))m" }
+    private func time(_ ms: Double) -> String { Date(timeIntervalSince1970: ms / 1000).formatted(date: .omitted, time: .shortened) }
+}
+
 // MARK: - Reading the payload
 
 struct DuoTask: Identifiable, Hashable {
@@ -456,6 +589,8 @@ struct DuoWatchHome: View {
                         if h.features.contains("money") { NavigationLink { DuoMoneyPage(h: h) } label: { tile("Money & bills", "dollarsign.circle.fill", .mint, badge: h.list("bills").compactMap(DuoBill.init).filter { $0.left > 0 }.count) } }
                         if h.features.contains("meals") { NavigationLink { DuoMealsPage(h: h) } label: { tile("Today's meals", "fork.knife", .brown, badge: 0) } }
                         if h.features.contains("countdowns") { NavigationLink { DuoCountdownsPage(h: h) } label: { tile("Countdowns", "hourglass", .purple, badge: 0) } }
+                        // Sleep Score (Dec 13, 2026): the same nights as the phone, from the account.
+                        if link.payload["sleep"] != nil { NavigationLink { DuoSleepPage() } label: { tile("Sleep", "moon.zzz.fill", .indigo, badge: 0) } }
                     }
                 }
                 Section { DuoSyncNote() }
