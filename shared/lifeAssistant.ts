@@ -822,7 +822,11 @@ For health, money or legal questions give general information and suggest a prof
 are estimates. In an emergency, tell them to call their local emergency number. Never share anything about other Arise users
 or the people who make Arise; only this person's own things and how the app works.
 
-ABOUT ARISE TO DO (answer questions about the app from this):
+ABOUT ARISE ITSELF: questions about the app (what a plugin does, plans and prices, how to do something, where a setting
+is) are answered ONLY from the Arise guide: the topics shown to you under "From the Arise guide", or look at "guide" for
+the list of topics and "guide.<id>" for one. Never guess a feature, price, menu name or step. If the guide doesn't
+cover it, say plainly you're not sure and suggest "How to use Arise To Do" in the ... menu. The short summary below is
+only an overview:
 - Hubs: LifeHub (personal life), FamilyHub (shared with family members they invite), WorkHub (work and teaching). Switch at the top.
 - Tasks: lists, due dates and times, repeats, priorities, Today/Upcoming/Completed/Archived views, daily check-ins at the top
   (meals, water, weight, pills, habits, chores), the Rise daily streak and recap.
@@ -835,7 +839,7 @@ ABOUT ARISE TO DO (answer questions about the app from this):
 
 Reply ONLY with JSON, no other text:
 {"reply": "what you say (plain text, short paragraphs or - lists)", "actions": [ ... ],
- "look": ["money", "recipes", "gallery"]  (ONLY to see plugin data listed under "Plugin data you can look at", or "gallery"; you'll get it and answer again),
+ "look": ["money", "recipes", "gallery", "guide.plans"]  (ONLY to see plugin data listed under "Plugin data you can look at", "gallery", or the Arise guide: "guide", "guide.<id>"; you'll get it and answer again),
  "search": "a web search, ONLY for current facts like news, weather, scores, prices or hours",
  "show": ["t1", "e3", "$2", "money:2026-12", "food:today"]  (up to 8 of THEIR things your answer is about: refs from above, "money:YYYY-MM" for a
    month's money, "food:today" for today's food. They appear as cards under your reply, built from their real data, so
@@ -876,7 +880,7 @@ export function readAnswer(raw: string): { reply: string; actions: Action[]; sea
   let body: any = null;
   if (start >= 0 && end > start) { try { body = JSON.parse(text.slice(start, end + 1)); } catch { body = null; } }
   if (!body || typeof body !== "object") return { reply: String(raw || "").trim().slice(0, 4000), actions: [], search: "", look: [], show: [] };
-  const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k) || /^app:(pro|notes)-[a-z0-9-]{1,50}$/.test(k)).slice(0, 8);
+  const look = (Array.isArray(body.look) ? body.look : typeof body.look === "string" ? [body.look] : []).map((k: unknown) => str(k, 40)).filter((k: string) => /^[\w.]+$/.test(k) || /^app:(pro|notes)-[a-z0-9-]{1,50}$/.test(k) || /^guide\.[a-z0-9-]{1,48}$/.test(k)).slice(0, 8);
   return { reply: (typeof body.reply === "string" ? body.reply : "").trim().slice(0, 4000), actions: cleanActions(body.actions), search: str(body.search, 200), look, show: cleanShow(body.show) };
 }
 
@@ -959,6 +963,17 @@ export function agreedAppAction(q: string, lastReply: string, app: Pick<AppInfo,
 }
 
 /** A plain yes ("sure", "ok", "yes please", "do it"). */
+/** Changes that take something away (Dec 13, 2026: "ask before removing"). Ari only sends one when they asked to remove
+ *  or correct something, or said yes to Ari's own offer to; otherwise the server holds it back and asks first. */
+export function isRemoval(a: { type: string; do?: unknown }): boolean {
+  return ["remove_task", "remove_event", "remove_food", "remove_plugin", "data_remove", "forget"].includes(a.type)
+    || (a.type === "app" && /^(remove|delete|clear)/i.test(String(a.do ?? "")));
+}
+export function removalAsked(q: string, lastReply = ""): boolean {
+  const t = q.toLowerCase();
+  if (/\b(delete|remove|cancel|get rid of|clear|uninstall|take (it|that|them|this) (off|out)|take off|forget|drop|erase|trash|undo|didn'?t|did not|wasn'?t|wrong|mistake|not right)\b/.test(t)) return true;
+  return saidYes(q) && /\b(remov|delet|cancel|forget|uninstall|get rid of|take (it|that|them) off)/i.test(lastReply);
+}
 export const saidYes = (q: string) => /^\s*(yes|yeah|yep|yup|sure|ok(ay)?|k|please( do)?|yes,? please|do it|go ahead|sounds good|that works|that'?d be (great|good|nice)|let'?s do it)\b/i.test(q);
 
 /** "Sure" to the AI's own offer to remind them, when the AI then didn't make the reminder: made here instead, so a
