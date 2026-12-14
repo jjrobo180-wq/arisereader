@@ -4,10 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-test("the page and its photo are in the site's public files, and the page loads the photo by name", () => {
+test("the page and its photo are in the site's public files, and the page loads the photo", () => {
   assert.ok(existsSync("client/public/introducing/index.html"));
   assert.ok(existsSync("client/public/introducing/jermaine-robinson.jpg"));
-  assert.match(readFileSync("client/public/introducing/index.html", "utf8"), /jermaine-robinson\.jpg/);
+  assert.match(readFileSync("client/public/introducing/index.html", "utf8"), /\/introducing\/jermaine-robinson\.jpg/);
 });
 
 test("/introducing goes to /introducing/, and /introducing/ answers with the page, never a redirect loop", async () => {
@@ -39,9 +39,22 @@ test("five prototype announcements and a page to pick one, kept out of search", 
     assert.match(page, /<meta name="robots" content="noindex">/, k);
     if (k !== "choose") {
       assert.match(page, /\/introducing\/jermaine-robinson\.jpg/, k);
-      assert.match(page, /648/, k);
+      assert.match(page, /555/, k);
       assert.match(page, /Arise 2\.0|Arise <span class="(grad|g)">2\.0/, k);
       for (const p of ["Android", "CarPlay", "Home View", "Scholarships"]) assert.match(page, new RegExp(p), `${k}: ${p}`);
     }
   }
 });
+
+test("the homepage links to arisetodo.com/introducing, which is the Mission page (E), findable", () => {
+  const home = readFileSync("client/public/educator.html", "utf8");
+  assert.match(home, /<a class="mn-intro" href="\/introducing\/"/);
+  assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/introducing\/">Introducing<\/a>/);
+  const page = readFileSync("client/public/introducing/index.html", "utf8");
+  assert.match(page, /<title>Introducing Arise<\/title>/);
+  assert.match(page, /Arise is <span class="g">here<\/span>/);
+  assert.doesNotMatch(page, /noindex|class="proto"/);
+  assert.match(page, /From Florida\. Personal trainer in Colorado\./);
+  assert.doesNotMatch(page, /personal trainer in Florida/i);
+});
+
