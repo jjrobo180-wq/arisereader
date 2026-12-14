@@ -41,7 +41,7 @@ test("the widget extension uses the tap addresses, and the app listens for them"
   assert.ok(swift.includes("if let url = lineURL(s, i) { Link(destination: url) { row } } else { row }"));
   assert.ok(swift.includes("var open: String?") && swift.includes("var urls: [String]?"));
   const app = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
-  assert.ok(app.includes("listenForDuoLinks((section) => {"));
+  assert.ok(app.includes("listenForDuoLinks((section, page) => {"));
 });
 
 test("switching Work and Life replaces the page, so Back never flips hubs", () => {
