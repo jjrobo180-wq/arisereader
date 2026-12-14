@@ -71,6 +71,8 @@ jobs:
           sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/out.txt" | sed 's/^/IMG|/'
           # Arise To Do's food and fitness widgets (native/widget-extension/DuoFit.swift), light and dark.
           if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duofit > "$RUNNER_TEMP/fit.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/fit.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/fit.txt" | sed 's/^/FIT|/'; fi
+          # Accountability, Chores and Sleep (native/widget-extension/DuoLife.swift), light and dark.
+          if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duolife > "$RUNNER_TEMP/life.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/life.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/life.txt" | sed 's/^/LIFE|/'; fi
       - name: Install, launch and read what iOS says about the widgets
         working-directory: ${{ matrix.dir }}/ios-app
         run: |
