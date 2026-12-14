@@ -46,10 +46,11 @@ test("five prototype announcements and a page to pick one, kept out of search", 
   }
 });
 
-test("the homepage links to arisetodo.com/introducing, which is the Mission page (E), findable", () => {
+test("the homepage links to arisetodo.com/introducing as About in the top menu, which is the Mission page (E)", () => {
   const home = readFileSync("client/public/educator.html", "utf8");
-  assert.match(home, /<a class="mn-intro" href="\/introducing\/"/);
-  assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/introducing\/">Introducing<\/a>/);
+  // Dec 13, 2026: the "New · Introducing Arise" pill moved out of the hero, into the top menu as "About".
+  assert.doesNotMatch(home, /mn-intro|home-introducing/);
+  assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/introducing\/" data-testid="nav-about">About<\/a>/);
   const page = readFileSync("client/public/introducing/index.html", "utf8");
   assert.match(page, /<title>Introducing Arise<\/title>/);
   assert.match(page, /Arise is <span class="g">here<\/span>/);
