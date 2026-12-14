@@ -22,7 +22,7 @@ jobs:
       - name: Safari's engine
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
-          npx playwright install --with-deps webkit
+          npx playwright install --with-deps webkit || { sleep 20; npx playwright install --with-deps webkit; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps webkit; }
       - run: node tests/ipad/run.mjs
       - name: Save the screenshots to the ipad-shots branch
         if: always()
