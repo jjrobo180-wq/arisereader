@@ -30,6 +30,6 @@ jobs:
       - name: Install Chromium browser test tools
         run: |
           npm install --no-save --no-package-lock --legacy-peer-deps @playwright/test
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium || { sleep 20; npx playwright install --with-deps chromium; } || { sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list; npx playwright install --with-deps chromium; }
       - name: Test lesson flow, points, backups, and mobile navigation in Chromium
         run: npx playwright test --config beginners-standalone/playwright.config.ts

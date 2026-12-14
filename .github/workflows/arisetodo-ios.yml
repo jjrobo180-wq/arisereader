@@ -76,7 +76,13 @@ jobs:
           xcrun simctl boot "$DEVICE"
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl install "$DEVICE" derived/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$DEVICE" com.arisereader.arisetodo
+          # A freshly booted simulator sometimes refuses the first launch ("failed to launch", code 3) while it's
+          # still settling; that's the simulator, not the app, so try again before calling it a failure.
+          for try in 1 2 3; do
+            if xcrun simctl launch "$DEVICE" com.arisereader.arisetodo; then break; fi
+            [[ $try == 3 ]] && { echo "::error title=Launch::The simulator wouldn't launch the app after 3 tries"; exit 1; }
+            echo "Launch try $try didn't start; waiting and trying again"; sleep 15
+          done
           sleep 12
           # Still running after launch (iOS stops an app that can't start, e.g. without the UIScene life cycle).
           if ! xcrun simctl spawn "$DEVICE" launchctl list | grep "UIKitApplication:com.arisereader.arisetodo" >/dev/null; then
