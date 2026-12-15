@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { gzipSync } from "node:zlib";
 import { recipeFromPage } from "../shared/recipes";
-import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, lookupPhotos, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, lookupPhotos, photoFor, photoKeys, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
 export { lookupPhotos };
 import { downloadUrlAllowed, safeLookup } from "./podDownload";
 
@@ -143,15 +143,18 @@ export function recipeLibraryService(getJson: (url: string) => Promise<any>, ref
     const list = libraryRecipes();
     let photos = new Map<string, PhotoCredit>();
     let firstError = "";
-    try { photos = await lookupPhotos(list.map((r) => r.wiki), getJson, { onError: (e: any) => { firstError ||= String(e?.message ?? e); } }); }
+    try { photos = await lookupPhotos(list.flatMap(photoKeys), getJson, { onError: (e: any) => { firstError ||= String(e?.message ?? e); } }); }
     catch (e: any) { console.error("[recipes] photo lookup failed:", e?.message); /* the recipes still go out, with tiles for photos */ }
     // A lookup that found nothing (Wikipedia down) is tried again in 10 minutes rather than kept for a week.
     const at = photos.size ? Date.now() : Date.now() - refreshMs + 600_000;
-    const missing = [...new Set(list.filter((r) => !photos.has(r.wiki)).map((r) => r.wiki))];
-    console.log(`[recipes] library photos: ${list.length - list.filter((r) => !photos.has(r.wiki)).length}/${list.length} recipes`
+    const without = list.filter((r) => !photoFor(r, photos));
+    const missing = without.map((r) => `${r.id} (${r.file ? `File:${r.file}, ` : ""}${r.wiki})`);
+    const picksLost = list.filter((r) => r.file && !photos.has(`File:${r.file}`)).map((r) => `${r.id}: File:${r.file}`);
+    console.log(`[recipes] library photos: ${list.length - without.length}/${list.length} recipes`
+      + (picksLost.length ? `; picked files not found: ${picksLost.join(" | ")}` : "")
       + (firstError ? ` (Wikipedia: ${firstError})` : "")
-      + (missing.length && missing.length < 200 ? `; no photo for ${missing.length} articles: ${missing.join(" | ")}` : ""));
-    return { recipes: list.map((r) => (photos.has(r.wiki) ? { ...r, photo: photos.get(r.wiki) } : r)), at };
+      + (missing.length && missing.length < 200 ? `; no photo for ${missing.length} recipes: ${missing.join(" | ")}` : ""));
+    return { recipes: list.map((r) => { const photo = photoFor(r, photos); return photo ? { ...r, photo } : r; }), at };
   };
   const ready = async () => {
     if (built && Date.now() - built.at < refreshMs) return built;

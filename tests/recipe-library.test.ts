@@ -4,7 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos, WIKI_PICTURE } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos, WIKI_PICTURE, photoFor, photoKeys } from "../shared/recipeLibrary";
+import { PHOTO_FILES } from "../shared/recipeLibrary/photos";
 import { scaleIngredient, stepsOf } from "../shared/recipes";
 import { lookupPhotos, recipeLibraryService } from "../server/recipes";
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -182,4 +183,28 @@ test("photos from Wikimedia's thumb.wikimedia.org (its host since late 2026) are
     ? { query: { pages: [{ title: "Mojito", pageimage: "M.jpg", thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/M.jpg/960px-M.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail" } }] } }
     : { query: { pages: [{ title: "File:M.jpg", imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:M.jpg", extmetadata: { LicenseShortName: { value: "CC BY 2.0" } } }] }] } });
   assert.equal(out.get("Mojito")?.src, "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/M.jpg/960px-M.jpg");
+});
+
+test("picked Commons photos: asked for as files, used first, the article's photo if a file is gone", async () => {
+  const ids = new Set(libraryRecipes().map((r) => r.id));
+  for (const [id, f] of Object.entries(PHOTO_FILES)) { assert.ok(ids.has(id), `${id} is a recipe`); assert.match(f, /\.(jpe?g|png)$/i, id); assert.ok(!/[|#<>\[\]{}]/.test(f), f); }
+  const r = libraryRecipes().find((x) => x.id === "golden-milk")!;
+  assert.equal(r.file, PHOTO_FILES["golden-milk"]);
+  assert.deepEqual(photoKeys(r), [`File:${r.file}`, r.wiki]);
+  const urls: string[] = [];
+  const out = await sharedLookup(photoKeys(r), async (u) => {
+    urls.push(u);
+    if (u.includes("en.wikipedia")) return { query: { pages: [{ title: r.wiki, pageimage: "Plant.jpg", thumbnail: { source: "https://thumb.wikimedia.org/p/960px-Plant.jpg" } }] } };
+    return { query: { pages: [
+      { title: "File:Plant.jpg", imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:Plant.jpg", url: "https://upload.wikimedia.org/p/Plant.jpg", thumburl: "https://thumb.wikimedia.org/p/960px-Plant.jpg", extmetadata: { LicenseShortName: { value: "CC BY 2.0" } } }] },
+      { title: `File:${r.file}`, imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:Latte.jpg", url: "https://upload.wikimedia.org/l/Latte.jpg", thumburl: "https://thumb.wikimedia.org/l/960px-Latte.jpg?utm_source=x", extmetadata: { Artist: { value: "Barista" }, LicenseShortName: { value: "CC BY 2.0" } } }] },
+    ] } };
+  });
+  assert.ok(!urls[0].includes("File%3A"), "files aren't asked of Wikipedia");
+  assert.match(urls[1], /iiurlwidth=960/);
+  assert.equal(photoFor(r, out)?.src, "https://thumb.wikimedia.org/l/960px-Latte.jpg");
+  assert.equal(photoFor(r, out)?.by, "Barista");
+  out.delete(`File:${r.file}`);
+  assert.equal(photoFor(r, out)?.src, "https://thumb.wikimedia.org/p/960px-Plant.jpg", "the article's photo if the file is gone");
+  assert.equal(withPhotos([r], out)[0].photo?.src, "https://thumb.wikimedia.org/p/960px-Plant.jpg");
 });

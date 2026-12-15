@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ChefHat, ChevronLeft, Clock, Globe, Play, Plus, Search, ShoppingCart, Users, Video, Check } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { minutesText, scaleIngredient, stepMinutes } from "@shared/recipes";
-import { LIBRARY_CATEGORIES, lookupPhotos, recipeOfTheDay, searchLibrary, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, lookupPhotos, photoKeys, recipeOfTheDay, searchLibrary, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
 import { QpButton, QpCheck, QpChips, QpEmpty, QpRow, QpSection, QpTag } from "../quiet-plugin/QuietKit";
 
 type Loaded = { recipes: LibraryRecipe[]; cuisines: { name: string; count: number }[] };
@@ -45,7 +45,7 @@ export function useRecipeLibrary(token?: string | null) {
     inflight.then((d) => { setData(d); fillPhotos(d); }, (e) => setError(e?.message || "The recipes couldn't load. Check your connection."));
   };
   const fillPhotos = (d: Loaded) => {
-    const missing = Array.from(new Set(d.recipes.filter((r) => !r.photo).map((r) => r.wiki)));
+    const missing = Array.from(new Set(d.recipes.filter((r) => !r.photo).flatMap(photoKeys)));
     if (missing.length < 25) return; // the server has them; the few left have no free photo anywhere
     void photosFromApp(missing).then((photos) => {
       if (!Object.keys(photos).length) return;
