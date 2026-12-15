@@ -102,6 +102,21 @@ if info:
     if not rel["data"]["relationships"].get("primaryCategory", {}).get("data"):
         problems.append("No primary category (App Information).")
     locs = q(f"appInfos/{info['id']}/appInfoLocalizations")["data"]
+    # A new App Store name (APP_NAME, the owner, Dec 14, 2026: "To Do: Super App"). Apple takes it only while the app
+    # info is editable (a new version being prepared), and only if no other app already uses it.
+    new_name = (os.environ.get("APP_NAME") or "").strip()
+    if new_name and MODE in ("submit", "rename"):
+        for l in locs:
+            if l["attributes"].get("name") == new_name:
+                continue
+            try:
+                api(f"appInfoLocalizations/{l['id']}", {"data": {"type": "appInfoLocalizations", "id": l["id"], "attributes": {"name": new_name[:30]}}}, method="PATCH")
+                print(f"  [{l['attributes']['locale']}] name is now {new_name[:30]!r} (was {l['attributes'].get('name')!r}).")
+                l["attributes"]["name"] = new_name[:30]
+            except RuntimeError as e:
+                print(f"::warning title=App name::[{l['attributes']['locale']}] {new_name!r} wasn't taken: {e}")
+        if MODE == "rename":
+            sys.exit(0)
     for l in locs:
         la = l["attributes"]
         print(f"  [{la['locale']}] name={la.get('name')!r} subtitle={la.get('subtitle')!r} privacyPolicyUrl={la.get('privacyPolicyUrl')!r}")

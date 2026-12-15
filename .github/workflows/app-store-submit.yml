@@ -12,7 +12,7 @@ on:
         required: true
         default: com.arisereader.reader
       mode:
-        description: check, submit, or replace (take back the version waiting for review and send the newest build)
+        description: check, submit, replace (take back the version waiting for review and send the newest build), or rename (the App Store name only, with app_name)
         required: true
         default: check
       platform:
@@ -25,6 +25,10 @@ on:
         default: ""
       whats_new:
         description: What's New in This Version (blank = store/<bundle>/whats-new.txt)
+        required: false
+        default: ""
+      app_name:
+        description: A new App Store name (blank = keep it)
         required: false
         default: ""
   push:
@@ -45,6 +49,7 @@ jobs:
           BUNDLE: ${{ github.event.inputs.bundle || 'com.arisereader.reader' }}
           MODE: ${{ github.event.inputs.mode || 'check' }}
           PLATFORM: ${{ github.event.inputs.platform || 'IOS' }}
+          APP_NAME: ${{ github.event.inputs.app_name || '' }}
           VERSION: ${{ github.event.inputs.version || '' }}
           WHATS_NEW: ${{ github.event.inputs.whats_new || '' }}
           # A branch can carry App Review files (the screen recording) in app-review/; they're attached before submitting.
