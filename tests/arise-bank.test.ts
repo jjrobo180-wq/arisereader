@@ -110,6 +110,7 @@ test("connecting a bank: Plaid's hosted page, then the connection is picked up, 
   assert.equal(off.on, false);
   assert.equal(off.connected, true, "off for FamilyHub, but it says a bank is connected");
   assert.deepEqual(off.feedHubs, ["life"], "and which hubs it fills, so a hub Money moved to can take over");
+  assert.deepEqual(off.cash, fed.cash, "the balances go to every hub, so Money in is never an old copy (Dec 14, 2026)");
   // A transaction the bank removes goes.
   await syncItem(deps, 1, "item1");
   assert.deepEqual(((await store.getJson("u/1/bank.json")) as any).tx.map((t: any) => t.id), ["t2"]);
@@ -209,4 +210,28 @@ test("Money is one plugin with Budget & bills and Arise Bank, asks for pay and b
   const app = readFileSync("client/src/components/family-hub/BundleApp.tsx", "utf8");
   assert.match(app, /ModalPageCtx\.Provider/);
   assert.match(readFileSync("client/src/components/family-hub/ui.tsx", "utf8"), /createPortal\(<section aria-label=\{title\} className="modal-page/);
+});
+
+test("Money in is always the Bank app's own balance, in every hub, never an old copy (Dec 14, 2026)", async () => {
+  const { cashBalances, cashName, syncCash } = await import("../shared/bankFeed");
+  const items = [{ institution: "Chime", reconnect: false, accounts: [
+    { id: "a1", type: "depository", name: "Chime account", mask: "4304", available: 1138.83, current: 3669.21 },
+    { id: "c1", type: "credit", name: "Credit Builder", mask: "1111", available: 50, current: 20 },
+  ] }];
+  const cash = cashBalances(items);
+  assert.deepEqual(cash.map((c) => c.amount), [1138.83], "the available balance, the one the Bank app shows");
+  assert.equal(cashName(cash[0]), "Chime account ••4304", "not Chime Chime account");
+  assert.equal(cashName({ ...cash[0], name: "Checking" }), "Chime Checking ••4304");
+  // An old copy ($3,669.21) is replaced with the bank's number, and only one row is left for that account.
+  const fam: any = { money: { onHand: [{ id: "bank-cash-a1-2026-12", name: "Chime Chime account ••4304", amount: 3669.21, month: "2026-12", bank: true },
+    { id: "m1", name: "Cash in my wallet", amount: 40 }], incomeLog: [] } };
+  const next = syncCash(fam, cash, "2026-12-14");
+  assert.deepEqual(next.money.onHand.filter((o: any) => o.bank).map((o: any) => [o.name, o.amount]), [["Chime account ••4304", 1138.83]]);
+  assert.ok(next.money.onHand.some((o: any) => o.id === "m1"), "money you typed in yourself stays");
+  assert.deepEqual(syncCash(fam, [], "2026-12-14").money.onHand.filter((o: any) => o.bank), [], "no bank connected: no bank balance left behind");
+  const src = readFileSync(new URL("../server/plaidBank.ts", import.meta.url), "utf8");
+  assert.match(src, /if \(!bank\.items\.length \|\| !bank\.feedHubs\.includes\(hub\)\) return \{ on: false, tx: \[\], cash, /, "a hub the bank doesn't fill with charges still gets the balances");
+  const bridge = readFileSync(new URL("../client/src/lib/bankBridge.tsx", import.meta.url), "utf8");
+  assert.match(bridge, /if \(!j\.on\) \{ if \(Array\.isArray\(j\.cash\)\) \{ const cash = j\.cash; setFamily\(\(f\) => syncCash\(f, cash, today\)\); \} return; \}/);
+  assert.match(readFileSync(new URL("../client/src/components/bank/BankApp.tsx", import.meta.url), "utf8"), /cashAmount\(a\)/, "the Bank app uses the same number");
 });

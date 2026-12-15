@@ -5,7 +5,8 @@
 // Look: the LifeHub's own page header and white cards, like every other section. One quiet summary card (no dark
 // banner), sentence-case labels, one accent color, green and red only where they mean money in or a problem, and
 // numbers in tabular figures so columns line up. Built from the class names the hub's looks and night mode recolor.
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { BANK_UPDATED } from "@/lib/bankBridge";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import {
   AlertCircle, ArrowDownRight, ArrowUpRight, Wallet, Check, ChevronLeft, ChevronRight, CircleDollarSign, Download,
@@ -61,6 +62,8 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
   const plan = screen.plan;
   /** This month's own income sources as set (without the old single income line), for the Income tab. */
   const view = useMemo(() => viewMonth(family.money, family.bills as PlanBill[], family.budget, month), [family.money, family.bills, family.budget, month]);
+  // Opening Money gets the bank's balance right away, not at the next 2-minute check (Dec 14, 2026).
+  useEffect(() => { window.dispatchEvent(new Event(BANK_UPDATED)); }, []);
   /** A day in the month being looked at, for anything new: today in this month, else the same day of that month. */
   const inMonth = month === today.slice(0, 7) ? today : sameDayIn(today, month);
   const bills = screen.bills;
@@ -396,7 +399,7 @@ export default function Money({ family, setFamily, today, makeId, say }: Section
             <button type="button" onClick={() => setHeld({ id: makeId(), name: "", amount: 0 })} className={soft} data-testid="money-in-add"><Plus size={15} /> Add</button>
           </div>
           {plan.onHand.length > 0 && <ul className="mt-2 divide-y divide-slate-100">{plan.onHand.map((o) => o.bank ? <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-bank">
-            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">From your bank · updates by itself</span></span>
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.name}</span><span className="block text-xs text-slate-500">{!o.month || o.month === today.slice(0, 7) ? "From your bank · updates by itself" : `From your bank · its balance in ${new Date(`${o.month}-15T12:00:00`).toLocaleDateString("en-US", { month: "long" })}`}</span></span>
             <span className={`font-semibold tabular-nums ${o.amount < 0 ? "text-rose-600" : "text-emerald-700"}`}>{money(o.amount)}</span>
           </li> : <li key={o.id} className="flex items-center gap-3 py-2.5 text-sm" data-testid="money-in-row">
             <button type="button" onClick={() => setHeld({ ...o })} className="min-w-0 flex-1 truncate text-left font-semibold text-slate-900">{o.name}</button>

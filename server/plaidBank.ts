@@ -10,7 +10,7 @@
 // each hub already got. The Plaid keys come from PLAID_CLIENT_ID / PLAID_SECRET / PLAID_ENV, or the admin's setup.
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
-import { BANK_LIMITS, BANK_REVIEW_FOCUS, cleanTx, findSubscriptions, type BankAccount, type BankCash, type BankItemView, type BankTx } from "../shared/bankFeed";
+import { BANK_LIMITS, BANK_REVIEW_FOCUS, cleanTx, findSubscriptions, type BankAccount, type BankCash, type BankItemView, type BankTx, cashBalances } from "../shared/bankFeed";
 import { serial, type MailStore } from "./ariseMail";
 import { decryptSecret, encryptSecret } from "./teacherMailbox";
 
@@ -410,14 +410,16 @@ export async function syncAllBanks(deps: BankDeps): Promise<void> {
  *  came in, and the checking and savings balances, for Money in (shared/bankFeed.ts syncMoney, Dec 8, 2026). */
 export async function feedFor(deps: BankDeps, u: number, hub: string): Promise<{ on: boolean; tx: BankTx[]; cash: BankCash[]; pendingIds: string[]; connected?: boolean; feedHubs?: string[] }> {
   const bank = await readBank(deps, u);
-  // Off for this hub: say whether a bank is connected and which hubs it fills, so a hub that Money was moved to can
-  // take the feed over from the hub it left (client/src/lib/bankBridge.tsx, Dec 13, 2026).
-  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash: [], pendingIds: [], connected: bank.items.length > 0, feedHubs: bank.feedHubs };
+  // The checking and savings balances go to every hub, whichever hubs get the charges (the owner, Dec 14, 2026: Money
+  // showed $3,669.21 while the Bank app showed $1,138.83, an old copy in a hub the bank no longer filled). They're the
+  // very numbers the Bank app shows, from cashBalances, so the two can never differ.
+  const cash = cashBalances(bank.items);
+  // Off for this hub: no charges, but the balances, whether a bank is connected and which hubs it fills, so a hub that
+  // Money was moved to can take the feed over from the hub it left (client/src/lib/bankBridge.tsx, Dec 13, 2026).
+  if (!bank.items.length || !bank.feedHubs.includes(hub)) return { on: false, tx: [], cash, pendingIds: [], connected: bank.items.length > 0, feedHubs: bank.feedHubs };
   const fed = new Set(bank.fed[hub] ?? []);
   const denied = new Set(bank.denied);
   const since = new Date(deps.now() - BANK_LIMITS.feedDays * 864e5).toISOString().slice(0, 10);
-  const cash = bank.items.filter((i) => !i.reconnect).flatMap((i) => i.accounts.filter((a) => a.type === "depository" && (a.available ?? a.current) !== null)
-    .map((a) => ({ id: a.id, name: a.name, mask: a.mask, institution: i.institution, amount: (a.available ?? a.current) as number })));
   // Card purchases count while still pending (Dec 11, 2026): Money takes them back if they're cancelled and swaps in
   // the posted charge when it posts, so it needs every charge still pending, sent or not.
   return {
@@ -489,7 +491,13 @@ export function registerBankRoutes(app: Express, auth: RequestHandler, deps: Ban
     const u = who(req, res); if (!u) return;
     const hub = hubId(req.query.hub);
     if (!hub) return res.status(400).json({ message: "Which hub?" });
-    try { res.set("Cache-Control", "no-store").json(await feedFor(deps, u, hub)); } catch (e) { fail(res, e); }
+    try {
+      // Money asks every 2 minutes: a bank not checked for an hour is checked now, like when the Bank app opens, so
+      // Money's balance never waits for the Bank app to be opened (Dec 14, 2026).
+      const bank = await readBank(deps, u);
+      for (const i of bank.items.filter((x) => !x.reconnect && (!x.lastSync || Date.parse(x.lastSync) < deps.now() - (x.pulling ? 120e3 : 3600e3)))) void syncItem(deps, u, i.id);
+      res.set("Cache-Control", "no-store").json(await feedFor(deps, u, hub));
+    } catch (e) { fail(res, e); }
   });
   /** The hub took these charges (or already had them): they aren't sent again, even if deleted there later. */
   app.post("/api/bank/fed", auth, async (req: any, res) => {

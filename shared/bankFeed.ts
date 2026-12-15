@@ -101,6 +101,28 @@ export function feedBudget(family: Family, txs: BankTx[]): { family: Family; add
 
 /** A checking or savings account's balance, sent with the feed (server/plaidBank.ts feedFor). */
 export type BankCash = { id: string; name: string; mask: string; institution: string; amount: number };
+/** What a checking or savings account has: the available balance (or the current one when the bank gives no
+ *  available one). The Bank app's Accounts and Money in both use this, so they always show the same number. */
+export const cashAmount = (a: { available: number | null; current: number | null }) => a.available ?? a.current;
+/** Every checking and savings balance of the banks that are connected (not the ones waiting to be reconnected). */
+export function cashBalances(items: { reconnect?: boolean; institution: string; accounts: { id: string; type: string; name: string; mask: string; available: number | null; current: number | null }[] }[]): BankCash[] {
+  return items.filter((i) => !i.reconnect).flatMap((i) => i.accounts.filter((a) => a.type === "depository" && cashAmount(a) !== null)
+    .map((a) => ({ id: a.id, name: a.name, mask: a.mask, institution: i.institution, amount: cashAmount(a) as number })));
+}
+/** "Chime account ••4304", not "Chime Chime account ••4304": the bank's name only when the account's name doesn't start with it. */
+export const cashName = (a: BankCash) => {
+  const inst = a.institution.trim(), name = a.name.trim();
+  const lead = inst && !name.toLowerCase().startsWith(inst.toLowerCase()) ? `${inst} ` : "";
+  return `${lead}${name}${a.mask ? ` ••${a.mask}` : ""}`.slice(0, 60);
+};
+/** Money in, from the bank: this month's balance rows replaced with the bank's own (none left when no bank is connected). */
+export function syncCash(f: Family, cash: BankCash[], today: string): Family {
+  const month = today.slice(0, 7);
+  const rowsNow: OnHand[] = cash.map((a) => ({ id: cashId(a.id, month), name: cashName(a), amount: dollars(a.amount), month, bank: true as const }));
+  const old = f.money.onHand;
+  const same = rowsNow.length === old.filter((o) => o.bank && o.month === month).length && rowsNow.every((r) => old.some((o) => o.id === r.id && o.amount === r.amount && o.name === r.name));
+  return same ? f : { ...f, money: { ...f.money, onHand: [...old.filter((o) => !(o.bank && o.month === month)), ...rowsNow].slice(-MONEY_LIMITS.onHand) } };
+}
 /** `pendingIds`: every charge the bank still has as pending (Dec 11, 2026). With it, a card purchase counts the
  *  moment it shows up, not 1 to 3 days later when it posts; it's taken back if it's cancelled, and swapped for the
  *  posted charge (with its final amount, a tip added say) when it posts. */
@@ -311,12 +333,7 @@ export function syncMoney(family: Family, feed: BankFeed, today: string): { fami
   f = countTowardSpendingBills(f);
   if (income.length) f = { ...f, money: { ...f.money, incomeLog: [...f.money.incomeLog, ...income].slice(-MONEY_LIMITS.incomeLog) } };
   // Money in: each checking and savings account's balance this month, kept up to date.
-  if (Array.isArray(feed.cash)) {
-    const rowsNow: OnHand[] = feed.cash.map((a) => ({ id: cashId(a.id, month), name: `${a.institution ? `${a.institution} ` : ""}${a.name}${a.mask ? ` ••${a.mask}` : ""}`.slice(0, 60), amount: dollars(a.amount), month, bank: true as const }));
-    const old = f.money.onHand;
-    const same = rowsNow.length === old.filter((o) => o.bank && o.month === month).length && rowsNow.every((r) => old.some((o) => o.id === r.id && o.amount === r.amount && o.name === r.name));
-    if (!same) f = { ...f, money: { ...f.money, onHand: [...old.filter((o) => !(o.bank && o.month === month)), ...rowsNow].slice(-MONEY_LIMITS.onHand) } };
-  }
+  if (Array.isArray(feed.cash)) f = syncCash(f, feed.cash, `${month}-01`);
   return { family: f, used };
 }
 function rentCategory(budget: BudgetCategory[]): { id: string; add?: BudgetCategory } {

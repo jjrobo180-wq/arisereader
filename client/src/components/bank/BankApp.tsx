@@ -9,7 +9,7 @@ import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { useHubSpaces } from "@/lib/hubSpaces";
 import { BANK_UPDATED, timeZone, useBankBridge } from "@/lib/bankBridge";
-import { categoryWord, isBill, monthly, type BankItemView, type BankSubscription, type BankTx } from "@shared/bankFeed";
+import { cashAmount, categoryWord, isBill, monthly, type BankItemView, type BankSubscription, type BankTx } from "@shared/bankFeed";
 import "./bank.css";
 
 type Home = { ready: boolean; sandbox: boolean; admin: boolean; items: BankItemView[]; tx: BankTx[]; subscriptions: BankSubscription[]; feedHubs: string[]; waiting: boolean; syncing: boolean };
@@ -103,7 +103,7 @@ export default function BankApp() {
   if (!home) return <div className="abank abank-center" data-testid="arise-bank">{problem ? <><p>{problem}</p><button type="button" className="ab-btn" onClick={() => void load()}>Try again</button></> : <><Loader2 className="ab-spin" size={22} /><p>Opening Arise Bank…</p></>}</div>;
 
   const accounts = home.items.flatMap((i) => i.accounts.map((a) => ({ ...a, institution: i.institution })));
-  const cash = accounts.filter((a) => a.type === "depository").reduce((n, a) => n + (a.available ?? a.current ?? 0), 0);
+  const cash = accounts.filter((a) => a.type === "depository").reduce((n, a) => n + (cashAmount(a) ?? 0), 0);
   // A card or loan below zero is money the bank owes you (a credit), not a debt (Dec 5, 2026).
   const owed = accounts.filter((a) => a.type === "credit" || a.type === "loan").reduce((n, a) => n + Math.max(0, a.current ?? 0), 0);
   const month = new Date().toISOString().slice(0, 7);
@@ -147,7 +147,7 @@ export default function BankApp() {
             {home.items.map((i) => i.accounts.map((a) => <li key={a.id}>
               <span className="ab-acct-icon">{a.type === "credit" ? <CreditCard size={17} /> : a.type === "loan" ? <Building2 size={17} /> : <Wallet size={17} />}</span>
               <span className="ab-acct-name"><b>{a.name}{a.mask ? ` ••${a.mask}` : ""}</b><span className="ab-faint">{i.institution} · {a.subtype || a.type}</span></span>
-              <span className="ab-acct-bal"><b className={a.type === "credit" || a.type === "loan" ? "" : (a.available ?? a.current ?? 0) < 0 ? "ab-red" : ""}>{a.current === null ? "—" : usd(a.type === "depository" ? (a.available ?? a.current) : Math.abs(a.current), a.currency)}</b>
+              <span className="ab-acct-bal"><b className={a.type === "credit" || a.type === "loan" ? "" : (a.available ?? a.current ?? 0) < 0 ? "ab-red" : ""}>{a.current === null ? "—" : usd(a.type === "depository" ? cashAmount(a) : Math.abs(a.current), a.currency)}</b>
                 <span className="ab-faint">{(a.type === "credit" || a.type === "loan") && (a.current ?? 0) < 0 ? "credit" : a.type === "credit" ? (a.limit ? `of ${usd(a.limit)} limit` : "owed") : a.type === "loan" ? "owed" : a.available !== null && a.available !== a.current ? `${usd(a.current ?? 0)} with pending` : "available"}</span></span>
             </li>))}
           </ul>

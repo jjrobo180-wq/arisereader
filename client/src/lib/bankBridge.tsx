@@ -2,7 +2,7 @@
 // bills; WorkHub doesn't, so there the Bank app shows balances, transactions and subscriptions without the budget parts.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/queryClient";
-import { syncMoney, type BankCash, type BankItemView, type BankTx } from "@shared/bankFeed";
+import { syncCash, syncMoney, type BankCash, type BankItemView, type BankTx } from "@shared/bankFeed";
 import type { Bill, Family } from "@shared/familyHub";
 
 export type BankBridge = { space: string; hubName: string; bills: Bill[]; addBill(bill: Omit<Bill, "id" | "paid">): void };
@@ -37,8 +37,10 @@ export function useBankFeed(space: string, token: string | null, setFamily: (upd
           tookOver = true;
           if (await takeFeedOver(space, token, j.feedHubs ?? [])) return run();
         }
-        if (!j.on) return;
         const today = new Date().toLocaleDateString("en-CA");
+        // A hub the bank doesn't fill with charges still gets the balances (the Bank app's own numbers), so Money in
+        // is never an old copy (Dec 14, 2026); and none at all once no bank is connected.
+        if (!j.on) { if (Array.isArray(j.cash)) { const cash = j.cash; setFamily((f) => syncCash(f, cash, today)); } return; }
         setFamily((f) => syncMoney(f, { tx: j.tx ?? [], cash: j.cash, pendingIds: j.pendingIds }, today).family);
         if (!j.tx?.length) return;
         // Every transaction sent is noted as taken, so one deleted from Money doesn't come back.
