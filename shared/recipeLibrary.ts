@@ -137,3 +137,67 @@ export function recipeOfTheDay(list: LibraryRecipe[], date: string): LibraryReci
   const n = [...date].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   return list[n % list.length];
 }
+
+// ── Photos from Wikimedia Commons (looked up by the server, or by the app when the server couldn't) ──
+
+const WIKI_API = "https://en.wikipedia.org/w/api.php";
+const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+const FREE_LICENSE = /^(cc|public domain|pd|cc0|gfdl|attribution|no restrictions|copyrighted free use)/i;
+const plain = (html: unknown) => String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
+
+/** Each Wikipedia article's free photo, with who took it and its license. Articles without a free photo are left out. */
+export async function lookupPhotos(titles: string[], getJson: (url: string) => Promise<any>, opts: { cors?: boolean; onError?: (e: unknown) => void } = {}): Promise<Map<string, PhotoCredit>> {
+  // A web page or the iPhone app asks with origin=* (Wikimedia's anonymous CORS); the server needn't.
+  const cors = opts.cors ? "&origin=*" : "";
+  const out = new Map<string, PhotoCredit>();
+  const thumbs = new Map<string, { src: string; file: string }>();
+  const unique = Array.from(new Set(titles));
+  for (let i = 0; i < unique.length; i += 50) {
+    const chunk = unique.slice(i, i + 50);
+    let data: any;
+    try { data = await getJson(`${WIKI_API}?action=query${cors}&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960&pilicense=free&titles=${encodeURIComponent(chunk.join("|"))}`); }
+    catch (e) { opts.onError?.(e); continue; }
+    const q = data?.query ?? {};
+    const hop = new Map<string, string>();
+    for (const n of [...(q.normalized ?? []), ...(q.redirects ?? [])]) if (n?.from && n?.to) hop.set(n.from, n.to);
+    const pages = new Map<string, any>();
+    for (const p of q.pages ?? []) if (p?.title) pages.set(p.title, p);
+    for (const t of chunk) {
+      let name = t; for (let k = 0; k < 4 && hop.has(name); k++) name = hop.get(name)!;
+      const p = pages.get(name);
+      if (p?.thumbnail?.source && p?.pageimage && /^https:\/\/upload\.wikimedia\.org\//.test(p.thumbnail.source)) thumbs.set(t, { src: p.thumbnail.source, file: String(p.pageimage) });
+    }
+  }
+  const files = Array.from(new Set(Array.from(thumbs.values(), (v) => v.file)));
+  const credit = new Map<string, { by: string; license: string; page: string }>();
+  for (let i = 0; i < files.length; i += 50) {
+    const chunk = files.slice(i, i + 50).map((f) => `File:${f.replace(/_/g, " ")}`);
+    let data: any;
+    try { data = await getJson(`${COMMONS_API}?action=query${cors}&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
+    catch (e) { opts.onError?.(e); continue; }
+    const q = data?.query ?? {};
+    const back = new Map<string, string>();
+    for (const n of q.normalized ?? []) if (n?.from && n?.to) back.set(n.to, n.from);
+    for (const p of q.pages ?? []) {
+      const info = p?.imageinfo?.[0]; if (!info) continue;
+      const license = plain(info.extmetadata?.LicenseShortName?.value);
+      if (!FREE_LICENSE.test(license)) continue;
+      const title = back.get(p.title) ?? p.title;
+      credit.set(String(title).replace(/^File:/, "").replace(/ /g, "_"), { by: plain(info.extmetadata?.Artist?.value).slice(0, 80) || "Wikimedia Commons", license: license.slice(0, 40), page: String(info.descriptionurl ?? "") });
+    }
+  }
+  for (const [t, th] of thumbs) {
+    const c = credit.get(th.file.replace(/ /g, "_"));
+    if (c && /^https:\/\/commons\.wikimedia\.org\//.test(c.page)) out.set(t, { src: th.src, ...c });
+  }
+  return out;
+}
+
+/** A YouTube video's own thumbnail: hq720 (1280x720) is there for HD videos; mq (320x180) for every video. Both 16:9. */
+export const videoThumb = (id: string, size: "hq720" | "mq" = "hq720") => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${size === "hq720" ? "hq720" : "mqdefault"}.jpg`;
+
+/** The recipes with the photos found for their articles (ones that already have a photo keep it). */
+export function withPhotos(list: LibraryRecipe[], photos: Map<string, PhotoCredit> | Record<string, PhotoCredit>): LibraryRecipe[] {
+  const get = (w: string) => (photos instanceof Map ? photos.get(w) : photos[w]);
+  return list.map((r) => (r.photo || !get(r.wiki) ? r : { ...r, photo: get(r.wiki) }));
+}

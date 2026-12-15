@@ -12,7 +12,8 @@ import { randomUUID } from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { gzipSync } from "node:zlib";
 import { recipeFromPage } from "../shared/recipes";
-import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, libraryCuisines, libraryRecipes, lookupPhotos, type LibraryRecipe, type PhotoCredit } from "../shared/recipeLibrary";
+export { lookupPhotos };
 import { downloadUrlAllowed, safeLookup } from "./podDownload";
 
 export type RecipeDeps = {
@@ -34,7 +35,7 @@ export function registerRecipeRoutes(app: Express, auth: RequestHandler, deps: R
   app.get("/api/recipes/library", auth, async (req: any, res) => {
     if (!who(req)) return res.status(401).json({ message: "Sign in first." });
     const body = await library.body();
-    res.set("Cache-Control", "private, max-age=3600");
+    res.set("Cache-Control", "private, no-cache"); // photos can arrive after a first lookup fails
     res.set("Vary", "Accept-Encoding");
     if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) { res.set("Content-Encoding", "gzip"); res.type("application/json").send(body.gz); }
     else res.type("application/json").send(body.json);
@@ -121,8 +122,6 @@ export function supabaseRecipePhotos(getDb: () => any, bucketName = "recipe-phot
 
 // ── The recipe library's photos ─────────────────────────────────────────────
 
-const WIKI_API = "https://en.wikipedia.org/w/api.php";
-const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 // Wikimedia asks every program to say who it is; a link is enough.
 const WIKI_AGENT = "AriseToDo/1.0 (https://arisetodo.com; recipe photos)";
 
@@ -135,55 +134,6 @@ async function wikiJson(url: string): Promise<any> {
   } finally { clearTimeout(t); }
 }
 
-const FREE_LICENSE = /^(cc|public domain|pd|cc0|gfdl|attribution|no restrictions|copyrighted free use)/i;
-const plain = (html: unknown) => String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
-
-/** Each Wikipedia article's free photo, with who took it and its license. Articles without a free photo are left out. */
-export async function lookupPhotos(titles: string[], getJson: (url: string) => Promise<any>): Promise<Map<string, PhotoCredit>> {
-  const out = new Map<string, PhotoCredit>();
-  const thumbs = new Map<string, { src: string; file: string }>();
-  const unique = Array.from(new Set(titles));
-  for (let i = 0; i < unique.length; i += 50) {
-    const chunk = unique.slice(i, i + 50);
-    let data: any;
-    try { data = await getJson(`${WIKI_API}?action=query&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960&pilicense=free&titles=${encodeURIComponent(chunk.join("|"))}`); }
-    catch { continue; }
-    const q = data?.query ?? {};
-    const hop = new Map<string, string>();
-    for (const n of [...(q.normalized ?? []), ...(q.redirects ?? [])]) if (n?.from && n?.to) hop.set(n.from, n.to);
-    const pages = new Map<string, any>();
-    for (const p of q.pages ?? []) if (p?.title) pages.set(p.title, p);
-    for (const t of chunk) {
-      let name = t; for (let k = 0; k < 4 && hop.has(name); k++) name = hop.get(name)!;
-      const p = pages.get(name);
-      if (p?.thumbnail?.source && p?.pageimage && /^https:\/\/upload\.wikimedia\.org\//.test(p.thumbnail.source)) thumbs.set(t, { src: p.thumbnail.source, file: String(p.pageimage) });
-    }
-  }
-  const files = Array.from(new Set(Array.from(thumbs.values(), (v) => v.file)));
-  const credit = new Map<string, { by: string; license: string; page: string }>();
-  for (let i = 0; i < files.length; i += 50) {
-    const chunk = files.slice(i, i + 50).map((f) => `File:${f.replace(/_/g, " ")}`);
-    let data: any;
-    try { data = await getJson(`${COMMONS_API}?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
-    catch { continue; }
-    const q = data?.query ?? {};
-    const back = new Map<string, string>();
-    for (const n of q.normalized ?? []) if (n?.from && n?.to) back.set(n.to, n.from);
-    for (const p of q.pages ?? []) {
-      const info = p?.imageinfo?.[0]; if (!info) continue;
-      const license = plain(info.extmetadata?.LicenseShortName?.value);
-      if (!FREE_LICENSE.test(license)) continue;
-      const title = back.get(p.title) ?? p.title;
-      credit.set(String(title).replace(/^File:/, "").replace(/ /g, "_"), { by: plain(info.extmetadata?.Artist?.value).slice(0, 80) || "Wikimedia Commons", license: license.slice(0, 40), page: String(info.descriptionurl ?? "") });
-    }
-  }
-  for (const [t, th] of thumbs) {
-    const c = credit.get(th.file.replace(/ /g, "_"));
-    if (c && /^https:\/\/commons\.wikimedia\.org\//.test(c.page)) out.set(t, { src: th.src, ...c });
-  }
-  return out;
-}
-
 /** The library with its photos, looked up once and kept; ready for everyone after the first lookup. */
 export function recipeLibraryService(getJson: (url: string) => Promise<any>, refreshMs = 7 * 24 * 3_600_000) {
   let built: { recipes: LibraryRecipe[]; at: number } | null = null;
@@ -192,13 +142,15 @@ export function recipeLibraryService(getJson: (url: string) => Promise<any>, ref
   const build = async () => {
     const list = libraryRecipes();
     let photos = new Map<string, PhotoCredit>();
-    try { photos = await lookupPhotos(list.map((r) => r.wiki), getJson); }
+    let firstError = "";
+    try { photos = await lookupPhotos(list.map((r) => r.wiki), getJson, { onError: (e: any) => { firstError ||= String(e?.message ?? e); } }); }
     catch (e: any) { console.error("[recipes] photo lookup failed:", e?.message); /* the recipes still go out, with tiles for photos */ }
     // A lookup that found nothing (Wikipedia down) is tried again in 10 minutes rather than kept for a week.
     const at = photos.size ? Date.now() : Date.now() - refreshMs + 600_000;
     const missing = [...new Set(list.filter((r) => !photos.has(r.wiki)).map((r) => r.wiki))];
     console.log(`[recipes] library photos: ${list.length - list.filter((r) => !photos.has(r.wiki)).length}/${list.length} recipes`
-      + (missing.length ? `; no photo for ${missing.length} articles: ${missing.join(" | ")}` : ""));
+      + (firstError ? ` (Wikipedia: ${firstError})` : "")
+      + (missing.length && missing.length < 200 ? `; no photo for ${missing.length} articles: ${missing.join(" | ")}` : ""));
     return { recipes: list.map((r) => (photos.has(r.wiki) ? { ...r, photo: photos.get(r.wiki) } : r)), at };
   };
   const ready = async () => {
