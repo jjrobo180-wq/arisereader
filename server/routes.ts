@@ -87,6 +87,7 @@ import { registerFamilySafetyRoutes } from "./familySafety";
 import { registerWhatsNewRoutes } from "./whatsNew";
 import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
+import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
 import { registerWatchDuoRoutes } from "./watchDuo";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
 import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
@@ -1716,6 +1717,8 @@ export async function registerRoutes(
   });
   // Arise To Do's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
+  // Recipes (Premium plugin): save a recipe from a link, and photos of the dish (server/recipes.ts).
+  registerRecipeRoutes(app, authMiddleware, { fetchPage: fetchPublicPage, savePhoto: supabaseRecipePhotos(() => getAdminSupabase()) });
   registerWatchDuoRoutes(app, authMiddleware, {
     createSession: (id) => storage.createSession(id),
     nameOf: async (id) => { const u = await storage.getUser(id); return String(u?.displayName || u?.username || ""); },

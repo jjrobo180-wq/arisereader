@@ -595,11 +595,11 @@ export const PLUGINS: readonly Plugin[] = [
   { id: "life-bucket", hub: "life", name: "Bucket list", tagline: "The things you want to do someday", category: "Everyday", icon: "Mountain", color: "#0ea5e9", target: section("bucket"),
     description: "Places, adventures and goals you want to get to. Plan them, then check them off as life happens.",
     features: ["Someday, planned and done", "A category for each", "The date you did it"] },
-  { id: "life-recipes", hub: "life", name: "Recipe box", tagline: "Recipes with one-tap shopping", category: "Kitchen", icon: "ChefHat", color: "#f97316", featured: true, target: section("recipes"),
-    description: "Keep the family's recipes in one place, searchable, with one tap to put the ingredients on your Grocery list.",
-    features: ["Ingredients and steps", "Search and tags", "Send ingredients to the Grocery list", "Time and servings"] },
-  { id: "life-meals", hub: "life", name: "Meal planner", tagline: "Plan the week's meals", category: "Kitchen", icon: "UtensilsCrossed", color: "#ea580c", featured: true, target: section("meals"),
-    description: "Plan breakfast, lunch and dinner for the week, pick from your Recipe box, and shop for the whole week in one tap.",
+  { id: "life-recipes", hub: "life", name: "Recipes", tagline: "Recipes, cook mode and the week's meals", category: "Kitchen", icon: "ChefHat", color: "#f97316", featured: true, target: section("recipes"),
+    description: "Every recipe in one place with a photo of the dish. Save one from any recipe site with its link, scale it to how many you're feeding, cook one step at a time with timers, plan the week's meals and put everything you need on the Grocery list in one tap. Shared with your family.",
+    features: ["Save from any recipe link, photo included", "Scale servings, tap what you have", "Cook mode with step timers", "Cookbooks and favorites", "Plan the week, shop it in one tap", "Shared with the family"] },
+  { id: "life-meals", hub: "life", name: "Meal planner", tagline: "Plan the week's meals", category: "Kitchen", icon: "UtensilsCrossed", color: "#ea580c", target: section("meals"),
+    description: "Plan the week's meals from your recipes and shop for the whole week in one tap. Part of Recipes.",
     features: ["The whole week at a glance", "Pick from your recipes", "Shop the week in one tap"] },
   { id: "life-upkeep", hub: "life", name: "Home upkeep", tagline: "Never forget the filter again", category: "Money & home", icon: "Wrench", color: "#64748b", target: section("upkeep"),
     description: "Filters, smoke alarms, gutters and more, each with its own schedule. See what's due and check it off.",
@@ -794,7 +794,7 @@ export const GALLERY_MERGES: { keep: string; name?: string; tagline?: string; dr
   { keep: "Sleep", tagline: "Fall asleep tonight, a sleep log and a bedtime calculator", drop: ["Sleep Tracker", "Bedtime calculator", "In bed on time", "Better sleep tips"] },
   { keep: "Car care", drop: ["Car care tips"] },
   { keep: "Chores", drop: ["Chores done", "Chore trades"] },
-  { keep: "Recipe box", drop: ["Recipes to try", "Family recipes to save"] },
+  { keep: "Recipes", drop: ["Recipes to try", "Family recipes to save", "Meal planner"] },
   { keep: "Focus timer", drop: ["Pomodoro Focus"] },
   { keep: "Reading list", drop: ["Reading Log", "Pages read", "Reading minutes"] },
   { keep: "Budget & bills", drop: ["Bill due dates", "Daily spending", "Utility bills"] },
@@ -840,7 +840,7 @@ const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
  *  Life Score (Dec 8, 2026), and Family Safety (Dec 11, 2026), Accountability and Chores (Dec 13, 2026). */
-const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores)$/;
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores|recipes)$/;
 /** Water, Period Tracker, Sleep Score and Medicine (pill reminders): premium plugins (the owner, Dec 13, 2026). */
 export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
 

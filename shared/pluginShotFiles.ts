@@ -517,6 +517,7 @@ export const PLUGIN_SHOT_COUNT: Record<string, number> = {
   "life-quizzes":2,
   "life-radio":2,
   "life-randomizer":2,
+  "life-recipes":3,
   "life-relationships":3,
   "life-safety":1,
   "life-screen":1,
