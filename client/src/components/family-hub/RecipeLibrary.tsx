@@ -15,7 +15,7 @@ let inflight: Promise<Loaded> | null = null;
 
 // If the server couldn't reach Wikipedia, the app looks the photos up itself (Wikimedia's anonymous CORS, origin=*)
 // and keeps them for a week, so the library always has its pictures.
-const PHOTO_KEY = "arise.recipeLibrary.photos.v1";
+const PHOTO_KEY = "arise.recipeLibrary.photos.v2";
 const WEEK = 7 * 24 * 3_600_000;
 let appPhotos: Promise<Record<string, PhotoCredit>> | null = null;
 export function photosFromApp(wikis: string[]): Promise<Record<string, PhotoCredit>> {
