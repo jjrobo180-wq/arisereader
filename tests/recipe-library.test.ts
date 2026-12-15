@@ -1,0 +1,130 @@
+// The Recipes library (Dec 14, 2026): 500 recipes in every category, photos from Wikimedia Commons with credits, and
+// videos from well-known cooks (shared/recipeLibrary.ts, server/recipes.ts, client/.../RecipeLibrary.tsx).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary } from "../shared/recipeLibrary";
+import { scaleIngredient, stepsOf } from "../shared/recipes";
+import { lookupPhotos, recipeLibraryService } from "../server/recipes";
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const TAGS = new Set(["Vegetarian", "Vegan", "Gluten-free", "Dairy-free", "Kid-friendly", "Meal prep", "Make-ahead", "One-pot", "Holiday", "Slow cooker", "30 minutes"]);
+
+test("500 recipes across every category, each complete", () => {
+  const all = libraryRecipes();
+  assert.equal(all.length, 500);
+  assert.equal(new Set(all.map((r) => r.id)).size, 500, "ids are unique");
+  assert.equal(new Set(all.map((r) => r.title.toLowerCase())).size, 500, "titles are unique");
+  for (const c of LIBRARY_CATEGORIES) assert.ok(all.filter((r) => r.category === c).length >= 10, `${c} has at least 10`);
+  for (const r of all) {
+    assert.match(r.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, r.id);
+    assert.ok(r.ingredients.length >= 2 && r.steps.length >= 2, `${r.id} has ingredients and steps`);
+    assert.ok(r.minutes > 0 && r.servings > 0 && r.cuisine && r.wiki, r.id);
+    for (const t of r.tags) assert.ok(TAGS.has(t), `${r.id}: tag ${t}`);
+    assert.ok(!(r.tags.includes("Vegan") && /\b(egg|eggs|butter|milk|cheese|cream|honey|yogurt|chicken|beef|pork|fish|shrimp)\b/i.test(r.ingredients.join(" ").replace(/peanut butter|almond butter|coconut milk|almond milk|oat milk|nut butter|coconut cream|cream of tartar|butter beans|plant milk/gi, ""))) , `${r.id} is tagged vegan but has animal products`);
+  }
+  // The diet tags have to be true: people choose by them.
+  const lines = (r: typeof all[number]) => r.ingredients.join(" ");
+  for (const r of all) {
+    if (r.tags.includes("Vegetarian") || r.tags.includes("Vegan")) assert.doesNotMatch(lines(r).replace(/(chicken or vegetable|vegetable or chicken|beef or vegetable) (broth|stock)/gi, ""), /\b(chicken|beef|pork|bacon|ham|sausage|anchov\w*|fish sauce|oyster sauce|worcestershire|shrimp|tuna|salmon|gelatin|prosciutto|pancetta|guanciale|lard|chorizo|dashi|bonito)\b/i, `${r.id} is tagged vegetarian`);
+    if (r.tags.includes("Gluten-free")) assert.doesNotMatch(lines(r).replace(/rice flour|chickpea flour|corn tortillas?|corn tortilla strips|rice noodles|almond flour|tortilla chips/gi, ""), /\b(flour|bread|pasta|spaghetti|noodles|soy sauce|panko|breadcrumbs|tortillas?|pita|couscous|bulgur|barley|beer|croutons|crackers|biscuits?|wheat)\b/i, `${r.id} is tagged gluten-free`);
+    if (r.tags.includes("Dairy-free")) assert.doesNotMatch(lines(r).replace(/peanut butter|almond butter|nut butter|coconut milk|almond milk|oat milk|coconut cream|cream of tartar|butter beans|plant milk|butter lettuce/gi, ""), /\b(butter|milk|cheese|cream|yogurt|ghee|parmesan|mozzarella|feta|cheddar|ricotta|buttermilk|crema|paneer|mascarpone)\b/i, `${r.id} is tagged dairy-free`);
+  }
+  assert.ok(libraryCuisines(all).length >= 40, "many cuisines");
+  const photos = new Set(all.map((r) => r.wiki));
+  assert.ok(photos.size >= 470, `${photos.size} different dish photos`);
+});
+
+test("videos from well-known cooks: real-looking ids, each on its recipe", () => {
+  const all = libraryRecipes();
+  const ids = Object.keys(LIBRARY_VIDEOS);
+  assert.ok(ids.length >= 25);
+  for (const k of ids) {
+    const r = all.find((x) => x.id === k);
+    assert.ok(r, `${k} is a recipe`);
+    assert.match(r!.video!.id, /^[A-Za-z0-9_-]{11}$/, k);
+    assert.ok(r!.video!.by.length > 2);
+  }
+  assert.equal(new Set(ids.map((k) => LIBRARY_VIDEOS[k].id)).size, ids.length, "no video is used twice");
+  assert.equal(all.filter((r) => r.video).length, ids.length);
+});
+
+test("search: titles first, then ingredients; categories, cuisines, diets and videos filter", () => {
+  const all = libraryRecipes();
+  assert.equal(searchLibrary(all, { query: "carbonara" })[0].id, "spaghetti-carbonara");
+  assert.ok(searchLibrary(all, { query: "tahini" }).some((r) => r.id === "hummus"));
+  assert.ok(searchLibrary(all, { query: "crème brûlée" }).some((r) => r.id === "creme-brulee"), "accents don't matter");
+  assert.ok(searchLibrary(all, { category: "Desserts" }).every((r) => r.category === "Desserts"));
+  assert.ok(searchLibrary(all, { cuisine: "Korean" }).length >= 5);
+  assert.ok(searchLibrary(all, { tag: "Vegan" }).every((r) => r.tags.includes("Vegan")));
+  assert.equal(searchLibrary(all, { video: true }).length, Object.keys(LIBRARY_VIDEOS).length);
+  assert.deepEqual(searchLibrary(all, { query: "zzzz qqqq" }), []);
+  assert.equal(recipeOfTheDay(all, "2026-12-14")!.id, recipeOfTheDay(all, "2026-12-14")!.id);
+  assert.notEqual(recipeOfTheDay(all, "2026-12-14")!.id, recipeOfTheDay(all, "2026-12-15")!.id);
+});
+
+test("saved to your recipes, it scales, steps and shops like your own", () => {
+  const r = { ...libraryRecipes().find((x) => x.id === "spaghetti-carbonara")!, photo: { src: "https://upload.wikimedia.org/x.jpg", by: "Jane Doe", license: "CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg" } };
+  const d = libraryToDraft(r);
+  assert.equal(d.title, "Spaghetti carbonara");
+  assert.deepEqual(stepsOf(d.steps), r.steps);
+  assert.equal(d.photo, "https://upload.wikimedia.org/x.jpg");
+  assert.equal(d.source, "https://www.youtube.com/watch?v=qoHnwOHLiMk");
+  assert.match(d.notes!, /Video by Babish Culinary Universe\. Photo: Jane Doe, CC BY-SA 4\.0, Wikimedia Commons\./);
+  assert.match(d.tags, /^Pasta & noodles/);
+  assert.equal(scaleIngredient(d.ingredients[0], 2), "2 lb spaghetti");
+  const plain = libraryToDraft(libraryRecipes().find((x) => !x.video)!);
+  assert.equal(plain.source, undefined); assert.equal(plain.photo, undefined);
+});
+
+test("photos: each dish's free Commons photo with its credit; non-free or non-Commons ones are left out", async () => {
+  const calls: string[] = [];
+  const fake = async (url: string) => {
+    calls.push(url);
+    if (url.startsWith("https://en.wikipedia.org/")) return { query: {
+      normalized: [{ from: "Pad_thai", to: "Pad thai" }], redirects: [{ from: "Pad thai", to: "Phat thai" }],
+      pages: [
+        { title: "Phat thai", pageimage: "Pad_Thai.jpg", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pad_Thai.jpg/960px-Pad_Thai.jpg" } },
+        { title: "Hummus", pageimage: "Hummus_from_The_Nile.jpg", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/h/hm/Hummus.jpg/960px-Hummus.jpg" } },
+        { title: "Logo dish", pageimage: "Logo.png", thumbnail: { source: "https://upload.wikimedia.org/wikipedia/en/l/lo/Logo.png" } },
+        { title: "Nothing", missing: true },
+      ] } };
+    return { query: { normalized: [{ from: "File:Pad_Thai.jpg", to: "File:Pad Thai.jpg" }], pages: [
+      { title: "File:Pad Thai.jpg", imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:Pad_Thai.jpg", extmetadata: { Artist: { value: '<a href="//x">Takeaway</a>' }, LicenseShortName: { value: "CC BY-SA 3.0" } } }] },
+      { title: "File:Hummus from The Nile.jpg", imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:Hummus.jpg", extmetadata: { Artist: { value: "Someone" }, LicenseShortName: { value: "Fair use" } } }] },
+      { title: "File:Logo.png", imageinfo: [{ descriptionurl: "https://en.wikipedia.org/wiki/File:Logo.png", extmetadata: { LicenseShortName: { value: "CC0" } } }] },
+    ] } };
+  };
+  const out = await lookupPhotos(["Pad_thai", "Hummus", "Logo dish", "Nothing"], fake);
+  assert.deepEqual([...out.keys()], ["Pad_thai"]);
+  assert.deepEqual(out.get("Pad_thai"), { src: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Pad_Thai.jpg/960px-Pad_Thai.jpg", by: "Takeaway", license: "CC BY-SA 3.0", page: "https://commons.wikimedia.org/wiki/File:Pad_Thai.jpg" });
+  assert.match(calls[0], /pilicense=free/);
+  assert.match(calls[0], /titles=Pad_thai%7CHummus/);
+});
+
+test("the library service: photos looked up once, sent gzipped, and recipes still go out if Wikipedia is down", async () => {
+  let n = 0;
+  const svc = recipeLibraryService(async () => { n++; throw new Error("down"); });
+  const b = await svc.body();
+  const parsed = JSON.parse(gunzipSync(b.gz).toString());
+  assert.equal(parsed.recipes.length, 500);
+  assert.equal(parsed.recipes.filter((r: any) => r.photo).length, 0);
+  assert.ok(parsed.cuisines.length > 0 && parsed.categories.length === LIBRARY_CATEGORIES.length);
+  const before = n; await svc.body(); assert.equal(n, before, "not looked up again right away");
+  const src = read("server/recipes.ts");
+  assert.match(src, /app\.get\("\/api\/recipes\/library", auth,/);
+  assert.match(src, /app\.get\("\/api\/recipes\/library\/status", async/);
+  assert.match(src, /"Api-User-Agent": WIKI_AGENT/);
+});
+
+test("Discover in the Recipes plugin: the library first when the box is empty, videos in YouTube's player", () => {
+  const app = read("client/src/components/family-hub/RecipesApp.tsx");
+  assert.match(app, /\{ id: "discover", label: "Discover", testId: "recipes-tab-discover" \}/);
+  assert.match(app, /useState<Tab>\(start \?\? \(family\.recipes\.length \? "recipes" : "discover"\)\)/);
+  assert.match(app, /<LibraryTab token=\{token\}/);
+  const lib = read("client/src/components/family-hub/RecipeLibrary.tsx");
+  assert.match(lib, /\/api\/screen\/player\/\$\{r\.video\.id\}\?mute=0/);
+  assert.match(lib, /Photo: <a href=\{r\.photo\.page\}/, "every photo is credited");
+  assert.match(lib, /testId="lib-save"/);
+  assert.doesNotMatch(lib, /window\.confirm/);
+});
