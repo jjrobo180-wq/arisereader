@@ -142,6 +142,7 @@ export function recipeOfTheDay(list: LibraryRecipe[], date: string): LibraryReci
 
 const WIKI_API = "https://en.wikipedia.org/w/api.php";
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
+export const WIKI_PICTURE = /^https:\/\/(thumb|upload)\.wikimedia\.org\//;
 const FREE_LICENSE = /^(cc|public domain|pd|cc0|gfdl|attribution|no restrictions|copyrighted free use)/i;
 const plain = (html: unknown) => String(html ?? "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim();
 
@@ -168,7 +169,7 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
     }
     return q;
   };
-  const thumbs = new Map<string, { src: string; file: string }>();
+  const thumbs = new Map<string, { src: string; file: string; page: string }>();
   const unique = Array.from(new Set(titles));
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
@@ -181,7 +182,9 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
     for (const t of chunk) {
       let name = t; for (let k = 0; k < 4 && hop.has(name); k++) name = hop.get(name)!;
       const p = pages.get(name);
-      if (p?.thumbnail?.source && p?.pageimage && /^https:\/\/upload\.wikimedia\.org\//.test(p.thumbnail.source)) thumbs.set(t, { src: p.thumbnail.source, file: String(p.pageimage) });
+      // Wikimedia's own picture hosts only: thumb.wikimedia.org now (Dec 2026), upload.wikimedia.org before. Its
+      // tracking query (utm_...) is dropped.
+      if (p?.thumbnail?.source && p?.pageimage && WIKI_PICTURE.test(p.thumbnail.source)) thumbs.set(t, { src: String(p.thumbnail.source).replace(/\?utm_[^#]*$/, ""), file: String(p.pageimage), page: String(p.title) });
     }
   }
   const files = Array.from(new Set(Array.from(thumbs.values(), (v) => v.file)));

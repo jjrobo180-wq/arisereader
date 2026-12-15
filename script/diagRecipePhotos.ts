@@ -1,16 +1,20 @@
-// Temporary: shows where the recipe library's photo lookup loses photos (run on a GitHub runner).
+// Temporary: lists every recipe's resolved Wikipedia page and photo file (run on a GitHub runner).
 import { libraryRecipes, lookupPhotos } from "../shared/recipeLibrary";
 const UA = "AriseToDo/1.0 (https://arisetodo.com; recipe photos)";
-const log: string[] = [];
+const hop = new Map<string, string>(), file = new Map<string, string>();
 const getJson = async (url: string) => {
   const r = await fetch(url, { headers: { "User-Agent": UA, "Api-User-Agent": UA } });
-  const j: any = await r.json().catch(() => null);
-  const pages = j?.query?.pages ?? [];
-  log.push(`${r.status} ${url.includes("commons") ? "commons" : "wiki"} pages=${pages.length} thumbs=${pages.filter((p: any) => p.thumbnail).length} ii=${pages.filter((p: any) => p.imageinfo).length} cont=${JSON.stringify(j?.continue ?? null)} warn=${JSON.stringify(j?.warnings ?? null).slice(0, 300)} err=${JSON.stringify(j?.error ?? null).slice(0, 300)}`);
-  if (log.length <= 2) console.log("SAMPLE", url.slice(0, 300), "\n", JSON.stringify(j).slice(0, 2500));
+  const j: any = await r.json();
+  if (url.includes("en.wikipedia")) {
+    for (const n of [...(j?.query?.normalized ?? []), ...(j?.query?.redirects ?? [])]) hop.set(n.from, n.to);
+    for (const p of j?.query?.pages ?? []) file.set(p.title, p.missing ? "MISSING-ARTICLE" : p.pageimage ?? "NO-IMAGE");
+  }
   return j;
 };
 const list = libraryRecipes();
 const out = await lookupPhotos(list.map((r) => r.wiki), getJson);
-console.log(log.join("\n"));
-console.log("FOUND", out.size, "of", new Set(list.map((r) => r.wiki)).size);
+for (const r of list) {
+  let n = r.wiki; for (let k = 0; k < 4 && hop.has(n); k++) n = hop.get(n)!;
+  console.log(`ROW ${out.has(r.wiki) ? "OK  " : "MISS"} ${r.id} | ${r.title} | ${r.wiki}${n !== r.wiki ? " -> " + n : ""} | ${file.get(n) ?? "?"}`);
+}
+console.log("FOUND", list.filter((r) => out.has(r.wiki)).length, "of", list.length, "recipes");
