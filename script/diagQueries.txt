@@ -1,72 +1,29 @@
-japanese-souffle-pancakes|souffle pancakes
-egg-muffins|egg muffins
-cucumber-salad|smashed cucumber salad
-sheet-pan-chicken|roasted chicken vegetables sheet pan
-sesame-noodles|sesame noodles
-kimchi-jjigae|kimchi jjigae
-black-bean-soup|black bean soup
-broccoli-cheddar-soup|broccoli cheddar soup
-sweet-potato-fries|sweet potato fries
-grilled-asparagus|grilled asparagus
+cucumber-salad|cucumber salad
+sheet-pan-chicken|roast chicken thighs vegetables
 zucchini-fritters|zucchini fritters
-chicken-wings-baked|chicken wings plate
 peach-cobbler|peach cobbler
-strawberry-shortcake|strawberry shortcake
-flan|flan caramel dessert
-overnight-oats|overnight oats
-chia-pudding|chia pudding
-golden-milk|golden milk turmeric latte
-hot-chocolate|hot chocolate mug
-falafel-pita|falafel pita sandwich
-kale-salad|kale salad
-quinoa-salad|quinoa salad
-teriyaki-chicken|chicken teriyaki
-greek-lemon-chicken-potatoes|greek lemon chicken potatoes
-peri-peri-chicken|peri peri chicken
-marinara-sauce|marinara sauce
-korean-beef-bowls|bulgogi rice bowl
-swedish-meatballs|swedish meatballs köttbullar
-steak-fajitas|steak fajitas
-beef-stew|beef stew
-shrimp-scampi|shrimp scampi
-fish-tacos|fish tacos
-miso-glazed-cod|miso black cod
-baked-cod|baked cod fillet
-grilled-swordfish|grilled swordfish steak
-seared-scallops|seared scallops
-grilled-shrimp-skewers|grilled shrimp skewers
-seared-tuna|seared tuna steak
-lamb-chops|lamb chops
-pork-adobo|pork adobo
-dal-tadka|dal tadka
-vegetable-curry|vegetable curry
-mushroom-stroganoff|mushroom stroganoff
-mushroom-bok-choy-noodles|bok choy noodles
-cauliflower-tikka|gobi tikka cauliflower
-portobello-burgers|portobello mushroom burger
-chickpea-curry|chickpea curry
-halloumi-bowls|grilled halloumi
-vegetable-korma|vegetable korma
-trofie-al-pesto|trofie al pesto
-spaghetti-meat-sauce|spaghetti bolognese
-tortellini-soup|tortellini in brodo
-udon-stir-fry|yaki udon
-white-chicken-chili|white chicken chili
-zuppa-toscana|zuppa toscana
-roasted-broccoli|roasted broccoli
-roasted-potatoes|roast potatoes
-sauteed-spinach|sauteed spinach
+shrimp-scampi|scampi pasta
+grilled-swordfish|swordfish steak
+cauliflower-tikka|gobi manchurian
+greek-lemon-chicken-potatoes|kotopoulo lemonato
+white-chicken-chili|white chili
+roasted-broccoli|broccoli roasted
+roasted-potatoes|roast potatoes plate
+sauteed-spinach|sautéed spinach garlic
 glazed-carrots|glazed carrots
-stuffing|thanksgiving stuffing
-cilantro-lime-rice|cilantro lime rice
-cauliflower-mash|cauliflower mash
-deviled-eggs|deviled eggs
-trail-mix-bars|granola bars
-charcuterie-board|charcuterie board
+stuffing|stuffing dressing thanksgiving
+sweet-potato-casserole|sweet potato casserole marshmallow
+cilantro-lime-rice|cilantro rice
+cauliflower-mash|mashed cauliflower
+deviled-eggs|deviled eggs plate
+trail-mix-bars|granola bar
+charcuterie-board|charcuterie platter
 baked-brie|baked brie
-english-muffins|english muffins
-tamagoyaki|tamagoyaki
-breakfast-tacos|breakfast tacos
-smoothie-bowl|smoothie bowl
-agua-fresca|agua fresca
-mango-lassi|mango lassi
+english-muffins|english muffins toasted
+tamagoyaki|tamagoyaki rolled omelette
+breakfast-tacos|breakfast taco egg
+smoothie-bowl|acai smoothie bowl
+agua-fresca|agua de jamaica
+mango-lassi|mango lassi glass
+egg-muffins|egg muffin cups
+sheet-pan-chicken|sheet pan dinner
