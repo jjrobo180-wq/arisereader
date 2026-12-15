@@ -153,3 +153,23 @@ test("photos never silently missing: the app looks them up itself, video recipes
   assert.match(srv, /console\.log\(`\[recipes\] library photos: /);
   assert.match(srv, /"Cache-Control", "private, no-cache"/);
 });
+
+test("the photo lookup reads every part of Wikipedia's answer (its \"continue\"), not just the first", async () => {
+  const seen: string[] = [];
+  const credit = (f: string) => ({ title: `File:${f}`, imageinfo: [{ descriptionurl: `https://commons.wikimedia.org/wiki/File:${f}`, extmetadata: { Artist: { value: "Cook" }, LicenseShortName: { value: "CC BY-SA 4.0" } } }] });
+  const out = await sharedLookup(["Pancake", "Ramen", "Pho"], async (u) => {
+    seen.push(u);
+    if (u.includes("en.wikipedia")) {
+      if (!u.includes("picontinue=")) return { continue: { picontinue: "2", continue: "||" }, query: { pages: [
+        { title: "Pancake", pageimage: "Pancake.jpg", thumbnail: { source: "https://upload.wikimedia.org/p.jpg" } }, { title: "Ramen" }, { title: "Pho" }] } };
+      return { query: { pages: [{ title: "Pancake" }, { title: "Ramen", pageimage: "Ramen.jpg", thumbnail: { source: "https://upload.wikimedia.org/r.jpg" } },
+        { title: "Pho", pageimage: "Pho.jpg", thumbnail: { source: "https://upload.wikimedia.org/h.jpg" } }] } };
+    }
+    if (!u.includes("iicontinue=")) return { continue: { iicontinue: "Pho.jpg|x", continue: "||" }, query: { pages: [credit("Pancake.jpg"), { title: "File:Ramen.jpg" }, { title: "File:Pho.jpg" }] } };
+    return { query: { pages: [{ title: "File:Pancake.jpg" }, credit("Ramen.jpg"), credit("Pho.jpg")] } };
+  });
+  assert.deepEqual([...out.keys()].sort(), ["Pancake", "Pho", "Ramen"]);
+  assert.equal(out.get("Pancake")?.src, "https://upload.wikimedia.org/p.jpg", "a later part without the photo doesn't wipe it");
+  assert.match(seen[1], /&picontinue=2&continue=%7C%7C$/);
+  assert.equal(seen.length, 4);
+});

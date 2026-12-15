@@ -150,18 +150,34 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
   // A web page or the iPhone app asks with origin=* (Wikimedia's anonymous CORS); the server needn't.
   const cors = opts.cors ? "&origin=*" : "";
   const out = new Map<string, PhotoCredit>();
+  // Wikipedia answers a big query in parts: each part ends with "continue", whose values ask for the next one.
+  // (Reading only the first part left 433 of the 500 recipes without a photo.) Every part's pages are merged.
+  const queryAll = async (url: string) => {
+    const parts: any[] = [];
+    let more: Record<string, string> | null = {};
+    for (let n = 0; more && n < 25; n++) {
+      const extra: string = Object.entries(more).map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join("");
+      const data = await getJson(url + extra);
+      parts.push(data);
+      more = data?.continue && typeof data.continue === "object" ? data.continue : null;
+    }
+    const q = { normalized: [] as any[], redirects: [] as any[], pages: new Map<string, any>() };
+    for (const d of parts) {
+      q.normalized.push(...(d?.query?.normalized ?? [])); q.redirects.push(...(d?.query?.redirects ?? []));
+      for (const p of d?.query?.pages ?? []) if (p?.title) q.pages.set(p.title, { ...q.pages.get(p.title), ...Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) });
+    }
+    return q;
+  };
   const thumbs = new Map<string, { src: string; file: string }>();
   const unique = Array.from(new Set(titles));
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
-    let data: any;
-    try { data = await getJson(`${WIKI_API}?action=query${cors}&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960&pilicense=free&titles=${encodeURIComponent(chunk.join("|"))}`); }
+    let q: Awaited<ReturnType<typeof queryAll>>;
+    try { q = await queryAll(`${WIKI_API}?action=query${cors}&format=json&formatversion=2&redirects=1&prop=pageimages&piprop=thumbnail%7Cname&pithumbsize=960&pilicense=free&pilimit=50&titles=${encodeURIComponent(chunk.join("|"))}`); }
     catch (e) { opts.onError?.(e); continue; }
-    const q = data?.query ?? {};
     const hop = new Map<string, string>();
-    for (const n of [...(q.normalized ?? []), ...(q.redirects ?? [])]) if (n?.from && n?.to) hop.set(n.from, n.to);
-    const pages = new Map<string, any>();
-    for (const p of q.pages ?? []) if (p?.title) pages.set(p.title, p);
+    for (const n of [...q.normalized, ...q.redirects]) if (n?.from && n?.to) hop.set(n.from, n.to);
+    const pages = q.pages;
     for (const t of chunk) {
       let name = t; for (let k = 0; k < 4 && hop.has(name); k++) name = hop.get(name)!;
       const p = pages.get(name);
@@ -170,15 +186,14 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
   }
   const files = Array.from(new Set(Array.from(thumbs.values(), (v) => v.file)));
   const credit = new Map<string, { by: string; license: string; page: string }>();
-  for (let i = 0; i < files.length; i += 50) {
-    const chunk = files.slice(i, i + 50).map((f) => `File:${f.replace(/_/g, " ")}`);
-    let data: any;
-    try { data = await getJson(`${COMMONS_API}?action=query${cors}&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
+  for (let i = 0; i < files.length; i += 25) {
+    const chunk = files.slice(i, i + 25).map((f) => `File:${f.replace(/_/g, " ")}`);
+    let q: Awaited<ReturnType<typeof queryAll>>;
+    try { q = await queryAll(`${COMMONS_API}?action=query${cors}&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
     catch (e) { opts.onError?.(e); continue; }
-    const q = data?.query ?? {};
     const back = new Map<string, string>();
-    for (const n of q.normalized ?? []) if (n?.from && n?.to) back.set(n.to, n.from);
-    for (const p of q.pages ?? []) {
+    for (const n of q.normalized) if (n?.from && n?.to) back.set(n.to, n.from);
+    for (const p of q.pages.values()) {
       const info = p?.imageinfo?.[0]; if (!info) continue;
       const license = plain(info.extmetadata?.LicenseShortName?.value);
       if (!FREE_LICENSE.test(license)) continue;
