@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos, WIKI_PICTURE } from "../shared/recipeLibrary";
 import { scaleIngredient, stepsOf } from "../shared/recipes";
 import { lookupPhotos, recipeLibraryService } from "../server/recipes";
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -172,4 +172,14 @@ test("the photo lookup reads every part of Wikipedia's answer (its \"continue\")
   assert.equal(out.get("Pancake")?.src, "https://upload.wikimedia.org/p.jpg", "a later part without the photo doesn't wipe it");
   assert.match(seen[1], /&picontinue=2&continue=%7C%7C$/);
   assert.equal(seen.length, 4);
+});
+
+test("photos from Wikimedia's thumb.wikimedia.org (its host since late 2026) are kept, without the tracking query", async () => {
+  assert.ok(WIKI_PICTURE.test("https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/X.jpg/960px-X.jpg"));
+  assert.ok(WIKI_PICTURE.test("https://upload.wikimedia.org/wikipedia/commons/a/ab/X.jpg"));
+  assert.ok(!WIKI_PICTURE.test("https://thumb.wikimedia.org.evil.com/x.jpg"));
+  const out = await sharedLookup(["Mojito"], async (u) => u.includes("en.wikipedia")
+    ? { query: { pages: [{ title: "Mojito", pageimage: "M.jpg", thumbnail: { source: "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/M.jpg/960px-M.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail" } }] } }
+    : { query: { pages: [{ title: "File:M.jpg", imageinfo: [{ descriptionurl: "https://commons.wikimedia.org/wiki/File:M.jpg", extmetadata: { LicenseShortName: { value: "CC BY 2.0" } } }] }] } });
+  assert.equal(out.get("Mojito")?.src, "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/M.jpg/960px-M.jpg");
 });
