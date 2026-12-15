@@ -192,9 +192,13 @@ export function recipeLibraryService(getJson: (url: string) => Promise<any>, ref
   const build = async () => {
     const list = libraryRecipes();
     let photos = new Map<string, PhotoCredit>();
-    try { photos = await lookupPhotos(list.map((r) => r.wiki), getJson); } catch { /* the recipes still go out, with tiles for photos */ }
+    try { photos = await lookupPhotos(list.map((r) => r.wiki), getJson); }
+    catch (e: any) { console.error("[recipes] photo lookup failed:", e?.message); /* the recipes still go out, with tiles for photos */ }
     // A lookup that found nothing (Wikipedia down) is tried again in 10 minutes rather than kept for a week.
     const at = photos.size ? Date.now() : Date.now() - refreshMs + 600_000;
+    const missing = [...new Set(list.filter((r) => !photos.has(r.wiki)).map((r) => r.wiki))];
+    console.log(`[recipes] library photos: ${list.length - list.filter((r) => !photos.has(r.wiki)).length}/${list.length} recipes`
+      + (missing.length ? `; no photo for ${missing.length} articles: ${missing.join(" | ")}` : ""));
     return { recipes: list.map((r) => (photos.has(r.wiki) ? { ...r, photo: photos.get(r.wiki) } : r)), at };
   };
   const ready = async () => {
