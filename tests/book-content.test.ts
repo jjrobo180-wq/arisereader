@@ -38,8 +38,9 @@ test("live games: a new question gets a fresh timer, and reveal/next name the qu
   assert.match(page, /setTimeLeft\(next\.deadline \? secondsLeft\(next\.deadline, nextOffset\) : 30\)/);
   // Auto-reveal waits for this question's own deadline instead of the shared timeLeft value.
   assert.doesNotMatch(page, /timeLeft > 0 \|\| lastAuto\.current/);
-  assert.match(page, /action: "reveal", question \}/);
-  assert.match(page, /JSON\.stringify\(\{ action, question \}\)/);
+  // ...and both name the step the screen showed (tests/live-final.test.ts has more).
+  assert.match(page, /action: "reveal", question, status \}/);
+  assert.match(page, /JSON\.stringify\(\{ action, question, status: room\?\.status \}\)/);
   const server = readFileSync(new URL("../server/liveQuizzes.ts", import.meta.url), "utf8");
   assert.match(server, /p_question: question/);
   assert.match(server, /now\.current_question !== question/);

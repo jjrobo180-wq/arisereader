@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
+import { Countdown, FinalBoard, FinalResults, FinalToggle, FinalWager, type FinalState } from "@/components/live-quiz/FinalShowdown";
 
 type GameType = "quiz" | "flash" | "wheel" | "jeopardy" | "fifth" | "millionaire" | "party";
 type Question = {
@@ -24,22 +25,21 @@ type Preset = {
 };
 type Room = {
   id: string; code: string; title: string; gameType: GameType;
-  status: "lobby" | "question" | "results" | "finished";
-  currentQuestion: number; questionCount: number; deadline: string | null; serverTime: string;
+  status: "lobby" | "question" | "results" | "final_wager" | "final_question" | "final_results" | "finished";
+  currentQuestion: number; questionCount: number; deadline: string | null; startedAt?: string | null; serverTime: string;
   question: Question | null;
-  players: { user_id: number; display_name: string; score: number | null }[];
+  players: { user_id: number; display_name: string; score: number | null; joinedAt?: string }[];
   answerCount: number; answerCounts?: number[];
+  finalEnabled?: boolean; final?: FinalState | null;
+  finalSettings?: { enabled: boolean; prompt: string; id: string } | null;
   board?: { index: number; category: string; value: number; difficulty: string }[];
   myAnswer: { choice: string; correct?: boolean; points?: number } | null;
 };
 
 const letters = ["A", "B", "C", "D"];
-const answerStyles = [
-  "from-rose-500 to-rose-700 border-rose-300/40",
-  "from-sky-500 to-blue-700 border-sky-300/40",
-  "from-amber-400 to-orange-600 border-amber-200/50",
-  "from-emerald-500 to-green-700 border-emerald-300/40",
-];
+// Each answer has its own letter color, but every tile looks the same until someone picks it or the
+// answer is revealed. (A whole orange tile for C read as "highlighted" on the class screen.)
+const letterStyles = ["bg-rose-500", "bg-sky-500", "bg-violet-500", "bg-teal-500"];
 const blank = (): Question => ({ prompt: "", options: ["", "", "", ""], correct: "A", category: "General", difficulty: "medium", value: 100 });
 
 const MODES: Record<GameType, {
@@ -96,7 +96,10 @@ export default function LiveQuiz() {
   const [offset, setOffset] = useState(0);
   const [fiftyUsed, setFiftyUsed] = useState(false);
   const [hiddenChoices, setHiddenChoices] = useState<string[]>([]);
-  const lastAuto = useRef<number>(-1);
+  const lastAuto = useRef<string>("");
+  const seenPlayers = useRef<Set<number> | null>(null);
+  const [joinNote, setJoinNote] = useState("");
+  const [lateBanner, setLateBanner] = useState(false);
   const lastQuestion = useRef<number>(-1);
 
   const mode = MODES[room?.gameType || gameType];
@@ -129,6 +132,13 @@ export default function LiveQuiz() {
     const nextOffset = Date.now() - Date.parse(next.serverTime);
     setRoom(next);
     setOffset(nextOffset);
+    // Tell the teacher when someone joins after the game started.
+    const ids = new Set(next.players.map(p => p.user_id));
+    if (seenPlayers.current && next.status !== "lobby") {
+      const fresh = next.players.filter(p => !seenPlayers.current!.has(p.user_id));
+      if (fresh.length) setJoinNote(fresh.length === 1 ? `${fresh[0].display_name} joined the game.` : `${fresh.length} players joined the game.`);
+    }
+    seenPlayers.current = ids;
     if (lastQuestion.current !== next.currentQuestion) {
       lastQuestion.current = next.currentQuestion;
       setHiddenChoices([]);
@@ -139,6 +149,11 @@ export default function LiveQuiz() {
   }
 
   useEffect(() => { void loadTeacherHome(); }, [isTeacher, id, token]);
+  useEffect(() => { if (!joinNote) return; const t = window.setTimeout(() => setJoinNote(""), 6000); return () => window.clearTimeout(t); }, [joinNote]);
+  useEffect(() => {
+    if (!id) return;
+    try { if (sessionStorage.getItem(`live-late-${id}`)) { setLateBanner(true); sessionStorage.removeItem(`live-late-${id}`); } } catch { /* private mode */ }
+  }, [id]);
 
   useEffect(() => {
     if (!id) { setRoom(null); return; }
@@ -156,7 +171,7 @@ export default function LiveQuiz() {
   }, [id, token]);
 
   useEffect(() => {
-    if (!room || room.status !== "question" || !room.deadline) return;
+    if (!room || (room.status !== "question" && room.status !== "final_question") || !room.deadline) return;
     const tick = () => setTimeLeft(secondsLeft(room.deadline!, offset));
     tick();
     const timer = window.setInterval(tick, 150);
@@ -167,17 +182,17 @@ export default function LiveQuiz() {
   // own deadline (never a timer value left over from the last question), and tells the server which
   // question it means, so it can't reveal a different one.
   useEffect(() => {
-    if (!isTeacher || !id || !room || room.status !== "question" || !room.deadline) return;
-    const question = room.currentQuestion;
-    if (lastAuto.current === question) return;
+    if (!isTeacher || !id || !room || (room.status !== "question" && room.status !== "final_question") || !room.deadline) return;
+    const question = room.currentQuestion, status = room.status, key = `${status}:${question}`;
+    if (lastAuto.current === key) return;
     const wait = Math.max(0, Date.parse(room.deadline) - (Date.now() - offset)) + 300;
     const timer = window.setTimeout(async () => {
-      if (lastAuto.current === question) return;
-      lastAuto.current = question;
+      if (lastAuto.current === key) return;
+      lastAuto.current = key;
       try {
-        await api(`/api/live-sessions/${id}/advance`, { method: "POST", body: JSON.stringify({ action: "reveal", question }) });
+        await api(`/api/live-sessions/${id}/advance`, { method: "POST", body: JSON.stringify({ action: "reveal", question, status }) });
         await loadRoom(id);
-      } catch { lastAuto.current = -1; }
+      } catch { lastAuto.current = ""; }
     }, wait);
     return () => window.clearTimeout(timer);
   }, [isTeacher, id, room?.status, room?.currentQuestion, room?.deadline, offset]);
@@ -242,16 +257,17 @@ export default function LiveQuiz() {
   async function join() {
     await run("join", async () => {
       const session = await api("/api/live-sessions/join", { method: "POST", body: JSON.stringify({ code: code.trim().toUpperCase() }) });
+      if (session.late) { try { sessionStorage.setItem(`live-late-${session.id}`, "1"); } catch { /* private mode */ } }
       navigate(`/live-quiz/${session.id}`);
     });
   }
 
   async function advance(action: "start" | "reveal" | "next") {
     if (!id) return;
-    // Say which question the button was showing: a double click or a slow screen can't move two rounds.
+    // Say which question and step the button was showing: a double click or a slow screen can't move two.
     const question = action === "start" ? undefined : room?.currentQuestion;
     await run(`advance-${action}`, async () => {
-      await api(`/api/live-sessions/${id}/advance`, { method: "POST", body: JSON.stringify({ action, question }) });
+      await api(`/api/live-sessions/${id}/advance`, { method: "POST", body: JSON.stringify({ action, question, status: room?.status }) });
       await loadRoom(id);
     });
   }
@@ -274,6 +290,33 @@ export default function LiveQuiz() {
     });
   }
 
+  async function setFinal(body: { enabled?: boolean; shuffle?: boolean }) {
+    if (!id) return;
+    await run("final", async () => {
+      await api(`/api/live-sessions/${id}/final`, { method: "POST", body: JSON.stringify(body) });
+      await loadRoom(id);
+    });
+  }
+
+  async function wager(amount: number) {
+    if (!id) return;
+    await run("wager", async () => {
+      await api(`/api/live-sessions/${id}/wager`, { method: "POST", body: JSON.stringify({ wager: amount }) });
+      await loadRoom(id);
+    });
+  }
+
+  async function guess(text: string) {
+    if (!id) return;
+    let result: any;
+    setError("");
+    try {
+      result = await api(`/api/live-sessions/${id}/guess`, { method: "POST", body: JSON.stringify({ guess: text }) });
+      await loadRoom(id);
+    } catch (e) { setError((e as Error).message); }
+    return result;
+  }
+
   async function useFiftyFifty() {
     if (!id || fiftyUsed || room?.gameType !== "millionaire") return;
     await run("5050", async () => {
@@ -286,6 +329,7 @@ export default function LiveQuiz() {
     setQuestions(prev => prev.map((q, i) => i === index ? { ...q, ...update } : q));
 
   const wheelRotation = room ? 720 + Math.max(0, room.currentQuestion) * 137 : 720;
+  const totalSeconds = room?.deadline && room?.startedAt ? Math.max(1, Math.round((Date.parse(room.deadline) - Date.parse(room.startedAt)) / 1000)) : 30;
   const boardGroups = useMemo(() => {
     const groups: Record<string, { index: number; value: number }[]> = {};
     (room?.board || []).forEach(item => { (groups[item.category] ||= []).push({ index: item.index, value: item.value }); });
@@ -494,9 +538,15 @@ export default function LiveQuiz() {
               {room.status !== "finished" && <button onClick={endGame} disabled={busy === "end-game"} className="flex min-h-12 items-center gap-2 rounded-2xl border border-rose-300/30 bg-rose-500/15 px-4 font-black text-rose-100 hover:bg-rose-500/25 disabled:opacity-50">
                 <XCircle size={18} /> {busy === "end-game" ? "Ending..." : "End Game"}
               </button>}
-            </div> : <div className="rounded-full bg-white/10 px-4 py-2 text-sm font-black">{room.status === "finished" ? "Game ended" : room.status === "lobby" ? "You’re in!" : `Question ${room.currentQuestion + 1}/${room.questionCount}`}</div>}
+            </div> : <div className="rounded-full bg-white/10 px-4 py-2 text-sm font-black">{room.status === "finished" ? "Game ended" : room.status === "lobby" ? "You’re in!" : room.status.startsWith("final") ? "Final Showdown" : `Question ${room.currentQuestion + 1}/${room.questionCount}`}</div>}
           </div>
         </section>
+
+        {isTeacher && joinNote && <div role="status" className="mb-4 flex items-center gap-2 rounded-2xl border border-cyan-300/30 bg-cyan-500/10 p-3 font-black text-cyan-100" data-testid="live-join-note"><Users size={18} /> {joinNote}</div>}
+        {!isTeacher && lateBanner && room.status !== "finished" && <div role="status" className="mb-4 flex items-start justify-between gap-3 rounded-2xl border border-cyan-300/30 bg-cyan-500/10 p-4 font-bold text-cyan-50" data-testid="live-late-banner">
+          <span>You joined after the game started. You're playing from here on, so your score starts now.</span>
+          <button type="button" onClick={() => setLateBanner(false)} className="shrink-0 rounded-lg border border-white/20 px-3 py-1 font-black">OK</button>
+        </div>}
 
         {room.status === "lobby" && <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="rounded-[2rem] border border-white/10 bg-[#11182e] p-5 sm:p-8">
@@ -505,7 +555,10 @@ export default function LiveQuiz() {
               <div className="grid grid-cols-1 h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-400 to-violet-500 font-black">{initials(p.display_name)}</div>
               <span className="min-w-0 truncate font-black">{p.display_name}</span>{index === 0 && room.players.length > 1 && <Star className="ml-auto text-amber-300" size={15} />}
             </div>)}</div>
-            {isTeacher && <button onClick={() => advance("start")} disabled={!!busy || room.players.length === 0} className="mt-7 min-h-16 w-full rounded-2xl bg-gradient-to-r from-orange-400 to-rose-500 text-xl font-black disabled:opacity-40"><Play className="mr-2 inline" /> Start {mode.name}</button>}
+            {isTeacher && room.finalSettings && <div className="mt-6"><FinalToggle settings={room.finalSettings} busy={busy} onToggle={on => setFinal({ enabled: on })} onShuffle={() => setFinal({ shuffle: true })} /></div>}
+            {!isTeacher && room.finalEnabled && <p className="mt-6 rounded-2xl border border-violet-300/25 bg-violet-500/10 p-3 text-center font-black text-violet-100">This game ends with a Final Showdown for the top two players.</p>}
+            {isTeacher && <p className="mt-6 text-center text-sm font-bold text-white/60">Students can still join with the code after you start.</p>}
+            {isTeacher && <button onClick={() => advance("start")} disabled={!!busy || room.players.length === 0} className="mt-3 min-h-16 w-full rounded-2xl bg-gradient-to-r from-orange-400 to-rose-500 text-xl font-black disabled:opacity-40"><Play className="mr-2 inline" /> Start {mode.name}</button>}
           </div>
           <aside className="rounded-[2rem] border border-white/10 bg-[#0d1327] p-5">
             <p className="text-xs font-black tracking-widest text-white/40">GAME PREVIEW</p>
@@ -522,10 +575,10 @@ export default function LiveQuiz() {
               <span className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-black capitalize">{room.question.difficulty || "medium"}</span>
               {(room.gameType === "jeopardy" || room.gameType === "millionaire") && <span className="rounded-full bg-amber-400 px-3 py-2 text-xs font-black text-slate-950">{room.gameType === "millionaire" ? "$" : ""}{(room.question.value || 100).toLocaleString()}</span>}
             </div>
-            <div className="flex items-center gap-3"><span className="text-sm font-black text-white/55">{room.answerCount}/{room.players.length} answered</span>
-              {room.status === "question" && <div className={"grid h-14 w-14 place-items-center rounded-full border-4 font-black " + (timeLeft <= 5 ? "border-rose-400 bg-rose-500/20 text-rose-200" : "border-cyan-300/50 bg-cyan-500/10 text-cyan-200")}><span>{timeLeft}</span></div>}
-            </div>
+            {!(isTeacher && room.status === "question") && <span className="text-sm font-black text-white/70" data-testid="live-answered">{room.answerCount}/{room.players.length} answered</span>}
           </div>
+          {room.status === "question" && <div className="mb-4"><Countdown seconds={timeLeft} total={totalSeconds} big={isTeacher}
+            note={isTeacher ? <>{room.answerCount} of {room.players.length} answered<br /><span className="text-white/55">Late? Join with </span><span className="tracking-widest text-white">{room.code}</span></> : undefined} /></div>}
 
           {room.gameType === "wheel" && <div className="mb-4 grid grid-cols-1 place-items-center overflow-hidden rounded-[2rem] border border-fuchsia-300/20 bg-fuchsia-500/10 p-4">
             <div className="relative h-32 w-32 rounded-full border-[7px] border-white/15 bg-[conic-gradient(#ec4899_0_25%,#8b5cf6_25%_50%,#06b6d4_50%_75%,#f59e0b_75%)] transition-transform duration-1000" style={{ transform: `rotate(${wheelRotation}deg)` }}><div className="absolute inset-[34%] grid grid-cols-1 place-items-center rounded-full bg-slate-950 text-xl">🎡</div></div>
@@ -550,11 +603,18 @@ export default function LiveQuiz() {
             const right = room.status === "results" && room.question?.correct === letter;
             const hidden = hiddenChoices.includes(letter);
             if (hidden) return <div key={letter} className="min-h-28 rounded-[1.5rem] border border-white/5 bg-white/[.02] opacity-20" />;
+            const votes = room.answerCounts?.[n] || 0;
+            const look = right ? "border-emerald-300 bg-emerald-500/30 shadow-[0_0_40px_rgba(16,185,129,.25)]"
+              : chosen && room.status === "question" ? "border-white bg-white/[.16]"
+              : room.status === "results" ? "border-white/10 bg-white/[.03] opacity-60"
+              : "border-white/15 bg-white/[.06] enabled:hover:-translate-y-1 enabled:hover:bg-white/[.1]";
             return <button key={letter} onClick={() => answer(letter)} disabled={!!busy || isTeacher || room.status !== "question" || timeLeft <= 0}
-              className={"relative min-h-28 overflow-hidden rounded-[1.5rem] border bg-gradient-to-br p-5 text-left text-lg font-black shadow-xl transition enabled:hover:-translate-y-1 enabled:hover:scale-[1.01] " + answerStyles[n] + (chosen ? " ring-4 ring-white" : "") + (right ? " ring-4 ring-emerald-200" : "") + (room.status === "results" && !right ? " opacity-55" : "")}>
-              <span className="mr-3 inline-grid h-10 w-10 place-items-center rounded-xl bg-black/20 text-xl">{letter}</span>{option}
-              {right && <Check className="absolute right-4 top-1/2 -translate-y-1/2" size={28} />}
-              {isTeacher && room.status === "results" && <span className="absolute bottom-3 right-4 rounded-full bg-black/25 px-3 py-1 text-sm">{room.answerCounts?.[n] || 0} votes</span>}
+              data-testid={`live-answer-${letter}`} aria-pressed={chosen}
+              className={"relative flex min-h-28 items-center overflow-hidden rounded-[1.5rem] border p-5 pr-28 text-left text-lg font-black shadow-xl transition " + look}>
+              <span className={"mr-4 inline-grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl text-white " + letterStyles[n]}>{letter}</span><span className="min-w-0">{option}</span>
+              {right && <span className="absolute right-4 top-4 flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1 text-sm text-slate-950"><Check size={16} /> Correct</span>}
+              {chosen && !right && <span className="absolute right-4 top-4 rounded-full bg-white px-3 py-1 text-sm text-slate-950">Your answer</span>}
+              {isTeacher && room.status === "results" && <span className="absolute bottom-3 right-4 rounded-full bg-black/30 px-3 py-1 text-sm">{votes} {votes === 1 ? "vote" : "votes"}</span>}
             </button>;
           })}</div>
 
@@ -565,10 +625,18 @@ export default function LiveQuiz() {
           </div>}
 
           {isTeacher && <button onClick={() => advance(room.status === "question" ? "reveal" : "next")} disabled={!!busy}
-            className="mt-5 min-h-16 w-full rounded-2xl bg-gradient-to-r from-orange-400 to-rose-500 px-6 text-xl font-black disabled:opacity-50">
-            {room.status === "question" ? "Reveal Answer" : room.currentQuestion + 1 === room.questionCount ? "Finish Game" : "Next Round"} <ChevronRight className="ml-1 inline" />
+            className="mt-5 min-h-16 w-full rounded-2xl bg-gradient-to-r from-orange-400 to-rose-500 px-6 text-xl font-black disabled:opacity-50" data-testid="live-advance">
+            {room.status === "question" ? "Reveal Answer" : room.currentQuestion + 1 < room.questionCount ? "Next Round" : room.finalEnabled && room.players.length >= 2 ? "Start the Final Showdown" : "Finish Game"} <ChevronRight className="ml-1 inline" />
           </button>}
+          {isTeacher && room.status === "results" && room.finalSettings && <div className="mt-3"><FinalToggle settings={room.finalSettings} busy={busy} onToggle={on => setFinal({ enabled: on })} onShuffle={() => setFinal({ shuffle: true })} /></div>}
         </>}
+
+        {room.status === "final_wager" && room.final && <FinalWager final={room.final} isTeacher={isTeacher} myId={user?.id} busy={busy} onWager={wager} onOpen={() => advance("next")} />}
+        {room.status === "final_question" && room.final && <FinalBoard final={room.final} isTeacher={isTeacher} myId={user?.id} seconds={timeLeft} total={room.final.seconds}
+          busy={busy} onGuess={guess} onReveal={() => advance("reveal")} code={room.code} />}
+        {(room.status === "final_results" || room.status === "finished") && room.final && <div className="mb-5"><FinalResults final={room.final} isTeacher={isTeacher} busy={busy}
+          winner={room.players[0] ? { name: room.players[0].display_name, score: room.players[0].score ?? 0 } : undefined}
+          onFinish={room.status === "final_results" ? () => advance("next") : undefined} /></div>}
 
         {room.status === "finished" && !isTeacher && <section className="mt-5 rounded-[2rem] border border-cyan-300/20 bg-cyan-500/10 p-6 text-center">
           <div className="text-5xl">🏁</div>
@@ -576,8 +644,8 @@ export default function LiveQuiz() {
           <p className="mt-1 font-semibold text-white/60">Your teacher closed the room. Your final score is below.</p>
         </section>}
 
-        {(room.status === "results" || room.status === "finished") && <section className="mt-5 rounded-[2rem] border border-white/10 bg-[#11182e] p-5 sm:p-7">
-          <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-2xl font-black"><Trophy className="text-amber-300" /> {room.status === "finished" ? "Final leaderboard" : "Live leaderboard"}</h2>{room.status !== "finished" && <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-white/45">Scores update every round</span>}</div>
+        {(room.status === "results" || room.status === "final_results" || room.status === "finished") && <section className="mt-5 rounded-[2rem] border border-white/10 bg-[#11182e] p-5 sm:p-7">
+          <div className="mb-4 flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-2xl font-black"><Trophy className="text-amber-300" /> {room.status === "finished" || room.status === "final_results" ? "Final leaderboard" : "Live leaderboard"}</h2>{room.status === "results" && <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-black text-white/45">Scores update every round</span>}</div>
           <ol className="space-y-2">{room.players.slice(0, 12).map((p, n) => <li key={p.user_id} className={"flex items-center justify-between gap-3 rounded-2xl border p-3 font-black " + (n === 0 ? "border-amber-300/25 bg-amber-400/10" : "border-white/10 bg-white/5")}>
             <span className="flex min-w-0 items-center gap-3">{n === 0 ? <Crown className="shrink-0 text-amber-300" /> : <span className="w-6 shrink-0 text-center text-white/45">{n + 1}</span>}<span className="truncate">{p.display_name}</span></span>
             <span className="rounded-full bg-black/20 px-3 py-1">{typeof p.score === "number" ? p.score.toLocaleString() : "—"}</span>

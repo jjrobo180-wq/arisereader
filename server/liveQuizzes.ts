@@ -3,6 +3,8 @@ import type { Express } from "express";
 import { randomBytes } from "node:crypto";
 import { getAdminSupabase } from "./supabase";
 import { storage } from "./storage";
+import type { FinalQuestion } from "../shared/liveFinal";
+import { FINAL_STATUSES, finalView, missingFunction, registerLiveFinalRoutes, sessionFinalQuestion } from "./liveFinal";
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const code = () => Array.from(randomBytes(6), n => alphabet[n % alphabet.length]).join("");
@@ -274,8 +276,9 @@ Rules:
   };
 }
 
-export function registerLiveQuizRoutes(app: Express, auth: any) {
-  const db = () => getAdminSupabase();
+
+export function registerLiveQuizRoutes(app: Express, auth: any, deps: { db?: () => any } = {}) {
+  const db = () => deps.db ? deps.db() : getAdminSupabase();
   const error = (res: any, issue: any) => res.status(400).json({ message: issue?.message || "Please try again." });
 
   app.get("/api/live-quizzes/presets", auth, async (req: any, res) => {
@@ -366,7 +369,8 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
         .upsert({ session_id: session.id, user_id: req.user.id, display_name: name },
           { onConflict: "session_id,user_id", ignoreDuplicates: true });
       if (joinIssue) throw joinIssue;
-      res.json({ id: session.id });
+      // A student may join after the game started: they play from the question that's open.
+      res.json({ id: session.id, late: session.status !== "lobby" });
     } catch (issue) { error(res, issue); }
   });
 
@@ -385,20 +389,29 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
       }
       const [{ data: quiz, error: quizIssue }, { data: players, error: playersIssue }] = await Promise.all([
         client.from("live_quizzes").select("title,questions").eq("id", session.quiz_id).single(),
-        client.from("live_players").select("user_id,display_name,score")
+        client.from("live_players").select("user_id,display_name,score,joined_at")
           .eq("session_id", id).order("score", { ascending: false }).order("joined_at", { ascending: true }),
       ]);
       if (quizIssue || playersIssue || !quiz) throw quizIssue || playersIssue || new Error("Quiz not found");
       const gameType = normalizeGameType(quiz.questions?.[0]?.gameType);
       const index = session.current_question;
       const question = index >= 0 ? quiz.questions[index] : null;
-      const reveal = session.status === "results" || session.status === "finished";
+      const reveal = session.status === "results" || session.status === "finished" || FINAL_STATUSES.includes(session.status);
       const { data: answers, error: answersIssue } = index >= 0
         ? await client.from("live_answers").select("user_id,choice,correct,points")
             .eq("session_id", id).eq("question_index", index)
         : { data: [], error: null };
       if (answersIssue) throw answersIssue;
       const own = (answers || []).find(a => a.user_id === req.user.id);
+      const finalAvailable = "final_enabled" in session;
+      let final: any = null;
+      if (FINAL_STATUSES.includes(session.status) || (session.status === "finished" && session.final_question)) {
+        const { data: rows, error: finalIssue } = await client.from("live_finalists")
+          .select("user_id,seat,wager,guesses,found,board_points,change").eq("session_id", id).order("seat");
+        if (finalIssue) throw finalIssue;
+        final = finalView(session, rows || [], players || [], req.user.id);
+      }
+      const nextFinal = finalAvailable ? sessionFinalQuestion(session) : null;
       res.setHeader("Cache-Control", "no-store");
       res.json({
         id,
@@ -409,7 +422,10 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
         currentQuestion: index,
         questionCount: quiz.questions.length,
         deadline: session.question_deadline,
+        startedAt: session.question_started_at,
         serverTime: new Date().toISOString(),
+        finalEnabled: finalAvailable ? session.final_enabled !== false : false,
+        final,
         question: question ? {
           prompt: question.prompt,
           options: question.options,
@@ -418,12 +434,14 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
           value: question.value || (index + 1) * 100,
           ...(reveal || isHost ? { correct: question.correct } : {}),
         } : null,
-        players: session.status === "question" && !isHost
-          ? (players || []).map(p => ({ ...p, score: null })) : players || [],
+        players: (players || []).map(({ joined_at, ...p }: any) => ({ ...p, joinedAt: joined_at,
+          ...(session.status === "question" && !isHost ? { score: null } : {}) })),
         answerCount: (answers || []).length,
         myAnswer: own ? { choice: own.choice, ...(reveal ? { correct: own.correct, points: own.points } : {}) } : null,
         ...(isHost ? {
           answerCounts: ["A", "B", "C", "D"].map(letter => (answers || []).filter(a => a.choice === letter).length),
+          // The teacher's own settings for the Showdown; the question stays behind "Show" on the class screen.
+          finalSettings: finalAvailable && nextFinal ? { enabled: session.final_enabled !== false, prompt: nextFinal.prompt, id: nextFinal.id } : null,
           board: quiz.questions.map((q: any, questionIndex: number) => ({
             index: questionIndex,
             category: String(q.category || "General"),
@@ -480,22 +498,27 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
     const action = String(req.body?.action || "");
     if (!["start", "reveal", "next"].includes(action))
       return res.status(400).json({ message: "Choose a valid live quiz action." });
+    // The step the screen was showing (a status), so a double click can't move two steps.
+    const status = ["lobby", "question", "results", ...FINAL_STATUSES].includes(String(req.body?.status)) ? String(req.body.status) : null;
     // The question the teacher's screen was showing. The database only reveals or moves on from that
     // question, so a double click or a stale screen can never skip one.
     const question = Number.isInteger(req.body?.question) ? Number(req.body.question) : null;
     const client = db();
+    let p_final: FinalQuestion | null = null;
+    if (action === "next") {
+      const { data: s } = await client.from("live_sessions").select("*").eq("id", req.params.id).maybeSingle();
+      if (s && "final_enabled" in s) p_final = sessionFinalQuestion(s);
+    }
     let { data, error: issue } = await client.rpc("live_advance_action", {
-      p_session: req.params.id,
-      p_teacher: req.user.id,
-      p_action: action,
-      p_question: question,
+      p_session: req.params.id, p_teacher: req.user.id, p_action: action, p_question: question, p_status: status, p_final,
     });
-    // Until migrations/live_advance_expected_question.sql is applied, the database function has no
-    // p_question. Check the question here instead, then use the old function.
-    if (issue && (issue.code === "PGRST202" || /p_question|could not find the function/i.test(issue.message || ""))) {
-      if (question !== null && action !== "start") {
+    // Until migrations/live_final_showdown.sql is applied, the database function has no p_status or
+    // p_final (and the live one had no p_question either). Check the question here instead, then use
+    // the old function: the game runs as before, without a Showdown.
+    if (missingFunction(issue)) {
+      if ((question !== null && action !== "start") || status !== null) {
         const { data: now } = await client.from("live_sessions").select("status,current_question,teacher_id").eq("id", req.params.id).maybeSingle();
-        if (now && now.teacher_id === req.user.id && now.current_question !== question)
+        if (now && now.teacher_id === req.user.id && ((question !== null && action !== "start" && now.current_question !== question) || (status !== null && now.status !== status)))
           return res.json({ status: now.status, currentQuestion: now.current_question, changed: false });
       }
       ({ data, error: issue } = await client.rpc("live_advance_action", { p_session: req.params.id, p_teacher: req.user.id, p_action: action }));
@@ -519,4 +542,5 @@ export function registerLiveQuizRoutes(app: Express, auth: any) {
     if (issue) return error(res, issue);
     res.json(data);
   });
+  registerLiveFinalRoutes(app, auth, db, { teacher, student });
 }
