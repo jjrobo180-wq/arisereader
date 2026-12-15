@@ -286,7 +286,7 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       const { count } = await db().from("acct_tasks").select("id", { count: "exact", head: true }).eq("space_id", spaceId).eq("archived", false);
       if ((count || 0) >= LIMITS.tasksPerSpace) return res.status(400).json({ message: "This space has as many tasks as it can hold. Remove a few first." });
       const id = newId();
-      const { error } = await db().from("acct_tasks").insert({ id, space_id: spaceId, data: t, assignee: t.assignee, created_by: userId });
+      const { error } = await db().from("acct_tasks").insert({ id, space_id: spaceId, data: t, assignee: t.assignee, created_by: userId, created_at: new Date(now()).toISOString() });
       if (error) throw error;
       if (t.assignee !== userId) {
         const asker = nameIn(members, userId);
@@ -449,7 +449,7 @@ export function registerAccountabilityRoutes(app: Express, authMiddleware: Reque
       const others = members.filter((m) => m.userId !== userId);
       const t = cleanTask({ title: asked.title, kind: "task", assignee: userId, repeat: { every: "once", date: asked.day }, due: "23:59", nag: 0, proof: "either", review: others.length > 0 }, members.map((m) => m.userId))!;
       const taskId = newId();
-      const { error } = await db().from("acct_tasks").insert({ id: taskId, space_id: spaceId, data: t, assignee: userId, created_by: userId });
+      const { error } = await db().from("acct_tasks").insert({ id: taskId, space_id: spaceId, data: t, assignee: userId, created_by: userId, created_at: new Date(now()).toISOString() });
       if (error) throw error;
       // Waiting for someone else to approve (status "done"), unless they're alone in the space.
       const status = others.length ? "done" : "approved";

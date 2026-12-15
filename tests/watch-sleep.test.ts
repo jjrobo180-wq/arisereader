@@ -50,6 +50,8 @@ test("the server: the watch's payload carries Sleep, and a tap saves it", async 
   const app: any = { get: (p: string, _a: unknown, h: any) => routes.set(`GET ${p}`, h), post: (p: string, _a: unknown, h: any) => routes.set(`POST ${p}`, h) };
   // Near the real clock: a sleep started more than 20 hours ago is dropped when the data is cleaned.
   const bed2 = Date.now() - 8 * H, wake2 = Date.now();
+  // The watch says which day it is: the morning it woke up on (here, the real one).
+  const wd = new Date(wake2), wday = `${wd.getFullYear()}-${String(wd.getMonth() + 1).padStart(2, "0")}-${String(wd.getDate()).padStart(2, "0")}`;
   let clock = bed2;
   const deps: WatchDuoDeps = {
     createSession: async () => ({ token: "t" }), nameOf: async () => "Jermaine Robinson",
@@ -62,8 +64,8 @@ test("the server: the watch's payload carries Sleep, and a tap saves it", async 
   const a = await call({ type: "start", day: "2026-12-12" });
   assert.equal(a.code, 200); assert.equal(fit.sleep.asleepAt, bed2); assert.equal(a.out.sleep.asleepAt, bed2); assert.equal(a.out.said, "Sleep well.");
   clock = wake2;
-  const b = await call({ type: "awake", day: "2026-12-13" });
-  assert.equal(fit.sleep.nights[0].date, "2026-12-13"); assert.equal(b.out.sleep.last.hours, 8); assert.equal(b.out.sleep.asleepAt, undefined);
+  const b = await call({ type: "awake", day: wday });
+  assert.equal(fit.sleep.nights[0].date, wday); assert.equal(b.out.sleep.last.hours, 8); assert.equal(b.out.sleep.asleepAt, undefined);
   assert.equal((await call({ type: "nap", day: "2026-12-13" })).code, 400);
   assert.equal((await watchDuoPayload(deps, 7, "2026-12-13")).name, "Jermaine");
   assert.match(readFileSync("server/routes.ts", "utf8"), /readFit: \(id\) => createSupabaseFitStore\(\)\.get\(id\),\n\s+saveFit: \(id, data\) => createSupabaseFitStore\(\)\.set\(id, cleanFit\(data\)\),/);
