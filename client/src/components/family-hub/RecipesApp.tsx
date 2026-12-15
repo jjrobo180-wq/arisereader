@@ -2,6 +2,7 @@
 // and a week of meals, in one app, in the To Do look (components/quiet-plugin). It replaces the Recipe box and the Meal
 // planner screens. The logic is in shared/recipes.ts; recipes, meals and the Grocery list are the family workspace's,
 // so LifeHub and FamilyHub share them. Photos: the dish's own photo when a recipe is saved from a link, or one you take.
+// Dec 14, 2026: Discover, the 500-recipe library with photos and videos (RecipeLibrary.tsx, shared/recipeLibrary.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, Camera, ChefHat, ChevronLeft, ChevronRight, Clock, Heart, Link2, Pencil, Play, Plus, Search, ShoppingCart, Sparkles, Timer, Trash2, Users, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -11,9 +12,11 @@ import { RECIPE_TAGS, addDays, addToGroceries, cookbooks, fillWeek, findRecipes,
   stepMinutes, stepsOf, tagsOf, weekDays, weekLines, weekOf, type RecipeDraft, type RecipeFilter } from "@shared/recipes";
 import type { SectionProps } from "./ui";
 import { QpButton, QpCard, QpCheck, QpChips, QpEmpty, QpField, QpHead, QpIconButton, QpPage, QpRow, QpSection, QpSheet, QpTabs, QpTag } from "../quiet-plugin/QuietKit";
+import { LibraryPage, LibraryTab } from "./RecipeLibrary";
+import { libraryToDraft, type LibraryRecipe } from "@shared/recipeLibrary";
 import "./recipes.css";
 
-type Tab = "recipes" | "books" | "week";
+type Tab = "discover" | "recipes" | "books" | "week";
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner"];
 const SLOT_NAME: Record<MealSlot, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner" };
 const TINTS = ["#fbecdd", "#e7f3f8", "#edf3ec", "#fbf3db", "#f6f3f9", "#fdebec", "#eeeae4"];
@@ -48,9 +51,12 @@ async function shrinkPhoto(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export default function RecipesApp({ family, setFamily, makeId, say, today, start = "recipes" }: SectionProps & { start?: Tab }) {
+export default function RecipesApp({ family, setFamily, makeId, say, today, start }: SectionProps & { start?: Tab }) {
   const { token } = useAuth() as { token?: string | null };
-  const [tab, setTab] = useState<Tab>(start);
+  // With nothing saved yet, Recipes opens on the library.
+  const [tab, setTab] = useState<Tab>(start ?? (family.recipes.length ? "recipes" : "discover"));
+  const [libOpen, setLibOpen] = useState<LibraryRecipe | null>(null);
+  const [libCook, setLibCook] = useState<Recipe | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RecipeFilter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -68,6 +74,12 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
   const open = recipes.find((r) => r.id === openId) ?? null;
   const cooking = recipes.find((r) => r.id === cookId) ?? null;
   const books = useMemo(() => cookbooks(recipes), [recipes]);
+  const savedTitles = useMemo(() => new Set(recipes.map((r) => r.title.toLowerCase())), [recipes]);
+  const saveFromLibrary = (r: LibraryRecipe) => {
+    if (savedTitles.has(r.title.toLowerCase())) return;
+    setFamily((f) => ({ ...f, recipes: [...f.recipes, { ...libraryToDraft(r), id: makeId() } as Recipe] }));
+    say(`${r.title} is in your recipes.`);
+  };
   const update = (id: string, fn: (r: Recipe) => Recipe) => setFamily((f) => ({ ...f, recipes: f.recipes.map((r) => (r.id === id ? fn(r) : r)) }));
   const shop = (lines: string[], what: string) => {
     let added = 0;
@@ -78,8 +90,9 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
   return <QpPage testId="recipes-app" className="rcp">
     <QpHead trail="Plugins" title="Recipes" sub={recipes.length ? `${recipes.length} recipe${recipes.length === 1 ? "" : "s"}${books.length ? ` in ${books.length} cookbook${books.length === 1 ? "" : "s"}` : ""}` : undefined}
       actions={<QpButton kind="main" onClick={() => setEditing({})} testId="recipes-new"><Plus size={16} />New recipe</QpButton>} />
-    <QpTabs value={tab} onChange={setTab} label="Recipes pages" tabs={[{ id: "recipes", label: "Recipes", testId: "recipes-tab-recipes" }, { id: "books", label: "Cookbooks", testId: "recipes-tab-books" }, { id: "week", label: "This week", testId: "recipes-tab-week" }]} />
+    <QpTabs value={tab} onChange={setTab} label="Recipes pages" tabs={[{ id: "discover", label: "Discover", testId: "recipes-tab-discover" }, { id: "recipes", label: "My recipes", testId: "recipes-tab-recipes" }, { id: "books", label: "Cookbooks", testId: "recipes-tab-books" }, { id: "week", label: "This week", testId: "recipes-tab-week" }]} />
 
+    {tab === "discover" && <LibraryTab token={token} today={today} savedTitles={savedTitles} onOpen={setLibOpen} />}
     {tab === "recipes" && <RecipeList recipes={recipes} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} onOpen={setOpenId} onNew={() => setEditing({})} onLink={() => setEditing({ source: "" })} />}
     {tab === "books" && <Books recipes={recipes} books={books} onPick={(b) => { setFilter(`book:${b}`); setQuery(""); setTab("recipes"); }} onOpen={setOpenId} />}
     {tab === "week" && <Week family={family} today={today} monday={monday} setMonday={setMonday} onOpen={setOpenId} onPlan={(date, slot) => setPlanFor({ date, slot })}
@@ -90,6 +103,9 @@ export default function RecipesApp({ family, setFamily, makeId, say, today, star
       onShop={(lines) => shop(lines, open.title)} onFav={() => update(open.id, (r) => ({ ...r, fav: !r.fav || undefined }))}
       onPlan={() => setPlanFor({ date: today, slot: "dinner", recipeId: open.id })}
       onDelete={() => { setFamily((f) => ({ ...f, recipes: f.recipes.filter((r) => r.id !== open.id), meals: f.meals.filter((m) => m.recipeId !== open.id) })); setOpenId(null); say(`${open.title} deleted.`); }} />}
+    {libOpen && !libCook && <LibraryPage r={libOpen} saved={savedTitles.has(libOpen.title.toLowerCase())} onClose={() => setLibOpen(null)} onSave={() => saveFromLibrary(libOpen)}
+      onCook={() => setLibCook({ ...libraryToDraft(libOpen), id: `library-${libOpen.id}` } as Recipe)} onShop={(lines) => shop(lines, libOpen.title)} />}
+    {libCook && <CookMode r={libCook} onClose={() => setLibCook(null)} onDone={() => { setLibCook(null); say(`Nice. Save ${libCook.title} to your recipes to keep track of when you made it.`); }} />}
     {cooking && <CookMode r={cooking} onClose={() => setCookId(null)} onDone={() => { update(cooking.id, (r) => markCooked(r, today)); setCookId(null); say(`Nice. ${cooking.title} is marked as cooked today.`); }} />}
     {editing && <Editor start={editing} books={books.map((b) => b.name)} api={api} say={say} onClose={() => setEditing(null)}
       onSave={(r) => { const id = r.id || makeId(); setFamily((f) => ({ ...f, recipes: r.id ? f.recipes.map((x) => (x.id === r.id ? { ...x, ...r } as Recipe : x)) : [...f.recipes, { ...r, id } as Recipe] })); setEditing(null); setOpenId(id); say(`${r.title} saved.`); }} />}

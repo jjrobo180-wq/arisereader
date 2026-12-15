@@ -99,7 +99,7 @@ test("a week of meals: planning, filling open dinners and its grocery list", () 
 test("the server: saving from a link and storing a photo", async () => {
   const { registerRecipeRoutes, PHOTO_MAX_BYTES } = await import("../server/recipes");
   const routes = new Map<string, (req: any, res: any) => Promise<void>>();
-  const app: any = { post: (p: string, _a: unknown, h: any) => routes.set(p, h) };
+  const app: any = { post: (p: string, _a: unknown, h: any) => routes.set(p, h), get: () => {} };
   const fetched: string[] = [], saved: [number, string][] = [];
   registerRecipeRoutes(app, (() => {}) as any, {
     fetchPage: async (u) => { fetched.push(u.toString()); return u.pathname === "/none" ? "<html></html>" : `<script type="application/ld+json">{"@type":"Recipe","name":"Tacos","image":"https://cdn.example.com/t.jpg","recipeIngredient":["1 lb beef"],"recipeInstructions":"Brown the beef."}</script>`; },
