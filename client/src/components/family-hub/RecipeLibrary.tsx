@@ -6,12 +6,31 @@ import { useEffect, useMemo, useState } from "react";
 import { ChefHat, ChevronLeft, Clock, Globe, Play, Plus, Search, ShoppingCart, Users, Video, Check } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { minutesText, scaleIngredient, stepMinutes } from "@shared/recipes";
-import { LIBRARY_CATEGORIES, recipeOfTheDay, searchLibrary, type LibraryCategory, type LibraryRecipe } from "@shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, lookupPhotos, recipeOfTheDay, searchLibrary, videoThumb, withPhotos, type LibraryCategory, type LibraryRecipe, type PhotoCredit } from "@shared/recipeLibrary";
 import { QpButton, QpCheck, QpChips, QpEmpty, QpRow, QpSection, QpTag } from "../quiet-plugin/QuietKit";
 
 type Loaded = { recipes: LibraryRecipe[]; cuisines: { name: string; count: number }[] };
 let cache: Loaded | null = null;
 let inflight: Promise<Loaded> | null = null;
+
+// If the server couldn't reach Wikipedia, the app looks the photos up itself (Wikimedia's anonymous CORS, origin=*)
+// and keeps them for a week, so the library always has its pictures.
+const PHOTO_KEY = "arise.recipeLibrary.photos.v1";
+const WEEK = 7 * 24 * 3_600_000;
+let appPhotos: Promise<Record<string, PhotoCredit>> | null = null;
+export function photosFromApp(wikis: string[]): Promise<Record<string, PhotoCredit>> {
+  appPhotos ??= (async () => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(PHOTO_KEY) || "null");
+      if (kept && Date.now() - kept.at < WEEK && kept.photos && Object.keys(kept.photos).length) return kept.photos as Record<string, PhotoCredit>;
+    } catch { /* no storage here */ }
+    const found = await lookupPhotos(wikis, async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }, { cors: true });
+    const photos = Object.fromEntries(found);
+    if (found.size) try { localStorage.setItem(PHOTO_KEY, JSON.stringify({ at: Date.now(), photos })); } catch { /* full or private */ }
+    return photos;
+  })().catch(() => ({}));
+  return appPhotos;
+}
 
 /** The library, fetched once per app session. */
 export function useRecipeLibrary(token?: string | null) {
@@ -23,7 +42,16 @@ export function useRecipeLibrary(token?: string | null) {
       .then(async (r) => { const out = await r.json().catch(() => null); if (!r.ok || !out?.recipes) throw new Error(out?.message || "The recipes couldn't load."); return out as Loaded; })
       .then((d) => { cache = d; return d; })
       .finally(() => { inflight = null; });
-    inflight.then(setData, (e) => setError(e?.message || "The recipes couldn't load. Check your connection."));
+    inflight.then((d) => { setData(d); fillPhotos(d); }, (e) => setError(e?.message || "The recipes couldn't load. Check your connection."));
+  };
+  const fillPhotos = (d: Loaded) => {
+    const missing = Array.from(new Set(d.recipes.filter((r) => !r.photo).map((r) => r.wiki)));
+    if (missing.length < 25) return; // the server has them; the few left have no free photo anywhere
+    void photosFromApp(missing).then((photos) => {
+      if (!Object.keys(photos).length) return;
+      cache = { ...d, recipes: withPhotos(d.recipes, photos) };
+      setData(cache);
+    });
   };
   useEffect(() => { if (!cache) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return { data, error, retry: load };
@@ -32,16 +60,28 @@ export function useRecipeLibrary(token?: string | null) {
 const metaOf = (r: LibraryRecipe) => [minutesText(r.minutes), r.cuisine].filter(Boolean).join(" · ");
 const DIETS = ["Video", "30 minutes", "Vegetarian", "Vegan", "Gluten-free", "Dairy-free", "Kid-friendly", "Meal prep", "Holiday"] as const;
 
-/** The dish's photo, or a soft tile while it loads or if there isn't one. */
-export function LibPhoto({ r, className = "" }: { r: LibraryRecipe; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  if (r.photo && !broken) return <img src={r.photo.src} alt="" className={`rcp-photo ${className}`} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />;
+/** The pictures to try, best first: a video recipe's card shows its video's thumbnail, everything else the dish's photo. */
+export function picturesOf(r: LibraryRecipe, video = false): string[] {
+  const dish = r.photo?.src ? [r.photo.src] : [];
+  const vid = r.video ? [videoThumb(r.video.id), videoThumb(r.video.id, "mq")] : [];
+  return video ? [...vid, ...dish] : [...dish, ...vid];
+}
+
+/** The dish's photo (or its video's thumbnail), falling back to the next picture if one fails, then a soft tile. */
+export function LibPhoto({ r, className = "", video = false }: { r: LibraryRecipe; className?: string; video?: boolean }) {
+  const pics = picturesOf(r, video), key = pics.join(" ");
+  const [at, setAt] = useState(0);
+  useEffect(() => setAt(0), [key]);
+  const next = () => setAt((n) => n + 1);
+  // YouTube answers a missing hq720 with a 120x90 grey picture rather than an error.
+  if (at < pics.length) return <img key={pics[at]} src={pics[at]} alt="" className={`rcp-photo ${className}`} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+    onError={next} onLoad={(e) => { if (e.currentTarget.naturalWidth > 0 && e.currentTarget.naturalWidth <= 120) next(); }} />;
   return <span className={`rcp-photo rcp-tile ${className}`} aria-hidden="true"><ChefHat size={28} /></span>;
 }
 
 function Card({ r, onOpen, saved }: { r: LibraryRecipe; onOpen: (r: LibraryRecipe) => void; saved: boolean }) {
   return <button type="button" className="rcp-card" onClick={() => onOpen(r)} data-testid={`lib-${r.id}`}>
-    <span className="rcp-card-pic"><LibPhoto r={r} />
+    <span className="rcp-card-pic"><LibPhoto r={r} video={!!r.video} />
       {r.video && <span className="rlib-badge" aria-label="Has a video"><Play size={11} fill="currentColor" />Video</span>}
       {saved && <span className="rcp-fav" aria-label="Saved to your recipes"><Check size={13} /></span>}
     </span>
@@ -106,7 +146,7 @@ export function LibraryPage({ r, saved, onClose, onSave, onCook, onShop }: { r: 
   const lines = r.ingredients.map((l) => scaleIngredient(l, serves / r.servings));
   const need = lines.filter((_, i) => !have.has(i));
   return <div className="qp rcp-layer" role="dialog" aria-modal="true" aria-label={r.title} data-testid="lib-page">
-    <div className={`rcp-hero ${r.photo ? "" : "is-empty"}`}><LibPhoto r={r} />
+    <div className={`rcp-hero ${r.photo || r.video ? "" : "is-empty"}`}><LibPhoto r={r} />
       <div className="rcp-hero-btns">
         <button type="button" className="rcp-round" onClick={onClose} aria-label="Back to the library" data-testid="lib-back"><ChevronLeft size={19} /></button>
       </div>
@@ -122,7 +162,11 @@ export function LibraryPage({ r, saved, onClose, onSave, onCook, onShop }: { r: 
       </div>
       {r.video && <QpSection title="Video">
         {watch ? <div className="rlib-video"><iframe src={`${API_BASE}/api/screen/player/${r.video.id}?mute=0`} title={`${r.title}: video by ${r.video.by}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen data-testid="lib-video" /></div>
-          : <button type="button" className="rlib-watch" onClick={() => setWatch(true)} data-testid="lib-watch"><span className="rlib-watch-play"><Play size={20} fill="currentColor" /></span><span><b>Watch {r.video.by} make it</b><span>Plays from YouTube</span></span><Video size={16} aria-hidden="true" /></button>}
+          : <button type="button" className="rlib-video rlib-poster" onClick={() => setWatch(true)} aria-label={`Watch ${r.video.by} make it`} data-testid="lib-watch">
+            <LibPhoto r={r} video className="rlib-poster-pic" />
+            <span className="rlib-poster-play"><Play size={24} fill="currentColor" /></span>
+            <span className="rlib-poster-by"><Video size={14} aria-hidden="true" />{r.video.by} · YouTube</span>
+          </button>}
         <p className="qp-muted rlib-video-note">The video is {r.video.by}'s own version, so amounts may differ from this recipe.</p>
       </QpSection>}
       <div className="rcp-serves">

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary } from "../shared/recipeLibrary";
+import { LIBRARY_CATEGORIES, LIBRARY_VIDEOS, libraryRecipes, libraryToDraft, libraryCuisines, recipeOfTheDay, searchLibrary, lookupPhotos as sharedLookup, videoThumb, withPhotos } from "../shared/recipeLibrary";
 import { scaleIngredient, stepsOf } from "../shared/recipes";
 import { lookupPhotos, recipeLibraryService } from "../server/recipes";
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -127,4 +127,29 @@ test("Discover in the Recipes plugin: the library first when the box is empty, v
   assert.match(lib, /Photo: <a href=\{r\.photo\.page\}/, "every photo is credited");
   assert.match(lib, /testId="lib-save"/);
   assert.doesNotMatch(lib, /window\.confirm/);
+});
+
+test("photos never silently missing: the app looks them up itself, video recipes show their YouTube thumbnail", async () => {
+  // The same lookup runs in the app, asking with Wikimedia's anonymous CORS; a failed batch is reported, not hidden.
+  const urls: string[] = [], errors: unknown[] = [];
+  await sharedLookup(["Pad thai"], async (u) => { urls.push(u); throw new Error("HTTP 403"); }, { cors: true, onError: (e) => errors.push(e) });
+  assert.match(urls[0], /^https:\/\/en\.wikipedia\.org\/w\/api\.php\?action=query&origin=\*&/);
+  assert.equal(errors.length, 1);
+  assert.equal(lookupPhotos, sharedLookup, "the server uses the shared lookup");
+  // Photos found later fill in only the recipes that have none.
+  const list = libraryRecipes().slice(0, 3);
+  const credit = { src: "https://upload.wikimedia.org/x.jpg", by: "A", license: "CC BY 4.0", page: "https://commons.wikimedia.org/wiki/File:X.jpg" };
+  const filled = withPhotos([{ ...list[0], photo: { ...credit, by: "Kept" } }, list[1], list[2]], { [list[0].wiki]: credit, [list[1].wiki]: credit });
+  assert.equal(filled[0].photo?.by, "Kept"); assert.equal(filled[1].photo?.by, "A"); assert.equal(filled[2].photo, list[2].photo);
+  assert.equal(videoThumb("qoHnwOHLiMk"), "https://i.ytimg.com/vi/qoHnwOHLiMk/hq720.jpg");
+  assert.equal(videoThumb("qoHnwOHLiMk", "mq"), "https://i.ytimg.com/vi/qoHnwOHLiMk/mqdefault.jpg");
+  const lib = read("client/src/components/family-hub/RecipeLibrary.tsx");
+  assert.match(lib, /lookupPhotos\(wikis, async \(url\) => \{ const r = await fetch\(url\);[^\n]*\{ cors: true \}\)/);
+  assert.match(lib, /if \(missing\.length < 25\) return;/);
+  assert.match(lib, /<LibPhoto r=\{r\} video=\{!!r\.video\} \/>/, "video cards show the video's thumbnail");
+  assert.match(lib, /naturalWidth <= 120\) next\(\)/, "YouTube's grey stand-in counts as missing");
+  assert.match(lib, /<LibPhoto r=\{r\} video className="rlib-poster-pic" \/>/, "the video waits behind its own thumbnail");
+  const srv = read("server/recipes.ts");
+  assert.match(srv, /console\.log\(`\[recipes\] library photos: /);
+  assert.match(srv, /"Cache-Control", "private, no-cache"/);
 });
