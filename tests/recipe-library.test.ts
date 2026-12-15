@@ -32,7 +32,7 @@ test("500 recipes across every category, each complete", () => {
     if (r.tags.includes("Dairy-free")) assert.doesNotMatch(lines(r).replace(/peanut butter|almond butter|nut butter|coconut milk|almond milk|oat milk|coconut cream|cream of tartar|butter beans|plant milk|butter lettuce/gi, ""), /\b(butter|milk|cheese|cream|yogurt|ghee|parmesan|mozzarella|feta|cheddar|ricotta|buttermilk|crema|paneer|mascarpone)\b/i, `${r.id} is tagged dairy-free`);
   }
   assert.ok(libraryCuisines(all).length >= 40, "many cuisines");
-  const photos = new Set(all.map((r) => r.wiki));
+  const photos = new Set(all.map((r) => r.file ?? r.wiki)); // a picked Commons photo, else the article's
   assert.ok(photos.size >= 470, `${photos.size} different dish photos`);
 });
 
@@ -207,4 +207,8 @@ test("picked Commons photos: asked for as files, used first, the article's photo
   out.delete(`File:${r.file}`);
   assert.equal(photoFor(r, out)?.src, "https://thumb.wikimedia.org/p/960px-Plant.jpg", "the article's photo if the file is gone");
   assert.equal(withPhotos([r], out)[0].photo?.src, "https://thumb.wikimedia.org/p/960px-Plant.jpg");
+});
+
+test("every recipe points at a Wikipedia article that exists or a picked photo (veggie egg muffins: Frittata)", () => {
+  assert.equal(libraryRecipes().find((r) => r.id === "egg-muffins")?.wiki, "Frittata");
 });

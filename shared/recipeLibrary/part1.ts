@@ -116,7 +116,7 @@ export const PART1: RecipeRow[] = [
   ["baked-oatmeal", "Blueberry baked oatmeal", "Breakfast", "American", 45, 6, "Oatmeal",
     "2 cups rolled oats|1 tsp baking powder|1 tsp cinnamon|½ tsp salt|1¾ cups milk|1 large egg|⅓ cup maple syrup|2 tbsp melted butter|1 tsp vanilla extract|1½ cups blueberries",
     "Heat the oven to 375°F and grease an 8x8 dish.|Mix the oats, baking powder, cinnamon and salt.|Whisk the milk, egg, maple syrup, butter and vanilla and stir into the oats.|Fold in most of the blueberries, pour into the dish and scatter the rest on top.|Bake 35 to 40 minutes, until set and golden.", "Vegetarian,Make-ahead,Meal prep"],
-  ["egg-muffins", "Veggie egg muffins", "Breakfast", "American", 30, 12, "Egg muffin",
+  ["egg-muffins", "Veggie egg muffins", "Breakfast", "American", 30, 12, "Frittata",
     "10 large eggs|¼ cup milk|½ tsp salt|1 cup chopped spinach|½ cup diced bell pepper|¼ cup diced onion|½ cup shredded cheddar",
     "Heat the oven to 350°F and grease a 12-cup muffin tin.|Whisk the eggs, milk and salt.|Divide the vegetables and cheese among the cups and pour the eggs over.|Bake 20 to 22 minutes, until set. They keep 4 days in the fridge.", "Vegetarian,Gluten-free,Meal prep"],
   ["chia-pudding", "Coconut chia pudding", "Breakfast", "American", 5, 2, "Chia seed",
