@@ -10,6 +10,7 @@
 // added on the server without an app build.
 import type { RecipeDraft } from "./recipes";
 import { PART1 } from "./recipeLibrary/part1";
+import { PHOTO_FILES } from "./recipeLibrary/photos";
 import { PART2 } from "./recipeLibrary/part2";
 import { PART3 } from "./recipeLibrary/part3";
 import { PART4 } from "./recipeLibrary/part4";
@@ -33,6 +34,8 @@ export type LibraryRecipe = {
   id: string; title: string; category: LibraryCategory; cuisine: string; minutes: number; servings: number;
   /** The English Wikipedia article about the dish, whose photo is shown. */
   wiki: string;
+  /** A photo picked on Commons (shared/recipeLibrary/photos.ts) when the article's isn't the dish. */
+  file?: string;
   ingredients: string[]; steps: string[]; tags: string[];
   video?: LibraryVideo;
   /** Filled in by the server. */
@@ -82,7 +85,7 @@ export function fromRow(r: RecipeRow): LibraryRecipe {
   const t = split(tags, ",");
   if (minutes <= 30 && !t.includes("30 minutes")) t.push("30 minutes");
   const v = LIBRARY_VIDEOS[id];
-  return { id, title, category, cuisine, minutes, servings, wiki, ingredients: split(ingredients, "|"), steps: split(steps, "|"), tags: t, ...(v ? { video: v } : {}) };
+  return { id, title, category, cuisine, minutes, servings, wiki, ...(PHOTO_FILES[id] ? { file: PHOTO_FILES[id] } : {}), ingredients: split(ingredients, "|"), steps: split(steps, "|"), tags: t, ...(v ? { video: v } : {}) };
 }
 
 let all: LibraryRecipe[] | null = null;
@@ -170,7 +173,9 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
     return q;
   };
   const thumbs = new Map<string, { src: string; file: string; page: string }>();
-  const unique = Array.from(new Set(titles));
+  // "File:Name.jpg" asks for that Commons file itself; anything else is a Wikipedia article (its lead photo).
+  const direct = Array.from(new Set(titles.filter((t) => t.startsWith("File:"))));
+  const unique = Array.from(new Set(titles.filter((t) => !t.startsWith("File:"))));
   for (let i = 0; i < unique.length; i += 50) {
     const chunk = unique.slice(i, i + 50);
     let q: Awaited<ReturnType<typeof queryAll>>;
@@ -187,12 +192,13 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
       if (p?.thumbnail?.source && p?.pageimage && WIKI_PICTURE.test(p.thumbnail.source)) thumbs.set(t, { src: String(p.thumbnail.source).replace(/\?utm_[^#]*$/, ""), file: String(p.pageimage), page: String(p.title) });
     }
   }
-  const files = Array.from(new Set(Array.from(thumbs.values(), (v) => v.file)));
-  const credit = new Map<string, { by: string; license: string; page: string }>();
+  const key = (f: string) => f.replace(/^File:/, "").replace(/ /g, "_");
+  const files = Array.from(new Set([...Array.from(thumbs.values(), (v) => v.file), ...direct.map(key)]));
+  const credit = new Map<string, { by: string; license: string; page: string; src: string }>();
   for (let i = 0; i < files.length; i += 25) {
     const chunk = files.slice(i, i + 25).map((f) => `File:${f.replace(/_/g, " ")}`);
     let q: Awaited<ReturnType<typeof queryAll>>;
-    try { q = await queryAll(`${COMMONS_API}?action=query${cors}&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
+    try { q = await queryAll(`${COMMONS_API}?action=query${cors}&format=json&formatversion=2&prop=imageinfo&iiprop=extmetadata%7Curl&iiurlwidth=960&iiextmetadatafilter=Artist%7CLicenseShortName&titles=${encodeURIComponent(chunk.join("|"))}`); }
     catch (e) { opts.onError?.(e); continue; }
     const back = new Map<string, string>();
     for (const n of q.normalized) if (n?.from && n?.to) back.set(n.to, n.from);
@@ -201,12 +207,18 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
       const license = plain(info.extmetadata?.LicenseShortName?.value);
       if (!FREE_LICENSE.test(license)) continue;
       const title = back.get(p.title) ?? p.title;
-      credit.set(String(title).replace(/^File:/, "").replace(/ /g, "_"), { by: plain(info.extmetadata?.Artist?.value).slice(0, 80) || "Wikimedia Commons", license: license.slice(0, 40), page: String(info.descriptionurl ?? "") });
+      credit.set(key(String(title)), { by: plain(info.extmetadata?.Artist?.value).slice(0, 80) || "Wikimedia Commons", license: license.slice(0, 40), page: String(info.descriptionurl ?? ""),
+        src: String(info.thumburl ?? info.url ?? "").replace(/\?utm_[^#]*$/, "") });
     }
   }
+  const onCommons = (c?: { page: string }) => !!c && /^https:\/\/commons\.wikimedia\.org\//.test(c.page);
   for (const [t, th] of thumbs) {
-    const c = credit.get(th.file.replace(/ /g, "_"));
-    if (c && /^https:\/\/commons\.wikimedia\.org\//.test(c.page)) out.set(t, { src: th.src, ...c });
+    const c = credit.get(key(th.file));
+    if (c && onCommons(c)) out.set(t, { src: th.src, by: c.by, license: c.license, page: c.page });
+  }
+  for (const t of direct) {
+    const c = credit.get(key(t));
+    if (c && onCommons(c) && WIKI_PICTURE.test(c.src)) out.set(t, { src: c.src, by: c.by, license: c.license, page: c.page });
   }
   return out;
 }
@@ -214,8 +226,17 @@ export async function lookupPhotos(titles: string[], getJson: (url: string) => P
 /** A YouTube video's own thumbnail: hq720 (1280x720) is there for HD videos; mq (320x180) for every video. Both 16:9. */
 export const videoThumb = (id: string, size: "hq720" | "mq" = "hq720") => `https://i.ytimg.com/vi/${encodeURIComponent(id)}/${size === "hq720" ? "hq720" : "mqdefault"}.jpg`;
 
-/** The recipes with the photos found for their articles (ones that already have a photo keep it). */
+/** What to look up for a recipe's photo: its picked Commons file, if it has one, and its article. */
+export const photoKeys = (r: LibraryRecipe): string[] => (r.file ? [`File:${r.file}`, r.wiki] : [r.wiki]);
+
+/** A recipe's photo among those found: the picked file first, else the article's. */
+export function photoFor(r: LibraryRecipe, photos: Map<string, PhotoCredit> | Record<string, PhotoCredit>): PhotoCredit | undefined {
+  const get = (k: string) => (photos instanceof Map ? photos.get(k) : photos[k]);
+  for (const k of photoKeys(r)) { const p = get(k); if (p) return p; }
+  return undefined;
+}
+
+/** The recipes with the photos found for them (ones that already have a photo keep it). */
 export function withPhotos(list: LibraryRecipe[], photos: Map<string, PhotoCredit> | Record<string, PhotoCredit>): LibraryRecipe[] {
-  const get = (w: string) => (photos instanceof Map ? photos.get(w) : photos[w]);
-  return list.map((r) => (r.photo || !get(r.wiki) ? r : { ...r, photo: get(r.wiki) }));
+  return list.map((r) => { if (r.photo) return r; const p = photoFor(r, photos); return p ? { ...r, photo: p } : r; });
 }
