@@ -53,6 +53,7 @@ import Recaps from "@/components/family-hub/Recaps";
 import { useFamilyTransfer } from "@/lib/useFamilyTransfer";
 import type { HubWorkspace } from "@shared/hubMove";
 import { JOIN_PENDING_KEY, linksApi } from "@/lib/profileLinks";
+import { FP_JOIN_PENDING_KEY, FP_OPEN_KEY } from "@shared/familyPhotos";
 import StickyBoard, { ADD_STICKY_EVENT } from "@/components/family-hub/StickyBoard";
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import KitPlugin from "@/components/plugin-kit/KitPlugin";
@@ -572,6 +573,17 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     let t = ""; try { t = localStorage.getItem(JOIN_PENDING_KEY) || ""; } catch { /* none */ }
     if (/^[a-f0-9]{44}$/.test(t)) navigate(`/join/${t}`);
   }, [user?.id]);
+  // A Family Photos link opened while signed out (pages/FamilyPhotosShare.tsx): once they're in, they join that
+  // family's feed and the plugin opens on it, so videos, hearts and comments work for them right away.
+  useEffect(() => {
+    if (!user || !token) return;
+    let t = ""; try { t = localStorage.getItem(FP_JOIN_PENDING_KEY) || ""; localStorage.removeItem(FP_JOIN_PENDING_KEY); } catch { /* none */ }
+    if (!/^[A-Za-z0-9_-]{20,40}$/.test(t)) return;
+    fetch(`${API_BASE}/api/family-photos/join`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ token: t }) })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => { if (!ok || !d?.feed) return; try { localStorage.setItem(FP_OPEN_KEY, d.feed); } catch { /* opens on their own feed */ } navigate(`${location.split("?")[0] || "/lifehub"}?go=pro&app=family-photos`); })
+      .catch(() => { /* the link still works later */ });
+  }, [user?.id, token]);
   // Cooked, Cooked PT, Arise Notes and Podster opened from a link or a notification: the page, episode or
   // trainer's invite to open them on (#/to-do?go=podster&s=…&e=…, go=cooked&coach=…, go=arisenotes&page=record).
   const [superStart, setSuperStart] = useState<{ app: SuperAppId; page: string | null; s: string | null; e: string | null; coach: string | null; at: number } | null>(null);

@@ -115,6 +115,8 @@ const MeetingPoll = lazyPage(() => import("./pages/MeetingPoll"));
 const RecoveryReferral = lazyPage(() => import("./pages/RecoveryReferral"));
 const FillForm = lazyPage(() => import("./pages/FillForm"));
 const LessonPlansPublic = lazyPage(() => import("./pages/LessonPlansPublic"));
+// Family Photos' share link (no account): the family's feed, and Add photos for guests. The website's page only.
+const FamilyPhotosShare = lazyPage(() => import("./pages/FamilyPhotosShare"));
 const TodoShare = lazyPage(() => import("./pages/TodoShare"));
 const JoinFamily = lazyPage(() => import("./pages/JoinFamily"));
 const DropReceive = lazyPage(() => import("./pages/DropReceive"));
@@ -786,6 +788,9 @@ function AppRoutes() {
       </Route>
       <Route path="/plans/:token">
         <LessonPlansPublic />
+      </Route>
+      <Route path="/family-photos/:token">
+        <FamilyPhotosShare />
       </Route>
       <Route path="/join/:token">
         <JoinFamily />

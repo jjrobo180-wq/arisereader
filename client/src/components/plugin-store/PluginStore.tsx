@@ -20,7 +20,7 @@ import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft } from "lucide-react";
 import { Music as MusicTile5, Radio as RadioTile5 } from "lucide-react";
-import { Images as ImagesTile } from "lucide-react";
+import { Images as ImagesTile, Camera as CameraTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, Palette as PaletteTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
   Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronLeft,
@@ -65,6 +65,7 @@ export const ICONS: Record<string, LucideIcon> = {
   GraduationCap, Handshake, HeartPulse, Landmark, Mail, MessageCircle, Newspaper, Pill, Plane, Smile, SmilePlus, Sparkles, StickyNote, Target, Timer,
   Users, Vote, Wallet, NotebookPen, Hourglass, ShoppingCart, Wind, Quote, History, TrendingUp, Shuffle, HeartHandshake, BookOpenText, Link2, Sun, Trophy, FileSignature,
   Images: ImagesTile, // Arise Memories
+  Camera: CameraTile, // Family Photos
   ArrowLeftRight: ArrowLeftRightTile, BookOpen: BookOpenTile, Cake: CakeTile, Car: CarTile, ChefHat: ChefHatTile, CloudSun: CloudSunTile, CreditCard: CreditCardTile, Flower2: Flower2Tile, Gift: GiftTile, Heart: HeartTile, Mountain: MountainTile, PawPrint: PawPrintTile, Phone: PhoneTile, PiggyBank: PiggyBankTile, Repeat: RepeatTile, Tv: TvTile, UtensilsCrossed: UtensilsCrossedTile, Wrench: WrenchTile,
   Table: TableTile, FileText: FileTextTile, Presentation: PresentationTile, Palette: PaletteTile, FileClock: FileClockTile, FileUser: ContactTile, BookCopy: BookCopyTile, QrCode: QrCodeTile,
   BarChart3: BarChart3Fit, CalendarHeart: CalendarHeartFit, Footprints: FootprintsFit, MapPin: MapPinFit, PersonStanding: PersonStandingFit, Route: RouteFit, ScanFace: ScanFaceFit, UserCheck: UserCheckFit, Zap: ZapFit,

@@ -160,8 +160,8 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     const mini = new Set(all.filter((p) => p.tier === "mini").map((p) => p.name));
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
-    // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes on
-    // Dec 14 (the owner asked for them).
+    // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
+    // Family Photos on Dec 14 (the owner asked for them).
     assert.ok(premium.size < 45 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
