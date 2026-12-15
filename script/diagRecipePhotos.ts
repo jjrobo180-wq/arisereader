@@ -1,25 +1,17 @@
-// Temporary: Commons photo candidates for recipes whose article photo isn't the dish (run on a GitHub runner).
-import { readFileSync } from "node:fs";
+// Temporary: checks every picked Commons file exists, is free, and has a 960px picture (run on a GitHub runner).
+import { PHOTO_FILES } from "./diagPhotos";
 const UA = "AriseToDo/1.0 (https://arisetodo.com; recipe photos)";
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const get = async (u: string): Promise<any> => {
-  for (let k = 0; k < 3; k++) {
-    const r = await fetch(u, { headers: { "User-Agent": UA } });
-    const t = await r.text();
-    try { const j = JSON.parse(t); if (!j.error) { await sleep(6000); return j; } console.log("ERR", JSON.stringify(j.error).slice(0, 200)); } catch { console.log("HTTP", r.status, t.slice(0, 120)); }
-    await sleep(20000 * (k + 1));
+const free = /^(cc|public domain|pd|cc0|gfdl|attribution|no restrictions|copyrighted free use)/i;
+const entries = Object.entries(PHOTO_FILES);
+for (let i = 0; i < entries.length; i += 25) {
+  const chunk = entries.slice(i, i + 25);
+  const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=960&iiextmetadatafilter=LicenseShortName&titles=${encodeURIComponent(chunk.map(([, f]) => "File:" + f).join("|"))}`;
+  const j: any = await (await fetch(u, { headers: { "User-Agent": UA } })).json();
+  const norm = new Map((j.query?.normalized ?? []).map((n: any) => [n.to, n.from]));
+  const pages = new Map((j.query?.pages ?? []).map((p: any) => [norm.get(p.title) ?? p.title, p]));
+  for (const [id, f] of chunk) {
+    const p: any = pages.get("File:" + f); const ii = p?.imageinfo?.[0]; const lic = ii?.extmetadata?.LicenseShortName?.value ?? "";
+    console.log(`CHK ${p && !p.missing && ii && free.test(lic) && ii.thumburl ? "OK " : "BAD"} ${id} | ${f} | ${lic} | ${ii?.thumburl ?? (p?.missing ? "missing" : "?")}`);
   }
-  return null;
-};
-const API = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2";
-const free = /^(cc|public domain|pd|cc0|attribution|no restrictions|copyrighted free use)/i;
-for (const line of readFileSync("script/diagQueries.txt", "utf8").trim().split("\n")) {
-  const [id, q] = line.split("|");
-  const s = await get(`${API}&list=search&srnamespace=6&srlimit=15&srsearch=${encodeURIComponent(q)}`);
-  const titles = (s?.query?.search ?? []).map((r: any) => r.title);
-  if (!titles.length) { console.log(`CAND ${id} | NONE`); continue; }
-  const ii = await get(`${API}&prop=imageinfo&iiprop=size%7Cextmetadata&iiextmetadatafilter=LicenseShortName&titles=${encodeURIComponent(titles.join("|"))}`);
-  const byTitle = new Map((ii?.query?.pages ?? []).map((p: any) => [p.title, p]));
-  const ok = titles.map((t: string) => byTitle.get(t) as any).filter((p: any) => /\.(jpe?g|png)$/i.test(p?.title ?? "") && p?.imageinfo?.[0] && free.test(String(p.imageinfo[0].extmetadata?.LicenseShortName?.value ?? "")) && p.imageinfo[0].width >= 500);
-  console.log(`CAND ${id} | ${ok.slice(0, 8).map((p: any) => `${p.title.replace(/^File:/, "")} (${p.imageinfo[0].width})`).join(" ;; ")}`);
+  await new Promise((r) => setTimeout(r, 1500));
 }
