@@ -31,7 +31,7 @@ import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import LinkPage from "@/components/family-hub/LinkPage";
 import LinkedProfiles from "@/components/family-hub/LinkedProfiles";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
-import MealPlanner from "@/components/family-hub/MealPlanner";
+import RecipesApp from "@/components/family-hub/RecipesApp";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
 import Meditate from "@/components/family-hub/Meditate";
 import Members from "@/components/family-hub/Members";
@@ -46,7 +46,6 @@ import Pills from "@/components/family-hub/Pills";
 import Polls from "@/components/family-hub/Polls";
 import Quotes from "@/components/family-hub/Quotes";
 import Randomizer from "@/components/family-hub/Randomizer";
-import Recipes from "@/components/family-hub/Recipes";
 import Relationships from "@/components/family-hub/Relationships";
 import Routines from "@/components/family-hub/Routines";
 import SavingsJars from "@/components/family-hub/SavingsJars";
@@ -109,8 +108,10 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   gratitude: (p) => <Gratitude {...p} />,
   focus: (p) => <Focus {...p} />,
   bucket: (p) => <Collection kind="bucket" {...p} />,
-  recipes: (p) => <Recipes {...p} />,
-  meals: (p) => <MealPlanner {...p} />,
+  // Recipes (Dec 14, 2026): one app for the recipe box, cookbooks, cook mode and the week of meals; the Meal planner
+  // opens it on This week.
+  recipes: (p) => <RecipesApp {...p} />,
+  meals: (p) => <RecipesApp {...p} start="week" />,
   upkeep: (p) => <CareTracker kind="upkeep" {...p} />,
   plants: (p) => <CareTracker kind="plants" {...p} />,
   birthdays: (p) => <Birthdays {...p} />,

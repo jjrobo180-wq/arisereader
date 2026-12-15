@@ -55,10 +55,11 @@ export const BUNDLES: Bundle[] = [
   {
     id: "kitchen", section: "kitchen", name: "Kitchen", category: "Kitchen", icon: "ChefHat", color: "#ea580c",
     tagline: "Plan meals, shop, cook",
-    description: "Plan the week, tap once to put what you need on your shopping list, and shop with one clean checklist. Your recipes live right here too. Add a pantry, freezer or kitchen timers if you want them.",
-    features: ["Plan the week in a glance", "One-tap shopping list from your plan or a recipe", "A clean, sorted checklist", "Recipes, pantry, freezer and timers if you want them"],
-    pickerTitle: "Extras for your kitchen", pickerIntro: "Shop, Plan and Recipes are always here. Add anything else you would use.",
-    fixed: ["meals", "grocery", "recipes"],
+    description: "Plan the week, tap once to put what you need on your shopping list, and shop with one clean checklist. Add a pantry, freezer or kitchen timers if you want them. Your recipes, with cook mode, are in the Recipes plugin.",
+    features: ["Plan the week in a glance", "One-tap shopping list from your plan", "A clean, sorted checklist", "Pantry, freezer and timers if you want them"],
+    pickerTitle: "Extras for your kitchen", pickerIntro: "Shop and Plan are always here. Add anything else you would use.",
+    // Recipes left the Kitchen for a Premium plugin of its own (Dec 14, 2026).
+    fixed: ["meals", "grocery"],
     groups: [
       { title: "Add to your kitchen", members: [
         { id: "timers", label: "Timers", detail: "Run several kitchen timers at once" },

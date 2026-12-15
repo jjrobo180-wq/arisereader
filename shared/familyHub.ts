@@ -213,7 +213,10 @@ export type LinkPage = { title: string; bio: string; links: PageLink[]; style?: 
 export type Habit = { id: string; name: string; emoji: string; color: string; days: string[] };
 export type GratitudeDay = { id: string; date: string; items: string[] };
 export type FocusLog = { id: string; date: string; minutes: number };
-export type Recipe = { id: string; title: string; ingredients: string[]; steps: string; tags: string; servings: number; minutes: number };
+export type Recipe = { id: string; title: string; ingredients: string[]; steps: string; tags: string; servings: number; minutes: number;
+  /** Recipes (shared/recipes.ts, Dec 14, 2026): the cookbook it's filed in, a favorite, a photo of the dish (an https
+   *  address), where it came from, your notes, and the days it was cooked (newest first). */
+  book?: string; fav?: boolean; photo?: string; source?: string; notes?: string; cooked?: string[] };
 export type MealSlot = "breakfast" | "lunch" | "dinner";
 export type PlannedMeal = { id: string; date: string; slot: MealSlot; text: string; recipeId: string; /** Estimated cost of this meal in dollars. */ cost?: number; /** Adult servings it feeds. */ serves?: number };
 /** Something that needs doing every so often: home upkeep, plants, a car or a pet. */
@@ -764,7 +767,12 @@ export function cleanFamily(input: unknown): Family {
     recipes: rows(raw.recipes, LIMITS.recipes, (r) => {
       const title = typedEnd(str(r.title, 120));
       const ingredients = Array.isArray(r.ingredients) ? r.ingredients.filter((x: unknown) => typeof x === "string" && x.trim()).map((x: string) => x.trim().slice(0, 120)).slice(0, 80) : [];
-      return title ? { id: id(r.id), title, ingredients, steps: str(r.steps, 8000), tags: str(r.tags, 120), servings: int(r.servings, 0, 100), minutes: int(r.minutes, 0, 2000) } : null;
+      if (!title) return null;
+      const book = str(r.book, 60), photo = str(r.photo, 600), source = str(r.source, 600), notes = str(r.notes, 4000);
+      const cooked = Array.isArray(r.cooked) ? [...new Set(r.cooked.map((d: unknown) => day(d)).filter(Boolean) as string[])].sort().reverse().slice(0, 60) : [];
+      return { id: id(r.id), title, ingredients, steps: str(r.steps, 8000), tags: str(r.tags, 120), servings: int(r.servings, 0, 100), minutes: int(r.minutes, 0, 2000),
+        ...(book ? { book } : {}), ...(r.fav === true ? { fav: true } : {}), ...(/^https:\/\/[^\s"'<>]+$/i.test(photo) ? { photo } : {}),
+        ...(/^https?:\/\/[^\s"'<>]+$/i.test(source) ? { source } : {}), ...(notes ? { notes } : {}), ...(cooked.length ? { cooked } : {}) };
     }),
     meals: rows(raw.meals, LIMITS.meals, (r) => {
       const date = day(r.date), text = typedEnd(str(r.text, 120));
