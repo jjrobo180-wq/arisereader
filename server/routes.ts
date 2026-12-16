@@ -2434,7 +2434,11 @@ export async function registerRoutes(
     // An admin previewing the site as a student sees it unlocked.
     premium: (user, req) => (req?.adminPreview ? Promise.resolve(true) : plans.isPremium(user)),
   });
-  registerClubAriseRoutes(app, authMiddleware);
+  // Arise Arcade in the hubs: grown-ups challenge only people they know (their Chat people, teams and family).
+  {
+    const arcadeKv = supabaseKV(getAdminSupabase);
+    registerClubAriseRoutes(app, authMiddleware, { peopleOf: (userId) => chatPeopleOf(arcadeKv, userId), notify: (userId, message) => notifyUser(userId, message) });
+  }
   registerAriseNewsRoutes(app, authMiddleware);
   registerReadsRoutes(app);
   registerBuildWorldRoutes(app, authMiddleware);

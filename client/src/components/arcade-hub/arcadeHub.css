@@ -1,0 +1,174 @@
+/* Arise Arcade in the hubs: the arcade dressed as part of Arise To Do (Dec 15, 2026).
+   Its colors come from the hub, in this order: the look the person picked (--an-*, HubLook.tsx), the hub's theme
+   (--hub-*), then night mode, then the hub's plain light colors. Every arcade screen (arcade.css) reads --ax-*, so
+   setting those here turns the dark neon arcade into the hub's own cards, type and accent. The real board games keep
+   their materials (the wooden checkers board, Reversi's felt, the go board, playing cards): they look like the objects. */
+
+.ax-hub {
+  --axh-bg: #f7f7f5; --axh-card: #ffffff; --axh-raised: #f1f1ef; --axh-line: #e6e5e1;
+  --axh-ink: #1f1e1c; --axh-muted: #5f5e5a; --axh-faint: #77766f;
+  --axh-accent: #5b4bd6; --axh-on-accent: #ffffff; --axh-good: #15803d; --axh-warn: #9a5b00; --axh-warn-soft: #fff4dc; --axh-bad: #b42318; --axh-bad-soft: #fde8e6;
+  --axh-shadow: 0 1px 2px rgba(15, 15, 15, .05), 0 8px 24px -16px rgba(15, 15, 15, .3);
+}
+:is(.todo-night, .hub-night, .hub-look-dark) .ax-hub {
+  --axh-bg: #191919; --axh-card: #202020; --axh-raised: #2c2c2c; --axh-line: #343434;
+  --axh-ink: #ededeb; --axh-muted: #c9c9c6; --axh-faint: #a3a29e;
+  --axh-accent: #a89bff; --axh-on-accent: #16112f; --axh-good: #6ee7a8; --axh-warn: #ffd27a; --axh-warn-soft: #3a2d14; --axh-bad: #ff9d94; --axh-bad-soft: #3d1c19;
+  --axh-shadow: 0 10px 28px -16px rgba(0, 0, 0, .8);
+}
+.ax-hub, .ax-hub .ax-root {
+  --hb: var(--an-bg, var(--hub-bg, var(--axh-bg)));
+  --hc: var(--an-card, var(--hub-surface, var(--axh-card)));
+  --hr: color-mix(in srgb, var(--hc) 88%, var(--hi) 6%);
+  --hl: var(--an-line, var(--hub-border, var(--axh-line)));
+  --hi: var(--an-ink, var(--hub-text, var(--axh-ink)));
+  --hm: var(--an-muted, var(--hub-text-soft, var(--axh-muted)));
+  --hf: var(--an-faint, var(--axh-faint));
+  --ha: var(--an-violet, var(--hub-accent, var(--axh-accent)));
+  --hoa: var(--an-on-accent, var(--hub-accent-foreground, var(--axh-on-accent)));
+  --hsoft: color-mix(in srgb, var(--ha) 12%, var(--hc));
+  --hrad: var(--an-radius, 16px);
+  --hfont: var(--an-font, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif);
+  --hshadow: var(--an-shadow, var(--axh-shadow));
+  /* What the arcade's screens read. */
+  --ax-night: var(--hb); --ax-night-2: var(--hc); --ax-panel: var(--hc); --ax-panel-2: var(--hr); --ax-line: var(--hl);
+  --ax-ink: var(--hi); --ax-dim: var(--hm); --ax-faint: var(--hf);
+  --ax-cyan: var(--ha); --ax-pink: var(--ha); --ax-gold: #e9a417; --ax-green: var(--axh-good); --ax-red: var(--axh-bad);
+  --ax-display: var(--hfont); --ax-body: var(--hfont);
+  color: var(--hi); font-family: var(--hfont);
+}
+
+/* ─── The arcade's own home (ArcadeApp.tsx) ────────────────────────────────── */
+.ax-home { padding: 4px 0 40px; }
+.ax-home *, .axh-scrim * { box-sizing: border-box; }
+.axh-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 14px; }
+.axh-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--hf); }
+.axh-title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 34px); font-weight: 750; letter-spacing: -.02em; line-height: 1.1; color: var(--hi); font-family: var(--an-serif, var(--hfont)); }
+.axh-sub { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--hm); }
+.axh-search { position: relative; flex: 0 1 320px; min-width: 200px; }
+.axh-search svg { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--hf); pointer-events: none; }
+.axh-search input { width: 100%; height: 42px; padding: 0 14px 0 38px; border-radius: 999px; border: 1px solid var(--hl); background: var(--hc); color: var(--hi); font: inherit; font-size: 15px; outline: none; }
+.axh-search input:focus-visible { border-color: var(--ha); box-shadow: 0 0 0 3px var(--hsoft); }
+.axh-search input::placeholder { color: var(--hf); }
+.axh-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+.axh-chips::-webkit-scrollbar { display: none; }
+.axh-chips button { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--hl); background: var(--hc); color: var(--hm); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.axh-chips button[aria-pressed="true"] { background: var(--hi); border-color: var(--hi); color: var(--hc); }
+.axh-chips button:focus-visible, .axh-card:focus-visible, .axh-btn:focus-visible, .axh-levels button:focus-visible, .axh-close:focus-visible { outline: 3px solid var(--ha); outline-offset: 2px; }
+.axh-section { margin-top: 26px; }
+.axh-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.axh-shelf-head span { font-size: 14px; color: var(--hf); }
+.axh-h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; color: var(--hi); }
+.axh-h3 { margin: 20px 0 8px; font-size: 15px; font-weight: 700; color: var(--hi); }
+.axh-grid { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.axh-card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; text-align: left; border-radius: var(--hrad); overflow: hidden; border: 1px solid var(--hl); background: var(--hc); color: var(--hi); font: inherit; cursor: pointer; box-shadow: var(--hshadow); transition: transform .15s ease, box-shadow .15s ease; }
+.axh-card:hover { transform: translateY(-2px); box-shadow: var(--hshadow), 0 0 0 2px color-mix(in srgb, var(--game) 45%, transparent); }
+.axh-art { position: relative; display: block; aspect-ratio: 4 / 3; overflow: hidden; background: color-mix(in srgb, var(--game) 22%, var(--hc)); }
+.axh-art > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.axh-art-plain { background: linear-gradient(160deg, color-mix(in srgb, var(--game) 55%, #fff), var(--game)); }
+.axh-card-text { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.axh-card-text b { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
+.axh-card-text span { font-size: 13.5px; line-height: 1.3; color: var(--hm); }
+.axh-card-text small { margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--hf); }
+.axh-empty { margin: 40px 0; text-align: center; color: var(--hm); }
+.axh-invites { display: grid; gap: 8px; margin-top: 10px; }
+.axh-invite { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 12px; border-radius: var(--hrad); background: var(--hsoft); border: 1px solid color-mix(in srgb, var(--ha) 35%, var(--hl)); }
+.axh-mini-art { position: relative; width: 48px; height: 40px; border-radius: 10px; overflow: hidden; flex: none; background: var(--hr); }
+.axh-mini-art > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.axh-invite-text { flex: 1 1 200px; font-size: 15px; color: var(--hi); }
+.axh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hl); background: var(--hc); color: var(--hi); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.axh-btn:disabled { opacity: .5; cursor: default; }
+.axh-primary { background: var(--ha); border-color: var(--ha); color: var(--hoa); }
+.axh-wide { width: 100%; min-height: 46px; margin-top: 10px; font-size: 15px; }
+
+/* The game's page: a side sheet on a computer, a bottom sheet on a phone. */
+.axh-scrim { position: fixed; inset: 0; z-index: 70; display: flex; justify-content: flex-end; background: rgba(15, 15, 15, .32); animation: axh-fade .15s ease-out; }
+@keyframes axh-fade { from { opacity: 0; } }
+.axh-sheet { width: min(440px, 100%); height: 100%; overflow-y: auto; background: var(--hc); color: var(--hi); font-family: var(--hfont); border-left: 1px solid var(--hl); box-shadow: -24px 0 60px -30px rgba(0, 0, 0, .45); animation: axh-in .2s ease-out; }
+@keyframes axh-in { from { transform: translateX(24px); opacity: 0; } }
+.axh-sheet-art { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: color-mix(in srgb, var(--game) 25%, var(--hc)); }
+.axh-sheet-art > :not(button) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.axh-close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; border: 0; background: color-mix(in srgb, var(--hc) 88%, transparent); color: var(--hi); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.axh-close svg { width: 18px; height: 18px; }
+.axh-sheet-body { padding: 18px 20px 28px; }
+.axh-sheet-title { margin: 4px 0 0; font-size: 28px; font-weight: 750; letter-spacing: -.02em; line-height: 1.1; font-family: var(--an-serif, var(--hfont)); }
+.axh-how { margin: 0; padding-left: 20px; color: var(--hm); font-size: 15px; line-height: 1.55; }
+.axh-how li::marker { color: var(--hf); font-weight: 700; }
+.axh-levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 999px; background: var(--hr); }
+.axh-levels button { height: 36px; border-radius: 999px; border: 0; background: transparent; color: var(--hm); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.axh-levels button[aria-pressed="true"] { background: var(--hc); color: var(--hi); box-shadow: 0 1px 3px rgba(0, 0, 0, .14); }
+.axh-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.axh-people li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 14px; background: var(--hr); }
+.axh-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px; background: var(--hsoft); color: var(--ha); font-weight: 700; font-size: 14px; flex: none; }
+.axh-person { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
+.axh-note { margin: 10px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--hf); }
+.axh-alert { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--axh-bad-soft); color: var(--axh-bad); font-size: 14px; font-weight: 600; }
+@media (max-width: 640px) {
+  .axh-scrim { align-items: flex-end; }
+  .axh-sheet { height: auto; max-height: 90dvh; border-left: 0; border-top: 1px solid var(--hl); border-radius: 22px 22px 0 0; animation-name: axh-up; }
+  @keyframes axh-up { from { transform: translateY(30px); opacity: 0; } }
+  .axh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .axh-search { flex-basis: 100%; }
+}
+
+/* ─── A game being played: the arcade's match screen in the hub's clothes ──── */
+.ax-hub-stage { position: relative; height: calc(100dvh - 150px); min-height: 520px; border-radius: var(--hrad); overflow: hidden; border: 1px solid var(--hl); background: var(--hb); }
+@media (max-width: 640px) { .ax-hub-stage { height: calc(100dvh - 110px); border-radius: 0; border-left: 0; border-right: 0; } }
+.ax-hub .ax-root { z-index: 1; background: var(--hb) !important; background-image: none !important; }
+.ax-hub .ax-game { background: var(--hb); }
+.ax-hub .ax-btn { min-height: 42px; border-radius: 999px; font-weight: 650; letter-spacing: 0; box-shadow: none; }
+.ax-hub .ax-btn-primary, .ax-hub .ax-btn-live { background: var(--ha); color: var(--hoa) !important; box-shadow: none; }
+.ax-hub .ax-btn-gold { background: var(--ax-gold); color: #2b1d00 !important; box-shadow: none; }
+.ax-hub .ax-btn-ghost, .ax-hub .ax-icon-btn { background: var(--hc); border: 1px solid var(--hl) !important; color: var(--hi); }
+.ax-hub .ax-btn-ghost:not(:disabled):hover, .ax-hub .ax-icon-btn:hover { background: var(--hr); }
+.ax-hub .ax-icon-btn { border-radius: 999px; }
+.ax-hub .ax-game-title h2, .ax-hub .ax-waiting h3, .ax-hub .ax-help h3, .ax-hub .ax-result h3 { font-family: var(--an-serif, var(--hfont)); font-weight: 750; letter-spacing: -.01em; }
+.ax-hub .ax-game-title .em, .ax-hub .ax-result .big { display: none; }
+.ax-hub .ax-player { background: var(--hc); border-color: var(--hl); }
+.ax-hub .ax-player.turn { background: color-mix(in srgb, var(--ring, var(--seat)) 14%, var(--hc)); }
+.ax-hub .ax-chip { box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .18), 0 0 0 2px var(--hc), 0 0 0 3px color-mix(in srgb, var(--hi) 30%, transparent); }
+.ax-hub .ax-score, .ax-hub .ax-vs { font-family: var(--hfont); font-weight: 750; }
+.ax-hub .ax-status.mine { color: var(--axh-good); }
+.ax-hub .ax-away, .ax-hub .ax-alert { background: var(--axh-warn-soft); border-color: color-mix(in srgb, var(--axh-warn) 35%, transparent); color: var(--axh-warn); }
+.ax-hub .ax-alert.bad { background: var(--axh-bad-soft); border-color: color-mix(in srgb, var(--axh-bad) 35%, transparent); color: var(--axh-bad); }
+.ax-hub .ax-radar::before { border-color: var(--ha); }
+.ax-hub .ax-radar::after { border-color: color-mix(in srgb, var(--ha) 55%, var(--hc)); }
+.ax-hub .ax-result-scrim, .ax-hub .ax-help, .ax-hub .ax-detail-scrim { background: rgba(15, 15, 15, .35); backdrop-filter: none; }
+.ax-hub .ax-result, .ax-hub .ax-help > div { background: var(--hc); border: 1px solid var(--hl); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .5); border-radius: calc(var(--hrad) + 6px); }
+.ax-hub .ax-result h3 { color: var(--hi); }
+.ax-hub .ax-rewards { display: none; } /* Hub games earn no Reader Coins or points. */
+.ax-hub .ax-toast { background: var(--hi); color: var(--hc); border: 0; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); }
+.ax-hub .ax-invite-pop { background: var(--hc); border: 1px solid var(--ha); color: var(--hi); }
+/* Light pieces of the arcade's boards that were drawn for a dark room. */
+.ax-hub .ax-ttt-cell, .ax-hub .ax-gob-cell, .ax-hub .ax-ult-board { background: var(--hc); border-color: var(--hl) !important; }
+.ax-hub .ax-ttt-cell:not(:disabled):hover, .ax-hub .ax-ult-cell:not(:disabled):hover { background: var(--hr); }
+.ax-hub .ax-ult-cell { background: var(--hr); }
+.ax-hub .ax-ttt-cell.win, .ax-hub .ax-gob-cell.win { background: var(--hsoft); border-color: var(--ha) !important; }
+.ax-hub .ax-ult-board.target, .ax-hub .ax-gob-cell.ok { border-color: var(--ha) !important; background: var(--hsoft); box-shadow: none; }
+.ax-hub .ax-ult-cell.last { outline-color: var(--hi); }
+.ax-hub .ax-num, .ax-hub .ax-key, .ax-hub .ax-rps-hands button { background: var(--hc); border: 1px solid var(--hl) !important; box-shadow: 0 2px 0 var(--hl); color: var(--hi); }
+.ax-hub .ax-rps-hands button[aria-pressed="true"] { border-color: var(--ha) !important; background: var(--hsoft); }
+.ax-hub .ax-key.hit { background: var(--axh-good); color: #fff !important; }
+.ax-hub .ax-hand, .ax-hub .ax-reserve, .ax-hub .ax-pile-line, .ax-hub .ax-guess-row, .ax-hub .ax-round-result, .ax-hub .ax-slots span { background: var(--hr); }
+.ax-hub .ax-meter .bar, .ax-hub .ax-pips i, .ax-hub .ax-peg.empty { background: var(--hr); }
+.ax-hub .ax-fb i { border-color: var(--hl); }
+.ax-hub .ax-fb i.x { background: var(--hi); border-color: var(--hi); }
+.ax-hub .ax-fb i.n { border-color: var(--hi); }
+.ax-hub .ax-rival .ax-fb { background: var(--hr); }
+.ax-hub .ax-dots-svg .ln.open { stroke: var(--hl); }
+.ax-hub .ax-dots-svg .hit:hover + .ln.open { stroke: var(--ha); }
+.ax-hub .ax-sq .dot { background: var(--ha); box-shadow: none; }
+.ax-hub .ax-ck.can { box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .3), 0 0 0 3px var(--ha); }
+.ax-hub .ax-ck.sel { box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .3), 0 0 0 4px var(--hc), 0 0 0 7px var(--ha); }
+.ax-hub .ax-card.playable { box-shadow: 0 0 0 3px var(--ha), 0 10px 18px rgba(0, 0, 0, .25); }
+.ax-hub .ax-card.back, .ax-hub .ax-mem-face.back { background: repeating-linear-gradient(135deg, var(--ha) 0 7px, color-mix(in srgb, var(--ha) 80%, #000) 7px 14px); border-color: var(--hc); }
+.ax-hub .ax-mem-face.front { border: 1px solid var(--hl); }
+.ax-hub .ax-rankbtn small { color: var(--ha); }
+.ax-hub .ax-q { background: var(--hc); color: var(--hi); border: 1px solid var(--hl); box-shadow: var(--hshadow); }
+.ax-hub .ax-q small { color: var(--hm); }
+.ax-hub .ax-option { box-shadow: 0 3px 0 rgba(0, 0, 0, .18); }
+.ax-hub .ax-option[aria-pressed="true"] { outline-color: var(--hi); }
+.ax-hub .ax-slots span { border-bottom-color: var(--ha); }
+.ax-hub .ax-c4 { box-shadow: inset 0 -6px 0 #173ea8, 0 8px 20px -10px rgba(0, 0, 0, .45); }
+.ax-hub .ax-c4-hole { background: var(--hb); }
+.ax-hub .ax-wood, .ax-hub .ax-felt, .ax-hub .ax-goban, .ax-hub .ax-mancala { box-shadow: 0 10px 26px -12px rgba(0, 0, 0, .45); }

@@ -6,6 +6,7 @@ import { ENGINES, isGameId } from "../shared/arcade/registry";
 import { MoveError, type Level, type Outcome, type Seat } from "../shared/arcade/core";
 import { runComputer } from "./computerGovernor";
 import { GAME_INFO, LEVEL_NAMES } from "../shared/arcade/catalog";
+import { arcadePoolOf, mayChallenge, mayQuickMatch, mayTakeSeat, poolOfMatch, type ArcadePool } from "../shared/arcade/pools";
 
 // ─── Reward rules (easy to change) ───────────────────────────────────────────
 // Every finished arcade game gives Reader Coins and a win adds leaderboard
@@ -27,6 +28,10 @@ type Access = { allowed: boolean; locked?: boolean; dailyRemaining?: number | nu
 type Deps = {
   isStudent: (user: any) => boolean;
   getClubAccess: (userId: number, unrestricted?: boolean) => Promise<Access>;
+  /** Arise Arcade in the hubs: the people a grown-up may challenge (their Chat people, teams and family). */
+  peopleOf?: (userId: number) => Promise<{ id: number; name: string }[]>;
+  /** Tells a hub player they've been challenged (a push notification that opens Arise Arcade). */
+  notify?: (userId: number, message: { title: string; body: string; url: string; tag: string }) => Promise<unknown>;
 };
 export type Rewards = Record<string, { coins: boolean; points: boolean }>;
 
@@ -44,6 +49,8 @@ export type StoredState = {
   rewards?: Rewards;
   adminPreview?: boolean;
   opponentName?: string;
+  /** "hub": a match between Arise To Do people (shared/arcade/pools.ts). None: Arise Reader's students. */
+  pool?: "hub";
   createdAt: number;
 };
 
@@ -117,6 +124,7 @@ function toClient(row: any, userId: number, names: Map<number, string>, extra: R
   const toAct = row.status === "active" ? engine.toAct(state.g) : [];
   const away = !state.computer && row.status === "active" ? awayFor(row.id, other) : 0;
   const levelName = LEVEL_NAMES[state.level] || "Medium";
+  const someone = poolOfMatch(state) === "hub" ? "Player" : "Reader";
   return {
     id: row.id,
     gameId: state.game,
@@ -126,17 +134,17 @@ function toClient(row: any, userId: number, names: Map<number, string>, extra: R
     level: state.level,
     v: state.v,
     players: [
-      { seat: 1, userId: row.player1_id, name: names.get(row.player1_id) || "Reader", computer: false },
+      { seat: 1, userId: row.player1_id, name: names.get(row.player1_id) || someone, computer: false },
       state.computer
         ? { seat: 2, userId: null, name: `Computer · ${levelName}`, computer: true }
-        : { seat: 2, userId: row.player2_id, name: row.player2_id ? names.get(row.player2_id) || "Reader" : "Waiting…", computer: false },
+        : { seat: 2, userId: row.player2_id, name: row.player2_id ? names.get(row.player2_id) || someone : "Waiting…", computer: false },
     ],
     toAct,
     yourTurn: toAct.includes(seat),
     winner: state.winner,
     result: state.result || null,
     view: engine.view(state.g, seat),
-    invitee: state.invitee ? { userId: state.invitee, name: names.get(state.invitee) || "Reader" } : null,
+    invitee: state.invitee ? { userId: state.invitee, name: names.get(state.invitee) || someone } : null,
     declined: !!state.declined,
     opponentAway: away >= AWAY_MS,
     canClaim: away >= CLAIM_MS,
@@ -224,6 +232,11 @@ export async function awardPoints(row: any) {
 
 /** Finishes a match with its rewards decided. A player who walked out earns no coins for it. */
 async function finishMatch(row: any, state: StoredState, leaverSeat: Seat | 0 = 0) {
+  // Hub matches are just for fun: no Reader Coins, no leaderboard points.
+  if (poolOfMatch(state) === "hub") {
+    const winnerUserId = state.winner === 1 ? row.player1_id : state.winner === 2 ? row.player2_id : null;
+    return saveIfUnchanged(row, { ...state, rewards: { 1: { coins: false, points: false }, 2: { coins: false, points: false } } }, { status: "finished", winner_id: winnerUserId });
+  }
   const rewards = await decideRewards(row, state);
   if (leaverSeat && rewards[leaverSeat]) rewards[leaverSeat].coins = false;
   const finished: StoredState = { ...state, rewards };
@@ -241,10 +254,12 @@ async function loadMatch(id: string) {
 
 export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestHandler, deps: Deps) {
   const db = () => getAdminSupabase();
-  const studentOnly = (req: any, res: any) => {
-    if (deps.isStudent(req.user)) return true;
-    res.status(403).json({ message: "The arcade is for student accounts." });
-    return false;
+  /** Which pool this person plays in (readers or hub people), or null (and a 403) if they can't play. */
+  const playerPool = (req: any, res: any): ArcadePool | null => {
+    if (deps.isStudent(req.user)) return "reader";
+    if (arcadePoolOf(req.user) === "hub") return "hub";
+    res.status(403).json({ message: "The arcade isn't open on this account." });
+    return null;
   };
   const accessMessage = (access: Access) => access.locked
     ? "Your teacher has locked arcade games."
@@ -276,7 +291,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.post("/api/club-arise/matches/join", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const gameId = String(req.body?.gameType || req.body?.gameId || "");
       if (!isGameId(gameId)) return res.status(400).json({ message: "Unknown game." });
@@ -285,8 +300,12 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
       const tableId = req.body?.matchId ? String(req.body.matchId) : "";
       const inviteUserId = Number(req.body?.inviteUserId) || 0;
       const adminPreview = req.adminPreview === "regular";
-      const access = await deps.getClubAccess(userId, adminPreview);
-      if (!access.allowed) return res.status(403).json({ message: accessMessage(access), access });
+      // Readers' arcade time is earned with book quizzes; hub people just play.
+      if (pool === "reader") {
+        const access = await deps.getClubAccess(userId, adminPreview);
+        if (!access.allowed) return res.status(403).json({ message: accessMessage(access), access });
+      }
+      const poolMark = pool === "hub" ? { pool: "hub" as const } : {};
 
       // Joining a specific open table, or accepting a challenge.
       if (tableId) {
@@ -296,6 +315,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
         if (!table || table.status !== "waiting" || !isFramework(st) || !fresh) return res.status(409).json({ message: "That game is no longer open." });
         if (table.player1_id === userId) return res.status(400).json({ message: "That is your own table." });
         if (st.invitee && st.invitee !== userId) return res.status(403).json({ message: "That challenge was for someone else." });
+        if (!mayTakeSeat(pool, st, userId)) return res.status(409).json({ message: "That game is no longer open." });
         await clearOpenMatches(userId);
         const joined = await saveIfUnchanged(table, { ...st, adminPreview: !!st.adminPreview || adminPreview }, { player2_id: userId, status: "active" });
         if (!joined) return res.status(409).json({ message: "Someone else just joined that table." });
@@ -307,22 +327,32 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
       if (computer) {
         const row = await insertMatch({
           game_type: gameId, status: "active", player1_id: userId, player2_id: null,
-          state: freshState(gameId, true, level, { adminPreview }),
+          state: freshState(gameId, true, level, { adminPreview, ...poolMark }),
         });
         return res.json(await clientFor(row, userId));
       }
 
       if (inviteUserId) {
-        if (inviteUserId === userId) return res.status(400).json({ message: "Pick another reader to challenge." });
+        if (inviteUserId === userId) return res.status(400).json({ message: pool === "hub" ? "Pick someone else to challenge." : "Pick another reader to challenge." });
         const { data: target } = await db().from("users").select("id,role,is_eye_gaze_user,is_admin").eq("id", inviteUserId).maybeSingle();
-        if (!target || target.role !== "student" || target.is_eye_gaze_user || target.is_admin) return res.status(404).json({ message: "That reader can't be challenged right now." });
+        // Hub people challenge only someone they already know; readers only other readers. Never across.
+        const known = pool === "hub" ? (await (deps.peopleOf?.(userId) ?? Promise.resolve([])).catch(() => [])).some((p) => p.id === inviteUserId) : false;
+        if (!mayChallenge(pool, target, known)) {
+          return res.status(404).json({ message: pool === "hub" ? "You can challenge people you know in Arise: your Chat, teams and family." : "That reader can't be challenged right now." });
+        }
         const row = await insertMatch({
           game_type: gameId, status: "waiting", player1_id: userId,
-          state: freshState(gameId, false, level, { invitee: inviteUserId, adminPreview }),
+          state: freshState(gameId, false, level, { invitee: inviteUserId, adminPreview, ...poolMark }),
         });
         markSeen(row.id, 1);
+        if (pool === "hub" && deps.notify) {
+          const me = (await namesFor([userId])).get(userId) || "Someone";
+          const game = GAME_INFO[gameId];
+          void deps.notify(inviteUserId, { title: "Arise Arcade", body: `${me} challenged you to ${game?.title || "a game"}${game?.name && game.name !== game.title ? ` (${game.name})` : ""}.`, url: "#/pro?app=arcade", tag: `arcade-${row.id}` }).catch(() => {});
+        }
         return res.json(await clientFor(row, userId));
       }
+      if (!mayQuickMatch(pool)) return res.status(400).json({ message: "Play the computer, or challenge someone you know." });
 
       // Quick match: join the oldest open table for this game whose host is still here.
       const since = new Date(Date.now() - WAITING_MINUTES * 60 * 1000).toISOString();
@@ -354,7 +384,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.get("/api/club-arise/matches/:id", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const row = await loadMatch(String(req.params.id));
       if (!row) return res.status(404).json({ message: "Game not found." });
@@ -373,7 +403,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.post("/api/club-arise/matches/:id/action", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       for (let attempt = 0; attempt < 4; attempt++) {
         const row = await loadMatch(String(req.params.id));
@@ -413,7 +443,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.post("/api/club-arise/matches/:id/leave", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const row = await loadMatch(String(req.params.id));
       if (!row) return res.status(404).json({ message: "Game not found." });
@@ -429,7 +459,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.post("/api/club-arise/matches/:id/claim", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const row = await loadMatch(String(req.params.id));
       if (!row) return res.status(404).json({ message: "Game not found." });
@@ -449,7 +479,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
 
   app.post("/api/club-arise/matches/:id/decline", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const row = await loadMatch(String(req.params.id));
       const state = row?.state;
@@ -465,7 +495,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
   // Open tables anyone can join, and challenges sent to you.
   app.get("/api/club-arise/lobby", authMiddleware, async (req: any, res) => {
     try {
-      if (!studentOnly(req, res)) return;
+      const pool = playerPool(req, res); if (!pool) return;
       const userId = Number(req.user.id);
       const since = new Date(Date.now() - WAITING_MINUTES * 60 * 1000).toISOString();
       const { data } = await db().from(TABLE).select("id,player1_id,state,created_at")
@@ -473,6 +503,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
         .order("created_at", { ascending: false }).limit(40);
       const rows = (data || []).filter((row: any) => {
         if (!isFramework(row.state) || row.player1_id === userId) return false;
+        if (poolOfMatch(row.state) !== pool) return false; // readers and hub people never see each other's games
         const hostSeen = seen.get(row.id)?.[1];
         return !!hostSeen && Date.now() - hostSeen < AWAY_MS;
       });
@@ -482,12 +513,12 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
         gameId: row.state.game,
         gameName: GAME_INFO[row.state.game]?.name || "Arcade game",
         hostId: row.player1_id,
-        hostName: names.get(row.player1_id) || "Reader",
+        hostName: names.get(row.player1_id) || (pool === "hub" ? "Someone" : "Reader"),
         createdAt: row.created_at,
       });
       res.set("Cache-Control", "no-store");
       res.json({
-        tables: rows.filter((r: any) => !r.state.invitee).map(shape),
+        tables: pool === "reader" ? rows.filter((r: any) => !r.state.invitee).map(shape) : [],
         invites: rows.filter((r: any) => r.state.invitee === userId).map(shape),
       });
     } catch (error: any) {

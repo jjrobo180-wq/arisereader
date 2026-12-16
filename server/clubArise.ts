@@ -117,7 +117,12 @@ function activeCityVisitors(){
   return Array.from(cityVisitors.values()).map(v=>({...v,phrase:v.phrase&&now-v.phraseAt<6000?v.phrase:null}));
 }
 
-export function registerClubAriseRoutes(app:Express, authMiddleware:RequestHandler){
+/** What the hubs' Arise Arcade adds (server/arcadeMatches.ts): who a grown-up may challenge, and how they're told. */
+export type ClubHubDeps = {
+  peopleOf?: (userId: number) => Promise<{ id: number; name: string }[]>;
+  notify?: (userId: number, message: { title: string; body: string; url: string; tag: string }) => Promise<unknown>;
+};
+export function registerClubAriseRoutes(app:Express, authMiddleware:RequestHandler, hub: ClubHubDeps = {}){
   app.get("/api/city/bootstrap",authMiddleware,async(req:any,res)=>{
     try{
       if(!isStudent(req.user))return res.status(403).json({message:"Haven City is for student accounts."});
@@ -163,7 +168,7 @@ export function registerClubAriseRoutes(app:Express, authMiddleware:RequestHandl
   const db=()=>getAdminSupabase();
 
   // Arcade games: matchmaking, moves, computer opponents, open tables and challenges.
-  registerArcadeMatchRoutes(app, authMiddleware, { isStudent, getClubAccess });
+  registerArcadeMatchRoutes(app, authMiddleware, { isStudent, getClubAccess, ...hub });
 
   // ─── Arcade Star Hunt: a few glowing stars a day, each worth bonus Reader Coins ───
   const STARS_PER_DAY=6, COINS_PER_STAR=5;

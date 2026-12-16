@@ -200,9 +200,9 @@ test("a playing trailer sits on a clean dark screen (no blurred poster), with a 
   assert.match(src, /\{play && c\.poster && <img src=\{img\(c\.poster, "w342"\)\}/);
 });
 
-test("the Plugin Store's five tabs fit on a phone (Connections reads Connect there)", async () => {
+test("the Plugin Store's tabs fit on a phone (Connections reads Connect there; Arcade added Dec 15, 2026, fits at 320px)", async () => {
   const { readFileSync } = await import("node:fs");
   const src = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
-  assert.equal((src.match(/h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1\.5 text-\[13px\]/g) || []).length, 3);
+  assert.equal((src.match(/h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1\.5 text-\[13px\]/g) || []).length, 4);
   assert.match(src, /<span className="sm:hidden">Connect<\/span><span className="hidden sm:inline">Connections<\/span>/);
 });

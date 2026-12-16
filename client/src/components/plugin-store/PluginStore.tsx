@@ -10,7 +10,7 @@ import { isNativeApp } from "@/lib/nativeApp";
 import { inAppBack, isHubSwitch, replaceHub } from "@/lib/inAppBack";
 import { markNew, markUsed } from "@/lib/newPlugins";
 import "./pluginStore.css";
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
@@ -18,7 +18,11 @@ import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
-import { LayoutGrid, PanelLeft } from "lucide-react";
+import { LayoutGrid, PanelLeft, Gamepad2 as Gamepad2Tile } from "lucide-react";
+import { GAMES as ARCADE_GAMES } from "@shared/arcade/catalog";
+import { ARCADE_NAME, ARCADE_START_KEY, arcadePluginId } from "@shared/arcade/hubArcade";
+/** Arise Arcade's games (Dec 15, 2026), loaded when the section opens: their cover art is heavy. */
+const ArcadeShelf = lazy(() => import("@/components/arcade-hub/ArcadeShelf"));
 import { Music as MusicTile5, Radio as RadioTile5 } from "lucide-react";
 import { Images as ImagesTile, Camera as CameraTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, Palette as PaletteTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
@@ -60,6 +64,7 @@ export const ICONS: Record<string, LucideIcon> = {
   Disc3: Disc3Tile,
   Music: MusicTile5, Radio: RadioTile5, // Arise Music and Arise Radio (Dec 12, 2026)
   CircleCheckBig: CheckinTile,
+  Gamepad2: Gamepad2Tile, // Arise Arcade (Dec 15, 2026)
   ShieldAlert, MessagesSquare, FileCheck, Lightbulb: LightbulbCoach,
   AudioLines: AudioLinesTile, Podcast: PodcastTile3, Rocket, Apple, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, CheckSquare, ClipboardCheck, Clock, Droplets, Forward,
   GraduationCap, Handshake, HeartPulse, Landmark, Mail, MessageCircle, Newspaper, Pill, Plane, Smile, SmilePlus, Sparkles, StickyNote, Target, Timer,
@@ -219,6 +224,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [tplOn, setTplOn] = useState(false);
   /** Connections: Google, calendars, email, Apple (Dec 2, 2026), in their own tab, not among the plugins. */
   const [connOn, setConnOn] = useState(initialSection === "connections");
+  /** Arise Arcade (Dec 15, 2026): the games, in a section of their own like Templates and Connections. */
+  const [arcOn, setArcOn] = useState(false);
   const tplCatalog = useTemplateCatalog();
   const tplHub = familySpace ? "family" as const : hub;
   const [query, setQuery] = useState("");
@@ -250,6 +257,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const all = useMemo(() => pluginsFor(hub, { teacher: teacherApps ?? teacher, arise: arise ?? teacher, includeRetired: true }).filter((p) => !familySpace || familyShareable(p) || isInstalled(p)), [hub, teacher, teacherApps, arise, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What's on offer: everything but the retired plugins. */
   const live = useMemo(() => all.filter((p) => !p.retired && !isConnection(p)), [all]);
+  /** Arise Arcade's plugin in this hub (its section shows only where the hub offers it). */
+  const arcadePlugin = useMemo(() => live.find((p) => p.id === arcadePluginId(hub)), [live, hub]);
   const connections = useMemo(() => all.filter((p) => !p.retired && isConnection(p)), [all]);
   const premiumCount = live.filter((p) => p.tier === "premium").length;
   const miniCount = live.length - premiumCount;
@@ -574,7 +583,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** The shelves for a tier that have something on them, in order. */
   const shelvesOf = (t: PluginTier) => (t === "premium" ? PREMIUM_SHELVES : MINI_SHELVES[hub]).filter((s) => live.some((p) => p.tier === t && p.shelf === s));
   const chipShelves = tier === "all" ? [] : shelvesOf(tier);
-  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); setTplOn(false); setConnOn(false); };
+  const pickTier = (t: "all" | PluginTier) => { setTier(t); setCategory(null); setView("discover"); setTplOn(false); setConnOn(false); setArcOn(false); };
   /** One shelf: its name, the first few (or all) of its apps, and See all. */
   const shelf = (t: PluginTier, s: string, limit = PER_CATEGORY) => {
     const inShelf = live.filter((p) => p.tier === t && p.shelf === s);
@@ -773,10 +782,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>
   </li>;
   /** Where the left list goes when one of its rows is clicked. */
-  const goSide = (to: { tier?: "all" | PluginTier; category?: string | null; view?: typeof view; tpl?: boolean; conn?: boolean }) => {
-    setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setQuery("");
+  const goSide = (to: { tier?: "all" | PluginTier; category?: string | null; view?: typeof view; tpl?: boolean; conn?: boolean; arcade?: boolean }) => {
+    setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setArcOn(!!to.arcade); setQuery("");
   };
-  const sideSel = connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
+  const sideSel = arcOn ? "arcade" : connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
   /** Marketplace (CreatorShelf): what people make and sell, and selling your own. In every layout of the store: the
    *  chips above, the side list and the quiet store's chips and Today (the owner, Dec 10, 2026: it wasn't in the
    *  side list, so it looked missing). */
@@ -796,14 +805,15 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const base: Plugin[] = q ? shown : sideSel === "premium" ? premiumList : sideSel === "discover" ? featured : shown;
     let list = sbShow === "new" ? base.filter((p) => !isInstalled(p)) : sbShow === "added" ? base.filter((p) => isInstalled(p)) : base;
     if (sbAz) list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-    const title = q ? "Results" : sideSel === "discover" ? "Picked by Arise" : sideSel === "premium" ? TIER_NAME.premium : sideSel === "mini" ? TIER_NAME.mini : sideSel === "added" ? `Added to your ${HUB_NAME[hub]}` : sideSel === "tpl" ? "Templates" : sideSel === "conn" ? "Connections" : sideSel === "packs" ? "Packs" : sideSel === "creators" ? "Marketplace" : category ?? "";
+    const title = q ? "Results" : sideSel === "discover" ? "Picked by Arise" : sideSel === "premium" ? TIER_NAME.premium : sideSel === "mini" ? TIER_NAME.mini : sideSel === "added" ? `Added to your ${HUB_NAME[hub]}` : sideSel === "tpl" ? "Templates" : sideSel === "conn" ? "Connections" : sideSel === "packs" ? "Packs" : sideSel === "creators" ? "Marketplace" : sideSel === "arcade" ? ARCADE_NAME : category ?? "";
     const eyebrow = q ? `“${q}”` : sideSel.startsWith("shelf:") ? TIER_NAME.mini : sideSel === "discover" ? "Discover" : STORE_NAME;
     const pill = (on: boolean) => `inline-flex h-8 items-center rounded-full px-3.5 text-[13px] font-semibold transition-colors ${ring} ${on ? "bg-[var(--s-chip-on)] text-[var(--s-chip-on-text)]" : "bg-[var(--s-raised)] text-[var(--s-text)]"}`;
-    const gridKind = !["tpl", "conn", "packs", "creators"].includes(sideSel) || !!q;
+    const gridKind = !["tpl", "conn", "packs", "creators", "arcade"].includes(sideSel) || !!q;
     const sideNav = <>
         <ul className="space-y-0.5">
           {sideItem("discover", "Discover", null, () => goSide({}))}
           {sideItem("premium", TIER_NAME.premium, premiumCount, () => goSide({ tier: "premium" }))}
+          {arcadePlugin && sideItem("arcade", ARCADE_NAME, ARCADE_GAMES.length, () => goSide({ arcade: true }))}
           {creators && sideItem("creators", "Marketplace", null, () => goSide({ view: "creators" }))}
           {onUseTemplate && sideItem("tpl", "Templates", tplCatalog.length, () => goSide({ tpl: true }))}
           {templates.length > 0 && sideItem("packs", "Packs", templates.length, () => goSide({ view: "templates" }))}
@@ -833,6 +843,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           : sideSel === "conn" ? rows(connections)
           : sideSel === "packs" ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">{templates.map((t) => <li key={t.id}>{templateCard(t)}</li>)}</ul>
           : sideSel === "creators" && creators ? marketBody()
+          : sideSel === "arcade" ? arcadeSection()
           : null}
       </div>;
     if (part === "nav") return sideNav;
@@ -842,6 +853,22 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       {sideMain}
     </div>;
   };
+
+  // ── Arise Arcade's section (Dec 15, 2026): the plugin to add, then every game; a game opens Arise Arcade on it ──
+  const arcadeSection = () => !arcadePlugin ? null : <div className="space-y-6" data-testid="store-arcade">
+    <div className="flex flex-wrap items-center gap-4 rounded-[1.2rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 sm:p-5">
+      <button type="button" onClick={() => setOpenId(arcadePlugin.id)} className={`flex min-w-0 flex-1 basis-[15rem] items-center gap-4 text-left ${ring}`}>
+        <Tile p={arcadePlugin} size="lg" />
+        <span className="min-w-0"><span className="block text-[20px] font-bold leading-tight text-[var(--s-text)]">{ARCADE_NAME}</span>
+          <span className="mt-0.5 block text-[14px] text-[var(--s-sub)]">{ARCADE_GAMES.length} games · play the computer or someone you know · in your hub's look</span></span>
+      </button>
+      <span className="flex shrink-0 items-center gap-2">{action(arcadePlugin, true)}
+        <button type="button" onClick={() => openPlugin(arcadePlugin)} className={`inline-flex h-10 items-center rounded-full bg-[var(--s-accent)] px-4 text-[14px] font-semibold text-[var(--s-on-accent)] ${ring}`} data-testid="store-arcade-open">Play now</button></span>
+    </div>
+    <Suspense fallback={<p className="py-10 text-center text-[14px] font-semibold text-[var(--s-sub)]">Loading the games…</p>}>
+      <ArcadeShelf query={query} ring={ring} onPlay={(id) => { try { sessionStorage.setItem(ARCADE_START_KEY, id); } catch { /* opens on the arcade's home */ } openPlugin(arcadePlugin); }} />
+    </Suspense>
+  </div>;
 
   // ── The quiet store's pages (design 9 home, design 1 everywhere else) and its two ways back out ──────────────
   const quietHome = () => {
@@ -888,6 +915,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     return <nav aria-label="Store sections" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" data-testid="quiet-store-chips">
       {c("discover", "Today", () => goSide({}))}
       {c("premium", TIER_NAME.premium, () => goSide({ tier: "premium" }))}
+      {arcadePlugin && c("arcade", ARCADE_NAME, () => goSide({ arcade: true }))}
       {creators && c("creators", "Marketplace", () => goSide({ view: "creators" }))}
       {onUseTemplate && c("tpl", "Templates", () => goSide({ tpl: true }))}
       {templates.length > 0 && c("packs", "Packs", () => goSide({ view: "templates" }))}
@@ -955,15 +983,19 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         </label>
         {/* Premium plugins and Mini plugins: one gallery, shown together or apart. */}
         <div className={`flex gap-0.5 overflow-x-auto rounded-2xl bg-[var(--s-raised)] p-1 [scrollbar-width:none] sm:gap-1 lg:order-3 lg:min-w-0 lg:rounded-full lg:p-0.5 ${phoneStore ? "hidden" : sidebarOn || quietStore ? "lg:hidden" : ""}`} role="group" aria-label="Kind of plugin" data-testid="plugin-tiers">
-          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && tier === t}
-            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
+          {(["all", "premium", "mini"] as const).map((t) => <button key={t} type="button" onClick={() => pickTier(t)} aria-pressed={!tplOn && !connOn && !arcOn && tier === t}
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${!tplOn && !connOn && !arcOn && tier === t ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid={`plugin-tier-btn-${t}`}>
             {t === "all" ? "Discover" : t === "premium" ? "Premium" : "Mini"}
           </button>)}
-          {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setConnOn(false); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
+          {onUseTemplate && <button type="button" onClick={() => { setTplOn(true); setConnOn(false); setArcOn(false); setCategory(null); setView("discover"); }} aria-pressed={tplOn}
             className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${tplOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-templates">
             Templates
           </button>}
-          {connections.length > 0 && <button type="button" onClick={() => { setConnOn(true); setTplOn(false); setCategory(null); setView("discover"); }} aria-pressed={connOn}
+          {arcadePlugin && <button type="button" onClick={() => { setArcOn(true); setTplOn(false); setConnOn(false); setCategory(null); setView("discover"); }} aria-pressed={arcOn}
+            className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${arcOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-arcade">
+            Arcade
+          </button>}
+          {connections.length > 0 && <button type="button" onClick={() => { setConnOn(true); setTplOn(false); setArcOn(false); setCategory(null); setView("discover"); }} aria-pressed={connOn}
             className={`h-10 min-w-0 flex-auto whitespace-nowrap rounded-xl px-1.5 text-[13px] font-bold transition-colors sm:px-2.5 sm:text-[14px] lg:h-8 lg:rounded-full lg:px-3.5 lg:text-[14px] ${ring} ${connOn ? "bg-[var(--s-surface)] text-[var(--s-text)] shadow-[0_1px_4px_rgba(0,0,0,.12)]" : "text-[var(--s-sub)]"}`} data-testid="plugin-tier-btn-connections" aria-label="Connections">
             <span className="sm:hidden">Connect</span><span className="hidden sm:inline">Connections</span>
           </button>}
@@ -979,6 +1011,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <div aria-hidden className={`hidden lg:order-[6] lg:h-0 lg:basis-full ${sidebarOn || quietStore ? "" : "lg:block"}`} />
         {/* The chips scroll sideways; they start on the same edge as the title. */}
         {sidebarOn || quietStore ? null : connOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Connect the apps you already use: Google, your calendars, email and your iPhone. They aren't plugins in your menu; find them here or under ⋯ → Connections.</p>
+        : arcOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Games for a break: play the computer or challenge someone you know in Arise. Pick one to play now, or add {ARCADE_NAME} to your menu.</p>
         : tplOn ? <p className="py-3 text-[14px] text-[var(--s-sub)] lg:order-[7] lg:py-0 lg:text-[13px]">Tables with formulas, like Notion and Excel. Pick one and you get your own copy to change any way you like.</p>
         : <div className="-mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 py-3 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden lg:order-[7] lg:py-0" role="group" aria-label="Show" data-testid="plugin-chips">
           <button type="button" onClick={() => { setView("discover"); setCategory(null); }} aria-pressed={view === "discover" && !category} className={chip(view === "discover" && !category)}>{tier === "all" ? "Home" : "Everything"}</button>
@@ -993,7 +1026,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
       <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5">
         {quietStore ? quietBody() : sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
-          {connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
+          {arcOn ? <section aria-label={ARCADE_NAME} data-testid="plugin-arcade">{arcadeSection()}</section>
+          : connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>
           : tplOn && onUseTemplate ? <section aria-label="Templates" data-testid="plugin-templates"><TemplateCards hub={tplHub} query={query} tone="store" onUse={onUseTemplate} /></section> : <>
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more
               picks beside it, a list of Arise's picks and small plugins added in one tap. Phones keep the card below. */}

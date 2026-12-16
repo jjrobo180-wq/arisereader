@@ -176,6 +176,9 @@ const OFFICE_APPS = (hub: PluginHub): Plugin[] => [
   // Arise Notetaker (Dec 11, 2026): records meetings, conversations and Messenger calls, then writes the transcript, a summary,
   // decisions and action items. Action items go to Tasks and notes to Docs (components/notetaker/NotetakerApp.tsx, shared/notetaker.ts).
   { id: `${hub}-notetaker`, hub, name: "Arise Notetaker", tagline: "AI notes for calls, meetings and conversations", description: "Record a meeting, an in-person conversation or a Messenger call, and Arise writes the transcript and a summary with the decisions and action items. Add the action items to Tasks with one tap, and save the notes as a document in Docs to edit, share or print. On a Messenger call, tap Notes and everyone in the call sees that it's being recorded.", features: ["Record meetings, conversations and Messenger calls", "Transcript written while you record", "Summary, decisions and action items", "Action items go straight to Tasks", "Notes saved as a document in Docs", "Mark key moments while you record"], category: "Premium", icon: "AudioLines", color: "#0e7490", featured: true, target: { kind: "officeApp", id: `${hub}-notetaker`, href: "#/pro?app=notetaker" } },
+  // Arise Arcade (Dec 15, 2026): Arise Reader's games inside the hub, in the hub's own look. Play the computer or
+  // someone you know in Arise; never Reader's students (shared/arcade/pools.ts). The store gives it its own section.
+  { id: `${hub}-arcade`, hub, name: "Arise Arcade", tagline: "Board, card, word and brain games for a break", description: "A break between to-dos. Classic board games like Fourfall (Connect Four), Kingmaker (Checkers) and Eclipse (Reversi), quick games, brain battles, cards and dice, word games and math and trivia. Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise: your Chat, teams and family get a notification and can play from their own hub. Everything wears your hub's theme, light or dark.", features: ["Board classics, quick games and brain battles", "Cards and dice, word games, math and trivia", "Play the computer on three levels", "Challenge your family, friends and teams", "Matches your hub's theme, light or dark", "Picks up where you left off"], category: "Premium", icon: "Gamepad2", color: "#5b4bd6", featured: true, target: { kind: "officeApp", id: `${hub}-arcade`, href: "#/pro?app=arcade" } },
   // Arise Memories (Dec 11, 2026): a premium family photo vault (components/memories/MemoriesApp.tsx, server/memories.ts).
   // In a FamilyHub family everyone shares one vault; otherwise it is your own. Nothing in it is ever public.
   { id: `${hub}-memories`, hub, name: "Arise Memories", tagline: "The family photo vault: albums, AI search and a yearly photo book", description: "Keep the family's photos in one private place. Make shared albums, tag who is in each photo, and find any moment by typing it the way you'd say it: \"Grandma at the beach, 2024\". AI looks at each photo so a search for a cake, the snow or the dog finds it. On this day brings back photos from the same date in earlier years, and every year Arise lays out a yearbook for you, ready to print as a photo book. In FamilyHub everyone in the family shares the vault; nothing is ever public. Photos use your Arise storage space: 1 GB free, 50 GB with To Do Unlimited.", features: ["Shared family albums, private to your family", "AI search: \"Grandma at the beach, 2024\"", "On this day: the same date in earlier years", "An automatic yearbook, ready to print as a book", "Tag people, places and favorites", "Uses your Arise storage space: 1 GB free, 50 GB with Unlimited"], category: "Premium", icon: "Images", color: "#c2410c", featured: true, target: { kind: "officeApp", id: `${hub}-memories`, href: "#/pro?app=memories" } },
@@ -839,7 +842,7 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 export type PluginTier = "premium" | "mini";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
-const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos)$/;
+const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade)$/;
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
@@ -889,7 +892,7 @@ export function pluginShelf(p: Plugin): string {
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
     if (PREMIUM_READS.test(p.id)) return "Daily reads";
-    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
+    if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos|arcade)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";

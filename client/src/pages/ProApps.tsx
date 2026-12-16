@@ -16,6 +16,7 @@ const BuddyInDuo = lazy(() => import("@/components/super-apps/BuddyInDuo"));
 // Para Team and Arise Sign open inside the hub like any plugin (Dec 3, 2026): the hub's own menu stays beside them.
 const ParaTeamInHub = lazy(() => import("@/pages/ParaTeam").then((m) => ({ default: m.ParaTeamInHub })));
 const SignApp = lazy(() => import("@/components/sign/SignApp"));
+const ArcadeApp = lazy(() => import("@/components/arcade-hub/ArcadeApp"));
 // Arise Sites (Dec 11, 2026): your own website, link-in-bio page and Book now / Order, built in the hub.
 const SitesApp = lazy(() => import("@/components/sites/SitesApp"));
 const NotetakerApp = lazy(() => import("@/components/notetaker/NotetakerApp"));
@@ -120,6 +121,7 @@ export function ProAppInHub({ id }: { id: string }) {
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
   if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
+  if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp /></Suspense>;
   if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sites…</p>}><SitesApp /></Suspense>;
   if (id === "family-photos") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Family Photos…</p>}><FamilyPhotosApp /></Suspense>;
   if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;
