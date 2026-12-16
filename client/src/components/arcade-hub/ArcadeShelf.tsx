@@ -3,7 +3,7 @@
 // adds it (or opens it once added), and tapping the card opens its page in the store, like any plugin. Loaded only
 // when the section opens, so the cover art doesn't weigh down the rest of the store.
 import { useMemo, type ReactNode } from "react";
-import GameArt, { hasArt } from "@/arcade/covers/Art";
+import HubCover from "./HubCover";
 import { CATEGORIES, type GameInfo } from "@shared/arcade/catalog";
 import { GAME_SHELF, gameOfPlugin } from "@shared/arcade/hubArcade";
 import { searchPlugins, type Plugin } from "@shared/pluginStore";
@@ -34,7 +34,7 @@ export default function ArcadeShelf({ plugins, query, action, onOpen, ring = "" 
           {games.map(({ p, g }) => <li key={p.id} className="relative flex flex-col overflow-hidden rounded-[1rem] border border-[var(--s-line)] bg-[var(--s-surface)] transition-shadow hover:shadow-[0_10px_24px_-16px_rgba(0,0,0,.35)]" data-testid={`store-game-${g.id}`}>
             <button type="button" onClick={() => onOpen(p)} aria-label={`${p.name}, ${g.name}. See details`} className={`flex flex-1 flex-col text-left ${ring}`} data-testid={`store-game-open-${g.id}`}>
               <span className="relative block aspect-[4/3] w-full overflow-hidden" style={{ background: g.color }}>
-                {hasArt(g.id) && <span className="absolute inset-0 [&>*]:h-full [&>*]:w-full"><GameArt gameId={g.id} /></span>}
+                <span className="absolute inset-0"><HubCover gameId={g.id} /></span>
               </span>
               <span className="block px-3 pt-2.5">
                 <span className="block truncate text-[15px] font-bold text-[var(--s-text)]">{p.name}</span>
