@@ -10,12 +10,14 @@ export type ArcadePool = "reader" | "hub";
 
 type UserLike = { role?: unknown; isAdmin?: unknown; is_admin?: unknown; is_eye_gaze_user?: unknown } | null | undefined;
 
-/** Which pool someone plays in, or null if their account has no arcade (eye-gaze students, unknown roles). */
+/** Which pool someone plays in, or null if their account has no arcade (Reader's eye-gaze students, unknown roles).
+ *  The eye-gaze setting only closes the arcade to Reader's students: a grown-up's hub account plays whatever its
+ *  settings (Dec 16, 2026: the owner's admin account has eye-gaze on and got "The arcade isn't open on this account"). */
 export function arcadePoolOf(u: UserLike): ArcadePool | null {
-  if (!u || u.is_eye_gaze_user) return null;
+  if (!u) return null;
   const admin = !!(u.isAdmin || u.is_admin);
-  if (u.role === "student" && !admin) return "reader";
   if (admin || u.role === "todo" || u.role === "parent" || u.role === "teacher") return "hub";
+  if (u.role === "student" && !u.is_eye_gaze_user) return "reader";
   return null;
 }
 

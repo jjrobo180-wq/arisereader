@@ -17,6 +17,9 @@ test("who plays where: students in Reader's pool, grown-ups' hub accounts in the
   assert.equal(arcadePoolOf(student), "reader");
   for (const u of [todo, parent, teacher, { role: "student", isAdmin: true }, { role: "admin", is_admin: true }]) assert.equal(arcadePoolOf(u), "hub", JSON.stringify(u));
   assert.equal(arcadePoolOf({ role: "student", is_eye_gaze_user: true }), null, "eye-gaze students have their own games");
+  // The owner's admin account has eye-gaze on (Dec 16, 2026): grown-ups play whatever their settings.
+  assert.equal(arcadePoolOf({ role: "admin", isAdmin: true, is_eye_gaze_user: true }), "hub");
+  for (const role of ["todo", "parent", "teacher"]) assert.equal(arcadePoolOf({ role, is_eye_gaze_user: true }), "hub", role);
   assert.equal(arcadePoolOf({ role: "aac" }), null);
   assert.equal(arcadePoolOf(null), null);
   assert.equal(poolOfMatch({}), "reader", "matches from before Dec 15 are readers'");
