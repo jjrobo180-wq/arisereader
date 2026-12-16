@@ -53,6 +53,9 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   // All features, compared with Notion and ClickUp (Dec 13, 2026), linked from the homepage's footer.
   { path: "/features/", lastmod: "2026-12-13", priority: "0.9" },
   { path: "/teams/", lastmod: "2026-12-12", priority: "0.8" },
+  // The announcement and the founder's story (Dec 13 and 15, 2026), linked from the homepage.
+  { path: "/introducing/", lastmod: "2026-12-13", priority: "0.8" },
+  { path: "/about/", lastmod: "2026-12-15", priority: "0.8" },
   // The Arise Notes homepage (served below for visitors; its own app links keep working on both sites).
   { path: "/notes/", lastmod: "2026-12-10", priority: "0.8" },
   { path: "/iphone-duo-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },

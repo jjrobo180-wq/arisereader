@@ -50,7 +50,8 @@ test("the homepage links to arisetodo.com/introducing as About in the top menu, 
   const home = readFileSync("client/public/educator.html", "utf8");
   // Dec 13, 2026: the "New · Introducing Arise" pill moved out of the hero, into the top menu as "About".
   assert.doesNotMatch(home, /mn-intro|home-introducing/);
-  assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/introducing\/" data-testid="nav-about">About<\/a>/);
+  assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/about\/" data-testid="nav-about">About<\/a>/);
+  assert.match(readFileSync("client/public/about/index.html", "utf8"), /href="\/introducing\/">Read the announcement</, "the announcement is a tap away");
   const page = readFileSync("client/public/introducing/index.html", "utf8");
   assert.match(page, /<title>Introducing Arise<\/title>/);
   assert.match(page, /Arise is <span class="g">here<\/span>/);
@@ -59,3 +60,17 @@ test("the homepage links to arisetodo.com/introducing as About in the top menu, 
   assert.doesNotMatch(page, /personal trainer in Florida/i);
 });
 
+
+test("arisetodo.com/about is Jermaine's story, linked from the homepage menu and listed for search engines", () => {
+  const page = readFileSync("client/public/about/index.html", "utf8");
+  for (const s of [/restaurant in Tennessee/, /personal trainer and an Orangetheory coach/, /hundreds of people/, /bachelor's degree in history/, /freelanced/, /special education at DSST Conservatory Green Middle School/, /Ariana/])
+    assert.match(page, s);
+  for (const img of ["mr-j-portrait.webp", "mr-j-classroom-1.webp", "mr-j-classroom-2.webp", "mr-j-classroom-3.webp"]) {
+    assert.match(page, new RegExp(`/about/${img.replace(".", "\\.")}`));
+    assert.ok(existsSync(`client/public/about/${img}`), img);
+  }
+  assert.doesNotMatch(page, /noindex/);
+  const sitemap = readFileSync("server/index.ts", "utf8");
+  assert.match(sitemap, /\{ path: "\/about\/", lastmod: "2026-12-15"/);
+  assert.match(sitemap, /\{ path: "\/introducing\/", lastmod: "2026-12-13"/);
+});
