@@ -113,7 +113,8 @@ export default function ProApps() {
 }
 
 /** A premium plugin inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
-export function ProAppInHub({ id }: { id: string }) {
+/** `onClose`: the hub closes the app (the Arcade's Back button). */
+export function ProAppInHub({ id, onClose }: { id: string; onClose?: () => void }) {
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
   // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).
   if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
@@ -121,7 +122,7 @@ export function ProAppInHub({ id }: { id: string }) {
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
   if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
-  if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp /></Suspense>;
+  if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp onBack={onClose} /></Suspense>;
   if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sites…</p>}><SitesApp /></Suspense>;
   if (id === "family-photos") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Family Photos…</p>}><FamilyPhotosApp /></Suspense>;
   if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;

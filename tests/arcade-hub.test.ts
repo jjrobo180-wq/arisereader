@@ -70,7 +70,7 @@ test("Arise Arcade is a premium plugin in every hub and opens inside the hub", (
     assert.ok(pluginsFor(hub, { teacher: true }).some((x) => x.id === p!.id));
   }
   assert.ok(PLUGINS.every((p) => !/arcade/i.test(p.id) || p.target.kind === "officeApp"));
-  assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "arcade"\) return <Suspense fallback=.*Opening Arise Arcade.*<ArcadeApp \/><\/Suspense>;/);
+  assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "arcade"\) return <Suspense fallback=.*Opening Arise Arcade.*<ArcadeApp onBack={onClose} \/><\/Suspense>;/);
   assert.equal(GAMES.length, 47, "every one of Arise Reader's arcade games");
 });
 
@@ -96,4 +96,14 @@ test("the arcade wears the hub's theme: the look, then the hub theme, then night
   const app = read("client/src/components/arcade-hub/ArcadeApp.tsx");
   assert.match(app, /className="ax-hub ax-hub-stage"/);
   assert.match(app, /className="ax-hub ax-home"/);
+});
+
+test("the Arcade has a Back button that closes it in every hub (the owner, Dec 16, 2026)", () => {
+  const app = readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8");
+  assert.match(app, /export default function ArcadeApp\(\{ onBack \}/);
+  assert.match(app, /data-testid="arcade-back"/);
+  assert.match(app, /onBack \? onBack\(\) : window\.history\.back\(\)/);
+  assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /<ArcadeApp onBack=\{onClose\} \/>/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\(4\)\} onClose=\{closeApps\} \/>/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\("in:pro:"\.length\)\} onClose=\{closeApps\} \/>/);
 });

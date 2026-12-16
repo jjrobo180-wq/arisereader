@@ -2036,7 +2036,7 @@ function TeacherHubPage() {
               <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}>
                 {kitOpen === "in:notes"
                   ? <NotesInWork night={night} picked={(workspace as any).superPages?.arisenotes} savePicked={(ids) => setWorkspace((p) => ({ ...p, superPages: { ...((p as any).superPages ?? {}), arisenotes: ids } } as any))} />
-                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} />}
+                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} onClose={closeApps} />}
               </Suspense>
             </div>
           )}

@@ -29,7 +29,8 @@ const LEVEL_KEY = "arise-arcade-level";
 const readList = (key: string): string[] => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string" && GAME_INFO[x]).slice(0, 8) : []; } catch { return []; } };
 const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readList(RECENT_KEY).filter((x) => x !== id)].slice(0, 8))); } catch { /* this visit only */ } };
 
-export default function ArcadeApp() {
+/** `onBack`: leave the Arcade (the hub closes it and shows where you were). Opened on its own page, it goes back a page. */
+export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
   const { token } = useAuth();
   const game = useArcadeMatch(token);
   const { match } = game;
@@ -108,10 +109,15 @@ export default function ArcadeApp() {
   const sections: CategoryId[] = cat === "all" ? CATEGORIES.map((c) => c.id) : [cat];
   return <div className="ax-hub ax-home" data-testid="arise-arcade">
     <header className="axh-head">
-      <div>
-        <p className="axh-eyebrow">Arise Arcade</p>
-        <h1 className="axh-title">Take a break</h1>
-        <p className="axh-sub">{GAMES.length} games to play against the computer or someone you know.</p>
+      <div className="axh-headline">
+        <button type="button" className="ax-icon-btn axh-back" onClick={() => (onBack ? onBack() : window.history.back())} aria-label="Back" title="Back" data-testid="arcade-back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+        <div>
+          <p className="axh-eyebrow">Arise Arcade</p>
+          <h1 className="axh-title">Take a break</h1>
+          <p className="axh-sub">{GAMES.length} games to play against the computer or someone you know.</p>
+        </div>
       </div>
       <label className="axh-search">
         <span className="sr-only">Search games</span>

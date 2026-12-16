@@ -2300,7 +2300,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(id) => setKitOpen(id ? `tables:${id}` : null)} asApp /></SuperBoundary>
           </div>}
           {kitOpen?.startsWith("pro:") && <div className="mt-2" data-testid="lifehub-pro-app">
-            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><BankBridgeContext.Provider value={bankBridge}><ProAppInHub id={kitOpen.slice(4)} /></BankBridgeContext.Provider></Suspense></SuperBoundary>
+            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><BankBridgeContext.Provider value={bankBridge}><ProAppInHub id={kitOpen.slice(4)} onClose={closeApps} /></BankBridgeContext.Provider></Suspense></SuperBoundary>
           </div>}
           {kitOpen && kitDef(kitOpen) && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">

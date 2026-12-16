@@ -42,6 +42,8 @@
 .ax-home { padding: 4px 0 40px; }
 .ax-home *, .axh-scrim * { box-sizing: border-box; }
 .axh-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 14px; }
+.axh-headline { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.axh-back { margin-top: 2px; width: 40px; height: 40px; border-radius: 999px; cursor: pointer; }
 .axh-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--hf); }
 .axh-title { margin: 4px 0 0; font-size: clamp(26px, 4vw, 34px); font-weight: 750; letter-spacing: -.02em; line-height: 1.1; color: var(--hi); font-family: var(--an-serif, var(--hfont)); }
 .axh-sub { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--hm); }
