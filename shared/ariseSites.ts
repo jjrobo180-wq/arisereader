@@ -19,12 +19,13 @@
 // business details search engines read (schema.org).
 
 // ─── Limits ──────────────────────────────────────────────────────────────────
-export const SITE_LIMITS = { links: 24, items: 40, gallery: 12, hours: 28, inbox: 1000, text: 2000, name: 80, line: 160, highlights: 4, reviews: 12, faq: 20 };
+export const SITE_LIMITS = { links: 24, items: 40, gallery: 12, hours: 28, inbox: 1000, text: 2000, name: 80, line: 160, highlights: 4, reviews: 12, faq: 20, team: 12, events: 30 };
 export const SLOT_MINUTES = [15, 20, 30, 45, 60, 90, 120] as const;
 
 // ─── Templates ───────────────────────────────────────────────────────────────
 export type SiteTemplate = "studio" | "salon" | "shop" | "creator" | "family" | "minimal"
-  | "iron" | "bistro" | "lens" | "gather" | "estate" | "classroom" | "cause" | "pro" | "celebrate" | "stage" | "calm" | "folio";
+  | "iron" | "bistro" | "lens" | "gather" | "estate" | "classroom" | "cause" | "pro" | "celebrate" | "stage" | "calm" | "folio"
+  | "fade" | "sweet" | "garage" | "paws" | "counsel" | "launch";
 export type Scheme = "light" | "dark" | "auto";
 type Palette = { bg: string; surface: string; ink: string; muted: string; line: string };
 export type TemplateDef = {
@@ -73,6 +74,19 @@ export const SITE_TEMPLATES: TemplateDef[] = [
     light: { bg: "#fbfaf6", surface: "#f0f1ea", ink: "#1f2620", muted: "#5d665d", line: "#e2e5da" }, dark: { bg: "#0f120f", surface: "#1a1f1a", ink: "#eef1ea", muted: "#b0b9ad", line: "#2b332b" } },
   { id: "folio", name: "Folio", blurb: "Simple and sharp, all about your work", for: "Portfolios, freelancers, résumés", font: "sans", heads: "mono", hero: "stack", radius: 0, accent: "#4338ca",
     light: { bg: "#ffffff", surface: "#f5f5f7", ink: "#111118", muted: "#55556a", line: "#e4e4ec" }, dark: { bg: "#0c0c10", surface: "#17171e", ink: "#f2f2f7", muted: "#ababbd", line: "#2a2a35" } },
+  // Dec 15, 2026: six more (the owner: "more features and templates").
+  { id: "fade", name: "Fade", blurb: "Sharp and dark, with the chair a tap away", for: "Barbershops, tattoo, braids", font: "sans", heads: "display", hero: "cover", radius: 6, accent: "#d4a017",
+    light: { bg: "#fbfaf7", surface: "#f1eee6", ink: "#14120d", muted: "#5d574a", line: "#e4dfd2" }, dark: { bg: "#0b0a08", surface: "#171511", ink: "#f6f2e8", muted: "#b9b19f", line: "#2a2620" } },
+  { id: "sweet", name: "Sweet", blurb: "Soft pastels and rounded type, made for treats", for: "Bakeries, cake makers, candy, ice cream", font: "rounded", hero: "center", radius: 26, accent: "#db2777",
+    light: { bg: "#fff9fb", surface: "#fdeef4", ink: "#2a1420", muted: "#74505f", line: "#f7dbe6" }, dark: { bg: "#150b10", surface: "#24131b", ink: "#fceef4", muted: "#d4aebd", line: "#3d2230" } },
+  { id: "garage", name: "Garage", blurb: "Tough and clear, with services and a quick quote", for: "Auto repair, detailing, tires, towing", font: "sans", heads: "display", hero: "band", radius: 6, accent: "#eab308",
+    light: { bg: "#ffffff", surface: "#f3f4f6", ink: "#0b0f14", muted: "#4b5563", line: "#e5e7eb" }, dark: { bg: "#0a0c0f", surface: "#15181d", ink: "#f3f4f6", muted: "#9ca3af", line: "#262a31" } },
+  { id: "paws", name: "Paws", blurb: "Playful and warm, with visits to book", for: "Pet grooming, sitting, walking, vets", font: "rounded", hero: "split", radius: 24, accent: "#f97316",
+    light: { bg: "#fffcf8", surface: "#fdf1e4", ink: "#241a10", muted: "#6c5844", line: "#f3e2cd" }, dark: { bg: "#130e09", surface: "#221911", ink: "#fbf1e5", muted: "#cdb79c", line: "#3b2d1f" } },
+  { id: "counsel", name: "Counsel", blurb: "Calm, serious and trusted, with a free first talk", for: "Law, tax, accounting, insurance", font: "serif", heads: "elegant", hero: "split", radius: 8, accent: "#1e3a8a",
+    light: { bg: "#fdfdfb", surface: "#f2f3f6", ink: "#0f1729", muted: "#4a5468", line: "#e0e3ea" }, dark: { bg: "#0a0d16", surface: "#131828", ink: "#edf0f7", muted: "#a8b1c6", line: "#242c42" } },
+  { id: "launch", name: "Launch", blurb: "Modern and bold, with a big Get started", for: "Apps, startups, online businesses", font: "sans", hero: "stack", radius: 16, accent: "#4338ca",
+    light: { bg: "#ffffff", surface: "#f4f4fb", ink: "#0e0e1b", muted: "#55566e", line: "#e3e3f0" }, dark: { bg: "#08081a", surface: "#121227", ink: "#f1f1ff", muted: "#aeb0d0", line: "#25254a" } },
 ];
 export const templateOf = (id: string) => SITE_TEMPLATES.find((t) => t.id === id) ?? SITE_TEMPLATES[0];
 export const SITE_ACCENTS = ["#4f46e5", "#2563eb", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#be185d", "#a855f7", "#111827"];
@@ -94,9 +108,13 @@ export type Highlight = { id: string; value: string; label: string };
 export type Review = { id: string; quote: string; name: string; detail: string; stars: number };
 export type Faq = { id: string; q: string; a: string };
 /** The parts of the page, in the order the owner picks (the top and the footer always stay where they are). */
-export type SectionId = "highlights" | "about" | "offer" | "reviews" | "photos" | "hours" | "faq" | "links" | "contact";
-export const SECTION_ORDER: readonly SectionId[] = ["highlights", "about", "offer", "reviews", "photos", "hours", "faq", "links", "contact"];
-export const SECTION_NAMES: Record<SectionId, string> = { highlights: "Highlights", about: "About", offer: "Order & Book", reviews: "Reviews", photos: "Photos", hours: "Opening hours", faq: "Questions", links: "Links", contact: "Contact" };
+/** A person on the team: shown with their picture, role and a line about them. */
+export type TeamMember = { id: string; name: string; role: string; bio: string; photo: string };
+/** Something coming up: a class, a show, a service, an open house. Past ones hide on their own. */
+export type SiteEvent = { id: string; date: string; time: string; title: string; place: string; text: string; link: string };
+export type SectionId = "highlights" | "about" | "team" | "offer" | "events" | "reviews" | "photos" | "video" | "hours" | "faq" | "signup" | "links" | "contact";
+export const SECTION_ORDER: readonly SectionId[] = ["highlights", "about", "offer", "events", "reviews", "photos", "video", "team", "hours", "faq", "signup", "links", "contact"];
+export const SECTION_NAMES: Record<SectionId, string> = { highlights: "Highlights", about: "About", team: "Team", offer: "Order & Book", events: "Events", reviews: "Reviews", photos: "Photos", video: "Video", hours: "Opening hours", faq: "Questions", signup: "Join the list", links: "Links", contact: "Contact" };
 export type SiteConfig = {
   published: boolean;
   /** The address: arisetodo.com/s/<slug>. */
@@ -130,6 +148,16 @@ export type SiteConfig = {
   openHours: HoursWindow[];
   /** The order of the sections on the page. */
   order: SectionId[];
+  /** Dec 15, 2026: the team, events coming up, a video (YouTube or Vimeo), an email list to join, a map by the address,
+   *  a bar of buttons at the bottom on phones, a countdown at the top, and the words search engines show. */
+  team: TeamMember[];
+  events: SiteEvent[];
+  video: string;
+  signup: { on: boolean; title: string; text: string };
+  showMap: boolean;
+  actionBar: boolean;
+  countdown: { date: string; label: string };
+  seoTitle: string; seoDescription: string;
 };
 
 export const SECTION_TITLES = ["Order", "Book now", "Menu", "Services", "Shop", "Classes"] as const;
@@ -142,6 +170,8 @@ export const emptySite = (): SiteConfig => ({
   calendar: "life", approveBookings: false, contactForm: true,
   pay: { venmo: "", cashapp: "", paypal: "", link: "", inPerson: true }, domain: "",
   announce: "", announceLink: "", highlights: [], reviews: [], faq: [], openHours: [], order: [...SECTION_ORDER],
+  team: [], events: [], video: "", signup: { on: false, title: "Join the list", text: "News and offers, now and then. No spam." }, showMap: true, actionBar: true,
+  countdown: { date: "", label: "" }, seoTitle: "", seoDescription: "",
 });
 
 // ─── Cleaning ────────────────────────────────────────────────────────────────
@@ -169,6 +199,22 @@ export function cleanUrl(v: unknown): string {
 }
 
 /** The site's address: lower-case letters, numbers and dashes, 3 to 40 long. */
+/** A YouTube or Vimeo link as the address to play it in the page (privacy-enhanced YouTube), or "" for anything else. */
+export function videoEmbed(v: unknown): string {
+  const u = cleanUrl(v);
+  if (!u) return "";
+  try {
+    const x = new URL(u), h = x.hostname.replace(/^(www\.|m\.)/, "");
+    let yt = "";
+    if (h === "youtu.be") yt = x.pathname.slice(1);
+    else if (h === "youtube.com" || h === "youtube-nocookie.com") yt = x.searchParams.get("v") || (/^\/(embed|shorts|live)\/([^/]+)/.exec(x.pathname)?.[2] ?? "");
+    if (yt && /^[A-Za-z0-9_-]{6,20}$/.test(yt)) return `https://www.youtube-nocookie.com/embed/${yt}`;
+    const vm = h === "vimeo.com" || h === "player.vimeo.com" ? /(\d{5,12})/.exec(x.pathname)?.[1] : "";
+    if (vm) return `https://player.vimeo.com/video/${vm}`;
+  } catch { /* not a link */ }
+  return "";
+}
+
 export const slugify = (v: string) => v.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 export const SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 /** Addresses Arise keeps for itself. */
@@ -266,6 +312,19 @@ export function cleanSite(raw: any): SiteConfig {
     }).filter(Boolean).slice(0, SITE_LIMITS.faq) as Faq[],
     openHours: Array.isArray(raw.openHours) ? cleanHours(raw.openHours) : [],
     order: cleanOrder(raw.order),
+    team: (Array.isArray(raw.team) ? raw.team : []).map((m: any, i: number) => {
+      const nm = line(m?.name, 60).trim();
+      return nm ? { id: id(m?.id, i, "t"), name: nm, role: line(m?.role, 60).trim(), bio: str(m?.bio, 300).trim(), photo: cleanImage(m?.photo) } : null;
+    }).filter(Boolean).slice(0, SITE_LIMITS.team) as TeamMember[],
+    events: (Array.isArray(raw.events) ? raw.events : []).map((v: any, i: number) => {
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(String(v?.date)) ? String(v.date) : "", title = line(v?.title, 100).trim();
+      return date && title ? { id: id(v?.id, i, "e"), date, time: TIME.test(String(v?.time)) ? String(v.time) : "", title, place: line(v?.place, 120).trim(), text: str(v?.text, 500).trim(), link: cleanUrl(v?.link) } : null;
+    }).filter(Boolean).sort((a: any, b: any) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, SITE_LIMITS.events) as SiteEvent[],
+    video: videoEmbed(raw.video) ? cleanUrl(raw.video) : "",
+    signup: (() => { const g = raw.signup && typeof raw.signup === "object" ? raw.signup : {}; return { on: g.on === true, title: line(g.title, 60).trim() || e.signup.title, text: line(g.text, 200).trim() }; })(),
+    showMap: raw.showMap !== false, actionBar: raw.actionBar !== false,
+    countdown: (() => { const c = raw.countdown && typeof raw.countdown === "object" ? raw.countdown : {}; const date = /^\d{4}-\d{2}-\d{2}$/.test(String(c.date)) ? String(c.date) : ""; return { date, label: date ? line(c.label, 60).trim() : "" }; })(),
+    seoTitle: line(raw.seoTitle, 70).trim(), seoDescription: line(raw.seoDescription, 160).trim(),
   };
   return out;
 }
@@ -323,6 +382,24 @@ export function starterSite(t: SiteTemplate, name: string, o: { timeZone?: strin
       faq: [faq("What should I bring?", "Just yourself, and comfortable clothes."), ...bookFaq], hours: week("10:00", "18:00") };
     case "folio": return { ...base, sectionTitle: "Work with me", tagline: "Designer, writer, maker", about: `I'm ${who}. I help people and teams make things that work and look good.\n\nHere's some of my work, and how to work with me.`,
       items: [item("book", "Intro call", 0, 30, "Tell me about your project"), item("order", "Project", 0, 0, "", "", "Quote")] };
+    case "fade": return { ...base, sectionTitle: "Book a chair", tagline: "Clean cuts, sharp fades, no long waits", about: `${who} is where you come to look sharp and leave feeling good.\n\nBook online in a minute and skip the wait.`,
+      items: [item("book", "Haircut", 30, 30, "", "Cuts"), item("book", "Fade", 35, 40, "", "Cuts"), item("book", "Kids' cut", 22, 25, "12 and under", "Cuts"), item("book", "Beard trim & line up", 18, 20, "", "Beard"), item("book", "Cut & beard", 45, 50, "", "Beard")],
+      faq: [faq("Do you take walk-ins?", "When there's an open chair. Booking makes sure you get one."), ...bookFaq], openHours: week("09:00", "19:00", [2, 3, 4, 5, 6]), hours: week("09:00", "19:00", [2, 3, 4, 5, 6]) };
+    case "sweet": return { ...base, sectionTitle: "Order", tagline: "Baked fresh, made to make you smile", about: `${who} bakes everything by hand, in small batches, with good ingredients.\n\nOrder ahead for pickup, or ask about a custom treat for your big day.`,
+      items: [item("order", "Half dozen cupcakes", 18, 0, "Pick your flavors in the note", "Cupcakes"), item("order", "Dozen cupcakes", 32, 0, "", "Cupcakes"), item("order", "Dozen cookies", 16, 0, "", "Cookies"), item("order", "Custom cake", 0, 0, "Tell us the day, size and flavor", "Cakes", "From $45")],
+      faq: [faq("How far ahead should I order?", "Two days for most orders, and a week for custom cakes."), faq("Do you have gluten-free or nut-free?", "Ask in your order note and we'll tell you what we can make."), ...orderFaq.slice(1)], openHours: week("08:00", "16:00", [2, 3, 4, 5, 6]) };
+    case "garage": return { ...base, sectionTitle: "Services", tagline: "Honest repairs, fair prices, done on time", about: `${who} keeps your car running right, with clear quotes before any work starts.\n\nBook a time online or call us.`,
+      items: [item("book", "Oil change", 49, 30, "", "Maintenance"), item("book", "Tire rotation", 25, 30, "", "Maintenance"), item("book", "Brake check", 0, 30, "Free inspection and a quote", "Repairs"), item("book", "Check engine light", 79, 60, "Diagnosis", "Repairs"), item("book", "Free quote", 0, 20, "Tell us what's wrong", "Start here")],
+      faq: [faq("Do you give a quote first?", "Always. Nothing gets fixed until you say yes."), faq("Can I wait while you work?", "For quick jobs, yes. Ask when you book."), ...bookFaq], openHours: week("07:30", "18:00", [1, 2, 3, 4, 5, 6]), hours: week("08:00", "17:00") };
+    case "paws": return { ...base, sectionTitle: "Book a visit", tagline: "Happy pets, happy owners", about: `${who} takes care of your pets like our own.\n\nGentle, patient and always on time.`,
+      items: [item("book", "Bath & brush", 45, 60, "", "Grooming"), item("book", "Full groom", 70, 90, "", "Grooming"), item("book", "Nail trim", 15, 15, "", "Grooming"), item("book", "30-minute walk", 22, 30, "", "Walks & visits"), item("book", "Drop-in visit", 25, 30, "Feeding, play and potty breaks", "Walks & visits")],
+      faq: [faq("Is my pet's first visit different?", "We take it slow, so they feel safe. Tell us anything we should know."), ...bookFaq], hours: week("08:00", "18:00", [1, 2, 3, 4, 5, 6]) };
+    case "counsel": return { ...base, sectionTitle: "Book a consultation", tagline: "Clear advice you can count on", about: `${who} helps people and families with clear, honest advice and no surprises on the bill.\n\nStart with a free first conversation.`,
+      items: [item("book", "Free 20-minute consultation", 0, 20, "Tell us what's going on", "Start here"), item("book", "Full consultation", 150, 60, "", "Meetings"), item("order", "Flat-fee service", 0, 0, "Ask about our flat fees", "Services", "Ask")],
+      faq: [faq("Is the first meeting really free?", "Yes. We'll listen, and tell you plainly how we can help."), faq("Is what I share private?", "Yes, it's kept confidential."), ...bookFaq], openHours: week("09:00", "17:00"), hours: week("09:00", "16:00") };
+    case "launch": return { ...base, sectionTitle: "Get started", tagline: "The simple way to get it done", about: `${who} makes it easy.\n\nHere's what it does, who it's for, and how to start today.`,
+      items: [item("book", "Book a demo", 0, 30, "See it in action", "Start here"), item("order", "Starter", 0, 0, "", "Plans", "Free"), item("order", "Pro", 12, 0, "", "Plans", "$12 / month")],
+      faq: [faq("Can I try it first?", "Yes. Start free, and upgrade only if you love it."), faq("Can I cancel any time?", "Yes, any time.")], signup: { on: true, title: "Get updates", text: "Be first to hear about new features." } };
     default: return { ...base, sectionTitle: "Book now" };
   }
 }
@@ -392,7 +469,8 @@ export function freeSlots(site: Pick<SiteConfig, "hours" | "slotMinutes" | "noti
 }
 
 // ─── What visitors send ──────────────────────────────────────────────────────
-export type InboxKind = "message" | "order" | "booking";
+/** "signup": someone joined the email list (Dec 15, 2026). */
+export type InboxKind = "message" | "order" | "booking" | "signup";
 export type InboxStatus = "new" | "confirmed" | "done" | "cancelled";
 export type InboxEntry = {
   id: string; at: string; kind: InboxKind; status: InboxStatus;
@@ -405,6 +483,11 @@ export type InboxEntry = {
 /** A visitor's message, order or booking, checked against the site. Returns the entry or what's wrong. */
 export function cleanRequest(site: SiteConfig, kind: InboxKind, raw: any): { entry?: Omit<InboxEntry, "id" | "at" | "status">; problem?: string } {
   const name = line(raw?.name, 80).trim(), email = line(raw?.email, 120).trim(), phone = line(raw?.phone, 30).trim(), message = str(raw?.message, 1500).trim();
+  if (kind === "signup") {
+    if (!site.signup.on) return { problem: "This site doesn't have a list to join." };
+    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return { problem: "Add your email." };
+    return { entry: { kind, name, email, phone: "", message: "" } };
+  }
   if (!name) return { problem: "Add your name." };
   if (email && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(email)) return { problem: "That email doesn't look right." };
   if (phone && !/^\+?[0-9 ().-]{7,24}$/.test(phone)) return { problem: "That phone number doesn't look right." };
@@ -446,6 +529,28 @@ const SOCIALS: [RegExp, string][] = [[/(^|\.)instagram\.com$/, "Instagram"], [/(
 export function socialName(url: string): string {
   try { const h = new URL(url).hostname.replace(/^www\./, ""); return SOCIALS.find(([re]) => re.test(h))?.[1] ?? ""; } catch { return ""; }
 }
+/** Events from today on (in the site's time zone), soonest first. */
+export function upcomingEvents(events: SiteEvent[], today: string): SiteEvent[] {
+  return events.filter((e) => e.date >= today).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+}
+/** "Add to calendar" for an event: a Google Calendar link (an hour long when it has a time, all day when not). */
+export function calendarLink(e: SiteEvent, siteName: string, timeZone: string): string {
+  const d = e.date.replace(/-/g, "");
+  let dates = "";
+  if (e.time) {
+    const start = `${d}T${e.time.replace(":", "")}00`;
+    const endMin = toMin(e.time) + 60, endDay = endMin >= 1440;
+    const next = (() => { const x = new Date(`${e.date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10).replace(/-/g, ""); })();
+    dates = `${start}/${endDay ? next : d}T${fromMin(endMin % 1440).replace(":", "")}00`;
+  } else {
+    const x = new Date(`${e.date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 1);
+    dates = `${d}/${x.toISOString().slice(0, 10).replace(/-/g, "")}`;
+  }
+  const q = new URLSearchParams({ action: "TEMPLATE", text: `${e.title}${siteName ? ` · ${siteName}` : ""}`, dates, ctz: timeZone, details: e.text || "", location: e.place || "" });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+/** A map of the address to show on the page (no key needed). */
+export const mapEmbedUrl = (address: string) => `https://www.google.com/maps?q=${encodeURIComponent(address)}&output=embed`;
 /** A link that opens the address in the visitor's maps app. */
 export const directionsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 /** Opening hours as lines: "Monday 9:00 AM – 5:00 PM" (or "Closed"). */
@@ -500,7 +605,8 @@ export function publicView(s: SiteConfig): PublicSite {
 /** The website (mode "site") or the link-in-bio page (mode "links"), as a whole HTML document.
  *  `api` is where its forms send (the same site), `preview` turns the forms off (the app's preview). */
 export function sitePage(s: PublicSite, opts: { mode: "site" | "links"; api: string; home: string; origin?: string; preview?: boolean; madeWith?: boolean;
-  /** Put before picture addresses (the iPhone app's preview, whose own address isn't the server's). */ assets?: string }): string {
+  /** Put before picture addresses (the iPhone app's preview, whose own address isn't the server's). */ assets?: string;
+  /** For tests: what "now" is (events and the countdown). */ now?: Date }): string {
   const t = templateOf(s.template);
   const pic = (u: string) => attr((opts.assets || "") + u);
   const light = paletteVars(t.light, s.accent), dark = paletteVars(t.dark, s.accent);
@@ -557,9 +663,16 @@ footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
 .open{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;vertical-align:middle;background:var(--surface);color:var(--muted)}.open.yes{background:#dcfce7;color:#166534}
 .faq details{border-bottom:1px solid var(--line);padding:14px 0;max-width:760px}.faq summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--accent);font-size:22px;line-height:1}.faq details[open] summary::after{content:"\\2212"}.faq p{margin:10px 0 0;color:var(--muted)}
 .socials{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.socials a{padding:6px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
-@media (max-width:760px){.hero.band{grid-template-columns:1fr;padding:32px 22px}.hero.split{grid-template-columns:1fr}.hero{padding:28px 0}.hero.cover{min-height:380px;border-radius:0;margin:0 -20px 20px}.top nav{display:none}}`;
+.team{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}.person{background:var(--surface);border:1px solid var(--line);border-radius:${Math.min(r, 20)}px;padding:18px;display:flex;flex-direction:column;gap:6px}.person img,.person .ph{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--line);display:grid;place-items:center;font-size:28px;font-weight:800;color:var(--accent)}.person h3{margin:6px 0 0;font-size:18px}.person .role{color:var(--accent);font-weight:700;font-size:14px}.person p{margin:0;color:var(--muted);font-size:15px}
+.events{display:grid;gap:12px;max-width:820px}.event{display:flex;gap:16px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:${Math.min(r, 18)}px;padding:16px}.event .when{flex:none;width:64px;text-align:center;border-radius:12px;background:var(--accent);color:var(--on-accent);padding:8px 4px;line-height:1.1}.event .when b{display:block;font-size:24px}.event .when span{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.event h3{margin:0;font-size:18px}.event .meta{color:var(--muted);font-size:14px;margin:2px 0 6px}.event p{margin:0 0 8px;color:var(--muted)}.event .acts{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:700}
+.video{position:relative;aspect-ratio:16/9;border-radius:${Math.min(r, 18)}px;overflow:hidden;background:#000;max-width:900px}.video iframe,.map iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.map{position:relative;aspect-ratio:16/9;max-width:820px;border-radius:${Math.min(r, 18)}px;overflow:hidden;border:1px solid var(--line);margin-top:18px;background:var(--surface)}
+.signup{background:var(--surface);border:1px solid var(--line);border-radius:${Math.min(r, 22)}px;padding:26px;max-width:760px}.signup p{color:var(--muted);margin:0 0 14px}.signup form{grid-template-columns:1fr 1fr auto;max-width:none;align-items:end}.signup .out{grid-column:1/-1}
+.count{display:inline-flex;align-items:baseline;gap:8px;margin:0 0 18px;padding:8px 14px;border-radius:999px;background:var(--surface);color:var(--ink);font-weight:700;border:1px solid var(--line)}.count b{font-size:22px;color:var(--accent)}.hero.band .count,.hero.cover .in .count{background:rgba(255,255,255,.16);border-color:transparent;color:inherit}.hero.band .count b,.hero.cover .in .count b{color:inherit}.hero.cover.noimg .in .count{background:var(--surface);border-color:var(--line)}.hero.cover.noimg .in .count b{color:var(--accent)}
+.bar{display:none}
+@media (max-width:760px){.hero.band{grid-template-columns:1fr;padding:32px 22px}.signup form{grid-template-columns:1fr}.bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:20;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.08)}.bar a{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:${btnR}px;font-weight:700;text-decoration:none;color:var(--ink);background:var(--surface);border:1px solid var(--line);font-size:15px}.bar a.main{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}body.has-bar{padding-bottom:78px}.hero.split{grid-template-columns:1fr}.hero{padding:28px 0}.hero.cover{min-height:380px;border-radius:0;margin:0 -20px 20px}.top nav{display:none}}`;
   const head = (title: string) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${attr(s.tagline || s.about.slice(0, 150))}"><meta property="og:title" content="${attr(s.name)}"><meta property="og:description" content="${attr(s.tagline)}">${opts.origin ? `<meta property="og:url" content="${attr(opts.origin + (opts.home.startsWith("/") ? opts.home : "/"))}">` : ""}${s.hero || s.logo ? `<meta property="og:image" content="${attr((opts.origin || "") + (s.hero || s.logo))}">` : ""}
+<title>${esc(s.seoTitle || title)}</title><meta name="description" content="${attr(s.seoDescription || s.tagline || s.about.slice(0, 150))}"><meta property="og:title" content="${attr(s.name)}"><meta property="og:description" content="${attr(s.seoDescription || s.tagline)}">${opts.origin ? `<meta property="og:url" content="${attr(opts.origin + (opts.home.startsWith("/") ? opts.home : "/"))}">` : ""}${s.hero || s.logo ? `<meta property="og:image" content="${attr((opts.origin || "") + (s.hero || s.logo))}">` : ""}
 <meta name="theme-color" content="${s.scheme === "dark" ? t.dark.bg : t.light.bg}">${s.logo ? `<link rel="icon" href="${pic(s.logo)}">` : ""}<style>${css}</style>${opts.preview ? "" : `<script type="application/ld+json">${JSON.stringify(siteSchema(s, opts.origin ? opts.origin + (opts.home.startsWith("/") ? opts.home : "/") : "", opts.origin || "")).replace(/</g, "\\u003c")}</script>`}</head>`;
   const links = s.links.map((l) => `<a href="${attr(l.url)}" rel="noopener" target="_blank">${esc(l.label)}</a>`).join("");
   const made = opts.madeWith === false ? "" : ` · Made with <a href="https://arisetodo.com" rel="noopener">Arise</a>`;
@@ -576,13 +689,18 @@ footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   const mainCta = book.length ? `<a class="btn" href="#offer">${esc(s.sectionTitle || "Book now")}</a>` : order.length ? `<a class="btn" href="#offer">${esc(s.sectionTitle || "Order")}</a>` : s.contactForm ? `<a class="btn" href="#contact">Get in touch</a>` : "";
   const second = s.contactForm && (book.length || order.length) ? `<a class="btn ghost" href="#contact">Contact</a>` : "";
   const heroImg = s.hero ? `<img src="${pic(s.hero)}" alt="">` : "";
-  const heroText = `<h1>${esc(s.name || "Your site")}</h1>${s.tagline ? `<p class="tag">${esc(s.tagline)}</p>` : ""}<div class="cta">${mainCta}${second}</div>`;
+  const today = nowIn(s.timeZone, opts.now ?? new Date()).date;
+  const daysTo = s.countdown.date ? Math.round((Date.parse(`${s.countdown.date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000) : -1;
+  const count = daysTo >= 0 ? `<p class="count" data-testid="site-countdown">${daysTo === 0 ? `<b>Today</b>` : `<b>${daysTo}</b> ${daysTo === 1 ? "day" : "days"}`}${s.countdown.label ? ` ${daysTo === 0 ? "is" : "to"} ${esc(s.countdown.label)}` : daysTo === 0 ? "" : " to go"}</p>` : "";
+  const heroText = `${count}<h1>${esc(s.name || "Your site")}</h1>${s.tagline ? `<p class="tag">${esc(s.tagline)}</p>` : ""}<div class="cta">${mainCta}${second}</div>`;
   const hero = t.hero === "cover" ? `<div class="hero cover${heroImg ? "" : " noimg"}">${heroImg}<div class="shade"></div><div class="in">${heroText}</div></div>`
     : t.hero === "split" && heroImg ? `<div class="hero split"><div>${heroText}</div>${heroImg}</div>`
     : t.hero === "band" ? `<div class="hero band${heroImg ? "" : " noimg"}"><div>${heroText}</div>${heroImg}</div>`
     : t.hero === "stack" ? `<div class="hero stack">${heroText}${heroImg}</div>` : `<div class="hero center">${heroText}${heroImg}</div>`;
-  const has: Record<SectionId, boolean> = { highlights: s.highlights.length > 0, about: !!s.about, offer: s.items.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, hours: s.openHours.length > 0, faq: s.faq.length > 0, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) };
-  const navName: Partial<Record<SectionId, string>> = { about: "About", offer: s.sectionTitle, reviews: "Reviews", photos: "Photos", hours: "Hours", faq: "Questions", contact: "Contact" };
+  const soon = upcomingEvents(s.events, today);
+  const video = videoEmbed(s.video);
+  const has: Record<SectionId, boolean> = { highlights: s.highlights.length > 0, about: !!s.about, team: s.team.length > 0, offer: s.items.length > 0, events: soon.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, video: !!video, hours: s.openHours.length > 0, faq: s.faq.length > 0, signup: s.signup.on, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) };
+  const navName: Partial<Record<SectionId, string>> = { about: "About", offer: s.sectionTitle, events: "Events", team: "Team", reviews: "Reviews", photos: "Photos", hours: "Hours", faq: "Questions", contact: "Contact" };
   const nav = s.order.filter((id) => has[id] && navName[id]).slice(0, 5).map((id) => `<a href="#${id === "offer" ? "offer" : id}">${esc(navName[id]!)}</a>`).join("");
   const reach = [s.phone && `<a href="tel:${attr(s.phone.replace(/[^0-9+]/g, ""))}">${esc(s.phone)}</a>`, s.email && `<a href="mailto:${attr(s.email)}">${esc(s.email)}</a>`, s.address && `<span>${esc(s.address)} · <a href="${attr(directionsUrl(s.address))}" target="_blank" rel="noopener" data-testid="site-directions">Get directions</a></span>`].filter(Boolean).join("");
   const payNote = [payOptions(s.pay, 0, "").map((p) => p.label).join(", "), s.pay.inPerson ? "in person" : ""].filter(Boolean).join(" or ");
@@ -601,7 +719,12 @@ footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
     hours: `<section id="hours"><h2>Opening hours<span class="open" id="open-now" hidden></span></h2><div class="hours">${hoursLines(s.openHours).map((l) => `<div data-day="${l.day}"><span>${l.name}</span><span>${esc(l.text)}</span></div>`).join("")}</div></section>`,
     faq: `<section id="faq" class="faq"><h2>Questions</h2>${s.faq.map((f) => `<details><summary>${esc(f.q)}</summary>${paras(f.a)}</details>`).join("")}</section>`,
     links: `<section id="links"><h2>Links</h2><div class="links">${links}</div></section>`,
-    contact: `<section id="contact"><h2>Contact</h2>${reach ? `<div class="reach" style="margin-bottom:18px">${reach}</div>` : ""}${s.contactForm ? `<form data-kind="message" data-testid="site-contact-form">
+    team: `<section id="team"><h2>Team</h2><div class="team">${s.team.map((m) => `<article class="person">${m.photo ? `<img src="${pic(m.photo)}" alt="" loading="lazy">` : `<span class="ph" aria-hidden="true">${esc(m.name.charAt(0).toUpperCase())}</span>`}<h3>${esc(m.name)}</h3>${m.role ? `<span class="role">${esc(m.role)}</span>` : ""}${m.bio ? `<p>${esc(m.bio)}</p>` : ""}</article>`).join("")}</div></section>`,
+    events: `<section id="events"><h2>Events</h2><div class="events" data-testid="site-events">${soon.map((e) => { const d = new Date(`${e.date}T12:00:00Z`);
+      return `<article class="event"><div class="when"><span>${d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}</span><b>${d.getUTCDate()}</b></div><div><h3>${esc(e.title)}</h3><div class="meta">${[d.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }), e.time ? clock(e.time) : "", e.place].filter(Boolean).map(esc).join(" · ")}</div>${e.text ? `<p>${esc(e.text)}</p>` : ""}<div class="acts"><a href="${attr(calendarLink(e, s.name, s.timeZone))}" target="_blank" rel="noopener">Add to calendar</a>${e.link ? `<a href="${attr(e.link)}" target="_blank" rel="noopener">Details</a>` : ""}${e.place ? `<a href="${attr(directionsUrl(e.place))}" target="_blank" rel="noopener">Directions</a>` : ""}</div></div></article>`; }).join("")}</div></section>`,
+    video: `<section id="video"><h2>Video</h2><div class="video"><iframe src="${attr(video)}" title="Video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div></section>`,
+    signup: `<section id="signup"><div class="signup"><h2>${esc(s.signup.title)}</h2>${s.signup.text ? `<p>${esc(s.signup.text)}</p>` : ""}<form data-kind="signup" data-testid="site-signup-form"><label>Name<input name="name" autocomplete="name" maxlength="80"></label><label>Email<input name="email" type="email" autocomplete="email" required maxlength="120"></label><label class="hp" aria-hidden="true">Leave empty<input name="website" tabindex="-1" autocomplete="off"></label><button class="btn" type="submit">Join</button><div class="out" role="status" aria-live="polite"></div></form></div></section>`,
+    contact: `<section id="contact"><h2>Contact</h2>${reach ? `<div class="reach" style="margin-bottom:18px">${reach}</div>` : ""}${s.showMap && s.address ? `<div class="map" data-testid="site-map"><iframe src="${attr(mapEmbedUrl(s.address))}" title="Map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div><div style="height:18px"></div>` : ""}${s.contactForm ? `<form data-kind="message" data-testid="site-contact-form">
 <label>Your name<input name="name" autocomplete="name" required maxlength="80"></label>
 <label>Email<input name="email" type="email" autocomplete="email" maxlength="120"></label>
 <label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
@@ -613,11 +736,16 @@ footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   const data = JSON.stringify({ api: opts.api, preview: !!opts.preview, items: s.items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, price: i.price, minutes: i.minutes })), pay: s.pay, inPerson: s.pay.inPerson, tz: s.timeZone, open: s.openHours })
     .replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
   const announce = s.announce ? `<div class="announce" data-testid="site-announce">${s.announceLink ? `<a href="${attr(s.announceLink)}" target="_blank" rel="noopener">${esc(s.announce)}</a>` : esc(s.announce)}</div>` : "";
-  const body = `<body data-testid="site-page">${announce}<div class="wrap">
+  // On phones: Call, Directions and the main button, always at hand.
+  const barLinks = [s.phone && `<a href="tel:${attr(s.phone.replace(/[^0-9+]/g, ""))}">Call</a>`, s.address && `<a href="${attr(directionsUrl(s.address))}" target="_blank" rel="noopener">Directions</a>`,
+    (book.length || order.length) ? `<a class="main" href="#offer">${esc(s.sectionTitle || (book.length ? "Book now" : "Order"))}</a>` : s.contactForm ? `<a class="main" href="#contact">Contact</a>` : ""].filter(Boolean);
+  const bar = s.actionBar && barLinks.length ? `<nav class="bar" aria-label="Quick actions" data-testid="site-action-bar">${barLinks.join("")}</nav>` : "";
+  const body = `<body data-testid="site-page"${bar ? ' class="has-bar"' : ""}>${announce}<div class="wrap">
 <header class="top">${s.logo ? `<img class="logo" src="${pic(s.logo)}" alt="">` : ""}<b>${esc(s.name)}</b><nav>${nav}</nav></header>
 ${hero}
 ${s.order.filter((id) => has[id]).map((id) => sections[id]).join("\n")}
 <footer>${socials ? `<div class="socials">${socials}</div>` : ""}© ${new Date().getFullYear()} ${esc(s.name)}${made}</footer></div>
+${bar}
 <dialog id="dlg"><div class="in"><button class="x" type="button" data-close>Close</button><h3 id="dlg-title"></h3><div id="dlg-body"></div></div></dialog>
 <script>(function(){var D=${data};var dlg=document.getElementById("dlg"),title=document.getElementById("dlg-title"),box=document.getElementById("dlg-body");
 function h(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -626,7 +754,7 @@ function send(kind,body,out,done){if(D.preview){out.className="note";out.textCon
 out.className="note";out.textContent="Sending…";fetch(D.api+"/"+kind,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j&&j.message||"That didn't go through. Try again.");return j})}).then(function(j){out.className="note";out.textContent=j.message||"Sent.";if(done)done(j)}).catch(function(e){out.className="note bad";out.textContent=e.message})}
 function fields(f){var o={};new FormData(f).forEach(function(v,k){o[k]=String(v)});return o}
 function wire(f,extra,done){f.addEventListener("submit",function(e){e.preventDefault();var o=fields(f);if(o.website)return;var b=Object.assign(o,extra?extra():{});send(f.getAttribute("data-kind"),b,f.querySelector(".out"),done)})}
-document.querySelectorAll("form[data-kind=message]").forEach(function(f){wire(f,null,function(){f.reset()})});
+document.querySelectorAll("form[data-kind=message],form[data-kind=signup]").forEach(function(f){wire(f,null,function(){f.reset()})});
 function who(){return '<label>Your name<input name="name" autocomplete="name" required maxlength="80"></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="120"></label><label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label><label class="hp" aria-hidden="true">Leave empty<input name="website" tabindex="-1" autocomplete="off"></label>'}
 function payButtons(it,qty){var amt=it.price*(qty||1),note=it.name,p=D.pay,a=amt>0?(Math.round(amt*100)/100).toFixed(2):"",o=[];
 if(p.venmo)o.push(['Venmo','https://venmo.com/u/'+encodeURIComponent(p.venmo)+(a?'?txn=pay&amount='+a+'&note='+encodeURIComponent(note.slice(0,60)):'')]);

@@ -146,3 +146,8 @@
 .asites .as-order { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; max-width: 460px; }
 .asites .as-order li { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 14px; border-radius: 12px; border: 1px solid var(--s-line); }
 .asites .as-order li em { font-style: normal; }
+
+/* How it could look on Google (Dec 15, 2026) */
+.asites .as-google{display:grid;gap:2px;padding:14px 16px;border-radius:14px;border:1px solid var(--s-line);margin-top:10px;max-width:620px}
+.asites .as-google b{color:var(--s-strong);font-size:17px;font-weight:600}
+.asites .as-google .as-muted{font-size:14px;line-height:1.45}

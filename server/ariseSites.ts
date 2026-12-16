@@ -184,7 +184,7 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
       if (!["new", "confirmed", "done", "cancelled"].includes(status)) throw new Refused("Pick confirmed, done or cancelled.");
       e.status = status;
     }
-    if (typeof req.body?.paid === "boolean" && e.kind !== "message") e.paid = req.body.paid;
+    if (typeof req.body?.paid === "boolean" && (e.kind === "order" || e.kind === "booking")) e.paid = req.body.paid;
     let note = "";
     if (e.kind === "booking" && e.status === "confirmed" && !e.inCalendar && site.calendar !== "none") {
       await deps.hubs.addEvent(id, site.calendar, bookingEvent(e));
@@ -198,7 +198,7 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
   app.post("/api/sites/mine/inbox/:id/money", authMiddleware, wrap(async (req) => {
     const id = me(req); const list = await inboxOf(id);
     const e = list.find((x) => x.id === String(req.params.id));
-    if (!e || e.kind === "message") throw new Refused("That isn't an order or booking.", 404);
+    if (!e || (e.kind !== "order" && e.kind !== "booking")) throw new Refused("That isn't an order or booking.", 404);
     if (!e.paid) throw new Refused("Mark it paid first.");
     if (e.inMoney) return { entry: e, message: "Already in Money." };
     if (!(e.total && e.total > 0)) throw new Refused("It has no price to log.");
@@ -284,11 +284,11 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
       catch (err: any) { console.error("[arise-sites] calendar:", err?.message); }
     }
     await saveInbox(live.owner, [e, ...(await inboxOf(live.owner))]);
-    const what = kind === "message" ? "New message" : kind === "order" ? "New order" : status === "confirmed" ? "New booking" : "Booking request";
-    const detail = kind === "booking" ? `${e.itemName} · ${whenText(e.date!, e.time!)}` : kind === "order" ? `${e.qty} × ${e.itemName}` : e.message.slice(0, 100);
-    void Promise.resolve(deps.notify?.(live.owner, { title: `${what} from your website`, body: `${e.name}: ${detail}`, url: "#/pro?app=sites", tag: `site-${e.id}` })).catch(() => null);
-    if (kind !== "message") void deps.emailOwner?.(live.owner, `${what}: ${e.itemName}`, `<p><b>${esc(e.name)}</b> ${kind === "order" ? `ordered ${e.qty} × ${esc(e.itemName || "")}` : `${status === "confirmed" ? "booked" : "asked to book"} ${esc(e.itemName || "")} for ${esc(whenText(e.date!, e.time!))}`} on ${esc(site.name)}.</p>${e.message ? `<p>${esc(e.message)}</p>` : ""}<p>${[e.email, e.phone].filter(Boolean).map(esc).join(" · ")}</p><p>Open Arise Sites in Arise To Do to answer.</p>`).catch(() => null);
-    const message = kind === "message" ? "Sent. They'll get back to you soon."
+    const what = kind === "signup" ? "Someone joined your list" : kind === "message" ? "New message" : kind === "order" ? "New order" : status === "confirmed" ? "New booking" : "Booking request";
+    const detail = kind === "signup" ? e.email : kind === "booking" ? `${e.itemName} · ${whenText(e.date!, e.time!)}` : kind === "order" ? `${e.qty} × ${e.itemName}` : e.message.slice(0, 100);
+    void Promise.resolve(deps.notify?.(live.owner, { title: `${what} from your website`, body: kind === "signup" ? `${e.name ? `${e.name}: ` : ""}${detail}` : `${e.name}: ${detail}`, url: "#/pro?app=sites", tag: `site-${e.id}` })).catch(() => null);
+    if (kind === "order" || kind === "booking") void deps.emailOwner?.(live.owner, `${what}: ${e.itemName}`, `<p><b>${esc(e.name)}</b> ${kind === "order" ? `ordered ${e.qty} × ${esc(e.itemName || "")}` : `${status === "confirmed" ? "booked" : "asked to book"} ${esc(e.itemName || "")} for ${esc(whenText(e.date!, e.time!))}`} on ${esc(site.name)}.</p>${e.message ? `<p>${esc(e.message)}</p>` : ""}<p>${[e.email, e.phone].filter(Boolean).map(esc).join(" · ")}</p><p>Open Arise Sites in Arise To Do to answer.</p>`).catch(() => null);
+    const message = kind === "signup" ? "You're on the list. Thanks for joining!" : kind === "message" ? "Sent. They'll get back to you soon."
       : kind === "order" ? `Order sent to ${site.name}. They'll be in touch to confirm.`
       : status === "confirmed" ? `You're booked for ${whenText(e.date!, e.time!)}.` : `Request sent for ${whenText(e.date!, e.time!)}. ${site.name} will confirm.`;
     return { ok: true, message, status };
@@ -296,6 +296,7 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
   app.post("/api/sites/public/:slug/message", receive("message"));
   app.post("/api/sites/public/:slug/order", receive("order"));
   app.post("/api/sites/public/:slug/booking", receive("booking"));
+  app.post("/api/sites/public/:slug/signup", receive("signup"));
 }
 
 function whenText(date: string, time: string) {

@@ -9,10 +9,10 @@ import {
 
 const page = (raw: any, extra: Partial<Parameters<typeof sitePage>[1]> = {}) => sitePage(publicView(cleanSite(raw)), { mode: "site", api: "/api/sites/public/maya", home: "/s/maya", origin: "https://arisetodo.com", ...extra });
 
-test("18 templates, each with its own look, readable in light and dark", () => {
-  assert.equal(SITE_TEMPLATES.length, 18);
-  assert.equal(new Set(SITE_TEMPLATES.map((t) => t.id)).size, 18);
-  for (const id of ["iron", "bistro", "lens", "gather", "estate", "classroom", "cause", "pro", "celebrate", "stage", "calm", "folio"]) assert.ok(SITE_TEMPLATES.some((t) => t.id === id), id);
+test("24 templates, each with its own look, readable in light and dark", () => {
+  assert.equal(SITE_TEMPLATES.length, 24);
+  assert.equal(new Set(SITE_TEMPLATES.map((t) => t.id)).size, 24);
+  for (const id of ["iron", "bistro", "lens", "gather", "estate", "classroom", "cause", "pro", "celebrate", "stage", "calm", "folio", "fade", "sweet", "garage", "paws", "counsel", "launch"]) assert.ok(SITE_TEMPLATES.some((t) => t.id === id), id);
   assert.ok(new Set(SITE_TEMPLATES.map((t) => t.hero)).size >= 5, "five hero styles");
   for (const t of SITE_TEMPLATES) for (const p of [t.light, t.dark]) {
     assert.ok(contrast(p.ink, p.bg) >= 7, `${t.id} words`);

@@ -4,7 +4,7 @@
 // from Designs; bookings land on the LifeHub or WorkHub calendar; paid orders go into Money. The preview is the
 // very page visitors get (sitePage), so what you see is what they see. The look follows the hub's day or night.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, Clock, Copy, ExternalLink, Globe, HelpCircle, ImagePlus, Inbox, LayoutList, Link2, Loader2, Megaphone, Palette, Plus, ShoppingBag, Star, Trash2, Wallet, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, Clock, Copy, ExternalLink, Globe, HelpCircle, ImagePlus, Inbox, LayoutList, Link2, Loader2, Mail, Megaphone, Palette, Plus, Search, ShoppingBag, Star, Timer, Trash2, Users, Video, Wallet, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
@@ -12,7 +12,7 @@ import { docsApi, type DocEntry } from "@/lib/cloudDocs";
 import { sitesApi, siteAsset, type MySite } from "@/lib/sitesApi";
 import { cleanDesign, type Design } from "@shared/office/designModel";
 import {
-  SECTION_NAMES, SECTION_TITLES, SITE_ACCENTS, SITE_LIMITS, SITE_TEMPLATES, SLOT_MINUTES, WEEK_DAYS, cleanSite, payOptions, publicView, sitePage, slugify, starterSite, templateOf,
+  SECTION_NAMES, SECTION_TITLES, SITE_ACCENTS, SITE_LIMITS, SITE_TEMPLATES, SLOT_MINUTES, WEEK_DAYS, cleanSite, payOptions, publicView, sitePage, slugify, starterSite, templateOf, videoEmbed,
   type HoursWindow, type InboxEntry, type SectionId, type SiteConfig, type SiteItem, type SiteTemplate,
 } from "@shared/ariseSites";
 import "./sites.css";
@@ -119,7 +119,7 @@ function Editor({ api, initial }: { api: ReturnType<typeof sitesApi>; initial: M
       <div className={`as-body ${tab === "preview" ? "as-hide-phone" : ""}`}>
         {(tab === "design" || tab === "preview") && <DesignTab site={site} setSite={setSite} />}
         {tab === "content" && <ContentTab site={site} setSite={setSite} pick={(cb) => setPicking(() => cb)} />}
-        {tab === "sections" && <SectionsTab site={site} setSite={setSite} />}
+        {tab === "sections" && <SectionsTab site={site} setSite={setSite} pick={(cb) => setPicking(() => cb)} />}
         {tab === "offer" && <OfferTab site={site} setSite={setSite} pick={(cb) => setPicking(() => cb)} />}
         {tab === "links" && <LinksTab site={site} setSite={setSite} linksUrl={saved.linksUrl} open={open} copy={copy} />}
         {tab === "settings" && <SettingsTab site={site} setSite={setSite} />}
@@ -161,7 +161,7 @@ function DesignTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) {
 }
 
 const move = <T,>(list: T[], i: number, by: number): T[] => { const j = i + by; if (j < 0 || j >= list.length) return list; const out = [...list]; [out[i], out[j]] = [out[j], out[i]]; return out; };
-const filled = (s: SiteConfig, id: SectionId) => ({ highlights: s.highlights.length > 0, about: !!s.about, offer: s.items.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, hours: s.openHours.length > 0, faq: s.faq.length > 0, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) })[id];
+const filled = (s: SiteConfig, id: SectionId) => ({ highlights: s.highlights.length > 0, about: !!s.about, team: s.team.length > 0, offer: s.items.length > 0, events: s.events.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, video: !!videoEmbed(s.video), hours: s.openHours.length > 0, faq: s.faq.length > 0, signup: s.signup.on, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) })[id];
 
 /** Hours for each day of the week, one window a day (used for opening hours). */
 function WeekHours({ hours, onChange, label }: { hours: HoursWindow[]; onChange: (h: HoursWindow[]) => void; label: string }) {
@@ -174,9 +174,9 @@ function WeekHours({ hours, onChange, label }: { hours: HoursWindow[]; onChange:
 }
 
 /** The extra sections: announcement bar, highlights, reviews, questions, opening hours. */
-function SectionsTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) {
-  const upd = <K extends "highlights" | "reviews" | "faq">(key: K, id: string, patch: Partial<SiteConfig[K][number]>) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
-  const del = (key: "highlights" | "reviews" | "faq", id: string) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).filter((x) => x.id !== id) }));
+function SectionsTab({ site, setSite, pick }: { site: SiteConfig; setSite: SetSite; pick: (cb: (url: string) => void) => void }) {
+  const upd = <K extends "highlights" | "reviews" | "faq" | "team" | "events">(key: K, id: string, patch: Partial<SiteConfig[K][number]>) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const del = (key: "highlights" | "reviews" | "faq" | "team" | "events", id: string) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).filter((x) => x.id !== id) }));
   return <section>
     <h3><Megaphone size={15} />Announcement bar</h3>
     <div className="as-grid">
@@ -220,6 +220,51 @@ function SectionsTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) 
     <p className="as-faint">When you're open. Visitors see the week, today in bold, and Open now or Closed now. Leave every day off to hide it.</p>
     <WeekHours hours={site.openHours} label="Opening hours" onChange={(h) => setSite((s) => ({ ...s, openHours: h }))} />
     {site.hours.length > 0 && <button type="button" className="as-btn as-mt" onClick={() => setSite((s) => ({ ...s, openHours: s.hours.map((h) => ({ ...h })) }))}>Same as my booking hours</button>}
+
+    <h3><CalendarDays size={15} />Events <span className="as-faint">{site.events.length} of {SITE_LIMITS.events}</span></h3>
+    <p className="as-faint">Classes, shows, services, open houses. Visitors can add them to their calendar. Past ones hide on their own.</p>
+    <ul className="as-items">{site.events.map((v) => <li key={v.id} className="as-item" data-testid="sites-event">
+      <div className="as-grid">
+        <Field label="What" wide><input value={v.title} maxLength={100} placeholder="Holiday open house" onChange={(e) => upd("events", v.id, { title: e.target.value })} /></Field>
+        <Field label="Day"><input type="date" value={v.date} onChange={(e) => upd("events", v.id, { date: e.target.value })} /></Field>
+        <Field label="Time (optional)"><input type="time" value={v.time} onChange={(e) => upd("events", v.id, { time: e.target.value })} /></Field>
+        <Field label="Where (optional)" wide><input value={v.place} maxLength={120} placeholder="123 Main St, Denver" onChange={(e) => upd("events", v.id, { place: e.target.value })} /></Field>
+        <Field label="Details (optional)" wide><textarea rows={2} maxLength={500} value={v.text} onChange={(e) => upd("events", v.id, { text: e.target.value })} /></Field>
+        <Field label="Link for tickets or details (optional)" wide><input value={v.link} maxLength={500} inputMode="url" placeholder="https://…" onChange={(e) => upd("events", v.id, { link: e.target.value })} /></Field>
+      </div>
+      <div className="as-row"><span className="as-grow" /><button type="button" className="as-icon" aria-label="Remove event" onClick={() => del("events", v.id)}><Trash2 size={15} /></button></div>
+    </li>)}</ul>
+    {site.events.length < SITE_LIMITS.events && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, events: [...s.events, { id: newId(), date: "", time: "", title: "", place: "", text: "", link: "" }] }))} data-testid="sites-add-event"><Plus size={15} />Add an event</button>}
+
+    <h3><Users size={15} />Team <span className="as-faint">{site.team.length} of {SITE_LIMITS.team}</span></h3>
+    <p className="as-faint">The people behind your business, with a picture, their role and a line about them.</p>
+    <ul className="as-items">{site.team.map((m) => <li key={m.id} className="as-item" data-testid="sites-team">
+      <div className="as-grid">
+        <Field label="Name"><input value={m.name} maxLength={60} onChange={(e) => upd("team", m.id, { name: e.target.value })} /></Field>
+        <Field label="Role"><input value={m.role} maxLength={60} placeholder="Owner, stylist" onChange={(e) => upd("team", m.id, { role: e.target.value })} /></Field>
+        <Field label="About them (optional)" wide><textarea rows={2} maxLength={300} value={m.bio} onChange={(e) => upd("team", m.id, { bio: e.target.value })} /></Field>
+      </div>
+      <div className="as-row"><PictureSlot label="Picture" value={m.photo} round onChange={(v) => upd("team", m.id, { photo: v })} pick={pick} /><span className="as-grow" /><button type="button" className="as-icon" aria-label={`Remove ${m.name || "person"}`} onClick={() => del("team", m.id)}><Trash2 size={15} /></button></div>
+    </li>)}</ul>
+    {site.team.length < SITE_LIMITS.team && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, team: [...s.team, { id: newId(), name: "", role: "", bio: "", photo: "" }] }))} data-testid="sites-add-team"><Plus size={15} />Add a person</button>}
+
+    <h3><Video size={15} />Video</h3>
+    <Field label="A YouTube or Vimeo link" wide hint={site.video && !videoEmbed(site.video) ? "That link isn't a YouTube or Vimeo video." : "It plays right on your site."}><input value={site.video} maxLength={500} inputMode="url" placeholder="https://youtu.be/…" onChange={(e) => setSite((s) => ({ ...s, video: e.target.value }))} data-testid="sites-video" /></Field>
+
+    <h3><Mail size={15} />Join the list</h3>
+    <label className="as-check"><input type="checkbox" checked={site.signup.on} onChange={(e) => setSite((s) => ({ ...s, signup: { ...s.signup, on: e.target.checked } }))} data-testid="sites-signup" />Let visitors join your email list (they come to your Inbox, where you can copy every email)</label>
+    {site.signup.on && <div className="as-grid">
+      <Field label="Title"><input value={site.signup.title} maxLength={60} onChange={(e) => setSite((s) => ({ ...s, signup: { ...s.signup, title: e.target.value } }))} /></Field>
+      <Field label="A line under it" wide><input value={site.signup.text} maxLength={200} onChange={(e) => setSite((s) => ({ ...s, signup: { ...s.signup, text: e.target.value } }))} /></Field>
+    </div>}
+
+    <h3><Timer size={15} />Countdown</h3>
+    <p className="as-faint">A countdown at the top of your site, like "12 days to our grand opening". It hides after the day.</p>
+    <div className="as-grid">
+      <Field label="Day"><input type="date" value={site.countdown.date} onChange={(e) => setSite((s) => ({ ...s, countdown: { ...s.countdown, date: e.target.value } }))} data-testid="sites-countdown" /></Field>
+      <Field label="To what"><input value={site.countdown.label} maxLength={60} placeholder="our grand opening" onChange={(e) => setSite((s) => ({ ...s, countdown: { ...s.countdown, label: e.target.value } }))} /></Field>
+    </div>
+    {site.countdown.date && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, countdown: { date: "", label: "" } }))}>Remove the countdown</button>}
   </section>;
 }
 
@@ -252,6 +297,8 @@ function ContentTab({ site, setSite, pick }: { site: SiteConfig; setSite: SetSit
       <Field label="Email"><input value={site.email} type="email" maxLength={120} onChange={(e) => setSite((s) => ({ ...s, email: e.target.value }))} /></Field>
       <Field label="Address" wide><input value={site.address} maxLength={200} onChange={(e) => setSite((s) => ({ ...s, address: e.target.value }))} /></Field>
       <label className="as-check as-wide"><input type="checkbox" checked={site.contactForm} onChange={(e) => setSite((s) => ({ ...s, contactForm: e.target.checked }))} />Contact form (messages come to your Inbox here)</label>
+      <label className="as-check as-wide"><input type="checkbox" checked={site.showMap} onChange={(e) => setSite((s) => ({ ...s, showMap: e.target.checked }))} />Show a map of my address</label>
+      <label className="as-check as-wide"><input type="checkbox" checked={site.actionBar} onChange={(e) => setSite((s) => ({ ...s, actionBar: e.target.checked }))} data-testid="sites-action-bar" />On phones, keep Call, Directions and {site.sectionTitle || "Book now"} buttons at the bottom</label>
     </div>
   </section>;
 }
@@ -327,6 +374,13 @@ function SettingsTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) 
       <label className="as-check as-wide"><input type="checkbox" checked={site.approveBookings} onChange={(e) => setSite((s) => ({ ...s, approveBookings: e.target.checked }))} />I'll approve each booking before it's confirmed</label>
     </div>
     <p className="as-faint">Times are in {site.timeZone.replace(/_/g, " ")}.{site.timeZone !== deviceZone() && <> <button type="button" className="as-link" onClick={() => setSite((s) => ({ ...s, timeZone: deviceZone() }))}>Use {deviceZone().replace(/_/g, " ")}</button></>}</p>
+    <h3><Search size={15} />How you show up on Google</h3>
+    <p className="as-faint">Leave these empty to use your name and the line about you.</p>
+    <div className="as-grid">
+      <Field label="Title" wide hint={`${site.seoTitle.length} of 70`}><input value={site.seoTitle} maxLength={70} placeholder={site.name ? `${site.name}${site.tagline ? ` · ${site.tagline}` : ""}` : "Maya's Hair Studio · Denver hair salon"} onChange={(e) => setSite((s) => ({ ...s, seoTitle: e.target.value }))} data-testid="sites-seo-title" /></Field>
+      <Field label="Description" wide hint={`${site.seoDescription.length} of 160`}><textarea rows={2} maxLength={160} value={site.seoDescription} placeholder={site.tagline || "What you do, where, and for whom."} onChange={(e) => setSite((s) => ({ ...s, seoDescription: e.target.value }))} /></Field>
+    </div>
+    <div className="as-google" aria-label="How it could look on Google"><span className="as-faint">arisetodo.com › s › {site.slug || "…"}</span><b>{(site.seoTitle || `${site.name}${site.tagline ? ` · ${site.tagline}` : ""}`) || "Your site"}</b><span className="as-muted">{site.seoDescription || site.tagline || site.about.slice(0, 150)}</span></div>
     <h3><Globe size={15} />Your own domain</h3>
     <Field label="Domain" hint="Like www.mayashair.com. You keep your arisetodo.com/s/ address too." wide><input value={site.domain} maxLength={120} placeholder="www.example.com" onChange={(e) => setSite((s) => ({ ...s, domain: e.target.value.trim().toLowerCase() }))} data-testid="sites-domain" /></Field>
     {site.domain && <p className="as-note"><Globe size={15} /><span>Your site shows on {site.domain} once the domain is connected to Arise and its DNS points to Arise. Until then, share your arisetodo.com/s/{site.slug || "…"} address.</span></p>}
@@ -341,18 +395,19 @@ function InboxTab({ api, entries, reload, setEntries, say }: { api: ReturnType<t
   if (!entries) return <p className="as-muted as-row"><Loader2 className="as-spin" size={15} />Loading…</p>;
   return <section>
     <div className="as-row"><span className="as-grow as-muted">{entries.length ? `${entries.filter((e) => e.status === "new").length} new` : ""}</span><button type="button" className="as-btn" onClick={() => void reload()}>Refresh</button></div>
-    {!entries.length && <p className="as-note"><Inbox size={15} />Messages, orders and bookings from your site show up here, and you get a notification.</p>}
+    {!entries.length && <p className="as-note"><Inbox size={15} />Messages, orders, bookings and people who join your list show up here, and you get a notification.</p>}
+    {entries.some((e) => e.kind === "signup") && <p className="as-row as-wrap as-gap"><span className="as-muted">{entries.filter((e) => e.kind === "signup").length} on your list</span><button type="button" className="as-btn" onClick={async () => { const list = Array.from(new Set(entries.filter((e) => e.kind === "signup" && e.status !== "cancelled").map((e) => e.email))).join(", "); try { await navigator.clipboard.writeText(list); say("Emails copied"); } catch { say(list); } }} data-testid="sites-copy-list"><Copy size={14} />Copy every email</button></p>}
     <ul className="as-inbox">{entries.map((e) => <li key={e.id} className={e.status === "new" ? "as-new" : ""} data-testid="sites-inbox-entry">
-      <div className="as-row as-wrap"><span className="as-tag">{e.kind === "message" ? "Message" : e.kind === "order" ? "Order" : "Booking"}</span><b>{e.name}</b><span className="as-faint">{new Date(e.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="as-grow" /><span className={`as-status as-${e.status}`}>{STATUS_WORDS[e.status]}</span></div>
-      {e.kind !== "message" && <p><b>{e.kind === "order" ? `${e.qty} × ${e.itemName}` : e.itemName}</b>{e.kind === "booking" && e.date && <> · {new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })} at {e.time}</>}{e.total ? ` · $${e.total.toFixed(2).replace(/\.00$/, "")}` : ""}{e.paid ? " · Paid" : ""}{e.inCalendar ? " · On calendar" : ""}{e.inMoney ? " · In Money" : ""}</p>}
+      <div className="as-row as-wrap"><span className="as-tag">{e.kind === "message" ? "Message" : e.kind === "order" ? "Order" : e.kind === "signup" ? "Joined your list" : "Booking"}</span><b>{e.name || e.email}</b><span className="as-faint">{new Date(e.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span><span className="as-grow" /><span className={`as-status as-${e.status}`}>{STATUS_WORDS[e.status]}</span></div>
+      {(e.kind === "order" || e.kind === "booking") && <p><b>{e.kind === "order" ? `${e.qty} × ${e.itemName}` : e.itemName}</b>{e.kind === "booking" && e.date && <> · {new Date(`${e.date}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })} at {e.time}</>}{e.total ? ` · $${e.total.toFixed(2).replace(/\.00$/, "")}` : ""}{e.paid ? " · Paid" : ""}{e.inCalendar ? " · On calendar" : ""}{e.inMoney ? " · In Money" : ""}</p>}
       {e.message && <p className="as-msg">{e.message}</p>}
       <p className="as-row as-wrap as-gap">{e.phone && <a className="as-link" href={`tel:${e.phone.replace(/[^0-9+]/g, "")}`}>{e.phone}</a>}{e.email && <a className="as-link" href={`mailto:${e.email}`}>{e.email}</a>}</p>
       <div className="as-row as-wrap as-gap">
-        {e.status === "new" && e.kind !== "message" && <button type="button" className="as-btn as-primary" onClick={() => void act(() => api.update(e.id, { status: "confirmed" }), e.id)}><Check size={14} />Confirm</button>}
+        {e.status === "new" && (e.kind === "order" || e.kind === "booking") && <button type="button" className="as-btn as-primary" onClick={() => void act(() => api.update(e.id, { status: "confirmed" }), e.id)}><Check size={14} />Confirm</button>}
         {e.status !== "done" && e.status !== "cancelled" && <button type="button" className="as-btn" onClick={() => void act(() => api.update(e.id, { status: "done" }), e.id)}>Done</button>}
-        {e.kind !== "message" && <button type="button" className="as-btn" onClick={() => void act(() => api.update(e.id, { paid: !e.paid }), e.id)}>{e.paid ? "Mark not paid" : "Mark paid"}</button>}
-        {e.kind !== "message" && e.paid && !e.inMoney && (e.total ?? 0) > 0 && <button type="button" className="as-btn" onClick={() => void act(() => api.toMoney(e.id), e.id)} data-testid="sites-to-money"><Wallet size={14} />Add to Money</button>}
-        {e.status !== "cancelled" && e.kind !== "message" && <button type="button" className="as-btn" onClick={() => void act(() => api.update(e.id, { status: "cancelled" }), e.id)}>Cancel</button>}
+        {(e.kind === "order" || e.kind === "booking") && <button type="button" className="as-btn" onClick={() => void act(() => api.update(e.id, { paid: !e.paid }), e.id)}>{e.paid ? "Mark not paid" : "Mark paid"}</button>}
+        {(e.kind === "order" || e.kind === "booking") && e.paid && !e.inMoney && (e.total ?? 0) > 0 && <button type="button" className="as-btn" onClick={() => void act(() => api.toMoney(e.id), e.id)} data-testid="sites-to-money"><Wallet size={14} />Add to Money</button>}
+        {e.status !== "cancelled" && (e.kind === "order" || e.kind === "booking") && <button type="button" className="as-btn" onClick={() => void act(() => api.update(e.id, { status: "cancelled" }), e.id)}>Cancel</button>}
         <button type="button" className="as-icon" aria-label="Delete" onClick={() => void act(() => api.remove(e.id), e.id)}><Trash2 size={15} /></button>
       </div>
     </li>)}</ul>
