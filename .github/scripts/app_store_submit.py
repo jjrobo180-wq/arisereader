@@ -23,6 +23,14 @@ MODE = os.environ.get("MODE", "check")
 # and App Review contact copied over when it has none).
 PLATFORM = (os.environ.get("PLATFORM") or "IOS").strip().upper()
 VISION = PLATFORM == "VISION_OS"
+# Apple TV (TV_OS) and Mac (MAC_OS), Dec 15, 2026: like Apple Vision Pro, each is its own version on the same listing,
+# with its own build and screenshots (store/<bundle>/tv/ at 3840x2160 or 1920x1080, store/<bundle>/mac/ at
+# 2880x1800, 2560x1600, 1440x900 or 1280x800), and the iPhone version's text and App Review contact copied over.
+COMPANION = PLATFORM in ("VISION_OS", "TV_OS", "MAC_OS")
+SHOTS = {"VISION_OS": ("vision", "APP_APPLE_VISION_PRO", "Apple Vision Pro", "3840x2160"),
+         "TV_OS": ("tv", "APP_APPLE_TV", "Apple TV", "3840x2160 or 1920x1080"),
+         "MAC_OS": ("mac", "APP_DESKTOP", "Mac", "2880x1800, 2560x1600, 1440x900 or 1280x800")}.get(PLATFORM)
+DEVICE = {"VISION_OS": "Apple Vision Pro", "TV_OS": "Apple TV", "MAC_OS": "Mac"}.get(PLATFORM, "iPhone")
 WANT_VERSION = os.environ.get("VERSION", "").strip()
 # "What's New in This Version": every update after the first needs it. Read from store/<bundle>/whats-new.txt
 # (or the WHATS_NEW input) and put on each language of the version before submitting.
@@ -85,7 +93,7 @@ builds = q("builds", **{"filter[app]": app["id"], "sort": "-uploadedDate", "limi
 build = builds["data"][0] if builds["data"] else None
 pre = {x["id"]: x["attributes"] for x in builds.get("included", []) if x["type"] == "preReleaseVersions"}
 if not build:
-    problems.append("No processed Apple Vision Pro build in TestFlight." if VISION else "No processed iPhone build in TestFlight.")
+    problems.append(f"No processed {DEVICE} build in TestFlight.")
 else:
     bv = pre.get(build["relationships"]["preReleaseVersion"]["data"]["id"], {}).get("version", "?")
     print(f"Newest build: {bv} ({build['attributes']['version']}), uploaded {build['attributes']['uploadedDate']}")
@@ -205,9 +213,9 @@ if VISION and version and MODE == "submit":
             print(f"App motion not on {kind}: {str(e)[:160]}")
     else:
         print("App motion couldn't be set here. Set it in App Store Connect: the visionOS version, App Motion Information.")
-# What the iPhone version already says (description, keywords, URLs) and its App Review contact, for a Vision Pro version that has none.
+# What the iPhone version already says (description, keywords, URLs) and its App Review contact, for a Vision Pro, Apple TV or Mac version that has none.
 ios_locs, ios_review = {}, None
-if VISION and version:
+if COMPANION and version:
     ios_v = [v for v in q(f"apps/{app['id']}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 10})["data"]
              if v["attributes"]["appStoreState"] in ("READY_FOR_SALE", "WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE")]
     if ios_v:
@@ -221,7 +229,7 @@ if not version:
 else:
     vid = version["id"]
     vlocs = q(f"appStoreVersions/{vid}/appStoreVersionLocalizations")["data"]
-    if VISION and MODE == "submit":
+    if COMPANION and MODE == "submit":
         for l in vlocs:
             src = ios_locs.get(l["attributes"]["locale"]) or next(iter(ios_locs.values()), {})
             fill = {k: src[k] for k in ("description", "keywords", "supportUrl", "marketingUrl", "promotionalText") if src.get(k) and not l["attributes"].get(k)}
@@ -249,11 +257,11 @@ else:
                 problems.append(f"No {what} ({la['locale']}).")
         sets = q(f"appStoreVersionLocalizations/{l['id']}/appScreenshotSets")["data"]
         kinds = {s["attributes"]["screenshotDisplayType"]: s["id"] for s in sets}
-        shots_dir = f"store/{BUNDLE}/vision"
-        if VISION and MODE == "submit" and "APP_APPLE_VISION_PRO" not in kinds and os.path.isdir(shots_dir):
+        shots_dir = f"store/{BUNDLE}/{SHOTS[0]}" if SHOTS else ""
+        if SHOTS and MODE == "submit" and SHOTS[1] not in kinds and os.path.isdir(shots_dir):
             import hashlib
             import time
-            st = api("appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": "APP_APPLE_VISION_PRO"},
+            st = api("appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": SHOTS[1]},
                      "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": l["id"]}}}}})["data"]
             for name in sorted(n for n in os.listdir(shots_dir) if n.lower().endswith((".png", ".jpg")))[:10]:
                 blob = open(os.path.join(shots_dir, name), "rb").read()
@@ -265,9 +273,9 @@ else:
                     urllib.request.urlopen(req, timeout=120).read()
                 api(f"appScreenshots/{shot['id']}", {"data": {"type": "appScreenshots", "id": shot["id"],
                     "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()}}}, method="PATCH")
-                print(f"  [{l['attributes']['locale']}] Apple Vision Pro screenshot {name} uploaded.")
+                print(f"  [{l['attributes']['locale']}] {SHOTS[2]} screenshot {name} uploaded.")
             time.sleep(20)
-            kinds["APP_APPLE_VISION_PRO"] = st["id"]
+            kinds[SHOTS[1]] = st["id"]
         counts = {}
         for k, sid in kinds.items():
             counts[k] = len(q(f"appScreenshotSets/{sid}/appScreenshots")["data"])
@@ -278,28 +286,37 @@ else:
         if not phone and is_update:
             phone = sum(n for k, n in counts.items() if k.startswith("APP_IPHONE"))
         pad = sum(n for k, n in counts.items() if k.startswith("APP_IPAD_PRO_3GEN_129") or k.startswith("APP_IPAD_PRO_129") or k.startswith("APP_IPAD_13"))
-        if VISION:
-            if not counts.get("APP_APPLE_VISION_PRO"):
-                problems.append(f"No Apple Vision Pro screenshots ({la['locale']}): add them to store/{BUNDLE}/vision/ (3840x2160).")
+        if SHOTS:
+            if not counts.get(SHOTS[1]):
+                problems.append(f"No {SHOTS[2]} screenshots ({la['locale']}): add them to store/{BUNDLE}/{SHOTS[0]}/ ({SHOTS[3]}).")
         elif not phone:
             problems.append(f"No 6.5\"/6.7\"/6.9\" iPhone screenshots ({la['locale']}).")
-        if not pad and not VISION:
+        if not pad and not COMPANION:
             notes.append(f"No 13\" iPad screenshots ({la['locale']}): needed if the app runs on iPad.")
     try:
         rd = q(f"appStoreVersions/{vid}/appStoreReviewDetail")["data"]
     except RuntimeError:
         rd = None
-    if VISION and MODE == "submit" and not rd and ios_review:
+    if COMPANION and MODE == "submit" and not rd and ios_review:
         keep = ("contactFirstName", "contactLastName", "contactPhone", "contactEmail", "demoAccountName", "demoAccountPassword", "demoAccountRequired", "notes")
         attrs = {k: v for k, v in ios_review["attributes"].items() if k in keep and v is not None}
         # How the reviewer signs the headset in: it shows a code, typed at arisetodo.com/tv on any phone or computer.
-        attrs["notes"] = ("Signing in on Apple Vision Pro: open Arise To Do and it shows a 6-character code (and a QR code). On any phone or "
+        how = {
+            "VISION_OS": ("Signing in on Apple Vision Pro: open Arise To Do and it shows a 6-character code (and a QR code). On any phone or "
                           "computer, go to https://arisetodo.com/tv, sign in with the demo account above, and type the code. The headset "
                           "signs in within a few seconds. Look at a to-do, chore or grocery and tap to check it off; Undo shows under the window. "
-                          "Tasks, Calendar and Groceries can each open in a window of their own from the button at the top right.\n\n" + (attrs.get("notes") or ""))[:4000]
+                          "Tasks, Calendar and Groceries can each open in a window of their own from the button at the top right."),
+            "TV_OS": ("Signing in on Apple TV: open Arise To Do and it shows a 6-character code (and a QR code). On any phone or computer, "
+                      "go to https://arisetodo.com/tv, sign in with the demo account above, and type the code. The TV signs in within a few "
+                      "seconds. Use the tab bar along the bottom (Home, Tasks, Calendar, Apps, You) with the Siri Remote; select a task to "
+                      "check it off."),
+            "MAC_OS": ("Signing in on Mac: open Arise To Do and sign in with the demo account above. The Mac app has the same "
+                       "LifeHub, FamilyHub and WorkHub as the iPhone app, with Mac menus and keyboard shortcuts (Cmd-1, Cmd-2 and Cmd-3 switch hubs)."),
+        }[PLATFORM]
+        attrs["notes"] = (how + "\n\n" + (attrs.get("notes") or ""))[:4000]
         rd = api("appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": attrs,
                  "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": vid}}}}})["data"]
-        print("  App Review contact copied from the iPhone version.")
+        print(f"  App Review contact copied from the iPhone version (with how to sign in on {DEVICE}).")
     try:
         if rd is None:
             raise RuntimeError("no review detail")

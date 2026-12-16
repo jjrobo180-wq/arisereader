@@ -16,7 +16,7 @@ on:
         required: true
         default: check
       platform:
-        description: IOS (iPhone and iPad) or VISION_OS (Apple Vision Pro)
+        description: IOS (iPhone and iPad), VISION_OS (Apple Vision Pro), TV_OS (Apple TV) or MAC_OS (Mac)
         required: false
         default: IOS
       version:
