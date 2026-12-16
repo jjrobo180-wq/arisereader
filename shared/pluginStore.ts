@@ -24,6 +24,8 @@ import { FIT_PLUGINS, type FitGroupId, type FitPartId } from "./fitGroups";
 import { SUPER_APPS } from "./superApps";
 import { MEDIA_PLUGINS } from "./mediaPlugins";
 import { KIT_WORK_INDEX } from "./kitIndex";
+import { GAMES } from "./arcade/catalog";
+import { GAMES_CATEGORY, GAME_SHELF, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
 
 export type PluginHub = "work" | "life";
 
@@ -114,8 +116,8 @@ export type Plugin = {
 
 const PRO_CATEGORIES = Object.values(PRO_GROUPS).map((g) => g.category);
 export const PLUGIN_CATEGORIES: Record<PluginHub, readonly string[]> = {
-  work: ["Premium", ...PRO_CATEGORIES, "Planning", "Students & IEPs", "Classroom", "Families", "Teaching tools", "Checklists", "Ideas", "Wellness", "Connections", "Arise apps", "For teachers", "Business", "Creators & media", "Pros & services", "Trades & field", "Health care"],
-  life: ["Premium", "Super apps", "Health & Fitness", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
+  work: ["Premium", "Games", ...PRO_CATEGORIES, "Planning", "Students & IEPs", "Classroom", "Families", "Teaching tools", "Checklists", "Ideas", "Wellness", "Connections", "Arise apps", "For teachers", "Business", "Creators & media", "Pros & services", "Trades & field", "Health care"],
+  life: ["Premium", "Games", "Super apps", "Health & Fitness", ...PRO_CATEGORIES, "Family", "Kitchen", "Health & wellness", "Money & home", "Everyday", "Checklists", "Fun", "Tools", "Inspiration", "Discover", "Connections", "Arise apps"],
 };
 
 const tab = (t: HubTab): PluginTarget => ({ kind: "tab", tab: t });
@@ -289,8 +291,22 @@ const CLASSROOM_APPS: readonly Plugin[] = [
   },
 ];
 
+/** Arise Arcade's games, each its own plugin (Dec 16, 2026, the owner: "each game needs to be able to download
+ *  separately like the other plugins"). Added one at a time, they sit together under Games in the hub's menu and
+ *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
+ *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
+const GAME_PLUGINS = (hub: PluginHub): Plugin[] => GAMES.map((g): Plugin => ({
+  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
+  description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
+  features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
+  category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
+  target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
+}));
+
 export const PLUGINS: readonly Plugin[] = [
   ...PREMIUM_APPS("work"),
+  ...GAME_PLUGINS("work"),
+  ...GAME_PLUGINS("life"),
   ...CLASSROOM_APPS,
   // Arise Notes in LifeHub is its own plugin now (SUPER_APP_PLUGINS below), opened inside To Do.
   ...PREMIUM_APPS("life").filter((p) => p.id !== "life-arise-notes"),
@@ -839,7 +855,8 @@ const TEACHER_CHECKLIST = /\b(IEP|504|teach|teacher|student|class|classroom|scho
 // "Families" kit, a "Tools" widget); shelves fold them into one short list per kind, so nothing is
 // left off every shelf and nothing sits on two.
 
-export type PluginTier = "premium" | "mini";
+/** "game": Arise Arcade's games (Dec 16, 2026), each its own plugin, in the store's Arcade section. */
+export type PluginTier = "premium" | "mini" | "game";
 
 /** Office apps that are full apps (the rest of the officeApp listings are Mini tools). */
 const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker|atmosphere|sleep-studio|para-team|buddy|sign|sites|mail|bank|memories|local|family-photos|arcade)$/;
@@ -854,6 +871,7 @@ export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
 export const PREMIUM_READS = /^(life|work)-(news|history|trending|dictionary)$/;
 
 export function pluginTier(p: Plugin): PluginTier {
+  if (p.category === GAMES_CATEGORY && gameOfPlugin(p.id)) return "game";
   const k = p.target.kind;
   if (PREMIUM_ARISE.test(p.id) || PREMIUM_FIT.test(p.id) || PREMIUM_READS.test(p.id)) return "premium";
   if (k === "sheetsApp" || k === "driveApp" || k === "dropApp" || k === "notesApp" || k === "app") return "premium";
@@ -887,6 +905,8 @@ const CATEGORY_SHELF: Readonly<Record<string, string>> = {
 
 /** The shelf a plugin sits on (its category as the hub shows it, so "For teachers" stays together). */
 export function pluginShelf(p: Plugin): string {
+  const game = p.category === GAMES_CATEGORY ? gameOfPlugin(p.id) : null;
+  if (game) return GAME_SHELF[game.category].title;
   if (pluginTier(p) === "premium") {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
@@ -918,7 +938,9 @@ export const isHealthPlugin = (p: Pick<Plugin, "id" | "category">) =>
 // Removed by the owner (Dec 2, 2026): Makeup tests (Missing and Make up Work Plans covers it), Missing work & retakes (its
 // Academic Recovery referral form moved to Arise Quizzes), LifeHub Notes (the same as Notes) and Quiz Maker / Quiz Builder
 // (Arise Quizzes makes quizzes and forms). Their tabs are hidden too, even for admins (RETIRED_TABS, shared/teacherHub.ts).
-export const RETIRED_IDS = new Set<string>(["life-office-home", "work-office-home", "life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding"]);
+export const RETIRED_IDS = new Set<string>(["life-office-home", "work-office-home", "life-feed", "life-cooked", "life-sheets", "work-makeups", "work-retakes", "work-lifehub-notes", "work-ai-quiz", "life-ai-quiz", "work-pro-quiz-maker", "life-pro-quiz-maker", "work-arise-notes", "life-arise-notes", "work-email", "work-gmail", "work-email-forwarding",
+  // Arise Arcade as one plugin (Dec 15, 2026), now each game is its own (Dec 16): shown only under Added, to remove.
+  "life-arcade", "work-arcade"]);
 // The old Email plugin and the forwarding that fed it went once Arise Mail took their place (the owner, Dec 5, 2026).
 // Arise Notes was replaced by Arise Docs (the owner, Dec 2, 2026): gone from the store and every hub's menu.
 /** Connections (Dec 2, 2026): Google, calendars, email, Apple Reminders, Apple Health. They aren't plugins in the
@@ -1399,6 +1421,6 @@ export function pluginTotal(): number {
   }
   return names.size;
 }
-/** "550+": that total rounded down to the nearest 50, so it stays true. The one count the app and the website
+/** "600+": that total rounded down to the nearest 50, so it stays true. The one count the app and the website
  *  show (Dec 12, 2026, the owner: one plugin count everywhere); tests/plugin-count.test.ts keeps every page on it. */
 export const PLUGIN_COUNT_LABEL = `${Math.floor(pluginTotal() / 50) * 50}+`;

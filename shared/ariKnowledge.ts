@@ -30,7 +30,7 @@ function pluginTopics(): GuideTopic[] {
   const seen = new Set<string>();
   return Array.from(byKey.values()).map(({ p, hubs }) => {
     let id = `p-${slug(base(p.id))}`; if (seen.has(id)) id = `${id}-${p.hub}`; while (seen.has(id)) id += "-2"; seen.add(id);
-    const tier = pluginTier(p) === "premium" ? "Premium plugin (a full app of its own)" : "Mini plugin (one small job)";
+    const tier = pluginTier(p) === "premium" ? "Premium plugin (a full app of its own)" : pluginTier(p) === "game" ? "Game (Arise Arcade: play the computer or someone you know)" : "Mini plugin (one small job)";
     const price = p.premium ? ` Paid add-on: ${usd(Math.round(p.premium.priceMonthly * 100))} a month per hub, billed on its own${p.premium.note ? ` (${p.premium.note})` : ""}.` : "";
     const steps = p.steps?.length ? ` Setup: ${p.steps.join(" ")}` : "";
     const text = `${p.name}: ${p.tagline}. ${tier}, category ${p.category}, in ${hubsOf(hubs)}${p.teacherOnly ? " (teachers only)" : ""}.${price} ${p.description}${p.features.length ? ` Features: ${p.features.join("; ")}.` : ""}${steps} Add it from the Plugin Store.`;

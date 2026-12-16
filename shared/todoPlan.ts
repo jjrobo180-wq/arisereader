@@ -21,6 +21,9 @@ import { WORK_ADD_ON_TABS, isTabOn, type HubTab } from "./teacherHub";
 import { kitHub } from "./kitIndex";
 import { notesAppPlugin, officeAppPlugin, sheetsAppPlugin, type Plugin } from "./pluginStore";
 import { FIT_PLUGIN_BY_ID } from "./fitGroups";
+// Arise Arcade's games (Dec 16, 2026): each its own plugin, but all of them together use one of Free's apps, as the one
+// Arise Arcade plugin did (and as Docs, Slides, Sheets and Designs count as one).
+import { isGamePluginId } from "./arcade/hubArcade";
 
 export const FREE_APPS = 3;
 /** Add-on sections every account comes with, which never use one of Free's 3 plugins: Reminders (the routine made in
@@ -63,7 +66,7 @@ export function lifeApps(workspace: unknown): string[] {
     ...(family.widgets?.stickies ? ["widget:stickies"] : []),
     ...(family.layers?.hub ? ["layer:hub"] : []),
     ...uniq(family.notesInstalled).filter((id) => !!notesAppPlugin("life", id)).map((id) => `notes:${id}`),
-    ...uniq(uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
+    ...uniq(uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : id}`)),
     ...(family.driveInstalled ? ["drive"] : []),
     ...(family.dropInstalled ? ["drop"] : []),
     ...uniq(family.kitInstalled).filter((id) => !!kitHub(id)).map((id) => `kit:${id}`),
@@ -83,7 +86,7 @@ export function workApps(workspace: unknown): string[] {
     ...WORK_ADD_ON_TABS.filter((tab) => isTabOn(tab, visible)).map((tab) => `tab:${tab}`),
     ...(w.widgetsOn ? ["widget:board"] : []),
     ...uniq(w.notesInstalled).filter((id) => !!notesAppPlugin("work", id)).map((id) => `notes:${id}`),
-    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : id}`)),
+    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : id}`)),
     ...(w.driveInstalled ? ["drive"] : []),
     ...(w.dropInstalled ? ["drop"] : []),
     ...uniq(w.kitInstalled).filter((id) => kitHub(id) === "work").map((id) => `kit:${id}`),

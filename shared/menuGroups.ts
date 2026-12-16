@@ -2,7 +2,7 @@
 // make one for health etc, all hubs all accounts all plugins"). Every hub's menu (LifeHub, FamilyHub, your own hubs and
 // WorkHub, phone and computer) puts each plugin in one group by its id and name; Home stays on top by itself.
 
-export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Fun", "More"] as const;
+export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Games", "Fun", "More"] as const;
 export type MenuGroup = (typeof MENU_GROUPS)[number];
 
 const RULES: [MenuGroup, RegExp][] = [
@@ -20,6 +20,9 @@ const RULES: [MenuGroup, RegExp][] = [
 
 /** Which group a plugin goes in, from its id and its name in the menu. */
 export function menuGroupOf(id: string, label: string): MenuGroup {
+  // Arise Arcade's games (Dec 16, 2026, the owner: "on the menu it should store it under games"): each added game, by
+  // its menu id ("game-app-life-game-four", "x:game:…") or the Games folder itself, goes under Games.
+  if (/^(x:)?(games$|game[:-])/.test(id)) return "Games";
   // An id's own prefixes ("x:", "sheet-", "pro-", "kit-") say where a plugin is kept, not what it's for.
   const idWords = id.toLowerCase().replace(/[-_:]/g, " ").replace(/\b(x|sheets?|pro|kit|office|app|apps|life|work|plugin)\b/g, " ");
   const words = `${idWords} ${label}`.toLowerCase();

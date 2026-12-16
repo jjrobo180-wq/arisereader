@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, ty
 import { motion } from "framer-motion";
 import { Folder, Plus, X } from "lucide-react";
 import { arrangeDrawer, foldMenu, moveKey, orderFromKeys, type MenuEntry, type MenuFolder } from "@shared/hubLayout";
+import { GAMES_FOLDER_ID } from "@shared/arcade/hubArcade";
 import { tileColor } from "@shared/appTileColor";
 
 export type DrawerItem = {
@@ -54,6 +55,8 @@ export function AppDrawerGrid({ items, folders, onFolders, order = [], hidden = 
 
   const searching = query.trim().length > 0;
   const openFolder = gridFolder ? folders.find((f) => f.id === gridFolder) ?? null : null;
+  /** Games (shared/arcade/hubArcade.ts) is made from the games added, not saved: it can't be renamed, removed or emptied here. */
+  const fixedFolder = openFolder?.id === GAMES_FOLDER_ID;
   const shownItems = arrangeDrawer(items, order, hidden);
   const removed = items.filter((i) => hidden.includes(i.id));
   // Searching looks across every app, folders included (flattened), so nothing tucked away becomes unfindable.
@@ -139,8 +142,8 @@ export function AppDrawerGrid({ items, folders, onFolders, order = [], hidden = 
       </div>}
     </div>}
     {openFolder && !searching && <div className="-mt-1 flex items-center gap-2 px-4 pb-2"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">{openFolder.name}</p>
-      {onFolders && <button type="button" onClick={() => { const n = window.prompt("Rename folder", openFolder.name)?.trim(); if (n) onFolders(folders.map((f) => (f.id === openFolder.id ? { ...f, name: n.slice(0, 30) } : f))); }} className="text-xs font-bold text-violet-700">Rename</button>}
-      {onFolders && <button type="button" onClick={() => { onFolders(folders.filter((f) => f.id !== openFolder.id)); setGridFolder(null); }} className="text-xs font-bold text-rose-600">Remove folder</button>}</div>}
+      {onFolders && !fixedFolder && <button type="button" onClick={() => { const n = window.prompt("Rename folder", openFolder.name)?.trim(); if (n) onFolders(folders.map((f) => (f.id === openFolder.id ? { ...f, name: n.slice(0, 30) } : f))); }} className="text-xs font-bold text-violet-700">Rename</button>}
+      {onFolders && !fixedFolder && <button type="button" onClick={() => { onFolders(folders.filter((f) => f.id !== openFolder.id)); setGridFolder(null); }} className="text-xs font-bold text-rose-600">Remove folder</button>}</div>}
     <ul id={listId} style={{ WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }} className="grid flex-1 grid-cols-4 content-start gap-x-2 gap-y-5 overflow-y-auto overscroll-contain px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-3 sm:grid-cols-6">
       {shown.map((entry) => {
         const key = keyOf(entry);
@@ -155,7 +158,7 @@ export function AppDrawerGrid({ items, folders, onFolders, order = [], hidden = 
               {badge(entry.item.badge)}
               <span className="line-clamp-2 text-[11px] font-medium leading-tight text-slate-800">{entry.item.label}</span>
             </button>
-            {editing && openFolder && onFolders && <button type="button" aria-label={`Take ${entry.item.label} out of the folder`} onClick={() => saveFolders(without(folders, entry.item.id))} data-testid={`${prefix}-app-out-${entry.item.id}`}
+            {editing && openFolder && onFolders && !fixedFolder && <button type="button" aria-label={`Take ${entry.item.label} out of the folder`} onClick={() => saveFolders(without(folders, entry.item.id))} data-testid={`${prefix}-app-out-${entry.item.id}`}
               className="absolute left-0.5 top-[-4px] z-10 grid h-6 w-6 place-items-center rounded-full bg-slate-700 text-[16px] font-bold leading-none text-white shadow">−</button>}
             {editing && !openFolder && !searching && onArrange && !entry.item.fixed && !lifted && <button type="button" aria-label={`Remove ${entry.item.label}`} onClick={() => remove(entry.item.id)} data-testid={`${prefix}-app-remove-${entry.item.id}`}
               className={`absolute left-0.5 top-[-4px] z-10 grid h-6 w-6 place-items-center rounded-full bg-slate-500/90 text-white shadow ring-2 ring-white ${wiggle(key)}`}><X className="h-3.5 w-3.5" strokeWidth={3} /></button>}

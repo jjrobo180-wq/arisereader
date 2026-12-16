@@ -22,6 +22,8 @@ import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
 import { SunMoon } from "lucide-react";
+import { Gamepad2 as GamesIcon } from "lucide-react";
+import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
 import { HubTasksContext, type HubTasksBridge } from "@/lib/hubTasksBridge";
 import { attachDoc } from "@shared/googleConnect";
@@ -929,7 +931,11 @@ function TeacherHubPage() {
   const myTables = cleanTables((workspace as any).tables);
   const mySheetsApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => sheetsAppPlugin("work", id)).filter((p): p is Plugin => !!p);
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
-  const myOfficeApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  const myAddedApps = ((workspace as any).sheetsInstalled as string[] | undefined ?? []).map((id) => officeAppPlugin("work", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  // Arise Arcade's games, each its own plugin (Dec 16, 2026), sit together under Games in the menu, not one by one.
+  const myGames = myAddedApps.filter((p) => isGamePluginId(p.id));
+  const myOfficeApps = myAddedApps.filter((p) => !isGamePluginId(p.id));
+  const myGameIds = myGames.map((p) => gameOfPlugin(p.id)!.id);
   // WorkHub Essentials became four plugins (Dec 11, 2026): anyone who'd added it has Docs, Slides, Sheets and Designs
   // instead, once (they count as one app on Free, as Essentials did: shared/todoPlan.ts).
   const hadEssentials = (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-office-home");
@@ -1260,7 +1266,7 @@ function TeacherHubPage() {
   // The side menu is one list (shared/menuOrder.ts): built-in apps, Plugin Store apps and the other
   // plugins (kits, Notes, Sheets and Office apps, Drive, Dropbox) move up and down past each other freely.
   // Home stays first. Keys: a group's id, or "x:" + the plugin's key.
-  const extraKeys = [...myOfficeApps.map((a) => `office:${a.id}`), ...myKits.map((d) => `kit:${d.id}`), ...myNotesApps.map((p) => `notes:${p.id}`),
+  const extraKeys = [...myOfficeApps.map((a) => `office:${a.id}`), ...myGames.map((a) => `game:${a.id}`), ...myKits.map((d) => `kit:${d.id}`), ...myNotesApps.map((p) => `notes:${p.id}`),
     ...mySheetsApps.map((a) => `sheets:${a.id}`), ...(drivePlugin ? ["drive"] : []), ...(dropPlugin ? ["drop"] : []), ...myTables.map((t) => `table:${t.id}`)];
   const oldAppsOrder: string[] = Array.isArray((workspace as any).myAppsOrder) ? (workspace as any).myAppsOrder : [];
   const extraRank = (k: string) => { const i = oldAppsOrder.indexOf(k); return i < 0 ? 1000 + extraKeys.indexOf(k) : i; };
@@ -1268,8 +1274,9 @@ function TeacherHubPage() {
     .concat([...extraKeys].sort((a, b) => extraRank(a) - extraRank(b)).map((k) => `x:${k}`));
   const menuOrder = orderMenu(naturalMenu, (workspace as any).menuOrder);
   // Folders hold built-in apps only, as before (a saved folder that mixed in a Plugin Store app keeps it outside).
-  const menuFolders = layout.folders.map((f) => ({ ...f, items: f.items.filter((id) => coreMenu.some((m) => m.id === id)) }))
-    .filter((f, i) => f.items.length > 0 || layout.folders[i].items.length === 0);
+  // Plus Games, holding every added game (shared/arcade/hubArcade.ts withGamesFolder).
+  const menuFolders = withGamesFolder(layout.folders.map((f) => ({ ...f, items: f.items.filter((id) => coreMenu.some((m) => m.id === id)) }))
+    .filter((f, i) => f.items.length > 0 || layout.folders[i].items.length === 0), myGames.map((a) => `x:game:${a.id}`));
   const folderOf = (key: string) => menuFolders.find((f) => f.items.includes(key))?.id;
   /** Saves a new menu order, and keeps the older orders (the app drawer's groupOrder, myAppsOrder) matching it. */
   const saveMenu = (next: string[]) => setWorkspace((prev) => {
@@ -1431,6 +1438,8 @@ function TeacherHubPage() {
     for (const a of myOfficeApps) { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : "";
       out.push({ id: `office-${a.id}`, kind: "App", title: a.name, sub: a.tagline, icon: <OfficeAppIcon icon={a.icon} />, color: a.color,
         open: () => { if (inHub) { closeApps(); setKitOpen(inHub); } else if (a.target.kind === "officeApp") window.location.hash = a.target.href.replace(/^#/, ""); } }); }
+    for (const a of myGames) { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : "";
+      out.push({ id: `game-${a.id}`, kind: "App", title: a.name, sub: a.tagline, icon: <GamesIcon />, color: a.color, open: () => { if (inHub) { closeApps(); setKitOpen(inHub); } } }); }
     for (const a of mySheetsApps) out.push({ id: `sheets-app-${a.id}`, kind: "App", title: a.name, sub: a.tagline, color: a.color, open: () => { closeApps(); setSheetsAppOpen(a.id); } });
     for (const t of myTables) out.push({ id: `table-${t.id}`, kind: "App", title: t.name, sub: "Table", color: (t as any).color, open: () => { closeApps(); setKitOpen(`tables:${t.id}`); } });
     if (drivePlugin) out.push({ id: "drive-app", kind: "App", title: drivePlugin.name, sub: drivePlugin.tagline, color: drivePlugin.color, open: () => { closeApps(); setDriveOpen(true); } });
@@ -1521,6 +1530,7 @@ function TeacherHubPage() {
                       ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
                       ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
                       ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
+                      ...myGames.map((a) => ({ id: `game-app-${a.id}`, label: a.name, icon: <GamesIcon />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); } })),
                       ...myOfficeApps.map((a) => ({ id: `office-app-${a.id}`, label: a.name, icon: <OfficeAppIcon icon={a.icon} />, background: a.color, onClick: () => { closeApps(); if (a.target.kind !== "officeApp") return; const inHub = inHubOf(a.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = a.target.href; } })),
                       ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, background: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
                       ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, background: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
@@ -1555,7 +1565,7 @@ function TeacherHubPage() {
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
-        initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
+        initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : undefined}
         night={night}
         accent={accent}
         teacher
@@ -1637,7 +1647,8 @@ function TeacherHubPage() {
               <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-slate-300" aria-hidden />
               {(() => {
                 const hubSearching = appsQuery.trim().length > 0;
-                const hubOpenFolder: MenuFolder | null = !hubSearching && hubGridFolder ? layout.folders.find((f) => f.id === hubGridFolder) ?? null : null;
+                const drawerFolders = withGamesFolder(layout.folders, myGames.map((a) => `game-app-${a.id}`));
+                const hubOpenFolder: MenuFolder | null = !hubSearching && hubGridFolder ? drawerFolders.find((f) => f.id === hubGridFolder) ?? null : null;
                 return (<>
                   <div className="flex items-center gap-2 px-4 pb-3 pt-3">
                     {hubOpenFolder && <button type="button" onClick={() => setHubGridFolder(null)} aria-label="Back to all sections" tabIndex={apps ? 0 : -1} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100" data-testid="hub-apps-back"><ArrowLeft className="h-5 w-5" /></button>}
@@ -1651,7 +1662,7 @@ function TeacherHubPage() {
                     // Every app in the drawer, in one list, so they can all be arranged: the learning apps, the Plugin Store,
                     // the hub's sections, then every app added from the App Store (components/family-hub/AppDrawerGrid.tsx).
                     const drawerItems = workDrawerItems;
-                    return <AppDrawerGrid items={drawerItems} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })}
+                    return <AppDrawerGrid items={drawerItems} folders={drawerFolders} onFolders={(next) => setLayout({ ...layout, folders: withoutGamesFolder(next) })}
                       order={layout.drawerOrder} hidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })}
                       open={apps} onClose={() => setApps(false)} query={appsQuery} gridFolder={hubGridFolder} setGridFolder={setHubGridFolder}
                       prefix="hub" base="#020617" activeBg="#0f766e" listId="hub-apps-list" />;
@@ -1817,6 +1828,11 @@ function TeacherHubPage() {
                 extras.push({ key: `office:${a.id}`, label: a.name, remove: () => { removeWorkApp(a); if (inHub && kitOpen === inHub) setKitOpen(null); }, node: inHub
                   ? <button key={a.id} type="button" onClick={() => { closeApps(); setKitOpen(inHub); afterPick(); }} aria-current={kitOpen === inHub ? "page" : undefined} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</button>
                   : <a key={a.id} href={a.target.kind === "officeApp" ? a.target.href : "#/workhub"} data-testid={`hub-office-app-${a.id}`} data-hub-nav title={a.name} className={cls}>{inner}</a> }); });
+              myGames.forEach((a) => { const inHub = a.target.kind === "officeApp" ? inHubOf(a.target.href) : ""; const on = !!inHub && kitOpen === inHub;
+                extras.push({ key: `game:${a.id}`, label: a.name, remove: () => { removeWorkApp(a); if (on) setKitOpen(null); }, node: <button key={a.id} type="button" onClick={() => { closeApps(); if (inHub) setKitOpen(inHub); afterPick(); }} aria-current={on ? "page" : undefined} data-testid={`hub-game-${a.id}`} data-hub-nav title={a.name}
+                  className={`flex min-h-[52px] min-w-0 ${across ? "snap-start" : "w-full"} shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:text-left md:text-sm ${on ? "bg-indigo-600 text-white md:bg-indigo-600" : "text-slate-600 hover:text-indigo-700 md:hover:bg-slate-100"}`}>
+                  <MenuTile id={a.id} color={a.color}><GamesIcon className="h-4 w-4 shrink-0" /></MenuTile><span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{a.name}</span>
+                </button> }); });
               myTables.forEach((t) => { const on = kitOpen === `tables:${t.id}`; extras.push({ key: `table:${t.id}`, label: t.name, remove: () => {
                 const before = (workspace as any).tables;
                 setWorkspace((prev) => ({ ...prev, tables: cleanTables((prev as any).tables).filter((x) => x.id !== t.id) } as Workspace));
@@ -1968,18 +1984,20 @@ function TeacherHubPage() {
                       const g = byId.get(entry.item.id);
                       return g ? navItem(g, menu.indexOf(g)) : null;
                     }
-                    const f = entry.folder, here = entry.items.some((x) => x.id === group.id) && !kitOpen;
+                    const f = entry.folder, games = f.id === GAMES_FOLDER_ID;
+                    const here = games ? !!kitOpen && myGames.some((a) => a.target.kind === "officeApp" && inHubOf(a.target.href) === kitOpen) : entry.items.some((x) => x.id === group.id) && !kitOpen;
                     const open = openFolders.includes(f.id) || here;
                     return <Fragment key={`folder-${f.id}`}>
                       <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 ${deskTop ? "md:w-auto" : "md:w-full"}`}>
                         <button type="button" onClick={() => setOpenFolders((x) => (x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id]))} aria-expanded={open} data-testid={`hub-folder-${f.id}`} data-hub-nav
                           className={`flex min-h-[52px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1 text-center text-[10px] font-semibold transition md:min-h-11 md:flex-row ${deskCompact ? "md:justify-center" : "md:justify-start"} md:gap-2 md:px-3 md:py-2 md:text-left md:text-sm md:font-medium ${here ? "text-slate-950" : "text-slate-500 hover:text-slate-950 md:hover:bg-slate-100"}`}>
-                          <FolderIcon className="h-4 w-4" />
+                          {games ? <GamesIcon className="h-4 w-4" /> : <FolderIcon className="h-4 w-4" />}
                           <span className={`${MENU_LABEL} ${deskCompact ? "md:sr-only" : ""}`}>{f.name}</span>
                           <FolderChevron className={`hidden h-3.5 w-3.5 shrink-0 transition md:ml-auto ${deskCompact || deskTop ? "" : "md:block"} ${open ? "rotate-90" : ""}`} />
                         </button>
                       </div>
-                      {open && entry.items.map((x) => byId.get(x.id)).filter((item): item is (typeof menu)[number] => !!item).map((item) => navItem(item, menu.indexOf(item), true))}
+                      {open && entry.items.map((x) => { const e = extraByKey.get(x.id); if (e) return <div key={`in-${x.id}`} className={`${across ? "" : "w-full"} ${deskTop || deskCompact ? "" : "md:pl-4"}`}>{extraRow(e)}</div>;
+                        const item = byId.get(x.id); return item ? navItem(item, menu.indexOf(item), true) : null; })}
                     </Fragment>;
                   })}
                 <div className={`flex ${across ? "snap-start" : "w-full"} shrink-0 md:hidden`}>
@@ -2036,7 +2054,7 @@ function TeacherHubPage() {
               <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}>
                 {kitOpen === "in:notes"
                   ? <NotesInWork night={night} picked={(workspace as any).superPages?.arisenotes} savePicked={(ids) => setWorkspace((p) => ({ ...p, superPages: { ...((p as any).superPages ?? {}), arisenotes: ids } } as any))} />
-                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} onClose={closeApps} />}
+                  : <ProAppInHub id={kitOpen.slice("in:pro:".length)} onClose={closeApps} games={myGameIds} onMoreGames={() => { closeApps(); setStoreOpenApp("@arcade"); setStore(true); }} />}
               </Suspense>
             </div>
           )}

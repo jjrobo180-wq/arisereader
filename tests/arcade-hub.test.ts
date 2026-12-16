@@ -4,8 +4,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { arcadePoolOf, mayChallenge, mayQuickMatch, mayTakeSeat, poolOfMatch } from "../shared/arcade/pools";
-import { PLUGINS, officeAppPlugin, pluginsFor } from "../shared/pluginStore";
-import { arcadePluginId, ARCADE_HREF } from "../shared/arcade/hubArcade";
+import { galleryName, isAddable, officeAppPlugin, pluginTotal, pluginsFor } from "../shared/pluginStore";
+import { GAMES_FOLDER_ID, arcadePluginId, gameHref, gameOfApp, gameOfPlugin, gamePluginId, withGamesFolder, withoutGamesFolder } from "../shared/arcade/hubArcade";
+import { lifeApps, workApps } from "../shared/todoPlan";
+import { menuGroupOf } from "../shared/menuGroups";
 import { GAMES } from "../shared/arcade/catalog";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -60,29 +62,76 @@ test("the match server uses those rules everywhere and gives hub matches no Read
   assert.match(read("server/routes.ts"), /registerClubAriseRoutes\(app, authMiddleware, \{ peopleOf: \(userId\) => chatPeopleOf\(arcadeKv, userId\), notify:/);
 });
 
-test("Arise Arcade is a premium plugin in every hub and opens inside the hub", () => {
-  for (const hub of ["life", "work"] as const) {
-    const p = officeAppPlugin(hub, arcadePluginId(hub));
-    assert.ok(p, hub);
-    assert.equal(p!.name, "Arise Arcade");
-    assert.deepEqual(p!.target, { kind: "officeApp", id: arcadePluginId(hub), href: ARCADE_HREF });
-    assert.equal(p!.tier, "premium");
-    assert.ok(pluginsFor(hub, { teacher: true }).some((x) => x.id === p!.id));
-  }
-  assert.ok(PLUGINS.every((p) => !/arcade/i.test(p.id) || p.target.kind === "officeApp"));
-  assert.match(read("client/src/pages/ProApps.tsx"), /if \(id === "arcade"\) return <Suspense fallback=.*Opening Arise Arcade.*<ArcadeApp onBack={onClose} \/><\/Suspense>;/);
+test("each game is its own plugin in every hub, and opens inside the hub (the owner, Dec 16, 2026)", () => {
   assert.equal(GAMES.length, 47, "every one of Arise Reader's arcade games");
+  for (const hub of ["life", "work"] as const) {
+    const list = pluginsFor(hub, { teacher: true });
+    const games = list.filter((p) => p.tier === "game");
+    assert.equal(games.length, GAMES.length, hub);
+    for (const g of GAMES) {
+      const p = officeAppPlugin(hub, gamePluginId(hub, g.id));
+      assert.ok(p && games.includes(p), `${hub}: ${g.id}`);
+      assert.equal(p!.name, g.title);
+      assert.equal(p!.category, "Games");
+      assert.deepEqual(p!.target, { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) });
+      assert.ok(isAddable(p!));
+      assert.equal(gameOfPlugin(p!.id)?.id, g.id);
+      assert.equal(gameOfApp(/app=([a-z0-9-]+)/.exec(gameHref(g.id))![1])?.id, g.id, "the link finds its game");
+    }
+    // The one all-games plugin is retired: only under Added, so anyone who has it can remove it.
+    assert.ok(!list.some((p) => p.id === arcadePluginId(hub)));
+    assert.ok(pluginsFor(hub, { teacher: true, includeRetired: true }).find((p) => p.id === arcadePluginId(hub))?.retired);
+  }
+  const pro = read("client/src/pages/ProApps.tsx");
+  assert.match(pro, /if \(id === GAMES_PAGE_APP\) return .*<ArcadeApp onBack=\{onClose\} games=\{games \?\? \[\]\} onMoreGames=\{onMoreGames\} \/>/);
+  assert.match(pro, /const game = gameOfApp\(id\);\n  if \(game\) return .*<ArcadeApp key=\{id\} onBack=\{onClose\} only=\{game\.id\} \/>/);
+  assert.match(read("server/arcadeMatches.ts"), /url: game \? gameHref\(game\.id\) : "#\/pro\?app=arcade"/, "a challenge opens that game");
 });
 
-test("the Plugin Store has an Arise Arcade section in every layout", () => {
+test("games count toward the plugin total, and all of them together are one of Free's apps", () => {
+  assert.equal(pluginTotal(), new Set(["life", "work"].flatMap((h) => pluginsFor(h as "life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => galleryName(p.name).toLowerCase()))).size);
+  const names = new Set(pluginsFor("life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => p.name.toLowerCase()));
+  for (const g of GAMES) assert.ok(names.has(g.title.toLowerCase()), `${g.title} is counted`);
+  assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-game-four", "life-game-checkers", "life-office-doc"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:games", "sheets:office"]);
+  assert.deepEqual(workApps({ sheetsInstalled: ["work-game-four", "work-game-word-tiles"] }), ["sheets:games"]);
+  const store = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(store, /\{premiumCount\} premium · \{miniCount\.toLocaleString\(\)\} mini<span className="block">\{gameCount\} games<\/span>/);
+  assert.match(store, /const miniCount = live\.filter\(\(p\) => p\.tier === "mini"\)\.length;/);
+  assert.match(store, /\(\["premium", "mini", "game"\] as const\)\.map/, "search and Added list games too");
+});
+
+test("the Plugin Store has an Arise Arcade section in every layout, with Add on each game", () => {
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(s, /data-testid="plugin-tier-btn-arcade"/, "the tabs");
-  assert.match(s, /sideItem\("arcade", ARCADE_NAME/, "the sidebar");
+  assert.match(s, /sideItem\("arcade", ARCADE_NAME, gameCount/, "the sidebar");
   assert.match(s, /c\("arcade", ARCADE_NAME/, "the quiet store's chips");
   assert.match(s, /sideSel === "arcade" \? arcadeSection\(\)/);
   assert.match(s, /\{arcOn \? <section aria-label=\{ARCADE_NAME\} data-testid="plugin-arcade">/);
   assert.match(s, /const ArcadeShelf = lazy\(/, "the cover art loads only when the section opens");
-  assert.match(s, /sessionStorage\.setItem\(ARCADE_START_KEY, id\)/, "a game opens Arise Arcade on it");
+  assert.match(s, /<ArcadeShelf plugins=\{gamePlugins\} query=\{query\} ring=\{ring\} action=\{\(p\) => action\(p\)\} onOpen=\{\(p\) => setOpenId\(p\.id\)\} \/>/);
+  assert.match(s, /const \[arcOn, setArcOn\] = useState\(initialSection === "arcade"\);/, "Get more games opens the store here");
+  const shelf = read("client/src/components/arcade-hub/ArcadeShelf.tsx");
+  assert.match(shelf, /\{action\(p\)\}/, "every game card has its own Add button");
+});
+
+test("added games sit under Games in every hub's menu", () => {
+  assert.deepEqual(withGamesFolder([{ id: "f1", name: "Mine", items: ["a", "game-app-x"] }], ["game-app-x", "game-app-y"]),
+    [{ id: "f1", name: "Mine", items: ["a"] }, { id: GAMES_FOLDER_ID, name: "Games", items: ["game-app-x", "game-app-y"] }]);
+  assert.deepEqual(withGamesFolder([{ id: "f1", name: "Mine", items: ["a"] }], []), [{ id: "f1", name: "Mine", items: ["a"] }]);
+  assert.deepEqual(withoutGamesFolder([{ id: GAMES_FOLDER_ID, name: "Games", items: [] }, { id: "f1", name: "Mine", items: [] }]), [{ id: "f1", name: "Mine", items: [] }]);
+  for (const id of ["game-app-life-game-four", "x:game:work-game-four", "game:life-game-four", "games", "x:games"]) assert.equal(menuGroupOf(id, "Fourfall"), "Games", id);
+  assert.equal(menuGroupOf("x:office:life-office-doc", "Arise Docs"), "Work & school");
+  const life = read("client/src/pages/AriseTodo.tsx");
+  assert.match(life, /const installedGames = installedApps\.filter\(\(p\) => isGamePluginId\(p\.id\)\);/);
+  assert.match(life, /const lifeMenuFolders = withGamesFolder\(layout\.folders, installedGames\.map\(\(p\) => `game-app-\$\{p\.id\}`\)\);/, "phone menu and app drawer");
+  assert.match(life, /folders=\{lifeMenuFolders\} onFolders=\{\(next\) => setLayout\(\{ \.\.\.layout, folders: withoutGamesFolder\(next\) \}\)\}/);
+  assert.match(life, /lifeExtras\.set\("x:games", \{ label: GAMES_GROUP/, "the computer's menu");
+  assert.match(life, /if \(raw === "x:games"\) return <Fragment key="x:games">/);
+  const work = read("client/src/pages/TeacherHub.tsx");
+  assert.match(work, /const myGames = myAddedApps\.filter\(\(p\) => isGamePluginId\(p\.id\)\);/);
+  assert.match(work, /const menuFolders = withGamesFolder\(/, "the computer's menu");
+  assert.match(work, /const drawerFolders = withGamesFolder\(layout\.folders, myGames\.map\(\(a\) => `game-app-\$\{a\.id\}`\)\);/, "the app drawer");
+  assert.match(work, /folders=\{drawerFolders\} onFolders=\{\(next\) => setLayout\(\{ \.\.\.layout, folders: withoutGamesFolder\(next\) \}\)\}/);
 });
 
 test("the arcade wears the hub's theme: the look, then the hub theme, then night mode", () => {
@@ -100,10 +149,10 @@ test("the arcade wears the hub's theme: the look, then the hub theme, then night
 
 test("the Arcade has a Back button that closes it in every hub (the owner, Dec 16, 2026)", () => {
   const app = readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8");
-  assert.match(app, /export default function ArcadeApp\(\{ onBack \}/);
+  assert.match(app, /export default function ArcadeApp\(\{ onBack, only, games: added, onMoreGames \}/);
   assert.match(app, /data-testid="arcade-back"/);
   assert.match(app, /onBack \? onBack\(\) : window\.history\.back\(\)/);
   assert.match(readFileSync("client/src/pages/ProApps.tsx", "utf8"), /<ArcadeApp onBack=\{onClose\} \/>/);
-  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\(4\)\} onClose=\{closeApps\} \/>/);
-  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\("in:pro:"\.length\)\} onClose=\{closeApps\} \/>/);
+  assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\(4\)\} onClose=\{closeApps\} games=\{myGameIds\} onMoreGames=/);
+  assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\("in:pro:"\.length\)\} onClose=\{closeApps\} games=\{myGameIds\} onMoreGames=/);
 });

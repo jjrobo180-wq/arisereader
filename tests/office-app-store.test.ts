@@ -11,7 +11,8 @@ const wanted = ["office-sheet", "office-doc", "office-slides", "ai-meeting-agend
 for (const hub of ["work", "life"] as const) {
   test(`${hub} App Store lists working, individually installable Office & AI tools`, () => {
     const catalog = pluginsFor(hub, { teacher: hub === "work" });
-    const office = catalog.filter((p) => p.target.kind === "officeApp");
+    // Arise Arcade's games open the same way but are their own kind of plugin (tests/arcade-hub.test.ts).
+    const office = catalog.filter((p) => p.target.kind === "officeApp" && p.tier !== "game");
     const replaced = Object.values(AI_TOOL_TO_PRO).filter((id) => liveProApps().some((a) => a.id === id)).length;
     // Premium plugins that do the same job as another app were combined into it (GALLERY_MERGES, Oct 2026).
     const merged = new Set(GALLERY_MERGES.flatMap((m) => m.drop));

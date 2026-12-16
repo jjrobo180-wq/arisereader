@@ -33,7 +33,7 @@ test("both hubs give search their apps with icons and list apps not added yet", 
     const src = readFileSync(new URL(f, import.meta.url), "utf8");
     assert.match(src, /kind: STORE_KIND, title: p\.name/, f);
     // The store opens on the app asked for, or on its Connections section ("@connections").
-    assert.match(src, /initialOpen=\{storeOpenApp && storeOpenApp !== "@connections" \? storeOpenApp : undefined\}/, f);
+    assert.match(src, /initialOpen=\{storeOpenApp && !storeOpenApp\.startsWith\("@"\) \? storeOpenApp : undefined\}/, f);
   }
   const life = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
   assert.match(life, /entries=\{buildSearchEntries\(\)\}/, "LifeHub builds search entries at render time (after the menu exists)");

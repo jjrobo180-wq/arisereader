@@ -2,6 +2,7 @@
 // #/pro?app=<id>. Apps are installed from the App Store (shared/pluginStore.ts) and saved to the
 // person's account (useAppData in lib/cloudDocs.ts).
 import { hubNightClass } from "@/lib/hubNight";
+import { GAMES_PAGE_APP, gameOfApp } from "@shared/arcade/hubArcade";
 import { Suspense, lazy, useEffect, useMemo, useState, type ComponentType } from "react";
 import { ArrowLeft, Eye, Pencil, Search, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -113,8 +114,9 @@ export default function ProApps() {
 }
 
 /** A premium plugin inside LifeHub or WorkHub (no page of its own): the hub's menu stays beside it, like any plugin. */
-/** `onClose`: the hub closes the app (the Arcade's Back button). */
-export function ProAppInHub({ id, onClose }: { id: string; onClose?: () => void }) {
+/** `onClose`: the hub closes the app (the Arcade's Back button). `games` and `onMoreGames`: the games added to this hub
+ *  and the Plugin Store's Arcade section, for the menu's Games ("games"). */
+export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; onClose?: () => void; games?: readonly string[]; onMoreGames?: () => void }) {
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
   // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).
   if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
@@ -123,6 +125,10 @@ export function ProAppInHub({ id, onClose }: { id: string; onClose?: () => void 
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
   if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
   if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp onBack={onClose} /></Suspense>;
+  // Each game is its own plugin (Dec 16, 2026): "game-four" opens that game's page, "games" the ones added (the menu's Games).
+  if (id === GAMES_PAGE_APP) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening your games…</p>}><ArcadeApp onBack={onClose} games={games ?? []} onMoreGames={onMoreGames} /></Suspense>;
+  const game = gameOfApp(id);
+  if (game) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><ArcadeApp key={id} onBack={onClose} only={game.id} /></Suspense>;
   if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sites…</p>}><SitesApp /></Suspense>;
   if (id === "family-photos") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Family Photos…</p>}><FamilyPhotosApp /></Suspense>;
   if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;

@@ -5,7 +5,7 @@
 import type { Express } from "express";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { galleryName, pluginShelf, pluginTier, pluginsFor, type Plugin } from "../shared/pluginStore";
+import { galleryName, pluginShelf, pluginTier, pluginsFor, type Plugin, type PluginTier } from "../shared/pluginStore";
 import type { HubTemplateDef } from "../shared/hubTemplates";
 import { fileKindLabel, priceLabel } from "../shared/creatorStore";
 import type { PublicMarketItem } from "./creatorStore";
@@ -13,7 +13,7 @@ import { BUILT_IN, COMING, COMPARE, COMPARED_ON, DEVICES, ONE_PERSON_YEAR, PRICE
 
 export type PublicPlugin = {
   id: string; hub: "life" | "work"; name: string; tagline: string; description: string; features: string[];
-  icon: string; color: string; shelf: string; tier: "premium" | "mini"; featured?: true; price?: number; kind: "plugin" | "template" | "market";
+  icon: string; color: string; shelf: string; tier: PluginTier; featured?: true; price?: number; kind: "plugin" | "template" | "market";
   /** Marketplace (Dec 10, 2026): who sells it, what it costs (US cents), and what's in a template. */
   by?: string; cents?: number; files?: string[];
   /** All features page (Dec 13, 2026): the hubs it's offered in, and whether only teachers see it. */

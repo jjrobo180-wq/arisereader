@@ -55,7 +55,7 @@ test("WorkHub's menu is one list: Move up / Move down and the arrows cross from 
 test("LifeHub's computer menu is one list too: plugins have arrows, and the order is saved with the family", () => {
   const page = readFileSync(new URL("../client/src/pages/AriseTodo.tsx", import.meta.url), "utf8");
   assert.match(page, /const lifeOrder = orderMenu\(lifeNatural, family\.menuOrder\);/);
-  assert.match(page, /groupMenu\(sortByUse\(lifeMenuKeys\.filter\(\(k\) => k !== "home"(?: && !isMenuEssential\(k\))?\)\.sort\(.*\)[\s\S]*[:{] ?renderSectionItems\(lifeMenuKeys, false\)\}/); // in groups (Dec 7, 2026); the classic menu after its Pinned list (Dec 13)
+  assert.match(page, /groupMenu\(sortByUse\(lifeMenuKeys(?:\.flatMap\(\(k\) => \(k === "x:games" \? installedGames\.map\(\(p\) => `x:game:\$\{p\.id\}`\) : \[k\]\)\))?\.filter\(\(k\) => k !== "home"(?: && !isMenuEssential\(k\))?\)\.sort\(.*\)[\s\S]*[:{] ?renderSectionItems\(lifeMenuKeys, false\)\}/); // in groups (Dec 7, 2026); the classic menu after its Pinned list (Dec 13)
   assert.match(page, /if \(raw\.startsWith\("x:"\)\) return <div key=\{`use-\$\{raw\}`\} className="contents" onClickCapture=\{[^}]*\}>\{lifeExtraRow\(raw\)\}<\/div>;/);
   assert.match(page, /\{x\.body\}[^]*?\{lifeArrows\(key, x\.label\)\}/);
   assert.doesNotMatch(page, /data-testid="lifehub-my-apps"/, "no separate My plugins list");

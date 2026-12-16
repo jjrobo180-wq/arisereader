@@ -10,27 +10,26 @@ import GameScreen from "@/arcade/GameScreen";
 import GameArt, { hasArt } from "@/arcade/covers/Art";
 import { sfx } from "@/arcade/sound";
 import { CATEGORIES, GAMES, GAME_INFO, LEVEL_NAMES, type CategoryId, type GameInfo } from "@shared/arcade/catalog";
-import { ARCADE_START_KEY } from "@shared/arcade/hubArcade";
+import { ARCADE_START_KEY, GAME_SHELF } from "@shared/arcade/hubArcade";
 import "@/arcade/arcade.css";
 import "./arcadeHub.css";
 
 type Person = { id: number; name: string };
-/** The shelves, in the hub's words (the catalog's names, without the arcade's emoji). */
-const SHELF: Record<CategoryId, { title: string; note: string }> = {
-  board: { title: "Board classics", note: "Timeless games of planning and position" },
-  quick: { title: "Quick games", note: "Done in a few minutes" },
-  brain: { title: "Brain battles", note: "Think a move ahead" },
-  cards: { title: "Cards and dice", note: "Luck plus good choices" },
-  words: { title: "Word games", note: "Spelling, meaning and grammar" },
-  learn: { title: "Math and trivia", note: "Fast facts and numbers" },
-};
+/** The shelves, in the hub's words (shared/arcade/hubArcade.ts, the same as the Plugin Store's). */
+const SHELF = GAME_SHELF;
 const RECENT_KEY = "arise-arcade-recent";
 const LEVEL_KEY = "arise-arcade-level";
 const readList = (key: string): string[] => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string" && GAME_INFO[x]).slice(0, 8) : []; } catch { return []; } };
 const remember = (id: string) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...readList(RECENT_KEY).filter((x) => x !== id)].slice(0, 8))); } catch { /* this visit only */ } };
 
-/** `onBack`: leave the Arcade (the hub closes it and shows where you were). Opened on its own page, it goes back a page. */
-export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
+/** Since Dec 16, 2026 each game is its own plugin (shared/arcade/hubArcade.ts), so the Arcade opens three ways:
+ *  - `only`: one game's page (a game plugin from the menu: "#/pro?app=game-four");
+ *  - `games`: the games someone added, together (the menu's Games on a phone and in the app drawer);
+ *  - neither: every game (the old all-games plugin, for anyone who still has it).
+ *  `onBack`: leave (the hub closes it and shows where you were; on its own page it goes back a page).
+ *  `onMoreGames`: the Plugin Store's Arcade section, to add more. */
+export type ArcadeAppProps = { onBack?: () => void; only?: string; games?: readonly string[]; onMoreGames?: () => void };
+export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: ArcadeAppProps = {}) {
   const { token } = useAuth();
   const game = useArcadeMatch(token);
   const { match } = game;
@@ -85,7 +84,9 @@ export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
     void refresh();
   };
 
-  const invites = lobby.invites.filter((t) => !dismissed.has(t.matchId));
+  const one = only && GAME_INFO[only] ? GAME_INFO[only] : null;
+  const mine = useMemo(() => (added ?? []).filter((id) => GAME_INFO[id]), [added]);
+  const invites = lobby.invites.filter((t) => !dismissed.has(t.matchId) && (!one || t.gameId === one.id));
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return GAMES.filter((g) => (cat === "all" || g.category === cat) && (!q || `${g.title} ${g.name} ${g.blurb}`.toLowerCase().includes(q)));
@@ -106,13 +107,60 @@ export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
     </div>;
   }
 
+  const back = <button type="button" className="ax-icon-btn axh-back" onClick={() => (onBack ? onBack() : window.history.back())} aria-label="Back" title="Back" data-testid="arcade-back">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  </button>;
+  const challenges = invites.length > 0 && <section className="axh-section" aria-labelledby="axh-invites">
+    <h2 id="axh-invites" className="axh-h2">Challenges for you</h2>
+    <div className="axh-invites">{invites.map((t) => {
+      const g = GAME_INFO[t.gameId];
+      return <div key={t.matchId} className="axh-invite" data-testid="arcade-invite">
+        <span className="axh-mini-art">{g && hasArt(g.id) ? <GameArt gameId={g.id} /> : null}</span>
+        <span className="axh-invite-text"><b>{t.hostName}</b> challenged you to {g?.title || t.gameName}</span>
+        <button type="button" className="axh-btn axh-primary" onClick={() => void start(t.gameId, { matchId: t.matchId })}>Play</button>
+        <button type="button" className="axh-btn" onClick={() => void decline(t)}>Not now</button>
+      </div>;
+    })}</div>
+  </section>;
+  const sheet = open && GAME_INFO[open] && <GameSheet g={GAME_INFO[open]} people={people} busy={game.busy} error={game.error}
+    onClose={() => { setOpen(null); game.setError(""); }} onStart={(opts) => void start(open, opts)} />;
+
+  // One game, as its own app: its page, with Back to where you were.
+  if (one) {
+    return <div className="ax-hub ax-home" data-testid={`arcade-one-${one.id}`}>
+      <header className="axh-head"><div className="axh-headline">{back}<div>
+        <p className="axh-eyebrow">{SHELF[one.category].title}</p>
+        <h1 className="axh-title">{one.title}</h1>
+        <p className="axh-sub">{one.name !== one.title ? `${one.name} · ` : ""}{one.minutes} min a game</p>
+      </div></div></header>
+      {challenges}
+      <GameDetail g={one} people={people} busy={game.busy} error={game.error} onStart={(opts) => void start(one.id, opts)} />
+    </div>;
+  }
+
+  // The games someone added (the menu's Games): like a folder of them.
+  if (added) {
+    return <div className="ax-hub ax-home" data-testid="arcade-my-games">
+      <header className="axh-head">
+        <div className="axh-headline">{back}<div>
+          <p className="axh-eyebrow">Arise Arcade</p>
+          <h1 className="axh-title">Games</h1>
+          <p className="axh-sub">{mine.length === 1 ? "The game you added." : `The ${mine.length} games you added.`} Play the computer or someone you know.</p>
+        </div></div>
+        {onMoreGames && <button type="button" className="axh-btn axh-primary" onClick={onMoreGames} data-testid="arcade-more-games">Get more games</button>}
+      </header>
+      {challenges}
+      {mine.length ? <ul className="axh-grid">{mine.map((id) => <GameCard key={id} g={GAME_INFO[id]} onOpen={setOpen} />)}</ul>
+        : <p className="axh-empty">No games yet. Add them from the Plugin Store's Arise Arcade.</p>}
+      {sheet}
+    </div>;
+  }
+
   const sections: CategoryId[] = cat === "all" ? CATEGORIES.map((c) => c.id) : [cat];
   return <div className="ax-hub ax-home" data-testid="arise-arcade">
     <header className="axh-head">
       <div className="axh-headline">
-        <button type="button" className="ax-icon-btn axh-back" onClick={() => (onBack ? onBack() : window.history.back())} aria-label="Back" title="Back" data-testid="arcade-back">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-        </button>
+        {back}
         <div>
           <p className="axh-eyebrow">Arise Arcade</p>
           <h1 className="axh-title">Take a break</h1>
@@ -131,18 +179,7 @@ export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
       {CATEGORIES.map((c) => <button key={c.id} type="button" aria-pressed={cat === c.id} onClick={() => setCat(c.id)} data-testid={`arcade-cat-${c.id}`}>{SHELF[c.id].title}</button>)}
     </div>
 
-    {invites.length > 0 && <section className="axh-section" aria-labelledby="axh-invites">
-      <h2 id="axh-invites" className="axh-h2">Challenges for you</h2>
-      <div className="axh-invites">{invites.map((t) => {
-        const g = GAME_INFO[t.gameId];
-        return <div key={t.matchId} className="axh-invite" data-testid="arcade-invite">
-          <span className="axh-mini-art">{g && hasArt(g.id) ? <GameArt gameId={g.id} /> : null}</span>
-          <span className="axh-invite-text"><b>{t.hostName}</b> challenged you to {g?.title || t.gameName}</span>
-          <button type="button" className="axh-btn axh-primary" onClick={() => void start(t.gameId, { matchId: t.matchId })}>Play</button>
-          <button type="button" className="axh-btn" onClick={() => void decline(t)}>Not now</button>
-        </div>;
-      })}</div>
-    </section>}
+    {challenges}
 
     {!query && cat === "all" && recent.length > 0 && <section className="axh-section" aria-labelledby="axh-recent">
       <h2 id="axh-recent" className="axh-h2">Jump back in</h2>
@@ -159,8 +196,7 @@ export default function ArcadeApp({ onBack }: { onBack?: () => void } = {}) {
     })}
     {!shown.length && <p className="axh-empty">No games match “{query}”.</p>}
 
-    {open && GAME_INFO[open] && <GameSheet g={GAME_INFO[open]} people={people} busy={game.busy} error={game.error}
-      onClose={() => { setOpen(null); game.setError(""); }} onStart={(opts) => void start(open, opts)} />}
+    {sheet}
   </div>;
 }
 
@@ -179,10 +215,11 @@ function GameCard({ g, onOpen }: { g: GameInfo; onOpen: (id: string) => void }) 
   </li>;
 }
 
-/** One game: how it's played, how hard the computer is, and who to challenge. */
-function GameSheet({ g, people, busy, error, onClose, onStart }: { g: GameInfo; people: Person[] | null; busy: boolean; error: string; onClose: () => void; onStart: (opts: StartOptions) => void }) {
-  const [level, setLevel] = useState(savedLevel);
-  const pick = (l: number) => { setLevel(l); try { localStorage.setItem(LEVEL_KEY, String(l)); } catch { /* fine */ } };
+type DetailProps = { g: GameInfo; people: Person[] | null; busy: boolean; error: string; onStart: (opts: StartOptions) => void };
+
+/** One game over the list: how it's played, how hard the computer is, and who to challenge. */
+function GameSheet({ onClose, ...props }: DetailProps & { onClose: () => void }) {
+  const { g } = props;
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return <div className="axh-scrim" onClick={onClose} data-testid="arcade-sheet">
     <div role="dialog" aria-modal="true" aria-label={g.title} className="axh-sheet" onClick={(e) => e.stopPropagation()} style={{ ["--game" as any]: g.color }}>
@@ -192,6 +229,25 @@ function GameSheet({ g, people, busy, error, onClose, onStart }: { g: GameInfo; 
       <div className="axh-sheet-body">
         <p className="axh-eyebrow">{g.name !== g.title ? g.name : SHELF[g.category].title} · {g.minutes} min</p>
         <h2 className="axh-sheet-title">{g.title}</h2>
+        <GameBody {...props} />
+      </div>
+    </div>
+  </div>;
+}
+
+/** One game as its own page (a game plugin opened from the menu): the same, laid out on the page. */
+function GameDetail(props: DetailProps) {
+  const { g } = props;
+  return <div className="axh-page" style={{ ["--game" as any]: g.color }} data-testid="arcade-game-page">
+    <div className="axh-page-art">{hasArt(g.id) ? <GameArt gameId={g.id} /> : null}</div>
+    <div className="axh-page-body"><GameBody {...props} /></div>
+  </div>;
+}
+
+function GameBody({ g, people, busy, error, onStart }: DetailProps) {
+  const [level, setLevel] = useState(savedLevel);
+  const pick = (l: number) => { setLevel(l); try { localStorage.setItem(LEVEL_KEY, String(l)); } catch { /* fine */ } };
+  return <>
         <p className="axh-sub">{g.tagline}</p>
         <h3 className="axh-h3">How to play</h3>
         <ol className="axh-how">{g.how.map((h) => <li key={h}>{h}</li>)}</ol>
@@ -212,7 +268,5 @@ function GameSheet({ g, people, busy, error, onClose, onStart }: { g: GameInfo; 
           : <p className="axh-note">People you chat with or share a team or family with in Arise show up here.</p>}
         <p className="axh-note">You can challenge people you know in Arise: your Chat, teams and family. They get a notification.</p>
         {error && <p className="axh-alert" role="alert">{error}</p>}
-      </div>
-    </div>
-  </div>;
+  </>;
 }

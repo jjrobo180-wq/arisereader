@@ -145,13 +145,15 @@ test("search ranks by name and category and doesn't match mid-word", () => {
 
 // ── Premium and Mini (November 2026) ──────────────────────────────────────────
 import { MINI_SHELVES, PREMIUM_SHELVES } from "../shared/pluginStore";
+import { GAME_SHELVES } from "../shared/arcade/hubArcade";
 
 test("the gallery splits into Premium plugins and Mini plugins, and every plugin sits on exactly one shelf", () => {
   for (const [hub, teacher] of [["life", false], ["life", true], ["work", true], ["work", false]] as const) {
     const all = pluginsFor(hub, { teacher, arise: true });
     for (const p of all) {
-      assert.ok(p.tier === "premium" || p.tier === "mini", `${p.id}: no tier`);
-      const shelves = p.tier === "premium" ? PREMIUM_SHELVES : MINI_SHELVES[hub];
+      // A third kind since Dec 16, 2026: Arise Arcade's games, each its own plugin, on the game shelves.
+      assert.ok(p.tier === "premium" || p.tier === "mini" || p.tier === "game", `${p.id}: no tier`);
+      const shelves = p.tier === "premium" ? PREMIUM_SHELVES : p.tier === "game" ? GAME_SHELVES : MINI_SHELVES[hub];
       assert.ok(shelves.includes(p.shelf!), `${hub}: ${p.name} is on "${p.shelf}", which isn't a ${p.tier} shelf`);
     }
     const premium = new Set(all.filter((p) => p.tier === "premium").map((p) => p.name));

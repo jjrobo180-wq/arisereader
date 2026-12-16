@@ -67,6 +67,8 @@ import Ious from "@/components/family-hub/Ious";
 import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import { ListMusic as ListMusicNav3, Podcast as PodcastNav3 } from "lucide-react";
 import { SunMoon, MessagesSquare as TeamChatNav } from "lucide-react";
+import { Gamepad2 as GamesNav } from "lucide-react";
+import { GAMES_GROUP, GAMES_FOLDER_ID, GAMES_PAGE_APP, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
 import LoanCalculator from "@/components/family-hub/LoanCalculator";
 import MedicalInfo from "@/components/family-hub/MedicalInfo";
@@ -1076,7 +1078,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ? <MoveAppButton key={`move-${shown}`} space={familySpace ? "family" : "life"} token={token} userId={user?.id} section={shown as FamilySection} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} onMoved={() => setSection("home")} />
     : null;
   // Connections (Google…) aren't menu items: they're under ⋯ → Connections (Dec 2, 2026).
-  const installedOffice = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  const installedApps = (family.sheetsInstalled ?? []).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !isConnection(p) && !p.retired);
+  // Arise Arcade's games, each its own plugin (Dec 16, 2026), sit together under Games in the menu, not one by one.
+  const installedGames = installedApps.filter((p) => isGamePluginId(p.id));
+  const installedOffice = installedApps.filter((p) => !isGamePluginId(p.id));
+  const myGameIds = installedGames.map((p) => gameOfPlugin(p.id)!.id);
+  const gameOpen = (p: Plugin) => kitOpen === `pro:${proAppOf(p.target.kind === "officeApp" ? p.target.href : "")}`;
   // A sub hub starts with just Home and Tasks (shared/subHubSetup.ts): Docs, Slides, Sheets and Designs are added there
   // from the Plugin Store like the rest.
   const lifeEssentials = (customSpace?.parent ? [] : essentialsIds("life")).map((id) => officeAppPlugin("life", id)).filter((p): p is Plugin => !!p && !installedOffice.some((x) => x.id === p.id));
@@ -1123,7 +1130,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // plugins (Notes, Sheets and Office apps, Drive, Dropbox, kits) move up and down past each other freely.
   // Home and Tasks stay first, Notifications and Family & settings last. Keys: a section's id, or "x:" + the plugin's key.
   const lifeMovable = collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => (TOGGLEABLE as readonly FamilySection[]).includes(id) && id !== "reader") as string[];
-  const lifeNatural = [...lifeMovable, ...pinnableNotes.map((p) => `x:notes:${p.id}`), ...installedOffice.map((p) => `x:office:${p.id}`), ...pinnableSheets.map((p) => `x:sheets:${p.id}`),
+  const lifeNatural = [...lifeMovable, ...pinnableNotes.map((p) => `x:notes:${p.id}`), ...installedOffice.map((p) => `x:office:${p.id}`), ...(installedGames.length ? ["x:games"] : []), ...pinnableSheets.map((p) => `x:sheets:${p.id}`),
     ...(drivePlugin ? ["x:drive"] : []), ...(dropPlugin ? ["x:drop"] : []), ...myKits.map((d) => `x:kit:${d.id}`), ...myTrackers.map((t) => `x:fit:${t.id}`), ...myTables.map((t) => `x:table:${t.id}`)];
   const lifeOrder = orderMenu(lifeNatural, family.menuOrder);
   // Home and Tasks first, then the list you arrange, then Notifications and Family & settings.
@@ -1370,6 +1377,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** A Kit plugin added from WorkHub's shelf (App Store), open full-page. LifeHub's own kit plugins
    *  are menu sections; these crossed-over ones work like a Notes-app install. */
   const [kitOpen, setKitOpenState] = useStayOnRefresh<string | null>(familySpace ? "family-kit" : "life-kit", null);
+  /** A game (or the Games page) is open: its Games group in the menu stays open. */
+  const gamesOpen = kitOpen === `pro:${GAMES_PAGE_APP}` || installedGames.some(gameOpen);
   // Sticky notes on any page (components/PageStickies.tsx) belong to the screen they were put on.
   useStickyScreen(`${shown}-${kitOpen ?? ""}`);
   const setKitOpen = (id: string | null) => { setKitOpenState(id); if (id) window.scrollTo({ top: 0 }); };
@@ -1453,6 +1462,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // Docs, Slides, Sheets and Designs come with LifeHub, each its own plugin (they were one, WorkHub Essentials,
     // until Dec 11, 2026); any of them added from the store sits with the other added apps instead.
     ...[...installedOffice, ...lifeEssentials].map((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; return { id: `office-app-${p.id}`, label: p.name, icon: <OfficeAppIcon icon={p.icon} />, active: !!pro && kitOpen === `pro:${pro}`, color: p.color, onClick: () => { closeApps(); if (pro) setKitOpen(`pro:${pro}`); else if (p.target.kind === "officeApp") window.location.hash = p.target.href; } }; }),
+    // Each added game (in the Games folder: lifeMenuFolders below).
+    ...installedGames.map((p) => ({ id: `game-app-${p.id}`, label: p.name, icon: <GamesNav />, active: gameOpen(p), color: p.color, onClick: () => { closeApps(); setKitOpen(`pro:${proAppOf(p.target.kind === "officeApp" ? p.target.href : "")}`); } })),
     ...(drivePlugin ? [{ id: "drive-app", label: drivePlugin.name, icon: <FolderOpen />, active: driveOpen, color: drivePlugin.color, onClick: () => { closeApps(); setDriveOpen(true); } }] : []),
     ...(dropPlugin ? [{ id: "drop-app", label: dropPlugin.name, icon: <QrCode />, active: dropOpen, color: dropPlugin.color, onClick: () => { closeApps(); setDropOpen(true); } }] : []),
     ...myKits.map((d) => ({ id: `kit-${d.id}`, label: d.name, icon: <Puzzle />, active: kitOpen === d.id, color: d.color, onClick: () => { closeApps(); setKitOpen(d.id); } })),
@@ -1461,6 +1472,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     // The App Store sits in the phone menu and the app drawer, not tucked away in the ⋯ menu.
     { id: "app-store", label: "Plugin Store", icon: <ShoppingBag />, active: false, color: "#6a55dc", onClick: () => setStore(true) },
   ];
+  /** The phone menu's and app drawer's folders: the person's own, plus Games holding every added game. */
+  const lifeMenuFolders = withGamesFolder(layout.folders, installedGames.map((p) => `game-app-${p.id}`));
   // Passcode lock (components/lock/PrivacyLock.tsx): which app is open, and the apps that can be locked.
   const openAppId = notesAppOpen ? `notes-app-${notesAppOpen}` : sheetsAppOpen ? `sheets-app-${sheetsAppOpen}` : driveOpen ? "drive-app" : dropOpen ? "drop-app" : kitOpen ? `kit-${kitOpen}` : leadOf(shown, sections);
   const openAppName = phoneItems.find((i) => i.id === openAppId)?.label ?? SECTION_INFO[shown]?.label ?? "This app";
@@ -1736,6 +1749,20 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               </button>{removeX(p.name, () => removeApp(p), `lifehub-remove-notes-app-${p.id}`)}
             </> }));
   installedOffice.forEach((p) => { const pro = p.target.kind === "officeApp" ? proAppOf(p.target.href) : ""; lifeExtras.set(`x:office:${p.id}`, { label: p.name, body: <>{pro ? <button type="button" onClick={() => { closeApps(); setKitOpen(`pro:${pro}`); }} aria-current={kitOpen === `pro:${pro}` ? "page" : undefined} data-testid={`lifehub-office-app-${p.id}`} className={`flex min-h-10 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `pro:${pro}` ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}><MenuTile id={p.id}><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /></MenuTile><span className="truncate">{p.name}</span></button> : <a href={p.target.kind === "officeApp" ? p.target.href : "#/lifehub"} data-testid={`lifehub-office-app-${p.id}`} className="flex min-h-11 w-full min-w-0 flex-1 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-indigo-700"><MenuTile id={p.id}><OfficeAppIcon icon={p.icon} className="h-4 w-4 shrink-0" /></MenuTile><span className="truncate">{p.name}</span></a>}{removeX(p.name, () => { removeApp(p); if (kitOpen === `pro:${proAppOf(p.target.kind === "officeApp" ? p.target.href : "")}`) setKitOpen(null); }, `lifehub-remove-office-app-${p.id}`)}</> }); });
+  // Games: one row in the computer's menu that opens out to the games added, like a folder (renderSectionItems).
+  if (installedGames.length) { const open = openFolders.includes(GAMES_FOLDER_ID) || gamesOpen;
+    lifeExtras.set("x:games", { label: GAMES_GROUP, body: <button type="button" onClick={() => setOpenFolders((x) => (x.includes(GAMES_FOLDER_ID) ? x.filter((y) => y !== GAMES_FOLDER_ID) : [...x, GAMES_FOLDER_ID]))} aria-expanded={open} data-testid="life-games-folder"
+      className={`flex min-h-10 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${kitOpen === `pro:${GAMES_PAGE_APP}` ? "bg-[#292446] text-white" : gamesOpen ? "text-slate-900" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
+      <MenuTile id="games" color="#5b4bd6"><GamesNav className="h-4 w-4" /></MenuTile><span className={`truncate ${dsk === "compact" ? "lg:sr-only" : ""}`}>{GAMES_GROUP}</span>
+      <span className={`ml-auto text-xs font-semibold opacity-60 ${dsk === "compact" ? "lg:hidden" : ""}`}>{installedGames.length}</span><ChevronRight className={`h-4 w-4 shrink-0 transition ${open ? "rotate-90" : ""} ${dsk === "compact" ? "lg:hidden" : ""}`} />
+    </button> });
+    installedGames.forEach((p) => { const pro = proAppOf(p.target.kind === "officeApp" ? p.target.href : ""); lifeExtras.set(`x:game:${p.id}`, { label: p.name, body: <>
+      <button type="button" onClick={() => { closeApps(); setKitOpen(`pro:${pro}`); }} aria-current={gameOpen(p) ? "page" : undefined} data-testid={`lifehub-game-${p.id}`}
+        className={`flex min-h-10 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-3 text-left text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${gameOpen(p) ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
+        <MenuTile id={p.id} color={p.color}><GamesNav className="h-4 w-4 shrink-0" /></MenuTile><span className={`truncate ${dsk === "compact" ? "lg:sr-only" : ""}`}>{p.name}</span>
+      </button>{removeX(p.name, () => { removeApp(p); if (gameOpen(p)) setKitOpen(null); }, `lifehub-remove-game-${p.id}`)}
+    </> }); });
+  }
   pinnableSheets.forEach((p) => lifeExtras.set(`x:sheets:${p.id}`, { label: p.name, body: <>
               <button type="button" onClick={() => { closeApps(); setSheetsAppOpen(p.id); }} aria-current={sheetsAppOpen === p.id ? "page" : undefined} data-testid={`lifehub-sheets-app-${p.id}`}
                 className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-bold transition sm:min-h-11 sm:text-sm ${sheetsAppOpen === p.id ? "bg-[#292446] text-white" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}>
@@ -1812,6 +1839,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             if (typeof raw !== "string") return raw;
             // Plugins that open as apps (Arise Bank, Arise Mail…) count toward Most recent and Most used too: only
             // sections were counted, so the computer's menu stayed A–Z (Dec 5, 2026).
+            if (raw === "x:games") return <Fragment key="x:games">{lifeExtraRow(raw)}{(openFolders.includes(GAMES_FOLDER_ID) || gamesOpen) && installedGames.map((p) =>
+              <div key={`use-x:game:${p.id}`} className={`w-full ${dsk !== "top" && dsk !== "compact" ? "lg:pl-4" : ""}`} onClickCapture={() => noteMenuOpen(useHub, p.name)}>{lifeExtraRow(`x:game:${p.id}`)}</div>)}</Fragment>;
             if (raw.startsWith("x:")) return <div key={`use-${raw}`} className="contents" onClickCapture={() => noteMenuOpen(useHub, quietLabel(raw))}>{lifeExtraRow(raw)}</div>;
             const nested = raw.startsWith("nested:"), id = (nested ? raw.slice(7) : raw) as FamilySection;
             const Icon = SECTION_ICONS[id];
@@ -1953,7 +1982,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       hub="life"
       onHome={() => { setStore(false); setSection("home"); }}
       familySpace={familySpace}
-      initialOpen={storeOpenApp && storeOpenApp !== "@connections" ? storeOpenApp : undefined} sharedBy={storeSharedBy || undefined} initialSection={storeOpenApp === "@connections" ? "connections" : undefined}
+      initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} sharedBy={storeSharedBy || undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : undefined}
       night={night}
       teacher={user.role === "teacher" || !!user.isAdmin}
       arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
@@ -2152,7 +2181,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {/* On a computer the menu beside the page has Home, so the Start button is for phones and tablets. */}
     {awayFromStart && <button type="button" onClick={backToStart} aria-label="Back to Start" data-duo-chrome="" data-testid="life-start-back"
       className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 lg:hidden inline-flex h-14 items-center gap-1.5 rounded-full bg-[#292446] pl-4 pr-5 text-sm font-extrabold text-white shadow-xl transition active:scale-90"><ArrowLeft className="h-5 w-5" /> Start</button>}
-    {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={layout.folders} onFolders={(next) => setLayout({ ...layout, folders: next })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
+    {duo.mode !== "book" && <PhoneMenu items={phoneItems} side={phoneSide} hideTab={osOn} hideLauncher={tileMode && !awayFromStart} close={layout.menuClose} open={phone.open} setRail={phone.setRail} afterPick={phone.afterPick} top={64} folders={lifeMenuFolders} onFolders={(next) => setLayout({ ...layout, folders: withoutGamesFolder(next) })} drawerOrder={layout.drawerOrder} drawerHidden={layout.drawerHidden} onArrange={(drawerOrder, drawerHidden) => setLayout({ ...layout, drawerOrder, drawerHidden })} deskDrawer={dsk === "drawer"} />}
     <div className={`flex min-h-[calc(100vh-4rem)] w-full flex-col ${dsk === "top" ? "" : dsk === "right" ? "lg:flex-row-reverse" : "lg:flex-row"} duo-book:flex-row`}>
       <aside data-hub-side="" className={`w-full border-b border-[#e4e6f0] bg-white lg:[&>*]:shrink-0 ${shown === "tasks" ? (layout.menuSide === "bottom" || layout.menuSide === "tabs" ? "" : phone.pad) : "max-lg:hidden"} ${deskAside} duo-book:sticky duo-book:top-16 duo-book:flex duo-book:h-[calc(100dvh_-_4rem_-_var(--hub-banner-left,0px))] duo-book:w-[var(--duo-left)] duo-book:shrink-0 duo-book:flex-col duo-book:overflow-y-auto duo-book:border-b-0 duo-book:border-r duo-book:p-0 duo-book:pb-10 duo-book:[&>*]:shrink-0`} data-testid="life-side" data-duo-chrome="" data-quiet-menu={quiet ? "life" : undefined} onScroll={keepMenuStill} onClickCapture={quiet && store ? () => setStore(false) : undefined}>
         {quiet && <QuietMenuResizer />}
@@ -2185,7 +2214,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               <div className="quiet-group plm-pinned-head" data-testid="quiet-pinned">Pinned</div>
               {pinned.map((k) => <div key={`pin-${k}`} className="quiet-pinrow">{renderSectionItems([k], true)}<PinStar on label={quietLabel(k)} onToggle={() => toggleMenuPin(k)} /></div>)}
             </>; })()}
-            {groupMenu(sortByUse(lifeMenuKeys.filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort).filter((k) => !isMenuEssential(k)), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
+            {groupMenu(sortByUse(lifeMenuKeys.flatMap((k) => (k === "x:games" ? installedGames.map((p) => `x:game:${p.id}`) : [k])).filter((k) => k !== "home").sort((a, b) => quietLabel(a).localeCompare(quietLabel(b), undefined, { sensitivity: "base" })), quietLabel, menuUse, layout.menuSort).filter((k) => !isMenuEssential(k)), (k) => k.replace(/^x:/, ""), quietLabel).map(({ group, items: keys }) => {
               const on = menuGroupsOpen.has(group) || keys.includes(shown);
               return <Fragment key={group}>
                 <button type="button" className="quiet-group" aria-expanded={on} onClick={() => toggleMenuGroup(group)} data-testid={`quiet-group-${group}`}>
@@ -2300,7 +2329,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
               openId={kitOpen.startsWith("tables:") ? kitOpen.slice(7) : null} setOpenId={(id) => setKitOpen(id ? `tables:${id}` : null)} asApp /></SuperBoundary>
           </div>}
           {kitOpen?.startsWith("pro:") && <div className="mt-2" data-testid="lifehub-pro-app">
-            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><BankBridgeContext.Provider value={bankBridge}><ProAppInHub id={kitOpen.slice(4)} onClose={closeApps} /></BankBridgeContext.Provider></Suspense></SuperBoundary>
+            <SuperBoundary key={kitOpen} name="This app"><Suspense fallback={superWaiting}><BankBridgeContext.Provider value={bankBridge}><ProAppInHub id={kitOpen.slice(4)} onClose={closeApps} games={myGameIds} onMoreGames={() => { closeApps(); setStoreOpenApp("@arcade"); setStore(true); }} /></BankBridgeContext.Provider></Suspense></SuperBoundary>
           </div>}
           {kitOpen && kitDef(kitOpen) && <div className="mt-2 space-y-3">
             <div className="flex items-center justify-between gap-2">
