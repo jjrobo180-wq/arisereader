@@ -53,7 +53,7 @@ test("the homepage links to arisetodo.com/introducing as About in the top menu, 
   assert.match(home, /<a href="\/plugin-store\/">Plugin Store<\/a><a href="\/about\/" data-testid="nav-about">About<\/a>/);
   assert.match(readFileSync("client/public/about/index.html", "utf8"), /href="\/introducing\/">Read the announcement</, "the announcement is a tap away");
   const page = readFileSync("client/public/introducing/index.html", "utf8");
-  assert.match(page, /<title>Introducing Arise<\/title>/);
+  assert.match(page, /<title>Introducing Arise: the super app built by a teacher<\/title>/);
   assert.match(page, /Arise is <span class="g">here<\/span>/);
   assert.doesNotMatch(page, /noindex|class="proto"/);
   assert.match(page, /From Florida\. Personal trainer in Colorado\./);
