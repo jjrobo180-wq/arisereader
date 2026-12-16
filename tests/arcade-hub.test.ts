@@ -159,3 +159,21 @@ test("the Arcade has a Back button that closes it in every hub (the owner, Dec 1
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\(4\)\} onClose=\{closeApps\} games=\{myGameIds\} onMoreGames=/);
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /<ProAppInHub id=\{kitOpen\.slice\("in:pro:"\.length\)\} onClose=\{closeApps\} games=\{myGameIds\} onMoreGames=/);
 });
+
+test("hub games: full screen on every game, a quiet flat look, and plain words (the owner, Dec 16, 2026)", async () => {
+  const app = readFileSync("client/src/components/arcade-hub/ArcadeApp.tsx", "utf8");
+  assert.match(app, /<HubGameScreen\n\s+match=\{match\}/, "the hubs use their own game screen; Reader's kids keep theirs");
+  const screen = readFileSync("client/src/components/arcade-hub/HubGameScreen.tsx", "utf8");
+  assert.match(screen, /data-testid="axg-full"/, "a full-screen button on every game");
+  assert.match(screen, /createPortal\(<div className="ax-hub axg-portal" style=\{carried as any\}>\{screen\}<\/div>, document\.body\)/, "full screen sits over the hub's bars");
+  assert.match(screen, /document\.fullscreenEnabled && !document\.fullscreenElement\) root\.requestFullscreen/);
+  const css = readFileSync("client/src/components/arcade-hub/hubGame.css", "utf8");
+  assert.match(css, /\.axg-portal \{ position: fixed; inset: 0; z-index: 2147483000; \}/);
+  const { plainWords } = await import("../client/src/components/arcade-hub/plainWords");
+  assert.equal(plainWords("Tap one of your glowing pieces."), "Tap a piece that can move.");
+  assert.equal(plainWords("Computer has answered. Your turn!"), "Computer has answered. Your move.");
+  assert.equal(plainWords("You sank a ship of 3! 💥"), "You sank a ship of 3.");
+  assert.equal(plainWords("Locked in! Waiting for Mom…"), "Locked in. Waiting for Mom.");
+  assert.equal(plainWords("A ♠ 8 ♥ ♦ ♣ ● ○"), "A ♠ 8 ♥ ♦ ♣ ● ○", "card suits and the code game's marks stay");
+  assert.ok(!/So close|sharper/.test(screen), "no cheering lines");
+});

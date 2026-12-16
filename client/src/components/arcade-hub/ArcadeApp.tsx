@@ -6,13 +6,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { arcadeApi, useArcadeLobby, useArcadeMatch, type LobbyTable, type StartOptions } from "@/arcade/api";
-import GameScreen from "@/arcade/GameScreen";
-import GameArt, { hasArt } from "@/arcade/covers/Art";
+import HubCover from "./HubCover";
 import { sfx } from "@/arcade/sound";
 import { CATEGORIES, GAMES, GAME_INFO, LEVEL_NAMES, type CategoryId, type GameInfo } from "@shared/arcade/catalog";
 import { ARCADE_START_KEY, GAME_SHELF } from "@shared/arcade/hubArcade";
 import "@/arcade/arcade.css";
 import "./arcadeHub.css";
+// After the styles above, so the game screen's flat boards (hubGame.css) win over them.
+import HubGameScreen from "./HubGameScreen";
 
 type Person = { id: number; name: string };
 /** The shelves, in the hub's words (shared/arcade/hubArcade.ts, the same as the Plugin Store's). */
@@ -95,7 +96,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   // Playing: the match fills the arcade's space (the hub's menu stays beside it).
   if (match) {
     return <div className="ax-hub ax-hub-stage" data-testid="arcade-playing">
-      <GameScreen
+      <HubGameScreen
         match={match} busy={game.busy} thinking={game.thinking} error={game.error}
         onAct={(move) => { sfx("tap"); void game.act(move); }}
         onLeave={() => { void game.leave(); void refresh(); }}
@@ -115,7 +116,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
     <div className="axh-invites">{invites.map((t) => {
       const g = GAME_INFO[t.gameId];
       return <div key={t.matchId} className="axh-invite" data-testid="arcade-invite">
-        <span className="axh-mini-art">{g && hasArt(g.id) ? <GameArt gameId={g.id} /> : null}</span>
+        <span className="axh-mini-art">{g ? <HubCover gameId={g.id} /> : null}</span>
         <span className="axh-invite-text"><b>{t.hostName}</b> challenged you to {g?.title || t.gameName}</span>
         <button type="button" className="axh-btn axh-primary" onClick={() => void start(t.gameId, { matchId: t.matchId })}>Play</button>
         <button type="button" className="axh-btn" onClick={() => void decline(t)}>Not now</button>
@@ -205,7 +206,7 @@ function savedLevel(): number { try { return Number(localStorage.getItem(LEVEL_K
 function GameCard({ g, onOpen }: { g: GameInfo; onOpen: (id: string) => void }) {
   return <li>
     <button type="button" className="axh-card" onClick={() => onOpen(g.id)} data-testid={`arcade-game-${g.id}`} style={{ ["--game" as any]: g.color }}>
-      <span className="axh-art">{hasArt(g.id) ? <GameArt gameId={g.id} /> : <span className="axh-art-plain" />}</span>
+      <span className="axh-art"><HubCover gameId={g.id} /></span>
       <span className="axh-card-text">
         <b>{g.title}</b>
         <span>{g.name !== g.title ? g.name : g.blurb}</span>
@@ -223,7 +224,7 @@ function GameSheet({ onClose, ...props }: DetailProps & { onClose: () => void })
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return <div className="axh-scrim" onClick={onClose} data-testid="arcade-sheet">
     <div role="dialog" aria-modal="true" aria-label={g.title} className="axh-sheet" onClick={(e) => e.stopPropagation()} style={{ ["--game" as any]: g.color }}>
-      <div className="axh-sheet-art">{hasArt(g.id) ? <GameArt gameId={g.id} fit="wide" /> : null}
+      <div className="axh-sheet-art"><HubCover gameId={g.id} />
         <button type="button" className="axh-close" onClick={onClose} aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg></button>
       </div>
       <div className="axh-sheet-body">
@@ -239,7 +240,7 @@ function GameSheet({ onClose, ...props }: DetailProps & { onClose: () => void })
 function GameDetail(props: DetailProps) {
   const { g } = props;
   return <div className="axh-page" style={{ ["--game" as any]: g.color }} data-testid="arcade-game-page">
-    <div className="axh-page-art">{hasArt(g.id) ? <GameArt gameId={g.id} /> : null}</div>
+    <div className="axh-page-art"><HubCover gameId={g.id} /></div>
     <div className="axh-page-body"><GameBody {...props} /></div>
   </div>;
 }
