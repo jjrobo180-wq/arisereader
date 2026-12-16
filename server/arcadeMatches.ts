@@ -1,4 +1,5 @@
 import { isSampleAccount } from "../shared/sampleAccounts";
+import { gameHref } from "../shared/arcade/hubArcade";
 import type { Express, RequestHandler } from "express";
 import { getAdminSupabase } from "./supabase";
 import { clubDay } from "../shared/clubPlay";
@@ -348,7 +349,7 @@ export function registerArcadeMatchRoutes(app: Express, authMiddleware: RequestH
         if (pool === "hub" && deps.notify) {
           const me = (await namesFor([userId])).get(userId) || "Someone";
           const game = GAME_INFO[gameId];
-          void deps.notify(inviteUserId, { title: "Arise Arcade", body: `${me} challenged you to ${game?.title || "a game"}${game?.name && game.name !== game.title ? ` (${game.name})` : ""}.`, url: "#/pro?app=arcade", tag: `arcade-${row.id}` }).catch(() => {});
+          void deps.notify(inviteUserId, { title: "Arise Arcade", body: `${me} challenged you to ${game?.title || "a game"}${game?.name && game.name !== game.title ? ` (${game.name})` : ""}.`, url: game ? gameHref(game.id) : "#/pro?app=arcade", tag: `arcade-${row.id}` }).catch(() => {});
         }
         return res.json(await clientFor(row, userId));
       }
