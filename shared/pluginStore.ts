@@ -498,8 +498,8 @@ export const PLUGINS: readonly Plugin[] = [
     description: "Personal and family goals with progress you can see.",
     features: ["Goals by area of life", "Progress bars", "Family goals too"] },
   { id: "life-news", hub: "life", name: "News", tagline: "Today's headlines and local news", category: "Everyday", icon: "Newspaper", color: "#64748b", target: section("news"),
-    description: "Today's headlines on the topics you pick, and news from where you live.",
-    features: ["Pick your topics", "Local news", "Fresh every day"] },
+    description: "Live headlines on the topics you pick, news from your town and stories about the things you follow. Read it three ways: Live, a timeline that grows as stories come in; Swipe, one story at a time; and Digest, three from each topic. Save stories for later, hide outlets you don't want, and get alerts on your phone.",
+    features: ["Live timeline with new stories as they come in", "Swipe through stories one at a time", "A daily digest, three from each topic", "Follow a team, a company or a place", "Local news for your town", "Alerts: headlines, a morning brief and what you follow", "Save to read later and share", "Hide outlets you don't want"] },
   { id: "life-journal", hub: "life", name: "Journal", tagline: "A daily journal with prompts", category: "Everyday", icon: "NotebookPen", color: "#8b5cf6", featured: true, target: section("journal"),
     description: "Write a few lines a day, with a fresh prompt when you don't know where to start. Add a mood, search old entries, and look back on how far you've come.",
     features: ["A new prompt every day", "Mood for each entry", "Search past entries", "Saved to your account"] },
@@ -519,11 +519,11 @@ export const PLUGINS: readonly Plugin[] = [
     description: "Start each day with a quote worth thinking about. Shuffle for another, and save the ones that stick.",
     features: ["A new quote every day", "Shuffle for more", "Save your favorites"] },
   { id: "life-history", hub: "life", name: "Today in history", tagline: "What happened on this day", category: "Discover", icon: "History", color: "#a16207", target: section("history"),
-    description: "What happened on this day over the years, who was born, and the day's observances. Pick any day to look back. From Wikipedia.",
-    features: ["Highlights and events", "Born on this day", "Pick any day", "Links to read more"] },
+    description: "What happened on this day over the years, who was born, who we lost and the day's observances, from Wikipedia. Read it on a timeline by era, swipe through it with Guess the year, or get a digest. Any day of the year, or a surprise one.",
+    features: ["Timeline by era, with years ago", "Swipe cards with Guess the year", "A digest of the day", "Born and died on this day", "Any day, or Surprise me", "Save and share moments"] },
   { id: "life-trending", hub: "life", name: "What's trending", tagline: "Top searches and most-read stories", category: "Discover", icon: "TrendingUp", color: "#e11d48", target: section("trending"),
-    description: "See what people across the United States are searching for right now, with the news behind it, and the stories everyone is reading.",
-    features: ["Top searches right now", "The news behind each one", "Most-read stories"] },
+    description: "What people across the United States are searching for right now, with the news behind it, and the stories everyone is reading. See what's new since you last looked, swipe through the top ten, follow a trend in News, and save what you want to read later.",
+    features: ["Top searches, ranked, with how many", "The news behind each one", "Most-read stories", "New since you last looked", "Swipe cards and a digest", "Follow a trend in News", "Updates on its own"] },
   { id: "life-assistant", hub: "life", name: "Arise Intelligence", tagline: "An AI that knows your day and updates your app for you", category: "Tools", icon: "Sparkles", color: "#7968e5", featured: true,
     description: "Your personal AI, on every page of LifeHub and FamilyHub. It knows your to-dos, calendar, goals, habits, groceries, food diary, workouts and weight, and it changes them when you ask: \"I had eggs and toast\" logs breakfast, \"remind me to call mom Friday at 5\" adds the to-do, \"what's left today?\" tells you. It remembers what you tell it, looks up current info on the web, and every change has an Undo. You choose what it can see.",
     features: ["A button on every page and in the tab bar", "Knows your whole app and its history", "Photos, PDFs, documents and talking", "Every change has an Undo"], target: { kind: "assistant" } },
@@ -545,8 +545,8 @@ export const PLUGINS: readonly Plugin[] = [
     description: "A practical relationship tip every day, tips by topic (talking, disagreements, appreciation, romance, trust, teamwork), conversation starters and date ideas.",
     features: ["A tip every day", "Tips by topic", "Conversation starters", "Date ideas for any budget"] },
   { id: "life-dictionary", hub: "life", name: "Dictionary", tagline: "Look up any word, plus a word a day", category: "Discover", icon: "BookOpenText", color: "#0891b2", target: section("dictionary"),
-    description: "Definitions, pronunciation, examples and similar words for any English word, a new word every day, and a list of words you want to remember.",
-    features: ["Any English word", "Hear it said", "Word of the day", "Save your words"] },
+    description: "Definitions, how to say it, examples, similar and opposite words for any English word, a new word every day, and flashcards for the words you keep. This week's words, your recent look-ups and My words, A to Z.",
+    features: ["Any English word", "Hear it said", "Similar and opposite words", "Word of the day and this week's words", "Flashcards from your words", "Recent look-ups", "Copy and share"] },
   { id: "life-links", hub: "life", name: "Link page", tagline: "All your links on one shareable page", category: "Everyday", icon: "Link2", color: "#7c3aed", target: section("links"),
     description: "Like a link tree: put your socials, shop, calendar or favorite sites on one tidy page, and share it with a single link anyone can open.",
     features: ["A link tree or a directory with folders", "My links on Home, one tap away", "A name and a short bio", "Share with one link"] },
@@ -847,17 +847,19 @@ const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker
 const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores|recipes)$/;
 /** Water, Period Tracker, Sleep Score and Medicine (pill reminders): premium plugins (the owner, Dec 13, 2026). */
 export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
+/** News, Today in history, What's trending and Dictionary: premium plugins, on a "Daily reads" shelf (the owner, Dec 15, 2026). */
+export const PREMIUM_READS = /^(life|work)-(news|history|trending|dictionary)$/;
 
 export function pluginTier(p: Plugin): PluginTier {
   const k = p.target.kind;
-  if (PREMIUM_ARISE.test(p.id) || PREMIUM_FIT.test(p.id)) return "premium";
+  if (PREMIUM_ARISE.test(p.id) || PREMIUM_FIT.test(p.id) || PREMIUM_READS.test(p.id)) return "premium";
   if (k === "sheetsApp" || k === "driveApp" || k === "dropApp" || k === "notesApp" || k === "app") return "premium";
   if (k === "officeApp" && PREMIUM_OFFICE.test(p.id)) return "premium";
   if (p.category === "Super apps") return "premium";
   return "mini";
 }
 
-export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Health trackers", "Sleep & Standby", "Learning apps"];
+export const PREMIUM_SHELVES: readonly string[] = ["Super apps", "WorkHub Essentials", "Health trackers", "Daily reads", "Sleep & Standby", "Learning apps"];
 export const MINI_SHELVES: Record<PluginHub, readonly string[]> = {
   work: ["Teaching", "School & study", "Work & planning", "Everyday tools", "Checklists", "Health & wellness", "Family", "Kitchen", "Money & home", "Fun & inspiration", "Connections", "For teachers"],
   life: ["Family", "Everyday tools", "Connections", "Health & wellness", "Kitchen", "Money & home", "School & study", "Work & planning", "Checklists", "Fun & inspiration", "Teaching"],
@@ -886,6 +888,7 @@ export function pluginShelf(p: Plugin): string {
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
+    if (PREMIUM_READS.test(p.id)) return "Daily reads";
     if (p.category === "Super apps" || /-(arise-notes|notetaker|para-team|memories|local|family-photos)$/.test(p.id) || PREMIUM_ARISE.test(p.id)) return "Super apps";
     return "WorkHub Essentials";
   }
@@ -1350,8 +1353,8 @@ export const HUB_TEMPLATES: readonly HubTemplate[] = [
     description: "Running the house, added together: Home & Car, chores, home projects, pet care, repairs, service pros, appliances, a home maintenance log, home inventory, a garden planner and cleaning hacks.",
     plugins: ["life-homehub", "life-chores", "life-projects", "life-pets", "life-kit-repairs", "life-kit-service-pros", "life-kit-appliances", "life-kit-home-maintenance-log", "life-kit-home-inventory", "life-kit-garden", "life-kit-cleaning-hacks"] },
   { id: "life-pack-organized", hub: "life", name: "Get organized", tagline: "Lists, routines, reminders and your week", icon: "ListChecks", color: "#334155",
-    description: "A calmer week, added together: lists, focus and routines, goals, sticky notes, the Daily Brief, AI reminders, daily reads, a week planner, a Sunday reset and a morning launch pad.",
-    plugins: ["life-listhub", "life-focushub", "life-goals", "life-stickies", "life-brief", "life-lifeplan", "life-dailyhub", "life-kit-week-planner", "life-kit-sunday-reset", "life-kit-morning-launch"] },
+    description: "A calmer week, added together: lists, focus and routines, goals, sticky notes, the Daily Brief, AI reminders, the news, a week planner, a Sunday reset and a morning launch pad.",
+    plugins: ["life-listhub", "life-focushub", "life-goals", "life-stickies", "life-brief", "life-lifeplan", "life-news", "life-kit-week-planner", "life-kit-sunday-reset", "life-kit-morning-launch"] },
   { id: "life-pack-fun", hub: "life", name: "Family fun", tagline: "Games, jokes and things to do together", icon: "PartyPopper", color: "#c026d3",
     description: "Time together, added together: family game ideas, rainy day and free family fun, outdoor play, would you rather, jokes, riddles, road trip questions, your board game shelf and the randomizer.",
     plugins: ["life-kit-family-games", "life-kit-rainy-day", "life-kit-free-family-fun", "life-kit-outdoor-play", "life-kit-would-you-rather", "life-kit-jokes", "life-kit-riddles", "life-kit-road-trip-questions", "life-kit-board-games", "life-randomizer"] },

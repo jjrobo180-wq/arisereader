@@ -1667,7 +1667,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           return;
         }
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
-        if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
         // setLifePlugin below, the same as before.
         if (p.target.kind === "kit") {
@@ -1902,7 +1902,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         const p = gallery.find((x) => x.id === id);
         if (!p) return { ok: false, label: "That plugin isn't in the gallery" };
         if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
-        if (on && countsAsApp("life", p) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Arise To Do Unlimited adds every plugin.` }; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Arise To Do Unlimited adds every plugin.` }; }
         togglePlugin(p, on);
         return { ok: true, label: on ? `Added ${p.name} from the Plugin Store` : `Removed ${p.name} (its data is kept)` };
       },

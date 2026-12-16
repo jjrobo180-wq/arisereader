@@ -161,8 +161,8 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
-    // Family Photos on Dec 14 (the owner asked for them).
-    assert.ok(premium.size < 45 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15 (the owner asked for them).
+    assert.ok(premium.size < 50 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 

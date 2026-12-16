@@ -25,7 +25,8 @@ import { motivation, riseReminders } from "./rise";
 export const TODO_REMINDER_URL = "/#/lifehub";
 /** Where tapping a reminder lands: the screen it's about (AriseTodo reads `go`). */
 export const goUrl = (section: string, extra = "") => `${TODO_REMINDER_URL}?go=${section}${extra ? `&${extra}` : ""}`;
-export type TodoReminder = HubReminder & { news?: { topic: string; place: string; index: number } };
+/** `news.mode`: "headline" (one story), "brief" (the top 3 in one note) or "follow" (a fresh story about a followed word). */
+export type TodoReminder = HubReminder & { news?: { topic: string; place: string; index: number; mode?: "headline" | "brief" | "follow" } };
 const MEAL_WORD: Record<Meal, string> = { breakfast: "breakfast", lunch: "lunch", dinner: "dinner", snacks: "snacks" };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -284,12 +285,30 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
       out.push({ key, title: "How was today?", body: "Take five seconds to log your mood.", url: logLink(TODO_REMINDER_URL, "mood", "mood", member.id) });
     }
   }
-  if (prefs.news.on) {
+  const newsDay = prefs.news.days.includes(weekday);
+  if (prefs.news.on && newsDay) {
+    // "mine": each headline from the next of the topics picked in News (Local only once a town is set).
+    const mine = family.news.topics.filter((t) => t !== "local" || !!family.news.place);
     spreadTimes(prefs.news.from, prefs.news.until, prefs.news.perDay).forEach((at, index) => {
       const key = `todo:news:${date}:${index}`;
       if (sent[key] || !now(at)) return;
-      out.push({ key, title: "News", body: "", url: goUrl("news"), news: { topic: prefs.news.topic, place: family.news.place, index } });
+      const topic = prefs.news.topic === "mine" ? (mine[index % Math.max(1, mine.length)] || "top") : prefs.news.topic;
+      out.push({ key, title: "News", body: "", url: goUrl("news"), news: { topic, place: family.news.place, index, mode: "headline" } });
     });
+  }
+  if (prefs.news.brief.on && newsDay) {
+    const key = `todo:newsbrief:${date}`;
+    if (!sent[key] && now(prefs.news.brief.time)) out.push({ key, title: "Your morning news", body: "", url: goUrl("news"), news: { topic: "top", place: family.news.place, index: 0, mode: "brief" } });
+  }
+  if (prefs.news.follow.on && newsDay) {
+    // Words followed in News: each one's fresh stories, at most `perDay` a day, spread through the news window.
+    for (const word of family.news.follows ?? []) {
+      spreadTimes(prefs.news.from, prefs.news.until, prefs.news.follow.perDay).forEach((at, index) => {
+        const key = `todo:newsfollow:${date}:${word.toLowerCase()}:${index}`;
+        if (sent[key] || !now(at)) return;
+        out.push({ key, title: word, body: "", url: goUrl("news"), news: { topic: "search", place: word, index, mode: "follow" } });
+      });
+    }
   }
   if (prefs.evening.on) {
     const key = `todo:evening:${date}`;

@@ -228,8 +228,8 @@ async function sendTo(row: Row, due: { key: string; title: string; body: string;
   return count;
 }
 
-let headlinesFor: (topic: string, place: string) => Promise<{ title: string; source: string }[]> = async (topic, place) =>
-  ((await fetchHeadlines(topic === "local" && !place ? "top" : topic, topic === "local" ? place : ""))?.items || []);
+let headlinesFor: (topic: string, place: string) => Promise<{ title: string; source: string; published?: string }[]> = async (topic, place) =>
+  ((await fetchHeadlines(topic === "local" && !place ? "top" : topic, topic === "local" || topic === "search" ? place : ""))?.items || []);
 /** For tests: where news reminders get their headlines. */
 export function setHeadlineSource(source: typeof headlinesFor) { headlinesFor = source; }
 
@@ -241,6 +241,21 @@ async function withHeadlines(list: TodoReminder[]): Promise<TodoReminder[]> {
   for (const reminder of list) {
     if (!reminder.news) { out.push(reminder); continue; }
     const items = await headlinesFor(reminder.news.topic, reminder.news.place).catch(() => []);
+    if (reminder.news.mode === "brief") {
+      // The morning brief: the top three stories in one note.
+      const top = items.slice(0, 3);
+      if (!top.length) continue;
+      out.push({ key: reminder.key, url: reminder.url, title: "📰 Your morning news", body: top.map((h) => `• ${h.title}`).join("\n") });
+      continue;
+    }
+    if (reminder.news.mode === "follow") {
+      // A word followed in News: only a story from the last day. None yet: left for the next pass in its window.
+      const fresh = items.filter((h) => h.published && Date.now() - Date.parse(h.published) < 24 * 3_600_000);
+      const pick = fresh[reminder.news.index];
+      if (!pick) continue;
+      out.push({ key: reminder.key, url: reminder.url, title: `📰 ${reminder.news.place}${pick.source ? ` · ${pick.source}` : ""}`, body: pick.title });
+      continue;
+    }
     const pick = items[reminder.news.index % Math.max(1, items.length)];
     if (!pick) continue;
     const label = NEWS_TOPICS.find((t) => t.id === reminder.news!.topic)?.label || "News";

@@ -5,7 +5,8 @@
 // everyone who already added one of them keeps it, now inside the new plugin.
 import type { FamilySection } from "./familyHub";
 
-/** "healthlite" is retired (no bundle): kept in the type so saved choices still read. */
+/** "healthlite" and "dailyhub" are retired (no bundle): kept in the type so saved choices still read. Daily Reads
+ *  (Dec 15, 2026) is four plugins again: News, Today in history, What's trending and Dictionary. */
 export type BundleId = "healthlite" | "inspire" | "kitchen" | "moneyhub" | "homehub" | "datehub" | "dailyhub" | "listhub" | "focushub";
 export type BundleMember = { id: FamilySection; label?: string; detail?: string };
 export type Bundle = {
@@ -138,22 +139,6 @@ export const BUNDLES: Bundle[] = [
         { id: "gifts" as FamilySection },
         { id: "wishlist" as FamilySection },
         { id: "countdowns" as FamilySection }
-      ] },
-    ],
-  },
-  {
-    id: "dailyhub", section: "dailyhub", name: "Daily Reads", category: "Everyday", icon: "Newspaper", color: "#475569",
-    tagline: "News, history, trending and the dictionary",
-    description: "A little to read every day in one plugin. Pick news, today in history, what is trending and a dictionary.",
-    features: ["Pick only the pages you need", "News and trending", "Today in history", "A dictionary"],
-    pickerTitle: "Pick your reads", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
-    fixed: [],
-    groups: [
-      { title: "Read", members: [
-        { id: "news" as FamilySection },
-        { id: "history" as FamilySection },
-        { id: "trending" as FamilySection },
-        { id: "dictionary" as FamilySection }
       ] },
     ],
   },

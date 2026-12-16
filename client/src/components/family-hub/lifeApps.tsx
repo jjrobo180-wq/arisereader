@@ -75,7 +75,6 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   moneyhub: (p) => <BundleApp bundleId="moneyhub" {...p} />,
   homehub: (p) => <BundleApp bundleId="homehub" {...p} />,
   datehub: (p) => <BundleApp bundleId="datehub" {...p} />,
-  dailyhub: (p) => <BundleApp bundleId="dailyhub" {...p} />,
   listhub: (p) => <BundleApp bundleId="listhub" {...p} />,
   focushub: (p) => <BundleApp bundleId="focushub" {...p} />,
   chores: (p) => <Chores {...p} />,

@@ -15,7 +15,7 @@
 // both count with these functions, so they always agree.
 import { ALL_ACCESS } from "./allAccess";
 import { isPluginApp } from "./superApps";
-import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family } from "./familyHub";
+import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family, type FamilySection } from "./familyHub";
 import { parentOf } from "./appBundles";
 import { WORK_ADD_ON_TABS, isTabOn, type HubTab } from "./teacherHub";
 import { kitHub } from "./kitIndex";
@@ -44,6 +44,7 @@ export const AI_LIMIT = "todo_ai_limit";
 /** Docs, Slides, Sheets and Designs were one plugin (WorkHub Essentials) until Dec 11, 2026: together they still
  *  count as one of Free's apps, so splitting them up takes nothing away. */
 const ESSENTIAL = /^(life|work)-office-(doc|slides|sheet|design|home)$/;
+const DAILY_READS = new Set<string>(["news", "history", "trending", "dictionary"]);
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
 /** The App Store apps a LifeHub workspace has added. */
@@ -52,7 +53,9 @@ export function lifeApps(workspace: unknown): string[] {
   const family: Family = cleanFamily(w.family);
   return [
     // A bundled plugin (Health Lite, Kitchen…) is one app, however many pages it holds (shared/appBundles.ts).
-    ...ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isPluginApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`),
+    // News, Today in history, What's trending and Dictionary were one plugin (Daily Reads) until Dec 15, 2026: together
+    // they still count as one of Free's apps, so splitting them up takes nothing away.
+    ...uniq(ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isPluginApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${DAILY_READS.has(id) ? "dailyhub" : id}`)),
     // The App Store also offers independent widgets and a WorkHub calendar layer. They count just like
     // any other installed app. Arise Intelligence (the AI tab) doesn't: Free's AI is its 5 tries, not a plugin
     // (the owner, Dec 11, 2026), so opening the AI tab never uses one of the 3.
@@ -87,9 +90,11 @@ export function workApps(workspace: unknown): string[] {
   ];
 }
 
-/** Does adding this App Store item use one of Free's 3 apps? (Built-in sections and tabs don't.) */
-export function countsAsApp(hub: "work" | "life", p: Plugin): boolean {
+/** Does adding this App Store item use one of Free's 3 apps? (Built-in sections and tabs don't.) With LifeHub's
+ *  `family`, a daily read (News, Today in history…) added beside one already on doesn't: together they're one app. */
+export function countsAsApp(hub: "work" | "life", p: Plugin, family?: Pick<Family, "sections">): boolean {
   const t = p.target;
+  if (hub === "life" && family && t.kind === "section" && DAILY_READS.has(t.section) && [...DAILY_READS].some((id) => id !== t.section && isOn(id as FamilySection, family))) return false;
   if (t.kind === "notesApp" || t.kind === "sheetsApp" || t.kind === "officeApp" || t.kind === "driveApp" || t.kind === "dropApp" || t.kind === "kit") return true;
   // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
   if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;

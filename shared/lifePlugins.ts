@@ -297,7 +297,7 @@ export function cleanWord(v: unknown): string {
   return /^[a-z][a-z' -]{0,40}$/.test(w) ? w : "";
 }
 
-export type Definition = { word: string; phonetic: string; audio: string; meanings: { partOfSpeech: string; definitions: { definition: string; example: string }[]; synonyms: string[] }[] };
+export type Definition = { word: string; phonetic: string; audio: string; meanings: { partOfSpeech: string; definitions: { definition: string; example: string }[]; synonyms: string[]; antonyms?: string[] }[] };
 
 /** Reads a dictionaryapi.dev answer. */
 export function parseDefinition(json: unknown): Definition | null {
@@ -308,6 +308,7 @@ export function parseDefinition(json: unknown): Definition | null {
     partOfSpeech: String(m?.partOfSpeech || "").slice(0, 30),
     definitions: (Array.isArray(m?.definitions) ? m.definitions : []).slice(0, 4).map((d: any) => ({ definition: String(d?.definition || "").slice(0, 500), example: String(d?.example || "").slice(0, 300) })).filter((d: any) => d.definition),
     synonyms: (Array.isArray(m?.synonyms) ? m.synonyms : []).filter((s: unknown) => typeof s === "string").slice(0, 8),
+    antonyms: (Array.isArray(m?.antonyms) ? m.antonyms : []).filter((s: unknown) => typeof s === "string").slice(0, 8),
   })).filter((m: any) => m.definitions.length);
   if (!meanings.length) return null;
   return {

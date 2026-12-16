@@ -29,6 +29,7 @@ import { cleanSleepApp, emptySleepApp, type SleepApp } from "./sleepApp";
 import { cleanSleepFinder, emptySleepFinder, type SleepFinder } from "./sleepFinder";
 import { cleanEarshot, emptyEarshot, type Earshot } from "./earshot";
 import { cleanAutomations } from "./automations";
+import { cleanFollows, cleanMuted, cleanReads, emptyReads, type Reads } from "./dailyReads";
 
 /** Cleaned as you type: the start is trimmed but a space (or new line) just typed at the end stays, or the next word could never be typed. */
 const typedEnd = (s: string) => s.replace(/^\s+/, "").replace(/ {2,}$/, "");
@@ -80,7 +81,9 @@ export const HEALTH_SECTIONS: readonly FamilySection[] = ["health", "cycle", "pi
 // "feed": Arise Feed is a theme now (shared/appThemes.ts), not a section or a plugin (Nov 29, 2026).
 // "cooked" is the old all-in-one Arise Health & Fitness app, gone on every account (Nov 30, 2026): its trackers are
 // each their own app (shared/fitGroups.ts). The Health & Fitness data stays; only the app is gone.
-export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", ...HEALTH_SECTIONS];
+// "dailyhub": Daily Reads is News, Today in history, What's trending and Dictionary again, each its own plugin (the
+// owner, Dec 15, 2026). The pages someone picked inside it stay on, now each in the menu.
+export const RETIRED_SECTIONS: readonly FamilySection[] = ["earshot", "healthlite", "feed", "cooked", "dailyhub", ...HEALTH_SECTIONS];
 export const orderedToggleable = (f: Pick<Family, "sectionOrder">): FamilySection[] => cleanSectionOrder(f.sectionOrder).filter((s) => !RETIRED_SECTIONS.includes(s));
 
 export type Member = { id: string; name: string; emoji: string; color: string; kind: "adult" | "kid" };
@@ -246,7 +249,8 @@ export type MedicalCard = { id: string; person: string; bloodType: string; aller
 /** Extras added from the Plugin Store: sticky notes on Home, and the AI assistant's chat button. */
 export type Widgets = { stickies: boolean; chat?: boolean; board?: boolean };
 /* News */
-export type NewsPrefs = { topics: string[]; place: string };
+/** `follows`: words to follow (a team, a town), each its own tab and, if chosen, its own alerts. `muted`: outlets hidden. */
+export type NewsPrefs = { topics: string[]; place: string; follows?: string[]; muted?: string[] };
 
 /** `hub`: a teacher's Arise WorkHub calendar, read live from the Hub (nothing from it is copied here). */
 export type Layers = { tasks: boolean; bills: boolean; trips: boolean; chores: boolean; hub: boolean };
@@ -283,6 +287,8 @@ export type Family = {
   moods: MoodEntry[];
   goals: Goal[];
   news: NewsPrefs;
+  /** What's saved to read later in News, Today in history, What's trending and Dictionary (shared/dailyReads.ts). */
+  reads: Reads;
   /** Which phone notifications to send, when, and how many (see shared/todoNotify.ts). */
   notify: NotifyPrefs;
   journal: JournalEntry[];
@@ -433,7 +439,7 @@ export const emptyFamily = (): Family => ({
   members: [], sections: { health: true }, sectionOrder: [...TOGGLEABLE], layers: { tasks: true, bills: true, trips: true, chores: false, hub: false }, chorePointsCount: true,
   chores: [], choreDone: [], behavior: [], rewards: DEFAULT_REWARDS.map((r) => ({ ...r })), redemptions: [],
   calendars: DEFAULT_CALENDARS.map((c) => ({ ...c })), events: [], trips: [], polls: [], bulletins: [],
-  bills: [], budget: DEFAULT_BUDGET.map((b) => ({ ...b })), expenses: [], income: 0, money: emptyMoney(), notes: [], health: emptyHealth(), cycleLogs: [], pills: [], pillDoses: [], moods: [], goals: [], news: { topics: ["top", "local", "NATION"], place: "" },
+  bills: [], budget: DEFAULT_BUDGET.map((b) => ({ ...b })), expenses: [], income: 0, money: emptyMoney(), notes: [], health: emptyHealth(), cycleLogs: [], pills: [], pillDoses: [], moods: [], goals: [], news: { topics: ["top", "local", "NATION"], place: "", follows: [], muted: [] }, reads: emptyReads(),
   notify: defaultNotify(),
   journal: [], countdowns: [], groceries: [], savedVerses: [], meditations: [], savedQuotes: [],
   widgets: { stickies: false }, stickies: [], randomLists: [], savedWords: [], browserMarks: [], linkPage: { title: "", bio: "", links: [] },
@@ -700,8 +706,9 @@ export function cleanFamily(input: unknown): Family {
     news: (() => {
       const n = obj(raw.news);
       const topics = n && Array.isArray(n.topics) ? [...new Set(n.topics.filter((t: unknown) => typeof t === "string" && /^[A-Za-z]{2,20}$/.test(t as string)))].slice(0, 12) as string[] : ["top", "local", "NATION"];
-      return { topics: topics.length ? topics : ["top"], place: n ? str(n.place, 60) : "" };
+      return { topics: topics.length ? topics : ["top"], place: n ? str(n.place, 60) : "", follows: cleanFollows(n?.follows), muted: cleanMuted(n?.muted) };
     })(),
+    reads: cleanReads(raw.reads),
     notify: cleanNotify(raw.notify),
     journal: rows(raw.journal, LIMITS.journal, (r) => {
       const date = day(r.date), body = str(r.body, 20_000);

@@ -40,7 +40,9 @@ export type NotifyPrefs = {
   meals: { on: boolean; times: Record<Meal, Clock>; which: Meal[]; skipIfLogged: boolean };
   workout: { on: boolean; time: Clock; days: Weekday[]; skipIfLogged: boolean };
   weighIn: { on: boolean; time: Clock; days: Weekday[] };
-  news: { on: boolean; perDay: number; from: Clock; until: Clock; topic: string };
+  /** News headlines spread through the day, on the chosen `days` ("mine" rotates through the topics picked in News),
+   *  a morning news brief (the top 3 stories in one note) and alerts for the words followed in News (Dec 15, 2026). */
+  news: { on: boolean; perDay: number; from: Clock; until: Clock; topic: string; days: Weekday[]; brief: { on: boolean; time: Clock }; follow: { on: boolean; perDay: number } };
   mood: { on: boolean; time: Clock };
   /** A reminder at each pill's dose times; `loud` lets them through quiet hours. Refill: when supply runs low. */
   pills: { on: boolean; loud: boolean; refill: boolean };
@@ -54,6 +56,8 @@ export type NotifyPrefs = {
 export const HEADS_UP_CHOICES = [5, 10, 15, 30, 60];
 export const WATER_MAX = 16;
 export const NEWS_MAX = 6;
+/** Alerts a day for each word followed in News, at most. */
+export const FOLLOW_MAX = 3;
 
 /** Out of the box: the reminders the LifeHub always sent (morning summary, 15-minute heads-up, bills).
  *  Everything new starts off, so nobody is surprised by extra notifications. */
@@ -71,7 +75,7 @@ export const defaultNotify = (): NotifyPrefs => ({
   meals: { on: false, times: { breakfast: "08:00", lunch: "12:30", dinner: "18:30", snacks: "15:30" }, which: ["breakfast", "lunch", "dinner"], skipIfLogged: true },
   workout: { on: false, time: "17:30", days: [1, 2, 3, 4, 5], skipIfLogged: true },
   weighIn: { on: false, time: "07:00", days: [1] },
-  news: { on: false, perDay: 2, from: "08:00", until: "18:00", topic: "top" },
+  news: { on: false, perDay: 2, from: "08:00", until: "18:00", topic: "top", days: [0, 1, 2, 3, 4, 5, 6], brief: { on: false, time: "07:30" }, follow: { on: false, perDay: 1 } },
   mood: { on: false, time: "20:30" },
   pills: { on: true, loud: true, refill: true },
   period: { on: false, daysBefore: 2 },
@@ -113,7 +117,16 @@ export function cleanNotify(input: unknown): NotifyPrefs {
     },
     workout: { on: bool(wo.on, d.workout.on), time: clock(wo.time, d.workout.time), days: days(wo.days, d.workout.days), skipIfLogged: bool(wo.skipIfLogged, d.workout.skipIfLogged) },
     weighIn: { on: bool(wi.on, d.weighIn.on), time: clock(wi.time, d.weighIn.time), days: days(wi.days, d.weighIn.days) },
-    news: { on: bool(n.on, d.news.on), perDay: count(n.perDay, 1, NEWS_MAX, d.news.perDay), from: clock(n.from, d.news.from), until: clock(n.until, d.news.until), topic: typeof n.topic === "string" && /^[A-Za-z]{2,20}$/.test(n.topic) ? n.topic : d.news.topic },
+    news: (() => {
+      const nb = obj(n.brief), nf = obj(n.follow);
+      return {
+        on: bool(n.on, d.news.on), perDay: count(n.perDay, 1, NEWS_MAX, d.news.perDay), from: clock(n.from, d.news.from), until: clock(n.until, d.news.until),
+        topic: typeof n.topic === "string" && /^[A-Za-z]{2,20}$/.test(n.topic) ? n.topic : d.news.topic,
+        days: Array.isArray(n.days) ? days(n.days, d.news.days) : d.news.days,
+        brief: { on: bool(nb.on, d.news.brief.on), time: clock(nb.time, d.news.brief.time) },
+        follow: { on: bool(nf.on, d.news.follow.on), perDay: count(nf.perDay, 1, FOLLOW_MAX, d.news.follow.perDay) },
+      };
+    })(),
     mood: { on: bool(mo.on, d.mood.on), time: clock(mo.time, d.mood.time) },
     pills: { on: bool(pl.on, d.pills.on), loud: bool(pl.loud, d.pills.loud), refill: bool(pl.refill, d.pills.refill) },
     period: { on: bool(pe.on, d.period.on), daysBefore: count(pe.daysBefore, 1, 7, d.period.daysBefore) },
@@ -149,7 +162,7 @@ export function inQuiet(prefs: NotifyPrefs, minutes: number): boolean {
 }
 
 /** About how many notifications a day these settings send (not counting tasks, events and bills). */
-export function dailyEstimate(p: NotifyPrefs, weekday: number): number {
+export function dailyEstimate(p: NotifyPrefs, weekday: number, follows = 0): number {
   let n = 0;
   if (p.morning.on) n++;
   if (p.level === "important") return n;
@@ -160,7 +173,10 @@ export function dailyEstimate(p: NotifyPrefs, weekday: number): number {
   if (p.meals.on) n += p.meals.which.length;
   if (p.workout.on && p.workout.days.includes(weekday as Weekday)) n++;
   if (p.weighIn.on && p.weighIn.days.includes(weekday as Weekday)) n++;
-  if (p.news.on) n += p.news.perDay;
+  const newsDay = p.news.days.includes(weekday as Weekday);
+  if (p.news.on && newsDay) n += p.news.perDay;
+  if (p.news.brief.on && newsDay) n++;
+  if (p.news.follow.on && newsDay) n += p.news.follow.perDay * follows;
   if (p.mood.on) n++;
   return n;
 }

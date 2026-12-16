@@ -7,7 +7,7 @@
 // Steps: npx vite build; npx tsx script/pluginShots/plugins.ts (which plugins) and script/pluginShots/sampleData.ts
 // (the sample family, from sampleData.ts, kitRows.ts and sampleApiData.ts); then, with playwright and sharp
 // installed (npm i --no-save playwright sharp):
-//   node script/pluginShots/capture.mjs [--only id,id] [--missing] [--from N] [--count N] [--jobs 2]
+//   node script/pluginShots/capture.mjs [--only id,id] [--missing] [--from N] [--count N] [--jobs 2] [--date YYYY-MM-DD]
 // Writes client/public/plugin-shots/<plugin key>/<n>.webp and script/pluginShots/out/<key>.json
 // (what was taken); script/pluginShots/manifest.mjs then writes shared/pluginShotFiles.ts.
 import { createServer } from "node:http";
@@ -91,6 +91,8 @@ async function one(p) {
     } catch { /* fine */ }
   }, { p, local: data.local });
   const page = await ctx.newPage();
+  // --date YYYY-MM-DD: the page's clock is that morning (Today in history's sample day is a real day).
+  if (args.date) await page.clock.setFixedTime(new Date(`${args.date}T09:30:00-07:00`));
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 200)));

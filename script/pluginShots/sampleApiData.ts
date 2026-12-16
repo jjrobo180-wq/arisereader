@@ -273,7 +273,48 @@ const RECORDS = {
 const LIFE = {
   "GET /api/lifehub/weather": { place: "Boulder, CO", unit: "F", current: { temp: 41, feels: 36, code: 2, wind: 8, humidity: 46 },
     days: [[0, 2, 47, 28, 5], [1, 0, 52, 30, 0], [2, 3, 44, 27, 20], [3, 71, 35, 22, 70], [4, 1, 40, 24, 10], [5, 0, 49, 29, 0], [6, 2, 51, 31, 5]].map(([o, code, high, low, rain]) => ({ date: day(o), code, high, low, rain })) },
-  "GET /api/arise-todo/news": { items: [], updatedAt: isoAt(0, 7) },
+  // News, Today in history and What's trending (Dec 15, 2026): taken with --date 2026-12-15 (capture.mjs), so the
+  // history below is that day's. Headlines and outlets are made up; the history is real (Wikipedia, "On this day").
+  "GET /api/arise-todo/news": { updatedAt: "2026-12-15T16:20:00.000Z", items: [
+    ["City council approves new bike lanes for downtown streets", "Metro Daily", "16:12"],
+    ["Snow expected along the Front Range this weekend", "Mile High News", "15:58"],
+    ["Lawmakers reach a deal to keep national parks open through winter", "National Wire", "15:31"],
+    ["Grocery prices level off for the second month in a row", "Market Watchers", "15:02"],
+    ["New phone batteries promise two full days on one charge", "Tech Today", "14:40"],
+    ["Schools add free after-school tutoring in January", "Denver Local", "14:05"],
+    ["Underdogs win in overtime to reach the conference final", "Sports Desk", "13:20"],
+    ["Doctors share five simple ways to sleep better this winter", "Health Weekly", "12:45"],
+    ["Astronomers spot a comet that will be visible next month", "Science Now", "11:30"],
+    ["Airports brace for a record holiday travel week", "National Wire", "09:10"],
+  ].map(([title, source, t], i) => ({ title, source, link: `https://example.com/story-${i + 1}`, published: `2026-12-15T${t}:00.000Z` })) },
+  "GET /api/lifehub/history": { month: 12, day: 15,
+    selected: [
+      [1791, "The Bill of Rights, the first ten amendments to the U.S. Constitution, is ratified.", "United States Bill of Rights"],
+      [1965, "Gemini 6A and Gemini 7 carry out the first crewed space rendezvous.", "Gemini 6A"],
+      [1970, "The Soviet probe Venera 7 lands on Venus, the first spacecraft to send data from another planet's surface.", "Venera 7"],
+      [1939, "Gone with the Wind premieres in Atlanta.", "Gone with the Wind (film)"],
+      [2001, "The Leaning Tower of Pisa reopens after eleven years of work to make it safe.", "Leaning Tower of Pisa"],
+    ].map(([year, text, title]) => ({ year, text, title, url: `https://en.wikipedia.org/wiki/${String(title).replace(/ /g, "_")}`, image: "" })),
+    events: [
+      [2001, "The Leaning Tower of Pisa reopens after eleven years of work to make it safe.", "Leaning Tower of Pisa"],
+      [1970, "Venera 7 lands on Venus.", "Venera 7"],
+      [1965, "Gemini 6A and Gemini 7 meet in orbit.", "Gemini 6A"],
+      [1964, "Canada's House of Commons approves the Maple Leaf flag.", "Flag of Canada"],
+      [1939, "Gone with the Wind premieres in Atlanta.", "Gone with the Wind (film)"],
+      [1890, "Sitting Bull is killed at the Standing Rock Reservation.", "Sitting Bull"],
+      [1791, "The Bill of Rights is ratified.", "United States Bill of Rights"],
+    ].map(([year, text, title]) => ({ year, text, title, url: `https://en.wikipedia.org/wiki/${String(title).replace(/ /g, "_")}`, image: "" })),
+    births: [[1949, "Don Johnson, American actor", "Don Johnson"], [1933, "Tim Conway, American comedian", "Tim Conway"], [1832, "Gustave Eiffel, French engineer who built the Eiffel Tower", "Gustave Eiffel"]]
+      .map(([year, text, title]) => ({ year, text, title, url: `https://en.wikipedia.org/wiki/${String(title).replace(/ /g, "_")}`, image: "" })),
+    deaths: [[1966, "Walt Disney, American animator and film producer", "Walt Disney"], [1944, "Glenn Miller, American bandleader", "Glenn Miller"]]
+      .map(([year, text, title]) => ({ year, text, title, url: `https://en.wikipedia.org/wiki/${String(title).replace(/ /g, "_")}`, image: "" })),
+    holidays: [{ year: 0, text: "Bill of Rights Day (United States)", title: "Bill of Rights Day", url: "https://en.wikipedia.org/wiki/Bill_of_Rights_Day", image: "" }] },
+  // Made up, like the headlines.
+  "GET /api/lifehub/trending": { updatedAt: "2026-12-15T16:00:00.000Z",
+    searches: [["Winter storm warning", "1M+"], ["Bowl game schedule", "500K+"], ["Holiday shipping deadline", "200K+"], ["Ugly sweater ideas", "100K+"], ["Hot cocoa recipe", "50K+"], ["Last day of school before break", "50K+"]]
+      .map(([title, traffic], i) => ({ title, traffic, image: "", news: [{ title: `What to know about ${String(title).toLowerCase()}`, url: `https://example.com/trend-${i + 1}`, source: ["Metro Daily", "Sports Desk", "National Wire", "Style Desk", "Kitchen Notes", "Denver Local"][i] }] })),
+    mostRead: [["Bill of Rights", 412000, "The first ten amendments to the United States Constitution."], ["Winter solstice", 288000, "The day with the shortest daylight of the year."], ["Gingerbread house", 151000, "A house-shaped treat made of gingerbread and icing."]]
+      .map(([title, views, extract]) => ({ title, views, extract, url: `https://en.wikipedia.org/wiki/${String(title).replace(/ /g, "_")}`, image: "" })) },
   "GET /api/quizzes": { quizzes: [] },
   "GET /api/hub-forms": { forms: [] },
   "GET /api/google/drive/files": { files: [] },

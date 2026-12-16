@@ -7,13 +7,14 @@ import { Palmtree } from "lucide-react";
 import { Bell, CalendarHeart, ListChecks, UtensilsCrossed, X, Droplet, Dumbbell, Pill, Minus, Moon, Newspaper, Plus, Receipt, Scale, SmilePlus, Sun, Sunset, Timer, Utensils } from "lucide-react";
 import { MEALS, isOn, type Meal } from "@shared/familyHub";
 import { NEWS_TOPICS } from "@shared/todoNews";
-import { HEADS_UP_CHOICES, NEWS_MAX, NOTIFY_LEVELS, WATER_MAX, dailyEstimate, defaultNotify, spreadTimes, type NotifyPrefs, type Weekday } from "@shared/todoNotify";
+import { FOLLOW_MAX, HEADS_UP_CHOICES, NEWS_MAX, NOTIFY_LEVELS, WATER_MAX, dailyEstimate, defaultNotify, spreadTimes, type NotifyPrefs, type Weekday } from "@shared/todoNotify";
 import { goalsFor, healthPeople } from "@shared/familyHealth";
 import TodoNotifications from "./TodoNotifications";
 import { PluginNotificationsCard } from "@/components/PluginNotify";
 import SmartNotifications from "./SmartNotifications";
 import { useState } from "react";
-import { HeartHandshake, NotebookPen, Podcast } from "lucide-react";
+import { Hash, HeartHandshake, NotebookPen, Podcast } from "lucide-react";
+import { cleanFollows } from "@shared/dailyReads";
 import { isNativeApp } from "@/lib/nativeApp";
 import { duoPodAlertsOn, setDuoPodAlerts } from "@/components/super-apps/podsterLink";
 import { PageHead, Panel, Toggle, clock12, inputClass, plain, type SectionProps } from "./ui";
@@ -37,7 +38,7 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
   const pillsOn = isOn("pills", family);
   const cycleOn = isOn("cycle", family);
   const weekday = new Date(`${today}T12:00:00`).getDay();
-  const perDay = dailyEstimate(prefs, weekday);
+  const perDay = dailyEstimate(prefs, weekday, (family.news.follows ?? []).length);
 
   return <div className="space-y-6">
     <PageHead eyebrow="Notifications" title="Notifications"
@@ -100,17 +101,32 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       </Panel>
 
       <Panel eyebrow="Headlines" title="News">
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-slate-100" data-testid="notify-news">
           <Row icon={<Newspaper size={18} />} tint="bg-sky-50 text-sky-600" title="News headlines" detail="A current headline, spread through the day"
             on={prefs.news.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, on } }))}>
             <Field label="How many a day"><Stepper value={prefs.news.perDay} min={1} max={NEWS_MAX} unit="headline" onChange={(perDay) => set((p) => ({ ...p, news: { ...p.news, perDay } }))} /></Field>
-            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={prefs.news.topic} onChange={(e) => set((p) => ({ ...p, news: { ...p.news, topic: e.target.value } }))}>
+            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={prefs.news.topic} onChange={(e) => set((p) => ({ ...p, news: { ...p.news, topic: e.target.value } }))} aria-label="Headline topic">
+              <option value="mine">My topics, taking turns</option>
               {NEWS_TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select></Field>
-            {prefs.news.topic === "local" && !family.news.place && <p className="text-xs font-semibold text-amber-700">Set your town in the News tab for local headlines. Until then you'll get top stories.</p>}
+            {prefs.news.topic === "local" && !family.news.place && <p className="text-xs font-semibold text-amber-700">Set your town in News (Topics) for local headlines. Until then you'll get top stories.</p>}
             <Window from={prefs.news.from} until={prefs.news.until} count={prefs.news.perDay} onChange={(from, until) => set((p) => ({ ...p, news: { ...p.news, from, until } }))} />
           </Row>
+          <Row icon={<Sun size={18} />} tint="bg-amber-50 text-amber-600" title="Morning news brief" detail="The top three stories in one note"
+            on={prefs.news.brief.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, brief: { ...p.news.brief, on } } }))}>
+            <Field label="Send at"><input type="time" className={timeInput} value={prefs.news.brief.time} onChange={(e) => e.target.value && set((p) => ({ ...p, news: { ...p.news, brief: { ...p.news.brief, time: e.target.value } } }))} /></Field>
+          </Row>
+          <Row icon={<Hash size={18} />} tint="bg-indigo-50 text-indigo-600" title="Words you follow" detail={(family.news.follows ?? []).length ? `New stories about ${(family.news.follows ?? []).slice(0, 3).join(", ")}${(family.news.follows ?? []).length > 3 ? "…" : ""}` : "Follow a team, a company or a place in News"}
+            on={prefs.news.follow.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, follow: { ...p.news.follow, on } } }))}>
+            <Field label="Each word, at most"><Stepper value={prefs.news.follow.perDay} min={1} max={FOLLOW_MAX} unit="alert" onChange={(perDay) => set((p) => ({ ...p, news: { ...p.news, follow: { ...p.news.follow, perDay } } }))} /></Field>
+            <FollowWords words={family.news.follows ?? []} onChange={(follows) => setFamily((f) => ({ ...f, news: { ...f.news, follows } }))} />
+            <p className="text-xs leading-5 text-slate-500">Only stories from the last day, sent between the headline times above.</p>
+          </Row>
         </ul>
+        {(prefs.news.on || prefs.news.brief.on || prefs.news.follow.on) && <div className="mt-4 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-xs font-bold text-slate-600">News days</p>
+          <Days value={prefs.news.days} onChange={(days) => set((p) => ({ ...p, news: { ...p.news, days } }))} />
+        </div>}
       </Panel>
     </div>
 
@@ -279,6 +295,19 @@ function Check({ on, label, onChange }: { on: boolean; label: string; onChange: 
   return <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
     <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 rounded accent-[#6e5ae0]" />{label}
   </label>;
+}
+
+/** The words followed in News, to add to or take off right here. */
+function FollowWords({ words, onChange }: { words: string[]; onChange: (words: string[]) => void }) {
+  const [draft, setDraft] = useState("");
+  return <div className="space-y-2">
+    {words.length > 0 && <div className="flex flex-wrap gap-1.5">{words.map((w) => <span key={w} className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-white pl-3 text-xs font-bold text-slate-700 ring-1 ring-slate-200">#{w}
+      <button type="button" onClick={() => onChange(words.filter((x) => x !== w))} aria-label={`Stop following ${w}`} className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:text-slate-700"><X size={14} /></button></span>)}</div>}
+    {words.length < 12 && <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { onChange(cleanFollows([...words, draft])); setDraft(""); } }} className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-600">
+      <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={40} placeholder="Add a word, like Broncos" aria-label="Word to follow" className={inputClass + " !min-h-10 !w-52"} />
+      <button type="submit" disabled={!draft.trim()} className={plain + " !min-h-10"}><Plus size={14} />Follow</button>
+    </form>}
+  </div>;
 }
 
 /** A few times of day: each a chip with ×, and a field to add one. */

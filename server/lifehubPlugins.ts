@@ -38,9 +38,9 @@ export function registerLifehubPluginRoutes(app: Express, authMiddleware: Reques
       return res.status(400).json({ message: "Pick a real day." });
     }
     try {
-      const got = await cached(`history:${month}-${day}`, 6 * 3_600_000, async () => {
+      const got = await cached(`history2:${month}-${day}`, 6 * 3_600_000, async () => {
         const json: any = await (await get(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/all/${pad(month)}/${pad(day)}`)).json();
-        return { selected: parseOnThisDay(json?.selected, 30), events: parseOnThisDay(json?.events, 40), births: parseOnThisDay(json?.births, 30), holidays: parseOnThisDay(json?.holidays, 15) };
+        return { selected: parseOnThisDay(json?.selected, 30), events: parseOnThisDay(json?.events, 40), births: parseOnThisDay(json?.births, 30), deaths: parseOnThisDay(json?.deaths, 30), holidays: parseOnThisDay(json?.holidays, 15) };
       });
       res.set("Cache-Control", "private, max-age=1800");
       return res.json({ ...got.value, month, day, ...(got.stale ? { stale: true } : {}) });

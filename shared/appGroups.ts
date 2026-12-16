@@ -11,7 +11,6 @@ export const APP_GROUPS: AppGroup[] = [
   { id: "gifts", label: "Gifts & dates", detail: "Birthdays, gift ideas, wishlist, countdowns", members: ["birthdays", "gifts", "wishlist", "countdowns"] },
   { id: "habits", label: "Routines & milestones", detail: "Family routines and milestones", members: ["routines", "milestones"] },
   { id: "calm", label: "Focus & clocks", detail: "Focus timer and world clock", members: ["focus", "clocks"] },
-  { id: "reads", label: "Daily reads", detail: "News, history, trending, dictionary", members: ["news", "history", "trending", "dictionary"] },
   { id: "lists", label: "Lists", detail: "Reading, watchlist, bucket list, learning", members: ["reading", "watchlist", "bucket", "learning"] },
 ];
 

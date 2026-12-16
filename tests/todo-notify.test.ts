@@ -54,7 +54,7 @@ test("news reminders are marked for the server to fill in; quiet hours hold ever
   const ws = space((f) => { f.notify.morning.on = false; f.notify.news = { ...f.notify.news, on: true, perDay: 2, from: "08:00", until: "18:00", topic: "SPORTS" }; });
   const due = dueTodoReminders(ws, at("18:00"), ZONE, {});
   assert.equal(due.length, 1);
-  assert.deepEqual(due[0].news, { topic: "SPORTS", place: "", index: 1 });
+  assert.deepEqual(due[0].news, { topic: "SPORTS", place: "", index: 1, mode: "headline" });
   ws.family.notify.quiet = { on: true, from: "17:00", until: "07:00" };
   assert.deepEqual(dueTodoReminders(ws, at("18:00"), ZONE, {}), []);
 });

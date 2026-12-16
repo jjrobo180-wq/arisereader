@@ -11,15 +11,15 @@ test("every grouped id is a real section and in only one group", () => {
   }
 });
 test("a group collapses to one tile at its first app that is on", () => {
-  const on = ["home", "tasks", "subscriptions", "money", "history", "news"];
-  assert.deepEqual(collapseGroups(on, on), ["home", "tasks", "money", "news"]);
+  const on = ["home", "tasks", "subscriptions", "money", "watchlist", "reading"];
+  assert.deepEqual(collapseGroups(on, on), ["home", "tasks", "money", "reading"]);
   assert.equal(leadOf("money", on), "money");
   assert.equal(groupLabel("money", on, "Budget & bills"), "Money");
-  assert.deepEqual(groupMembers("history", on), ["news", "history"]);
+  assert.deepEqual(groupMembers("watchlist", on), ["reading", "watchlist"]);
 });
 test("a lone app in a group stays a plain app", () => {
-  const on = ["home", "history"];
+  const on = ["home", "watchlist"];
   assert.deepEqual(collapseGroups(on, on), on);
-  assert.equal(groupLabel("history", on, "Today in history"), "Today in history");
-  assert.equal(leadOf("history", on), "history");
+  assert.equal(groupLabel("watchlist", on, "Watchlist"), "Watchlist");
+  assert.equal(leadOf("watchlist", on), "watchlist");
 });
