@@ -220,6 +220,12 @@ if COMPANION and version:
              if v["attributes"]["appStoreState"] in ("READY_FOR_SALE", "WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_DEVELOPER_RELEASE")]
     if ios_v:
         ios_locs = {l["attributes"]["locale"]: l["attributes"] for l in q(f"appStoreVersions/{ios_v[0]['id']}/appStoreVersionLocalizations")["data"]}
+        # The copyright line (needed to submit; Apple TV's first try stopped without it, Dec 15, 2026) comes over too.
+        if MODE == "submit" and not version["attributes"].get("copyright") and ios_v[0]["attributes"].get("copyright"):
+            api(f"appStoreVersions/{version['id']}", {"data": {"type": "appStoreVersions", "id": version["id"],
+                "attributes": {"copyright": ios_v[0]["attributes"]["copyright"]}}}, method="PATCH")
+            version["attributes"]["copyright"] = ios_v[0]["attributes"]["copyright"]
+            print(f"Copyright copied from the iPhone version: {ios_v[0]['attributes']['copyright']}")
         try:
             ios_review = q(f"appStoreVersions/{ios_v[0]['id']}/appStoreReviewDetail")["data"]
         except RuntimeError:
