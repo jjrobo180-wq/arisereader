@@ -141,3 +141,8 @@
   .asites .as-links li { grid-template-columns: minmax(0, 1fr) auto; }
   .asites .as-links li input:first-child { grid-column: 1 / -1; }
 }
+
+/* Page order (Dec 15, 2026): the sections, each with up and down. */
+.asites .as-order { list-style: none; margin: 0 0 6px; padding: 0; display: grid; gap: 6px; max-width: 460px; }
+.asites .as-order li { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 14px; border-radius: 12px; border: 1px solid var(--s-line); }
+.asites .as-order li em { font-style: normal; }

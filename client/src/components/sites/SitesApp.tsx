@@ -4,7 +4,7 @@
 // from Designs; bookings land on the LifeHub or WorkHub calendar; paid orders go into Money. The preview is the
 // very page visitors get (sitePage), so what you see is what they see. The look follows the hub's day or night.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, CalendarDays, Check, Copy, ExternalLink, Globe, ImagePlus, Inbox, Link2, Loader2, Palette, Plus, ShoppingBag, Trash2, Wallet, X } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, CalendarDays, Check, Clock, Copy, ExternalLink, Globe, HelpCircle, ImagePlus, Inbox, LayoutList, Link2, Loader2, Megaphone, Palette, Plus, ShoppingBag, Star, Trash2, Wallet, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
@@ -12,15 +12,16 @@ import { docsApi, type DocEntry } from "@/lib/cloudDocs";
 import { sitesApi, siteAsset, type MySite } from "@/lib/sitesApi";
 import { cleanDesign, type Design } from "@shared/office/designModel";
 import {
-  SECTION_TITLES, SITE_ACCENTS, SITE_LIMITS, SITE_TEMPLATES, SLOT_MINUTES, WEEK_DAYS, cleanSite, emptySite, payOptions, publicView, sitePage, slugify, templateOf,
-  type InboxEntry, type SiteConfig, type SiteItem, type SiteTemplate,
+  SECTION_NAMES, SECTION_TITLES, SITE_ACCENTS, SITE_LIMITS, SITE_TEMPLATES, SLOT_MINUTES, WEEK_DAYS, cleanSite, payOptions, publicView, sitePage, slugify, starterSite, templateOf,
+  type HoursWindow, type InboxEntry, type SectionId, type SiteConfig, type SiteItem, type SiteTemplate,
 } from "@shared/ariseSites";
 import "./sites.css";
 
-type Tab = "design" | "content" | "offer" | "links" | "settings" | "inbox" | "preview";
+type Tab = "design" | "content" | "sections" | "offer" | "links" | "settings" | "inbox" | "preview";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "design", label: "Design", icon: <Palette size={15} /> },
   { id: "content", label: "Content", icon: <ImagePlus size={15} /> },
+  { id: "sections", label: "Sections", icon: <LayoutList size={15} /> },
   { id: "offer", label: "Order & Book", icon: <ShoppingBag size={15} /> },
   { id: "links", label: "Links", icon: <Link2 size={15} /> },
   { id: "settings", label: "Pay, book & domain", icon: <Wallet size={15} /> },
@@ -29,16 +30,8 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
 const newId = () => Math.random().toString(36).slice(2, 10);
 const deviceZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Denver"; } catch { return "America/Denver"; } };
 
-/** A starting point for each template, so a new site isn't empty. Everything in it can be changed or removed. */
-function starter(t: SiteTemplate, name: string): SiteConfig {
-  const s = { ...emptySite(), template: t, accent: templateOf(t).accent, name, timeZone: deviceZone(), slug: slugify(name) };
-  const item = (kind: "order" | "book", n: string, price: number, minutes = 0, text = ""): SiteItem => ({ id: newId(), kind, name: n, text, price, priceNote: "", minutes, image: "" });
-  if (t === "salon") return { ...s, sectionTitle: "Book now", tagline: "Fresh cuts and color, booked online", items: [item("book", "Haircut", 40, 45), item("book", "Color", 95, 120), item("book", "Beard trim", 20, 20)] };
-  if (t === "shop") return { ...s, sectionTitle: "Order", tagline: "Made fresh, ready when you are", items: [item("order", "Dozen cookies", 18, 0, "Pick up or delivery nearby"), item("order", "Custom cake", 45, 0, "Tell us the flavor and the day")] };
-  if (t === "creator") return { ...s, sectionTitle: "Shop", tagline: "Videos, merch and everything I make" };
-  if (t === "family") return { ...s, sectionTitle: "Events", tagline: "News, photos and plans", items: [], contactForm: true };
-  return { ...s, sectionTitle: "Book now", tagline: "" };
-}
+/** A starting point for each template (shared/ariseSites.ts starterSite), so a new site isn't empty. */
+const starter = (t: SiteTemplate, name: string): SiteConfig => starterSite(t, name, { timeZone: deviceZone(), newId });
 
 export default function SitesApp() {
   const { token } = useAuth();
@@ -126,6 +119,7 @@ function Editor({ api, initial }: { api: ReturnType<typeof sitesApi>; initial: M
       <div className={`as-body ${tab === "preview" ? "as-hide-phone" : ""}`}>
         {(tab === "design" || tab === "preview") && <DesignTab site={site} setSite={setSite} />}
         {tab === "content" && <ContentTab site={site} setSite={setSite} pick={(cb) => setPicking(() => cb)} />}
+        {tab === "sections" && <SectionsTab site={site} setSite={setSite} />}
         {tab === "offer" && <OfferTab site={site} setSite={setSite} pick={(cb) => setPicking(() => cb)} />}
         {tab === "links" && <LinksTab site={site} setSite={setSite} linksUrl={saved.linksUrl} open={open} copy={copy} />}
         {tab === "settings" && <SettingsTab site={site} setSite={setSite} />}
@@ -154,8 +148,78 @@ function DesignTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) {
     <h3>Colour</h3>
     <div className="as-row as-wrap">{SITE_ACCENTS.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={site.accent === c} className="as-dot" style={{ background: c }} onClick={() => setSite((s) => ({ ...s, accent: c }))} />)}
       <label className="as-dot as-custom" title="Any colour"><input type="color" value={site.accent} onChange={(e) => setSite((s) => ({ ...s, accent: e.target.value }))} aria-label="Any colour" /></label></div>
+    <h3>Page order</h3>
+    <p className="as-faint">The order of the sections on your site. Empty ones don't show.</p>
+    <ol className="as-order" data-testid="sites-order">{site.order.map((id, i) => <li key={id}>
+      <span className="as-grow">{id === "offer" ? site.sectionTitle || SECTION_NAMES.offer : SECTION_NAMES[id]}{!filled(site, id) && <em className="as-faint"> · empty</em>}</span>
+      <button type="button" className="as-icon" aria-label={`Move ${SECTION_NAMES[id]} up`} disabled={i === 0} onClick={() => setSite((s) => ({ ...s, order: move(s.order, i, -1) }))}><ArrowUp size={15} /></button>
+      <button type="button" className="as-icon" aria-label={`Move ${SECTION_NAMES[id]} down`} disabled={i === site.order.length - 1} onClick={() => setSite((s) => ({ ...s, order: move(s.order, i, 1) }))}><ArrowDown size={15} /></button>
+    </li>)}</ol>
     <h3>Light or dark</h3>
     <div className="as-seg" role="radiogroup">{(["auto", "light", "dark"] as const).map((v) => <button key={v} type="button" role="radio" aria-checked={site.scheme === v} onClick={() => setSite((s) => ({ ...s, scheme: v }))} data-testid={`sites-scheme-${v}`}>{v === "auto" ? "Match the visitor's device" : v === "light" ? "Always light" : "Always dark"}</button>)}</div>
+  </section>;
+}
+
+const move = <T,>(list: T[], i: number, by: number): T[] => { const j = i + by; if (j < 0 || j >= list.length) return list; const out = [...list]; [out[i], out[j]] = [out[j], out[i]]; return out; };
+const filled = (s: SiteConfig, id: SectionId) => ({ highlights: s.highlights.length > 0, about: !!s.about, offer: s.items.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, hours: s.openHours.length > 0, faq: s.faq.length > 0, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) })[id];
+
+/** Hours for each day of the week, one window a day (used for opening hours). */
+function WeekHours({ hours, onChange, label }: { hours: HoursWindow[]; onChange: (h: HoursWindow[]) => void; label: string }) {
+  const of = (day: number) => hours.find((h) => h.day === day);
+  const set = (day: number, w: HoursWindow | null) => onChange([...hours.filter((h) => h.day !== day), ...(w ? [w] : [])]);
+  return <ul className="as-hours" aria-label={label}>{WEEK_DAYS.map((d, day) => { const h = of(day); return <li key={d}>
+    <label className="as-check"><input type="checkbox" checked={!!h} onChange={(e) => set(day, e.target.checked ? { day, start: "09:00", end: "17:00" } : null)} />{d}</label>
+    {h ? <span className="as-row"><input type="time" value={h.start} onChange={(e) => set(day, { ...h, start: e.target.value })} aria-label={`${d} from`} /><span className="as-faint">to</span><input type="time" value={h.end} onChange={(e) => set(day, { ...h, end: e.target.value })} aria-label={`${d} until`} /></span> : <span className="as-faint">Closed</span>}
+  </li>; })}</ul>;
+}
+
+/** The extra sections: announcement bar, highlights, reviews, questions, opening hours. */
+function SectionsTab({ site, setSite }: { site: SiteConfig; setSite: SetSite }) {
+  const upd = <K extends "highlights" | "reviews" | "faq">(key: K, id: string, patch: Partial<SiteConfig[K][number]>) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const del = (key: "highlights" | "reviews" | "faq", id: string) => setSite((s) => ({ ...s, [key]: (s[key] as any[]).filter((x) => x.id !== id) }));
+  return <section>
+    <h3><Megaphone size={15} />Announcement bar</h3>
+    <div className="as-grid">
+      <Field label="Across the top of your site" wide hint="Leave empty to hide it."><input value={site.announce} maxLength={140} placeholder="Closed Dec 24 to 26. Happy holidays!" onChange={(e) => setSite((s) => ({ ...s, announce: e.target.value }))} data-testid="sites-announce" /></Field>
+      <Field label="Link (optional)" wide><input value={site.announceLink} maxLength={500} inputMode="url" placeholder="https://…" onChange={(e) => setSite((s) => ({ ...s, announceLink: e.target.value }))} /></Field>
+    </div>
+
+    <h3><Star size={15} />Highlights <span className="as-faint">{site.highlights.length} of {SITE_LIMITS.highlights}</span></h3>
+    <p className="as-faint">Short facts under the top of your site, like "10 years" and "Same-week appointments".</p>
+    <ul className="as-links">{site.highlights.map((h) => <li key={h.id}>
+      <input value={h.value} maxLength={24} placeholder="10 years" onChange={(e) => upd("highlights", h.id, { value: e.target.value })} aria-label="Big words" />
+      <input value={h.label} maxLength={60} placeholder="cutting hair in Denver" onChange={(e) => upd("highlights", h.id, { label: e.target.value })} aria-label="Small words" />
+      <button type="button" className="as-icon" aria-label="Remove highlight" onClick={() => del("highlights", h.id)}><Trash2 size={15} /></button>
+    </li>)}</ul>
+    {site.highlights.length < SITE_LIMITS.highlights && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, highlights: [...s.highlights, { id: newId(), value: "", label: "" }] }))} data-testid="sites-add-highlight"><Plus size={15} />Add a highlight</button>}
+
+    <h3><Star size={15} />Reviews <span className="as-faint">{site.reviews.length} of {SITE_LIMITS.reviews}</span></h3>
+    <p className="as-faint">Copy in what real customers said (from a text, Google or Yelp), with their permission.</p>
+    <ul className="as-items">{site.reviews.map((r) => <li key={r.id} className="as-item" data-testid="sites-review">
+      <div className="as-grid">
+        <Field label="What they said" wide><textarea rows={2} maxLength={400} value={r.quote} onChange={(e) => upd("reviews", r.id, { quote: e.target.value })} /></Field>
+        <Field label="Name"><input value={r.name} maxLength={60} placeholder="Jasmine R." onChange={(e) => upd("reviews", r.id, { name: e.target.value })} /></Field>
+        <Field label="Detail (optional)"><input value={r.detail} maxLength={60} placeholder="Client since 2024" onChange={(e) => upd("reviews", r.id, { detail: e.target.value })} /></Field>
+        <Field label="Stars"><select value={r.stars} onChange={(e) => upd("reviews", r.id, { stars: Number(e.target.value) })}>{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{"★".repeat(n)}</option>)}</select></Field>
+      </div>
+      <div className="as-row"><span className="as-grow" /><button type="button" className="as-icon" aria-label="Remove review" onClick={() => del("reviews", r.id)}><Trash2 size={15} /></button></div>
+    </li>)}</ul>
+    {site.reviews.length < SITE_LIMITS.reviews && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, reviews: [...s.reviews, { id: newId(), quote: "", name: "", detail: "", stars: 5 }] }))} data-testid="sites-add-review"><Plus size={15} />Add a review</button>}
+
+    <h3><HelpCircle size={15} />Questions <span className="as-faint">{site.faq.length} of {SITE_LIMITS.faq}</span></h3>
+    <ul className="as-items">{site.faq.map((f) => <li key={f.id} className="as-item" data-testid="sites-faq">
+      <div className="as-grid">
+        <Field label="Question" wide><input value={f.q} maxLength={160} onChange={(e) => upd("faq", f.id, { q: e.target.value })} /></Field>
+        <Field label="Answer" wide><textarea rows={2} maxLength={800} value={f.a} onChange={(e) => upd("faq", f.id, { a: e.target.value })} /></Field>
+      </div>
+      <div className="as-row"><span className="as-grow" /><button type="button" className="as-icon" aria-label="Remove question" onClick={() => del("faq", f.id)}><Trash2 size={15} /></button></div>
+    </li>)}</ul>
+    {site.faq.length < SITE_LIMITS.faq && <button type="button" className="as-btn" onClick={() => setSite((s) => ({ ...s, faq: [...s.faq, { id: newId(), q: "", a: "" }] }))} data-testid="sites-add-faq"><Plus size={15} />Add a question</button>}
+
+    <h3><Clock size={15} />Opening hours</h3>
+    <p className="as-faint">When you're open. Visitors see the week, today in bold, and Open now or Closed now. Leave every day off to hide it.</p>
+    <WeekHours hours={site.openHours} label="Opening hours" onChange={(h) => setSite((s) => ({ ...s, openHours: h }))} />
+    {site.hours.length > 0 && <button type="button" className="as-btn as-mt" onClick={() => setSite((s) => ({ ...s, openHours: s.hours.map((h) => ({ ...h })) }))}>Same as my booking hours</button>}
   </section>;
 }
 
@@ -197,6 +261,7 @@ function OfferTab({ site, setSite, pick }: { site: SiteConfig; setSite: SetSite;
   const add = (kind: "order" | "book") => setSite((s) => ({ ...s, items: [...s.items, { id: newId(), kind, name: kind === "book" ? "New service" : "New item", text: "", price: 0, priceNote: "", minutes: kind === "book" ? 30 : 0, image: "" }].slice(0, SITE_LIMITS.items) }));
   return <section>
     <Field label="Section title" hint="What the button and section are called on your site."><select value={(SECTION_TITLES as readonly string[]).includes(site.sectionTitle) ? site.sectionTitle : "Book now"} onChange={(e) => setSite((s) => ({ ...s, sectionTitle: e.target.value }))}>{SECTION_TITLES.map((t) => <option key={t}>{t}</option>)}</select></Field>
+    <datalist id="as-groups">{Array.from(new Set(site.items.map((x) => x.group).filter(Boolean))).map((g) => <option key={g} value={g} />)}</datalist>
     {site.items.length === 0 && <p className="as-note">Add what people can book (a haircut, a lesson, a session) or order (a cake, a print, a T-shirt).</p>}
     <ul className="as-items">{site.items.map((i) => <li key={i.id} className="as-item" data-testid="sites-item">
       <div className="as-item-top"><span className="as-tag">{i.kind === "book" ? <><CalendarDays size={12} />Booked</> : <><ShoppingBag size={12} />Ordered</>}</span><span className="as-grow" /><button type="button" className="as-icon" aria-label={`Remove ${i.name}`} onClick={() => setSite((s) => ({ ...s, items: s.items.filter((x) => x.id !== i.id) }))}><Trash2 size={15} /></button></div>
@@ -205,6 +270,7 @@ function OfferTab({ site, setSite, pick }: { site: SiteConfig; setSite: SetSite;
         <Field label="Price ($)"><input type="number" min={0} step="0.01" inputMode="decimal" value={i.price || ""} placeholder="0" onChange={(e) => change(i.id, { price: Math.max(0, Number(e.target.value) || 0) })} /></Field>
         {i.kind === "book" ? <Field label="How long (minutes)"><input type="number" min={5} max={480} step={5} value={i.minutes} onChange={(e) => change(i.id, { minutes: Math.max(5, Number(e.target.value) || 30) })} /></Field>
           : <Field label="Or price words" hint="Like From $30, or Ask"><input value={i.priceNote} maxLength={40} onChange={(e) => change(i.id, { priceNote: e.target.value })} /></Field>}
+        <Field label="Group (optional)" hint="A heading it goes under, like Breakfast or Haircuts."><input value={i.group ?? ""} maxLength={40} list="as-groups" onChange={(e) => change(i.id, { group: e.target.value })} data-testid="sites-item-group" /></Field>
         <Field label="Details" wide><textarea rows={2} maxLength={600} value={i.text} onChange={(e) => change(i.id, { text: e.target.value })} /></Field>
       </div>
       <PictureSlot label="Picture" value={i.image} onChange={(v) => change(i.id, { image: v })} pick={pick} />

@@ -10,18 +10,30 @@
 //
 // Everything both sides need is here: the rules for what a site may hold (cleanSite), free booking times
 // (freeSlots), and the public page itself (sitePage), so the app's preview is exactly what visitors see.
+//
+// Dec 15, 2026 (the owner: "improve arise sites ... better with more features, perfected with more templates"):
+// 18 templates (gyms, restaurants, photographers, churches, real estate, tutors, nonprofits, home services, events,
+// musicians, wellness, portfolios), each with its own starting content (starterSite), two more hero styles and
+// heading fonts; and new sections: an announcement bar, highlights, reviews, questions and answers, opening hours
+// with "Open now", groups in the menu or services, the order of the sections, directions, social links, and the
+// business details search engines read (schema.org).
 
 // ─── Limits ──────────────────────────────────────────────────────────────────
-export const SITE_LIMITS = { links: 24, items: 40, gallery: 12, hours: 28, inbox: 1000, text: 2000, name: 80, line: 160 };
+export const SITE_LIMITS = { links: 24, items: 40, gallery: 12, hours: 28, inbox: 1000, text: 2000, name: 80, line: 160, highlights: 4, reviews: 12, faq: 20 };
 export const SLOT_MINUTES = [15, 20, 30, 45, 60, 90, 120] as const;
 
 // ─── Templates ───────────────────────────────────────────────────────────────
-export type SiteTemplate = "studio" | "salon" | "shop" | "creator" | "family" | "minimal";
+export type SiteTemplate = "studio" | "salon" | "shop" | "creator" | "family" | "minimal"
+  | "iron" | "bistro" | "lens" | "gather" | "estate" | "classroom" | "cause" | "pro" | "celebrate" | "stage" | "calm" | "folio";
 export type Scheme = "light" | "dark" | "auto";
 type Palette = { bg: string; surface: string; ink: string; muted: string; line: string };
 export type TemplateDef = {
   id: SiteTemplate; name: string; blurb: string; for: string;
-  font: "sans" | "serif" | "rounded"; hero: "split" | "cover" | "center"; radius: number;
+  /** The body's font; headings use `heads` when set (bold condensed, high-contrast elegant, or typewriter). */
+  font: "sans" | "serif" | "rounded"; heads?: "display" | "elegant" | "mono";
+  /** split: words beside the photo · cover: words over it · center: centred · band: a block of colour ·
+   *  stack: big words, then a wide photo. */
+  hero: "split" | "cover" | "center" | "band" | "stack"; radius: number;
   light: Palette; dark: Palette; accent: string;
 };
 export const SITE_TEMPLATES: TemplateDef[] = [
@@ -37,6 +49,30 @@ export const SITE_TEMPLATES: TemplateDef[] = [
     light: { bg: "#f8fcfb", surface: "#eaf5f2", ink: "#11231f", muted: "#4f6a64", line: "#d5ebe5" }, dark: { bg: "#0a1312", surface: "#13211f", ink: "#e9f7f3", muted: "#a5c4bc", line: "#243b37" } },
   { id: "minimal", name: "Minimal", blurb: "Black and white, all about your words", for: "Consultants, writers, pros", font: "serif", hero: "center", radius: 6, accent: "#111827",
     light: { bg: "#ffffff", surface: "#f6f6f6", ink: "#111111", muted: "#555555", line: "#e5e5e5" }, dark: { bg: "#0d0d0d", surface: "#191919", ink: "#f5f5f5", muted: "#b3b3b3", line: "#2c2c2c" } },
+  { id: "iron", name: "Iron", blurb: "Bold, strong type and a big Book a session", for: "Gyms, trainers, coaches", font: "sans", heads: "display", hero: "band", radius: 8, accent: "#dc2626",
+    light: { bg: "#ffffff", surface: "#f4f4f5", ink: "#0a0a0a", muted: "#52525b", line: "#e4e4e7" }, dark: { bg: "#09090b", surface: "#18181b", ink: "#fafafa", muted: "#a1a1aa", line: "#27272a" } },
+  { id: "bistro", name: "Bistro", blurb: "Warm and classic, with the menu in groups", for: "Restaurants, cafés, food trucks", font: "sans", heads: "elegant", hero: "cover", radius: 12, accent: "#b45309",
+    light: { bg: "#fffcf7", surface: "#f7efe3", ink: "#2a1f14", muted: "#6b5a47", line: "#eadfcd" }, dark: { bg: "#14100b", surface: "#221b13", ink: "#f6ecdf", muted: "#c7b49c", line: "#3a2f22" } },
+  { id: "lens", name: "Lens", blurb: "Your work, big and wide, with packages to book", for: "Photographers, videographers, artists", font: "sans", hero: "stack", radius: 4, accent: "#f97316",
+    light: { bg: "#fafafa", surface: "#f0f0f0", ink: "#111111", muted: "#5c5c5c", line: "#e2e2e2" }, dark: { bg: "#0a0a0a", surface: "#161616", ink: "#f2f2f2", muted: "#a3a3a3", line: "#262626" } },
+  { id: "gather", name: "Gather", blurb: "Welcoming, with service times and events", for: "Churches, ministries, groups", font: "serif", hero: "center", radius: 16, accent: "#1d4ed8",
+    light: { bg: "#fbfcff", surface: "#eef2fb", ink: "#121a2e", muted: "#4d5875", line: "#dde4f3" }, dark: { bg: "#0b0f1a", surface: "#141b2b", ink: "#edf1fb", muted: "#aab4cc", line: "#252f45" } },
+  { id: "estate", name: "Estate", blurb: "Polished, with listings and a Book a showing", for: "Real estate, rentals, property", font: "sans", heads: "elegant", hero: "split", radius: 10, accent: "#0f766e",
+    light: { bg: "#ffffff", surface: "#f3f6f5", ink: "#10201d", muted: "#50625e", line: "#dfe7e5" }, dark: { bg: "#0a1110", surface: "#141e1c", ink: "#edf5f3", muted: "#a7bab6", line: "#243230" } },
+  { id: "classroom", name: "Classroom", blurb: "Friendly and clear, with lessons to book", for: "Tutors, teachers, classes", font: "rounded", hero: "band", radius: 18, accent: "#2563eb",
+    light: { bg: "#ffffff", surface: "#f1f5fd", ink: "#0f1b33", muted: "#4f5d7a", line: "#dfe6f5" }, dark: { bg: "#0a1020", surface: "#131b30", ink: "#edf2fd", muted: "#a9b5cf", line: "#243050" } },
+  { id: "cause", name: "Cause", blurb: "Your mission up front, with a big Give", for: "Nonprofits, fundraisers, causes", font: "sans", hero: "cover", radius: 14, accent: "#16a34a",
+    light: { bg: "#fbfdfb", surface: "#eef6ef", ink: "#102014", muted: "#4d6352", line: "#dceadf" }, dark: { bg: "#0a120c", surface: "#131f16", ink: "#ecf6ee", muted: "#a6bdaa", line: "#223326" } },
+  { id: "pro", name: "Pro Service", blurb: "Trustworthy, with a quick Get a quote", for: "Cleaning, lawn, repair, home services", font: "sans", hero: "split", radius: 12, accent: "#0284c7",
+    light: { bg: "#ffffff", surface: "#f0f6fa", ink: "#0d1b26", muted: "#4b5f6e", line: "#dce8f0" }, dark: { bg: "#08121a", surface: "#111e28", ink: "#eaf3f9", muted: "#a2b6c4", line: "#20313f" } },
+  { id: "celebrate", name: "Celebrate", blurb: "Elegant, for the big day and every detail", for: "Weddings, parties, events", font: "serif", heads: "elegant", hero: "center", radius: 24, accent: "#a16207",
+    light: { bg: "#fffdf9", surface: "#f8f1e6", ink: "#2b2416", muted: "#6e6250", line: "#eee3d0" }, dark: { bg: "#13110c", surface: "#211d14", ink: "#f8f1e4", muted: "#cbbd9f", line: "#3a3324" } },
+  { id: "stage", name: "Stage", blurb: "Loud and dark, with shows, music and merch", for: "Musicians, DJs, bands, performers", font: "sans", heads: "display", hero: "cover", radius: 999, accent: "#f43f5e",
+    light: { bg: "#fff8f9", surface: "#fdecef", ink: "#1f0a10", muted: "#6b4650", line: "#f6d8de" }, dark: { bg: "#0c0609", surface: "#1a0e13", ink: "#fdeef1", muted: "#cfa5b0", line: "#341c25" } },
+  { id: "calm", name: "Calm", blurb: "Soft and quiet, with sessions to book", for: "Spas, yoga, wellness, therapy", font: "serif", hero: "stack", radius: 28, accent: "#5b8a72",
+    light: { bg: "#fbfaf6", surface: "#f0f1ea", ink: "#1f2620", muted: "#5d665d", line: "#e2e5da" }, dark: { bg: "#0f120f", surface: "#1a1f1a", ink: "#eef1ea", muted: "#b0b9ad", line: "#2b332b" } },
+  { id: "folio", name: "Folio", blurb: "Simple and sharp, all about your work", for: "Portfolios, freelancers, résumés", font: "sans", heads: "mono", hero: "stack", radius: 0, accent: "#4338ca",
+    light: { bg: "#ffffff", surface: "#f5f5f7", ink: "#111118", muted: "#55556a", line: "#e4e4ec" }, dark: { bg: "#0c0c10", surface: "#17171e", ink: "#f2f2f7", muted: "#ababbd", line: "#2a2a35" } },
 ];
 export const templateOf = (id: string) => SITE_TEMPLATES.find((t) => t.id === id) ?? SITE_TEMPLATES[0];
 export const SITE_ACCENTS = ["#4f46e5", "#2563eb", "#0d9488", "#16a34a", "#ca8a04", "#ea580c", "#dc2626", "#be185d", "#a855f7", "#111827"];
@@ -45,12 +81,22 @@ export const SITE_ACCENTS = ["#4f46e5", "#2563eb", "#0d9488", "#16a34a", "#ca8a0
 export type SiteLink = { id: string; label: string; url: string };
 export type ItemKind = "order" | "book";
 export type SiteItem = { id: string; kind: ItemKind; name: string; text: string;
+  /** A heading it goes under ("Breakfast", "Haircuts"); empty means no heading. */
+  group?: string;
   /** Dollars. 0 means free, or "ask" when priceNote says so. */
   price: number; priceNote: string;
   /** How long a booking takes, in minutes (Book now only). */
   minutes: number; image: string };
 export type HoursWindow = { day: number; start: string; end: string };
 export type PayWays = { venmo: string; cashapp: string; paypal: string; link: string; inPerson: boolean };
+export type Highlight = { id: string; value: string; label: string };
+/** A review the owner copies in from a real customer. */
+export type Review = { id: string; quote: string; name: string; detail: string; stars: number };
+export type Faq = { id: string; q: string; a: string };
+/** The parts of the page, in the order the owner picks (the top and the footer always stay where they are). */
+export type SectionId = "highlights" | "about" | "offer" | "reviews" | "photos" | "hours" | "faq" | "links" | "contact";
+export const SECTION_ORDER: readonly SectionId[] = ["highlights", "about", "offer", "reviews", "photos", "hours", "faq", "links", "contact"];
+export const SECTION_NAMES: Record<SectionId, string> = { highlights: "Highlights", about: "About", offer: "Order & Book", reviews: "Reviews", photos: "Photos", hours: "Opening hours", faq: "Questions", links: "Links", contact: "Contact" };
 export type SiteConfig = {
   published: boolean;
   /** The address: arisetodo.com/s/<slug>. */
@@ -74,6 +120,16 @@ export type SiteConfig = {
   pay: PayWays;
   /** The owner's own domain (www.example.com), once they connect it. */
   domain: string;
+  /** A bar across the very top ("Closed Dec 24-26"), with an optional link. */
+  announce: string; announceLink: string;
+  /** Up to four short facts under the top ("10 years", "Same-week appointments"). */
+  highlights: Highlight[];
+  reviews: Review[];
+  faq: Faq[];
+  /** When the business is open, shown with "Open now"; empty hides the section. Separate from booking hours. */
+  openHours: HoursWindow[];
+  /** The order of the sections on the page. */
+  order: SectionId[];
 };
 
 export const SECTION_TITLES = ["Order", "Book now", "Menu", "Services", "Shop", "Classes"] as const;
@@ -85,6 +141,7 @@ export const emptySite = (): SiteConfig => ({
   hours: [1, 2, 3, 4, 5].map((day) => ({ day, start: "09:00", end: "17:00" })), slotMinutes: 30, noticeHours: 2, daysAhead: 30, timeZone: "America/Denver",
   calendar: "life", approveBookings: false, contactForm: true,
   pay: { venmo: "", cashapp: "", paypal: "", link: "", inPerson: true }, domain: "",
+  announce: "", announceLink: "", highlights: [], reviews: [], faq: [], openHours: [], order: [...SECTION_ORDER],
 });
 
 // ─── Cleaning ────────────────────────────────────────────────────────────────
@@ -144,7 +201,8 @@ export function cleanItem(raw: any, i: number): SiteItem | null {
   const name = line(raw?.name, SITE_LIMITS.name).trim();
   if (!name) return null;
   const kind = oneOf(raw?.kind, ["order", "book"] as const, "order");
-  return { id: id(raw?.id, i, "i"), kind, name, text: str(raw?.text, 600).trim(), price: Math.round(num(raw?.price, 0, 100_000, 0) * 100) / 100,
+  const group = line(raw?.group, 40).trim();
+  return { id: id(raw?.id, i, "i"), kind, name, text: str(raw?.text, 600).trim(), ...(group ? { group } : {}), price: Math.round(num(raw?.price, 0, 100_000, 0) * 100) / 100,
     priceNote: line(raw?.priceNote, 40).trim(), minutes: kind === "book" ? Math.round(num(raw?.minutes, 5, 480, 30)) : 0, image: cleanImage(raw?.image) };
 }
 
@@ -152,6 +210,14 @@ export function validTimeZone(z: unknown): string {
   const s = typeof z === "string" ? z : "";
   try { if (s && /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(s)) { new Intl.DateTimeFormat("en-US", { timeZone: s }); return s; } } catch { /* not a zone */ }
   return "America/Denver";
+}
+
+/** The sections in the owner's order: each once, and any left out (or new ones) at the end in the usual order. */
+export function cleanOrder(raw: unknown): SectionId[] {
+  const out: SectionId[] = [];
+  for (const v of Array.isArray(raw) ? raw : []) if ((SECTION_ORDER as readonly string[]).includes(v) && !out.includes(v)) out.push(v);
+  for (const v of SECTION_ORDER) if (!out.includes(v)) out.push(v);
+  return out;
 }
 
 export function cleanSite(raw: any): SiteConfig {
@@ -185,8 +251,80 @@ export function cleanSite(raw: any): SiteConfig {
       paypal: handle(pay.paypal, /^[A-Za-z0-9_-]{2,40}$/), link: cleanUrl(pay.link).startsWith("https://") ? cleanUrl(pay.link) : "", inPerson: pay.inPerson !== false,
     },
     domain: cleanDomain(raw.domain),
+    announce: line(raw.announce, 140).trim(), announceLink: cleanUrl(raw.announceLink),
+    highlights: (Array.isArray(raw.highlights) ? raw.highlights : []).map((h: any, i: number) => {
+      const value = line(h?.value, 24).trim(), label = line(h?.label, 60).trim();
+      return value || label ? { id: id(h?.id, i, "h"), value, label } : null;
+    }).filter(Boolean).slice(0, SITE_LIMITS.highlights) as Highlight[],
+    reviews: (Array.isArray(raw.reviews) ? raw.reviews : []).map((r: any, i: number) => {
+      const quote = str(r?.quote, 400).trim(), name = line(r?.name, 60).trim();
+      return quote && name ? { id: id(r?.id, i, "r"), quote, name, detail: line(r?.detail, 60).trim(), stars: Math.round(num(r?.stars, 1, 5, 5)) } : null;
+    }).filter(Boolean).slice(0, SITE_LIMITS.reviews) as Review[],
+    faq: (Array.isArray(raw.faq) ? raw.faq : []).map((f: any, i: number) => {
+      const q = line(f?.q, 160).trim(), a = str(f?.a, 800).trim();
+      return q && a ? { id: id(f?.id, i, "q"), q, a } : null;
+    }).filter(Boolean).slice(0, SITE_LIMITS.faq) as Faq[],
+    openHours: Array.isArray(raw.openHours) ? cleanHours(raw.openHours) : [],
+    order: cleanOrder(raw.order),
   };
   return out;
+}
+
+// ─── Starting content ────────────────────────────────────────────────────────
+/** A new site from a template, already filled in for that kind of business so it isn't empty. Everything in it is
+ *  meant to be changed. It never makes up reviews or numbers about the business: those only come from the owner. */
+export function starterSite(t: SiteTemplate, name: string, o: { timeZone?: string; newId?: () => string } = {}): SiteConfig {
+  let n = 0;
+  const nid = o.newId ?? (() => `s${++n}`);
+  const base: SiteConfig = { ...emptySite(), template: t, accent: templateOf(t).accent, name, slug: slugify(name), timeZone: validTimeZone(o.timeZone) };
+  const item = (kind: ItemKind, nm: string, price: number, minutes = 0, text = "", group = "", priceNote = ""): SiteItem => ({ id: nid(), kind, name: nm, text, ...(group ? { group } : {}), price, priceNote, minutes: kind === "book" ? minutes || 30 : 0, image: "" });
+  const faq = (q: string, a: string): Faq => ({ id: nid(), q, a });
+  const week = (start: string, end: string, days = [1, 2, 3, 4, 5]) => days.map((day) => ({ day, start, end }));
+  const who = name || "We";
+  const bookFaq = [faq("How do I book?", "Tap Book now, pick a day and a time that's open, and send it. You'll hear back to confirm."), faq("Can I change or cancel?", "Yes. Send a message or call, and we'll find a new time.")];
+  const orderFaq = [faq("How do I order?", "Tap Order on anything you'd like, say how many, and send it. We'll reach out to confirm."), faq("How do I pay?", "Your ways to pay show right after you order.")];
+  switch (t) {
+    case "salon": return { ...base, sectionTitle: "Book now", tagline: "Fresh cuts and color, booked online", about: `${who} is a place to relax and leave looking your best.\n\nBook online in a minute, any time.`,
+      items: [item("book", "Haircut", 40, 45, "", "Hair"), item("book", "Color", 95, 120, "", "Hair"), item("book", "Beard trim", 20, 20, "", "Grooming")], faq: bookFaq };
+    case "shop": return { ...base, sectionTitle: "Order", tagline: "Made fresh, ready when you are", items: [item("order", "Dozen cookies", 18, 0, "Pick up or delivery nearby"), item("order", "Custom cake", 45, 0, "Tell us the flavor and the day")], faq: orderFaq };
+    case "creator": return { ...base, sectionTitle: "Shop", tagline: "Videos, merch and everything I make" };
+    case "family": return { ...base, sectionTitle: "Events", tagline: "News, photos and plans", contactForm: true };
+    case "iron": return { ...base, sectionTitle: "Book now", tagline: "Get stronger. Feel better. Start this week.", about: `Training at ${who} is built around you: your goals, your schedule, and real results you can see.\n\nBook a free first session and we'll make a plan together.`,
+      items: [item("book", "Free first session", 0, 30, "Meet, talk goals, and try a workout", "Start here"), item("book", "1-on-1 training", 70, 60, "", "Training"), item("book", "Partner training", 90, 60, "Bring a friend", "Training"), item("order", "Monthly coaching", 199, 0, "Workouts, check-ins and nutrition guidance", "Coaching")],
+      faq: [faq("I'm a total beginner. Is that okay?", "Yes. Every plan starts where you are today."), ...bookFaq], openHours: week("06:00", "19:00"), hours: week("06:00", "19:00") };
+    case "bistro": return { ...base, sectionTitle: "Menu", tagline: "Good food, made from scratch", about: `${who} serves the food we love to eat, made fresh every day.\n\nOrder ahead for pickup, or come in and stay a while.`,
+      items: [item("order", "House salad", 9, 0, "", "Starters"), item("order", "Soup of the day", 7, 0, "", "Starters"), item("order", "Signature burger", 15, 0, "With fries", "Mains"), item("order", "Roast chicken", 18, 0, "", "Mains"), item("order", "Chocolate cake", 8, 0, "", "Desserts")],
+      faq: [faq("Do you take reservations?", "Send us a message with the day, time and how many, and we'll save you a table."), ...orderFaq], openHours: week("11:00", "21:00", [1, 2, 3, 4, 5, 6]) };
+    case "lens": return { ...base, sectionTitle: "Book now", tagline: "Photos you'll keep forever", about: `I'm ${who}. I photograph people, moments and places, and I make it easy and fun.`,
+      items: [item("book", "Mini session", 150, 30, "20 edited photos", "Portraits"), item("book", "Full session", 300, 90, "50 edited photos, two outfits", "Portraits"), item("book", "Event coverage", 0, 240, "", "Events", "Ask")],
+      faq: [faq("When do I get my photos?", "Usually within two weeks, in an online gallery you can download from."), ...bookFaq] };
+    case "gather": return { ...base, sectionTitle: "Events", tagline: "Everyone is welcome here", about: `${who} is a community where everyone belongs. Come as you are.\n\nWe'd love to meet you this week.`,
+      items: [item("book", "Plan a visit", 0, 60, "Let us know you're coming and we'll save you a seat")],
+      faq: [faq("What should I wear?", "Whatever you're comfortable in."), faq("Is there something for kids?", "Send us a message and we'll tell you what's on this week.")], openHours: [{ day: 0, start: "09:00", end: "12:00" }] };
+    case "estate": return { ...base, sectionTitle: "Book a showing", tagline: "Find your next home with someone who listens", about: `${who} helps people buy, sell and rent with clear advice and no pressure.`,
+      items: [item("book", "Home showing", 0, 45, "Pick a time to see a home", "Buying"), item("book", "Free home value talk", 0, 30, "Find out what your home could sell for", "Selling")],
+      faq: [faq("Do I need to be pre-approved?", "It helps, but it isn't required to start. We can talk through it."), ...bookFaq] };
+    case "classroom": return { ...base, sectionTitle: "Book a lesson", tagline: "Patient, clear help that builds confidence", about: `${who} helps students understand the material, catch up and feel confident again.\n\nEvery student learns differently, and lessons are built around how yours learns best.`,
+      items: [item("book", "Free 20-minute meet", 0, 20, "Meet and make a plan", "Start here"), item("book", "1-on-1 lesson", 45, 60, "", "Lessons"), item("book", "Test prep session", 55, 60, "", "Lessons")],
+      faq: [faq("Online or in person?", "Either. Say which you'd like when you book."), ...bookFaq], hours: week("15:30", "19:30") };
+    case "cause": return { ...base, sectionTitle: "Give", tagline: "Together, we can do more", about: `${who} exists to make a difference in our community.\n\nEvery gift, big or small, helps.`,
+      items: [item("order", "Give $25", 25), item("order", "Give $50", 50), item("order", "Give any amount", 0, 0, "", "", "Your choice")],
+      faq: [faq("Where does my gift go?", "Send us a message and we'll tell you exactly how it's used.")] };
+    case "pro": return { ...base, sectionTitle: "Book now", tagline: "Reliable, on time, and done right", about: `${who} takes care of the jobs you don't have time for, with clear prices and no surprises.`,
+      items: [item("book", "Free quote visit", 0, 30, "We'll look and give you a price", "Start here"), item("book", "Standard visit", 120, 120, "", "Services"), item("book", "Deep clean or big job", 0, 240, "", "Services", "Ask")],
+      faq: [faq("Are you insured?", "Ask us for the details when we visit."), ...bookFaq], openHours: week("08:00", "18:00"), hours: week("08:00", "17:00") };
+    case "celebrate": return { ...base, sectionTitle: "Packages", tagline: "Every detail, beautifully done", about: `${who} plans and creates days people remember.\n\nTell us your date and your dream, and we'll take it from there.`,
+      items: [item("book", "Free planning call", 0, 30, "", "Start here"), item("order", "Day-of coordination", 0, 0, "", "Packages", "From $800"), item("order", "Full planning", 0, 0, "", "Packages", "Ask")],
+      faq: [faq("How far ahead should I book?", "As early as you can: popular dates go fast."), faq("Do you travel?", "Yes. Tell us where in your message.")] };
+    case "stage": return { ...base, sectionTitle: "Shows & merch", tagline: "New music out now", about: `${who}. Live shows, new music and everything in between.`,
+      items: [item("order", "T-shirt", 25, 0, "", "Merch"), item("order", "Signed poster", 20, 0, "", "Merch"), item("book", "Book us for an event", 0, 60, "Tell us the date and place", "Bookings")] };
+    case "calm": return { ...base, sectionTitle: "Book a session", tagline: "A quiet place to breathe and reset", about: `${who} is a calm space to slow down and take care of yourself.`,
+      items: [item("book", "Intro session", 30, 30, "", "Start here"), item("book", "60-minute session", 80, 60, "", "Sessions"), item("book", "90-minute session", 110, 90, "", "Sessions")],
+      faq: [faq("What should I bring?", "Just yourself, and comfortable clothes."), ...bookFaq], hours: week("10:00", "18:00") };
+    case "folio": return { ...base, sectionTitle: "Work with me", tagline: "Designer, writer, maker", about: `I'm ${who}. I help people and teams make things that work and look good.\n\nHere's some of my work, and how to work with me.`,
+      items: [item("book", "Intro call", 0, 30, "Tell me about your project"), item("order", "Project", 0, 0, "", "", "Quote")] };
+    default: return { ...base, sectionTitle: "Book now" };
+  }
 }
 
 /** What still keeps a site from going live, in plain words. */
@@ -297,6 +435,43 @@ const FONTS: Record<TemplateDef["font"], string> = {
   serif: `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif`,
   rounded: `ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", Inter, sans-serif`,
 };
+const HEAD_FONTS: Record<NonNullable<TemplateDef["heads"]>, string> = {
+  display: `"Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif`,
+  elegant: `"Didot", "Bodoni 72", "Bodoni MT", "Playfair Display", Georgia, serif`,
+  mono: `ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`,
+};
+/** Social sites a link can point to, shown as a row in the footer. */
+const SOCIALS: [RegExp, string][] = [[/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)tiktok\.com$/, "TikTok"], [/(^|\.)(facebook|fb)\.com$/, "Facebook"], [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"],
+  [/(^|\.)(x|twitter)\.com$/, "X"], [/(^|\.)linkedin\.com$/, "LinkedIn"], [/(^|\.)pinterest\.com$/, "Pinterest"], [/(^|\.)threads\.net$/, "Threads"], [/(^|\.)open\.spotify\.com$/, "Spotify"], [/(^|\.)music\.apple\.com$/, "Apple Music"], [/(^|\.)soundcloud\.com$/, "SoundCloud"], [/(^|\.)yelp\.com$/, "Yelp"]];
+export function socialName(url: string): string {
+  try { const h = new URL(url).hostname.replace(/^www\./, ""); return SOCIALS.find(([re]) => re.test(h))?.[1] ?? ""; } catch { return ""; }
+}
+/** A link that opens the address in the visitor's maps app. */
+export const directionsUrl = (address: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+/** Opening hours as lines: "Monday 9:00 AM – 5:00 PM" (or "Closed"). */
+const clock = (t: string) => { const h = Number(t.slice(0, 2)), m = t.slice(3, 5); return `${h % 12 || 12}${m === "00" ? "" : `:${m}`} ${h < 12 ? "AM" : "PM"}`; };
+export function hoursLines(hours: HoursWindow[]): { day: number; name: string; text: string }[] {
+  return [1, 2, 3, 4, 5, 6, 0].map((day) => {
+    const w = hours.filter((h) => h.day === day);
+    return { day, name: WEEK_DAYS[day], text: w.length ? w.map((x) => `${clock(x.start)} – ${clock(x.end)}`).join(", ") : "Closed" };
+  });
+}
+/** What search engines read about the business (schema.org), with nothing private in it. */
+export function siteSchema(s: PublicSite, url: string, origin = ""): Record<string, unknown> {
+  const local = !!(s.address || s.openHours.length || s.phone);
+  const out: Record<string, unknown> = { "@context": "https://schema.org", "@type": local ? "LocalBusiness" : "Organization", name: s.name || "Website" };
+  if (url) out.url = url;
+  if (s.tagline || s.about) out.description = (s.tagline || s.about).slice(0, 300);
+  if (s.hero || s.logo) out.image = origin + (s.hero || s.logo);
+  if (s.logo) out.logo = origin + s.logo;
+  if (s.phone) out.telephone = s.phone;
+  if (s.email) out.email = s.email;
+  if (s.address) out.address = { "@type": "PostalAddress", streetAddress: s.address };
+  const same = s.links.map((l) => l.url).filter((u) => socialName(u));
+  if (same.length) out.sameAs = same;
+  if (s.openHours.length) out.openingHoursSpecification = s.openHours.map((h) => ({ "@type": "OpeningHoursSpecification", dayOfWeek: WEEK_DAYS[h.day], opens: h.start, closes: h.end }));
+  return out;
+}
 const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const lum = (h: string) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; const [r, g, b] = hexRgb(h); return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
 export const contrast = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -334,7 +509,8 @@ export function sitePage(s: PublicSite, opts: { mode: "site" | "links"; api: str
   const btnR = t.radius >= 999 ? 999 : Math.min(t.radius, 14);
   const css = `${scheme}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ${FONTS[t.font]};-webkit-font-smoothing:antialiased}
-a{color:var(--accent)}img{max-width:100%;display:block}
+a{color:var(--accent)}img{max-width:100%;display:block}${t.heads ? `
+h1,h2,h3,.top b{font-family:${HEAD_FONTS[t.heads]}${t.heads === "display" ? ";text-transform:uppercase;letter-spacing:.01em" : ""}${t.heads === "mono" ? ";letter-spacing:-.03em" : ""}}` : ""}
 .wrap{max-width:1040px;margin:0 auto;padding:0 20px}
 .top{display:flex;align-items:center;gap:12px;padding:16px 0}.top .logo{width:44px;height:44px;border-radius:${Math.min(r, 14)}px;object-fit:cover}.top b{font-size:18px}.top nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}.top nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 22px;border-radius:${btnR}px;background:var(--accent);color:var(--on-accent);font-weight:700;text-decoration:none;border:0;font:inherit;font-weight:700;cursor:pointer}
@@ -344,6 +520,9 @@ a{color:var(--accent)}img{max-width:100%;display:block}
 .hero.center{text-align:center}.hero.center .cta{justify-content:center}.hero.center img{margin:28px auto 0;width:100%;max-height:520px;object-fit:cover;border-radius:${r}px}
 .hero.cover{position:relative;min-height:460px;display:flex;align-items:flex-end;padding:0;margin:0 0 20px;border-radius:${r}px;overflow:hidden;background:var(--surface)}
 .hero.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero.cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.72))}
+.hero.band{background:var(--accent);color:var(--on-accent);border-radius:${r}px;padding:48px 40px;display:grid;grid-template-columns:1.2fr .8fr;gap:36px;align-items:center;margin:8px 0 24px}.hero.band.noimg{grid-template-columns:1fr}.hero.band p.tag{color:var(--on-accent);opacity:.88}.hero.band img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:${Math.min(r, 20)}px}
+.hero.band .btn{background:var(--on-accent);color:var(--accent)}.hero.band .btn.ghost{background:transparent;color:var(--on-accent);box-shadow:inset 0 0 0 1.5px var(--on-accent)}
+.hero.stack h1{font-size:clamp(42px,8vw,88px);max-width:14ch}.hero.stack img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:${r}px;margin-top:30px}
 .hero.cover .in{position:relative;padding:36px 32px;color:#fff}.hero.cover .in p.tag{color:rgba(255,255,255,.88)}.hero.cover.noimg .shade{display:none}.hero.cover.noimg .in{color:var(--ink)}.hero.cover.noimg .in p.tag{color:var(--muted)}
 .cta{display:flex;gap:12px;flex-wrap:wrap}
 section{padding:36px 0;border-top:1px solid var(--line)}section h2{font-size:clamp(24px,3.4vw,32px);margin:0 0 18px;letter-spacing:-.01em}
@@ -369,10 +548,19 @@ dialog{border:0;border-radius:${Math.min(r, 20)}px;padding:0;max-width:560px;wid
 dialog .in{padding:22px;display:grid;gap:14px}dialog h3{margin:0;font-size:22px}.x{justify-self:end;background:none;border:0;color:var(--muted);font:inherit;font-size:15px;cursor:pointer}
 footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}footer a{color:var(--muted)}
 .bio{max-width:560px;margin:0 auto;padding:44px 20px 30px;text-align:center}.bio .logo{width:96px;height:96px;border-radius:50%;object-fit:cover;margin:0 auto 14px}.bio h1{font-size:26px;margin:0}.bio p{color:var(--muted);margin:6px 0 24px}.bio .links{margin:0 auto}
-@media (max-width:760px){.hero.split{grid-template-columns:1fr}.hero{padding:28px 0}.hero.cover{min-height:380px;border-radius:0;margin:0 -20px 20px}.top nav{display:none}}`;
+.announce{background:var(--accent);color:var(--on-accent);text-align:center;padding:10px 16px;font-weight:700;font-size:15px}.announce a{color:var(--on-accent)}
+.hl{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;border-top:0;padding-top:8px}.hl div{background:var(--surface);border:1px solid var(--line);border-radius:${Math.min(r, 18)}px;padding:18px}.hl b{display:block;font-size:26px;letter-spacing:-.02em;color:var(--accent)}.hl span{color:var(--muted);font-size:15px}
+.group{margin:22px 0 12px;font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.group:first-child{margin-top:0}
+.reviews{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.review{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:${Math.min(r, 20)}px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.review .stars{color:#f59e0b;letter-spacing:2px;font-size:17px}.review blockquote{margin:0;font-size:16px;color:var(--ink)}.review figcaption{color:var(--muted);font-size:14px}.review figcaption b{color:var(--ink)}
+.hours{max-width:520px;display:grid;gap:2px}.hours div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}.hours .today{font-weight:800}
+.open{display:inline-block;margin-left:10px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;vertical-align:middle;background:var(--surface);color:var(--muted)}.open.yes{background:#dcfce7;color:#166534}
+.faq details{border-bottom:1px solid var(--line);padding:14px 0;max-width:760px}.faq summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";color:var(--accent);font-size:22px;line-height:1}.faq details[open] summary::after{content:"\\2212"}.faq p{margin:10px 0 0;color:var(--muted)}
+.socials{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.socials a{padding:6px 14px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}
+@media (max-width:760px){.hero.band{grid-template-columns:1fr;padding:32px 22px}.hero.split{grid-template-columns:1fr}.hero{padding:28px 0}.hero.cover{min-height:380px;border-radius:0;margin:0 -20px 20px}.top nav{display:none}}`;
   const head = (title: string) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title><meta name="description" content="${attr(s.tagline || s.about.slice(0, 150))}"><meta property="og:title" content="${attr(s.name)}"><meta property="og:description" content="${attr(s.tagline)}">${opts.origin ? `<meta property="og:url" content="${attr(opts.origin + (opts.home.startsWith("/") ? opts.home : "/"))}">` : ""}${s.hero || s.logo ? `<meta property="og:image" content="${attr((opts.origin || "") + (s.hero || s.logo))}">` : ""}
-<meta name="theme-color" content="${s.scheme === "dark" ? t.dark.bg : t.light.bg}">${s.logo ? `<link rel="icon" href="${pic(s.logo)}">` : ""}<style>${css}</style></head>`;
+<meta name="theme-color" content="${s.scheme === "dark" ? t.dark.bg : t.light.bg}">${s.logo ? `<link rel="icon" href="${pic(s.logo)}">` : ""}<style>${css}</style>${opts.preview ? "" : `<script type="application/ld+json">${JSON.stringify(siteSchema(s, opts.origin ? opts.origin + (opts.home.startsWith("/") ? opts.home : "/") : "", opts.origin || "")).replace(/</g, "\\u003c")}</script>`}</head>`;
   const links = s.links.map((l) => `<a href="${attr(l.url)}" rel="noopener" target="_blank">${esc(l.label)}</a>`).join("");
   const made = opts.madeWith === false ? "" : ` · Made with <a href="https://arisetodo.com" rel="noopener">Arise</a>`;
 
@@ -390,27 +578,46 @@ footer{padding:30px 0 40px;color:var(--muted);font-size:14px;border-top:1px soli
   const heroImg = s.hero ? `<img src="${pic(s.hero)}" alt="">` : "";
   const heroText = `<h1>${esc(s.name || "Your site")}</h1>${s.tagline ? `<p class="tag">${esc(s.tagline)}</p>` : ""}<div class="cta">${mainCta}${second}</div>`;
   const hero = t.hero === "cover" ? `<div class="hero cover${heroImg ? "" : " noimg"}">${heroImg}<div class="shade"></div><div class="in">${heroText}</div></div>`
-    : t.hero === "split" && heroImg ? `<div class="hero split"><div>${heroText}</div>${heroImg}</div>` : `<div class="hero center">${heroText}${heroImg}</div>`;
-  const nav = [s.about && `<a href="#about">About</a>`, s.items.length && `<a href="#offer">${esc(s.sectionTitle)}</a>`, s.gallery.length && `<a href="#photos">Photos</a>`, s.links.length && `<a href="#links">Links</a>`, s.contactForm && `<a href="#contact">Contact</a>`].filter(Boolean).join("");
-  const reach = [s.phone && `<a href="tel:${attr(s.phone.replace(/[^0-9+]/g, ""))}">${esc(s.phone)}</a>`, s.email && `<a href="mailto:${attr(s.email)}">${esc(s.email)}</a>`, s.address && `<span>${esc(s.address)}</span>`].filter(Boolean).join("");
+    : t.hero === "split" && heroImg ? `<div class="hero split"><div>${heroText}</div>${heroImg}</div>`
+    : t.hero === "band" ? `<div class="hero band${heroImg ? "" : " noimg"}"><div>${heroText}</div>${heroImg}</div>`
+    : t.hero === "stack" ? `<div class="hero stack">${heroText}${heroImg}</div>` : `<div class="hero center">${heroText}${heroImg}</div>`;
+  const has: Record<SectionId, boolean> = { highlights: s.highlights.length > 0, about: !!s.about, offer: s.items.length > 0, reviews: s.reviews.length > 0, photos: s.gallery.length > 0, hours: s.openHours.length > 0, faq: s.faq.length > 0, links: s.links.length > 0, contact: !!(s.contactForm || s.phone || s.email || s.address) };
+  const navName: Partial<Record<SectionId, string>> = { about: "About", offer: s.sectionTitle, reviews: "Reviews", photos: "Photos", hours: "Hours", faq: "Questions", contact: "Contact" };
+  const nav = s.order.filter((id) => has[id] && navName[id]).slice(0, 5).map((id) => `<a href="#${id === "offer" ? "offer" : id}">${esc(navName[id]!)}</a>`).join("");
+  const reach = [s.phone && `<a href="tel:${attr(s.phone.replace(/[^0-9+]/g, ""))}">${esc(s.phone)}</a>`, s.email && `<a href="mailto:${attr(s.email)}">${esc(s.email)}</a>`, s.address && `<span>${esc(s.address)} · <a href="${attr(directionsUrl(s.address))}" target="_blank" rel="noopener" data-testid="site-directions">Get directions</a></span>`].filter(Boolean).join("");
   const payNote = [payOptions(s.pay, 0, "").map((p) => p.label).join(", "), s.pay.inPerson ? "in person" : ""].filter(Boolean).join(" or ");
-  const data = JSON.stringify({ api: opts.api, preview: !!opts.preview, items: s.items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, price: i.price, minutes: i.minutes })), pay: s.pay, inPerson: s.pay.inPerson, tz: s.timeZone })
-    .replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-  const body = `<body data-testid="site-page"><div class="wrap">
-<header class="top">${s.logo ? `<img class="logo" src="${pic(s.logo)}" alt="">` : ""}<b>${esc(s.name)}</b><nav>${nav}</nav></header>
-${hero}
-${s.about ? `<section id="about" class="about"><h2>About</h2>${paras(s.about)}</section>` : ""}
-${s.items.length ? `<section id="offer"><h2>${esc(s.sectionTitle)}</h2><div class="items">${[...book, ...order].map(itemCard).join("")}</div>${payNote && order.length ? `<p class="meta" style="color:var(--muted);margin-top:14px">Pay with ${esc(payNote)}.</p>` : ""}</section>` : ""}
-${s.gallery.length ? `<section id="photos"><h2>Photos</h2><div class="gallery">${s.gallery.map((g) => `<img src="${pic(g)}" alt="" loading="lazy">`).join("")}</div></section>` : ""}
-${s.links.length ? `<section id="links"><h2>Links</h2><div class="links">${links}</div></section>` : ""}
-${s.contactForm || reach ? `<section id="contact"><h2>Contact</h2>${reach ? `<div class="reach" style="margin-bottom:18px">${reach}</div>` : ""}${s.contactForm ? `<form data-kind="message" data-testid="site-contact-form">
+  // The menu or services, under their headings in the order they first appear (ungrouped ones first).
+  const groups: string[] = [];
+  for (const i of [...book, ...order]) { const g = i.group || ""; if (!groups.includes(g)) groups.push(g); }
+  groups.sort((a, b) => (a ? 1 : 0) - (b ? 1 : 0));
+  const offerHtml = groups.map((g) => `${g ? `<h3 class="group">${esc(g)}</h3>` : ""}<div class="items">${[...book, ...order].filter((i) => (i.group || "") === g).map(itemCard).join("")}</div>`).join("");
+  const stars = (n: number) => `<span class="stars" aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5 - n)}</span>`;
+  const sections: Record<SectionId, string> = {
+    highlights: `<section id="highlights" class="hl" aria-label="Highlights">${s.highlights.map((h) => `<div>${h.value ? `<b>${esc(h.value)}</b>` : ""}<span>${esc(h.label)}</span></div>`).join("")}</section>`,
+    about: `<section id="about" class="about"><h2>About</h2>${paras(s.about)}</section>`,
+    offer: `<section id="offer"><h2>${esc(s.sectionTitle)}</h2>${offerHtml}${payNote && order.length ? `<p class="meta" style="color:var(--muted);margin-top:14px">Pay with ${esc(payNote)}.</p>` : ""}</section>`,
+    reviews: `<section id="reviews"><h2>Reviews</h2><div class="reviews">${s.reviews.map((r) => `<figure class="review">${stars(r.stars)}<blockquote>${esc(r.quote)}</blockquote><figcaption><b>${esc(r.name)}</b>${r.detail ? ` · ${esc(r.detail)}` : ""}</figcaption></figure>`).join("")}</div></section>`,
+    photos: `<section id="photos"><h2>Photos</h2><div class="gallery">${s.gallery.map((g) => `<img src="${pic(g)}" alt="" loading="lazy">`).join("")}</div></section>`,
+    hours: `<section id="hours"><h2>Opening hours<span class="open" id="open-now" hidden></span></h2><div class="hours">${hoursLines(s.openHours).map((l) => `<div data-day="${l.day}"><span>${l.name}</span><span>${esc(l.text)}</span></div>`).join("")}</div></section>`,
+    faq: `<section id="faq" class="faq"><h2>Questions</h2>${s.faq.map((f) => `<details><summary>${esc(f.q)}</summary>${paras(f.a)}</details>`).join("")}</section>`,
+    links: `<section id="links"><h2>Links</h2><div class="links">${links}</div></section>`,
+    contact: `<section id="contact"><h2>Contact</h2>${reach ? `<div class="reach" style="margin-bottom:18px">${reach}</div>` : ""}${s.contactForm ? `<form data-kind="message" data-testid="site-contact-form">
 <label>Your name<input name="name" autocomplete="name" required maxlength="80"></label>
 <label>Email<input name="email" type="email" autocomplete="email" maxlength="120"></label>
 <label>Phone<input name="phone" type="tel" autocomplete="tel" maxlength="30"></label>
 <label>Message<textarea name="message" required maxlength="1500"></textarea></label>
 <label class="hp" aria-hidden="true">Leave empty<input name="website" tabindex="-1" autocomplete="off"></label>
-<button class="btn" type="submit">Send</button><div class="out" role="status" aria-live="polite"></div></form>` : ""}</section>` : ""}
-<footer>© ${new Date().getFullYear()} ${esc(s.name)}${made}</footer></div>
+<button class="btn" type="submit">Send</button><div class="out" role="status" aria-live="polite"></div></form>` : ""}</section>`,
+  };
+  const socials = s.links.filter((l) => socialName(l.url)).map((l) => `<a href="${attr(l.url)}" target="_blank" rel="noopener">${esc(socialName(l.url))}</a>`).join("");
+  const data = JSON.stringify({ api: opts.api, preview: !!opts.preview, items: s.items.map((i) => ({ id: i.id, kind: i.kind, name: i.name, price: i.price, minutes: i.minutes })), pay: s.pay, inPerson: s.pay.inPerson, tz: s.timeZone, open: s.openHours })
+    .replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  const announce = s.announce ? `<div class="announce" data-testid="site-announce">${s.announceLink ? `<a href="${attr(s.announceLink)}" target="_blank" rel="noopener">${esc(s.announce)}</a>` : esc(s.announce)}</div>` : "";
+  const body = `<body data-testid="site-page">${announce}<div class="wrap">
+<header class="top">${s.logo ? `<img class="logo" src="${pic(s.logo)}" alt="">` : ""}<b>${esc(s.name)}</b><nav>${nav}</nav></header>
+${hero}
+${s.order.filter((id) => has[id]).map((id) => sections[id]).join("\n")}
+<footer>${socials ? `<div class="socials">${socials}</div>` : ""}© ${new Date().getFullYear()} ${esc(s.name)}${made}</footer></div>
 <dialog id="dlg"><div class="in"><button class="x" type="button" data-close>Close</button><h3 id="dlg-title"></h3><div id="dlg-body"></div></div></dialog>
 <script>(function(){var D=${data};var dlg=document.getElementById("dlg"),title=document.getElementById("dlg-title"),box=document.getElementById("dlg-body");
 function h(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -440,6 +647,9 @@ function draw(){dayBox.innerHTML=days.map(function(d){return '<button type="butt
 dayBox.addEventListener("click",function(e){var b=e.target.closest("button");if(b){pick.date=b.getAttribute("data-d");pick.time="";draw()}});
 slotBox.addEventListener("click",function(e){var b=e.target.closest("button");if(b){pick.time=b.getAttribute("data-t");draw()}});draw();
 wire(f,function(){return{itemId:it.id,date:pick.date,time:pick.time}},function(j){box.innerHTML='<div class="note">'+h(j.message||"Booked.")+'</div>'+(it.price>0?payButtons(it,1):'')})}).catch(function(){box.innerHTML='<p class="note bad">Open times didn\\'t load. Try again.</p>'})}
+(function(){var tag=document.getElementById("open-now");if(!tag||!D.open||!D.open.length)return;try{var p={};new Intl.DateTimeFormat("en-US",{timeZone:D.tz,weekday:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});
+var day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.weekday),m=(+p.hour%24)*60+(+p.minute),on=D.open.some(function(w){var s=w.start.split(":"),e=w.end.split(":");return w.day===day&&m>=+s[0]*60+ +s[1]&&m<+e[0]*60+ +e[1]});
+tag.textContent=on?"Open now":"Closed now";tag.className="open"+(on?" yes":"");tag.hidden=false;var row=document.querySelector('.hours [data-day="'+day+'"]');if(row)row.className="today"}catch(e){}})();
 document.addEventListener("click",function(e){var b=e.target.closest("[data-open]");if(b){var it=D.items.filter(function(x){return x.id===b.getAttribute("data-item")})[0];if(it){(it.kind==="book"?openBook:openOrder)(it)}}if(e.target.closest("[data-close]"))dlg.close()});
 })();</script></body></html>`;
   return `${head(s.name ? `${s.name}${s.tagline ? ` · ${s.tagline}` : ""}` : "Arise Sites")}${body}`;
