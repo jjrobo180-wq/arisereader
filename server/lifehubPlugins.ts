@@ -2,6 +2,7 @@
 // (Wikipedia and Google Trends) and Bible passages (bible-api.com, King James Version). Each answer
 // is cached, so a busy morning costs one request per feed, and an old copy is served if a feed is down.
 import type { Express, RequestHandler } from "express";
+import { isTranslation } from "../shared/bibleDaily";
 import { cleanPlace, cleanReference, cleanWord, parseBiblePassage, parseDefinition, parseForecast, parseMostRead, parseOnThisDay, parseTrendsRss } from "../shared/lifePlugins";
 
 const UA = "AriseLifeHub/1.0 (https://arisereader.onrender.com)";
@@ -72,13 +73,14 @@ export function registerLifehubPluginRoutes(app: Express, authMiddleware: Reques
     });
   });
 
-  /** A Bible passage: ?ref=John 3:16 (King James Version). */
+  /** A Bible passage: ?ref=John 3:16, in a public-domain translation (?translation=web; King James Version when left out). */
   app.get("/api/lifehub/bible", authMiddleware, async (req: any, res) => {
     const ref = cleanReference(req.query?.ref);
     if (!ref) return res.status(400).json({ message: "Type a passage like John 3:16, Psalm 23 or Romans 8:28-39." });
+    const translation = isTranslation(req.query?.translation) ? req.query.translation : "kjv";
     try {
-      const got = await cached(`bible:${ref.toLowerCase()}`, 7 * 86_400_000, async () => {
-        const r = await fetch(`https://bible-api.com/${encodeURIComponent(ref)}?translation=kjv`, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
+      const got = await cached(`bible:${translation}:${ref.toLowerCase()}`, 7 * 86_400_000, async () => {
+        const r = await fetch(`https://bible-api.com/${encodeURIComponent(ref)}?translation=${translation}`, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(8000) });
         if (r.status === 404) return null;
         if (!r.ok) throw new Error(`bible-api answered ${r.status}`);
         return parseBiblePassage(await r.json());

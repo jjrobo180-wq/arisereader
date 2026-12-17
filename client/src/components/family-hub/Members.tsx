@@ -49,7 +49,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   countdowns: { label: "Countdowns", detail: "Days until the big days", icon: <Hourglass size={17} /> },
   grocery: { label: "Grocery list", detail: "A shopping list sorted by aisle", icon: <ShoppingCart size={17} /> },
   meditate: { label: "Meditation & breathing", detail: "Guided breathing and a quiet timer", icon: <Wind size={17} /> },
-  bible: { label: "Bible", detail: "Verse of the day and any passage", icon: <BookMarked size={17} /> },
+  bible: { label: "Bible", detail: "Today's reading, your streak and any passage", icon: <BookMarked size={17} /> },
   quotes: { label: "Daily quote", detail: "A motivational quote every day", icon: <Quote size={17} /> },
   history: { label: "Today in history", detail: "What happened on this day", icon: <History size={17} /> },
   trending: { label: "What's trending", detail: "Top searches and most-read stories", icon: <TrendingUp size={17} /> },

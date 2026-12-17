@@ -49,7 +49,7 @@ export const BUNDLES: Bundle[] = [
         { id: "quotes", label: "Daily quote", detail: "A motivational quote every day" },
         { id: "affirmations" as FamilySection, label: "Affirmations" },
         { id: "pep-talks" as FamilySection, label: "Pep talks" },
-        { id: "bible", label: "Bible", detail: "Verse of the day and any passage" },
+        { id: "bible", label: "Bible", detail: "Today's reading, your streak and any passage" },
       ] },
     ],
   },

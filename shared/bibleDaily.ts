@@ -114,7 +114,7 @@ export function spread(chapters: readonly string[], days: number): string[][] {
   const out: string[][] = [];
   for (let d = 0; d < days; d++) {
     const from = Math.floor((d * chapters.length) / days), to = Math.floor(((d + 1) * chapters.length) / days);
-    out.push(chapters.slice(from, Math.max(to, from + 1)).filter(Boolean));
+    out.push(chapters.slice(from, to).filter(Boolean));
   }
   return out.filter((d) => d.length);
 }

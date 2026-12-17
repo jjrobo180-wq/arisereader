@@ -8,7 +8,7 @@ import type { SectionProps } from "@/components/family-hub/ui";
 import Accountability from "@/components/family-hub/Accountability";
 import Allowance from "@/components/family-hub/Allowance";
 import Behavior from "@/components/family-hub/Behavior";
-import Bible from "@/components/family-hub/Bible";
+import Bible, { lifeBibleProps } from "@/components/family-hub/Bible";
 import Birthdays from "@/components/family-hub/Birthdays";
 import CareTracker from "@/components/family-hub/CareTracker";
 import Chores from "@/components/family-hub/Chores";
@@ -94,7 +94,7 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   countdowns: (p) => <Countdowns {...p} />,
   grocery: (p) => <Grocery {...p} />,
   meditate: (p) => <Meditate {...p} />,
-  bible: (p) => <Bible {...p} />,
+  bible: (p) => <Bible {...lifeBibleProps(p)} />,
   quotes: (p) => <Quotes {...p} />,
   history: (p) => <TodayInHistory {...p} />,
   trending: (p) => <Trending {...p} />,
