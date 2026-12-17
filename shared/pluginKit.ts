@@ -21,7 +21,9 @@ export type KitCalc = Base & { type: "calc"; calc: "age" | "datediff" | "percent
   | "unitprice" | "fuel" | "payrate" | "savegoal" | "bedtime" | "average" | "weighted" | "attendance" | "services" | "needed" };
 /** The Week Planner: Monday to Friday tasks, drawn by its own screen (shared/weekPlanner.ts). */
 export type KitWeek = Base & { type: "week" };
-export type KitDef = KitList | KitChecklist | KitLog | KitCards | KitCalc | KitWeek;
+/** Arise Video: a CapCut-style video editor, drawn by its own screen (shared/videoEditor.ts). */
+export type KitVideo = Base & { type: "video" };
+export type KitDef = KitList | KitChecklist | KitLog | KitCards | KitCalc | KitWeek | KitVideo;
 
 /** One saved thing for a kit plugin. `date` is set for logs (one record a day). */
 export type KitRecord = { id: string; plugin: string; date: string; data: Record<string, string | number | boolean> };
@@ -46,7 +48,7 @@ export const KIT_LIFE_IDS = [
   "water-log", "steps-log", "screen-time", "coffee-log", "reading-log", "practice-log", "energy-log", "no-spend", "alcohol-free", "veggie-log", "outdoor-log", "pages-log",
   "jokes", "fun-facts", "riddles", "would-you-rather", "dinner-questions", "parenting-tips", "money-tips", "cleaning-hacks", "kindness", "affirmations", "kid-chores", "family-games", "rainy-day", "self-care", "cooking-tips", "organizing-tips",
   "age-calc", "date-diff", "percent-calc", "recipe-scaler", "paint-calc", "discount-calc",
-  "week-planner",
+  "week-planner", "video-editor",
   ...KIT_LIFE_IDS_2, ...KIT_LIFE_IDS_3,
 ] as const;
 export type KitLifeId = (typeof KIT_LIFE_IDS)[number];
@@ -55,6 +57,10 @@ const L = { hub: "life" as const };
 const W = { hub: "work" as const };
 
 const KIT_DEFS_1: readonly KitDef[] = [
+  // Video
+  { ...L, id: "video-editor", type: "video", name: "Arise Video", tagline: "Cut, caption and score a video in minutes", category: "Tools", icon: "Film", color: "#18181b", featured: true,
+    description: "A simple video editor: bring in clips and photos, put them in order on the timeline, split and trim them, add text and music, change the speed, and export the finished video to share. Your clips stay on this device.",
+    features: ["Timeline with video, text and music tracks", "Split, trim, speed, volume and fades", "Text on screen and a music track", "Export a video to save or share"] },
   // Planner
   { ...L, id: "week-planner", type: "week", name: "Week Planner", tagline: "Monday to Friday, everything you need to get done", category: "Everyday", icon: "CalendarRange", color: "#6e5ae0", featured: true,
     description: "Plan the work week day by day. Drag a task to another day when one gets away from you. Every week starts fresh, unless you carry the unfinished ones over, copy a week, or put in a saved template.",

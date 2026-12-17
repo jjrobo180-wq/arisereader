@@ -21,6 +21,7 @@ export type KitProps = {
 };
 
 const WeekPlanner = lazy(() => import("./WeekPlanner"));
+const VideoEditor = lazy(() => import("./VideoEditor"));
 
 const money = (n: number) => n.toLocaleString(undefined, { style: "currency", currency: "USD" });
 const niceDay = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -30,6 +31,8 @@ const salt = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0))
 export default function KitPlugin(props: KitProps) {
   const { def } = props;
   const Icon = kitIcon(def.icon);
+  // Arise Video draws its own header (design 1), so it shows alone.
+  if (def.type === "video") return <Suspense fallback={null}><VideoEditor {...props} /></Suspense>;
   const eyebrow = def.type === "week" ? "Planner" : def.type === "checklist" ? "Checklist" : def.type === "log" ? "Tracker" : def.type === "calc" ? "Calculator" : def.type === "cards" ? "Daily pick" : "List";
   return <div className="space-y-6">
     <div className="flex items-start gap-3">
