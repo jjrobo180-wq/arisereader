@@ -487,6 +487,14 @@ html .section-heading,html .cta-card h2,html .arise-updates h2{font-family:'Inte
 html .section-kicker,html .eyebrow,html .pricing-card .plan-label,html .cta-card .section-kicker{color:#f59e0b}
 html .cta-card{background:#141418;border:1px solid #26262c}
 html .site-footer{background:#08080a;border-top:1px solid #1f1f24}
+/* A plain-text "powered by Plaid" badge: no Plaid logo, colors or fonts (we don't have permission to use them). */
+.footer-trust{display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap;padding:0 0 26px}
+.trust-badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px 7px 11px;border:1px solid rgba(255,255,255,.16);border-radius:999px;background:rgba(255,255,255,.04);color:#d4d4d8;font-size:13px;font-weight:500;letter-spacing:.01em;line-height:1;white-space:nowrap}
+.trust-badge svg{color:#22c55e;flex:none}
+.trust-badge b{color:#fff;font-weight:700}
+.trust-note{color:#8b8b90;font-size:12px;line-height:1.5;max-width:560px}
+@media(max-width:650px){.footer-trust{padding-bottom:22px}.trust-badge{white-space:normal}}
+
 html .appbar{background:#f59e0b;color:#111}
 html .menu-toggle{background:#141418;border-color:#2a2a30;color:#fff}
 @media(max-width:980px){html .nav-links.show{background:#0b0b0d}}
@@ -1039,7 +1047,7 @@ html .site-header .logo-dot{display:inline-block;width:6px;height:6px;margin-lef
 <div class="wu-grid" id="arise-updates-feed" aria-live="polite"><div class="wu-empty">Loading announcements…</div></div></div>
 </section>
 </main>
-<footer class="site-footer"><div class="container footer-inner"><a class="logo" href="#top" aria-label="Back to top"><span>Arise <span class="todo">To Do</span> <span class="sa" style="font-weight:600;font-size:.72em;opacity:.72;white-space:nowrap;letter-spacing:0">Super App</span></span></a><span class="footer-text">Arise To Do Super App · The first super app, with 600+ plugins · 2026</span><span class="footer-actions"><a class="footer-link" href="/features/">All features</a><a class="footer-link" href="/iphone-duo-to-do-app/">iPhone Duo to-do app</a><a class="footer-link" href="/split-screen-to-do-app/">Split screen</a><a class="footer-link" href="/iphone-duo-split-screen-guide/">Duo guide</a><a class="footer-link" href="/foldable-phone-to-do-app/">Foldables</a><a class="footer-link" href="/notes/">Arise Notes</a><a class="footer-link" href="/app#/signin">Sign in</a><a class="footer-link" href="/app#/signin">Create account</a><a class="footer-link" href="#top">Back to top ↑</a></span></div></footer>
+<footer class="site-footer"><div class="container footer-inner"><a class="logo" href="#top" aria-label="Back to top"><span>Arise <span class="todo">To Do</span> <span class="sa" style="font-weight:600;font-size:.72em;opacity:.72;white-space:nowrap;letter-spacing:0">Super App</span></span></a><span class="footer-text">Arise To Do Super App · The first super app, with 600+ plugins · 2026</span><span class="footer-actions"><a class="footer-link" href="/features/">All features</a><a class="footer-link" href="/iphone-duo-to-do-app/">iPhone Duo to-do app</a><a class="footer-link" href="/split-screen-to-do-app/">Split screen</a><a class="footer-link" href="/iphone-duo-split-screen-guide/">Duo guide</a><a class="footer-link" href="/foldable-phone-to-do-app/">Foldables</a><a class="footer-link" href="/notes/">Arise Notes</a><a class="footer-link" href="/app#/signin">Sign in</a><a class="footer-link" href="/app#/signin">Create account</a><a class="footer-link" href="#top">Back to top ↑</a></span></div><div class="container footer-trust"><span class="trust-badge" data-testid="plaid-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg><span>Bank connections powered by <b>Plaid</b></span></span><span class="trust-note">Arise uses Plaid Inc. to connect your bank accounts securely. Plaid is a trademark of Plaid Inc.; Arise is not affiliated with or endorsed by Plaid.</span></div></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script>
 (function(){
