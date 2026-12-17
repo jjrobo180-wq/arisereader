@@ -62,7 +62,7 @@ function Library({ data, setData, today, say, open, newSet: startNew }: { data: 
   return <div className="st-stack">
     <QpHead title="Study" sub={data.sets.length ? `${data.sets.length} ${data.sets.length === 1 ? "set" : "sets"} · ${left ? `${left} to study today` : "nothing due today"}` : "Flashcards, Learn and Match for any set"}
       actions={<>
-        <QpButton kind="main" onClick={startNew} testId="study-new"><span className="st-btn-text" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} />New set</span></QpButton>
+        <span className="st-btn-text"><QpButton kind="main" onClick={startNew} testId="study-new"><span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><Plus size={16} />New set</span></QpButton></span>
         <button type="button" className="st-btn-icon" onClick={startNew} aria-label="New set"><Plus size={20} /></button>
       </>} />
 

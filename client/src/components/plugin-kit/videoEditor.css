@@ -116,7 +116,7 @@
 .ave.is-phone .ave-track { margin-top: 8px; }
 .ave-fixed-head { position: absolute; top: 4px; bottom: 4px; left: 50%; width: 2px; background: var(--ave-ink); pointer-events: none; z-index: 4; }
 .ave-adds { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 0; }
-.ave-adds .ave-dashed { width: 220px; height: 36px; justify-content: flex-start; padding: 0 12px; }
+.ave-adds .ave-dashed { width: auto; min-width: 220px; align-self: flex-start; height: 36px; justify-content: flex-start; padding: 0 12px; white-space: nowrap; }
 .ave-strip { padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ave-border); background: var(--ave-panel); }
 .ave-strip b { font-size: 12px; font-weight: 600; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ave-strip input { flex: 1; accent-color: var(--ave-ink); }
