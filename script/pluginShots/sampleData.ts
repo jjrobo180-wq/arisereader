@@ -148,6 +148,7 @@ f.groceries = [
   ["Tortillas", "1 pack", "Bakery", true, 2.99], ["Greek yogurt", "4", "Dairy", false, 5.5], ["Spinach", "1 bag", "Produce", false, 2.99],
   ["Coffee beans", "1 bag", "Pantry", false, 11.99], ["Shredded cheese", "1", "Dairy", true, 3.49], ["Apples", "3 lb", "Produce", false, 4.49],
 ].map(([name, qty, aisle, checked, price]) => ({ id: id("gr"), name: name as string, qty: qty as string, aisle: aisle as string, checked: checked as boolean, price: price as number }));
+f.sports = { teams: [{ id: "7", league: "nba", name: "Denver Nuggets", short: "Nuggets" }], todos: [{ id: id("sp"), title: "Pack the jersey", done: true }, { id: id("sp"), title: "Pick up snacks", done: false }, { id: id("sp"), title: "Leave by 5:15", done: false }], seeded: true };
 f.savedVerses = [{ id: id("v"), reference: "Philippians 4:13", text: "I can do all things through Christ which strengtheneth me." }];
 f.savedQuotes = ["The secret of getting ahead is getting started. — Mark Twain"];
 f.widgets = { stickies: true, board: true };
@@ -385,6 +386,7 @@ w.goals = [
     points: [-56, -42, -28, -14, 0].map((o, i) => ({ id: id("gp"), date: day(o), value: [9, 8, 6, 5, 4][i], note: "" })) },
 ];
 w.serviceLogs = S.slice(0, 6).flatMap((s, i) => [0, -1, -2].map((o) => ({ id: id("sv"), student: s, date: day(o), kind: i % 2 ? "Math" : "Reading", minutes: 30, note: "", start: "10:00", end: "10:30" })));
+w.sports = { teams: [{ id: "7", league: "nba", name: "Denver Nuggets", short: "Nuggets" }], todos: [{ id: "wsp1", title: "Sign the team permission slips", done: false }, { id: "wsp2", title: "Book the bus for Saturday", done: true }], seeded: true };
 w.events = [
   { id: id("we"), title: "Reading group A", date: day(0), start: "09:00", end: "09:45", location: "Room 12", notes: "", repeat: "weekdays" },
   { id: id("we"), title: "Math intervention", date: day(0), start: "10:00", end: "10:45", location: "Room 12", notes: "", repeat: "weekdays" },
@@ -443,7 +445,7 @@ const local: Record<string, unknown> = {
 // The premium plugins' own copy on the device (lib/cloudDocs.ts useAppData), so an app that sets itself up on first open
 // (Kanban, Mind map) opens on the sample instead of a fresh board.
 for (const [k, v] of Object.entries(SAMPLE_API)) {
-  const m = /^GET \/api\/app-data\/(pro-[a-z0-9-]+)$/.exec(k);
+  const m = /^GET \/api\/app-data\/(pro-[a-z0-9-]+|study|bible)$/.exec(k);
   if (m) local[`arise-app-data:4242:${m[1]}`] = { data: (v as { data: unknown }).data, at: "2026-12-11T12:00:00.000Z" };
 }
 
