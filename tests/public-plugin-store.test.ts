@@ -107,3 +107,22 @@ test("Home and Pricing from other pages stay on the homepage in a full-screen br
   assert.match(home, /standalone = window\.navigator\.standalone === true \|\| window\.matchMedia\("\(display-mode: standalone\)"\)\.matches;/);
   assert.ok(!/display-mode: fullscreen\)"\)\.matches/.test(home), "a full-screen browser window is not the Home Screen app");
 });
+
+test("the website's Plugin Store has Arise Arcade: the games in a section of their own (Dec 16, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { publicPlugins } = await import("../server/publicStore");
+  const games = publicPlugins().filter((p) => p.tier === "game");
+  assert.equal(games.length, 47, "every game is on the website");
+  const page = readFileSync("client/public/plugin-store/index.html", "utf8");
+  assert.match(page, /\{ id: "@arcade", label: "Arise Arcade · " \+ gm \}/, "its own tab");
+  assert.match(page, /if \(chip === "@arcade"\) return drawArcade\(v\);/);
+  assert.match(page, /drawArcadeBlock\(v\);\n\s+drawMarketBlock\(v\);/, "a row on Today");
+  assert.match(page, /if \(p\.kind !== "market" && p\.tier !== "game"\) count\[p\.shelf\]/, "games aren't scattered among the other shelves");
+  assert.match(page, /p\.tier === "game" \? el\("span", "badge game", "GAME"\)/);
+});
+
+test("the Arise To Do home page has no Families link (the owner, Dec 16, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const home = readFileSync("client/public/educator.html", "utf8");
+  assert.ok(!/>Families<\/a>/.test(home), "neither the top menu nor the footer");
+});

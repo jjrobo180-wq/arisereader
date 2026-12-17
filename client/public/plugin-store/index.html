@@ -91,6 +91,8 @@ h2.shelf button{border:0;background:none;color:#f59e0b;font-size:13px;font-weigh
 .badge{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:6px;background:#2a1d05;color:#f59e0b;font-size:10px;font-weight:800;letter-spacing:.05em;vertical-align:2px}
 .badge.tpl{background:#0f1e33;color:#93c5fd}
 .badge.cost{background:#2a1d05;color:#fbbf24}
+.badge.game{background:#1e1838;color:#b4a8ff}
+.arcade-intro{margin:-4px 0 18px;max-width:640px;color:#a1a1aa;font-size:15px;line-height:1.5}
 /* The Marketplace (Dec 10, 2026): plugins and templates people sell, and the banner to start selling. */
 .mkt{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:0 0 14px;padding:22px 24px;border-radius:22px;border:1px solid rgba(245,158,11,.35);background:linear-gradient(135deg,rgba(245,158,11,.14),#131317 70%)}
 #view>.mkt:first-child{margin-top:22px}
@@ -188,7 +190,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     return t;
   }
   function money(c) { return c > 0 ? "$" + (c / 100).toFixed(2) : "Free"; }
-  function badge(p) { return p.kind === "market" ? el("span", "badge cost", money(p.cents).toUpperCase()) : p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : null; }
+  function badge(p) { return p.kind === "market" ? el("span", "badge cost", money(p.cents).toUpperCase()) : p.kind === "template" ? el("span", "badge tpl", "TEMPLATE") : p.tier === "premium" ? el("span", "badge", "PREMIUM") : p.tier === "game" ? el("span", "badge game", "GAME") : null; }
   function viewBtn(p) { var b = el("button", "view", "View"); b.type = "button"; b.setAttribute("aria-label", "View " + p.name); b.addEventListener("click", function (e) { e.stopPropagation(); openDetail(p); }); return b; }
   function bigCard(p) {
     var c = el("div", "big"); c.style.background = "linear-gradient(180deg," + p.color + "33,#131317 62%)";
@@ -225,15 +227,34 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     if (!list.length) { v.append(el("p", "empty", "Nothing listed yet. Be the first: sell a template or plugin, and it shows up here once Arise checks it.")); return; }
     drawList(v, list, "From people on Arise To Do");
   }
+  // ── Arise Arcade (Dec 16, 2026): the games, each its own plugin, in a section of their own as in the app's store ──
+  var GAME_SHELVES = ["Board classics", "Quick games", "Brain battles", "Cards and dice", "Word games", "Math and trivia"];
+  function games() { return items.filter(function (p) { return p.tier === "game"; }); }
+  function drawArcadeBlock(v) {
+    var list = games(); if (!list.length) return;
+    v.append(shelfHead("Arise Arcade · " + list.length + " games", "@arcade"));
+    var g = el("div", "grid5"); list.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
+  }
+  function drawArcade(v) {
+    var list = games();
+    var head = el("div", "results-head"); head.append(el("h2", null, "Arise Arcade"), el("span", null, list.length + " games")); v.append(head);
+    v.append(el("p", "arcade-intro", "Board, card, word and brain games, each its own plugin. Play the computer or challenge family and friends in Arise. Add the ones you like and they sit under Games in your menu."));
+    GAME_SHELVES.concat(list.map(function (p) { return p.shelf; })).filter(function (s, i, a) { return a.indexOf(s) === i; }).forEach(function (s) {
+      var these = list.filter(function (p) { return p.shelf === s; }); if (!these.length) return;
+      var h = el("h2", "shelf"); h.append(el("span", null, s + " · " + these.length)); v.append(h);
+      var g = el("div", "grid3"); these.forEach(function (p) { g.append(smallCard(p)); }); v.append(g);
+    });
+  }
   function shelves() {
-    var count = {}; items.forEach(function (p) { if (p.kind !== "market") count[p.shelf] = (count[p.shelf] || 0) + 1; });
+    var count = {}; items.forEach(function (p) { if (p.kind !== "market" && p.tier !== "game") count[p.shelf] = (count[p.shelf] || 0) + 1; });
     return Object.keys(count).sort(function (a, b) { return count[b] - count[a]; }).map(function (s) { return { id: s, n: count[s] }; });
   }
   function drawChips() {
     var box = $("#chips"); box.textContent = "";
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }).length;
     var mk = market().length;
-    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium plugins · " + prem }, { id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }].concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
+    var gm = games().length;
+    var list = [{ id: "today", label: "Today" }, { id: "@premium", label: "Premium plugins · " + prem }].concat(gm ? [{ id: "@arcade", label: "Arise Arcade · " + gm }] : []).concat([{ id: "@market", label: "Marketplace" + (mk ? " · " + mk : "") }]).concat(shelves().filter(function (s) { return s.n >= 3; }).map(function (s) { return { id: s.id, label: s.id + " · " + s.n }; }));
     list.forEach(function (c) {
       var b = el("button", "chip", c.label); b.type = "button"; b.setAttribute("aria-pressed", String(chip === c.id && !query));
       b.addEventListener("click", function () { chip = c.id; query = ""; $("#q").value = ""; shown = 60; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); });
@@ -257,6 +278,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     var prem = items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; });
     v.append(shelfHead("Premium plugins", "@premium"));
     var g = el("div", "grid5"); prem.slice(0, 10).forEach(function (p) { g.append(bigCard(p)); }); v.append(g);
+    drawArcadeBlock(v);
     drawMarketBlock(v);
     shelves().slice(0, 4).forEach(function (s) {
       if (s.id === "Super apps" || s.id === "WorkHub Essentials") return;
@@ -287,6 +309,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     }
     if (chip === "today") return drawToday(v);
     if (chip === "@market") return drawMarket(v);
+    if (chip === "@arcade") return drawArcade(v);
     if (chip === "@premium") return drawList(v, items.filter(function (p) { return p.tier === "premium" && p.kind === "plugin"; }), "Premium plugins");
     drawList(v, items.filter(function (p) { return p.shelf === chip; }), chip);
   }
@@ -301,7 +324,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     $("#dTag").textContent = p.tagline; $("#dDesc").textContent = p.description || "";
     var ul = $("#dFeat"); ul.textContent = ""; (p.features || []).concat((p.files || []).map(function (f) { return "Includes " + f; })).forEach(function (f) { ul.append(el("li", null, f)); });
     if (p.kind === "market") $("#dMeta").textContent = "Marketplace · by @" + p.by + " · " + money(p.cents) + " · checked by Arise";
-    else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium plugin" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
+    else $("#dMeta").textContent = (p.kind === "template" ? "A Template" : p.tier === "premium" ? "A Premium plugin" : p.tier === "game" ? "A game in Arise Arcade" : "A plugin") + " · " + p.shelf + " · in " + HUB[p.hub] + (p.price ? " · $" + p.price + "/month" : "");
     $("#dAdd").textContent = p.kind === "market" ? (p.cents > 0 ? "Buy · " + money(p.cents) : "Get " + p.name) : "Add " + p.name;
     if (location.hash !== "#" + encodeURIComponent(p.id)) history.replaceState(null, "", "#" + encodeURIComponent(p.id));
     open("#detail");
