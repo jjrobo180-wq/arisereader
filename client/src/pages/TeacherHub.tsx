@@ -23,6 +23,7 @@ import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
 import { SunMoon, Trophy as SportsTrophy } from "lucide-react";
 import { SunMoon, BookCopy as StudyIcon } from "lucide-react";
+import { SunMoon, BookMarked as BibleIcon } from "lucide-react";
 import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
@@ -287,6 +288,7 @@ import FamilySafety from "@/components/family-hub/FamilySafety";
 import Sports from "@/components/family-hub/Sports";
 import { emptySports } from "@shared/todoSports";
 import StudyApp from "@/components/study/StudyApp";
+import Bible from "@/components/family-hub/Bible";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
 import TeamChat from "@/components/TeamChat";
@@ -361,7 +363,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "teamchat", label: "Arise Messenger", icon: <MessengerMark className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "safety", label: "Family Safety", icon: <ShieldCheck className="h-4 w-4" /> },
-  { id: "sports", label: "Sports", icon: <SportsTrophy className="h-4 w-4", "study", "Study" /> },
+  { id: "sports", label: "Sports", icon: <SportsTrophy className="h-4 w-4", "bible", "Bible", "study", "Study" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -2435,6 +2437,7 @@ function TeacherHubPage() {
             setData={(fn) => setWorkspace((w) => ({ ...w, sports: fn(w.sports ?? emptySports()) }))}
             addEvent={(e) => setWorkspace((w) => ({ ...w, events: [...w.events, { id: id(), title: e.title, date: e.date, start: e.time, end: e.end, location: e.location, notes: e.notes }] }))} />}
           {tab === "study" && <StudyApp say={(t) => toasts.show(t, [])} today={TODAY()} />}
+          {tab === "bible" && <Bible today={TODAY()} say={(t) => toasts.show(t, [])} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}
