@@ -4,6 +4,8 @@ name: Plugin shots (Dec 16 plugins, temporary)
 on:
   push:
     branches: [shots-dec16]
+permissions:
+  contents: write
 jobs:
   shots:
     runs-on: ubuntu-latest
@@ -20,14 +22,9 @@ jobs:
       - run: npm i --no-save playwright sharp
       - run: node script/pluginShots/capture.mjs --only life-sports,life-study,work-bible,life-kit-video-editor --jobs 2
       - run: node script/pluginShots/manifest.mjs && ls -la client/public/plugin-shots/life-sports client/public/plugin-shots/life-study client/public/plugin-shots/work-bible client/public/plugin-shots/life-kit-video-editor || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: plugin-shots
-          path: |
-            client/public/plugin-shots/life-sports
-            client/public/plugin-shots/life-study
-            client/public/plugin-shots/work-bible
-            client/public/plugin-shots/life-kit-video-editor
-            script/pluginShots/out
-            shared/pluginShotFiles.ts
+      - name: Keep the pictures on this branch
+        if: ${{ !contains(github.event.head_commit.message, '[shots]') }}
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f client/public/plugin-shots/life-sports client/public/plugin-shots/life-study client/public/plugin-shots/work-bible client/public/plugin-shots/life-kit-video-editor shared/pluginShotFiles.ts
+          git commit -m "[shots] Store screenshots for Sports, Study, Bible and Arise Video" && git push origin HEAD:shots-dec16
