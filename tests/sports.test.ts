@@ -6,7 +6,7 @@ import {
   cleanSports, emptySports, gamesFor, leaguesFor, liveGame, nextGameLabel, parseScoreboard, parseTeams, statusWords,
   toggleTeam, viewDates, SPORTS_LIMITS, type Game,
 } from "../shared/todoSports";
-import { fetchGames } from "../server/todoSports";
+import { daysOf, fetchGames } from "../server/todoSports";
 import { FAMILY_SECTIONS, TOGGLEABLE } from "../shared/familyHub";
 import { HUB_TABS } from "../shared/teacherHub";
 import { PLUGINS } from "../shared/pluginStore";
@@ -89,6 +89,17 @@ test("the server keeps the last scores when ESPN can't be reached", async () => 
   const again = await fetchGames("nba", "20261201-20261202", true, async () => { throw new Error("down"); });
   assert.equal(again.items.length, 3);
   await assert.rejects(fetchGames("nba", "20261101-20261102", true, async () => { throw new Error("down"); }));
+});
+
+test("ESPN is asked one day at a time (it refuses a date range)", async () => {
+  assert.deepEqual(daysOf("20261230-20270102"), ["20261230", "20261231", "20270101", "20270102"]);
+  assert.deepEqual(daysOf("20261216"), ["20261216"]);
+  const asked: string[] = [];
+  const got = await fetchGames("nfl", "20261214-20261216", false, async (url: string) => { asked.push(url); if (url.includes("20261215")) throw new Error("status 500"); return espn; });
+  assert.equal(asked.length, 3);
+  for (const u of asked) assert.match(u, /dates=\d{8}&/, u);
+  assert.equal(got.items.length, 3, "the same games from two days count once");
+  assert.ok(got.stale, "a missing day is flagged");
 });
 
 test("Sports is a Premium plugin in every hub", () => {
