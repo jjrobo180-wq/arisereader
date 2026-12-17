@@ -66,12 +66,14 @@ import LifeScoreApp from "@/components/family-hub/LifeScoreApp";
 import Mindset from "@/components/family-hub/Mindset";
 import FamilySafety from "@/components/family-hub/FamilySafety";
 import Sports, { lifeSportsProps } from "@/components/family-hub/Sports";
+import StudyApp from "@/components/study/StudyApp";
 
 export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => ReactNode>> = {
   lifescore: (p) => <LifeScoreApp {...p} />,
   mindset: (p) => <Mindset {...p} />,
   safety: (p) => <FamilySafety say={p.say} />,
   sports: (p) => <Sports {...lifeSportsProps(p)} />,
+  study: (p) => <StudyApp say={p.say} today={p.today} />,
   inspire: (p) => <BundleApp bundleId="inspire" {...p} />,
   kitchen: (p) => <BundleApp bundleId="kitchen" {...p} />,
   moneyhub: (p) => <BundleApp bundleId="moneyhub" {...p} />,

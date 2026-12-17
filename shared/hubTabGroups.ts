@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "sports";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "study" | "sports";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -75,6 +75,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "safety", label: "Family Safety", tabs: ["safety"] },
   // Sports (shared/todoSports.ts): the same plugin as in LifeHub and FamilyHub.
   { id: "sports", label: "Sports", tabs: ["sports"] },
+  // Study (shared/study.ts): Quizlet-style sets, flashcards, Learn and Match; the same plugin as in LifeHub and FamilyHub.
+  { id: "study", label: "Study", tabs: ["study"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
@@ -87,7 +89,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", sports: "Sports",
+  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", "Study", sports: "Sports",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
