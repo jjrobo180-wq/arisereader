@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
-<title>Thanks · Arise To Do Marketplace</title>
+<title>Thanks · Arise To Do Super App Marketplace</title>
 <!-- Where a Marketplace card checkout lands (server/creatorStore.ts POST /api/creator/checkout, Dec 10, 2026): ?session=…
      after paying, ?canceled=1 when they backed out. The purchase is counted when the app or the site opens
      Marketplace again (POST /api/creator/checkout/settle). -->
@@ -15,14 +15,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:4
 </style></head>
 <body><main>
 <h1 id="t">Thank you!</h1>
-<p id="m">Your payment went through. Go back to Arise To Do: it's in the Plugin Store, under Marketplace, then Yours.</p>
+<p id="m">Your payment went through. Go back to Arise To Do Super App: it's in the Plugin Store, under Marketplace, then Yours.</p>
 <p id="a">Bought in the iPhone app? Switch back to it now. You can close this page.</p>
-<a class="btn" href="/app#/">Open Arise To Do</a>
+<a class="btn" href="/app#/">Open Arise To Do Super App</a>
 </main>
 <script>
 (function(){
   var q=new URLSearchParams(location.search);
-  if(q.get('canceled')){document.getElementById('t').textContent='Nothing was charged';document.getElementById('m').textContent='You left the checkout before paying.';document.getElementById('a').textContent='Go back to Arise To Do any time to try again.';}
+  if(q.get('canceled')){document.getElementById('t').textContent='Nothing was charged';document.getElementById('m').textContent='You left the checkout before paying.';document.getElementById('a').textContent='Go back to Arise To Do Super App any time to try again.';}
 })();
 </script>
 </body></html>

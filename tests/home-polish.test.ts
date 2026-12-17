@@ -52,7 +52,7 @@ test("the Try it live phone keeps its night look, and the homepage no longer emb
 test("the homepage header has no app icon, just the name (Dec 7, 2026)", () => {
   const header = home.slice(home.indexOf('<header class="site-header">'), home.indexOf("</header>"));
   assert.ok(!header.includes("logo-symbol"), "no icon in the header");
-  assert.match(header, /<a class="logo" href="#top" aria-label="Arise To Do home">/);
+  assert.match(header, /<a class="logo" href="#top" aria-label="Arise To Do Super App home">/);
   assert.ok(!home.includes('<img class="logo-symbol"'), "no icon in the footer either");
 });
 
@@ -141,7 +141,7 @@ test("the reading-gift banner and the 'actually get done' list are on the homepa
   assert.match(home, /<span class="af-strip-short">555 kids got <b>\$4,800\+<\/b> in free reading tools<\/span>/, "one line on a phone (Dec 13, 2026)");
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
   assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
-  assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do get checked off\.<\/h3>/);
+  assert.match(home, /<strong>84%<\/strong><h3>of tasks in Arise To Do Super App get checked off\.<\/h3>/);
   assert.equal((home.match(/class="af-done"/g) || []).length, 4, "4 of 5 done");
   const bands = home.slice(home.indexOf('<style id="arise-family-bands">'), home.indexOf("</style>", home.indexOf('<style id="arise-family-bands">')));
   assert.ok(bands.includes("#f59e0b") && bands.includes("#121215"), "the page's amber and dark cards");
@@ -173,7 +173,7 @@ test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterpri
 test("the App Store band lists every Apple device, with HomeView coming soon (Dec 13, 2026)", () => {
   const html = readFileSync("client/public/educator.html", "utf8");
   assert.match(html, /free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV, and on the web at arisetodo\.com\./);
-  assert.match(html, /<ul class="mn-platforms" aria-label="Where Arise To Do runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
+  assert.match(html, /<ul class="mn-platforms" aria-label="Where Arise To Do Super App runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
   assert.match(polish, /\.mn-platforms\{display:flex;flex-wrap:wrap/);
 });
 
