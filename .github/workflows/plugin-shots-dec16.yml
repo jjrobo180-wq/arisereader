@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
-      - run: npx tsx script/pluginShots/plugins.ts && npx tsx script/pluginShots/sampleData.ts
+      - run: npx tsx script/pluginShots/plugins.ts && TZ=America/Denver npx tsx script/pluginShots/sampleData.ts
       - run: npm i --no-save playwright sharp
       - run: node script/pluginShots/capture.mjs --only life-sports,life-study,work-bible,life-kit-video-editor --jobs 2
       - run: node script/pluginShots/manifest.mjs && ls -la client/public/plugin-shots/life-sports client/public/plugin-shots/life-study client/public/plugin-shots/work-bible client/public/plugin-shots/life-kit-video-editor || true
