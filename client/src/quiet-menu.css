@@ -582,6 +582,12 @@ body:has([data-phone-store] .kb-sheet, [data-phone-store] [data-testid="kit-runn
 [data-hub-night="1"] .hub-menu-show { color: #d4d3d0; }
 [data-hub-night="1"] .hub-menu-show:hover { background: #2a2a2a; }
 @media (min-width: 768px) { html[data-hub-menu-hidden] [data-duo-grid] { padding-left: 64px !important; } }
+/* LifeHub and FamilyHub, menu hidden (the owner, Dec 16, 2026: the banner and "Home" were cut off): the page started at the
+   left edge, under the fixed "Menu" strip. It starts after the strip now, as WorkHub's grid does. */
+@media (min-width: 768px) {
+  html[data-hub-menu-hidden] main.quiet-main[data-tour="life-content"] { margin-left: max(64px, calc((100% - 1180px) / 2)) !important; max-width: calc(100% - 64px); }
+  html[data-hub-menu-hidden] [data-quiet-look="lilac"] main.quiet-main[data-tour="life-content"] { margin-left: 78px !important; max-width: none; }
+}
 @media (max-width: 767px) { .hub-menu-rail { display: none; } }
 .plm-side .hub-menu-hide { margin-top: auto; flex-shrink: 0; color: var(--side-faint); }
 /* WorkHub Essentials inside a hub (components/office/Essentials.tsx): its own heading, so not the hub page's title above it. */
