@@ -136,6 +136,7 @@ import { registerHubChatRoutes } from "./hubChat";
 import { registerAssistantRoutes } from "./lifeAssistant";
 import { registerAppleHealthRoutes } from "./appleHealth";
 import { registerTodoNewsRoutes } from "./todoNews";
+import { registerTodoSportsRoutes } from "./todoSports";
 import { registerLifehubPluginRoutes } from "./lifehubPlugins";
 import { registerTeacherHubImportRoutes } from "./teacherHubImport";
 import { registerLessonPlannerRoutes } from "./lessonPlanner";
@@ -2085,6 +2086,7 @@ export async function registerRoutes(
   });
   registerAppleHealthRoutes(app, authMiddleware);
   registerTodoNewsRoutes(app, authMiddleware);
+  registerTodoSportsRoutes(app, authMiddleware);
   registerLifehubPluginRoutes(app, authMiddleware);
   // Merge duplicate copies of the same book quiz (server/bookDedupe.ts): a few seconds after start,
   // then every 6 hours, with a backup saved first whenever something is merged.
