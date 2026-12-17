@@ -8,11 +8,11 @@ import { PLUGINS, PLUGIN_CATEGORIES, isAddable, setWorkKit, workInstalled } from
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("466 kit plugins: 241 LifeHub sections and 225 WorkHub tools, all well-formed", () => {
-  assert.equal(KIT_DEFS.length, 466);
-  assert.equal(new Set(KIT_DEFS.map((d) => d.id)).size, 466);
+test("467 kit plugins: 242 LifeHub sections and 225 WorkHub tools, all well-formed", () => {
+  assert.equal(KIT_DEFS.length, 467);
+  assert.equal(new Set(KIT_DEFS.map((d) => d.id)).size, 467);
   const life = KIT_DEFS.filter((d) => d.hub === "life"), work = KIT_DEFS.filter((d) => d.hub === "work");
-  assert.equal(life.length, 241);
+  assert.equal(life.length, 242);
   assert.equal(work.length, 225);
   assert.deepEqual([...KIT_LIFE_IDS].sort(), life.map((d) => d.id).sort());
   for (const d of KIT_DEFS) {

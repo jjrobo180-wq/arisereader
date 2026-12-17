@@ -1,12 +1,13 @@
 // Family & settings: who's in the family, and which parts of the hub are switched on.
 import { useState, type FormEvent, type ReactNode } from "react";
+import { BookCopy as StudyCopy } from "lucide-react";
 import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { Share2, Apple, BookMarked, CalendarDays, Check, Droplets, History, Hourglass, NotebookPen, Pill, Newspaper, Quote, ShoppingCart, SmilePlus, Target, Pencil, Plane, Plus, Smile, Sparkles, StickyNote, Trash2, TrendingUp, UserPlus, Vote, Wallet, Wind, Shuffle, HeartHandshake, BookOpen, Link2, Users } from "lucide-react";
 import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member } from "@shared/familyHub";
 import { Avatar, Label, Modal, PageHead, Panel, Toggle, confirmed, danger, inputClass, plain, primary, type SectionProps } from "./ui";
 import { KIT_DEFS, type KitLifeId } from "@shared/pluginKit";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
-import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3, ShieldCheck as SafetyShield } from "lucide-react";
+import { ListMusic as ListMusicIcon3, Podcast as PodcastIcon3, ShieldCheck as SafetyShield, Trophy as SportsTrophy } from "lucide-react";
 import { BookOpen as BookOpenIcon5, GraduationCap as GradIcon5, MessageCircle as SocialIcon5, Music as MusicIcon5, Radio as RadioIcon5 } from "lucide-react";
 import { Coins as CoinsIcon2, CreditCard as CreditCardIcon2, Dumbbell as DumbbellIcon2, Gauge as GaugeIcon2, Globe as GlobeIcon2, GraduationCap as GraduationCapIcon2, Hammer as HammerIcon2, HandCoins as HandCoinsIcon2, Handshake as HandshakeIcon2, Heart as HeartIcon2, HeartPulse as HeartPulseIcon2, Landmark as LandmarkIcon2, ListChecks as ListChecksIcon2, Moon as MoonIcon2, ShieldCheck as ShieldCheckIcon2, Sparkles as SparklesIcon2, Star as StarIcon2, Stethoscope as StethoscopeIcon2, Timer as TimerIcon2, Utensils as UtensilsIcon2 } from "lucide-react";
 import { ArrowLeftRight as ArrowLeftRightIcon, BookOpen as BookOpenIcon, Cake as CakeIcon, Calculator as CalculatorIcon, Car as CarIcon, ChefHat as ChefHatIcon, CloudSun as CloudSunIcon, CreditCard as CreditCardIcon, Flower2 as Flower2Icon, Gift as GiftIcon, Heart as HeartIcon, Mountain as MountainIcon, PawPrint as PawPrintIcon, Phone as PhoneIcon, PiggyBank as PiggyBankIcon, Repeat as RepeatIcon, Timer as TimerIcon, Tv as TvIcon, UtensilsCrossed as UtensilsCrossedIcon, Wrench as WrenchIcon } from "lucide-react";
@@ -26,6 +27,8 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
   safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
+  sports: { label: "Sports", detail: "Your teams, live scores and game-day to-dos", icon: <SportsTrophy size={17} /> },
+  study: { label: "Study", detail: "Flashcards, Learn and Match for any set, with what to study today", icon: <StudyCopy size={17} /> },
   mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },
   tasks: { label: "Tasks", detail: "Your to-do lists", icon: null },
   start: { label: "Getting started", detail: "A guide to everything in LifeHub", icon: <Rocket size={17} /> },
@@ -49,7 +52,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   countdowns: { label: "Countdowns", detail: "Days until the big days", icon: <Hourglass size={17} /> },
   grocery: { label: "Grocery list", detail: "A shopping list sorted by aisle", icon: <ShoppingCart size={17} /> },
   meditate: { label: "Meditation & breathing", detail: "Guided breathing and a quiet timer", icon: <Wind size={17} /> },
-  bible: { label: "Bible", detail: "Verse of the day and any passage", icon: <BookMarked size={17} /> },
+  bible: { label: "Bible", detail: "Today's reading, your streak and any passage", icon: <BookMarked size={17} /> },
   quotes: { label: "Daily quote", detail: "A motivational quote every day", icon: <Quote size={17} /> },
   history: { label: "Today in history", detail: "What happened on this day", icon: <History size={17} /> },
   trending: { label: "What's trending", detail: "Top searches and most-read stories", icon: <TrendingUp size={17} /> },

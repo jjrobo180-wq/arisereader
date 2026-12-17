@@ -8,7 +8,7 @@ import type { SectionProps } from "@/components/family-hub/ui";
 import Accountability from "@/components/family-hub/Accountability";
 import Allowance from "@/components/family-hub/Allowance";
 import Behavior from "@/components/family-hub/Behavior";
-import Bible from "@/components/family-hub/Bible";
+import Bible, { lifeBibleProps } from "@/components/family-hub/Bible";
 import Birthdays from "@/components/family-hub/Birthdays";
 import CareTracker from "@/components/family-hub/CareTracker";
 import Chores from "@/components/family-hub/Chores";
@@ -59,17 +59,21 @@ import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import Trips from "@/components/family-hub/Trips";
 import Warranties from "@/components/family-hub/Warranties";
-import Weather from "@/components/family-hub/Weather";
+import Weather from "@/components/family-hub/weather/WeatherPlan";
 import WorkoutLog from "@/components/family-hub/WorkoutLog";
 import WorldClock from "@/components/family-hub/WorldClock";
 import LifeScoreApp from "@/components/family-hub/LifeScoreApp";
 import Mindset from "@/components/family-hub/Mindset";
 import FamilySafety from "@/components/family-hub/FamilySafety";
+import Sports, { lifeSportsProps } from "@/components/family-hub/Sports";
+import StudyApp from "@/components/study/StudyApp";
 
 export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => ReactNode>> = {
   lifescore: (p) => <LifeScoreApp {...p} />,
   mindset: (p) => <Mindset {...p} />,
   safety: (p) => <FamilySafety say={p.say} />,
+  sports: (p) => <Sports {...lifeSportsProps(p)} />,
+  study: (p) => <StudyApp say={p.say} today={p.today} />,
   inspire: (p) => <BundleApp bundleId="inspire" {...p} />,
   kitchen: (p) => <BundleApp bundleId="kitchen" {...p} />,
   moneyhub: (p) => <BundleApp bundleId="moneyhub" {...p} />,
@@ -94,7 +98,7 @@ export const LIFE_VIEWS: Partial<Record<FamilySection, (props: SectionProps) => 
   countdowns: (p) => <Countdowns {...p} />,
   grocery: (p) => <Grocery {...p} />,
   meditate: (p) => <Meditate {...p} />,
-  bible: (p) => <Bible {...p} />,
+  bible: (p) => <Bible {...lifeBibleProps(p)} />,
   quotes: (p) => <Quotes {...p} />,
   history: (p) => <TodayInHistory {...p} />,
   trending: (p) => <Trending {...p} />,

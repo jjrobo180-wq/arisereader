@@ -80,6 +80,8 @@ import SleepApp from "@/components/family-hub/sleep/SleepApp";
 import Warranties from "@/components/family-hub/Warranties";
 import WorkoutLog from "@/components/family-hub/WorkoutLog";
 import WorldClock from "@/components/family-hub/WorldClock";
+import { Trophy as SportsNav } from "lucide-react";
+import { BookCopy as StudyNav } from "lucide-react";
 import { BadgeCheck as BadgeCheckNav4, Sunrise as SunriseNav, Smartphone as SmartphoneFeedNav, Globe2 as WikiNav, Clapperboard as ClapperNav, Swords as SwordsNav, Disc3 as SpinnerNav, CircleCheckBig as CheckinNav, ShieldCheck as SafetyNav, ClipboardCheck as QuizNav } from "lucide-react";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
@@ -100,7 +102,7 @@ import Habits from "@/components/family-hub/Habits";
 import SavingsJars from "@/components/family-hub/SavingsJars";
 import Subscriptions from "@/components/family-hub/Subscriptions";
 import TipCalculator from "@/components/family-hub/TipCalculator";
-import Weather from "@/components/family-hub/Weather";
+import Weather from "@/components/family-hub/weather/WeatherPlan";
 import { ArrowLeftRight as ArrowLeftRightNav, BookOpen as BookOpenNav, Cake as CakeNav, Calculator as CalculatorNav, Car as CarNav, ChefHat as ChefHatNav, CloudSun as CloudSunNav, CreditCard as CreditCardNav, Flower2 as Flower2Nav, Gift as GiftNav, Heart as HeartNav, Mountain as MountainNav, PawPrint as PawPrintNav, Phone as PhoneNav, PiggyBank as PiggyBankNav, Repeat as RepeatNav, Timer as TimerNav, Tv as TvNav, UtensilsCrossed as UtensilsCrossedNav, Wrench as WrenchNav } from "lucide-react";
 import Journal from "@/components/family-hub/Journal";
 import Countdowns from "@/components/family-hub/Countdowns";
@@ -401,7 +403,7 @@ const upgrade = (value: Data | Record<string, unknown>): Data => {
   return next;
 };
 const SECTION_ICONS: Record<FamilySection, ComponentType<{ className?: string }>> = {
-  home: Home, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark, checkin: CheckinNav, safety: SafetyNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
+  home: Home, sports: SportsNav, study: StudyNav, lifescore: GaugeNav2, mindset: SunriseNav, feed: SmartphoneFeedNav, wiki: WikiNav, screen: ClapperNav, wartime: SwordsNav, spinners: SpinnerNav, quizzes: QuizzesMark, stepquizzes: QuizNav, teamchat: MessengerMark, checkin: CheckinNav, safety: SafetyNav, tasks: ListTodo, start: Rocket, chores: Sparkles, calendar: CalendarRange, behavior: Smile, health: Apple, goals: Target, cycle: Droplets, mood: SmilePlus, news: Newspaper, notifications: Bell, reader: BookOpen, pills: PillIcon,
   polls: Vote, trips: Plane, money: Wallet, notes: StickyNote, family: Settings2,
   journal: NotebookPen, countdowns: Hourglass, grocery: ShoppingCart, meditate: Wind, bible: BookMarked, quotes: Quote, history: History, trending: TrendingUp,
   randomizer: Shuffle, relationships: HeartHandshake, dictionary: BookOpenText, links: Link2, lifeplan: Sparkles, linked: Users,

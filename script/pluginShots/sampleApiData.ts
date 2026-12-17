@@ -371,8 +371,44 @@ export const SAMPLE_RADIO = [
   RADIO_STATION(7, "Talk 710", "talk,news", "Colorado"), RADIO_STATION(8, "Lo-Fi Beats", "lofi,chill", "Colorado"),
 ];
 
+
+// ── Sports, Study and Bible (Dec 16, 2026) ──
+const side = (id: string, name: string, short: string, abbr: string, score: string, record: string, winner = false) => ({ id, name, short, abbr, score, winner, record });
+const game = (id: string, offset: number, h: number, state: "pre" | "in" | "post", away: ReturnType<typeof side>, home: ReturnType<typeof side>, status: string, period = 0, clock = "", venue = "") =>
+  ({ id, league: "nba", start: new Date(at(offset, h)).toISOString(), state, status, detail: status, period, clock, venue, away, home });
+const NUGGETS = (score = "", rec = "19-8", w = false) => side("7", "Denver Nuggets", "Nuggets", "DEN", score, rec, w);
+const SPORTS_GAMES = [
+  game("g1", 0, 19, "in", side("13", "Los Angeles Lakers", "Lakers", "LAL", "77", "16-11"), NUGGETS("84"), "Q3 4:12", 3, "4:12", "Ball Arena"),
+  game("g2", 0, 20, "pre", side("17", "Brooklyn Nets", "Nets", "BKN", "", "10-17"), side("25", "Phoenix Suns", "Suns", "PHX", "", "15-12"), "8:00 PM MST"),
+  game("g3", 2, 18, "pre", side("2", "Boston Celtics", "Celtics", "BOS", "", "21-6"), NUGGETS(), "6:00 PM MST", 0, "", "Ball Arena"),
+  game("g4", 4, 19, "pre", NUGGETS(), side("9", "Golden State Warriors", "Warriors", "GS", "", "14-13"), "7:30 PM MST", 0, "", "Chase Center"),
+  game("g5", -2, 19, "post", NUGGETS("118", "19-8", true), side("12", "LA Clippers", "Clippers", "LAC", "109", "12-15"), "Final", 4),
+  game("g6", -4, 19, "post", side("24", "Oklahoma City Thunder", "Thunder", "OKC", "121", "22-5", true), NUGGETS("115"), "Final", 4),
+];
+const STUDY_SET = (sid: string, name: string, subject: string, terms: [string, string][], known: number, test: number | null, studied: number | null) => ({
+  id: sid, name, subject, testDate: test === null ? "" : day(test), createdAt: day(-20), studiedAt: studied === null ? "" : day(studied), best: 28400,
+  cards: terms.map(([term, def], i) => ({ id: `${sid}c${i}`, term, def, known: i < known, seen: i < known + 2, misses: i === known ? 2 : 0 })),
+});
+const STUDY = { sets: [
+  STUDY_SET("cells", "Cell parts", "Biology", [["Mitochondria", "Makes ATP, the cell's energy, through respiration"], ["Ribosome", "Builds proteins from amino acids"], ["Nucleus", "Holds DNA and controls the cell"], ["Cell membrane", "Controls what enters and leaves the cell"], ["Chloroplast", "Captures light for photosynthesis"], ["Golgi apparatus", "Packages and ships proteins"], ["Lysosome", "Breaks down waste with enzymes"], ["Vacuole", "Stores water and nutrients"]], 5, 2, -1),
+  STUDY_SET("spanish", "Spanish verbs, unit 4", "Spanish", [["hablar", "to speak"], ["comer", "to eat"], ["vivir", "to live"], ["tener", "to have"], ["ir", "to go"], ["ser", "to be (lasting)"], ["estar", "to be (for now)"], ["hacer", "to do, to make"]], 3, 1, -2),
+  STUDY_SET("history", "The 13 colonies", "US History", [["Jamestown", "First lasting English colony, 1607"], ["Mayflower Compact", "Plymouth's agreement to self-rule, 1620"], ["Salutary neglect", "Britain's loose hold on the colonies"], ["Triangular trade", "Trade between Europe, Africa and the Americas"]], 4, null, -6),
+  STUDY_SET("math", "Geometry formulas", "Math", [["Area of a circle", "πr²"], ["Pythagorean theorem", "a² + b² = c²"], ["Area of a triangle", "½ × base × height"], ["Volume of a cylinder", "πr²h"]], 1, null, null),
+], todos: [{ id: "st1", title: "Practice test for Spanish", setId: "spanish", day: day(0), done: false }], done: {} };
+const BIBLE = { translation: "kjv", custom: [], memoryGoal: 12,
+  reads: [-6, -5, -4, -3, -2, -1].map((o, i) => ({ date: day(o), refs: [`Matthew ${i + 7}`], minutes: 8 + (i % 3) * 4 })),
+  plans: [{ id: "gospels", start: day(-12), done: 12, last: day(-1) }, { id: "proverbs", start: day(-9), done: 9, last: day(-1) }],
+  memory: [{ ref: "Philippians 4:13", text: "I can do all things through Christ which strengtheneth me.", added: day(-10) }, { ref: "Psalm 23:1", text: "The LORD is my shepherd; I shall not want.", added: day(-5) }, { ref: "Proverbs 3:5", text: "Trust in the LORD with all thine heart; and lean not unto thine own understanding.", added: day(-2) }],
+};
+const DEC16 = {
+  "GET /api/arise-todo/sports/games*": { games: SPORTS_GAMES, updatedAt: "2026-12-16T19:30:00.000Z" },
+  "GET /api/arise-todo/sports/teams*": { teams: [["2", "Boston Celtics", "Celtics", "BOS"], ["7", "Denver Nuggets", "Nuggets", "DEN"], ["9", "Golden State Warriors", "Warriors", "GS"], ["13", "Los Angeles Lakers", "Lakers", "LAL"]].map(([id, name, short, abbr]) => ({ id, league: "nba", name, short, abbr, color: "" })) },
+  "GET /api/app-data/study": { data: STUDY, updatedAt: "2026-12-16T12:00:00.000Z" },
+  "GET /api/app-data/bible": { data: BIBLE, updatedAt: "2026-12-16T12:00:00.000Z" },
+};
+
 export const SAMPLE_API: Record<string, unknown> = {
   ...Object.fromEntries(Object.entries(PRO).map(([app, data]) => [`GET /api/app-data/pro-${app}`, { data, updatedAt: "2026-12-11T12:00:00.000Z" }])),
-  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA,
+  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA, ...DEC16,
   __radio: SAMPLE_RADIO,
 };
