@@ -86,7 +86,7 @@ test("the Plugin Store on a phone: Today, chips, and the bar kept on top, with n
   assert.match(store, /const phoneStore = !wide && !!phoneLook;/);
   assert.match(store, /const quietStore = \(wide && !!quietLook\) \|\| phoneStore;/);
   assert.doesNotMatch(store, /quiet-store-strip|quietStrip/);
-  assert.match(store, /if \(phoneStore\) return <div className="space-y-5[^"]*" data-testid="phone-store-body">\{quietChips\(\)\}\{body\}<\/div>;/);
+  assert.match(store, /if \(phoneStore\) return <div className="[^"]*" data-testid="phone-store-body">\{body\}<\/div>;/);
   assert.match(store, /\{\(teacher \|\| familySpace \|\| hub === "life"\) && <nav aria-label="Which hub"/);
   assert.match(store, /data-testid="phone-store-where">Adding to/);
   assert.match(store, /window\.addEventListener\(CLOSE_STORE_EVENT, f\)/);
@@ -162,7 +162,7 @@ test("split-screen sides use the phone look picked, with the shared button above
 test("the phone store names the hub once", () => {
   const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
   assert.match(store, /<span className="truncate">\{phoneStore \? "Back" : familySpace \? "FamilyHub" : HUB_NAME\[hub\]\}<\/span>/);
-  assert.match(store, /data-testid="phone-store-where">Adding to <b>/);
+  assert.match(store, /data-testid="phone-store-where">Adding to <b className="[^"]*">\{whereName\}<\/b>/);
 });
 
 // Arise Mail in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
@@ -224,7 +224,7 @@ test("night mode: no Look row in You, a plain night search, the store keeps its 
   assert.ok(!/PHONE_LOOK_SWATCHES\.map/.test(readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8")), "the looks are in Customize only");
   assert.match(readFileSync("client/src/quiet-menu.css", "utf8"), /\.plm-nsearch input \{[^}]*background: transparent !important;/);
   assert.match(readFileSync("client/src/components/teacher-hub/taskDesigns.css", "utf8"), /html\[data-td-page\] \.min-h-screen:not\(\[data-phone-store\] \*\):not\(\[data-quiet-store\] \*\),/);
-  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /bg-\[var\(--s-raised\)\] px-3 py-2\.5 text-\[13px\] text-\[var\(--s-text\)\]" data-testid="phone-store-where"/);
+  assert.match(readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8"), /text-\[var\(--s-sub\)\]" data-testid="phone-store-where">Adding to <b className="font-semibold text-\[var\(--s-text\)\]">/);
   assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-hub-night="1"\] body \[data-light-island\] :is\(\[data-testid="guide-tip"\]/);
   assert.match(readFileSync("native/arise-widgets/ios/Sources/AriseWidgetsPlugin/AriseWidgetsPlugin.swift", "utf8"), /AriseEdgeEffects\.hide\(webView\.scrollView\)/);
 });
@@ -306,4 +306,23 @@ test("Lilac on a phone has no lilac or violet left, day or night (the owner, Dec
   for (const c of ["#e7e1fb", "#17132a", "#221d3a", "#2a1f5a", "#ece8ff", "#332c55", "#2a2446", "rgba(42,31,90"]) assert.ok(!phone.includes(c), c);
   const bar = readFileSync(new URL("../client/src/components/family-hub/PhoneTabBar.tsx", import.meta.url), "utf8");
   assert.ok(!/#1d1a33|#2d2a45/.test(bar), "the tab bar is a plain dark gray");
+});
+
+// The owner picked "B · Big title" for the phone store (Dec 17, 2026): white and thin, plugins on the first screen.
+test("the phone store is B · Big title: one thin row, the big title, sections as words, plugins first", () => {
+  const store = readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8");
+  assert.match(store, /\{phoneStore \? phoneHeader\(\) : <div className="mx-auto max-w-\[1100px\]/);
+  // Back, then a search button and the hub button with Work, Life, Family and the sub-hubs in its menu.
+  assert.match(store, /data-testid="phone-store-search-btn"/);
+  assert.match(store, /aria-haspopup="menu" aria-expanded=\{phoneHubs\}/);
+  assert.match(store, /data-testid="phone-store-hubs"[\s\S]*hubChoices\.map[\s\S]*data-testid="plugin-store-subhubs"/);
+  // The sections are plain words in the header, not grey pills in the page.
+  assert.match(store, /if \(phoneStore\) return <button key=\{key\}[^>]*text-\[16px\]/);
+  assert.match(store, /<div className="pt-1\.5">\{quietChips\(\)\}<\/div>/);
+  // Today on a phone: no date heading, no dark card; plugins in rows first, Marketplace as one white row, every shelf.
+  assert.match(store, /if \(phoneStore\) return phoneHome\(getting\);/);
+  const home = store.slice(store.indexOf("const phoneHome = "), store.indexOf("const quietHome = "));
+  assert.ok(home.indexOf('head("Picked by Arise")') < home.indexOf('data-testid="phone-store-market"'));
+  assert.ok(!home.includes("MarketPromo") && !home.includes("todayLabel") && !home.includes("#37352f"));
+  assert.match(home, /head\("Every shelf"\)/);
 });

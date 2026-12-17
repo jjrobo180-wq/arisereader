@@ -26,7 +26,7 @@ import { Music as MusicTile5, Radio as RadioTile5 } from "lucide-react";
 import { Images as ImagesTile, Camera as CameraTile } from "lucide-react";
 import { BookCopy as BookCopyTile, FileClock as FileClockTile, FileText as FileTextTile, Presentation as PresentationTile, Palette as PaletteTile, QrCode as QrCodeTile, Table as TableTile, Contact as ContactTile } from "lucide-react";
 import {
-  Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronLeft,
+  Apple, ArrowUpRight, BellRing, BookOpenCheck, Briefcase, Calculator, CalendarDays, CalendarPlus, CalendarRange, Check, CheckSquare, ChevronDown, ChevronLeft, ChevronRight,
   ClipboardCheck, Clock, Droplets, Forward, GraduationCap, Handshake, HeartPulse, History, Hourglass, Landmark, Mail, MessageCircle, Newspaper, NotebookPen, Pill, Plane,
   Plus, Puzzle, Quote, Search, ShoppingBag, ShoppingCart, Smile, SmilePlus, Sparkles, StickyNote, Sun, Target, Timer, TrendingUp, Users, Vote, Wallet, Wind, X, Shuffle, HeartHandshake, BookOpenText, Link2, Trophy, FileSignature, type LucideIcon,
 } from "lucide-react";
@@ -873,6 +873,91 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   </div>;
 
   // ── The quiet store's pages (design 9 home, design 1 everywhere else) and its two ways back out ──────────────
+  // ── The phone store: "B · Big title" (the owner picked it, Dec 17, 2026) ──────────────────────────────────────
+  // White and thin, so plugins show on the first screen: Back, a search button and the hub button on one line; the big
+  // title with where plugins go beside it; the sections as plain words. Work, Life, Family and the sub-hubs moved into
+  // the hub button's menu, search opens from its button, and the date, the counts and the dark Marketplace card are gone.
+  const [phoneSearch, setPhoneSearch] = useState(false);
+  const [phoneHubs, setPhoneHubs] = useState(false);
+  const hubChoices: ("work" | "life" | "family")[] = teacher || familySpace || hub === "life" ? ["work", "life", "family"] : [here];
+  const hubLong = (h: "work" | "life" | "family") => h === "family" ? "FamilyHub" : HUB_NAME[h];
+  const whereName = inSpace ? inSpace.name : hubLong(here);
+  const phoneHeader = () => <div className="px-5 pb-2" data-testid="plugin-store-bar">
+    <div className="flex h-11 items-center justify-between">
+      <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${hubLong(here)}`} title={`Back to ${hubLong(here)}`}
+        className={`-ml-2 inline-flex h-11 items-center rounded-full pr-2 text-[17px] font-medium text-[var(--s-text)] active:opacity-60 ${ring}`} data-testid="plugin-store-close">
+        <ChevronLeft className="h-6 w-6 shrink-0" strokeWidth={2.2} aria-hidden />Back
+      </button>
+      <span className="relative -mr-1.5 flex items-center gap-0.5">
+        <button type="button" onClick={() => setPhoneSearch((o) => !o)} aria-label="Search plugins" aria-expanded={phoneSearch || !!query}
+          className={`inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--s-text)] active:bg-[var(--s-raised)] ${ring}`} data-testid="phone-store-search-btn"><Search className="h-[21px] w-[21px]" strokeWidth={2.1} aria-hidden /></button>
+        {(hubChoices.length > 1 || subKids.length > 0) && <button type="button" onClick={() => setPhoneHubs((o) => !o)} aria-haspopup="menu" aria-expanded={phoneHubs} aria-label={`Adding to ${whereName}. Change hub`}
+          className={`inline-flex h-10 items-center gap-1 rounded-full px-1.5 active:bg-[var(--s-raised)] ${ring}`} data-testid="phone-store-hub-btn">
+          <HubMark tone={here} className="h-[22px] w-[22px] shrink-0" /><ChevronDown className="h-4 w-4 text-[var(--s-faint)]" strokeWidth={2.4} aria-hidden />
+        </button>}
+        {phoneHubs && <>
+          <button type="button" aria-label="Close" tabIndex={-1} onClick={() => setPhoneHubs(false)} className="fixed inset-0 z-[1] cursor-default bg-black/10" />
+          <div role="menu" aria-label="Add plugins to" onKeyDown={(e) => { if (e.key === "Escape") setPhoneHubs(false); }}
+            className="absolute right-0 top-11 z-[2] w-64 overflow-hidden rounded-2xl bg-[var(--s-surface)] py-1.5 shadow-[0_12px_40px_rgba(0,0,0,.18)] ring-1 ring-[var(--s-line)]" data-testid="phone-store-hubs">
+            <p className="px-4 pb-1 pt-2 text-[12px] font-semibold uppercase tracking-[.06em] text-[var(--s-faint)]">Add plugins to</p>
+            {hubChoices.map((h) => <button key={h} type="button" role="menuitemradio" aria-checked={h === here} onClick={h === here ? () => setPhoneHubs(false) : () => switchHub(h)} data-testid={`plugin-store-hub-${h}`}
+              className={`flex h-11 w-full items-center gap-2.5 px-4 text-left text-[16px] text-[var(--s-text)] active:bg-[var(--s-raised)] ${h === here ? "font-semibold" : ""}`}>
+              <HubMark tone={h} className="h-[22px] w-[22px] shrink-0" /><span className="min-w-0 flex-1 truncate">{hubLong(h)}</span>{h === here && !subKids.length && <Check className="h-[18px] w-[18px]" strokeWidth={2.4} aria-hidden />}
+            </button>)}
+            {subKids.length > 0 && <div className="border-t border-[var(--s-line)] pt-1" data-testid="plugin-store-subhubs">
+              {[{ id: subRoot, name: `All of ${subRootName}`, href: subRootHref, color: "" }, ...subKids.map((k) => ({ id: k.id, name: k.name, href: hubHash(k.id), color: k.color }))].map((t) => {
+                const on = t.id === subOpenId;
+                return <button key={t.id} type="button" role="menuitemradio" aria-checked={on} onClick={on ? () => setPhoneHubs(false) : () => openStoreIn(t.href)} data-testid={`plugin-store-subhub-${t.id}`}
+                  className={`flex h-10 w-full items-center gap-2.5 pl-[46px] pr-4 text-left text-[15px] text-[var(--s-text)] active:bg-[var(--s-raised)] ${on ? "font-semibold" : ""}`}>
+                  {t.color && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.color }} />}<span className="min-w-0 flex-1 truncate">{t.name}</span>{on && <Check className="h-4 w-4" strokeWidth={2.4} aria-hidden />}
+                </button>;
+              })}
+            </div>}
+          </div>
+        </>}
+      </span>
+    </div>
+    <div className="flex items-baseline justify-between gap-3 pt-1">
+      <h1 className="shrink-0 text-[30px] font-bold leading-tight tracking-[-.02em] text-[var(--s-text)]">{STORE_NAME}</h1>
+      <span className="min-w-0 truncate text-[13.5px] text-[var(--s-sub)]" data-testid="phone-store-where">Adding to <b className="font-semibold text-[var(--s-text)]">{whereName}</b></span>
+    </div>
+    {(phoneSearch || !!query) && <div className="flex items-center gap-2 pt-2">
+      <label className="relative block min-w-0 flex-1">
+        <span className="sr-only">Search apps</span>
+        <Search className="pointer-events-none absolute left-3 top-[0.7rem] h-[18px] w-[18px] text-[var(--s-faint)]" aria-hidden />
+        <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} type="text" inputMode="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+          placeholder={`Search ${PLUGIN_COUNT_LABEL} apps and plugins`} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+          className={`h-10 w-full rounded-xl border-0 !bg-[var(--s-raised)] pl-10 pr-3 text-base !text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`} data-testid="plugin-search" />
+      </label>
+      <button type="button" onClick={() => { setQuery(""); setPhoneSearch(false); }} className={`h-10 shrink-0 rounded-md px-1 text-[16px] text-[var(--s-text)] ${ring}`}>Cancel</button>
+    </div>}
+    <div className="pt-1.5">{quietChips()}</div>
+  </div>;
+  /** The phone's Today: plugins first, in rows, then Marketplace as one white row, Premium, and every shelf. */
+  const phoneHome = (getting: Plugin[]) => {
+    const head = (title: string, seeAll?: () => void) => <div className="flex items-baseline justify-between">
+      <h2 className="text-[19px] font-bold tracking-[-.01em] text-[var(--s-text)]">{title}</h2>
+      {seeAll && <button type="button" onClick={seeAll} className={`text-[14px] text-[var(--s-sub)] ${ring}`}>See all</button>}</div>;
+    const shelves = shelvesOf("mini");
+    return <div className="space-y-7" data-testid="phone-store-home">
+      {todayPicks.length > 0 && <section>{head("Picked by Arise")}{rows(todayPicks.slice(0, 8))}</section>}
+      {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}
+      {creators && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
+        className={`flex w-full items-center gap-3.5 border-y border-[var(--s-line)] py-3.5 text-left ${ring}`}>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.95rem] border border-[var(--s-line)] text-[var(--s-text)]"><UsersTile className="h-6 w-6" strokeWidth={1.9} /></span>
+        <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[var(--s-text)]">Marketplace</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-[var(--s-sub)]">Templates made by people like you: Google Sheets, Excel, docs and more, checked by Arise.</span></span>
+        <ChevronRight className="h-5 w-5 shrink-0 text-[var(--s-faint)]" aria-hidden />
+      </button>}
+      {premiumList.length > 0 && <section>{head(TIER_NAME.premium, () => goSide({ tier: "premium" }))}{rows(premiumList.slice(0, 4))}</section>}
+      {shelves.length > 0 && <section>{head("Every shelf")}
+        <ul className="mt-1">{shelves.map((sh) => <li key={sh}><button type="button" onClick={() => goSide({ tier: "mini", category: sh })}
+          className={`flex h-12 w-full items-center gap-3 border-b border-[var(--s-line)] text-left text-[16px] text-[var(--s-text)] ${ring}`}>
+          <span className="min-w-0 flex-1 truncate">{sh}</span><span className="text-[14px] text-[var(--s-faint)]">{live.filter((p) => p.tier === "mini" && p.shelf === sh).length}</span>
+          <ChevronRight className="h-4 w-4 text-[var(--s-faint)]" aria-hidden /></button></li>)}</ul>
+      </section>}
+    </div>;
+  };
   const quietHome = () => {
     const getting = (quickAdds.length ? quickAdds : todayPicks).slice(0, 4);
     const sec = (title: string, list: Plugin[], seeAll?: () => void) => list.length > 0 && <section className="space-y-3">
@@ -880,6 +965,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         {seeAll && <button type="button" onClick={seeAll} className={`text-[13px] text-[var(--s-sub)] hover:text-[var(--s-text)] ${ring}`}>See all</button>}</div>
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">{list.map(gridCard)}</ul>
     </section>;
+    if (phoneStore) return phoneHome(getting);
     return <div className="space-y-7" data-testid="quiet-store-home">
       <div><p className="text-[14px] text-[var(--s-sub)]">{todayLabel}</p><h2 className="mt-1 text-[34px] font-bold leading-tight tracking-[-.015em] text-[var(--s-text)]">Today</h2></div>
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -913,8 +999,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** "menu": the store's sections as chips in the page (the hub's side menu is beside the store). */
   const quietChips = () => {
     const c = (key: string, label: string, go: () => void) => { const on = !query.trim() && sideSel === key;
+      // On a phone the sections are plain words, the open one dark (the owner picked "B · Big title", Dec 17, 2026).
+      if (phoneStore) return <button key={key} type="button" onClick={go} aria-pressed={on} className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md text-[16px] transition-colors ${ring} ${on ? "font-semibold text-[var(--s-text)]" : "font-medium text-[var(--s-faint)]"}`}>{label}</button>;
       return <button key={key} type="button" onClick={go} aria-pressed={on} className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors ${ring} ${on ? "bg-[#37352f] text-white" : "bg-[#f1f1ef] text-[#37352f] hover:bg-[#ebebea]"}`}>{label}</button>; };
-    return <nav aria-label="Store sections" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0" data-testid="quiet-store-chips">
+    return <nav aria-label="Store sections" className={`-mx-5 flex overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 ${phoneStore ? "gap-5" : "gap-1.5"}`} data-testid="quiet-store-chips">
       {c("discover", "Today", () => goSide({}))}
       {c("premium", TIER_NAME.premium, () => goSide({ tier: "premium" }))}
       {gameCount > 0 && c("arcade", ARCADE_NAME, () => goSide({ arcade: true }))}
@@ -928,7 +1016,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   };
   const quietBody = () => {
     const body = !query.trim() && sideSel === "discover" ? quietHome() : sidebarView("main");
-    if (phoneStore) return <div className="space-y-5 pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]" data-testid="phone-store-body">{quietChips()}{body}</div>;
+    if (phoneStore) return <div className="pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]" data-testid="phone-store-body">{body}</div>;
     return <div className="space-y-6 pb-6">{quietChips()}{body}</div>;
   };
 
@@ -937,8 +1025,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
     style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
-    <header className="shrink-0 border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 pt-[var(--sat,env(safe-area-inset-top,0px))] backdrop-blur-xl">
-      <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
+    <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
+      {phoneStore ? phoneHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
         {/* Back to the hub, top left like every iPhone screen, always below the clock (pt above uses --sat). */}
         <div className="flex h-14 items-center gap-2 lg:contents">
           <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`} title={`Back to ${familySpace ? "FamilyHub" : HUB_NAME[hub]}`}
@@ -964,7 +1052,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </nav>
           <p className={`pt-2 text-[12.5px] font-medium text-[var(--s-faint)] lg:hidden ${phoneStore ? "hidden" : ""}`}>Plugins you add go into <b className="text-[var(--s-sub)]">{inSpace ? inSpace.name : `all of ${subRootName}`}</b>.</p>
         </div>}
-        {phoneStore && <p className="mb-3 rounded-[10px] bg-[var(--s-raised)] px-3 py-2.5 text-[13px] text-[var(--s-text)]" data-testid="phone-store-where">Adding to <b>{inSpace ? inSpace.name : familySpace ? "FamilyHub" : HUB_NAME[hub]}</b>{inSpace ? `, a sub-hub of ${subRootName}` : ""}</p>}
         {/* On a computer the title, the tabs and search share one row (the "Today" design, prototype 1, Dec 3, 2026). */}
         <div className="lg:contents" data-testid="plugin-store-toprow">
         <div className="flex items-end justify-between gap-3 pb-3 lg:order-2 lg:shrink-0 lg:pb-0">
@@ -1022,7 +1109,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {creators && <button type="button" onClick={() => { setView("creators"); setCategory(null); }} aria-pressed={view === "creators"} className={chip(view === "creators")} data-testid="plugin-store-creators">Marketplace{!CREATOR_STORE_OPEN && <span className="ml-1.5 rounded-full bg-[var(--s-accent-soft)] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[var(--s-accent-text)]">Soon</span>}</button>}
           {chipShelves.map((c) => <button key={c} type="button" onClick={() => { setView("discover"); setCategory(c === category ? null : c); }} aria-pressed={category === c} className={chip(category === c)} data-testid="plugin-shelf-chip">{c}</button>)}
         </div>}
-      </div>
+      </div>}
     </header>
 
     <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">

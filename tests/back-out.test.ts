@@ -18,7 +18,7 @@ const rawTop = (src: string) => src
 test("the Plugin Store's top row clears the clock in the iPhone app", () => {
   const s = store();
   assert.deepEqual(rawTop(s), [], "every top inset in the gallery goes through --sat");
-  assert.match(s, /<header className="[^"]*pt-\[var\(--sat,env\(safe-area-inset-top,0px\)\)\]/);
+  assert.match(s, /<header className=\{?["`][^"`]*pt-\[var\(--sat,env\(safe-area-inset-top,0px\)\)\]/);
 });
 
 test("the Plugin Store has a Back to the hub at the top left", () => {
