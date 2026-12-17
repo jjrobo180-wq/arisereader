@@ -1,3 +1,10 @@
+New plugins:
+• Bible: today's reading from your plans, your streak, memory verses, and any passage in six translations.
+• Study: flashcards, Learn and Match for any set, with what to study today.
+• Sports: live scores, schedules and results for the teams you follow.
+• Arise Video: edit videos with a timeline, trims, text and music, and save them to your phone.
+• Weather, rebuilt, and now in every hub.
+
 Fixes:
-• Lilac in dark mode: the menu slides the page aside again, in Lilac's dark colors, in every hub.
-• New App Store pictures for every iPhone size.
+• Ari opens over the whole window beside the menu.
+• With the menu hidden, the page no longer sits under the Menu strip.
