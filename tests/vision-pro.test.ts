@@ -110,7 +110,9 @@ test("Vision Pro goes to App Review: screenshots from its simulator, and the sub
   const py = read(".github/scripts/app_store_submit.py");
   assert.match(py, /PLATFORM = \(os\.environ\.get\("PLATFORM"\) or "IOS"\)\.strip\(\)\.upper\(\)/);
   assert.ok(!/"filter\[platform\]": "IOS"\}/.test(py.replace('"filter[platform]": "IOS", "limit": 10', "")), "every lookup uses PLATFORM");
-  assert.match(py, /"screenshotDisplayType": "APP_APPLE_VISION_PRO"/);
+  // Since the Apple TV and Mac versions (Dec 16, 2026) the screenshot kind comes from one table by platform.
+  assert.match(py, /"VISION_OS": \("vision", "APP_APPLE_VISION_PRO", "Apple Vision Pro", "3840x2160"\)/);
+  assert.match(py, /"screenshotDisplayType": SHOTS\[1\]/);
   assert.match(py, /arisetodo\.com\/tv/, "the reviewer is told how the headset signs in");
   assert.match(read(".github/workflows/app-store-submit.yml"), /PLATFORM: \$\{\{ github\.event\.inputs\.platform \|\| 'IOS' \}\}/);
 });
