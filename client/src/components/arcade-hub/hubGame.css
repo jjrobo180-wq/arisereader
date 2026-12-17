@@ -1,131 +1,146 @@
-/* A game being played in the hubs (HubGameScreen.tsx, Dec 16, 2026): quiet, flat and crisp, after Apple Game Center
-   and NYT Games. The board is the biggest thing on the screen; everything around it is plain text and thin lines.
-   Pieces are flat colors with no glows, bevels or gradients. Colors come from the hub (arcadeHub.css: --hb, --hc, --hi…). */
+/* A game being played in the hubs (HubGameScreen.tsx). Since Dec 16, 2026 it is the owner's pick of five prototypes,
+   "To-do cards": the game is made of the same pieces as Arise To Do's lists. It sits on the panel's own white (no grey
+   behind it, so it blends in), players are soft chips, the question and board sit in hairline cards, answers are rows
+   with round checkboxes, and your pieces wear the app's purple. Colors come from the hub (arcadeHub.css), so a look or
+   night mode carries through. */
 
 .axg {
-  --ax-p1: #f2b705; --ax-p2: #e5484d;
+  --axg-p: var(--ha, #7668dd);
+  --axg-soft: color-mix(in srgb, var(--axg-p) 13%, var(--hc));
+  --axg-chip: color-mix(in srgb, var(--hi) 5%, var(--hc));
+  --axg-line: color-mix(in srgb, var(--hi) 10%, var(--hc));
+  --ax-p1: var(--axg-p); --ax-p2: var(--hi);
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
-  background: var(--hb) !important; background-image: none !important; color: var(--hi); font-family: var(--hfont);
+  color: var(--hi); font-family: var(--hfont);
 }
+/* Stronger than arcadeHub.css's ".ax-hub .ax-root" (the arcade's grey page): the game is on the panel's own white. */
+.ax-hub .ax-root.axg { background: var(--hc) !important; background-image: none !important; }
 .axg-home { height: 100%; }
 
-/* ─── The bar ─── */
-.axg-bar { display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--hl); }
-.axg-title { flex: 1; min-width: 0; padding: 0 6px; }
-.axg-title h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ─── The bar: back, the game's name, and chip buttons ─── */
+.axg-bar { display: flex; align-items: center; gap: 6px; padding: 8px 14px 6px; }
+.axg-title { flex: 1; min-width: 0; padding: 0 4px; }
+.axg-title h2 { margin: 0; font-size: 19px; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .axg-title small { display: block; margin-top: 1px; font-size: 13px; color: var(--hm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.axg-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--hi); cursor: pointer; }
-.axg-icon:hover { background: var(--hr); }
-.axg-icon:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
-.axg-icon svg { width: 21px; height: 21px; stroke-width: 1.9; }
+.axg-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border: 0; border-radius: 12px; background: var(--axg-chip); color: var(--hi); cursor: pointer; }
+.axg-icon:hover { background: color-mix(in srgb, var(--hi) 9%, var(--hc)); }
+.axg-icon:focus-visible { outline: 2px solid var(--axg-p); outline-offset: 2px; }
+.axg-icon svg { width: 19px; height: 19px; stroke-width: 2; }
 
-/* ─── The score line: you on the left, them on the right, whose move in the middle ─── */
-.axg-score-line { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 16px 4px; }
-.axg-side { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--hm); font-size: 15px; font-weight: 600; transition: color .15s; }
-.axg-side.right { flex-direction: row-reverse; text-align: right; }
-.axg-side.turn { color: var(--hi); }
-.axg-name { position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 2px; }
-.axg-side.turn .axg-name { box-shadow: inset 0 -2px 0 currentColor; }
-.axg-dot { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--seat); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); }
-.axg-score { margin: 0 2px; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--hi); }
-.axg-vs { width: 1px; height: 18px; background: var(--hl); }
-.axg-status { margin: 0; padding: 2px 16px 0; font-size: 13px; font-weight: 600; color: var(--hm); text-align: center; }
-.axg-away { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 6px 16px 0; padding: 8px 12px; border-radius: 10px; background: var(--axh-warn-soft); color: var(--axh-warn); font-size: 14px; font-weight: 600; }
-.axg .axg-stage { padding-top: 12px; }
+/* ─── Players: two chips; whoever's move it is turns lavender ─── */
+.axg-score-line { display: flex; gap: 8px; padding: 6px 16px 4px; }
+.axg-side { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--axg-chip); color: var(--hm); font-size: 14px; font-weight: 600; transition: background .15s, color .15s; }
+.axg-side.turn { background: var(--axg-soft); color: var(--hi); }
+.axg-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.axg-note { font-weight: 600; color: var(--axg-p); }
+.axg-dot { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--seat); }
+.axg-score { margin-left: auto; font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--hi); }
+.axg-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: 0; }
+.axg-away { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; margin: 8px 16px 0; padding: 10px 12px; border-radius: 14px; background: var(--axh-warn-soft); color: var(--axh-warn); font-size: 14px; font-weight: 600; }
+.axg .axg-stage { padding: 10px 16px 0; }
 
 /* ─── Buttons and sheets ─── */
 .axg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.axg-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--hl); background: var(--hc); color: var(--hi); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.axg-btn:hover { background: var(--hr); }
-.axg-primary { background: var(--hi); border-color: var(--hi); color: var(--hc); }
-.axg-primary:hover { background: color-mix(in srgb, var(--hi) 86%, var(--hc)); }
-.axg-danger { background: var(--axh-bad); border-color: var(--axh-bad); color: #fff; }
+.axg-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 20px; border-radius: 14px; border: 0; background: var(--axg-chip); color: var(--hi); font: inherit; font-size: 15px; font-weight: 650; cursor: pointer; }
+.axg-btn:hover { background: color-mix(in srgb, var(--hi) 9%, var(--hc)); }
+.axg-primary { background: var(--axg-p); color: var(--hoa, #fff); }
+.axg-primary:hover { background: color-mix(in srgb, var(--axg-p) 88%, #000); }
+.axg-danger { background: var(--axh-bad); color: #fff; }
 .axg-wide { width: 100%; margin-top: 18px; }
 
 /* The result slides up under the board; the board stays in full view. */
 .axg-result { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
-  padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--hc); border-top: 1px solid var(--hl); box-shadow: 0 -12px 30px -24px rgba(0, 0, 0, .5); animation: axg-up .22s ease-out; }
+  padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); background: var(--hc); border-top: 1px solid var(--axg-line); border-radius: 22px 22px 0 0;
+  box-shadow: 0 -16px 36px -26px rgba(20, 16, 60, .45); animation: axg-up .22s ease-out; }
 @keyframes axg-up { from { transform: translateY(100%); } }
-.axg-result h3 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.02em; font-family: var(--an-serif, var(--hfont)); }
+.axg-result h3 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
 .axg-result p { margin: 2px 0 0; font-size: 14px; color: var(--hm); }
-.axg-scrim { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(15, 15, 15, .28); animation: axg-fade .15s ease-out; }
+.axg-scrim { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(20, 16, 40, .28); animation: axg-fade .15s ease-out; }
 @keyframes axg-fade { from { opacity: 0; } }
-.axg-sheet { width: min(420px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 22px 20px; border-radius: 18px; background: var(--hc); color: var(--hi); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, .5); }
+.axg-sheet { width: min(420px, 100%); max-height: 100%; overflow-y: auto; padding: 22px 22px 20px; border-radius: 22px; background: var(--hc); color: var(--hi); box-shadow: 0 24px 60px -24px rgba(20, 16, 60, .5); }
 .axg-sheet h3 { margin: 0 0 10px; font-size: 20px; font-weight: 750; letter-spacing: -.01em; }
 .axg-sheet p { margin: 0 0 16px; color: var(--hm); font-size: 15px; line-height: 1.45; }
 .axg-sheet .axg-actions > * { flex: 1; }
 .axg-how { margin: 0; padding-left: 20px; color: var(--hi); font-size: 15px; line-height: 1.5; }
 .axg-how li { padding-left: 4px; margin-bottom: 6px; }
-.axg-how li::marker { color: var(--hm); font-weight: 600; }
+.axg-how li::marker { color: var(--axg-p); font-weight: 700; }
 .axg-waiting { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 24px; text-align: center; }
 .axg-waiting h3 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.02em; }
 .axg-waiting p { margin: 0 0 14px; max-width: 34ch; color: var(--hm); font-size: 15px; line-height: 1.45; }
-.axg-toast { position: absolute; left: 50%; bottom: 20px; z-index: 40; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: var(--hi); color: var(--hc); font-size: 14px; font-weight: 600; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); }
+.axg-toast { position: absolute; left: 50%; bottom: 20px; z-index: 40; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 14px; background: var(--hi); color: var(--hc); font-size: 14px; font-weight: 600; box-shadow: 0 12px 30px -12px rgba(0, 0, 0, .5); }
 
 /* ─── Full screen: over everything, edge to edge ─── */
 .axg-portal { position: fixed; inset: 0; z-index: 2147483000; }
 .axg.axg-full { position: fixed; inset: 0; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
-.axg-full .axg-bar { border-bottom-color: transparent; }
 
-/* ─── Flat boards and pieces ─── */
-/* Connect Four: a flat blue frame, plain holes, flat discs. */
-.axg .ax-c4 { background: #2f5bd3; box-shadow: none; border-radius: 14px; }
-.axg .ax-c4-col:not(:disabled):hover { background: rgba(255, 255, 255, .1); }
-.axg .ax-c4-hole { background: var(--hb); box-shadow: none; }
-.axg .ax-c4-disc { box-shadow: inset 0 0 0 3px rgba(0, 0, 0, .1); }
-.axg .ax-c4-disc.win::after { inset: 34%; background: rgba(255, 255, 255, .92); animation: none; }
+/* ─── Hints under the board: quiet, like a list's footnote ─── */
+.axg .ax-hint, .axg .ax-log, .axg .ax-pile { color: var(--hm); font-weight: 500; font-size: 14px; }
 
-/* Checkers: a flat cream-and-sage board, flat pieces with a thin ring. */
-.axg .ax-wood { border: 0; border-radius: 10px; box-shadow: none; }
-.axg .ax-sq.light { background: #ebe6da; }
-.axg .ax-sq.dark { background: #7f9c80; }
-.axg .ax-sq.last { box-shadow: inset 0 0 0 999px rgba(255, 214, 10, .28); }
-.axg .ax-sq .dot { width: 26%; height: 26%; background: rgba(20, 20, 20, .28); box-shadow: none; }
-.axg .ax-ck { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .22); }
-.axg .ax-ck.p1 { background: #d8433b; }
-.axg .ax-ck.p2 { background: #2b2a30; }
-.axg .ax-ck.can { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .22), 0 0 0 3px rgba(255, 255, 255, .85); }
-.axg .ax-ck.sel { transform: scale(1.06); box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .22), 0 0 0 3px #fff, 0 0 0 5px #1d1d1f; }
-
-/* Reversi and five in a row: flat green, flat discs. */
-.axg .ax-felt { background: #2e7b55; box-shadow: none; border-radius: 12px; }
-.axg .ax-felt-cell { background: #37895f; border-radius: 2px; }
-.axg .ax-felt-cell:not(:disabled):hover { background: #3f9669; }
-.axg .ax-disc, .axg .ax-disc.p1 { box-shadow: none; }
-.axg .ax-disc.p2 { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12); }
-.axg .ax-goban, .axg .ax-mancala { box-shadow: none; }
-
-/* Cards: crisp white cards with a hairline, a flat back. */
-.axg .ax-card { background: #fff; color: #1d1d1f; border: 1px solid rgba(0, 0, 0, .12); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); border-radius: 8px; }
-.axg .ax-card.red, .axg .ax-suit-badge.red { color: #d33b3b; }
-/* A card's back: white with a fine border and a soft tint of the hub's accent inside, like a real deck. */
-.axg .ax-card.back, .axg .ax-mem-face.back { border: 1px solid rgba(0, 0, 0, .14); background: #fff; background-image: none;
-  box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 5px color-mix(in srgb, var(--ha) 45%, #fff), inset 0 0 0 999px color-mix(in srgb, var(--ha) 14%, #fff); }
-.axg .ax-card.playable { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--hi), 0 8px 16px -8px rgba(0, 0, 0, .35); }
-.axg .ax-card.dim { filter: brightness(.9) saturate(.6); }
-.axg .ax-suit-badge { background: var(--hc); border: 1px solid var(--hl); }
-.axg .ax-pile, .axg .ax-hint, .axg .ax-log { color: var(--hm); font-weight: 600; }
-.axg .ax-hand, .axg .ax-reserve, .axg .ax-pile-line, .axg .ax-guess-row, .axg .ax-round-result { background: transparent; border: 1px solid var(--hl); }
-.axg .ax-mem-face.front { background: var(--hc); border: 1px solid var(--hl); box-shadow: none; }
-
-/* Questions (word, math and trivia games): the question in big type, the answers as plain rows. */
-.axg .ax-quiz { gap: 18px; }
-.axg .ax-q { padding: 8px 4px 4px; background: transparent; border: 0; box-shadow: none; color: var(--hi); }
-.axg .ax-q small { margin-bottom: 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hm); }
-.axg .ax-q h3 { font-family: var(--an-serif, var(--hfont)); font-size: clamp(24px, 5vw, 34px); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
-.axg .ax-options { gap: 8px; }
-.axg .ax-option, .axg .ax-option:nth-child(n) { min-height: 56px; border-radius: 12px; background: var(--hc); color: var(--hi); border: 1px solid var(--hl); box-shadow: none; font-weight: 600; font-size: 17px; transition: background .12s, border-color .12s; }
-.axg .ax-option:not(:disabled):hover { filter: none; transform: none; background: var(--hr); border-color: color-mix(in srgb, var(--hi) 30%, var(--hl)); }
-.axg .ax-option[aria-pressed="true"] { background: var(--hi); color: var(--hc); border-color: var(--hi); outline: none; }
-.axg .ax-option:disabled:not([aria-pressed="true"]) { opacity: .5; }
-.axg .ax-options.tiles .ax-option { background: var(--hc); color: var(--hi); font-family: var(--hfont); font-weight: 700; letter-spacing: .12em; }
+/* ─── Questions (word, math and trivia games): a hairline card, then the answers as checkbox rows ─── */
+.axg .ax-quiz { gap: 12px; }
+.axg .ax-q { padding: 16px 18px; border-radius: 20px; background: var(--hc); border: 1px solid var(--axg-line); box-shadow: none; color: var(--hi); text-align: left; }
+.axg .ax-q small { display: inline-block; margin-bottom: 10px; padding: 4px 10px; border-radius: 999px; background: var(--axg-soft); color: var(--axg-p); font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.axg .ax-q h3 { font-family: var(--hfont); font-size: clamp(21px, 5.4vw, 28px); font-weight: 750; letter-spacing: -.02em; line-height: 1.2; text-align: left; }
+.axg .ax-options, .axg .ax-options.tiles { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--axg-line); border-radius: 20px; overflow: hidden; }
+.axg .ax-option, .axg .ax-option:nth-child(n), .axg .ax-options.tiles .ax-option {
+  position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 14px; width: 100%; min-height: 56px; margin: 0; padding: 14px 16px 14px 54px;
+  border: 0; border-top: 1px solid var(--axg-line); border-radius: 0; background: var(--hc); color: var(--hi); box-shadow: none; outline: none;
+  font-family: var(--hfont); font-size: 17px; font-weight: 600; letter-spacing: 0; text-align: left; transition: background .12s; }
+.axg .ax-option:first-child { border-top: 0; }
+.axg .ax-options.tiles .ax-option { letter-spacing: .1em; font-weight: 700; }
+.axg .ax-option::before { content: ""; position: absolute; left: 16px; top: 50%; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--hi) 22%, var(--hc)); background: var(--hc); }
+.axg .ax-option:not(:disabled):hover { filter: none; transform: none; background: var(--axg-chip); }
+.axg .ax-option[aria-pressed="true"] { background: var(--axg-soft); }
+.axg .ax-option[aria-pressed="true"]::before { border-color: var(--axg-p); background: var(--axg-p) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5 10 17l9-10'/%3E%3C/svg%3E") center / 14px no-repeat; }
+.axg .ax-option:disabled:not([aria-pressed="true"]) { opacity: .55; }
+.axg .ax-option:last-child:nth-child(odd) { grid-column: auto; }
+.axg .ax-round-result { border: 1px solid var(--axg-line); border-radius: 16px; background: var(--hc); }
 .axg .ax-round-result b { color: var(--axh-good); }
 
-/* Keys, number pads and the rest: flat. */
-.axg .ax-num, .axg .ax-key, .axg .ax-rps-hands button { background: var(--hc); border: 1px solid var(--hl) !important; box-shadow: none; color: var(--hi); border-radius: 8px; }
-.axg .ax-key.hit { background: #6aaa64; border-color: #6aaa64 !important; color: #fff !important; }
-.axg .ax-key.miss { background: var(--hr); border-color: var(--hr) !important; color: var(--hf) !important; }
-.axg .ax-slots span { background: transparent; border: 2px solid var(--hl); border-bottom-width: 2px; border-radius: 6px; font-family: var(--hfont); }
-.axg .ax-stonebtn { background: #b9bfca; box-shadow: none; }
-.axg .ax-stonebtn.pick { background: #f2b705; }
+/* ─── Boards: in a hairline card; your pieces purple, theirs ink ─── */
+/* Connect Four */
+.axg .ax-c4 { background: var(--hc); border: 1px solid var(--axg-line); border-radius: 22px; box-shadow: none; }
+.axg .ax-c4-col:not(:disabled):hover { background: var(--axg-soft); }
+.axg .ax-c4-hole { background: var(--axg-chip); box-shadow: none; }
+.axg .ax-c4-disc { box-shadow: none; }
+.axg .ax-c4-disc.win::after { inset: 36%; background: var(--hc); animation: none; }
+
+/* Checkers and other square boards: lavender and white squares */
+.axg .ax-wood { border: 1px solid var(--axg-line); border-radius: 14px; box-shadow: none; overflow: hidden; }
+.axg .ax-sq.light { background: var(--hc); }
+.axg .ax-sq.dark { background: color-mix(in srgb, var(--axg-p) 22%, var(--hc)); }
+.axg .ax-sq.last { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--axg-p) 18%, transparent); }
+.axg .ax-sq .dot { width: 26%; height: 26%; background: var(--axg-p); opacity: .45; box-shadow: none; }
+.axg .ax-ck { box-shadow: none; }
+.axg .ax-ck.p1 { background: var(--axg-p); }
+.axg .ax-ck.p2 { background: var(--hi); }
+.axg .ax-ck.can { box-shadow: 0 0 0 3px var(--hc), 0 0 0 5px var(--axg-p); }
+.axg .ax-ck.sel { transform: scale(1.06); box-shadow: 0 0 0 3px var(--hc), 0 0 0 6px var(--axg-p); }
+
+/* Reversi, five in a row and the like: a soft chip board with hairlines */
+.axg .ax-felt { background: var(--axg-line); border: 1px solid var(--axg-line); border-radius: 16px; box-shadow: none; }
+.axg .ax-felt-cell { background: var(--hc); border-radius: 2px; }
+.axg .ax-felt-cell:not(:disabled):hover { background: var(--axg-soft); }
+.axg .ax-disc, .axg .ax-disc.p1, .axg .ax-disc.p2 { box-shadow: none; }
+.axg .ax-disc.p1 { background: var(--ax-p1); }
+.axg .ax-disc.p2 { background: var(--ax-p2); }
+.axg .ax-goban, .axg .ax-mancala { box-shadow: none; border-radius: 16px; }
+
+/* Cards: white with a hairline; backs tinted lavender */
+.axg .ax-card { background: #fff; color: #1c1c1e; border: 1px solid var(--axg-line); box-shadow: 0 1px 2px rgba(20, 16, 60, .06); border-radius: 10px; }
+.axg .ax-card.red, .axg .ax-suit-badge.red { color: #d33b3b; }
+.axg .ax-card.back, .axg .ax-mem-face.back { border: 1px solid var(--axg-line); background: var(--axg-soft); background-image: none; box-shadow: inset 0 0 0 4px var(--hc), inset 0 0 0 5px color-mix(in srgb, var(--axg-p) 30%, var(--hc)); }
+.axg .ax-card.playable { transform: translateY(-8px); box-shadow: 0 0 0 2px var(--axg-p), 0 8px 16px -8px rgba(20, 16, 60, .3); }
+.axg .ax-card.dim { filter: brightness(.94) saturate(.6); }
+.axg .ax-suit-badge { background: var(--axg-chip); border: 0; }
+.axg .ax-hand, .axg .ax-reserve, .axg .ax-pile-line, .axg .ax-guess-row { background: transparent; border: 1px solid var(--axg-line); border-radius: 16px; }
+.axg .ax-mem-face.front { background: var(--hc); border: 1px solid var(--axg-line); box-shadow: none; }
+
+/* Keys, number pads and the rest: chips */
+.axg .ax-num, .axg .ax-key, .axg .ax-rps-hands button { background: var(--axg-chip); border: 0 !important; box-shadow: none; color: var(--hi); border-radius: 10px; }
+.axg .ax-key.hit { background: var(--axg-p); color: var(--hoa, #fff) !important; }
+.axg .ax-key.miss { background: transparent; color: var(--hf) !important; }
+.axg .ax-slots span { background: transparent; border: 0; border-bottom: 2px solid var(--axg-line); border-radius: 0; font-family: var(--hfont); }
+.axg .ax-stonebtn { background: color-mix(in srgb, var(--hi) 18%, var(--hc)); box-shadow: none; }
+.axg .ax-stonebtn.pick { background: var(--axg-p); }
 .axg .ax-pop { animation-duration: .18s; }

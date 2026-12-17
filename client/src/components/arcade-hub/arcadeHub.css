@@ -7,7 +7,7 @@
 .ax-hub {
   --axh-bg: #f7f7f5; --axh-card: #ffffff; --axh-raised: #f1f1ef; --axh-line: #e6e5e1;
   --axh-ink: #1f1e1c; --axh-muted: #5f5e5a; --axh-faint: #77766f;
-  --axh-accent: #5b4bd6; --axh-on-accent: #ffffff; --axh-good: #15803d; --axh-warn: #9a5b00; --axh-warn-soft: #fff4dc; --axh-bad: #b42318; --axh-bad-soft: #fde8e6;
+  --axh-accent: #7668dd; --axh-on-accent: #ffffff; --axh-good: #15803d; --axh-warn: #9a5b00; --axh-warn-soft: #fff4dc; --axh-bad: #b42318; --axh-bad-soft: #fde8e6;
   --axh-shadow: 0 1px 2px rgba(15, 15, 15, .05), 0 8px 24px -16px rgba(15, 15, 15, .3);
 }
 :is(.todo-night, .hub-night, .hub-look-dark) .ax-hub {
@@ -121,8 +121,9 @@
 }
 
 /* ─── A game being played: the arcade's match screen in the hub's clothes ──── */
-.ax-hub-stage { position: relative; height: calc(100dvh - 150px); min-height: 520px; border-radius: var(--hrad); overflow: hidden; border: 1px solid var(--hl); background: var(--hb); }
-@media (max-width: 640px) { .ax-hub-stage { height: calc(100dvh - 110px); border-radius: 0; border-left: 0; border-right: 0; } }
+/* The game sits on the panel's own white, with no frame, so it blends into the hub (Dec 16, 2026). */
+.ax-hub-stage { position: relative; height: calc(100dvh - 150px); min-height: 520px; overflow: hidden; background: var(--hc); }
+@media (max-width: 640px) { .ax-hub-stage { height: calc(100dvh - 110px); } }
 .ax-hub .ax-root { z-index: 1; background: var(--hb) !important; background-image: none !important; }
 .ax-hub .ax-game { background: var(--hb); }
 .ax-hub .ax-btn { min-height: 42px; border-radius: 999px; font-weight: 650; letter-spacing: 0; box-shadow: none; }

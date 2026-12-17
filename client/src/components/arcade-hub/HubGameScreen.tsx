@@ -108,13 +108,18 @@ export default function HubGameScreen({ match, busy, thinking, error, onAct, onL
   usePlainWords(stage, `${match.id}:${full}`);
 
   const scores = meta?.scores && match.view ? meta.scores(match.view, seat) : null;
-  const colors = meta?.colors || ["var(--ax-p1)", "var(--ax-p2)"];
+  // The app's own two colors for every game (hubGame.css): purple for seat 1, ink for seat 2, like the pieces.
+  const colors = ["var(--ax-p1)", "var(--ax-p2)"];
   const who = (s: Seat) => (s === seat ? "You" : theirName);
-  const side = (s: Seat, right: boolean) => {
-    const turn = live && match.toAct.includes(s) && !thinking;
-    return <span className={"axg-side" + (right ? " right" : "") + (turn ? " turn" : "")} data-testid={`axg-side-${s === seat ? "me" : "them"}`}>
+  // Each player is a chip, like the chips in your lists; the one whose move it is turns lavender.
+  const side = (s: Seat) => {
+    const mine = s === seat;
+    const turn = live && (mine ? match.toAct.includes(s) && !thinking : thinking || (match.toAct.includes(s) && !match.toAct.includes(seat)));
+    // With a score in the chip there's no room for words: the lavender says whose move it is.
+    const note = !turn || scores ? "" : mine ? (match.toAct.length === 2 ? "both move" : "your move") : thinking ? "thinking" : "their move";
+    return <span className={"axg-side" + (turn ? " turn" : "")} data-testid={`axg-side-${mine ? "me" : "them"}`}>
       <i className="axg-dot" style={{ ["--seat" as any]: colors[s - 1] }} aria-hidden="true" />
-      <span className="axg-name">{who(s)}</span>
+      <span className="axg-name">{who(s)}{note && <span className="axg-note"> · {note}</span>}</span>
       {scores && <b className="axg-score" aria-label={`${scores[s - 1]} ${meta?.scoreLabel || "points"}`}>{scores[s - 1]}</b>}
     </span>;
   };
@@ -160,8 +165,8 @@ export default function HubGameScreen({ match, busy, thinking, error, onAct, onL
         </div>
       </div>
     ) : <>
-      <div className="axg-score-line">{side(seat, false)}<span className="axg-vs" aria-hidden="true" />{side(them, true)}</div>
-      <p className="axg-status" aria-live="polite" data-testid="axg-status">{status || "\u00a0"}</p>
+      <div className="axg-score-line">{side(seat)}{side(them)}</div>
+      <p className="axg-status" aria-live="polite" data-testid="axg-status">{status}</p>
       {match.opponentAway && live && !match.computer && <div className="axg-away" role="status">
         <span>{theirName} seems to have left.</span>
         {match.canClaim ? <button type="button" className="axg-btn axg-primary" onClick={onClaim}>Take the win</button> : <span>Waiting a little longer.</span>}
