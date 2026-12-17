@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { openMailLater } from "@/lib/mailOpen";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
 import { MenuTile } from "@/components/MenuTile";
@@ -644,7 +645,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       if (go === "pro") {
         const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
         if (app) { dismissOverlays(); setNotesAppOpenState(null); setSheetsAppOpenState(null); setDriveOpenState(false); setDropOpenState(false); setKitOpenState(`pro:${app}`); }
-        params.delete("app");
+        // A new-email notification: Mail opens on that exact email (lib/mailOpen.ts).
+        if (app === "mail" && params.get("mail")) openMailLater(params.get("mail") || "");
+        params.delete("app"); params.delete("mail");
       }
       // Something shared with them (server/profileLinks.ts, shared/sharedStoreLink.ts): the Plugin Store, open on that
       // plugin, saying who shared it, so they can add it if they don't have it yet (the owner, Dec 12, 2026).

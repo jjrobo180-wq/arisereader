@@ -91,7 +91,8 @@ export type MailDeps = {
   fetchAttachment(emailId: string, fileId: string, apiKey?: string): Promise<{ url: string; type?: string; name?: string }>;
   send(mail: OutgoingMail): Promise<{ sent: boolean; error?: string }>;
   me(userId: number): Promise<{ name: string; email: string } | null>;
-  notify?(userId: number, message: { title: string; body: string }): Promise<unknown>;
+  /** `mail`: the email's id, so tapping the notification opens that exact email (the owner, Dec 16, 2026). */
+  notify?(userId: number, message: { title: string; body: string; mail?: string }): Promise<unknown>;
   /** Accounts the person logged in to (server/mailAccounts.ts): mail can go out from them. */
   accounts?: {
     find(userId: number, id: string): Promise<{ email: string; name: string; canSend: boolean } | null>;
@@ -279,7 +280,7 @@ export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, 
     // New mail rings only as the person chose (Mail's Settings or the hub's Notifications page, the same settings).
     if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify && mailShouldNotify(settings.notify, { from: from.email, category: ruled.category })) {
       const n = settings.notify;
-      void deps.notify(u, n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Mail", body: "New email" }).catch(() => undefined);
+      void deps.notify(u, { ...(n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Mail", body: "New email" }), mail: id }).catch(() => undefined);
     }
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;

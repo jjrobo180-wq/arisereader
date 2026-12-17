@@ -24,6 +24,7 @@ import {
 } from "@shared/ariseMail";
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
 import "./mail.css";
+import { onMailToOpen, takeMailToOpen } from "@/lib/mailOpen";
 import { useLilacOff } from "@/lib/lilacColor";
 
 /** Inside a hub, Arise Mail fills the whole page area (lib/hubFill.ts): on a computer from the hub's side menu to the
@@ -323,6 +324,22 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const inFolder = searching ? "" : view.folder;
 
   const openRow = (thread: string) => { setOpenThread(thread); setPanel("mail"); };
+  // A tapped notification: open that exact email, in its folder (lib/mailOpen.ts). Not in the list yet (Mail was
+  // already open with an older list): fetch once more, then open it.
+  const wanted = useRef("");
+  const refetched = useRef(false);
+  const openWanted = useCallback(() => {
+    const id = wanted.current || takeMailToOpen();
+    if (!id) return;
+    const s = list.find((x) => x.id === id);
+    if (!s) { wanted.current = id; if (!refetched.current) { refetched.current = true; void reload(true); } else { wanted.current = ""; say("That email isn't here anymore."); } return; }
+    wanted.current = ""; refetched.current = false;
+    setQuery(""); setNavOpen(false); setCompose(null);
+    setView({ folder: s.folder, ...(settings.tabs && s.folder === "inbox" ? { category: s.category || "primary" } : {}) });
+    window.setTimeout(() => { setOpenThread(s.thread); setPanel("mail"); }, 0); // after the view change clears the old one
+  }, [list, reload, say, settings.tabs]);
+  useEffect(() => { openWanted(); }, [openWanted]);
+  useEffect(() => onMailToOpen(() => openWanted()), [openWanted]);
   const threadMails = useMemo(() => (openThread ? list.filter((s) => s.thread === openThread && (s.folder !== "trash" || view.folder === "trash" || searching)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []), [openThread, list, view.folder, searching]);
   useEffect(() => { if (openThread && !threadMails.length) setOpenThread(null); }, [openThread, threadMails.length]);
 
