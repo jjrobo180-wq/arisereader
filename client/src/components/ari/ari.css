@@ -1,0 +1,94 @@
+/* The Ari page (LifeAssistant.tsx), in Arise To Do's quiet look: Inter, white, #37352f words, #ebebea hairlines, black
+   buttons, no shadows or gradients. A computer: the hub's menu, the saved chats, then the welcome or the chat. A phone:
+   one screen at a time (the welcome or the chat, and the chats list from the chat button). Class names avoid "bg-",
+   "border" and "ring-" so the hubs' night rules for Tailwind classes leave them alone. */
+.ari {
+  --a-bg: #ffffff; --a-card: #ffffff; --a-raised: #f7f7f5; --a-sunk: #f1f1ef; --a-text: #37352f; --a-strong: #191919;
+  --a-muted: #787774; --a-line: #ebebea; --a-ink: #191919; --a-ink-text: #ffffff; --a-ok: #448361; --a-ok-soft: #e8f1ec;
+  --a-warn-soft: #fbf3db; --a-warn: #8a5a0b; --a-bad: #d44c47;
+  background: var(--a-bg); color: var(--a-text); font: 14px/1.45 Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased; color-scheme: light;
+}
+[data-chat-night="1"] .ari {
+  --a-bg: #191919; --a-card: #202020; --a-raised: #262626; --a-sunk: #2c2c2c; --a-text: #e3e3e1; --a-strong: #ffffff;
+  --a-muted: #9b9a97; --a-line: #2f2f2f; --a-ink: #e3e3e1; --a-ink-text: #191919; --a-ok: #6aae8a; --a-ok-soft: #1f2b24;
+  --a-warn-soft: #2f2716; --a-warn: #e0a84a; --a-bad: #e5736e; color-scheme: dark;
+}
+.ari * { box-sizing: border-box; }
+.ari button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.ari button:disabled { cursor: default; opacity: .45; }
+.ari :focus-visible { outline: 2px solid #2383e2; outline-offset: 2px; border-radius: 6px; }
+.ari input:not([type="checkbox"]), .ari textarea,
+html body [data-dark-island] .ari input:not([type="checkbox"]), html body [data-dark-island] .ari textarea,
+html body [data-light-island] .ari input:not([type="checkbox"]), html body [data-light-island] .ari textarea { background-color: transparent !important; color: var(--a-strong) !important; border: 0 !important; box-shadow: none !important; outline: none !important; font-family: inherit; }
+html body [data-dark-island] .ari input::placeholder, html body [data-dark-island] .ari textarea::placeholder, .ari input::placeholder, .ari textarea::placeholder { color: var(--a-muted) !important; }
+
+/* Layout. */
+.ari-row { display: flex; height: 100%; min-height: 0; }
+.ari-chats { flex: 0 0 260px; padding: 24px 12px; border-right: 1px solid var(--a-line); overflow-y: auto; overscroll-behavior: contain; }
+.ari-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.ari-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ari-col { width: 100%; max-width: 760px; margin: 0 auto; padding: 0 40px; }
+.ari-col.is-chat { max-width: 720px; }
+.ari-corner { position: absolute; top: 14px; right: 16px; display: flex; gap: 2px; z-index: 2; }
+.ari-bar { display: none; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--a-line); padding-top: max(8px, var(--sat, env(safe-area-inset-top, 0px))); }
+@media (max-width: 1023.98px) {
+  .ari-chats.is-side { display: none; }
+  .ari-corner { display: none; }
+  .ari-bar { display: flex; }
+  .ari-col { padding: 0 16px; }
+}
+
+/* Pieces. */
+.ari-ib { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: var(--a-muted); flex: none; }
+.ari-ib.is-big { width: 44px; height: 44px; color: var(--a-text); }
+.ari-ib:hover:not(:disabled) { background: var(--a-sunk); color: var(--a-text); }
+.ari-ib.is-ink, .ari-ib.is-ink:hover:not(:disabled) { background: var(--a-ink); color: var(--a-ink-text); }
+.ari-ib.is-ink:disabled { opacity: 1; }
+.ari-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px !important; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--a-text) !important; background: var(--a-raised) !important; white-space: nowrap; }
+.ari-btn:hover:not(:disabled) { background: var(--a-sunk) !important; }
+.ari-btn.is-main { background: var(--a-ink) !important; color: var(--a-ink-text) !important; }
+.ari-btn.is-small { min-height: 32px; font-size: 13px; }
+.ari-mi { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; padding: 0 4px 0 10px !important; border-radius: 6px; font-size: 14px; text-align: left; color: var(--a-text); }
+.ari-mi:hover, .ari-mi.is-on { background: var(--a-sunk); }
+.ari-mi.is-on { color: var(--a-strong); font-weight: 500; }
+.ari-mi .ari-mi-x { opacity: 0; }
+.ari-mi:hover .ari-mi-x, .ari-mi:focus-within .ari-mi-x { opacity: 1; }
+@media (pointer: coarse) { .ari-mi { min-height: 44px; font-size: 15px; } .ari-mi .ari-mi-x { opacity: 1; } }
+.ari-group { margin: 14px 8px 4px; font-size: 12px; font-weight: 600; color: var(--a-muted); }
+.ari-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; height: 34px; border-radius: 8px; background: var(--a-raised); color: var(--a-muted); }
+.ari-search input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 13px; height: 100%; }
+.ari-avatar { display: grid; place-items: center; flex: none; border-radius: 7px; background: var(--a-ink); color: var(--a-ink-text); font-weight: 700; }
+.ari-h1 { margin: 0; font-size: 36px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: var(--a-strong); }
+@media (max-width: 1023.98px) { .ari-h1 { font-size: 26px; line-height: 1.2; } }
+.ari-sub { margin: 10px 0 0; font-size: 15px; color: var(--a-muted); }
+.ari-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1023.98px) { .ari-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ari-cards > :nth-child(n + 5) { display: none; } }
+.ari-card { text-align: left; padding: 14px 16px !important; border-radius: 10px; box-shadow: 0 0 0 1px var(--a-line); background: var(--a-card) !important; min-height: 44px; }
+.ari-card:hover { background: var(--a-raised) !important; }
+.ari-card b { display: block; font-size: 14px; font-weight: 600; color: var(--a-strong); }
+.ari-card span { display: block; margin-top: 4px; font-size: 13px; color: var(--a-muted); }
+@media (max-width: 1023.98px) { .ari-card { padding: 12px 14px !important; } .ari-card span { font-size: 12.5px; margin-top: 3px; } }
+.ari-ask { display: flex; align-items: flex-end; gap: 4px; padding: 6px; border-radius: 12px; box-shadow: 0 0 0 1px var(--a-line); background: var(--a-card); }
+.ari-ask textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; font-size: 15px; line-height: 22px; padding: 9px 4px; min-height: 40px; max-height: 8rem; }
+.ari-note { margin: 8px 0 0; font-size: 12px; color: var(--a-muted); text-align: center; }
+.ari-you { align-self: flex-end; max-width: 70%; background: var(--a-sunk); color: var(--a-strong); padding: 9px 14px; border-radius: 14px; font-size: 14.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 1023.98px) { .ari-you { max-width: 85%; } }
+.ari-said { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.55; color: var(--a-text); padding-top: 3px; overflow-wrap: anywhere; }
+.ari-said b { color: var(--a-strong); font-weight: 600; }
+.ari-tools { display: flex; flex-wrap: wrap; gap: 2px; margin: 6px 0 0 -8px; font-size: 12px; color: var(--a-muted); }
+.ari-tool { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 8px !important; border-radius: 6px; }
+.ari-tool:hover:not(:disabled) { background: var(--a-sunk); color: var(--a-text); }
+.ari-change { margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 14px; border-radius: 10px; box-shadow: 0 0 0 1px var(--a-line); background: var(--a-card); max-width: 440px; }
+.ari-change.is-undone { opacity: .55; }
+.ari-change.is-undone .ari-change-label { text-decoration: line-through; }
+.ari-tick { width: 24px; height: 24px; border-radius: 999px; background: var(--a-ok-soft); color: var(--a-ok); display: grid; place-items: center; flex: none; }
+.ari-change-label { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--a-strong); font-weight: 600; }
+.ari-fact { display: flex; align-items: flex-start; gap: 8px; min-height: 44px; padding: 8px 12px !important; border-radius: 10px; box-shadow: 0 0 0 1px var(--a-line); text-align: left; }
+.ari-fact:hover { background: var(--a-raised) !important; }
+.ari-meta { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--a-muted); }
+.ari-alert { border-radius: 10px; background: var(--a-warn-soft); color: var(--a-warn); padding: 8px 12px; font-size: 13.5px; }
+.ari-file { display: inline-flex; max-width: 12rem; align-items: center; gap: 4px; border-radius: 8px; background: var(--a-raised); padding: 6px 10px; font-size: 12px; color: var(--a-text); }
+.ari-check { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; border-top: 1px solid var(--a-line); cursor: pointer; }
+.ari-check input { width: 18px; height: 18px; accent-color: var(--a-ink); flex: none; }
+.ari-ask:focus-within { box-shadow: 0 0 0 1px var(--a-muted); }

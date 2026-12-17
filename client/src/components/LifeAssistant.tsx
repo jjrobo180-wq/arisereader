@@ -2,7 +2,11 @@
 // The ✦ button opens a full-screen chat. Each message goes with a short picture of the person (only the areas
 // they share, in Settings here); the changes the AI makes show under its reply, each with Undo.
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent } from "react";
-import { ArrowLeft, Bell, Bookmark, Brain, Check, ChevronRight, Copy, Flag, FileText, Globe, History, Loader2, Mic, Paperclip, Pencil, Plus, RotateCcw, Send, Settings2, Smartphone, Sparkles, Square, Trash2, Undo2, Volume2, X } from "lucide-react";
+import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
+import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
+import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
+import { FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH } from "@shared/todoPlan";
+import "./ari/ari.css";
 import { API_BASE } from "@/lib/queryClient";
 import { useNight } from "@/lib/useNight";
 import { aiAllowed, askAiConsent } from "@/lib/aiConsent";
@@ -525,150 +529,210 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const submit = (e: FormEvent) => { e.preventDefault(); void send(draft); };
   const onPaste = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files || []); if (f.length) { e.preventDefault(); void addFiles(f); } };
   const setPrefs = (fn: (p: AssistantPrefs) => AssistantPrefs) => setData((p: any) => ({ ...p, family: { ...p.family, assistant: fn(p.family.assistant ?? emptyAssistant()) } }));
-  const first = (name || "").split(" ")[0];
   const [phoneAi, setPhoneAi] = useState<LocalStatus>({ available: false, reason: "none" });
   const [dl, setDl] = useState("");
   // Night mode (Day, Night or Automatic) reaches the chat too (Nov 30, 2026: the app went dark, the chat stayed white).
   const night = useNight(hub === "work" ? "work" : "life");
   useEffect(() => { if (open) void localAiStatus().then(setPhoneAi); }, [open, settings]);
-  const sharedCount = useMemo(() => AREAS.filter((a) => shares(prefs, a.id)).length, [prefs]);
+
+  // ---- The Ari page (Dec 16, 2026, the owner's pick: the welcome screen with the chats list beside it) ----
+  // A computer: it sits to the right of the hub's own menu (the menu stays, and tapping it closes Ari), with the saved
+  // chats, then the welcome or the chat. A phone: one screen at a time, and the chat button opens the chats list.
+  const [search, setSearch] = useState("");
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
+  const [sideLeft, setSideLeft] = useState(0);
+  const plan = useTodoPlan();
+  useEffect(() => {
+    if (!open) return;
+    const side = document.querySelector<HTMLElement>("[data-hub-side]");
+    const measure = () => {
+      const w = window.innerWidth >= 1024; setWide(w);
+      const r = side?.getBoundingClientRect();
+      // Only a menu down the left side (not one across the top or bottom, and not a hidden one).
+      setSideLeft(w && r && r.width > 120 && r.width < 420 && r.left < 8 && r.height > window.innerHeight * 0.6 ? Math.round(r.right) : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const leave = () => setOpen(false);
+    side?.addEventListener("click", leave, true);
+    return () => { window.removeEventListener("resize", measure); side?.removeEventListener("click", leave, true); };
+  }, [open]);
+  const groups = useMemo(() => groupChats(chats, new Date(), search), [chats, search]);
+  const cards = hub === "work"
+    ? [{ t: "What's on my plate today?", s: "Your to-dos, meetings and lessons" }, { t: "My meetings this week", s: "From your WorkHub calendar" }, { t: "Remind me to email the team", s: "A to-do with a reminder" },
+       { t: "Which emails need a reply?", s: "From your WorkHub mail" }, { t: "Add a plugin", s: "From the real Plugin Store list", ask: "Which plugins would help me most?" }, { t: "Read this file", s: "Photos, PDFs, Word and Excel", file: true }]
+    : [{ t: "Plan my week", s: "Lays out your to-dos and events by day" }, { t: "What's new in Arise?", s: "Answers from the Arise guide" }, { t: "Log my breakfast", s: "Tell it what you ate, into your food diary", draft: "For breakfast I had " },
+       { t: "How did I sleep?", s: "Your Sleep Score and what changed", ask: "How did I sleep last night?" }, { t: "Add a plugin", s: "From the real Plugin Store list", ask: "Which plugins would help me most?" }, { t: "Read this file", s: "Photos, PDFs, Word and Excel", file: true }];
+  const pickCard = (c: { t: string; ask?: string; draft?: string; file?: boolean }) => {
+    if (c.file) { picker.current?.click(); return; }
+    if (c.draft) { setDraft(c.draft); window.setTimeout(() => box.current?.focus(), 30); return; }
+    void send(c.ask || c.t);
+  };
+  const avatar = (size: number) => <span aria-hidden className="ari-avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.5) }}>A</span>;
+  const pickChat = (c: Chat) => { openChat(c); setSearch(""); };
+  const chatsList = (side: boolean) => <nav aria-label="Saved chats" className={`ari-chats${side ? " is-side" : ""}`} data-testid={side ? "ari-chats-column" : "ai-chat-list"} style={side ? undefined : { flex: "1 1 auto", border: 0, padding: "12px 16px" }}>
+    {side && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 0 0 8px" }}>
+      <h2 style={{ margin: 0, fontSize: 15, fontWeight: 600, color: "var(--a-strong)" }}>Chats</h2>
+      <button type="button" onClick={newChat} aria-label="New chat" data-testid="ai-new-chat" className="ari-ib"><Plus className="h-4 w-4" /></button>
+    </div>}
+    <label className="ari-search" style={side ? { margin: "12px 4px 0" } : { height: 44, borderRadius: 10, fontSize: 15 }}><Search className="h-3.5 w-3.5 shrink-0" />
+      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search chats" aria-label="Search chats" style={side ? undefined : { fontSize: 15 }} /></label>
+    {groups.map((g) => <div key={g.label}><p className="ari-group" style={side ? undefined : { margin: "16px 4px 4px" }}>{g.label}</p>
+      {g.chats.map((c) => <div key={c.id} className={`ari-mi${c.id === chatId && turns.length ? " is-on" : ""}`}>
+        <button type="button" onClick={() => pickChat(c)} style={{ flex: 1, minWidth: 0, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minHeight: "inherit" }}>{c.title}</button>
+        <button type="button" onClick={() => deleteChat(c.id)} aria-label={`Delete chat: ${c.title}`} className="ari-ib ari-mi-x" style={{ width: 28, height: 28 }}><Trash2 className="h-3.5 w-3.5" /></button>
+      </div>)}</div>)}
+    {!chats.length && <p className="ari-group" style={{ fontWeight: 400 }}>No saved chats yet. Chats are kept on this device.</p>}
+    {chats.length > 0 && !groups.length && <p className="ari-group" style={{ fontWeight: 400 }}>No chats match.</p>}
+  </nav>;
+  const askBox = (placeholder: string) => <form onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(e.dataTransfer.files); } }} className="pb-[max(0.75rem,var(--sab-live))] kb-pad-anim">
+    {files.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attached">{files.map((f, k) => <span key={k} className="relative inline-flex items-center">
+      {f.thumb ? <img src={f.thumb} alt={f.name} className="h-14 w-14 rounded-lg object-cover" /> : <span className="ari-file"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>}
+      <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== k))} aria-label={`Remove ${f.name}`} className="ari-ib is-ink" style={{ position: "absolute", right: -6, top: -6, width: 22, height: 22, borderRadius: 999 }}><X className="h-3 w-3" /></button>
+    </span>)}</div>}
+    {talk && <div className="ari-alert mb-2 flex items-center gap-2" style={{ background: "var(--a-raised)", color: "var(--a-text)" }} data-testid="ai-talk" aria-live="polite">
+      {talk === "speaking" ? <Volume2 className="h-4 w-4 shrink-0" /> : <Loader2 className={`h-4 w-4 shrink-0 ${talk === "thinking" ? "animate-spin" : ""}`} />}
+      <span className="flex-1 font-semibold">{talk === "listening" ? "Listening… just talk" : talk === "thinking" ? "Thinking…" : "Speaking… (tap to cut in)"}</span>
+      {talk === "speaking" && <button type="button" onClick={() => { stopSpeaking(); }} className="ari-btn is-small">Skip</button>}
+      <button type="button" onClick={endTalk} data-testid="ai-talk-end" className="ari-btn is-small is-main">End</button>
+    </div>}
+    <div className="ari-ask">
+      <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
+      <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="ari-ib" style={{ width: 40, height: 40 }}><Paperclip className="h-[18px] w-[18px]" /></button>
+      <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onPaste={onPaste} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
+        rows={1} maxLength={8000} placeholder={busy ? "Type to send now…" : placeholder} aria-label="Message" />
+      {canTalk && !draft.trim() && !files.length && !busy && <button type="button" onClick={startTalk} aria-label={talk ? "Stop talking" : "Talk to Ari"} aria-pressed={!!talk} data-testid="ai-mic" className={`ari-ib${talk ? " is-ink" : ""}`} style={{ width: 40, height: 40 }}><Mic className="h-[18px] w-[18px]" /></button>}
+      {busy && !draft.trim() && !files.length
+        ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
+        : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
+    </div>
+    <p className="ari-note">{wide ? usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES) : usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
+  </form>;
+  const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">
+    <h2 style={{ margin: "0 0 6px", fontSize: 24, fontWeight: 700, letterSpacing: "-.01em", color: "var(--a-strong)" }}>What Ari knows</h2>
+    <p style={{ margin: "0 0 16px", color: "var(--a-muted)" }}>Ari sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
+    {hub === "family" && <p className="ari-alert" style={{ marginBottom: 12 }}>This FamilyHub is shared: what Ari remembers here, everyone in it can see. Keep personal things in LifeHub.</p>}
+    {AREAS.filter((a) => (hub === "work" ? ["tasks", "students", "app"].includes(a.id) : a.id !== "students")).map((a) => {
+      const on = shares(prefs, a.id);
+      return <label key={a.id} className="ari-check"><span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 600, color: "var(--a-strong)" }}>{a.label}</span><span style={{ display: "block", fontSize: 13, color: "var(--a-muted)" }}>{a.about}</span></span>
+        <input type="checkbox" checked={on} onChange={() => setPrefs((p) => ({ ...p, share: { ...p.share, [a.id]: !on } }))} /></label>;
+    })}
+    <p className="ari-note" style={{ textAlign: "left" }}>It never sees apps you've locked with your passcode.</p>
+    {phoneAi.reason !== "none" && <label className="ari-check" style={{ marginTop: 16 }}>
+      <Smartphone className="h-5 w-5 shrink-0" style={{ color: "var(--a-muted)" }} />
+      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 600, color: "var(--a-strong)" }}>Answer on this {phoneAi.where === "computer" ? "computer" : "iPhone"} when it can</span>
+        <span style={{ display: "block", fontSize: 13, color: "var(--a-muted)" }}>{phoneAi.available ? `Quick things (to-dos, food, calendar) are answered by ${phoneAi.where === "computer" ? "Chrome's" : "Apple's"} built-in AI, right on this ${phoneAi.where === "computer" ? "computer" : "iPhone"}: private, free and works offline. Bigger questions use the cloud AI.` : localWhy(phoneAi)}</span>
+        {phoneAi.reason === "downloadable" && <button type="button" disabled={!!dl} onClick={(e) => { e.preventDefault(); setDl("0%"); void downloadComputerAi((p) => setDl(`${p}%`)).then((ok) => { setDl(ok ? "" : "Couldn't download it."); void localAiStatus().then(setPhoneAi); }); }} className="ari-btn is-small is-main" style={{ marginTop: 6 }}>{dl ? `Downloading ${dl}` : "Download it"}</button>}</span>
+      <input type="checkbox" checked={prefs.local !== false} disabled={!phoneAi.available} onChange={() => setPrefs((p) => ({ ...p, local: p.local === false }))} />
+    </label>}
+    {checkinsAvailable() && <label className="ari-check">
+      <Bell className="h-5 w-5 shrink-0" style={{ color: "var(--a-muted)" }} />
+      <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontWeight: 600, color: "var(--a-strong)" }}>Check-ins</span>
+        <span style={{ display: "block", fontSize: 13, color: "var(--a-muted)" }}>A few friendly notifications a day (morning, midday, evening): how your day's going, what's left, and how things you mentioned turned out.</span></span>
+      <input type="checkbox" checked={prefs.checkins !== false} onChange={() => { const on = prefs.checkins === false; setPrefs((p) => ({ ...p, checkins: on })); if (on) void askForCheckins(true); }} data-testid="ai-checkins" />
+    </label>}
+    <h3 style={{ margin: "28px 0 4px", fontSize: 15, fontWeight: 600, color: "var(--a-strong)", display: "flex", alignItems: "center", gap: 8 }}><Brain className="h-4 w-4" /> What it remembers</h3>
+    <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--a-muted)" }}>Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
+    {prefs.memory.length ? prefs.memory.map((m) => <div key={m.id} className="ari-mi" style={{ background: "var(--a-raised)", marginBottom: 6, minHeight: 40 }}>
+      <span style={{ flex: 1 }}>{m.text}</span>
+      <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: p.memory.filter((x) => x.id !== m.id) }))} aria-label={`Forget: ${m.text}`} className="ari-ib" style={{ width: 32, height: 32 }}><X className="h-4 w-4" /></button>
+    </div>) : <p className="ari-mi" style={{ background: "var(--a-raised)", color: "var(--a-muted)" }}>Nothing yet.</p>}
+    {prefs.memory.length > 0 && <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: [] }))} className="ari-btn" style={{ marginTop: 8, color: "var(--a-bad)" }}>Forget everything</button>}
+    <p className="ari-note" style={{ textAlign: "left", marginTop: 24 }}>Answers come from our AI providers and can be wrong; check what matters. Food numbers are estimates. For health, money or legal decisions, ask a professional.</p>
+    <button type="button" onClick={() => setSettings(false)} className="ari-btn is-main" style={{ marginTop: 16 }}>Back to the chat</button>
+  </div></div>;
+  const welcome = <div className="ari-scroll" style={{ display: "flex", flexDirection: "column" }}>
+    <div className="ari-col" data-testid="ari-welcome" style={{ flex: 1, display: "flex", flexDirection: "column", justifyContent: "center", gap: wide ? 28 : 12, padding: wide ? "40px 40px" : "24px 16px 0" }}>
+      <div style={{ textAlign: "center", ...(wide ? {} : { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" }) }}>
+        <div style={{ display: "flex", justifyContent: "center", marginBottom: wide ? 18 : 16 }}>{avatar(40)}</div>
+        <h1 className="ari-h1">{greeting(new Date())}.{wide ? " " : <br />}What can I do?</h1>
+        <p className="ari-sub" style={wide ? undefined : { fontSize: 14, marginTop: 8 }}>{todayLine(data.tasks as any[], today())}</p>
+      </div>
+      {wide && askBox("Ask Ari, or tell it what to change…")}
+      <div className="ari-cards" data-testid="ari-cards">{cards.map((c) => <button key={c.t} type="button" className="ari-card" onClick={() => pickCard(c)}><b>{c.t}</b><span>{c.s}</span></button>)}</div>
+      {!wide && <div style={{ marginTop: 4 }}>{askBox("Ask Ari anything…")}</div>}
+      {error && <p className="ari-alert" role="alert">{error}</p>}
+    </div>
+  </div>;
+  const conversation = <>
+    <div ref={list} className="ari-scroll"><div className="ari-col is-chat" style={{ display: "flex", flexDirection: "column", gap: 20, padding: wide ? "64px 40px 24px" : "18px 16px 16px" }}>
+      {turns.map((t, i) => t.role === "user"
+        ? <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+            {t.files?.length ? <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{t.files.map((f, k) => f.thumb
+              ? <img key={k} src={f.thumb} alt={f.name} className="h-20 w-20 rounded-lg object-cover" />
+              : <span key={k} className="ari-file"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>)}</div> : null}
+            {editing === i
+              ? <div className="ari-ask" style={{ width: "85%", flexDirection: "column", alignItems: "stretch" }}>
+                  <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={3} autoFocus aria-label="Edit your message" />
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}><button type="button" onClick={() => setEditing(null)} className="ari-btn is-small">Cancel</button>
+                    <button type="button" onClick={() => resend(i, editText)} disabled={!editText.trim()} className="ari-btn is-small is-main">Send</button></div>
+                </div>
+              : <p className="ari-you" style={{ margin: 0 }}>{t.content}</p>}
+            {editing !== i && <button type="button" onClick={() => { setEditing(i); setEditText(t.content); }} aria-label="Edit this message" className="ari-tool" style={{ fontSize: 12, color: "var(--a-muted)" }}><Pencil className="h-3 w-3" /> Edit</button>}
+          </div>
+        : <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>{avatar(28)}<div className="ari-said">
+            {t.searched && <p className="ari-meta" style={{ margin: "0 0 6px" }}><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
+            {t.onPhone && <p className="ari-meta" style={{ margin: "0 0 6px" }} data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
+            {t.content && <Rich text={t.content} />}
+            {(() => { const fc = cardsOf(t); return fc.length ? <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2" data-testid="ai-fact-cards">
+              {fc.map((c) => <button key={c.ref} type="button" onClick={() => openCard(c)} data-testid="ai-fact-card" className="ari-fact">
+                <span aria-hidden style={{ marginTop: 6, width: 8, height: 8, borderRadius: 999, flex: "none", background: c.tone === "bad" ? "#d44c47" : c.tone === "warn" ? "#cb912f" : c.tone === "ok" ? "#448361" : "var(--a-line)" }} />
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 13, fontWeight: 600, color: "var(--a-strong)" }} className="truncate">{c.title}</span>
+                  {c.lines.map((l, k) => <span key={k} className="truncate" style={{ display: "block", fontSize: 12, color: "var(--a-muted)" }}>{l}</span>)}</span>
+                {c.open.length > 0 && <ChevronRight className="mt-1 h-4 w-4 shrink-0" style={{ color: "var(--a-muted)" }} aria-hidden />}
+              </button>)}
+            </div> : null; })()}
+            {t.changes?.map((c, j) => <div key={j} className={`ari-change${c.undone ? " is-undone" : ""}`} data-testid="ai-change">
+              <span className="ari-tick"><Check className="h-3.5 w-3.5" /></span><span className="ari-change-label">{c.label}</span>
+              {!c.undone && !c.fixed && <button type="button" onClick={() => undo(i, j)} className="ari-btn is-small">Undo</button>}
+            </div>)}
+            {t.content && <div className="ari-tools">
+              <button type="button" onClick={() => void copy(i)} aria-label="Copy the answer" className="ari-tool">{copied === i ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === i ? "Copied" : "Copy"}</button>
+              <button type="button" onClick={() => saveNote(i)} disabled={t.saved} aria-label="Save the answer to Notes" className="ari-tool"><Bookmark className="h-3.5 w-3.5" /> {t.saved ? "Saved" : "Save to Notes"}</button>
+              {i === turns.length - 1 && !busy && <button type="button" onClick={() => regenerate(i)} aria-label="Ask again" className="ari-tool"><RotateCcw className="h-3.5 w-3.5" /> Try again</button>}
+              <button type="button" onClick={() => void report(i)} disabled={t.reported} aria-label="Tell us this answer is wrong" data-testid="ai-report" className="ari-tool"><Flag className="h-3.5 w-3.5" /> {t.reported ? "Thanks, we'll fix it" : "That's wrong"}</button>
+            </div>}
+          </div></div>)}
+      {busy && <p className="ari-meta" style={{ margin: 0, fontSize: 14 }}><Loader2 className="h-4 w-4 animate-spin" /> {turns[turns.length - 1]?.files?.length ? "Reading…" : "Thinking…"}</p>}
+      {error && <p className="ari-alert" role="alert" style={{ margin: 0 }}>{error}</p>}
+    </div></div>
+    <div className="ari-col is-chat" style={{ padding: wide ? "0 40px 20px" : "0 12px 12px" }}>{askBox(wide ? "Ask Ari anything, or paste a link…" : "Ask Ari anything…")}</div>
+  </>;
+  const phoneChats = !wide && showChats && !settings;
 
   return <>
     {!open && <button type="button" onClick={() => void gate().then((ok) => { if (ok) setOpen(true); })} aria-label="Open Arise Intelligence" data-testid="hub-chat-open" data-duo-chrome=""
       className={`fixed right-4 z-40 h-14 w-14 items-center justify-center rounded-full text-white shadow-xl transition active:scale-90 max-sm:hidden sm:inline-flex ${accent}`} style={{ bottom: `calc(max(1.25rem, env(safe-area-inset-bottom)) + ${(lift ? 4.25 : 0) + raiseRem}rem)` }}>
       <Sparkles className="h-6 w-6" />
     </button>}
-    {/* Always solid: some looks make white panels see-through, and the to-dos behind showed through the chat. In night
-        mode it's a dark island (index.css), light otherwise, whatever the theme. */}
-    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="fixed inset-0 kb-sheet ari-sheet-backdrop z-[650] flex items-end justify-end bg-slate-950/20 sm:bg-transparent sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-      <section role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat"
-        className="ari-sheet flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-2xl sm:h-[min(720px,90vh)] sm:w-[440px] sm:rounded-3xl sm:border sm:border-slate-200">
-        <header className="flex items-center gap-2 border-b border-slate-100 px-3 pb-3 pt-[max(0.75rem,var(--sat,env(safe-area-inset-top,0px)))]">
-          {settings
-            ? <button type="button" onClick={() => setSettings(false)} aria-label="Back to the chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></button>
-            : <span className={`ml-1 inline-flex h-9 w-9 items-center justify-center rounded-xl text-white ${accent}`}><Sparkles className="h-5 w-5" /></span>}
-          <div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-900">{settings ? "What Ari knows" : "Ari"}</p><p className="truncate text-xs text-slate-500">{settings ? "Choose what Ari can see and change" : "Arise Intelligence · knows your day, can update your app"}</p></div>
-          {!settings && <button type="button" onClick={() => setShowChats((v) => !v)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className={`inline-flex h-10 w-10 items-center justify-center rounded-xl hover:bg-slate-100 ${showChats ? "bg-slate-100 text-slate-900" : "text-slate-500"}`}><History className="h-5 w-5" /></button>}
-          {!settings && turns.length > 0 && <button type="button" onClick={newChat} aria-label="New chat" data-testid="ai-new-chat" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Plus className="h-5 w-5" /></button>}
-          {!settings && <button type="button" onClick={() => setSettings(true)} aria-label="What Ari knows" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><Settings2 className="h-5 w-5" /></button>}
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+    {/* Always solid, beside the hub's menu on a computer and the whole screen on a phone. In night mode it's charcoal
+        (ari.css), white otherwise, whatever the theme. */}
+    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="fixed inset-0 kb-sheet z-[650]" style={{ left: sideLeft }}>
+      <div role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat" className="ari-sheet flex ari h-[100dvh] w-full flex-col overflow-hidden" style={sideLeft ? { animation: "none" } : undefined}>
+        <header className="ari-bar" data-testid="ari-phone-bar">
+          {phoneChats || settings
+            ? <button type="button" onClick={() => { setShowChats(false); setSettings(false); }} aria-label={settings ? "Back to the chat" : "Close chats"} className="ari-ib is-big"><X className="h-5 w-5" /></button>
+            : <button type="button" onClick={() => setShowChats(true)} aria-label="Saved chats" aria-pressed={showChats} data-testid="ai-chats" className="ari-ib is-big"><MessageCircle className="h-5 w-5" /></button>}
+          <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
+            {!phoneChats && !settings && avatar(22)}<h1 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: "var(--a-strong)" }}>{phoneChats ? "Chats" : settings ? "What Ari knows" : "Ari"}</h1></div>
+          {phoneChats ? <button type="button" onClick={() => { setShowChats(false); setSettings(true); }} aria-label="What Ari knows" className="ari-ib is-big"><Settings2 className="h-5 w-5" /></button>
+            : !settings ? <span style={{ display: "flex" }}><button type="button" onClick={newChat} aria-label="New chat" className="ari-ib is-big"><Plus className="h-5 w-5" /></button>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="ari-ib is-big"><ChevronDown className="h-5 w-5" /></button></span> : <span style={{ width: 44 }} />}
         </header>
-
-        {settings ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
-          <p className="text-sm text-slate-600">Ari sees a short summary of what's on, each time you send a message, so it can answer about your day and make changes for you. Nothing is kept by the AI. Turn off anything you'd rather keep out.</p>
-          {hub === "family" && <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-900">This FamilyHub is shared: what Ari remembers here, everyone in it can see. Keep personal things in LifeHub.</p>}
-          <ul className="mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200">{AREAS.filter((a) => (hub === "work" ? ["tasks", "students", "app"].includes(a.id) : a.id !== "students")).map((a) => {
-            const on = shares(prefs, a.id);
-            return <li key={a.id}><label className="flex min-h-14 cursor-pointer items-center gap-3 px-3.5 py-2">
-              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">{a.label}</span><span className="block text-xs text-slate-500">{a.about}</span></span>
-              <input type="checkbox" checked={on} onChange={() => setPrefs((p) => ({ ...p, share: { ...p.share, [a.id]: !on } }))} className="h-5 w-5 accent-violet-600" />
-            </label></li>;
-          })}</ul>
-          <p className="mt-2 text-xs text-slate-500">It never sees apps you've locked with your passcode.</p>
-          {phoneAi.reason !== "none" && <label className="mt-4 flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2">
-            <Smartphone className="h-5 w-5 shrink-0 text-slate-500" />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">Answer on this {phoneAi.where === "computer" ? "computer" : "iPhone"} when it can</span>
-              <span className="block text-xs text-slate-500">{phoneAi.available ? `Quick things (to-dos, food, calendar) are answered by ${phoneAi.where === "computer" ? "Chrome's" : "Apple's"} built-in AI, right on this ${phoneAi.where === "computer" ? "computer" : "iPhone"}: private, free and works offline. Bigger questions use the cloud AI.` : localWhy(phoneAi)}</span>
-              {phoneAi.reason === "downloadable" && <button type="button" disabled={!!dl} onClick={(e) => { e.preventDefault(); setDl("0%"); void downloadComputerAi((p) => setDl(`${p}%`)).then((ok) => { setDl(ok ? "" : "Couldn't download it."); void localAiStatus().then(setPhoneAi); }); }} className="mt-1.5 min-h-9 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white disabled:opacity-60">{dl ? `Downloading ${dl}` : "Download it"}</button>}</span>
-            <input type="checkbox" checked={prefs.local !== false} disabled={!phoneAi.available} onChange={() => setPrefs((p) => ({ ...p, local: p.local === false }))} className="h-5 w-5 accent-violet-600" />
-          </label>}
-          {checkinsAvailable() && <label className="mt-4 flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 px-3.5 py-2">
-            <Bell className="h-5 w-5 shrink-0 text-slate-500" />
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">Check-ins</span>
-              <span className="block text-xs text-slate-500">A few friendly notifications a day (morning, midday, evening): how your day's going, what's left, and how things you mentioned turned out.</span></span>
-            <input type="checkbox" checked={prefs.checkins !== false} onChange={() => { const on = prefs.checkins === false; setPrefs((p) => ({ ...p, checkins: on })); if (on) void askForCheckins(true); }} className="h-5 w-5 accent-violet-600" data-testid="ai-checkins" />
-          </label>}
-          <h3 className="mt-6 flex items-center gap-2 text-sm font-bold text-slate-900"><Brain className="h-4 w-4" /> What it remembers</h3>
-          <p className="mt-1 text-xs text-slate-500">Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
-          {prefs.memory.length ? <ul className="mt-2 space-y-1.5">{prefs.memory.map((m) => <li key={m.id} className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-800">
-            <span className="flex-1">{m.text}</span>
-            <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: p.memory.filter((x) => x.id !== m.id) }))} aria-label={`Forget: ${m.text}`} className="-mr-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200"><X className="h-4 w-4" /></button>
-          </li>)}</ul> : <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">Nothing yet.</p>}
-          {prefs.memory.length > 0 && <button type="button" onClick={() => setPrefs((p) => ({ ...p, memory: [] }))} className="mt-2 min-h-10 rounded-xl px-2 text-sm font-semibold text-rose-600 hover:bg-rose-50">Forget everything</button>}
-          <p className="mt-6 text-xs leading-5 text-slate-500">Answers come from our AI providers and can be wrong; check what matters. Food numbers are estimates. For health, money or legal decisions, ask a professional.</p>
-        </div> : showChats ? <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4" data-testid="ai-chat-list">
-          <button type="button" onClick={newChat} className={`mb-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white ${accent}`}><Plus className="h-4 w-4" /> New chat</button>
-          {chats.length ? <ul className="space-y-1.5">{chats.map((c) => <li key={c.id} className={`flex items-center gap-1 rounded-2xl border ${c.id === chatId ? "border-slate-400 bg-slate-50" : "border-slate-200"}`}>
-            <button type="button" onClick={() => openChat(c)} className="min-h-12 min-w-0 flex-1 px-3 py-2 text-left">
-              <span className="block truncate text-sm font-semibold text-slate-900">{c.title}</span>
-              <span className="block text-xs text-slate-500">{new Date(c.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} · {c.turns.length} messages</span>
-            </button>
-            <button type="button" onClick={() => deleteChat(c.id)} aria-label={`Delete chat: ${c.title}`} className="mr-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
-          </li>)}</ul> : <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-500">No saved chats yet. Chats are kept on this device.</p>}
-          {chats.length > 0 && <p className="mt-3 text-xs text-slate-500">Chats are kept on this device only (the newest 50).</p>}
-        </div> : <>
-          <div ref={list} className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
-            {!turns.length && <div>
-              <p className="text-lg font-bold text-slate-900">Hi{first ? ` ${first}` : ""}, I'm Ari 👋</p>
-              <p className="mb-3 mt-1 text-sm text-slate-600">Your assistant in Arise Intelligence. I know your whole app: to-dos, calendar, food, workouts, sleep, money and every plugin{sharedCount < AREAS.length ? " you share with me" : ""}. I can change anything, add plugins and switch your theme. Send me photos, screenshots, PDFs, documents or links too.</p>
-              <div className="grid grid-cols-1 gap-2">{(hub === "work" ? WORK_STARTERS : STARTERS).map((s) => <button key={s} type="button" onClick={() => void send(s)} className="min-h-11 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50">{s}</button>)}</div>
-            </div>}
-            {turns.map((t, i) => t.role === "user"
-              ? <div key={i} className="group flex flex-col items-end gap-1">
-                  {t.files?.length ? <div className="flex max-w-[85%] flex-wrap justify-end gap-1.5">{t.files.map((f, k) => f.thumb
-                    ? <img key={k} src={f.thumb} alt={f.name} className="h-20 w-20 rounded-xl object-cover" />
-                    : <span key={k} className="inline-flex max-w-[12rem] items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>)}</div> : null}
-                  {editing === i
-                    ? <div className="w-[85%] rounded-2xl border border-slate-300 p-2">
-                        <textarea value={editText} onChange={(e) => setEditText(e.target.value)} rows={3} autoFocus aria-label="Edit your message" className="w-full resize-none rounded-xl px-2 py-1 text-base outline-none" />
-                        <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditing(null)} className="min-h-9 rounded-lg px-3 text-sm font-semibold text-slate-600 hover:bg-slate-100">Cancel</button>
-                          <button type="button" onClick={() => resend(i, editText)} disabled={!editText.trim()} className={`min-h-9 rounded-lg px-3 text-sm font-semibold text-white disabled:opacity-40 ${accent}`}>Send</button></div>
-                      </div>
-                    : <p className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md px-3.5 py-2 text-sm text-white ${accent}`}>{t.content}</p>}
-                  {editing !== i && <button type="button" onClick={() => { setEditing(i); setEditText(t.content); }} aria-label="Edit this message" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs text-slate-500 hover:bg-slate-100"><Pencil className="h-3 w-3" /> Edit</button>}
-                </div>
-              : <div key={i} className="max-w-[92%] space-y-1.5">
-                  {t.searched && <p className="inline-flex items-center gap-1 text-xs text-slate-500"><Globe className="h-3.5 w-3.5" /> Looked up: {t.searched}</p>}
-                  {t.onPhone && <p className="inline-flex items-center gap-1 text-xs text-slate-500" data-testid="ai-on-phone"><Smartphone className="h-3.5 w-3.5" /> Answered on {t.onPhone === "computer" ? "this computer" : "your iPhone"} · private</p>}
-                  {t.content && <div className="break-words rounded-2xl rounded-bl-md bg-slate-100 px-3.5 py-2.5 text-sm leading-relaxed text-slate-800"><Rich text={t.content} /></div>}
-                  {t.content && <div className="flex flex-wrap gap-0.5 text-xs text-slate-500">
-                    <button type="button" onClick={() => void copy(i)} aria-label="Copy the answer" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100">{copied === i ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === i ? "Copied" : "Copy"}</button>
-                    {<button type="button" onClick={() => saveNote(i)} disabled={t.saved} aria-label="Save the answer to Notes" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100 disabled:opacity-50"><Bookmark className="h-3.5 w-3.5" /> {t.saved ? "Saved" : "Save to Notes"}</button>}
-                    {i === turns.length - 1 && !busy && <button type="button" onClick={() => regenerate(i)} aria-label="Ask again" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100"><RotateCcw className="h-3.5 w-3.5" /> Try again</button>}
-                    <button type="button" onClick={() => void report(i)} disabled={t.reported} aria-label="Tell us this answer is wrong" data-testid="ai-report" className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 hover:bg-slate-100 disabled:opacity-60"><Flag className="h-3.5 w-3.5" /> {t.reported ? "Thanks, we'll fix it" : "That's wrong"}</button>
-                  </div>}
-                  {(() => { const cards = cardsOf(t); return cards.length ? <div className="grid gap-1.5 sm:grid-cols-2" data-testid="ai-fact-cards">
-                    {cards.map((c) => <button key={c.ref} type="button" onClick={() => openCard(c)} data-testid="ai-fact-card"
-                      className={`flex min-h-12 items-start gap-2 rounded-xl border bg-white px-3 py-2 text-left hover:bg-slate-50 ${c.tone === "bad" ? "border-rose-200" : c.tone === "warn" ? "border-amber-200" : c.tone === "ok" ? "border-emerald-200" : "border-slate-200"}`}>
-                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${c.tone === "bad" ? "bg-rose-500" : c.tone === "warn" ? "bg-amber-500" : c.tone === "ok" ? "bg-emerald-500" : "bg-slate-300"}`} aria-hidden />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold text-slate-800">{c.title}</span>
-                        {c.lines.map((l, k) => <span key={k} className={`block truncate text-xs ${k === 0 ? "text-slate-600" : "text-slate-500"}`}>{l}</span>)}</span>
-                      {c.open.length > 0 && <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden />}
-                    </button>)}
-                  </div> : null; })()}
-                  {t.changes?.map((c, j) => <div key={j} className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm ${c.undone ? "border-slate-200 bg-white text-slate-400 line-through" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`} data-testid="ai-change">
-                    <Check className="h-4 w-4 shrink-0" /><span className="flex-1">{c.label}</span>
-                    {!c.undone && !c.fixed && <button type="button" onClick={() => undo(i, j)} className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"><Undo2 className="h-3.5 w-3.5" /> Undo</button>}
-                  </div>)}
-                </div>)}
-            {busy && <p className="inline-flex items-center gap-2 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> {turns[turns.length - 1]?.files?.length ? "Reading…" : "Thinking…"}</p>}
-            {error && <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert">{error}</p>}
-          </div>
-          <form onSubmit={submit} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void addFiles(e.dataTransfer.files); } }} className="border-t border-slate-100 px-3 pb-[max(0.75rem,var(--sab-live))] kb-pad-anim pt-3">
-            {files.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5" data-testid="ai-attached">{files.map((f, k) => <span key={k} className="relative inline-flex items-center">
-              {f.thumb ? <img src={f.thumb} alt={f.name} className="h-14 w-14 rounded-xl object-cover" /> : <span className="inline-flex max-w-[11rem] items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 text-xs text-slate-700"><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></span>}
-              <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== k))} aria-label={`Remove ${f.name}`} className="absolute -right-1.5 -top-1.5 inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-800 text-white"><X className="h-3.5 w-3.5" /></button>
-            </span>)}</div>}
-            {talk && <div className="mb-2 flex items-center gap-2 rounded-2xl bg-violet-50 px-3 py-2 text-sm text-violet-900" data-testid="ai-talk" aria-live="polite">
-              {talk === "speaking" ? <Volume2 className="h-4 w-4 shrink-0" /> : talk === "thinking" ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" /> : <span className="relative flex h-3 w-3 shrink-0"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-violet-400 opacity-75" /><span className="relative inline-flex h-3 w-3 rounded-full bg-violet-600" /></span>}
-              <span className="flex-1 font-semibold">{talk === "listening" ? "Listening… just talk" : talk === "thinking" ? "Thinking…" : "Speaking… (tap to cut in)"}</span>
-              {talk === "speaking" && <button type="button" onClick={() => { stopSpeaking(); }} className="min-h-9 rounded-lg px-2 text-xs font-bold hover:bg-violet-100">Skip</button>}
-              <button type="button" onClick={endTalk} data-testid="ai-talk-end" className="min-h-9 rounded-lg bg-white px-3 text-xs font-bold text-violet-800 shadow-sm">End</button>
-            </div>}
-            <div className="flex items-end gap-2">
-              <input ref={picker} type="file" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.pptx,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf,.log" onChange={(e) => { if (e.target.files) void addFiles(e.target.files); e.target.value = ""; }} data-testid="ai-file-input" />
-              <button type="button" onClick={() => picker.current?.click()} disabled={files.length >= 6} aria-label="Attach a photo, screenshot or file" data-testid="ai-attach" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 disabled:opacity-40"><Paperclip className="h-5 w-5" /></button>
-              <textarea ref={box} value={draft} onChange={(e) => setDraft(e.target.value)} onPaste={onPaste} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(draft); } }}
-                rows={1} maxLength={8000} placeholder={busy ? "Type to send now…" : "Ask anything, or paste a link…"} aria-label="Message"
-                className="max-h-32 min-h-11 flex-1 resize-none rounded-2xl border border-slate-200 px-3.5 py-2.5 text-base outline-none focus:border-slate-400" />
-              {canTalk && !draft.trim() && !files.length && !busy && <button type="button" onClick={startTalk} aria-label={talk ? "Stop talking" : "Talk to Ari"} aria-pressed={!!talk} data-testid="ai-mic" className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${talk ? "bg-violet-600 text-white" : "text-slate-600 hover:bg-slate-100"}`}><Mic className="h-5 w-5" /></button>}
-              {busy && !draft.trim() && !files.length
-                ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white"><Square className="h-4 w-4 fill-current" /></button>
-                : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white disabled:opacity-40 ${accent}`}><Send className="h-5 w-5" /></button>}
+        <div className="ari-row" style={{ flex: 1 }}>
+          {chatsList(true)}
+          <main className="ari-main">
+            <div className="ari-corner">
+              <button type="button" onClick={() => setSettings((v) => !v)} aria-label="What Ari knows" aria-pressed={settings} className="ari-ib"><Settings2 className="h-4 w-4" /></button>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="ari-ib"><X className="h-4 w-4" /></button>
             </div>
-          </form>
-        </>}
-      </section>
+            {settings ? settingsView : phoneChats ? <>
+              {chatsList(false)}
+              <div style={{ padding: "12px 16px 20px", borderTop: "1px solid var(--a-line)" }} className="pb-[max(1.25rem,var(--sab-live))]"><button type="button" onClick={newChat} className="ari-btn is-main" style={{ width: "100%", minHeight: 44, fontSize: 15, fontWeight: 600 }}><Plus className="h-4 w-4" /> New chat</button></div>
+            </> : turns.length ? conversation : welcome}
+          </main>
+        </div>
+      </div>
     </div>}
   </>;
 }
