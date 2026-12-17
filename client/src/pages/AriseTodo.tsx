@@ -100,7 +100,7 @@ import Habits from "@/components/family-hub/Habits";
 import SavingsJars from "@/components/family-hub/SavingsJars";
 import Subscriptions from "@/components/family-hub/Subscriptions";
 import TipCalculator from "@/components/family-hub/TipCalculator";
-import Weather from "@/components/family-hub/Weather";
+import Weather from "@/components/family-hub/weather/WeatherPlan";
 import { ArrowLeftRight as ArrowLeftRightNav, BookOpen as BookOpenNav, Cake as CakeNav, Calculator as CalculatorNav, Car as CarNav, ChefHat as ChefHatNav, CloudSun as CloudSunNav, CreditCard as CreditCardNav, Flower2 as Flower2Nav, Gift as GiftNav, Heart as HeartNav, Mountain as MountainNav, PawPrint as PawPrintNav, Phone as PhoneNav, PiggyBank as PiggyBankNav, Repeat as RepeatNav, Timer as TimerNav, Tv as TvNav, UtensilsCrossed as UtensilsCrossedNav, Wrench as WrenchNav } from "lucide-react";
 import Journal from "@/components/family-hub/Journal";
 import Countdowns from "@/components/family-hub/Countdowns";
