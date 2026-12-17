@@ -21,9 +21,7 @@ import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
-import { SunMoon, Trophy as SportsTrophy } from "lucide-react";
-import { SunMoon, BookCopy as StudyIcon } from "lucide-react";
-import { SunMoon, BookMarked as BibleIcon } from "lucide-react";
+import { SunMoon, Trophy as SportsTrophy, BookCopy as StudyIcon, BookMarked as BibleIcon } from "lucide-react";
 import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
@@ -363,7 +361,9 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "teamchat", label: "Arise Messenger", icon: <MessengerMark className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "safety", label: "Family Safety", icon: <ShieldCheck className="h-4 w-4" /> },
-  { id: "sports", label: "Sports", icon: <SportsTrophy className="h-4 w-4", "bible", "Bible", "study", "Study" /> },
+  { id: "sports", label: "Sports", icon: <SportsTrophy className="h-4 w-4" /> },
+  { id: "study", label: "Study", icon: <StudyIcon className="h-4 w-4" /> },
+  { id: "bible", label: "Bible", icon: <BibleIcon className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -396,7 +396,7 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   admin: <ShieldCheck className="h-4 w-4" />,
   // Arise's own premium plugins show their mark; the rest use their tab's icon (they were blank in the menu).
   quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
-  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, sports: <SportsTrophy className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
+  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, sports: <SportsTrophy className="h-4 w-4" />, study: <StudyIcon className="h-4 w-4" />, bible: <BibleIcon className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
 const tabIcon = (tab: HubTab) => TAB_META.find((t) => t.id === tab)?.icon;
 
