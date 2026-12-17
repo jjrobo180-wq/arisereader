@@ -787,8 +787,15 @@ const CROSS_APPS: readonly Plugin[] = PLUGINS
   .filter((p) => p.hub === "life" && (p.target.kind === "driveApp" || p.target.kind === "dropApp" || p.target.kind === "sheetsApp"))
   .map((p) => ({ ...p, id: `work-${p.id.replace(/^life-/, "")}`, hub: "work" as const, recommendedFor: "life" as const }));
 
+/** News, Today in history, What's trending and Dictionary in WorkHub too (the owner, Dec 16, 2026: every hub). They
+ *  open inside WorkHub (#/pro?app=news…, components/teacher-hub/WorkReadsApp.tsx) and keep WorkHub's own topics,
+ *  saved reads and words (workspace.reads); News alerts are in WorkHub's Notifications. */
+const CROSS_READS: readonly Plugin[] = PLUGINS
+  .filter((p) => /^life-(news|history|trending|dictionary)$/.test(p.id))
+  .map((p) => { const app = p.id.slice(5); return { ...p, id: `work-${app}`, hub: "work" as const, recommendedFor: "life" as const, target: { kind: "officeApp" as const, id: `work-${app}`, href: `#/pro?app=${app}` } }; });
+
 // LifeHub already has its own full Link page, so the WorkHub one isn't mirrored back.
-const CROSS_PLUGINS: readonly Plugin[] = [...KIT_DEFS.filter((d) => d.id !== "link-page").map(crossKitPlugin), ...CROSS_APPS];
+const CROSS_PLUGINS: readonly Plugin[] = [...KIT_DEFS.filter((d) => d.id !== "link-page").map(crossKitPlugin), ...CROSS_APPS, ...CROSS_READS];
 
 /** Everything on offer anywhere: built-for-this-hub plus crossed-over. A function, not a const, so
  *  the lookups defined above can call it without depending on declaration order. */

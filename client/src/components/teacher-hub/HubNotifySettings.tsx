@@ -8,6 +8,8 @@ import HubNotifications from "./HubNotifications";
 import { Card } from "./ui";
 import { PluginNotificationsCard } from "@/components/PluginNotify";
 import { WorkSmartNotifications } from "@/components/family-hub/SmartNotifications";
+import { NewsAlertsEditor } from "@/components/family-hub/NotificationSettings";
+import { cleanWorkReads } from "@shared/workReads";
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
@@ -41,6 +43,8 @@ export default function HubNotifySettings({ token, workspace, setWorkspace, devi
   const minutesLabel = (n: number) => (n === 60 ? "1 hr" : `${n} min`);
   const [h, m] = prefs.morning.time.split(":").map(Number);
   const sub = (n: HubNotify["headsUp"]) => n.on && (n.events || n.tasks || n.meetings);
+  const newsOn = (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-news");
+  const reads = cleanWorkReads((workspace as any).reads);
 
   return <div className="space-y-4" data-testid="hub-notify-settings">
     <HubVacationCard workspace={workspace} setWorkspace={setWorkspace} />
@@ -49,6 +53,11 @@ export default function HubNotifySettings({ token, workspace, setWorkspace, devi
     {/* Smart notifications (Dec 13, 2026): WorkHub's check-ins on today's timeline, to change (family-hub/SmartNotifications.tsx). */}
     <WorkSmartNotifications workspace={workspace} setWorkspace={(fn) => setWorkspace((w) => fn(w))} today={localToday()} Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
     <PluginNotificationsCard Frame={({ title, children }) => <Card title={title}>{children}</Card>} />
+    {/* News alerts (Dec 16, 2026): once News is added to WorkHub, the same choices as LifeHub's. */}
+    {newsOn && <Card title="News" collapseKey={inModal ? undefined : "hub-news-alerts"}>
+      <NewsAlertsEditor alerts={prefs.news} setAlerts={(fn) => set((p) => ({ ...p, news: fn(p.news) }))} follows={reads.news.follows ?? []} hasTown={!!reads.news.place}
+        setFollows={(follows) => setWorkspace((w) => { const cur = cleanWorkReads((w as any).reads); return { ...w, reads: { ...cur, news: { ...cur.news, follows } } } as Workspace; })} />
+    </Card>}
     <Card title="Which reminders" collapseKey={inModal ? undefined : "home-reminders"}>
       <p className="mb-1 text-sm text-slate-600">Pick the reminders you want and when they arrive. Your choices are saved to your account and work on every device where notifications are on.</p>
       <ul className="divide-y divide-slate-100">

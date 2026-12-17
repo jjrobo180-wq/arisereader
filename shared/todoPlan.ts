@@ -47,6 +47,7 @@ export const AI_LIMIT = "todo_ai_limit";
 /** Docs, Slides, Sheets and Designs were one plugin (WorkHub Essentials) until Dec 11, 2026: together they still
  *  count as one of Free's apps, so splitting them up takes nothing away. */
 const ESSENTIAL = /^(life|work)-office-(doc|slides|sheet|design|home)$/;
+const WORK_READS_ID = /^work-(news|history|trending|dictionary)$/;
 const DAILY_READS = new Set<string>(["news", "history", "trending", "dictionary"]);
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
@@ -86,7 +87,8 @@ export function workApps(workspace: unknown): string[] {
     ...WORK_ADD_ON_TABS.filter((tab) => isTabOn(tab, visible)).map((tab) => `tab:${tab}`),
     ...(w.widgetsOn ? ["widget:board"] : []),
     ...uniq(w.notesInstalled).filter((id) => !!notesAppPlugin("work", id)).map((id) => `notes:${id}`),
-    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : id}`)),
+    // News, Today in history, What's trending and Dictionary count as one, as in LifeHub (Dec 16, 2026).
+    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : WORK_READS_ID.test(id) ? "reads" : id}`)),
     ...(w.driveInstalled ? ["drive"] : []),
     ...(w.dropInstalled ? ["drop"] : []),
     ...uniq(w.kitInstalled).filter((id) => kitHub(id) === "work").map((id) => `kit:${id}`),

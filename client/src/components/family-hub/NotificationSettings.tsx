@@ -101,32 +101,8 @@ export default function NotificationSettings({ family, setFamily, today, say }: 
       </Panel>
 
       <Panel eyebrow="Headlines" title="News">
-        <ul className="divide-y divide-slate-100" data-testid="notify-news">
-          <Row icon={<Newspaper size={18} />} tint="bg-sky-50 text-sky-600" title="News headlines" detail="A current headline, spread through the day"
-            on={prefs.news.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, on } }))}>
-            <Field label="How many a day"><Stepper value={prefs.news.perDay} min={1} max={NEWS_MAX} unit="headline" onChange={(perDay) => set((p) => ({ ...p, news: { ...p.news, perDay } }))} /></Field>
-            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={prefs.news.topic} onChange={(e) => set((p) => ({ ...p, news: { ...p.news, topic: e.target.value } }))} aria-label="Headline topic">
-              <option value="mine">My topics, taking turns</option>
-              {NEWS_TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-            </select></Field>
-            {prefs.news.topic === "local" && !family.news.place && <p className="text-xs font-semibold text-amber-700">Set your town in News (Topics) for local headlines. Until then you'll get top stories.</p>}
-            <Window from={prefs.news.from} until={prefs.news.until} count={prefs.news.perDay} onChange={(from, until) => set((p) => ({ ...p, news: { ...p.news, from, until } }))} />
-          </Row>
-          <Row icon={<Sun size={18} />} tint="bg-amber-50 text-amber-600" title="Morning news brief" detail="The top three stories in one note"
-            on={prefs.news.brief.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, brief: { ...p.news.brief, on } } }))}>
-            <Field label="Send at"><input type="time" className={timeInput} value={prefs.news.brief.time} onChange={(e) => e.target.value && set((p) => ({ ...p, news: { ...p.news, brief: { ...p.news.brief, time: e.target.value } } }))} /></Field>
-          </Row>
-          <Row icon={<Hash size={18} />} tint="bg-indigo-50 text-indigo-600" title="Words you follow" detail={(family.news.follows ?? []).length ? `New stories about ${(family.news.follows ?? []).slice(0, 3).join(", ")}${(family.news.follows ?? []).length > 3 ? "…" : ""}` : "Follow a team, a company or a place in News"}
-            on={prefs.news.follow.on} onChange={(on) => set((p) => ({ ...p, news: { ...p.news, follow: { ...p.news.follow, on } } }))}>
-            <Field label="Each word, at most"><Stepper value={prefs.news.follow.perDay} min={1} max={FOLLOW_MAX} unit="alert" onChange={(perDay) => set((p) => ({ ...p, news: { ...p.news, follow: { ...p.news.follow, perDay } } }))} /></Field>
-            <FollowWords words={family.news.follows ?? []} onChange={(follows) => setFamily((f) => ({ ...f, news: { ...f.news, follows } }))} />
-            <p className="text-xs leading-5 text-slate-500">Only stories from the last day, sent between the headline times above.</p>
-          </Row>
-        </ul>
-        {(prefs.news.on || prefs.news.brief.on || prefs.news.follow.on) && <div className="mt-4 border-t border-slate-100 pt-4">
-          <p className="mb-2 text-xs font-bold text-slate-600">News days</p>
-          <Days value={prefs.news.days} onChange={(days) => set((p) => ({ ...p, news: { ...p.news, days } }))} />
-        </div>}
+        <NewsAlertsEditor alerts={prefs.news} setAlerts={(fn) => set((p) => ({ ...p, news: fn(p.news) }))} follows={family.news.follows ?? []} hasTown={!!family.news.place}
+          setFollows={(follows) => setFamily((f) => ({ ...f, news: { ...f.news, follows } }))} />
       </Panel>
     </div>
 
@@ -295,6 +271,41 @@ function Check({ on, label, onChange }: { on: boolean; label: string; onChange: 
   return <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
     <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} className="h-5 w-5 rounded accent-[#6e5ae0]" />{label}
   </label>;
+}
+
+/** News alerts: headlines, the morning brief, words followed, and which days. LifeHub's Notifications and WorkHub's
+ *  (components/teacher-hub/HubNotifySettings.tsx) both use it (Dec 16, 2026). */
+export function NewsAlertsEditor({ alerts: a, setAlerts, follows, setFollows, hasTown }: {
+  alerts: NotifyPrefs["news"]; setAlerts: (fn: (n: NotifyPrefs["news"]) => NotifyPrefs["news"]) => void; follows: string[]; setFollows: (f: string[]) => void; hasTown: boolean;
+}) {
+  return <>
+        <ul className="divide-y divide-slate-100" data-testid="notify-news">
+          <Row icon={<Newspaper size={18} />} tint="bg-sky-50 text-sky-600" title="News headlines" detail="A current headline, spread through the day"
+            on={a.on} onChange={(on) => setAlerts((n) => ({ ...n, on }))}>
+            <Field label="How many a day"><Stepper value={a.perDay} min={1} max={NEWS_MAX} unit="headline" onChange={(perDay) => setAlerts((n) => ({ ...n, perDay }))} /></Field>
+            <Field label="Topic"><select className={inputClass + " !min-h-10 !w-auto"} value={a.topic} onChange={(e) => setAlerts((n) => ({ ...n, topic: e.target.value }))} aria-label="Headline topic">
+              <option value="mine">My topics, taking turns</option>
+              {NEWS_TOPICS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select></Field>
+            {a.topic === "local" && !hasTown && <p className="text-xs font-semibold text-amber-700">Set your town in News (Topics) for local headlines. Until then you'll get top stories.</p>}
+            <Window from={a.from} until={a.until} count={a.perDay} onChange={(from, until) => setAlerts((n) => ({ ...n, from, until }))} />
+          </Row>
+          <Row icon={<Sun size={18} />} tint="bg-amber-50 text-amber-600" title="Morning news brief" detail="The top three stories in one note"
+            on={a.brief.on} onChange={(on) => setAlerts((n) => ({ ...n, brief: { ...n.brief, on } }))}>
+            <Field label="Send at"><input type="time" className={timeInput} value={a.brief.time} onChange={(e) => e.target.value && setAlerts((n) => ({ ...n, brief: { ...n.brief, time: e.target.value } }))} /></Field>
+          </Row>
+          <Row icon={<Hash size={18} />} tint="bg-indigo-50 text-indigo-600" title="Words you follow" detail={follows.length ? `New stories about ${follows.slice(0, 3).join(", ")}${follows.length > 3 ? "…" : ""}` : "Follow a team, a company or a place in News"}
+            on={a.follow.on} onChange={(on) => setAlerts((n) => ({ ...n, follow: { ...n.follow, on } }))}>
+            <Field label="Each word, at most"><Stepper value={a.follow.perDay} min={1} max={FOLLOW_MAX} unit="alert" onChange={(perDay) => setAlerts((n) => ({ ...n, follow: { ...n.follow, perDay } }))} /></Field>
+            <FollowWords words={follows} onChange={setFollows} />
+            <p className="text-xs leading-5 text-slate-500">Only stories from the last day, sent between the headline times above.</p>
+          </Row>
+        </ul>
+        {(a.on || a.brief.on || a.follow.on) && <div className="mt-4 border-t border-slate-100 pt-4">
+          <p className="mb-2 text-xs font-bold text-slate-600">News days</p>
+          <Days value={a.days} onChange={(days) => setAlerts((n) => ({ ...n, days }))} />
+        </div>}
+  </>;
 }
 
 /** The words followed in News, to add to or take off right here. */

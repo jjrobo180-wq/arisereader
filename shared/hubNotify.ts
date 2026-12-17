@@ -4,6 +4,8 @@
 // summary any time from 7:00, and a heads-up 15 minutes before an event. The new heads-ups
 // (timed to-dos, meetings) are on too, because they only ever fire for things with a start time.
 
+import { cleanNotify, defaultNotify, type NotifyPrefs } from "./todoNotify";
+
 export type HubNotify = {
   /** The morning summary: sent from this time ("HH:MM", 24-hour) for the next five hours, once a day. */
   morning: { on: boolean; time: string };
@@ -13,6 +15,8 @@ export type HubNotify = {
    *  the last day off; "" = until it's turned off). WorkHub's reminders, its iPhone reminders and anything else
    *  sent to WorkHub stop; LifeHub and FamilyHub carry on. */
   vacation: { on: boolean; until: string };
+  /** News alerts (Dec 16, 2026), the same choices as LifeHub's (shared/todoNotify.ts), for WorkHub's News plugin. */
+  news: NotifyPrefs["news"];
 };
 
 export const HUB_HEADS_UP_CHOICES = [5, 10, 15, 30, 60] as const;
@@ -22,6 +26,7 @@ export const defaultHubNotify = (): HubNotify => ({
   morning: { on: true, time: "07:00" },
   headsUp: { on: true, minutes: 15, events: true, tasks: true, meetings: true },
   vacation: { on: false, until: "" },
+  news: defaultNotify().news,
 });
 
 const obj = (v: unknown): Record<string, any> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, any>) : {});
@@ -41,6 +46,7 @@ export function cleanHubNotify(raw: unknown): HubNotify {
       events: bool(h.events, true), tasks: bool(h.tasks, true), meetings: bool(h.meetings, true),
     },
     vacation: { on: bool(v.on, false), until: typeof v.until === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.until) ? v.until : "" },
+    news: cleanNotify({ news: r.news }).news,
   };
 }
 

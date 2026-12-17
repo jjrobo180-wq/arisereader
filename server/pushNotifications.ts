@@ -148,7 +148,7 @@ export async function sendDueHubReminders(nowMs = Date.now()): Promise<number> {
     for (const space of spaces || []) {
       const workspace = normalizeWorkspace((space as any).workspace);
       for (const row of devicesOf.get(Number((space as any).teacher_id)) || []) {
-        sentCount += await sendTo(row, dueHubReminders(workspace, nowMs, row.time_zone || "UTC", row.sent || {}), nowMs, keys);
+        sentCount += await sendTo(row, await withHeadlines(dueHubReminders(workspace, nowMs, row.time_zone || "UTC", row.sent || {})), nowMs, keys);
       }
     }
   }

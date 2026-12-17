@@ -183,6 +183,8 @@ import HubQuickAddStudent, { AddStudentButton } from "@/components/teacher-hub/H
 import type { WizardState } from "@/components/teacher-hub/HubMeetingSteps";
 import { STEP_COUNT, resumeStep, stepsDone } from "@shared/meetingSteps";
 import HubNotifySettings from "@/components/teacher-hub/HubNotifySettings";
+import { isWorkRead, type WorkRead } from "@shared/workReads";
+const WorkReadsApp = lazy(() => import("@/components/teacher-hub/WorkReadsApp"));
 import { NotificationBell } from "@/components/NotificationBell";
 import { workAlerts } from "@shared/hubAlerts";
 import HubImport, { localDay } from "@/components/teacher-hub/HubImport";
@@ -874,6 +876,9 @@ function TeacherHubPage() {
         const focus = params.get("focus");
         if (focus) scrollToFocus(focus);
         if (!task && !focus) window.scrollTo({ top: 0 });
+      } else if (go === "notifications") {
+        // News's bell (components/family-hub/reads/ReadsKit.tsx): WorkHub's Notification settings.
+        setNotifyOpen(true);
       } else if (go === "pro") {
         // A premium plugin (Para Team, Arise Sign…): opened inside WorkHub, menu and all.
         const app = (params.get("app") || "").replace(/[^a-z0-9-]/gi, "");
@@ -2054,6 +2059,8 @@ function TeacherHubPage() {
               <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}>
                 {kitOpen === "in:notes"
                   ? <NotesInWork night={night} picked={(workspace as any).superPages?.arisenotes} savePicked={(ids) => setWorkspace((p) => ({ ...p, superPages: { ...((p as any).superPages ?? {}), arisenotes: ids } } as any))} />
+                  // News, Today in history, What's trending and Dictionary (Dec 16, 2026), on WorkHub's own copy.
+                  : isWorkRead(kitOpen.slice("in:pro:".length)) ? <WorkReadsApp id={kitOpen.slice("in:pro:".length) as WorkRead} workspace={workspace} setWorkspace={setWorkspace} say={(m) => toasts.show(m, [])} />
                   : <ProAppInHub id={kitOpen.slice("in:pro:".length)} onClose={closeApps} games={myGameIds} onMoreGames={() => { closeApps(); setStoreOpenApp("@arcade"); setStore(true); }} />}
               </Suspense>
             </div>

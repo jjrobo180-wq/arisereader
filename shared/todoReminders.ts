@@ -15,6 +15,7 @@ import { addDays, billDue, choreDueOn, choreDoneOn, cleanFamily, eventsOn, isOn,
 import { localParts, MORNING_UNTIL_HOUR, type HubReminder } from "./hubReminders";
 import { pollOpen } from "./todoShare";
 import { FOLLOW_UPS, FOLLOW_UP_EVERY, fromMinutes, inQuiet, spreadTimes, toMinutes as clockMinutes, SEND_WINDOW_MINUTES, type Weekday } from "./todoNotify";
+import { newsReminders } from "./newsReminders";
 import { caloriesLeft, dayTotals, goalsFor, healthPeople, ME_ID } from "./familyHealth";
 import { dosesOn, needsRefill } from "./pills";
 import { cycleSummary } from "./familyCycle";
@@ -285,31 +286,8 @@ export function dueTodoReminders(workspace: unknown, nowMs: number, timeZone: st
       out.push({ key, title: "How was today?", body: "Take five seconds to log your mood.", url: logLink(TODO_REMINDER_URL, "mood", "mood", member.id) });
     }
   }
-  const newsDay = prefs.news.days.includes(weekday);
-  if (prefs.news.on && newsDay) {
-    // "mine": each headline from the next of the topics picked in News (Local only once a town is set).
-    const mine = family.news.topics.filter((t) => t !== "local" || !!family.news.place);
-    spreadTimes(prefs.news.from, prefs.news.until, prefs.news.perDay).forEach((at, index) => {
-      const key = `todo:news:${date}:${index}`;
-      if (sent[key] || !now(at)) return;
-      const topic = prefs.news.topic === "mine" ? (mine[index % Math.max(1, mine.length)] || "top") : prefs.news.topic;
-      out.push({ key, title: "News", body: "", url: goUrl("news"), news: { topic, place: family.news.place, index, mode: "headline" } });
-    });
-  }
-  if (prefs.news.brief.on && newsDay) {
-    const key = `todo:newsbrief:${date}`;
-    if (!sent[key] && now(prefs.news.brief.time)) out.push({ key, title: "Your morning news", body: "", url: goUrl("news"), news: { topic: "top", place: family.news.place, index: 0, mode: "brief" } });
-  }
-  if (prefs.news.follow.on && newsDay) {
-    // Words followed in News: each one's fresh stories, at most `perDay` a day, spread through the news window.
-    for (const word of family.news.follows ?? []) {
-      spreadTimes(prefs.news.from, prefs.news.until, prefs.news.follow.perDay).forEach((at, index) => {
-        const key = `todo:newsfollow:${date}:${word.toLowerCase()}:${index}`;
-        if (sent[key] || !now(at)) return;
-        out.push({ key, title: word, body: "", url: goUrl("news"), news: { topic: "search", place: word, index, mode: "follow" } });
-      });
-    }
-  }
+  out.push(...newsReminders(prefs.news, family.news, { date, weekday, sent, now, url: goUrl("news") }));
+
   if (prefs.evening.on) {
     const key = `todo:evening:${date}`;
     if (!sent[key] && now(prefs.evening.time)) {

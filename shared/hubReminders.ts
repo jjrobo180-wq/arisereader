@@ -7,9 +7,12 @@ import { clock12, type Workspace } from "./teacherHub";
 import { HUB_MORNING_WINDOW_MINUTES, cleanHubNotify, onVacation } from "./hubNotify";
 import { iepReminders } from "./hubIep";
 import { dailyReminderPlan, dueDailyReminders } from "./dailyCheckins";
-import { SEND_WINDOW_MINUTES as SEND_WINDOW } from "./todoNotify";
+import { SEND_WINDOW_MINUTES as SEND_WINDOW, type Weekday } from "./todoNotify";
+import { newsReminders } from "./newsReminders";
+import { cleanWorkReads } from "./workReads";
 
-export type HubReminder = { key: string; title: string; body: string; url: string };
+/** `news`: a News alert whose headline the server fills in (shared/newsReminders.ts). */
+export type HubReminder = { key: string; title: string; body: string; url: string; news?: { topic: string; place: string; index: number; mode?: "headline" | "brief" | "follow" } };
 
 export const HUB_REMINDER_URL = "/#/workhub";
 export const EVENT_HEADS_UP_MINUTES = 15;
@@ -128,6 +131,12 @@ export function dueHubReminders(workspace: Workspace, nowMs: number, timeZone: s
         out.push({ key, title: "Today in your Arise WorkHub", body: `${bits.join(", ")}.${next}`, url: HUB_REMINDER_URL });
       }
     }
+  }
+  // News alerts for WorkHub's News plugin (Dec 16, 2026): only once News is added to WorkHub.
+  if (((workspace as any).sheetsInstalled ?? []).includes?.("work-news")) {
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() as Weekday;
+    const now = (hm: string) => { const at = toMinutes(hm); return at !== null && minutes >= at && minutes < at + SEND_WINDOW; };
+    out.push(...newsReminders(prefs.news, cleanWorkReads((workspace as any).reads).news, { date, weekday, sent, now, url: `${HUB_REMINDER_URL}?go=pro&app=news`, keyPrefix: "work:" }));
   }
   // IEP: progress checks coming up or missed, and IEP and reevaluation dates getting close (shared/hubIep.ts).
   if (prefs.morning.on && minutes >= from) {
