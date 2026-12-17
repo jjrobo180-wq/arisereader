@@ -21,7 +21,7 @@ import { keepMenuStill, noteMenuOpen, useMenuUse } from "@/lib/menuUse";
 import CustomizeSheet, { CustomizeGroup } from "@/components/CustomizeSheet";
 import DuoControls, { DuoHeaderButton } from "@/components/DuoControls";
 import { Palmtree, Lightbulb, NotebookPen, Bell, Columns2, LayoutGrid, PanelLeft, Palette, DoorOpen, Newspaper } from "lucide-react";
-import { SunMoon } from "lucide-react";
+import { SunMoon, BookCopy as StudyIcon } from "lucide-react";
 import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
@@ -283,6 +283,7 @@ import HubHallPasses from "@/components/teacher-hub/HubHallPasses";
 import ScreenFeed from "@/components/family-hub/ScreenFeed";
 import Wartime from "@/components/Wartime";
 import FamilySafety from "@/components/family-hub/FamilySafety";
+import StudyApp from "@/components/study/StudyApp";
 import Spinners from "@/components/Spinners";
 import OnlineQuizzes from "@/components/OnlineQuizzes";
 import TeamChat from "@/components/TeamChat";
@@ -357,6 +358,7 @@ const TAB_META: Array<{ id: HubTab; label: string; icon: ReactNode }> = [
   { id: "teamchat", label: "Arise Messenger", icon: <MessengerMark className="h-4 w-4" /> },
   { id: "checkin", label: "Daily Check-in", icon: <CircleCheckBig className="h-4 w-4" /> },
   { id: "safety", label: "Family Safety", icon: <ShieldCheck className="h-4 w-4" /> },
+  { id: "study", label: "Study", icon: <StudyIcon className="h-4 w-4" /> },
   { id: "attendance", label: "Attendance", icon: <ClipboardCheck className="h-4 w-4" /> },
   { id: "gradebook", label: "Gradebook", icon: <GraduationCap className="h-4 w-4" /> },
   { id: "wall", label: "Student wall", icon: <Newspaper className="h-4 w-4" /> },
@@ -389,7 +391,7 @@ const GROUP_ICON: Record<HubGroupId, ReactNode> = {
   admin: <ShieldCheck className="h-4 w-4" />,
   // Arise's own premium plugins show their mark; the rest use their tab's icon (they were blank in the menu).
   quizzes: <QuizzesMark className="h-5 w-5" />, teamchat: <MessengerMark className="h-5 w-5" />, stepquizzes: <ClipboardCheck className="h-4 w-4" />,
-  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
+  retakes: <ClipboardCheck className="h-4 w-4" />, screen: <Clapperboard className="h-4 w-4" />, wartime: <Swords className="h-4 w-4" />, safety: <ShieldCheck className="h-4 w-4" />, study: <StudyIcon className="h-4 w-4" />, spinners: <Disc3 className="h-4 w-4" />, checkin: <CircleCheckBig className="h-4 w-4" />,
 };
 const tabIcon = (tab: HubTab) => TAB_META.find((t) => t.id === tab)?.icon;
 
@@ -2426,6 +2428,7 @@ function TeacherHubPage() {
           {tab === "teamchat" && <TeamChat token={token} hub="work" />}
           {tab === "checkin" && <DailyCheckinPage input={workDaily} />}
           {tab === "safety" && <FamilySafety inHub say={(t) => toasts.show(t, [])} />}
+          {tab === "study" && <StudyApp say={(t) => toasts.show(t, [])} today={TODAY()} />}
           {tab === "wartime" && <Wartime say={(t) => toasts.show(t, [])} token={token} userId={user?.id} today={TODAY()} daily={workspace.daily} setDaily={(fn) => setWorkspace((w) => ({ ...w, daily: fn(w.daily) }))} />}
           {tab === "attendance" && <><HubClassAttendance />{workspace.attendance.length > 0 && <EarlierRecords label="the earlier attendance list"><Attendance workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} exportAttendance={exportAttendance} /></EarlierRecords>}</>}
           {tab === "gradebook" && <><HubClassGradebook />{(workspace.assignments.length > 0 || workspace.gradeScores.length > 0) && <EarlierRecords label="the earlier gradebook"><Gradebook workspace={workspace} setWorkspace={setWorkspace} remove={remove} studentOptions={studentOptions} /></EarlierRecords>}</>}

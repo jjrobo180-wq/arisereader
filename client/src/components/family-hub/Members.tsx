@@ -1,5 +1,6 @@
 // Family & settings: who's in the family, and which parts of the hub are switched on.
 import { useState, type FormEvent, type ReactNode } from "react";
+import { BookCopy as StudyCopy } from "lucide-react";
 import { Rocket, BadgeCheck as BadgeCheckIcon4, Sunrise as SunriseMind, Smartphone as SmartphoneFeed, Globe2 as WikiGlobe, Swords as WarSwords, Clapperboard as ScreenClapper, HeartPulse as HealthLitePulse, Disc3 as SpinnerDisc, CircleCheckBig as CheckinCircle, ClipboardCheck, MessagesSquare } from "lucide-react";
 import { Share2, Apple, BookMarked, CalendarDays, Check, Droplets, History, Hourglass, NotebookPen, Pill, Newspaper, Quote, ShoppingCart, SmilePlus, Target, Pencil, Plane, Plus, Smile, Sparkles, StickyNote, Trash2, TrendingUp, UserPlus, Vote, Wallet, Wind, Shuffle, HeartHandshake, BookOpen, Link2, Users } from "lucide-react";
 import { MEMBER_COLORS, isOn, orderedToggleable, type FamilySection, type Member } from "@shared/familyHub";
@@ -26,6 +27,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   wartime: { label: "Wartime", detail: "Relive World War II on the same day it happened, every day", icon: <WarSwords size={17} /> },
   feed: { label: "Arise Feed", detail: "Your whole week as a swipe feed that never ends: to-dos, events, health, money, Life Score", icon: <SmartphoneFeed size={17} /> },
   safety: { label: "Family Safety", detail: "See where your family is, arrival alerts, driving reports and SOS", icon: <SafetyShield size={17} /> },
+  study: { label: "Study", detail: "Flashcards, Learn and Match for any set, with what to study today", icon: <StudyCopy size={17} /> },
   mindset: { label: "Mindset", detail: "A swipe feed made for you: quotes, advice, faith, dreams and wins", icon: <SunriseMind size={17} /> },
   tasks: { label: "Tasks", detail: "Your to-do lists", icon: null },
   start: { label: "Getting started", detail: "A guide to everything in LifeHub", icon: <Rocket size={17} /> },

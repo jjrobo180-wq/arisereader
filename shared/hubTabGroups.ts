@@ -87,7 +87,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety",
+  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", study: "Study",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };
