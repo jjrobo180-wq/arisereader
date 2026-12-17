@@ -59,7 +59,7 @@ import TodayInHistory from "@/components/family-hub/TodayInHistory";
 import Trending from "@/components/family-hub/Trending";
 import Trips from "@/components/family-hub/Trips";
 import Warranties from "@/components/family-hub/Warranties";
-import Weather from "@/components/family-hub/Weather";
+import Weather from "@/components/family-hub/weather/WeatherPlan";
 import WorkoutLog from "@/components/family-hub/WorkoutLog";
 import WorldClock from "@/components/family-hub/WorldClock";
 import LifeScoreApp from "@/components/family-hub/LifeScoreApp";
