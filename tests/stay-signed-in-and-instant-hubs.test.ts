@@ -72,7 +72,7 @@ test("the A.R.I.S.E. plugins are named Arise now, and a saved shortcut picks up 
   const { ASSISTANT_SYSTEM, LOCAL_SYSTEM } = await import("../shared/lifeAssistant");
   assert.match(ASSISTANT_SYSTEM, /^You are Ari, the personal assistant in Arise Intelligence/);
   assert.match(LOCAL_SYSTEM, /^You are Ari \(Arise Intelligence\)/);
-  assert.match(readFileSync("client/src/components/LifeAssistant.tsx", "utf8"), /I'm Ari 👋/);
+  assert.match(readFileSync("client/src/components/LifeAssistant.tsx", "utf8"), /What can I do\?/);
 });
 
 // Switching hubs took seconds in the iPhone app (Dec 5, 2026): every hub's code and saved copy, your own hubs' too,
