@@ -57,3 +57,9 @@ test("the Ari page: chats list beside the welcome on a computer, two screens on 
   assert.match(css, /\[data-chat-night="1"\] \.ari/);
   for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.match(readFileSync(f, "utf8"), /<LifeAssistant /, f);
 });
+
+test("LifeHub and FamilyHub with the menu hidden: the page starts after the Menu strip, not under it (Dec 16, 2026)", () => {
+  const css = readFileSync(new URL("../client/src/quiet-menu.css", import.meta.url), "utf8");
+  assert.ok(css.includes('html[data-hub-menu-hidden] main.quiet-main[data-tour="life-content"] { margin-left: max(64px, calc((100% - 1180px) / 2)) !important;'));
+  assert.ok(css.includes('html[data-hub-menu-hidden] [data-quiet-look="lilac"] main.quiet-main[data-tour="life-content"] { margin-left: 78px !important;'));
+});
