@@ -22,7 +22,8 @@ test("the four are premium plugins on a Daily reads shelf", () => {
     assert.equal(p.shelf, "Daily reads", id);
     assert.ok((p.features?.length ?? 0) >= 6, `${id} lists what it does`);
   }
-  assert.equal(pluginTier(PLUGINS.find((p) => p.id === "life-weather")!), "mini");
+  // Weather is premium since Dec 16, 2026 (the owner), on the Super apps shelf, not with the reads.
+  assert.equal(pluginTier(PLUGINS.find((p) => p.id === "life-weather")!), "premium");
 });
 
 test("saved reads, follows and muted outlets are kept safe", () => {

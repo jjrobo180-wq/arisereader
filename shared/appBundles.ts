@@ -36,8 +36,8 @@ export const BUNDLES: Bundle[] = [
   {
     id: "inspire", section: "inspire", name: "Journal & Inspiration", category: "Inspiration", icon: "NotebookPen", color: "#8b5cf6",
     tagline: "Journal, quotes, gratitude and more",
-    description: "Your daily moment of calm in one plugin: a journal with prompts, a motivational quote every day, gratitude, affirmations, pep talks and the Bible. Pick the pages you want and skip the rest.",
-    features: ["A journal with daily prompts", "A motivational quote every day", "Gratitude, affirmations and pep talks", "Verse of the day"],
+    description: "Your daily moment of calm in one plugin: a journal with prompts, a motivational quote every day, gratitude, affirmations and pep talks. Pick the pages you want and skip the rest.",
+    features: ["A journal with daily prompts", "A motivational quote every day", "Gratitude, affirmations and pep talks"],
     pickerTitle: "Pick your pages", pickerIntro: "Choose what you want here. You can change this any time with the settings button.",
     fixed: [],
     groups: [
@@ -49,7 +49,6 @@ export const BUNDLES: Bundle[] = [
         { id: "quotes", label: "Daily quote", detail: "A motivational quote every day" },
         { id: "affirmations" as FamilySection, label: "Affirmations" },
         { id: "pep-talks" as FamilySection, label: "Pep talks" },
-        { id: "bible", label: "Bible", detail: "Today's reading, your streak and any passage" },
       ] },
     ],
   },

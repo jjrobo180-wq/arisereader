@@ -887,8 +887,9 @@ const PREMIUM_OFFICE = /-(office-(doc|sheet|slides|design)|arise-notes|notetaker
 
 /** Arise's own full apps that live in the hub menus: premium, like the others (the owner, Dec 1, 2026). Arise
  *  Intelligence, Money (the Money app), Arise Wiki, Arise Screen, Fidget Spinners and Wartime too (Dec 2, 2026), and
- *  Life Score (Dec 8, 2026), and Family Safety (Dec 11, 2026), Accountability and Chores (Dec 13, 2026), and Sports (Dec 16, 2026). */
-const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores|recipes|sports)$/;
+ *  Life Score (Dec 8, 2026), and Family Safety (Dec 11, 2026), Accountability and Chores (Dec 13, 2026), and Sports, Weather,
+ *  Study, Bible and Arise Video (the owner, Dec 16, 2026: "all of the last plugins need to be listed under premium"). */
+const PREMIUM_ARISE = /^(work|life)-(quizzes|teamchat|assistant|moneyhub|wiki|screen|spinners|wartime|lifescore|safety|accountability|chores|recipes|sports|weather|study|bible|kit-video-editor)$/;
 /** Water, Period Tracker, Sleep Score and Medicine (pill reminders): premium plugins (the owner, Dec 13, 2026). */
 export const PREMIUM_FIT = /^life-fit-(water|period|sleep|meds)$/;
 /** News, Today in history, What's trending and Dictionary: premium plugins, on a "Daily reads" shelf (the owner, Dec 15, 2026). */
@@ -940,7 +941,6 @@ export function pluginShelf(p: Plugin): string {
     return "WorkHub Essentials";
   }
   if (p.category === "For teachers") return "For teachers";
-  if (/^(work|life)-study$/.test(p.id)) return "School & study";
   const k = p.target.kind;
   if (k === "brief" || k === "widget" || k === "assistant" || k === "assistantPro") return "Everyday tools";
   const ai = /^(?:work|life)-ai-(.+)$/.exec(p.id);
@@ -1226,6 +1226,10 @@ const stem = (w: string): string => {
 const SEARCH_ALIASES: Readonly<Record<string, string>> = {
   "fit-food": "calorie calories calorie counter diet nutrition macros", "fit-workouts": "gym lifting strength exercise", "fit-water": "hydration drink",
   cycle: "period menstrual", health: "food diet nutrition calories", pills: "medicine meds vitamins", podster: "podcast podcasts podster", audiobooks: "audiobook audiobooks books listen", music: "music songs", radio: "radio stations live", studypod: "study podster notes episode", arisesocial: "social posts photos stories friends feed share",
+  bible: "bible scripture verse verses reading plan devotional devotion faith christian god jesus psalms gospel kjv prayer church",
+  study: "study flashcards flash cards quizlet learn match test exam vocabulary terms definitions review cram",
+  "kit-video-editor": "video editor edit videos capcut clips movie trim cut captions reel tiktok",
+  weather: "weather forecast rain snow temperature",
   sports: "sports scores score live game games team teams football nfl basketball nba baseball mlb hockey nhl soccer mls premier league college schedule standings results fan",
   safety: "family safety location share sharing where find my family gps tracker map arrive arrival leave alert geofence driving driver report speed teen sos emergency panic",
   mindset: "mindset mind self help self-help motivation motivational quotes affirmations advice inspiration inspire bible verses stories dream board vision board goals journal reflection mental health growth confidence discipline anxiety calm tiktok feed",

@@ -1098,6 +1098,7 @@ const ALIAS: Record<string, string> = {
   "work-kit-udl-ideas":"life-kit-udl-ideas",
   "work-kit-unit-launch":"life-kit-unit-launch",
   "work-kit-unit-price":"life-kit-unit-price",
+  "life-bible":"work-bible",
   "work-kit-video-editor":"life-kit-video-editor",
   "work-kit-video-games":"life-kit-video-games",
   "work-kit-visual-supports":"life-kit-visual-supports",

@@ -144,7 +144,7 @@ test("search ranks by name and category and doesn't match mid-word", () => {
 });
 
 // ── Premium and Mini (November 2026) ──────────────────────────────────────────
-import { MINI_SHELVES, PREMIUM_SHELVES } from "../shared/pluginStore";
+import { MINI_SHELVES, PREMIUM_SHELVES, pluginTier } from "../shared/pluginStore";
 import { GAME_SHELVES } from "../shared/arcade/hubArcade";
 
 test("the gallery splits into Premium plugins and Mini plugins, and every plugin sits on exactly one shelf", () => {
@@ -163,8 +163,9 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     for (const name of ["Final Grade Calculator", "AI Gift Ideas", "GPA Calculator", "Widgets"]) assert.ok(mini.has(name), `${hub}: ${name} is Mini`);
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
-    // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15 (the owner asked for them).
-    assert.ok(premium.size < 50 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
+    // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15, and Sports, Weather,
+    // Study, Bible and Arise Video on Dec 16 (the owner asked for them).
+    assert.ok(premium.size < 56 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
 
@@ -339,3 +340,15 @@ test("on a phone the store's grid is two across, so no card is cut off at the ri
   assert.match(src, /className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid"/);
   assert.doesNotMatch(src, /"grid grid-cols-3 gap-4 xl:grid-cols-4"/);
 });
+
+test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible and Arise Video (the owner, Dec 16, 2026)", () => {
+  for (const hub of ["life", "work"] as const) {
+    const shown = pluginsFor(hub, { teacher: true, arise: true });
+    for (const name of ["Sports", "Study", "Bible", "Arise Video", ...(hub === "life" ? ["Weather"] : [])]) {
+      const p = shown.find((x) => x.name === name && x.hub === hub);
+      assert.ok(p, `${hub} ${name}`);
+      assert.equal(pluginTier(p!), "premium", `${hub} ${name}`);
+    }
+  }
+});
+
