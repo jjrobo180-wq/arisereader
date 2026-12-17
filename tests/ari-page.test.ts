@@ -45,7 +45,13 @@ test("the Ari page: chats list beside the welcome on a computer, two screens on 
   assert.match(ui, /data-testid="ari-cards"/);
   assert.match(ui, /What can I do\?/);
   assert.match(ui, /groupChats\(chats, new Date\(\), search\)/);
-  assert.match(ui, /querySelector<HTMLElement>\("\[data-hub-side\]"\)/, "sits beside the hub's own menu");
+  assert.match(ui, /querySelectorAll<HTMLElement>\("\[data-hub-side\]"\)/, "sits beside the hub's own menu");
+  // The quiet looks' 90% zoom (Dec 16, 2026): the box is sized in its own zoomed pixels, so it covers the whole window
+  // beside the menu, and the light island's white inputs don't show in "Search chats".
+  assert.match(ui, /el\.getBoundingClientRect\(\)\.width \/ el\.offsetWidth/);
+  assert.match(ui, /height: window\.innerHeight \/ z/);
+  const ariCss = readFileSync(new URL("../client/src/components/ari/ari.css", import.meta.url), "utf8");
+  assert.ok(ariCss.includes('html body :is([data-dark-island], [data-light-island]) .ari input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { background-color: transparent !important;'));
   const css = readFileSync("client/src/components/ari/ari.css", "utf8");
   assert.match(css, /--a-line: #ebebea/);
   assert.match(css, /\[data-chat-night="1"\] \.ari/);

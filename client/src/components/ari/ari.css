@@ -21,6 +21,9 @@
 .ari input:not([type="checkbox"]), .ari textarea,
 html body [data-dark-island] .ari input:not([type="checkbox"]), html body [data-dark-island] .ari textarea,
 html body [data-light-island] .ari input:not([type="checkbox"]), html body [data-light-island] .ari textarea { background-color: transparent !important; color: var(--a-strong) !important; border: 0 !important; box-shadow: none !important; outline: none !important; font-family: inherit; }
+/* The light island's white text boxes (index.css) outrank the rule above for inputs, which put a white box in "Search
+   chats": this one is more specific. */
+html body :is([data-dark-island], [data-light-island]) .ari input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { background-color: transparent !important; color: var(--a-strong) !important; -webkit-text-fill-color: var(--a-strong) !important; border: 0 !important; box-shadow: none !important; }
 html body [data-dark-island] .ari input::placeholder, html body [data-dark-island] .ari textarea::placeholder, .ari input::placeholder, .ari textarea::placeholder { color: var(--a-muted) !important; }
 
 /* Layout. */

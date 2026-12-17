@@ -541,21 +541,34 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   const [search, setSearch] = useState("");
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.innerWidth >= 1024);
   const [sideLeft, setSideLeft] = useState(0);
+  // The quiet looks draw the hub at 90% (CSS zoom, quiet-menu.css), and a fixed box inside it is zoomed too: "inset 0"
+  // then covered only 90% of the window and the menu's edge was measured in screen pixels (Dec 16, 2026: the page showed
+  // under Ari and Ari cut into the menu). So the box is sized in its own zoomed pixels: screen pixels ÷ zoom.
+  const [sheetBox, setSheetBox] = useState<{ left: number; width: number; height: number } | null>(null);
+  const sheet = useRef<HTMLDivElement>(null);
   const plan = useTodoPlan();
   useEffect(() => {
     if (!open) return;
-    const side = document.querySelector<HTMLElement>("[data-hub-side]");
+    // The menu that's showing (with the menu hidden, the slim "Menu" strip).
+    const sides = Array.from(document.querySelectorAll<HTMLElement>("[data-hub-side]"));
+    const side = sides.find((el) => el.getBoundingClientRect().width > 0) ?? sides[0];
     const measure = () => {
       const w = window.innerWidth >= 1024; setWide(w);
       const r = side?.getBoundingClientRect();
       // Only a menu down the left side (not one across the top or bottom, and not a hidden one).
-      setSideLeft(w && r && r.width > 120 && r.width < 420 && r.left < 8 && r.height > window.innerHeight * 0.6 ? Math.round(r.right) : 0);
+      const left = w && r && r.width > 40 && r.width < 420 && r.left < 8 && r.height > window.innerHeight * 0.6 ? Math.round(r.right) : 0;
+      const el = sheet.current;
+      const zoom = el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1;
+      const z = zoom > 0.3 && zoom < 3 ? zoom : 1;
+      setSideLeft(Math.round(left / z));
+      setSheetBox(Math.abs(z - 1) < 0.01 ? null : { left: left / z, width: (window.innerWidth - left) / z, height: window.innerHeight / z });
     };
     measure();
+    const again = window.requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
     const leave = () => setOpen(false);
     side?.addEventListener("click", leave, true);
-    return () => { window.removeEventListener("resize", measure); side?.removeEventListener("click", leave, true); };
+    return () => { window.cancelAnimationFrame(again); window.removeEventListener("resize", measure); side?.removeEventListener("click", leave, true); };
   }, [open]);
   const groups = useMemo(() => groupChats(chats, new Date(), search), [chats, search]);
   const cards = hub === "work"
@@ -707,8 +720,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
     </button>}
     {/* Always solid, beside the hub's menu on a computer and the whole screen on a phone. In night mode it's charcoal
         (ari.css), white otherwise, whatever the theme. */}
-    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} className="fixed inset-0 kb-sheet z-[650]" style={{ left: sideLeft }}>
-      <div role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat" className="ari-sheet flex ari h-[100dvh] w-full flex-col overflow-hidden" style={sideLeft ? { animation: "none" } : undefined}>
+    {open && <div {...(night ? { "data-dark-island": "" } : { "data-light-island": "" })} data-chat-night={night ? "1" : "0"} ref={sheet} className="fixed inset-0 kb-sheet z-[650]" style={sheetBox ? { top: 0, left: sheetBox.left, width: sheetBox.width, height: sheetBox.height, right: "auto", bottom: "auto" } : { left: sideLeft }}>
+      <div role="dialog" aria-modal="true" aria-label="Arise Intelligence" data-testid="hub-chat" className="ari-sheet flex ari h-[100dvh] w-full flex-col overflow-hidden" style={sheetBox ? { height: "100%", ...(sideLeft ? { animation: "none" } : {}) } : sideLeft ? { animation: "none" } : undefined}>
         <header className="ari-bar" data-testid="ari-phone-bar">
           {phoneChats || settings
             ? <button type="button" onClick={() => { setShowChats(false); setSettings(false); }} aria-label={settings ? "Back to the chat" : "Close chats"} className="ari-ib is-big"><X className="h-5 w-5" /></button>
