@@ -219,7 +219,7 @@ export type IepGuide = {
 };
 
 export const HUB_TABS = [
-  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports", "reader", "admin",
+  "overview", "start", "calendar", "caseload", "goals", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "tasks", "notes", "journal", "arise", "behavior", "passes", "attendance", "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports", "weather", "reader", "admin",
   "readerStudents", "readerApprovals", "readerParents", "readerQuizzes", "readerGames", "readerPrizes", "readerLive", "readerScenes",
   "readerAdvisory", "readerCatalog",
 ] as const;
@@ -235,7 +235,7 @@ export const WORK_BUILT_IN_TABS: readonly HubTab[] = ["overview", "start", "cale
  *  not by the App Store. */
 export const WORK_ADD_ON_TABS: readonly HubTab[] = [
   "caseload", "minutes", "iep", "prep", "focus", "incidents", "oneonone", "profiles", "makeups", "retakes", "gradeplans", "solver", "coach", "lessons", "arise", "behavior", "passes", "attendance",
-  "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports",
+  "gradebook", "wall", "parents", "schedules", "email", "screen", "wartime", "spinners", "quizzes", "stepquizzes", "teamchat", "checkin", "safety", "bible", "study", "sports", "weather",
 ];
 
 /** Whether a WorkHub screen shows. The built-in four unless switched off; an App Store screen only
@@ -346,6 +346,8 @@ export type Workspace = {
   daily?: import("./dailySettings").DailySettings;
   /** Sports: teams followed and the next game's to-dos (shared/todoSports.ts). Not set until used. */
   sports?: import("./todoSports").SportsData;
+  /** Weather: the town and °F/°C, as in LifeHub (shared/familyHub.ts WeatherPrefs). Not set until used. */
+  weather?: { place: string; unit: "F" | "C" };
 };
 export type TaskList = { id: string; name: string; color: string };
 
@@ -398,6 +400,7 @@ export function normalizeWorkspace(raw: any): Workspace {
     lock: cleanLock(raw.lock),
     daily: cleanDaily(raw.daily),
     sports: raw.sports ? cleanSports(raw.sports) : undefined,
+    weather: raw.weather && typeof raw.weather === "object" && typeof raw.weather.place === "string" ? { place: String(raw.weather.place).slice(0, 80), unit: raw.weather.unit === "C" ? "C" : "F" } : undefined,
     profile: { ...base.profile, ...(raw.profile || {}), ...(raw.profile?.banner ? { banner: cleanBanner(raw.profile.banner) } : {}), accent: cleanAccent(raw.profile?.accent) || undefined },
     // Workspaces saved before the App Store had WorkHub screens had every tab written as `true`
     // by the old default, which would read as "already added" and leave nothing to add. Those are
@@ -446,6 +449,7 @@ export function normalizeWorkspace(raw: any): Workspace {
   if (raw.notify && typeof raw.notify === "object") out.notify = cleanHubNotify(raw.notify); else delete out.notify;
   if (!out.daily) delete out.daily;
   if (!out.sports) delete out.sports;
+  if (!out.weather) delete out.weather;
   return out as Workspace;
 }
 

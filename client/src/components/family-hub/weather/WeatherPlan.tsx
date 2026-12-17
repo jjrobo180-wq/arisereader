@@ -4,10 +4,20 @@
 import { Shirt, Snowflake, Sparkles, Umbrella } from "lucide-react";
 import { bestDay, bring, dayName, sayForecast, type BringKind } from "@shared/weatherPlan";
 import type { SectionProps } from "../ui";
+import type { WeatherPrefs } from "@shared/familyHub";
 import { QpCard, QpRow, QpSection } from "../../quiet-plugin/QuietKit";
 import { WeatherShell, WxIcon } from "./common";
 
 const GEAR: Record<BringKind, typeof Umbrella> = { umbrella: Umbrella, snow: Snowflake, coat: Shirt, jacket: Shirt, none: Sparkles };
+
+/** WorkHub: the town and °F/°C live in the workspace (shared/teacherHub.ts weather), shaped like LifeHub's. */
+export function workWeatherProps(prefs: WeatherPrefs | undefined, setPrefs: (p: WeatherPrefs) => void, say: (m: string) => void, today: string): SectionProps {
+  const now = prefs ?? { place: "", unit: "F" as const };
+  return {
+    family: { weather: now } as unknown as SectionProps["family"], today, say, makeId: () => Math.random().toString(36).slice(2, 10),
+    setFamily: ((fn: (f: { weather: WeatherPrefs }) => { weather: WeatherPrefs }) => setPrefs(fn({ weather: now }).weather)) as unknown as SectionProps["setFamily"],
+  };
+}
 
 export default function WeatherPlan(props: SectionProps) {
   return <WeatherShell {...props} testId="weather-plan">{(w) => {

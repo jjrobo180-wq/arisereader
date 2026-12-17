@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "bible" | "study" | "sports";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "bible" | "study" | "sports" | "weather";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -75,6 +75,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "safety", label: "Family Safety", tabs: ["safety"] },
   // Sports (shared/todoSports.ts): the same plugin as in LifeHub and FamilyHub.
   { id: "sports", label: "Sports", tabs: ["sports"] },
+  // Weather (Dec 16, 2026): the same plugin as in LifeHub and FamilyHub.
+  { id: "weather", label: "Weather", tabs: ["weather"] },
   // Study (shared/study.ts): Quizlet-style sets, flashcards, Learn and Match; the same plugin as in LifeHub and FamilyHub.
   { id: "study", label: "Study", tabs: ["study"] },
   // Bible (shared/bibleDaily.ts): the same plugin as in LifeHub and FamilyHub.
@@ -91,7 +93,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports",
+  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };

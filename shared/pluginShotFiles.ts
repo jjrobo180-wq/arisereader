@@ -1166,6 +1166,7 @@ const ALIAS: Record<string, string> = {
   "work-sports":"life-sports",
   "work-stepquizzes":"life-stepquizzes",
   "work-study":"life-study",
+  "work-weather":"life-weather",
   "work-teamchat":"life-teamchat",
   "work-trending":"life-trending",
   "work-wartime":"life-wartime",

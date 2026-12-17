@@ -51,3 +51,17 @@ test("°C uses °C thresholds", () => {
   assert.equal(bring({ ...c, current: { ...c.current, feels: 5 } }).kind, "jacket");
   assert.equal(bring({ ...c, current: { ...c.current, feels: -2 } }).kind, "coat");
 });
+
+test("Weather in WorkHub too (Dec 16, 2026): its own tab, the town kept in the workspace, Premium", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { HUB_TABS, normalizeWorkspace: cleanWorkspace, emptyWorkspace } = await import("../shared/teacherHub");
+  const { pluginsFor, pluginTier } = await import("../shared/pluginStore");
+  assert.ok((HUB_TABS as readonly string[]).includes("weather"));
+  const p = pluginsFor("work", { teacher: true, arise: true }).find((x) => x.id === "work-weather");
+  assert.ok(p && pluginTier(p) === "premium");
+  const kept = cleanWorkspace({ ...emptyWorkspace(), weather: { place: "Denver", unit: "C" } } as any);
+  assert.deepEqual(kept.weather, { place: "Denver", unit: "C" });
+  const work = readFileSync(new URL("../client/src/pages/TeacherHub.tsx", import.meta.url), "utf8");
+  assert.match(work, /tab === "weather" && <WeatherPlan \{\.\.\.workWeatherProps\(workspace\.weather,/);
+});
+
