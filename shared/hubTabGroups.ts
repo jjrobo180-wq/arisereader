@@ -5,7 +5,7 @@ import { isTabOn, type HubTab } from "./teacherHub";
 
 export type HubGroupId =
   | "home" | "start" | "arise" | "records" | "admin" | "calendar" | "schedules" | "iep" | "prep" | "focus" | "incidents" | "oneonone" | "profiles" | "makeups" | "retakes" | "gradeplans" | "solver" | "coach" | "goals"
-  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety";
+  | "tasks" | "notes" | "journal" | "lessons" | "gradebook" | "behavior" | "passes" | "attendance" | "wall" | "parents" | "email" | "screen" | "wartime" | "spinners" | "quizzes" | "stepquizzes" | "teamchat" | "checkin" | "safety" | "study";
 
 export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonly HubTab[] }[] = [
   { id: "home", label: "Home", tabs: ["overview"] },
@@ -73,6 +73,8 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "checkin", label: "Daily Check-in", tabs: ["checkin"] },
   // Family Safety (shared/familySafety.ts): the same plugin as in FamilyHub and LifeHub.
   { id: "safety", label: "Family Safety", tabs: ["safety"] },
+  // Study (shared/study.ts): Quizlet-style sets, flashcards, Learn and Match; the same plugin as in LifeHub and FamilyHub.
+  { id: "study", label: "Study", tabs: ["study"] },
   // A guide to everything in WorkHub (components/GettingStarted.tsx). Removable like any screen;
   // cleanGroupOrder puts it at the top of the menu the first time it appears.
   { id: "start", label: "Getting started", tabs: ["start"] },
