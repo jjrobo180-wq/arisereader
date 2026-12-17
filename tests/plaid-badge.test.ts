@@ -6,9 +6,11 @@ import { readFileSync } from "node:fs";
 
 test("the Plaid badge is plain text, says what's true, and names the trademark", () => {
   const page = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+  // The badge sits in the top bar, beside "Sign in"; the fine print stays in the footer.
+  const nav = page.indexOf('<div class="nav-auth">');
   const start = page.indexOf('<div class="container footer-trust">');
-  const badge = page.slice(start, page.indexOf("</footer>", start));
-  assert.ok(start > 0, "the badge is in the footer");
+  const badge = page.slice(nav, page.indexOf("</div>", nav)) + page.slice(start, page.indexOf("</footer>", start));
+  assert.ok(nav > 0 && start > 0, "the badge is in the top bar, the fine print in the footer");
   assert.match(badge, /Bank connections powered by <b>Plaid<\/b>/);
   assert.match(badge, /Plaid is a trademark of Plaid Inc\.; Arise is not affiliated with or endorsed by Plaid\./);
   assert.doesNotMatch(badge, /<img|plaid\.com|partner|certified|approved|endorsed by Plaid\b(?!\.)/i, "no Plaid logo, link or claimed relationship");
