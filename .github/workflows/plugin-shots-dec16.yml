@@ -1,0 +1,33 @@
+name: Plugin shots (Dec 16 plugins, temporary)
+# Temporary: takes the Plugin Store screenshots of Sports, Study, Bible (WorkHub) and Arise Video with
+# script/pluginShots/capture.mjs, and keeps them as an artifact. Lives only on the shots-dec16 branch.
+on:
+  push:
+    branches: [shots-dec16]
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: NODE_OPTIONS=--max-old-space-size=6144 npx vite build
+      - run: npx tsx script/pluginShots/plugins.ts && npx tsx script/pluginShots/sampleData.ts
+      - run: npm i --no-save playwright sharp
+      - run: node script/pluginShots/capture.mjs --only life-sports,life-study,work-bible,life-kit-video-editor --jobs 2
+      - run: node script/pluginShots/manifest.mjs && ls -la client/public/plugin-shots/life-sports client/public/plugin-shots/life-study client/public/plugin-shots/work-bible client/public/plugin-shots/life-kit-video-editor || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugin-shots
+          path: |
+            client/public/plugin-shots/life-sports
+            client/public/plugin-shots/life-study
+            client/public/plugin-shots/work-bible
+            client/public/plugin-shots/life-kit-video-editor
+            script/pluginShots/out
+            shared/pluginShotFiles.ts
