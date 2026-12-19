@@ -90,6 +90,7 @@ import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
 import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
 import { registerWatchDuoRoutes } from "./watchDuo";
+import { ownAsk, ownKeyOf, ownKeyTrouble, registerOwnKeyRoutes } from "./ownAiKey";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
 import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
 import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
@@ -1769,7 +1770,14 @@ export async function registerRoutes(
   // AI off (shared/aiOff.ts): an account that switched the AI off is never sent to it, from any hub or phone.
   app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/arise-todo/grade/label", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, aiOffGuard);
   registerAiOffRoutes(app, authMiddleware);
-  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
+  // Ari with the person's own OpenAI key (server/ownAiKey.ts) isn't counted against Arise's AI uses: OpenAI bills them.
+  const ownKeyDeps = { getSetting: (key: string) => storage.getSetting(key), setSetting: (key: string, value: string) => storage.upsertSetting(key, value) };
+  registerOwnKeyRoutes(app, authMiddleware, ownKeyDeps);
+  app.post("/api/assistant", authMiddleware, async (req: any, res: any, next: any) => {
+    if (await ownKeyOf(ownKeyDeps, Number(req.user?.id)).catch(() => null)) return next();
+    return plans.aiMeter(req, res, next);
+  });
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/arise-todo/food/estimate", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, plans.aiMeter);
   // Automations (shared/automations.ts, server/hubAutomations.ts): Free's limit on every LifeHub and WorkHub save, and the
   // once-a-minute runner for time, overdue and calendar rules. Registered before the hubs' own save routes.
   const workStore = createSupabaseWorkspaceStore();
@@ -2071,7 +2079,9 @@ export async function registerRoutes(
   registerAssistantRoutes(app, authMiddleware, { getSetting: (key) => storage.getSetting(key), upsertSetting: (key, value) => storage.upsertSetting(key, value),
     // Premium plugins' saved data (server/userDocs.ts), so Arise Intelligence can see and act in them.
     readAppData: (userId, appId) => userDocStore.read(`${userId}/apps/${appId}.json`),
-    listApps: async (userId) => (await userDocStore.list(`${userId}/apps`)).map((f) => f.split("/").pop()!.replace(/\.json$/, "")) });
+    listApps: async (userId) => (await userDocStore.list(`${userId}/apps`)).map((f) => f.split("/").pop()!.replace(/\.json$/, "")),
+    ownAsk: async (userId) => { const key = await ownKeyOf(ownKeyDeps, userId); return key ? ownAsk(key) : null; },
+    ownTrouble: ownKeyTrouble });
   registerHubChatRoutes(app, authMiddleware, undefined, undefined, {
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
