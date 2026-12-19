@@ -15,7 +15,8 @@ import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
 import MarketPromo from "./MarketPromo";
-import { CREATOR_STORE_OPEN } from "@shared/creatorStore";
+import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
+import { discoverCollections } from "@shared/storeDiscover";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft, Gamepad2 as Gamepad2Tile } from "lucide-react";
@@ -769,6 +770,88 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </section>;
   };
 
+  // ── "Discover", the phone's home (the owner picked design 1 of 5, Dec 19, 2026) ──────────────────────────────
+  // A magazine-style front page: the Plugin of the day, a card for selling on Arise, this month's collections
+  // (shared/storeDiscover.ts), a Premium spotlight and the Arcade. The shelves follow below as before.
+  const [discoverMonth] = useState(() => new Date().getMonth());
+  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== spotlight?.id), discoverMonth), [live, spotlight, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  const premiumPick = useMemo(() => live.find((p) => p.tier === "premium" && p.shelf === "Super apps" && p.id !== spotlight?.id) ?? null, [live, spotlight]);
+  const sellOn = creators && CREATOR_STORE_OPEN;
+  const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
+  const eyebrow = "text-[11.5px] font-extrabold uppercase tracking-[.12em]";
+  const discoverPhone = (p: Plugin | null | undefined) => <section aria-labelledby="ps-discover" className="space-y-6" data-testid="plugin-discover">
+    <div>
+      <p className={`${eyebrow} text-[var(--s-faint)]`}>{todayLabel}</p>
+      <h2 id="ps-discover" className="mt-1 text-[32px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Discover</h2>
+    </div>
+
+    {p && <div onClick={() => setOpenId(p.id)} className="cursor-pointer overflow-hidden rounded-[1.4rem] bg-[var(--s-surface)] shadow-[0_14px_34px_-20px_rgba(0,0,0,.5)] ring-1 ring-[var(--s-line)]" data-testid="plugin-spotlight">
+      <div className="relative overflow-hidden px-5 pb-6 pt-5 text-white" style={{ background: mix(p.color, "#000000", 0.55) }}>
+        <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full opacity-30" style={{ background: mix(p.color, "#ffffff", 0.3) }} aria-hidden />
+        <span className="pointer-events-none absolute right-5 top-12 rounded-[1.5rem] bg-white/15 p-1" aria-hidden><Tile p={p} size="lg" /></span>
+        <span className={`relative ${eyebrow}`} style={{ color: mix(p.color, "#ffffff", 0.65) }}>Plugin of the day</span>
+        <span className="relative mt-2 block max-w-[15rem] text-[25px] font-extrabold leading-[1.12] tracking-[-.01em]">{p.description || p.tagline}</span>
+      </div>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <Tile p={p} />
+        <span className="min-w-0 flex-1">
+          {openName(p.id, p.name, "block truncate text-[16px] font-bold leading-tight text-[var(--s-text)]")}
+          <span className="block truncate text-[13px] text-[var(--s-sub)]">{p.shelf || p.tagline}</span>
+        </span>
+        <span onClick={(e) => e.stopPropagation()}>{action(p)}</span>
+      </div>
+    </div>}
+
+    {sellOn && <div className="flex flex-col gap-3 rounded-[1.4rem] border border-[#f3d6b3] bg-[#fff4e6] p-5 text-[#2a1c10]" data-testid="discover-sell">
+      {FOUNDERS_SPECIAL && <span className="flex items-center gap-2"><span className="rounded-full bg-[#ffe0bd] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[.1em] text-[#8f3f00]">Founders special</span><span className="text-[12.5px] font-semibold text-[#7a4d22]">For a limited time</span></span>}
+      <span className="text-[23px] font-extrabold leading-[1.15] tracking-[-.01em]">Made a great template? Sell it here.</span>
+      <span className="text-[14.5px] leading-relaxed text-[#5a4632]">{FOUNDERS_SPECIAL ? "Arise takes no fee right now. You keep the price minus the card fee, paid to your bank through Stripe." : "List it in the Marketplace and get paid to your bank through Stripe."}</span>
+      <span className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`inline-flex min-h-11 items-center rounded-xl bg-[#17161c] px-4 text-[14.5px] font-bold text-white ${ring}`} data-testid="discover-sell-open">Start selling</button>
+        <span className="text-[12.5px] text-[#7a4d22]">Free, or {priceLabel(PRICE_MIN_PAID_CENTS).replace("$0.", "")}{PRICE_MIN_PAID_CENTS < 100 ? "¢" : ""} to {priceLabel(PRICE_MAX_CENTS).replace(".00", "")}</span>
+      </span>
+    </div>}
+
+    {collections[0] && discoverList(collections[0].c, collections[0].items)}
+
+    {premiumPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
+      <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: premiumPick.color }} aria-hidden />
+      <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(premiumPick.color, "#ffffff", 0.45) }} aria-hidden />
+      <span className={`relative ${eyebrow}`} style={{ color: mix(premiumPick.color, "#ffffff", 0.5) }}>Super app</span>
+      <span className="relative mt-1.5 block max-w-[14rem] text-[24px] font-extrabold leading-[1.15]">{premiumPick.name}</span>
+      <span className="relative mt-2 block max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{premiumPick.tagline}</span>
+      <span className="relative mt-4 flex gap-2">
+        <button type="button" onClick={(e) => { e.stopPropagation(); pickTier("premium"); }} className={`inline-flex min-h-10 items-center rounded-full bg-white px-4 text-[14px] font-extrabold text-[#141318] ${ring}`}>See Premium</button>
+        <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(premiumPick.id); }} className={`inline-flex min-h-10 items-center rounded-full bg-white/15 px-4 text-[14px] font-bold text-white ${ring}`}>Details</button>
+      </span>
+    </div>}
+
+    {collections[1] && discoverList(collections[1].c, collections[1].items)}
+
+    {gameCount > 0 && <div data-testid="discover-arcade">
+      <div className="mb-2.5 flex items-baseline justify-between">
+        <h3 className="text-[22px] font-extrabold text-[var(--s-text)]">{ARCADE_NAME}</h3>
+        <button type="button" onClick={() => { setArcOn(true); setTplOn(false); setConnOn(false); setCategory(null); setView("discover"); }} className={`-mr-2 inline-flex h-9 items-center rounded-full px-2 text-[15px] font-semibold text-[var(--s-accent-text)] ${ring}`}>See all</button>
+      </div>
+      <div className="grid grid-cols-2 gap-3">{GAME_SHELVES.slice(0, 4).map((g, i) =>
+        <button key={g} type="button" onClick={() => { setArcOn(true); setTplOn(false); setConnOn(false); setCategory(null); setView("discover"); }}
+          className={`flex h-[6.5rem] flex-col justify-between rounded-[1.1rem] p-3.5 text-left text-white ${ring}`} style={{ background: ARCADE_TONES[i % ARCADE_TONES.length] }}>
+          <Gamepad2Tile className="h-6 w-6" aria-hidden />
+          <span className="text-[15px] font-extrabold leading-tight">{g}</span>
+        </button>)}
+      </div>
+    </div>}
+  </section>;
+  /** One of this month's collections as a white card: its eyebrow, title, one line, then its plugins as rows. */
+  function discoverList(c: { id: string; eyebrow: string; title: string; blurb: string }, items: Plugin[]) {
+    return <div className="rounded-[1.4rem] bg-[var(--s-surface)] px-4 pb-1 pt-5 ring-1 ring-[var(--s-line)]" data-testid={`discover-collection-${c.id}`}>
+      <p className={`${eyebrow} text-[var(--s-accent-text)]`}>{c.eyebrow}</p>
+      <h3 className="mt-1 text-[22px] font-extrabold leading-tight text-[var(--s-text)]">{c.title}</h3>
+      {c.blurb && <p className="mt-1 text-[13.5px] leading-snug text-[var(--s-sub)]">{c.blurb}</p>}
+      <ul className="mt-2">{items.map(row)}</ul>
+    </div>;
+  }
+
   // ── The sidebar layout (prototype 2, Dec 3, 2026) ──────────────────────────────
   /** One plugin as a card in the grid: icon and button on top, then its name and one line about it. */
   const gridCard = (p: Plugin) => <li key={p.id} className="min-w-0">
@@ -1121,10 +1204,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           {/* On a computer, home opens on "Today" (prototype 1, Dec 3, 2026): the Plugin of the day large, two more
               picks beside it, a list of Arise's picks and small plugins added in one tap. Phones keep the card below. */}
           {browsing && tier === "all" && view === "discover" && spotlight && <div className="hidden lg:block">{todaySection(spotlight)}</div>}
-          {browsing && tier === "all" && spotlight && <section aria-labelledby="ps-spotlight" className="lg:hidden">
-            <h2 id="ps-spotlight" className="sr-only">Plugin of the day</h2>
-            {spotlightCard(spotlight)}
-          </section>}
+          {browsing && tier === "all" && view === "discover" && <div className="lg:hidden">{discoverPhone(spotlight)}</div>}
 
           {view === "creators" && creators && !CREATOR_STORE_OPEN && !creatorPreview && <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />}
           {view === "creators" && creators && (CREATOR_STORE_OPEN || creatorPreview) && marketBody()}
@@ -1136,7 +1216,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           </section>}
 
           {/* Marketplace: plugins others make (and the way to make and sell your own). */}
-          {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row">
+          {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row" className={sellOn ? "hidden lg:block" : undefined}>
             <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`flex w-full items-center gap-4 rounded-2xl border border-[var(--s-line)] p-4 text-left ${ring}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[0.95rem] bg-[var(--s-accent)] text-[var(--s-on-accent)]"><UsersTile className="h-7 w-7" /></span>
               <span className="min-w-0 flex-1"><span id="ps-creators" className="block text-[17px] font-bold text-[var(--s-text)]">Marketplace</span><span className="block text-[14px] text-[var(--s-sub)]">{CREATOR_STORE_OPEN ? "Templates and plugins people make and sell, checked by Arise. Sell your own." : "Make your own plugin and sell it to everyone on Arise."}</span></span>

@@ -292,7 +292,7 @@ test("the gallery's look (Dec 2, 2026): a tile for each group, shelves that page
   assert.match(s, /\{t === "all" \? "Discover" : t === "premium" \? "Premium" : "Mini"\}/, "short tab names: nothing truncated");
 });
 
-test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones keep the Plugin of the day card", () => {
+test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones open on Discover", () => {
   const s = read("client/src/components/plugin-store/PluginStore.tsx");
   // Title, tabs and search share one row on a computer; on a phone they stack as before.
   assert.match(s, /data-testid="plugin-store-toprow"/);
@@ -307,7 +307,9 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   assert.match(s, /h-14 w-14 rounded-\[0\.95rem\] lg:h-11 lg:w-11/);
   // Today: shown only on lg, the phone's spotlight hidden there, so each screen has one Plugin of the day.
   assert.match(s, /<div className="hidden lg:block">\{todaySection\(spotlight\)\}<\/div>/);
-  assert.match(s, /<section aria-labelledby="ps-spotlight" className="lg:hidden">/);
+  // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
+  assert.match(s, /<div className="lg:hidden">\{discoverPhone\(spotlight\)\}<\/div>/);
+  for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
   assert.doesNotMatch(s, /Top this week|New this week/);
