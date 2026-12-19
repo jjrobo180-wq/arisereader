@@ -9,13 +9,13 @@ import { tuckHubMenu } from "@/components/HubMenuToggle";
 import {
   Activity as ActivityIcon, AlertTriangle, ArrowLeft, AtSign, BarChart3, Bell, BellOff, Bold, Bookmark, BookmarkCheck, CalendarClock, Check, CheckCheck, ChevronDown, ChevronRight,
   Clock, Code, Copy, Crown, Download, FileText, Frown, Hash, Heart, Italic, KeyRound, Laugh, ListTodo, Loader2, LogOut, MessageSquare, MoreHorizontal, Paperclip, Pencil,
-  Palette, Phone, Pin, PinOff, Plus, Quote, RefreshCw, Reply, Search, Send, Smile, Sparkles, Strikethrough, ThumbsUp, Trash2, UserPlus, Users, Video, Wand2, X,
+  Phone, Pin, PinOff, Plus, Quote, RefreshCw, Reply, Search, Send, Smile, Sparkles, Strikethrough, ThumbsUp, Trash2, UserPlus, Users, Video, Wand2, X,
 } from "lucide-react";
 import { ChatNotifyEditor } from "@/components/PluginNotify";
 import { API_BASE } from "@/lib/queryClient";
 import { TEAM_CHAT_OPEN, takeTeamChatOpen } from "@/lib/teamChatLink";
 import "@/messengerLooks.css";
-import { DEFAULT_MESSENGER_LOOK, MESSENGER_LOOKS, MESSENGER_LOOK_KEY, isMessengerLook, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
+import { DEFAULT_MESSENGER_LOOK, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
 import { useNight } from "@/lib/useNight";
 import { startCall, useActiveCall } from "@/lib/activeCall";
 import { useLilacOff } from "@/lib/lilacColor";
@@ -90,10 +90,9 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
 
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {
   useLilacOff(); // the Lilac panel shows plain gray while Messages is open (the owner, Dec 13, 2026)
-  // The look (shared/messengerLooks.ts), picked with the Look button and kept on this device.
-  const [look, setLookState] = useState<MessengerLook>(() => { try { const v = localStorage.getItem(MESSENGER_LOOK_KEY); return isMessengerLook(v) ? v : DEFAULT_MESSENGER_LOOK; } catch { return DEFAULT_MESSENGER_LOOK; } });
-  const setLook = (l: MessengerLook) => { setLookState(l); try { localStorage.setItem(MESSENGER_LOOK_KEY, l); } catch { /* this visit only */ } };
-  const [lookOpen, setLookOpen] = useState(false);
+  // Quiet is Arise Messenger's only look, in every hub (the owner, Dec 19, 2026: "only use Quiet, get rid of the other
+  // themes"). There is no Look button; a look picked on a device before is no longer read (shared/messengerLooks.ts).
+  const look: MessengerLook = DEFAULT_MESSENGER_LOOK;
   // Night mode in the hub turns the Messenger dark in every look (Dec 11, 2026: it stayed a white panel at night).
   // The layout stays the picked look's; only the colors become the night ones.
   const hubNight = useNight(hub === "work" ? "work" : "life");
@@ -195,20 +194,6 @@ export default function TeamChat({ token, hub }: { token: string | null; hub: Ch
           <h2 className="flex-1 text-[26px] font-black tracking-tight">{proto ? "Messages" : rail.find((r) => r.id === view)?.label}</h2>
           {/* Which messages ring this phone: the same setting as the hub's Notifications page (components/PluginNotify.tsx). */}
           <button type="button" onClick={() => setDialog({ kind: "notify" })} className={iconBtn} aria-label="Notifications" title="Notifications" data-testid="tc-notify"><Bell className="h-5 w-5" /></button>
-          <div className="relative">
-            <button type="button" onClick={() => setLookOpen((o) => !o)} className={iconBtn} aria-label="Messenger look" aria-expanded={lookOpen} title="Look" data-testid="tc-look"><Palette className="h-5 w-5" /></button>
-            {lookOpen && <div className="absolute right-0 top-11 z-40 w-[280px] max-w-[calc(100vw-2rem)] max-h-[min(70vh,560px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl" role="menu" aria-label="Messenger look" data-testid="tc-look-menu">
-              <p className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-bold uppercase tracking-wide text-slate-500">Look</p>
-              {MESSENGER_LOOKS.map((l) => { const c = l.colors; return <button key={l.id} type="button" role="menuitemradio" aria-checked={look === l.id} onClick={() => { setLook(l.id); setLookOpen(false); }}
-                className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-2.5 text-left text-sm ${look === l.id ? "bg-slate-100 font-bold" : "font-semibold hover:bg-slate-50"}`} data-testid={`tc-look-${l.id}`}>
-                <span aria-hidden className="relative h-7 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200" style={{ background: c ? c.page : "#ffffff" }}>
-                  <span className="absolute inset-y-0 left-0 w-3" style={{ background: c ? (c.rail === "transparent" ? c.page : c.rail) : "#f0eefb" }} />
-                  <span className="absolute bottom-1 right-1 h-2 w-4 rounded-full" style={{ background: c ? c.accent : "#6e5ae0" }} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{l.label}</span>{look === l.id && <Check className="h-4 w-4 shrink-0" />}
-              </button>; })}
-            </div>}
-          </div>
           {(view === "chat") && <button type="button" onClick={() => setDialog({ kind: "newchat" })} className="inline-grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#6e5ae0] text-white shadow-[0_6px_16px_#6e5ae055] transition hover:bg-[#5b4fe0]" aria-label="New chat" title="New chat" data-testid="tc-new-chat"><Pencil className="h-[18px] w-[18px]" /></button>}
           {view === "teams" && <TeamsMenu onNew={() => setDialog({ kind: "newteam" })} onJoin={() => setDialog({ kind: "join" })} />}
         </div>

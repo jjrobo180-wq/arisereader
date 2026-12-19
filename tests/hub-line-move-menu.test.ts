@@ -23,12 +23,9 @@ test("Move to FamilyHub is in a ··· menu, not a violet pill", () => {
   assert.ok(!/border-violet-200/.test(fn));
 });
 
-test("the Messenger's Look menu opens to the left of its button so it fits on a phone", () => {
+test("the Messenger has no Look menu any more: Quiet is its only look (Dec 19, 2026)", () => {
   const s = read("client/src/components/TeamChat.tsx");
-  const line = s.split("\n").find((l) => l.includes('data-testid="tc-look-menu"'))!;
-  assert.match(line, /absolute right-0/);
-  assert.match(line, /max-w-\[calc\(100vw-2rem\)\]/);
-  assert.ok(!/ left-0/.test(line));
+  assert.ok(!s.includes('data-testid="tc-look-menu"'));
 });
 
 test("Home and Tasks in the bottom bar close the Plugins menu", () => {

@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 
 test("Original plus the ten prototypes, Original until the owner picks a default", () => {
   assert.deepEqual(MESSENGER_LOOKS.map((l) => l.id), ["original", "quiet", "finder", "ipad", "lilac", "right", "rail", "side", "list", "night", "lilacnight"]);
-  assert.equal(DEFAULT_MESSENGER_LOOK, "original");
+  assert.equal(DEFAULT_MESSENGER_LOOK, "quiet", "Quiet is the Messenger's only look, in every hub (the owner, Dec 19, 2026)");
   assert.ok(isMessengerLook("lilac") && !isMessengerLook("purple"));
   assert.deepEqual(lookVars("original"), {}, "Original keeps its own colors");
   const v = lookVars("finder");
@@ -34,9 +34,12 @@ test("words read on every look: text and muted on the card, white on the accent"
   }
 });
 
-test("the Messenger page has the Look button and paints itself from the look", () => {
+test("the Messenger is always Quiet, with no Look button, and paints itself from that look", () => {
   const ui = read("client/src/components/TeamChat.tsx");
-  for (const part of ['data-testid="tc-look"', "data-msg-look={look}", "lookVars(look)", "data-tc-rail", "data-tc-list", "data-tc-main", "data-tc-head", 'import "@/messengerLooks.css"']) assert.ok(ui.includes(part), part);
+  assert.ok(ui.includes("const look: MessengerLook = DEFAULT_MESSENGER_LOOK;"), "always the default look, Quiet");
+  for (const gone of ['data-testid="tc-look"', "MESSENGER_LOOK_KEY", "setLook("]) assert.ok(!ui.includes(gone), `no ${gone}`);
+  for (const hub of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) assert.ok(read(hub).includes("TeamChat"), `${hub} uses the same Messenger`);
+  for (const part of ["data-msg-look={look}", "lookVars(look)", "data-tc-rail", "data-tc-list", "data-tc-main", "data-tc-head", 'import "@/messengerLooks.css"']) assert.ok(ui.includes(part), part);
   const css = read("client/src/messengerLooks.css");
   for (const id of ["right", "finder", "ipad", "lilac", "lilacnight", "night"]) assert.ok(css.includes(`data-msg-look="${id}"`), `${id} has its own touch`);
 });

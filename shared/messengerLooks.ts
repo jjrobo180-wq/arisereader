@@ -6,7 +6,9 @@
 
 export type MessengerLook = "original" | "quiet" | "finder" | "ipad" | "lilac" | "right" | "rail" | "side" | "list" | "night" | "lilacnight";
 /** Until the owner picks one. */
-export const DEFAULT_MESSENGER_LOOK: MessengerLook = "original";
+/** Arise Messenger's one look, in every hub (the owner, Dec 19, 2026: only Quiet; the Look picker is gone). The other
+ *  looks stay listed here because Arise Mail's looks are built from them (shared/mailLooks.ts). */
+export const DEFAULT_MESSENGER_LOOK: MessengerLook = "quiet";
 
 export type LookColors = {
   font: string; page: string; rail: string; railText: string; railSel: string; railSelText: string; list: string; card: string;
