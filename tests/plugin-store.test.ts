@@ -313,6 +313,8 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
   assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
   assert.match(s, /c\("discover", phoneStore \? "Discover" : "Today"/);
+  // The Plugin of the day's headline is the short tagline, at most three lines, never the long description.
+  assert.match(s, /line-clamp-3 max-w-\[13\.5rem\][^"]*">\{p\.tagline \|\| p\.name\}/);
   for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
   assert.doesNotMatch(s, /Top this week|New this week/);

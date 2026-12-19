@@ -790,7 +790,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full opacity-30" style={{ background: mix(p.color, "#ffffff", 0.3) }} aria-hidden />
         <span className="pointer-events-none absolute right-5 top-12 rounded-[1.5rem] bg-white/15 p-1" aria-hidden><Tile p={p} size="lg" /></span>
         <span className={`relative ${eyebrow}`} style={{ color: mix(p.color, "#ffffff", 0.65) }}>Plugin of the day</span>
-        <span className="relative mt-2 block max-w-[15rem] text-[25px] font-extrabold leading-[1.12] tracking-[-.01em]">{p.description || p.tagline}</span>
+        <span className="relative mt-2 line-clamp-3 max-w-[13.5rem] pr-1 text-[24px] font-extrabold leading-[1.12] tracking-[-.01em]">{p.tagline || p.name}</span>
       </div>
       <div className="flex items-center gap-3 px-4 py-3">
         <Tile p={p} />
@@ -819,7 +819,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(premiumPick.color, "#ffffff", 0.45) }} aria-hidden />
       <span className={`relative ${eyebrow}`} style={{ color: mix(premiumPick.color, "#ffffff", 0.5) }}>Super app</span>
       <span className="relative mt-1.5 block max-w-[14rem] text-[24px] font-extrabold leading-[1.15]">{premiumPick.name}</span>
-      <span className="relative mt-2 block max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{premiumPick.tagline}</span>
+      <span className="relative mt-2 line-clamp-2 max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{premiumPick.tagline}</span>
       <span className="relative mt-4 flex gap-2">
         <button type="button" onClick={(e) => { e.stopPropagation(); pickTier("premium"); }} className={`inline-flex min-h-10 items-center rounded-full bg-white px-4 text-[14px] font-extrabold text-[#141318] ${ring}`}>See Premium</button>
         <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(premiumPick.id); }} className={`inline-flex min-h-10 items-center rounded-full bg-white/15 px-4 text-[14px] font-bold text-white ${ring}`}>Details</button>
