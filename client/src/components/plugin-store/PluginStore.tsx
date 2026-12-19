@@ -807,7 +807,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <span className="text-[23px] font-extrabold leading-[1.15] tracking-[-.01em]">Made a great template? Sell it here.</span>
       <span className="text-[14.5px] leading-relaxed text-[#5a4632]">{FOUNDERS_SPECIAL ? "Arise takes no fee right now. You keep the price minus the card fee, paid to your bank through Stripe." : "List it in the Marketplace and get paid to your bank through Stripe."}</span>
       <span className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`inline-flex min-h-11 items-center rounded-xl bg-[#17161c] px-4 text-[14.5px] font-bold text-white ${ring}`} data-testid="discover-sell-open">Start selling</button>
+        <button type="button" onClick={() => goSide({ view: "creators" })} className={`inline-flex min-h-11 items-center rounded-xl bg-[#17161c] px-4 text-[14.5px] font-bold text-white ${ring}`} data-testid="discover-sell-open">Start selling</button>
         <span className="text-[12.5px] text-[#7a4d22]">Free, or {priceLabel(PRICE_MIN_PAID_CENTS).replace("$0.", "")}{PRICE_MIN_PAID_CENTS < 100 ? "¢" : ""} to {priceLabel(PRICE_MAX_CENTS).replace(".00", "")}</span>
       </span>
     </div>}
@@ -831,10 +831,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     {gameCount > 0 && <div data-testid="discover-arcade">
       <div className="mb-2.5 flex items-baseline justify-between">
         <h3 className="text-[22px] font-extrabold text-[var(--s-text)]">{ARCADE_NAME}</h3>
-        <button type="button" onClick={() => { setArcOn(true); setTplOn(false); setConnOn(false); setCategory(null); setView("discover"); }} className={`-mr-2 inline-flex h-9 items-center rounded-full px-2 text-[15px] font-semibold text-[var(--s-accent-text)] ${ring}`}>See all</button>
+        <button type="button" onClick={() => goSide({ arcade: true })} className={`-mr-2 inline-flex h-9 items-center rounded-full px-2 text-[15px] font-semibold text-[var(--s-accent-text)] ${ring}`}>See all</button>
       </div>
       <div className="grid grid-cols-2 gap-3">{GAME_SHELVES.slice(0, 4).map((g, i) =>
-        <button key={g} type="button" onClick={() => { setArcOn(true); setTplOn(false); setConnOn(false); setCategory(null); setView("discover"); }}
+        <button key={g} type="button" onClick={() => goSide({ arcade: true })}
           className={`flex h-[6.5rem] flex-col justify-between rounded-[1.1rem] p-3.5 text-left text-white ${ring}`} style={{ background: ARCADE_TONES[i % ARCADE_TONES.length] }}>
           <Gamepad2Tile className="h-6 w-6" aria-hidden />
           <span className="text-[15px] font-extrabold leading-tight">{g}</span>
@@ -1023,9 +1023,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       {seeAll && <button type="button" onClick={seeAll} className={`text-[14px] text-[var(--s-sub)] ${ring}`}>See all</button>}</div>;
     const shelves = shelvesOf("mini");
     return <div className="space-y-7" data-testid="phone-store-home">
-      {todayPicks.length > 0 && <section>{head("Picked by Arise")}{rows(todayPicks.slice(0, 8))}</section>}
+      {/* Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling on Arise, this month's collections,
+          a Premium spotlight and the Arcade come first; Premium and every shelf follow. */}
+      {discoverPhone(spotlight)}
       {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}
-      {creators && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
+      {creators && !sellOn && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
         className={`flex w-full items-center gap-3.5 border-y border-[var(--s-line)] py-3.5 text-left ${ring}`}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.95rem] border border-[var(--s-line)] text-[var(--s-text)]"><UsersTile className="h-6 w-6" strokeWidth={1.9} /></span>
         <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold text-[var(--s-text)]">Marketplace</span>
@@ -1086,7 +1088,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       if (phoneStore) return <button key={key} type="button" onClick={go} aria-pressed={on} className={`inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md text-[16px] transition-colors ${ring} ${on ? "font-semibold text-[var(--s-text)]" : "font-medium text-[var(--s-faint)]"}`}>{label}</button>;
       return <button key={key} type="button" onClick={go} aria-pressed={on} className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[13px] transition-colors ${ring} ${on ? "bg-[#37352f] text-white" : "bg-[#f1f1ef] text-[#37352f] hover:bg-[#ebebea]"}`}>{label}</button>; };
     return <nav aria-label="Store sections" className={`-mx-5 flex overflow-x-auto px-5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 ${phoneStore ? "gap-5" : "gap-1.5"}`} data-testid="quiet-store-chips">
-      {c("discover", "Today", () => goSide({}))}
+      {c("discover", phoneStore ? "Discover" : "Today", () => goSide({}))}
       {c("premium", TIER_NAME.premium, () => goSide({ tier: "premium" }))}
       {gameCount > 0 && c("arcade", ARCADE_NAME, () => goSide({ arcade: true }))}
       {creators && c("creators", "Marketplace", () => goSide({ view: "creators" }))}

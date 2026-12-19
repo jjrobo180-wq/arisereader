@@ -310,6 +310,9 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // Phones open on Discover (design 1 of 5, Dec 19, 2026): the Plugin of the day, selling, collections, Premium, Arcade.
   assert.match(s, /<div className="lg:hidden">\{discoverPhone\(spotlight\)\}<\/div>/);
   for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
+  // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
+  assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
+  assert.match(s, /c\("discover", phoneStore \? "Discover" : "Today"/);
   for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
   assert.doesNotMatch(s, /Top this week|New this week/);
