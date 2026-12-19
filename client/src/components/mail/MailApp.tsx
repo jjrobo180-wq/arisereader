@@ -4,16 +4,16 @@
 // reply, reply all, forward, files, signature, templates, send later, undo send, auto-reply, rules, blocked senders,
 // unsubscribe, keyboard shortcuts, Arise Intelligence summaries and replies, and Clean up for deleting in bulk
 // (by sender, by tab, by age, everything selected or everything a search finds). It takes the look of the hub's theme.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent as ReactTouchEvent } from "react";
 import { useHubFill } from "@/lib/hubFill";
 import { MailNotifyEditor } from "@/components/PluginNotify";
 import { useHubTasks } from "@/lib/hubTasksBridge";
 import {
-  AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
+  AlarmClock, Archive, ArrowLeft, AtSign, Ban, Bold, Check, ChevronDown, ChevronUp, Clock, Copy, Download, File as FileIcon, FileText, Forward, Inbox, Italic, Link2, List,
   ListOrdered, ListTodo, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
   Palette, Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
 } from "lucide-react";
-import { DEFAULT_MAIL_LOOK, MAIL_LOOKS, MAIL_LOOK_KEY, isMailLook, mailLookVars, type MailLook } from "@shared/mailLooks";
+import { CLEAN_MAIL_COLORS, DEFAULT_MAIL_LOOK, MAIL_LOOKS, MAIL_LOOK_KEY, isMailLook, mailLookVars, type MailLook } from "@shared/mailLooks";
 import { MESSENGER_LOOKS } from "@shared/messengerLooks";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -90,6 +90,56 @@ function LaterMenu({ onPick, close, pickLabel }: { onPick: (d: Date) => void; cl
       <button type="button" className="am-btn am-btn-primary" disabled={!custom || Date.parse(custom) <= Date.now()} onClick={() => { onPick(new Date(custom)); close(); }}>Save</button>
     </div>
   </>;
+}
+
+// ─── Swiping between emails on a phone (Dec 19, 2026) ──────────────────────
+/** Like Outlook: with an email open, swipe left for the next one in the list and right for the one before. The email
+ *  itself sits in a frame, so the frame passes its touches here too (MailBody). Phones only (under 900px wide);
+ *  screen coordinates, so the moving page doesn't change the measure. */
+type SwipeApi = { start: (x: number, y: number) => void; move: (x: number, y: number) => void; end: () => void };
+const SwipeContext = createContext<SwipeApi | null>(null);
+function SwipeReader({ canPrev, canNext, onGo, children }: { canPrev: boolean; canNext: boolean; onGo: (d: 1 | -1) => void; children: ReactNode }) {
+  const [dx, setDx] = useState(0);
+  const [ease, setEase] = useState(true);
+  const touch = useRef<{ x: number; y: number; lock: "x" | "y" | null } | null>(null);
+  const shift = useRef(0);
+  const latest = useRef({ canPrev, canNext, onGo });
+  latest.current = { canPrev, canNext, onGo };
+  const put = (v: number, e: boolean) => { shift.current = v; setEase(e); setDx(v); };
+  const api = useMemo<SwipeApi>(() => ({
+    start: (x, y) => { touch.current = window.innerWidth < 900 ? { x, y, lock: null } : null; },
+    move: (x, y) => {
+      const t = touch.current;
+      if (!t) return;
+      const ax = x - t.x, ay = y - t.y;
+      if (!t.lock && (Math.abs(ax) > 10 || Math.abs(ay) > 10)) t.lock = Math.abs(ax) > Math.abs(ay) * 1.2 ? "x" : "y";
+      if (t.lock !== "x") return;
+      const edge = (ax > 0 && !latest.current.canPrev) || (ax < 0 && !latest.current.canNext);
+      put(edge ? ax * 0.25 : ax, false);
+    },
+    end: () => {
+      const t = touch.current;
+      touch.current = null;
+      if (!t || t.lock !== "x") return;
+      const d = shift.current, { canPrev, canNext, onGo } = latest.current;
+      const go: 1 | -1 | 0 = d < -70 && canNext ? 1 : d > 70 && canPrev ? -1 : 0;
+      if (!go) { put(0, true); return; }
+      let calm = false;
+      try { calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { /* moves */ }
+      if (calm) { put(0, false); onGo(go); return; }
+      const w = Math.max(320, window.innerWidth);
+      put(-go * w, true);
+      window.setTimeout(() => { onGo(go); put(go * w, false); requestAnimationFrame(() => requestAnimationFrame(() => put(0, true))); }, 220);
+    },
+  }), []);
+  const at = (e: ReactTouchEvent) => e.touches[0] ?? e.changedTouches[0];
+  return <SwipeContext.Provider value={api}>
+    <div className="am-swipe" data-testid="mail-swipe"
+      onTouchStart={(e) => { const p = at(e); if (p) api.start(p.screenX, p.screenY); }}
+      onTouchMove={(e) => { const p = at(e); if (p) api.move(p.screenX, p.screenY); }}
+      onTouchEnd={() => api.end()} onTouchCancel={() => api.end()}
+      style={{ transform: dx ? `translateX(${dx}px)` : undefined, transition: ease ? "transform .22s cubic-bezier(.2,.8,.2,1)" : "none" }}>{children}</div>
+  </SwipeContext.Provider>;
 }
 
 // ─── The app ───────────────────────────────────────────────────────────────
@@ -219,6 +269,9 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   const [compose, setCompose] = useState<ComposeState | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [navOpen, setNavOpen] = useState(false);
+  // On a phone the checkboxes and stars hide until Select is tapped (Dec 19, 2026: the "Clean blue" layout).
+  const [selecting, setSelecting] = useState(false);
+  const readerRef = useRef<HTMLElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   useHubFill(rootRef, true, { attr: "data-mail-full", prefix: "amail", desktop: 900 });
@@ -245,7 +298,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   }, [list, view, q, searching, settings.labels]);
   const rows = useMemo(() => threads(shown), [shown]);
   const rowIds = useMemo(() => rows.flatMap((r) => r.ids), [rows]);
-  useEffect(() => { setSelected(new Set()); setAllMatching(false); setCursor(0); }, [view, query, panel]);
+  useEffect(() => { setSelected(new Set()); setAllMatching(false); setCursor(0); setSelecting(false); }, [view, query, panel]);
 
   const unread = useMemo(() => {
     const n: Record<string, number> = {};
@@ -342,6 +395,24 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
   useEffect(() => onMailToOpen(() => openWanted()), [openWanted]);
   const threadMails = useMemo(() => (openThread ? list.filter((s) => s.thread === openThread && (s.folder !== "trash" || view.folder === "trash" || searching)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)) : []), [openThread, list, view.folder, searching]);
   useEffect(() => { if (openThread && !threadMails.length) setOpenThread(null); }, [openThread, threadMails.length]);
+  // The emails before and after the open one in the list (drafts open in the editor, so they are passed over), for
+  // swiping and the up and down arrows.
+  const readable = useMemo(() => rows.filter((r) => r.top.folder !== "drafts" && r.top.folder !== "scheduled"), [rows]);
+  const openAt = readable.findIndex((r) => r.top.thread === openThread);
+  const goNext = (d: 1 | -1) => {
+    const r = openAt < 0 ? undefined : readable[openAt + d];
+    if (!r) return;
+    setOpenThread(r.top.thread);
+    setCursor(rows.indexOf(r));
+    const top = readerRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) readerRef.current?.scrollIntoView({ block: "start" });
+  };
+  // While an email is open on a phone the hub's tab bar steps aside (mail.css), so it doesn't cover the email.
+  useEffect(() => {
+    const html = document.documentElement;
+    if (openThread) html.setAttribute("data-mail-reading", ""); else html.removeAttribute("data-mail-reading");
+    return () => html.removeAttribute("data-mail-reading");
+  }, [openThread]);
 
   const startCompose = useCallback((c: Partial<ComposeState> = {}) => {
     setCompose({ key: rid(), to: "", cc: "", bcc: "", showCc: false, subject: "", html: settings.signature ? `<br><br><div class="am-sig">--<br>${settings.signature}</div>` : "", newFiles: [], kept: [], ...c });
@@ -443,7 +514,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
       <button type="button" className="am-nav-row" aria-current={panel === "settings" ? "page" : undefined} onClick={() => { setPanel("settings"); setNavOpen(false); }} data-testid="mail-nav-settings"><Settings size={16} /><span>Settings</span></button>
       <button type="button" className="am-nav-row" aria-expanded={looksOpen} onClick={() => setLooksOpen((o) => !o)} data-testid="mail-nav-look"><Palette size={16} /><span>Look</span><em>{MAIL_LOOKS.find((l) => l.id === look)?.label}</em></button>
       {looksOpen && <div className="am-look-list" role="group" aria-label="Mail look">
-        {MAIL_LOOKS.map((l) => { const c = MESSENGER_LOOKS.find((x) => x.id === l.id)?.colors; return <button key={l.id} type="button" className="am-nav-row" aria-pressed={look === l.id} title={l.detail} onClick={() => setLook(l.id)} data-testid={`mail-look-${l.id}`}>
+        {MAIL_LOOKS.map((l) => { const c = l.id === "clean" ? { card: CLEAN_MAIL_COLORS.card, rail: CLEAN_MAIL_COLORS.side, page: CLEAN_MAIL_COLORS.page, accent: CLEAN_MAIL_COLORS.accent } : MESSENGER_LOOKS.find((x) => x.id === l.id)?.colors; return <button key={l.id} type="button" className="am-nav-row" aria-pressed={look === l.id} title={l.detail} onClick={() => setLook(l.id)} data-testid={`mail-look-${l.id}`}>
           <span className="am-look-swatch" style={{ background: c ? c.card : "linear-gradient(135deg,#fff 50%,#191919 50%)" }} aria-hidden><i style={{ background: c ? (c.rail === "transparent" ? c.page : c.rail) : "transparent" }} /><b style={{ background: c ? c.accent : "#2383e2" }} /></span>
           <span>{l.label}</span>{look === l.id && <Check size={15} />}
         </button>; })}
@@ -477,9 +548,15 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     <button type="button" className="am-icon-btn" onClick={() => { setSelected(new Set()); setAllMatching(false); }} aria-label="Clear selection" title="Clear selection"><X size={16} /></button>
   </div>;
 
-  const list_ = <section className={`am-list ${openThread ? "am-hide-phone" : ""}`} aria-label={viewName(view, settings.labels)}>
+  const picking = selecting || someChecked;
+  const list_ = <section className={`am-list ${openThread ? "am-hide-phone" : ""} ${picking ? "am-selecting" : ""} ${view.folder === "trash" || view.folder === "spam" ? "am-keep-head" : ""}`} aria-label={viewName(view, settings.labels)}>
+    <div className="am-phone-head">
+      <button type="button" className="am-icon-btn" onClick={() => setNavOpen(true)} aria-label="Folders" data-testid="mail-phone-folders"><List size={20} /></button>
+      <h1>{searching ? "Search" : viewName(view, settings.labels)}</h1>
+      <button type="button" className="am-pill" onClick={() => { if (picking) { setSelected(new Set()); setAllMatching(false); setSelecting(false); } else setSelecting(true); }} aria-pressed={picking} data-testid="mail-phone-select">{picking ? "Done" : "Select"}</button>
+      <button type="button" className="am-icon-btn am-phone-compose" onClick={() => startCompose()} aria-label="Write an email" data-testid="mail-phone-compose"><PenSquare size={18} /></button>
+    </div>
     <div className="am-list-top">
-      <button type="button" className="am-icon-btn am-phone-only" onClick={() => setNavOpen(true)} aria-label="Folders"><List size={18} /></button>
       <label className="am-search">
         <Search size={15} />
         <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search mail`} aria-label="Search mail" data-testid="mail-search" />
@@ -520,7 +597,7 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
               {s.pinned && <Pin size={13} className="am-pin" aria-label="Pinned" />}
               {s.labels.map((l) => { const lb = settings.labels.find((x) => x.id === l); return lb ? <span key={l} className="am-chip" style={{ background: `${lb.color}22`, color: lb.color }}>{lb.name}</span> : null; })}
               {s.account && !view.account && <span className="am-chip am-chip-acct" title={`Sent to ${s.account}`}>{s.account.split("@")[0]}</span>}
-              <b>{s.subject || "(no subject)"}</b><span className="am-snippet"> — {s.snippet}</span>
+              <b>{s.subject || "(no subject)"}</b><span className="am-snippet"><span className="am-dash"> — </span>{s.snippet}</span>
             </span>
             <span className="am-row-when">
               {s.files > 0 && <Paperclip size={13} aria-label="Has files" />}
@@ -547,10 +624,11 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
     {nav}
     {panel === "mail" && <>
       {list_}
-      <section className={`am-reader ${openThread ? "" : "am-hide-phone"}`} aria-label="Email">
-        {openThread && threadMails.length ? <MailThread key={openThread} mails={threadMails} api={api} settings={settings} mine={mine} address={address}
+      <section ref={readerRef} className={`am-reader ${openThread ? "" : "am-hide-phone"}`} aria-label="Email">
+        {openThread && threadMails.length ? <SwipeReader canPrev={openAt > 0} canNext={openAt >= 0 && openAt < readable.length - 1} onGo={goNext}><MailThread key={openThread} mails={threadMails} api={api} settings={settings} mine={mine} address={address}
+          place={openAt >= 0 ? `${openAt + 1} of ${readable.length}` : ""} onPrev={openAt > 0 ? () => goNext(-1) : undefined} onNext={openAt >= 0 && openAt < readable.length - 1 ? () => goNext(1) : undefined}
           onBack={() => setOpenThread(null)} change={change} trash={(ids) => { trash(ids); setOpenThread(null); }} archive={(ids) => { archive(ids); setOpenThread(null); }} spam={(ids) => { spam(ids); setOpenThread(null); }}
-          respond={respond} saveSettings={saveSettings} say={say} removeForever={(ids) => { void removeForever(ids); setOpenThread(null); }} />
+          respond={respond} saveSettings={saveSettings} say={say} removeForever={(ids) => { void removeForever(ids); setOpenThread(null); }} /></SwipeReader>
           : <div className="am-reader-empty"><Mail size={30} /><p>{rows.length ? "Pick an email to read it" : ""}</p><p className="am-faint">Press c to write, / to search, j and k to move.</p></div>}
       </section>
     </>}
@@ -575,8 +653,8 @@ function PanelBack() {
 
 // ─── One conversation ──────────────────────────────────────────────────────
 
-function MailThread({ mails, api, settings, mine, address, onBack, change, trash, archive, spam, respond, saveSettings, say, removeForever }: {
-  mails: MailSummary[]; api: MailApi; settings: MailSettings; mine: string[]; address: string; onBack: () => void;
+function MailThread({ mails, api, settings, mine, address, place, onPrev, onNext, onBack, change, trash, archive, spam, respond, saveSettings, say, removeForever }: {
+  mails: MailSummary[]; api: MailApi; settings: MailSettings; mine: string[]; address: string; place: string; onPrev?: () => void; onNext?: () => void; onBack: () => void;
   change: (ids: string[], c: MailChange, words?: string, undo?: MailChange) => Promise<void>; trash: (ids: string[]) => void; archive: (ids: string[]) => void; spam: (ids: string[]) => void;
   respond: (how: "reply" | "all" | "forward", id: string, text?: string) => Promise<void>; saveSettings: (s: MailSettings, w?: string) => Promise<void>; say: (t: string) => void; removeForever: (ids: string[]) => void;
 }) {
@@ -628,25 +706,36 @@ function MailThread({ mails, api, settings, mine, address, onBack, change, trash
   return <article className="am-thread" data-testid="mail-thread">
     <div className="am-thread-bar" role="toolbar" aria-label="Conversation">
       <button type="button" className="am-icon-btn" onClick={onBack} aria-label="Back to the list" title="Back (u)"><ArrowLeft size={17} /></button>
+      {/* On a phone: the one before and after in the list, and where this one is (swiping does the same). */}
+      <button type="button" className="am-icon-btn am-phone-only" onClick={onPrev} disabled={!onPrev} aria-label="Previous email" data-testid="mail-prev"><ChevronUp size={18} /></button>
+      <button type="button" className="am-icon-btn am-phone-only" onClick={onNext} disabled={!onNext} aria-label="Next email" data-testid="mail-next"><ChevronDown size={18} /></button>
+      {place && <span className="am-place am-phone-only">{place}</span>}
+      <span className="am-grow am-phone-only" />
       {inTrash ? <>
         <button type="button" className="am-tool" onClick={() => void change(ids, { folder: "inbox" }, "Moved back")}><Undo2 size={15} />{top.folder === "spam" ? "Not spam" : "Restore"}</button>
         <button type="button" className="am-tool am-danger" onClick={() => window.confirm("Delete for good?") && removeForever(ids)}><Trash2 size={15} />Delete forever</button>
       </> : <>
         {top.folder !== "archive" && <button type="button" className="am-icon-btn" onClick={() => archive(ids)} aria-label="Archive" title="Archive (e)"><Archive size={17} /></button>}
-        <button type="button" className="am-icon-btn" onClick={() => spam(ids)} aria-label="Report spam" title="Report spam (!)"><ShieldAlert size={17} /></button>
+        <button type="button" className="am-icon-btn am-hide-phone" onClick={() => spam(ids)} aria-label="Report spam" title="Report spam (!)"><ShieldAlert size={17} /></button>
         <button type="button" className="am-icon-btn" onClick={() => trash(ids)} aria-label="Delete" title="Delete (#)" data-testid="mail-thread-delete"><Trash2 size={17} /></button>
-        {hubTasks && <button type="button" className="am-icon-btn" onClick={addToTasks} disabled={tasked} aria-label={tasked ? "Added to tasks" : "Add to tasks"} title={tasked ? "Added to tasks" : "Add to tasks"} data-testid="mail-add-task">{tasked ? <Check size={17} /> : <ListTodo size={17} />}</button>}
-        <button type="button" className="am-icon-btn" onClick={() => { void change(ids, { read: false }); onBack(); }} aria-label="Mark unread" title="Mark unread"><Mail size={17} /></button>
+        {hubTasks && <button type="button" className="am-icon-btn am-hide-phone" onClick={addToTasks} disabled={tasked} aria-label={tasked ? "Added to tasks" : "Add to tasks"} title={tasked ? "Added to tasks" : "Add to tasks"} data-testid="mail-add-task">{tasked ? <Check size={17} /> : <ListTodo size={17} />}</button>}
+        <button type="button" className="am-icon-btn am-hide-phone" onClick={() => { void change(ids, { read: false }); onBack(); }} aria-label="Mark unread" title="Mark unread"><Mail size={17} /></button>
         <MenuButton title="Snooze" icon={<AlarmClock size={17} />}>{(close) => <LaterMenu close={close} pickLabel="Snooze until" onPick={(d) => { void change(ids, { snoozeUntil: d.toISOString() }, `Snoozed until ${whenLabel(d)}`); onBack(); }} />}</MenuButton>
         <MenuButton title="Label" icon={<Tag size={17} />}>{(close) => <>{settings.labels.map((l) => { const has = mails.every((m) => m.labels.includes(l.id)); return <button key={l.id} type="button" role="menuitemcheckbox" aria-checked={has} onClick={() => { void change(ids, has ? { removeLabels: [l.id] } : { addLabels: [l.id] }); close(); }}><span className="am-dot" style={{ background: l.color }} />{l.name}{has && <Check size={14} />}</button>; })}{!settings.labels.length && <p className="am-faint am-pad">Make a label in the menu first.</p>}</>}</MenuButton>
       </>}
-      <span className="am-grow" />
+      <span className="am-grow am-hide-phone" />
       {/* Reply and Forward at the top too (the owner, Dec 6, 2026), so you don't have to scroll to the end. */}
-      <button type="button" className="am-icon-btn" onClick={() => void respond("reply", last.id)} aria-label="Reply" title="Reply (r)" data-testid="mail-top-reply"><Reply size={17} /></button>
-      <button type="button" className="am-icon-btn" onClick={() => void respond("forward", last.id)} aria-label="Forward" title="Forward (f)" data-testid="mail-top-forward"><Forward size={17} /></button>
-      <button type="button" className={`am-icon-btn ${pinned ? "am-on" : ""}`} onClick={() => void change(ids, { pinned: !pinned }, pinned ? "Unpinned" : "Pinned to the top of your inbox")} aria-pressed={pinned} aria-label={pinned ? "Unpin" : "Pin to top"} title={pinned ? "Unpin" : "Pin to the top"}><Pin size={17} /></button>
-      <button type="button" className={`am-icon-btn am-star ${starred ? "am-on" : ""}`} onClick={() => void change(ids, { starred: !starred })} aria-pressed={starred} aria-label={starred ? "Remove star" : "Star"} title="Star (s)"><Star size={17} /></button>
+      <button type="button" className="am-icon-btn am-hide-phone" onClick={() => void respond("reply", last.id)} aria-label="Reply" title="Reply (r)" data-testid="mail-top-reply"><Reply size={17} /></button>
+      <button type="button" className="am-icon-btn am-hide-phone" onClick={() => void respond("forward", last.id)} aria-label="Forward" title="Forward (f)" data-testid="mail-top-forward"><Forward size={17} /></button>
+      <button type="button" className={`am-icon-btn am-hide-phone ${pinned ? "am-on" : ""}`} onClick={() => void change(ids, { pinned: !pinned }, pinned ? "Unpinned" : "Pinned to the top of your inbox")} aria-pressed={pinned} aria-label={pinned ? "Unpin" : "Pin to top"} title={pinned ? "Unpin" : "Pin to the top"}><Pin size={17} /></button>
+      <button type="button" className={`am-icon-btn am-hide-phone am-star ${starred ? "am-on" : ""}`} onClick={() => void change(ids, { starred: !starred })} aria-pressed={starred} aria-label={starred ? "Remove star" : "Star"} title="Star (s)"><Star size={17} /></button>
       <MenuButton title="More" icon={<MoreHorizontal size={17} />}>{(close) => <>
+        {/* On a phone the buttons the bar has no room for are here. */}
+        <button type="button" role="menuitem" className="am-menu-phone" onClick={() => { void change(ids, { starred: !starred }); close(); }}><Star size={15} />{starred ? "Remove star" : "Star"}</button>
+        <button type="button" role="menuitem" className="am-menu-phone" onClick={() => { void change(ids, { pinned: !pinned }, pinned ? "Unpinned" : "Pinned to the top of your inbox"); close(); }}><Pin size={15} />{pinned ? "Unpin" : "Pin to the top"}</button>
+        {!inTrash && <button type="button" role="menuitem" className="am-menu-phone" onClick={() => { void change(ids, { read: false }); close(); onBack(); }}><Mail size={15} />Mark unread</button>}
+        {!inTrash && hubTasks && !tasked && <button type="button" role="menuitem" className="am-menu-phone" onClick={() => { addToTasks(); close(); }}><ListTodo size={15} />Add to tasks</button>}
+        {!inTrash && <button type="button" role="menuitem" className="am-menu-phone" onClick={() => { spam(ids); close(); }}><ShieldAlert size={15} />Report spam</button>}
         {unsub && <button type="button" role="menuitem" onClick={() => { void doUnsub(); close(); }}><X size={15} />Unsubscribe</button>}
         {from && <button type="button" role="menuitem" onClick={() => { block(); close(); }}><Ban size={15} />Block {from.email}</button>}
         {from && <button type="button" role="menuitem" onClick={() => { void saveSettings({ ...settings, rules: [...settings.rules, { id: rid(), field: "from", contains: from.email, action: "archive" }] }, "From now on, their mail skips the inbox"); close(); }}><Archive size={15} />Always archive mail like this</button>}
@@ -716,6 +805,7 @@ const cidsIn = (html: string) => new Set(Array.from(html.matchAll(/cid:([^"'\s)>
 /** An email's own HTML, in a frame where it can't run anything; remote pictures wait until you allow them. */
 function MailBody({ message, api, settings, saveSettings }: { message: MailMessage; api: MailApi; settings: MailSettings; saveSettings: (s: MailSettings, w?: string) => Promise<void> }) {
   const ref = useRef<HTMLIFrameElement>(null);
+  const swipe = useContext(SwipeContext);
   const [inline, setInline] = useState<Record<string, string>>({});
   const [allow, setAllow] = useState(settings.loadImages || settings.imageSenders.includes(message.from.email));
   const html = message.html || `<pre style="white-space:pre-wrap;font:inherit">${escapeHtml(message.text)}</pre>`;
@@ -733,7 +823,7 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
   const doc = useMemo(() => {
     const body = html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => inline[cidKey(cid)] || all);
     const csp = `default-src 'none'; img-src data: blob:${allow ? " https: http:" : ""}; style-src 'unsafe-inline'${allow ? " https:" : ""}; font-src data:${allow ? " https:" : ""}; media-src data: blob:`;
-    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html{touch-action:pan-y pinch-zoom}html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
   }, [html, inline, allow]);
   // Only ever grows to the email's height: an email sized to its window (height: 100%) would otherwise grow each time.
   const fit = () => {
@@ -757,7 +847,14 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
     const imgs = Array.from(d.images);
     for (const im of imgs) { im.addEventListener("load", fit); im.addEventListener("error", fit); }
     const late = [800, 2000, 5000].map((ms) => window.setTimeout(fit, ms));
-    grow.current = () => { ro?.disconnect(); for (const im of imgs) { im.removeEventListener("load", fit); im.removeEventListener("error", fit); } late.forEach((t) => window.clearTimeout(t)); };
+    // Touches on the email itself still swipe to the next one on a phone.
+    const pt = (e: TouchEvent) => e.touches[0] ?? e.changedTouches[0];
+    const ts = (e: TouchEvent) => { const p = pt(e); if (p) swipe?.start(p.screenX, p.screenY); };
+    const tm = (e: TouchEvent) => { const p = pt(e); if (p) swipe?.move(p.screenX, p.screenY); };
+    const te = () => swipe?.end();
+    if (swipe) { d.addEventListener("touchstart", ts, { passive: true }); d.addEventListener("touchmove", tm, { passive: true }); d.addEventListener("touchend", te); d.addEventListener("touchcancel", te); }
+    grow.current = () => { if (swipe) { d.removeEventListener("touchstart", ts); d.removeEventListener("touchmove", tm); d.removeEventListener("touchend", te); d.removeEventListener("touchcancel", te); }
+      ro?.disconnect(); for (const im of imgs) { im.removeEventListener("load", fit); im.removeEventListener("error", fit); } late.forEach((t) => window.clearTimeout(t)); };
   };
   useEffect(() => () => grow.current(), []);
   return <div className="am-body">

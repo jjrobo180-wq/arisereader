@@ -422,3 +422,63 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
 .amail .am-back { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: -6px 0 10px -8px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--m-accent, #1a73e8); font: 600 15px/1 inherit; cursor: pointer; }
 .amail .am-back:hover { background: var(--m-hover, rgba(0,0,0,.05)); }
 @media (max-width: 899px) { .amail .am-panel { padding: 14px 16px 120px; } }
+
+/* ── The phone layout (Dec 19, 2026) ─────────────────────────────────────────
+   Design 6 of the "Arise Mail inbox prototypes" canvas, picked by the owner: a big title, the inbox tabs as one pill,
+   roomy three-line rows (who and when, the subject, a line of the email) with even margins, and the dates always in
+   view. Checkboxes and stars wait for Select. An open email swipes left and right to the next and previous ones
+   (SwipeReader in MailApp.tsx), has up and down arrows, and the hub's tab bar steps aside while it is open.
+   The colors come from the look (Clean blue, shared/mailLooks.ts, by default); this is the shape. */
+.amail .am-phone-head { display: none; }
+.amail .am-menu > button.am-menu-phone { display: none; }
+.amail .am-place { font-size: 13px; color: var(--m-muted); white-space: nowrap; padding: 0 4px; }
+.amail .am-pill { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--m-raised); color: var(--m-text); font-weight: 600; font-size: 14px; flex: none; }
+.amail .am-pill[aria-pressed="true"] { background: var(--m-accent); color: var(--m-accent-text); }
+@media (max-width: 899px) {
+  .amail .am-phone-head { display: flex; align-items: center; gap: 6px; padding: 14px 16px 6px 10px; background: var(--m-bg); }
+  .amail .am-phone-head h1 { flex: 1; min-width: 0; margin: 0 0 0 2px; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; color: var(--m-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .amail .am-phone-head .am-icon-btn { width: 44px; height: 44px; border-radius: 22px; color: var(--m-text); }
+  .amail .am-phone-head .am-phone-compose { background: var(--m-accent); color: var(--m-accent-text); }
+  .amail .am-list-top { padding: 6px 16px 8px; }
+  .amail .am-search { height: 42px; border-radius: 21px; padding: 0 14px; font-size: 16px; }
+  .amail .am-list-top .am-icon-btn { width: 42px; height: 42px; border-radius: 21px; }
+  /* The inbox tabs: one pill, the picked tab filled. */
+  .amail .am-tabs { gap: 0; margin: 2px 16px 10px; padding: 4px; border: 0; border-radius: 999px; background: var(--m-raised); }
+  .amail .am-tabs button { flex: 1; min-width: 0; justify-content: center; height: 36px; padding: 0 6px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--m-muted); white-space: nowrap; }
+  .amail .am-tabs button[aria-selected="true"] { background: var(--m-accent); color: var(--m-accent-text); }
+  .amail .am-tabs button[aria-selected="true"]::after { display: none; }
+  .amail .am-tabs button[aria-selected="true"] em { background: var(--m-accent-text); color: var(--m-accent); }
+  .amail .am-banner { margin: 6px 16px 0; }
+  /* The row of checkboxes and the list's name wait for Select (Trash and Spam keep it, for Empty now). */
+  .amail .am-list:not(.am-selecting):not(.am-keep-head) .am-list-head { display: none; }
+  .amail .am-list:not(.am-selecting) .am-list-head > input[type="checkbox"] { display: none; }
+  .amail .am-list-head { padding: 4px 16px; border-top: 1px solid var(--m-line); }
+  .amail .am-list:not(.am-selecting) .am-row > input[type="checkbox"], .amail .am-list:not(.am-selecting) .am-row > .am-star { display: none; }
+  .amail .am-list.am-selecting .am-row input[type="checkbox"] { width: 20px; height: 20px; }
+  /* Rows: even 20px sides, three lines, the date pinned right. */
+  .amail .am-rows { border-top: 1px solid var(--m-line); }
+  .amail .am-row { padding: 0 16px 0 20px; min-height: 0; align-items: flex-start; }
+  .amail .am-list.am-selecting .am-row { align-items: center; padding-left: 14px; }
+  .amail .am-row-main { padding: 12px 0; gap: 2px 10px; }
+  .amail .am-row-who { font-size: 16px; color: var(--m-strong); }
+  .amail .am-row-when { font-size: 13px; color: var(--m-muted); align-self: center; }
+  .amail .am-row-what { flex-wrap: wrap; row-gap: 2px; font-size: 15px; white-space: normal; overflow: visible; }
+  .amail .am-row-what b { flex: 1 1 0; min-width: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--m-text); }
+  .amail .am-snippet { flex: 0 0 100%; min-width: 0; font-size: 14px; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .amail .am-dash { display: none; }
+  .amail .am-chip-acct { display: none; }
+  .amail .am-unread::before { left: 8px; top: 21px; margin-top: 0; width: 8px; height: 8px; }
+  .amail .am-list.am-selecting .am-unread::before { display: none; }
+  .amail .am-row.am-current, .amail .am-row.am-cursor { box-shadow: none; }
+  /* An open email: arrows and where it is in the list; the buttons with no room are under More. */
+  .amail .am-thread-bar { gap: 0; padding: 6px 8px; overflow: visible; }
+  .amail .am-thread-bar .am-icon-btn { width: 38px; height: 40px; }
+  .amail .am-menu > button.am-menu-phone { display: flex; }
+  .amail .am-swipe { touch-action: pan-y pinch-zoom; will-change: transform; background: var(--m-bg); min-height: 100%; }
+  /* Reply and Forward stay at the bottom of the screen. */
+  .amail .am-reply-bar { position: sticky; bottom: 0; z-index: 4; background: var(--m-bg); border-top: 1px solid var(--m-line); padding-top: 10px; padding-bottom: max(12px, var(--sab, env(safe-area-inset-bottom, 0px))); }
+  .amail .am-reply-bar .am-btn { flex: 1; min-height: 44px; border-radius: 22px; }
+  .amail .am-reply-bar .am-btn[data-testid="mail-reply"] { background: var(--m-accent); color: var(--m-accent-text); box-shadow: none; }
+  html[data-mail-reading] nav[data-testid$="tab-bar"] { display: none !important; }
+  html[data-mail-reading][data-mail-full] .amail { padding-bottom: 0; }
+}
