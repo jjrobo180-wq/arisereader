@@ -368,6 +368,13 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   html[data-mail-full] :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amail-bg) !important; }
   html[data-mail-full] .amail { margin-left: calc(var(--amail-ml, 0px) * -1); margin-right: calc(var(--amail-mr, 0px) * -1); min-height: var(--amail-h, calc(100vh - 160px)); padding-bottom: var(--amail-pb, 0px); }
 }
+/* The Lilac phone look draws the hub's page as a white rounded card on gray. While Mail is open the gray, the card and
+   the strip under the clock all take Mail's color, edge to edge, as Messenger already does (messengerLooks.css)
+   (the owner, Dec 19, 2026: Mail was cut off at the card's edges, in several background colors). */
+@media (max-width: 899px) {
+  html[data-mail-full]:has([data-phone-look="lilac"]), html[data-mail-full]:has([data-phone-look="lilac"]) body, html[data-mail-full] [data-phone-look="lilac"] { background: var(--amail-bg, #ffffff) !important; }
+  html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--amail-bg, #ffffff) !important; }
+}
 @media (min-width: 900px) {
   html[data-mail-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
   html[data-mail-full] .amail { position: fixed; z-index: 25; top: var(--amail-top, 0px); bottom: 0; left: var(--amail-left, 0px); right: 0; height: auto; min-height: 0; margin: 0 !important; }
