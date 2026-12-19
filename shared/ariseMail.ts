@@ -279,7 +279,24 @@ export function htmlToText(html: string): string {
     .replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (all, e: string) => (e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e.toLowerCase()] ?? all))
     .replace(/[ \t\f\v ]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
-export const snippetOf = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 160);
+/** A list preview people can read (Dec 19, 2026: previews showed "&nbsp;&zwnj;", "=====" and long tracking links).
+ *  Decodes the common HTML entities, drops invisible characters, links and lines of =, -, _ or *. Also used on
+ *  previews saved before this, when the list shows them. */
+export function cleanSnippet(text: string): string {
+  const named: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", rsquo: "\u2019", lsquo: "\u2018", rdquo: "\u201d", ldquo: "\u201c", ndash: "\u2013", mdash: "\u2014", hellip: "\u2026", zwnj: "", zwj: "", shy: "" };
+  return String(text || "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => {
+      const k = e.toLowerCase();
+      if (k in named) return named[k];
+      if (k[0] === "#") { const n = k[1] === "x" ? parseInt(k.slice(2), 16) : parseInt(k.slice(1), 10); return Number.isFinite(n) && n > 31 ? String.fromCodePoint(n) : " "; }
+      return m;
+    })
+    .replace(/[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufeff\uffa0]/g, "")
+    .replace(/[\[(<]?\s*https?:\/\/\S+?\s*[\])>]|https?:\/\/\S+/gi, " ")
+    .replace(/([=_*~#-])\1{2,}/g, " ")
+    .replace(/\s+/g, " ").trim();
+}
+export const snippetOf = (text: string) => cleanSnippet(text).slice(0, 160);
 
 export const escapeHtml = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 /** Plain words as simple HTML. */

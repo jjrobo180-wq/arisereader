@@ -121,6 +121,7 @@
 .amail .am-row-what { grid-area: what; display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; font-size: 13px; color: var(--m-muted); }
 .amail .am-row-what b { font-weight: 400; color: var(--m-text); overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 70%; }
 .amail .am-snippet { overflow: hidden; text-overflow: ellipsis; color: var(--m-faint); }
+.amail .am-row-snip { display: none; }
 .amail .am-pin { color: var(--m-accent); margin-right: 5px; flex: none; }
 .amail .am-row-when { grid-area: when; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--m-faint); white-space: nowrap; }
 .amail .am-sched { display: inline-flex; align-items: center; gap: 3px; color: var(--m-accent); }
@@ -462,13 +463,19 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   .amail .am-row-main { padding: 12px 0; gap: 2px 10px; }
   .amail .am-row-who { font-size: 16px; color: var(--m-strong); }
   .amail .am-row-when { font-size: 13px; color: var(--m-muted); align-self: center; }
-  .amail .am-row-what { flex-wrap: wrap; row-gap: 2px; font-size: 15px; white-space: normal; overflow: visible; }
-  .amail .am-row-what b { flex: 1 1 0; min-width: 0; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--m-text); }
-  .amail .am-snippet { flex: 0 0 100%; min-width: 0; font-size: 14px; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .amail .am-dash { display: none; }
+  /* Three lines, each its own: who and when, the subject, the preview (Dec 19, 2026: the subject went missing when the
+     preview shared its line). */
+  .amail .am-row-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who when" "what what" "snip snip"; }
+  .amail .am-row-what { font-size: 15px; }
+  .amail .am-row-what b { flex: 1 1 auto; min-width: 0; max-width: none; color: var(--m-text); }
+  .amail .am-row-what .am-snippet { display: none; }
+  .amail .am-row-snip { display: block; grid-area: snip; min-width: 0; font-size: 14px; line-height: 1.35; color: var(--m-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .amail .am-row-snip:empty { display: none; }
   .amail .am-chip-acct { display: none; }
-  .amail .am-unread::before { left: 8px; top: 21px; margin-top: 0; width: 8px; height: 8px; }
-  .amail .am-list.am-selecting .am-unread::before { display: none; }
+  /* The unread dot sits in the line, before the name, so no edge can cut it. */
+  .amail .am-row.am-unread::before { display: none; }
+  .amail .am-row.am-unread .am-row-who::before { content: ""; display: inline-block; flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--m-accent); vertical-align: middle; position: relative; top: -1px; }
+  .amail .am-row-who { display: flex; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .amail .am-row.am-current, .amail .am-row.am-cursor { box-shadow: none; }
   /* An open email: arrows and where it is in the list; the buttons with no room are under More. */
   .amail .am-thread-bar { gap: 0; padding: 6px 8px; overflow: visible; }
@@ -480,5 +487,7 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   .amail .am-reply-bar .am-btn { flex: 1; min-height: 44px; border-radius: 22px; }
   .amail .am-reply-bar .am-btn[data-testid="mail-reply"] { background: var(--m-accent); color: var(--m-accent-text); box-shadow: none; }
   html[data-mail-reading] nav[data-testid$="tab-bar"] { display: none !important; }
+  /* The sticky-notes tab tucks to a thin edge in Mail on a phone, so it doesn't sit on the dates; a tap still opens it. */
+  html[data-mail-full] [data-testid="page-sticky-tab"] { transform: translateX(62%); opacity: .9; }
   html[data-mail-reading][data-mail-full] .amail { padding-bottom: 0; }
 }

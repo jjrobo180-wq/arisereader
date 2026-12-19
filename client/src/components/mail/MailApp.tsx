@@ -20,8 +20,7 @@ import {
   CATEGORY_NAME, FOLDER_NAME, LABEL_COLORS, MAIL_LIMITS, cleanLocal, escapeHtml, forwardSubject, guideFor, inView, isSnoozed, matches, parseQuery, replyAllTo,
   replySubject, senderGroups, sizeLabel, splitAddresses, textToHtml, threads, MICROSOFT_MAIL, presetFor, type MailAccountView, type MailCategory, type MailFile, type MailFolder, type MailLabel, type MailMessage,
   type MailRule, type MailSettings, type MailSummary, type MailView,
-  cleanMailNotify,
-} from "@shared/ariseMail";
+  cleanMailNotify, cleanSnippet } from "@shared/ariseMail";
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
 import "./mail.css";
 import { onMailToOpen, takeMailToOpen } from "@/lib/mailOpen";
@@ -597,8 +596,10 @@ function MailMain({ home, setHome, api, reload }: { home: MailHome; setHome: (f:
               {s.pinned && <Pin size={13} className="am-pin" aria-label="Pinned" />}
               {s.labels.map((l) => { const lb = settings.labels.find((x) => x.id === l); return lb ? <span key={l} className="am-chip" style={{ background: `${lb.color}22`, color: lb.color }}>{lb.name}</span> : null; })}
               {s.account && !view.account && <span className="am-chip am-chip-acct" title={`Sent to ${s.account}`}>{s.account.split("@")[0]}</span>}
-              <b>{s.subject || "(no subject)"}</b><span className="am-snippet"><span className="am-dash"> — </span>{s.snippet}</span>
+              <b>{s.subject || "(no subject)"}</b><span className="am-snippet"> — {cleanSnippet(s.snippet)}</span>
             </span>
+            {/* On a phone the preview is a line of its own, under the subject (mail.css). */}
+            <span className="am-row-snip">{cleanSnippet(s.snippet)}</span>
             <span className="am-row-when">
               {s.files > 0 && <Paperclip size={13} aria-label="Has files" />}
               {s.folder === "scheduled" && s.sendAt ? <span className="am-sched">{shortWhen(s.sendAt)}</span> : isSnoozed(s) ? <span className="am-sched"><AlarmClock size={12} />{shortWhen(s.snoozeUntil!)}</span> : shortWhen(s.at)}
@@ -664,11 +665,20 @@ function MailThread({ mails, api, settings, mine, address, place, onPrev, onNext
   const [full, setFull] = useState<Record<string, MailMessage>>({});
   const [open, setOpen] = useState<Set<string>>(() => new Set([last.id, ...mails.filter((m) => !m.read).map((m) => m.id)]));
   const [ai, setAi] = useState<{ busy?: "sum" | "reply"; summary?: MailAiSummary; replies?: { label: string; text: string }[]; err?: string }>({});
+  // Each open email is asked for once, and its answer is kept even if the list reloads meanwhile (Dec 19, 2026: an
+  // email could stay on "Opening…" because a reload threw the answer away). A failed one can be tried again.
+  const asked = useRef(new Set<string>());
+  const mounted = useRef(true);
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   useEffect(() => {
-    let live = true;
-    for (const id of open) if (!full[id]) api.open(id).then((r) => { if (live) setFull((f) => ({ ...f, [id]: r.message })); }).catch((e) => say(e.message));
-    return () => { live = false; };
-  }, [open, api]); // eslint-disable-line react-hooks/exhaustive-deps
+    for (const id of open) {
+      if (full[id] || failed[id] || asked.current.has(id)) continue;
+      asked.current.add(id);
+      api.open(id).then((r) => { if (mounted.current) setFull((f) => ({ ...f, [id]: r.message })); })
+        .catch((e) => { asked.current.delete(id); if (mounted.current) setFailed((x) => ({ ...x, [id]: e?.message || "This email couldn't open." })); });
+    }
+  }, [open, api, full, failed]);
   const starred = mails.some((m) => m.starred);
   const pinned = mails.some((m) => m.pinned);
   const inTrash = top.folder === "trash" || top.folder === "spam";
@@ -761,7 +771,7 @@ function MailThread({ mails, api, settings, mine, address, place, onPrev, onNext
         <button type="button" className="am-msg-head" onClick={() => setOpen((o) => { const n = new Set(o); n.has(m.id) && m.id !== last.id ? n.delete(m.id) : n.add(m.id); return n; })} aria-expanded={isOpen}>
           <Avatar name={m.from.name} email={m.from.email} size={36} />
           <span className="am-msg-who"><b>{m.from.name || m.from.email}</b>{m.from.name && <span className="am-faint"> &lt;{m.from.email}&gt;</span>}
-            {isOpen ? <span className="am-msg-to">to {[...m.to, ...m.cc].map((t) => (mine.includes(t) ? "me" : t)).join(", ") || "me"}{m.account ? ` · via ${m.account}` : ""}</span> : <span className="am-msg-to">{m.snippet}</span>}
+            {isOpen ? <span className="am-msg-to">to {[...m.to, ...m.cc].map((t) => (mine.includes(t) ? "me" : t)).join(", ") || "me"}{m.account ? ` · via ${m.account}` : ""}</span> : <span className="am-msg-to">{cleanSnippet(m.snippet)}</span>}
           </span>
           <span className="am-faint am-msg-when">{longWhen(m.at)}</span>
         </button>
@@ -771,7 +781,8 @@ function MailThread({ mails, api, settings, mine, address, place, onPrev, onNext
             <FileIcon size={18} /><span><b>{x.name}</b><span className="am-faint">{sizeLabel(x.size)}</span></span><Download size={15} />
           </button>)}</div>}
           {f.confirmLink && <p><a className="am-link" href={f.confirmLink} target="_blank" rel="noreferrer noopener">Open Google's confirmation link</a></p>}
-        </> : <p className="am-faint am-pad"><Loader2 className="am-spin" size={14} /> Opening…</p>)}
+        </> : failed[m.id] ? <p className="am-faint am-pad">{failed[m.id]} <button type="button" className="am-link" onClick={() => setFailed((x) => { const n = { ...x }; delete n[m.id]; return n; })} data-testid="mail-open-retry">Try again</button></p>
+          : <p className="am-faint am-pad"><Loader2 className="am-spin" size={14} /> Opening…</p>)}
       </section>;
     })}
     {!inTrash && last.folder !== "drafts" && <div className="am-reply-bar">
