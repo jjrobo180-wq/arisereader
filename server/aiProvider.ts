@@ -223,6 +223,9 @@ const groqKeyIn = (env: Record<string, string | undefined>) => {
 };
 
 /** Called once when the server starts. */
+/** fetch before the AI router: a request that must go to OpenAI as written, with its own key (a person's own key,
+ *  server/ownAiKey.ts), never swapped for the site's. */
+export let directFetch: Fetch = (...args: Parameters<Fetch>) => fetch(...args);
 export function installAi(source: Record<string, string | undefined> = process.env) {
   const route: AiRoute = {
     groqKey: groqKeyIn(source),
@@ -235,6 +238,7 @@ export function installAi(source: Record<string, string | undefined> = process.e
     main: /^groq$/i.test(source.AI_MAIN?.trim() || "") ? "groq" : "openai",
   };
   if (!route.groqKey && !route.openaiKey) { console.log("[ai] No AI key found (GROQ_API_KEY or OPENAI_API_KEY)"); return false; }
+  directFetch = globalThis.fetch.bind(globalThis);
   globalThis.fetch = aiRouter(globalThis.fetch.bind(globalThis), route);
   // Features check for an OpenAI key before offering AI; with only Groq they should still work.
   if (!route.openaiKey) process.env.OPENAI_API_KEY = PLACEHOLDER;

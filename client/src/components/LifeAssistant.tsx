@@ -8,6 +8,7 @@ import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
 import { FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH } from "@shared/todoPlan";
 import "./ari/ari.css";
 import { API_BASE } from "@/lib/queryClient";
+import { OwnAiKeySettings, useOwnAiKey } from "./ari/OwnAiKey";
 import { useNight } from "@/lib/useNight";
 import { aiAllowed, askAiConsent } from "@/lib/aiConsent";
 import { isNativeApp } from "@/lib/nativeApp";
@@ -106,6 +107,8 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
   // never asked twice in a row. "Not now" leaves the chat closed; the next tap asks again.
   const gate = async (): Promise<boolean> => !isNativeApp() || aiAllowed() || await askAiConsent();
   const [settings, setSettings] = useState(false);
+  // Their own OpenAI key (server/ownAiKey.ts): Ari answers with it, with no monthly limit here.
+  const [ownKey, setOwnKey] = useOwnAiKey(token);
   // Saved chats, kept on this device: the newest is picked up again if it's from the last 6 hours.
   const CHATS = `${KEY}s-${hub}`;
   const [chats, setChats] = useState<Chat[]>(() => { try { const c = JSON.parse(localStorage.getItem(CHATS) || "[]"); return Array.isArray(c) ? c : []; } catch { return []; } });
@@ -619,7 +622,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
-    <p className="ari-note">{wide ? usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES) : usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
+    <p className="ari-note">{ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES) : usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">
     <h2 style={{ margin: "0 0 6px", fontSize: 24, fontWeight: 700, letterSpacing: "-.01em", color: "var(--a-strong)" }}>What Ari knows</h2>
@@ -644,6 +647,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         <span style={{ display: "block", fontSize: 13, color: "var(--a-muted)" }}>A few friendly notifications a day (morning, midday, evening): how your day's going, what's left, and how things you mentioned turned out.</span></span>
       <input type="checkbox" checked={prefs.checkins !== false} onChange={() => { const on = prefs.checkins === false; setPrefs((p) => ({ ...p, checkins: on })); if (on) void askForCheckins(true); }} data-testid="ai-checkins" />
     </label>}
+    <OwnAiKeySettings token={token} state={ownKey} setState={setOwnKey} />
     <h3 style={{ margin: "28px 0 4px", fontSize: 15, fontWeight: 600, color: "var(--a-strong)", display: "flex", alignItems: "center", gap: 8 }}><Brain className="h-4 w-4" /> What it remembers</h3>
     <p style={{ margin: "0 0 8px", fontSize: 13, color: "var(--a-muted)" }}>Tell it things like “I'm vegetarian” or “My son Leo is 7” and it remembers. Tap × to forget one.</p>
     {prefs.memory.length ? prefs.memory.map((m) => <div key={m.id} className="ari-mi" style={{ background: "var(--a-raised)", marginBottom: 6, minHeight: 40 }}>

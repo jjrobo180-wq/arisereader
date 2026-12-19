@@ -100,6 +100,10 @@ export type AssistantDeps = {
   /** A premium plugin's saved data ({ data, updatedAt } as saved by /api/app-data), and which apps they have. */
   readAppData?: (userId: number, app: string) => Promise<string | null>;
   listApps?: (userId: number) => Promise<string[]>;
+  /** Their own OpenAI key's ask (server/ownAiKey.ts), or null to use the site's AI. */
+  ownAsk?: (userId: number) => Promise<AssistantAsk | null>;
+  /** What to tell them when their own key failed (deleted, out of credit), or null. */
+  ownTrouble?: (e: unknown) => string | null;
 };
 
 /** Where a web answer came from: the first site or source named in the search results ("weather.gov", "(Open-Meteo)"). */
@@ -135,7 +139,7 @@ const webSearch = async (q: string, where: { tz?: string; place?: string }) => {
 };
 
 export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps: AssistantDeps) {
-  const ask = deps.ask ?? assistantAsk;
+  const askSite = deps.ask ?? assistantAsk;
   const search = deps.search ?? webSearch;
   const configured = deps.configured ?? (() => !!process.env.OPENAI_API_KEY);
   const usageKey = (id: number) => `assistant_usage_u${id}`;
@@ -144,6 +148,9 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     if (!configured()) return res.status(503).json({ message: "Arise Intelligence isn't set up on this site yet." });
     const userId = Number(req.user?.id);
     if (!userId) return res.status(401).json({ message: "Sign in to use Arise Intelligence." });
+    // Their own OpenAI key (server/ownAiKey.ts): Ari answers with it, and the daily limit doesn't apply (OpenAI bills them).
+    const own = deps.ownAsk ? await deps.ownAsk(userId).catch(() => null) : null;
+    const ask = own ?? askSite;
     const turns: ChatTurn[] = cleanTurns(req.body?.messages);
     if (!turns.length) return res.status(400).json({ message: "Type a message first." });
     const who = `asst-u${userId}`;
@@ -153,7 +160,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
     const day = typeof req.body?.today === "string" && /^\d{4}-\d{2}-\d{2}$/.test(req.body.today) ? req.body.today : new Date().toISOString().slice(0, 10);
     let used = 0;
     try { const u = JSON.parse((await deps.getSetting(usageKey(userId))) || "null"); used = u?.day === day ? Number(u.count) || 0 : 0; } catch { used = 0; }
-    if (used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise Intelligence today. It's ready again tomorrow.`, code: "assistant_limit" });
+    if (!own && used >= ASSISTANT_DAILY_LIMIT) return res.status(429).json({ message: `You've sent ${ASSISTANT_DAILY_LIMIT} messages to Arise Intelligence today. It's ready again tomorrow.`, code: "assistant_limit" });
     limiter.fail(who);
 
     // Room for everything about them (30,000 characters): a cut-off picture meant answers missing what came last.
@@ -301,7 +308,7 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
         if (r) answer = { ...answer, actions: [...answer.actions, r.action], reply: `Done. "${r.action.title}" is on your list ${r.when}, and you'll get a reminder then.` };
       }
       if (!answer.reply && !answer.actions.length) { console.error("[assistant] empty answer"); return res.json({ reply: "Sorry, I didn't catch that. Could you say it another way?", actions: [], searched, looked, show: [] }); }
-      await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
+      if (!own) await deps.upsertSetting(usageKey(userId), JSON.stringify({ day, count: used + 1 })).catch(() => {});
       // Still promising something with nothing behind it: say so plainly instead of pretending.
       if (claimsWithoutDoing(answer.reply, answer.actions)) answer = { ...answer, reply: "I can't do that from here yet, so nothing changed. You can do it in the app itself, and I'll tell the team it's something you want me to do." };
       let actions: Action[] = answer.actions;
@@ -315,8 +322,10 @@ export function registerAssistantRoutes(app: Express, auth: RequestHandler, deps
       }
       // Web facts always say where they're from.
       const reply = searched && found ? withSource(said, found) : said;
-      return res.json({ reply, actions, searched, looked, show: answer.show, left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) });
+      return res.json({ reply, actions, searched, looked, show: answer.show, ...(own ? { ownKey: true } : { left: Math.max(0, ASSISTANT_DAILY_LIMIT - used - 1) }) });
     } catch (e: any) {
+      const trouble = deps.ownTrouble?.(e);
+      if (trouble) return res.status(400).json({ message: trouble, code: "own_key" });
       return res.status(503).json({ message: e?.message === "busy" ? "Arise Intelligence is busy. Try again in a minute." : "Arise Intelligence couldn't answer right now. Try again." });
     }
   });
