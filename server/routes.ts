@@ -90,8 +90,9 @@ import { registerAdminHandoffRoutes } from "./adminHandoff";
 import { registerTvLinkRoutes } from "./tvLink";
 import { fetchPublicPage, registerRecipeRoutes, supabaseRecipePhotos } from "./recipes";
 import { registerWatchDuoRoutes } from "./watchDuo";
+import { registerMcpRoutes } from "./mcpConnector";
 import { readWorkspace as readTodoWorkspace, updateWorkspace as updateTodoWorkspace } from "./ariseTodo";
-import { applyLifeTv, applyWorkTv } from "../shared/tvActions";
+import { applyLifeTv, applyWorkTv, type TvAction } from "../shared/tvActions";
 import { crashKeeper, registerClientErrorRoutes } from "./clientErrors";
 import { registerTodoShareRoutes } from "./todoShare";
 import { registerFoodLookupRoutes } from "./foodLookup";
@@ -1680,11 +1681,10 @@ export async function registerRoutes(
   });
   // Apple TV sign-in with a code, and the TV's summary of the family hub (server/tvLink.ts).
   const tvId = () => `tv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  registerTvLinkRoutes(app, authMiddleware, {
-    createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
-    readFamilyWorkspace: readFamilyWorkspace,
+  // To-dos, chores and groceries changed from outside the app: the Apple TV and the ChatGPT/Claude connector.
+  const outsideChanges = {
     // To-dos and chores checked off or added on the Apple TV, saved like the phone saves (only over the copy read).
-    changeLife: async (userId, a, day) => {
+    changeLife: async (userId: number, a: TvAction, day: string) => {
       let failed: string | null = null;
       const r = await updateTodoWorkspace(userId, (ws) => {
         const out = applyLifeTv(ws, a, day, new Date().toISOString(), tvId);
@@ -1695,7 +1695,7 @@ export async function registerRoutes(
       return r ? { ok: true as const, ...r } : null;
     },
     // FamilyHub: the same changes as LifeHub, saved only over the family's copy that was read.
-    changeFamily: async (userId, a, day) => {
+    changeFamily: async (userId: number, a: TvAction, day: string) => {
       for (let attempt = 0; attempt < 3; attempt++) {
         const row = await readFamilyWorkspace(userId);
         if (!row || !row.workspace) return { ok: false as const, message: "Start or join a family first." };
@@ -1705,7 +1705,7 @@ export async function registerRoutes(
       }
       return null;
     },
-    changeWork: async (userId, a, day) => {
+    changeWork: async (userId: number, a: TvAction, day: string) => {
       const store = createSupabaseWorkspaceStore();
       for (let attempt = 0; attempt < 3; attempt++) {
         const row = await store.get(userId);
@@ -1716,6 +1716,20 @@ export async function registerRoutes(
       }
       return null;
     },
+  };
+  registerTvLinkRoutes(app, authMiddleware, {
+    createSession: (id) => storage.createSession(id), readWorkspace: readTodoWorkspace, readWorkWorkspace: (id) => createSupabaseWorkspaceStore().get(id),
+    readFamilyWorkspace: readFamilyWorkspace,
+    ...outsideChanges,
+  });
+  // Arise To Do in ChatGPT and Claude: the connector and its sign-in (server/mcpConnector.ts, Dec 18, 2026).
+  registerMcpRoutes(app, {
+    userFor: async (token) => { const s = await storage.getSessionOrThrow(token); const u = s?.user; return u && !u.archivedAt ? { id: Number(u.id), name: String(u.displayName || u.username || "") } : null; },
+    createSession: (id) => storage.createSession(id),
+    read: (hub, id) => hub === "life" ? readTodoWorkspace(id) : hub === "family" ? readFamilyWorkspace(id) : createSupabaseWorkspaceStore().get(id),
+    change: (hub, id, a, day) => hub === "life" ? outsideChanges.changeLife(id, a, day) : hub === "family" ? outsideChanges.changeFamily(id, a, day) : outsideChanges.changeWork(id, a, day),
+    getSetting: (key) => storage.getSetting(key),
+    setSetting: (key, value) => storage.upsertSetting(key, value),
   });
   // Arise To Do's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
