@@ -36,7 +36,7 @@ import {
 } from "../shared/plans";
 import { NOTES_PLANS, isNotesProduct, planOfProduct, productName, productPrice, type NotesPlanId, type NotesProduct } from "../shared/ariseNotes";
 import { TODO_PLAN_KINDS, infoFromGrant, stripeKeyMode, type PlanInfo } from "../shared/todoAdmin";
-import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
+import { AI_LIMIT, FAIR_USE, FREE_AI_TRIES, UNLIMITED_AI_LEFT, UNLIMITED_MONTHLY_CENTS, UNLIMITED_NAME, UNLIMITED_YEARLY_OFFER, aiMonth } from "../shared/todoPlan";
 import { PLUGIN_COUNT_LABEL } from "../shared/pluginCount";
 import { TEAM, clampPeople, teamPrice } from "../shared/teams";
 
@@ -1775,10 +1775,11 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       const tried = Math.max(0, Number(parse<{ count?: number }>(await read(AI_TRY_KEY(user.id)), {}).count) || 0);
       return { limit: FREE_AI_TRIES, used: tried, left: Math.max(0, FREE_AI_TRIES - tried), unlimited: false, admin: false, trial: true };
     }
-    const limit = UNLIMITED_AI_PER_MONTH;
+    // A paying account's AI has no monthly limit (the owner, Dec 19, 2026: "a paying user gets unlimited AI"). Uses are
+    // still counted each month, for the owner's own numbers; nothing is refused.
     const saved = parse<{ month?: string; count?: number }>(await read(AI_KEY(user.id)), {});
     const used = saved.month === aiMonth(now()) ? Math.max(0, Number(saved.count) || 0) : 0;
-    return { limit, used, left: Math.max(0, limit - used), unlimited: plan.unlimited, admin: plan.via === "admin", trial: false };
+    return { limit: 0, used, left: UNLIMITED_AI_LEFT, unlimited: true, admin: plan.via === "admin", trial: false };
   };
   /** Counts one AI use (after it worked): a free try, or one of this month's on Unlimited. */
   const countAiUse = async (user: AnyUser, trial = false) => {
@@ -1806,12 +1807,11 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
       if (!user) return next();
       const usage = await aiUsage(user);
       if (usage.admin) return next();
+      if (usage.unlimited) { res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user).catch(() => {}); }); return next(); }
       if (usage.left <= 0) {
         return res.status(402).json({
           code: AI_LIMIT, limit: usage.limit, used: usage.used, unlimited: usage.unlimited,
-          message: usage.unlimited
-            ? `You've reached this month's fair-use limit of ${usage.limit} AI uses. It resets on the 1st.`
-            : `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Arise To Do Unlimited, along with every plugin in the Plugin Store.`,
+          message: `You've used your ${FREE_AI_TRIES} free tries of the AI. It's part of Arise To Do Unlimited, along with every plugin in the Plugin Store.`,
         });
       }
       res.on("finish", () => { if (res.statusCode < 400) void countAiUse(user, usage.trial).catch(() => {}); });

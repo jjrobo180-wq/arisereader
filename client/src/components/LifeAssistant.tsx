@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEve
 import { ArrowUp, Bell, Bookmark, Brain, Check, ChevronDown, ChevronRight, Copy, Flag, FileText, Globe, Loader2, MessageCircle, Mic, Paperclip, Pencil, Plus, RotateCcw, Search, Settings2, Smartphone, Sparkles, Square, Trash2, Volume2, X } from "lucide-react";
 import { useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { greeting, groupChats, todayLine, usageLine } from "@shared/ariChats";
-import { FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH } from "@shared/todoPlan";
+import { FREE_AI_TRIES } from "@shared/todoPlan";
 import "./ari/ari.css";
 import { API_BASE } from "@/lib/queryClient";
 import { OwnAiKeySettings, useOwnAiKey } from "./ari/OwnAiKey";
@@ -622,7 +622,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
         ? <button type="button" onClick={stop} aria-label="Stop" data-testid="ai-stop" className="ari-ib is-ink" style={{ width: 40, height: 40 }}><Square className="h-3.5 w-3.5 fill-current" /></button>
         : <button type="submit" disabled={!draft.trim() && !files.length} aria-label={busy ? "Send now" : "Send"} className="ari-ib is-ink" style={{ width: 40, height: 40 }}><ArrowUp className="h-[18px] w-[18px]" /></button>}
     </div>
-    <p className="ari-note">{ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES) : usageLine(plan, UNLIMITED_AI_PER_MONTH, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
+    <p className="ari-note">{ownKey?.connected ? `Answering with your OpenAI account (${ownKey.model || "GPT-4.1"})${wide ? " · Ari asks before removing anything" : ""}` : wide ? usageLine(plan, FREE_AI_TRIES) : usageLine(plan, FREE_AI_TRIES).replace(" · Ari asks before removing anything", "")}</p>
   </form>;
   const settingsView = <div className="ari-scroll" style={{ padding: wide ? "56px 0 32px" : "16px 0 32px" }}><div className="ari-col is-chat">
     <h2 style={{ margin: "0 0 6px", fontSize: 24, fontWeight: 700, letterSpacing: "-.01em", color: "var(--a-strong)" }}>What Ari knows</h2>

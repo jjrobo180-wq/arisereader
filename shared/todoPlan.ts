@@ -31,8 +31,9 @@ export const FREE_APPS = 3;
 export const INCLUDED_SECTIONS: ReadonlySet<string> = new Set(["lifeplan"]);
 /** Free accounts can try the AI: this many uses in all (not each month), then it's part of To Do Unlimited (Nov 30, 2026). */
 export const FREE_AI_TRIES = ALL_ACCESS.freeAiTries;
-/** Unlimited's AI is for everyday use; this ceiling only stops runaway use (see FAIR_USE). */
-export const UNLIMITED_AI_PER_MONTH = 300;
+/** A paying account's AI has no monthly limit (the owner, Dec 19, 2026). The server reports this many "left" so
+ *  older builds that still count down never stop; the app shows "Unlimited questions". */
+export const UNLIMITED_AI_LEFT = 999_999;
 export { UNLIMITED_MONTHLY_CENTS, UNLIMITED_YEARLY_CENTS, UNLIMITED_YEARLY_OFFER } from "./todoPrices";
 
 export const UNLIMITED_NAME = "Arise To Do Unlimited (every app, and AI)";

@@ -37,10 +37,9 @@ export function groupChats<T extends { title: string; at: string }>(chats: T[], 
   return groups.filter((g) => g.chats.length);
 }
 
-/** The line under the ask box: questions left from the plan (Unlimited: this month; Free: tries in all). */
-export function usageLine(plan: { unlimited: boolean; ai: { left: number } } | null, perMonth: number, freeTries: number): string {
+/** The line under the ask box: Unlimited has no limit (Dec 19, 2026); Free shows its tries left (in all). */
+export function usageLine(plan: { unlimited: boolean; ai: { left: number } } | null, freeTries: number): string {
   const safe = "Ari asks before removing anything";
   if (!plan) return safe;
-  const left = Math.max(0, plan.ai.left);
-  return plan.unlimited ? `${left} of ${perMonth} questions left this month · ${safe}` : `${left} of ${freeTries} free tries left · ${safe}`;
+  return plan.unlimited ? `Unlimited questions · ${safe}` : `${Math.max(0, plan.ai.left)} of ${freeTries} free tries left · ${safe}`;
 }

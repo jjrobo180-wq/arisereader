@@ -9,7 +9,7 @@
 import { PLUGINS, pluginTier, RETIRED_IDS, type Plugin } from "./pluginStore";
 import { ALL_ACCESS } from "./allAccess";
 import { PLANS } from "./plans";
-import { FREE_APPS, FREE_AI_TRIES, UNLIMITED_AI_PER_MONTH } from "./todoPlan";
+import { FREE_APPS, FREE_AI_TRIES } from "./todoPlan";
 
 export type GuideTopic = { id: string; title: string; words: string[]; text: string };
 
@@ -44,7 +44,7 @@ function appTopics(): GuideTopic[] {
   const price = usd(PLANS.allAccess.monthlyCents);
   return [
     { id: "plans", title: "Free and Arise To Do Unlimited (prices)", words: ["price", "cost", "unlimited", "subscription", "subscribe", "free plan", "trial", "pay", "upgrade", "storage", "how much"],
-      text: `Free: every built-in section, plus up to ${FREE_APPS} plugins from the Plugin Store (LifeHub and WorkHub together), ${FREE_AI_TRIES} tries of Arise Intelligence in all (they never reset) and 1 GB of storage. ${ALL_ACCESS.name}: ${price} a month. It unlocks every plugin in every hub, Arise Intelligence (up to ${UNLIMITED_AI_PER_MONTH} questions a month), ${ALL_ACCESS.storageGb} GB of storage, Notes Plus and the premium fitness and health plugins, with a ${ALL_ACCESS.trialDays}-day free trial for first-time subscribers. It's bought on the website (arisetodo.com); in the US iPhone app the price and a link are shown. Manage or cancel it from Manage billing on your plan page. Some plugins are paid add-ons billed on their own; their topic says so.` },
+      text: `Free: every built-in section, plus up to ${FREE_APPS} plugins from the Plugin Store (LifeHub and WorkHub together), ${FREE_AI_TRIES} tries of Arise Intelligence in all (they never reset) and 1 GB of storage. ${ALL_ACCESS.name}: ${price} a month. It unlocks every plugin in every hub, Arise Intelligence with no monthly limit, ${ALL_ACCESS.storageGb} GB of storage, Notes Plus and the premium fitness and health plugins, with a ${ALL_ACCESS.trialDays}-day free trial for first-time subscribers. It's bought on the website (arisetodo.com); in the US iPhone app the price and a link are shown. Manage or cancel it from Manage billing on your plan page. Some plugins are paid add-ons billed on their own; their topic says so.` },
     { id: "hubs", title: "LifeHub, FamilyHub and WorkHub", words: ["hub", "lifehub", "familyhub", "workhub", "switch hub", "family hub", "work hub"],
       text: "Arise To Do has three hubs, switched at the top: LifeHub (your personal life), FamilyHub (shared with family members you invite: everyone sees the same lists, calendar and plugins you share) and WorkHub (work and teaching). Each hub has its own to-dos, menu and plugins; anything you add to one hub you add again in another if you want it there." },
     { id: "plugin-store", title: "Adding, removing and opening plugins", words: ["plugin store", "add a plugin", "remove a plugin", "install", "uninstall", "gallery", "my apps"],
@@ -62,7 +62,7 @@ function appTopics(): GuideTopic[] {
     { id: "account", title: "Account, privacy, export and deleting", words: ["account", "privacy", "delete my account", "export", "password", "passcode", "sign out", "log out"],
       text: "... > Account & privacy: your account, your data and deleting it. ... > Passcode & locks can lock chosen apps behind a passcode. Arise never shows your things to other people unless you share them." },
     { id: "ari", title: "Arise Intelligence (Ari)", words: ["ari", "arise intelligence", "assistant", "ai", "chatbot"],
-      text: `Ari is the assistant in Arise To Do. It knows your to-dos, calendar, goals, habits, food, workouts, sleep, money and the plugins you use (only the areas you choose to share, in its settings), can add and change things for you with an Undo for each change, add or open plugins, switch themes, make documents, and look up current facts on the web. Free accounts get ${FREE_AI_TRIES} tries in all; Unlimited includes up to ${UNLIMITED_AI_PER_MONTH} a month. Ari asks before removing things.` },
+      text: `Ari is the assistant in Arise To Do. It knows your to-dos, calendar, goals, habits, food, workouts, sleep, money and the plugins you use (only the areas you choose to share, in its settings), can add and change things for you with an Undo for each change, add or open plugins, switch themes, make documents, and look up current facts on the web. Free accounts get ${FREE_AI_TRIES} tries in all; Unlimited has no limit. Ari asks before removing things.` },
   ];
 }
 

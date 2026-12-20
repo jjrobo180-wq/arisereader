@@ -32,9 +32,10 @@ test("saved chats are grouped Today, This week and Earlier, newest first, and se
 });
 
 test("the usage line uses the plan's real numbers", () => {
-  assert.equal(usageLine({ unlimited: true, ai: { left: 286 } }, 300, 5), "286 of 300 questions left this month · Ari asks before removing anything");
-  assert.equal(usageLine({ unlimited: false, ai: { left: 2 } }, 300, 5), "2 of 5 free tries left · Ari asks before removing anything");
-  assert.equal(usageLine(null, 300, 5), "Ari asks before removing anything");
+  // Paying accounts: no limit (the owner, Dec 19, 2026).
+  assert.equal(usageLine({ unlimited: true, ai: { left: 0 } }, 5), "Unlimited questions · Ari asks before removing anything");
+  assert.equal(usageLine({ unlimited: false, ai: { left: 2 } }, 5), "2 of 5 free tries left · Ari asks before removing anything");
+  assert.equal(usageLine(null, 5), "Ari asks before removing anything");
 });
 
 test("the Ari page: chats list beside the welcome on a computer, two screens on a phone, in every hub", () => {
