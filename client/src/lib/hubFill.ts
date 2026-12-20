@@ -48,6 +48,9 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
         put("top", (bar ? bar.getBoundingClientRect().bottom : 0) / z);
         return;
       }
+      // The Lilac look's menu slides the whole page aside (quiet-menu.css, html.plm-lilac-lift): measured then, the app
+      // was placed far off the left edge once the menu closed (the owner, Dec 19, 2026). Wait until it's back.
+      if (html.classList.contains("plm-lilac-lift")) return;
       // The space the page gives it: its parent's inside (past any padding); its own top (the hub's line can sit above it).
       const parent = el.parentElement ?? el;
       const box = parent.getBoundingClientRect();
@@ -60,8 +63,11 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       // parent was. A parent measured mid-slide (a page opening), or a page drawn smaller, left the app far past the
       // screen's left edge, its list cut off (the owner, Dec 19, 2026). It always ends at the screen's edges (or the
       // strip), never wider than the screen.
+      // The Lilac look keeps its white card on lilac with the app inside it, like every other page (the owner, Dec 19,
+      // 2026: "lilac isn't showing"): the card's edges are the edges, not the screen's.
+      const card = el.closest('[data-phone-look="lilac"]') ? main.getBoundingClientRect() : null;
       const m = phoneMargins({
-        z, screenW: window.innerWidth, edgeL: strip ? strip.right : 0, inLeft, inRight,
+        z, screenW: card ? card.right : window.innerWidth, edgeL: card ? card.left : strip ? strip.right : 0, inLeft, inRight,
         self: el.getBoundingClientRect(),
         curL: parseFloat(html.style.getPropertyValue(`--${prefix}-ml`)) || 0,
         curR: parseFloat(html.style.getPropertyValue(`--${prefix}-mr`)) || 0,
@@ -103,7 +109,7 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     if (watch && side) watch.observe(side);
     if (watch) watch.observe(main);
     const seen = new MutationObserver(() => fit());
-    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
+    seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden", "class"] }); // class: the Lilac menu sliding the page back
     const later = [300, 600, 1200, 2500, 5000].map((ms) => window.setTimeout(fit, ms));
     window.addEventListener("resize", fit);
     // A page sliding in, or anything else that moves it without resizing it: placed again once it has stopped.

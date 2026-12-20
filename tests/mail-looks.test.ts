@@ -55,8 +55,14 @@ test("Phone rows keep the subject on its own line, previews are readable, and an
   for (const part of ['grid-template-areas: "who when" "what what" "snip snip"', ".amail .am-row.am-unread .am-row-who::before", 'html[data-mail-full] [data-testid="page-sticky-tab"]']) assert.ok(css.includes(part), part);
 });
 
-test("On the Lilac phone look, Mail runs edge to edge in one color, like Messenger (Dec 19, 2026)", () => {
-  const css = read("client/src/components/mail/mail.css");
-  assert.ok(css.includes('html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--amail-bg, #ffffff) !important; }'));
-  assert.ok(css.includes('html[data-mail-full]:has([data-phone-look="lilac"]), html[data-mail-full]:has([data-phone-look="lilac"]) body, html[data-mail-full] [data-phone-look="lilac"] { background: var(--amail-bg, #ffffff) !important; }'));
+test("On the Lilac phone look, Mail and Messenger stay in the white card on lilac (Dec 19, 2026: lilac isn't showing)", () => {
+  for (const [f, attr] of [["client/src/components/mail/mail.css", "data-mail-full"], ["client/src/messengerLooks.css", "data-msg-full"]]) {
+    const css = read(f);
+    assert.ok(css.includes(`html[${attr}] [data-phone-look="lilac"] main[data-tour] { overflow: hidden; }`), f);
+    assert.ok(!css.includes(`html[${attr}] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important`), f);
+    assert.ok(css.includes(`html[${attr}]:not(:has([data-phone-look="lilac"])) :is([data-phone-hub]`), f);
+  }
+  const fill = read("client/src/lib/hubFill.ts");
+  assert.ok(fill.includes('if (html.classList.contains("plm-lilac-lift")) return;'));
+  assert.ok(fill.includes('el.closest(\'[data-phone-look="lilac"]\') ? main.getBoundingClientRect() : null'));
 });

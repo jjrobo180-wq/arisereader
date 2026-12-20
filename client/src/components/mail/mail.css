@@ -365,15 +365,16 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   html[data-mail-full] .min-h-screen:has(main[data-tour]) { min-height: 0 !important; }
   html[data-mail-full] :has(> main[data-tour]) { padding-bottom: 0 !important; }
   /* The hub's page (and the strip under the clock, lib/nativeBackdrop.ts) in the app's own color. */
-  html[data-mail-full] :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amail-bg) !important; }
+  html[data-mail-full]:not(:has([data-phone-look="lilac"])) :is([data-phone-hub], .min-h-screen:has(main[data-tour])) { background-color: var(--amail-bg) !important; }
   html[data-mail-full] .amail { margin-left: calc(var(--amail-ml, 0px) * -1); margin-right: calc(var(--amail-mr, 0px) * -1); min-height: var(--amail-h, calc(100vh - 160px)); padding-bottom: var(--amail-pb, 0px); }
 }
 /* The Lilac phone look draws the hub's page as a white rounded card on gray. While Mail is open the gray, the card and
    the strip under the clock all take Mail's color, edge to edge, as Messenger already does (messengerLooks.css)
    (the owner, Dec 19, 2026: Mail was cut off at the card's edges, in several background colors). */
 @media (max-width: 899px) {
-  html[data-mail-full]:has([data-phone-look="lilac"]), html[data-mail-full]:has([data-phone-look="lilac"]) body, html[data-mail-full] [data-phone-look="lilac"] { background: var(--amail-bg, #ffffff) !important; }
-  html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--amail-bg, #ffffff) !important; }
+  /* The Lilac look stays: its lilac, and its white card with the app inside, clipped to the card's round corners
+     (the owner, Dec 19, 2026: "lilac isn't showing"; lib/hubFill.ts sizes the app to the card). */
+  html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { overflow: hidden; }
 }
 @media (min-width: 900px) {
   html[data-mail-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
