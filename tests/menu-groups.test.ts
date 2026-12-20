@@ -10,7 +10,7 @@ test("each plugin lands in a group by what it's for", () => {
     ["moneyhub", "Money", "Money"], ["messenger", "Arise Messenger", "Messages & mail"], ["mail", "Arise Mail", "Messages & mail"],
     ["tasks", "Tasks", "Plan & organize"], ["calendar", "Calendar", "Plan & organize"], ["chores", "Chores", "Home & family"],
     ["x:sheet-potty", "Potty Training", "Home & family"], ["x:sheet-meal", "AI Meal Planner", "Home & family"], ["podster", "Arise Podcasts", "Learn & read"],
-    ["stepquizzes", "Step quizzes", "Fun"], ["family", "Family & settings", "More"], ["store", "Plugin Store", "More"], ["para", "Para Team", "Work & school"], ["x:sleep-tips", "Better sleep tips", "Health & fitness"], ["tips", "Tip calculator", "Money"],
+    ["stepquizzes", "Step quizzes", "Fun"], ["family", "Family & settings", "Tools & settings"], ["store", "Plugin Store", "Tools & settings"], ["para", "Para Team", "Work & school"], ["x:sleep-tips", "Better sleep tips", "Health & fitness"], ["tips", "Tip calculator", "Money"],
   ];
   for (const [id, label, want] of cases) assert.equal(menuGroupOf(id, label), want, label);
   const g = groupMenu([{ id: "tasks", l: "Tasks" }, { id: "workouts", l: "Workouts" }, { id: "notes", l: "Notes" }], (x) => x.id, (x) => x.l);
@@ -138,4 +138,29 @@ test("a hub's layout keeps its stars", async () => {
   const { cleanLifeLayout } = await import("../shared/lifeLayout");
   assert.deepEqual(cleanLifeLayout({ menuPins: ["tasks", "x:habits", 4, "notes"] }).menuPins, ["tasks", "x:habits", "notes"]);
   assert.equal(cleanLifeLayout({}).menuPins, undefined);
+});
+
+// No "More" (the owner, Dec 20, 2026: "it should be a real category - go through the plugin store and pre make categories
+// just in case a user adds the plugins"): every plugin in the Plugin Store, in every hub, has a real group.
+test("every Plugin Store plugin, in every hub, has a real group, never More", async () => {
+  const { PLUGINS } = await import("../shared/pluginStore");
+  const { MENU_GROUPS } = await import("../shared/menuGroups");
+  assert.ok(!(MENU_GROUPS as readonly string[]).includes("More"));
+  const seen = new Set<string>();
+  for (const p of PLUGINS as readonly { id: string; name: string }[]) {
+    for (const id of [`x:${p.id}`, p.id, p.id.replace(/^(life|work)-/, "")]) {
+      const g = menuGroupOf(id, p.name);
+      assert.ok((MENU_GROUPS as readonly string[]).includes(g), `${p.name}: ${g}`);
+      seen.add(g);
+    }
+  }
+  // The ones that used to fall into More now land where they belong.
+  const cases: [string, string, string][] = [
+    ["x:life-pro-meds", "Medication Schedule", "Health & fitness"], ["x:work-pro-kanban", "Kanban Boards", "Work & school"],
+    ["x:life-pro-invoice", "Invoice Maker", "Money"], ["x:life-arcade", "Arise Arcade", "Games"], ["x:life-memories", "Arise Memories", "Home & family"],
+    ["x:life-ai-flashcards", "Flashcards", "Learn & read"], ["x:life-pro-mind-map", "Mind Map", "Plan & organize"], ["x:life-sites", "Arise Sites", "Creators & media"],
+    ["x:life-pro-bookstore", "Book Store", "Learn & read"], ["x:life-pro-passwords", "Password Generator", "Tools & settings"], ["x:life-ai-email-rewrite", "Email Helper", "Messages & mail"],
+  ];
+  for (const [id, label, want] of cases) assert.equal(menuGroupOf(id, label), want, label);
+  assert.ok(seen.size >= 10, "the plugins spread over the groups");
 });

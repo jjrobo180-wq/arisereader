@@ -2,23 +2,51 @@
 // make one for health etc, all hubs all accounts all plugins"). Every hub's menu (LifeHub, FamilyHub, your own hubs and
 // WorkHub, phone and computer) puts each plugin in one group by its id and name; Home stays on top by itself.
 
-export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Games", "Fun", "More"] as const;
+// No "More" (the owner, Dec 20, 2026: "it should be a real category - go through the plugin store and pre make
+// categories just in case a user adds the plugins"): every plugin in the Plugin Store has a real group, by its name
+// first and then by its Plugin Store category, and the app's own Settings and Plugin Store sit in Tools & settings.
+import { PLUGINS } from "./pluginStore";
+
+export const MENU_GROUPS = ["Health & fitness", "Money", "Home & family", "Plan & organize", "Messages & mail", "Learn & read", "Work & school", "Creators & media", "Games", "Fun", "Tools & settings"] as const;
 export type MenuGroup = (typeof MENU_GROUPS)[number];
 
 const RULES: [MenuGroup, RegExp][] = [
-  ["More", /settings|plugin store|app-store|\bstore\b|password/],
+  ["Tools & settings", /settings|plugin store|app-store|(?<!book )\bstore\b|password/],
   ["Fun", /quiz/],
-  ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|tip calc|coupon|debt|credit|insurance|no-spend|saving/],
-  ["Health & fitness", /health|workout|fitness|\bfit\b|cooked|medicine|\bpills?\b|sleep|meditat|mood|cycle|\bbed\b|screen time|water|food diary|habit|checkup|medical|accountab|mindset|weight|\bsteps?\b|\brun\b|routine|gratitude/],
-  ["Messages & mail", /messenger|\bmail\b|chat|notification|inbox|\bfeed\b|message/],
-  ["Work & school", /class|student|lesson|teach|grade|school|office|\bdocs?\b|sheet|slides|\bsign\b|buddy|\bpara|sub plan|duty|attendance|seating|rubric|parent/],
-  ["Home & family", /family|chore|\bkids?\b|behavior|grocer|kitchen|recipe|\bmeals?\b|\bpets?\b|potty|baby|plant|homehub|\bhome\b|\bcar\b|cleaning|upkeep|birthday|contact|relationship|date|wishlist|warrant|mileage/],
-  ["Learn & read", /read|book|bible|wiki|learn|dictionary|news|history|quote|podcast|earshot|podster|inspir|journal|word/],
-  ["Plan & organize", /task|calendar|goal|note|plan|countdown|project|\blists?\b|check-?in|life ?score|clock|timer|focus|trip|daily|milestone|link|bucket|poll/],
-  ["Fun", /game|quiz|spinner|wartime|random|trending|watch|music|weather|restaurant|convert|city/],
+  ["Games", /arcade/],
+  ["Money", /money|bank|budget|bill|subscription|loan|mortgage|\bious?\b|allowance|gift ?card|jars?\b|tip calc|coupon|debt|credit|insurance|no-spend|saving|invoice/],
+  ["Health & fitness", /health|workout|fitness|\bfit\b|cooked|medicine|medication|\bmeds\b|\bpills?\b|sleep|meditat|mood|cycle|\bbed\b|screen time|water|food diary|habit|checkup|medical|accountab|mindset|weight|\bsteps?\b|\brun\b|routine|gratitude|blood pressure|symptom|caffeine|first aid|doctor|strength|couch to|yoga|breath|calm|worry|affirmation|self-care|kindness|thought record/],
+  ["Messages & mail", /messenger|\bmail\b|gmail|email|chat|notification|inbox|\bfeed\b|message/],
+  ["Work & school", /class|student|lesson|teach|grade|school|office|\bdocs?\b|sheet|slides|\bsign\b|buddy|\bpara|sub plan|duty|attendance|seating|rubric|parent|meeting|résumé|resume|cover letter|kanban|retrospective|icebreaker|\bgpa\b|citation|typing|spelling|math|fraction|periodic|caseload|incident|1-on-1|makeup|retake|hall pass/],
+  ["Home & family", /family|chore|\bkids?\b|behavior|grocer|kitchen|recipe|\bmeals?\b|\bpets?\b|potty|baby|plant|homehub|\bhome\b|\bcar\b|cleaning|upkeep|birthday|contact|relationship|date|wishlist|warrant|mileage|memories|gift/],
+  ["Learn & read", /read|book|bible|wiki|learn|dictionary|news|history|quote|podcast|earshot|podster|inspir|journal|word|flashcard|study|vocab|essay|memory trick|radio/],
+  ["Creators & media", /sites|design|screen\b|video|photo|camera|creator|music maker|social/],
+  ["Plan & organize", /task|calendar|goal|note|plan|countdown|project|\blists?\b|check-?in|life ?score|clock|timer|focus|trip|daily|milestone|link|bucket|poll|time tracker|priority|mind map|decision|find a time|idea/],
+  ["Fun", /game|quiz|sports|spinner|wartime|random|trending|watch|music|weather|restaurant|convert|city/],
 ];
 
-/** Which group a plugin goes in, from its id and its name in the menu. */
+/** A Plugin Store category's group, for a plugin whose name says nothing a rule above knows. */
+const BY_CATEGORY: [MenuGroup, RegExp][] = [
+  ["Games", /^games/i],
+  ["Health & fitness", /health|fitness|wellness|mind/i],
+  ["Money", /^money/i],
+  ["Home & family", /famil|kitchen/i],
+  ["Work & school", /student|classroom|teaching|school|work|business|pros|trades|meetings|health care/i],
+  ["Learn & read", /discover|inspiration/i],
+  ["Creators & media", /creators|media/i],
+  ["Plan & organize", /checklists|everyday|planning|ideas/i],
+  ["Fun", /^fun/i],
+];
+
+let byId: Map<string, string> | null = null;
+/** The Plugin Store category of a menu item, from its id ("x:life-pro-meds", "pro-meds", "work-caseload"). */
+function storeCategory(id: string): string {
+  byId ??= new Map((PLUGINS as readonly { id: string; category: string }[]).map((p) => [p.id, p.category || ""]));
+  const bare = id.replace(/^x:/, "");
+  return byId.get(bare) ?? byId.get(`life-${bare}`) ?? byId.get(`work-${bare}`) ?? "";
+}
+
+/** Which group a plugin goes in, from its id and its name in the menu. Never "More": the last group is Tools & settings. */
 export function menuGroupOf(id: string, label: string): MenuGroup {
   // Arise Arcade's games (Dec 16, 2026, the owner: "on the menu it should store it under games"): each added game, by
   // its menu id ("game-app-life-game-four", "x:game:…") or the Games folder itself, goes under Games.
@@ -26,7 +54,10 @@ export function menuGroupOf(id: string, label: string): MenuGroup {
   // An id's own prefixes ("x:", "sheet-", "pro-", "kit-") say where a plugin is kept, not what it's for.
   const idWords = id.toLowerCase().replace(/[-_:]/g, " ").replace(/\b(x|sheets?|pro|kit|office|app|apps|life|work|plugin)\b/g, " ");
   const words = `${idWords} ${label}`.toLowerCase();
-  return RULES.find(([, re]) => re.test(words))?.[0] ?? "More";
+  const byName = RULES.find(([, re]) => re.test(words))?.[0];
+  if (byName) return byName;
+  const cat = storeCategory(id);
+  return BY_CATEGORY.find(([, re]) => re.test(cat))?.[0] ?? "Tools & settings";
 }
 
 /** The plugins in their groups, in MENU_GROUPS order; each group keeps the order the plugins came in. Empty groups are left out. */
