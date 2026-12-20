@@ -58,7 +58,10 @@ test("Phone rows keep the subject on its own line, previews are readable, and an
 test("On the Lilac phone look, Mail and Messenger stay in the white card on lilac (Dec 19, 2026: lilac isn't showing)", () => {
   for (const [f, attr] of [["client/src/components/mail/mail.css", "data-mail-full"], ["client/src/messengerLooks.css", "data-msg-full"]]) {
     const css = read(f);
-    assert.ok(css.includes(`html[${attr}] [data-phone-look="lilac"] main[data-tour] { overflow: hidden; }`), f);
+    assert.ok(css.includes(`html[${attr}] [data-phone-look="lilac"] main[data-tour] { overflow: clip; }`), f);
+    // Never "hidden" (Dec 20, 2026): it turned the card into a scrolling box, so Mail couldn't scroll and Messenger's
+    // page could be scrolled out of the card, blank.
+    assert.ok(!/\[data-phone-look="lilac"\] main\[data-tour\] \{ overflow: hidden/.test(css), f);
     assert.ok(!css.includes(`html[${attr}] [data-phone-look="lilac"] main[data-tour] { margin: 0 !important`), f);
     assert.ok(css.includes(`html[${attr}]:not(:has([data-phone-look="lilac"])) :is([data-phone-hub]`), f);
   }

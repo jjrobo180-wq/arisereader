@@ -374,7 +374,9 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
 @media (max-width: 899px) {
   /* The Lilac look stays: its lilac, and its white card with the app inside, clipped to the card's round corners
      (the owner, Dec 19, 2026: "lilac isn't showing"; lib/hubFill.ts sizes the app to the card). */
-  html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { overflow: hidden; }
+  /* clip, never hidden (Dec 20, 2026): "hidden" made the card a scrolling box of its own, so Mail couldn't scroll and
+     Messenger's whole page could be scrolled out of the card, leaving it blank. clip only cuts at the round corners. */
+  html[data-mail-full] [data-phone-look="lilac"] main[data-tour] { overflow: clip; }
 }
 @media (min-width: 900px) {
   html[data-mail-full] main[data-tour] { padding-left: 0 !important; padding-right: 0 !important; padding-top: 0 !important; }
