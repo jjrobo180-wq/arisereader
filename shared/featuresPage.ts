@@ -1,8 +1,8 @@
-// arisetodo.com/features/ (the owner, Dec 13, 2026: "a full feature list, everything Arise To Do offers, from the tiny
+// arisetodo.com/features/ (the owner, Dec 13, 2026: "a full feature list, everything Todo Super App offers, from the tiny
 // features to the huge plugins … and a comparison of 2 of my competitors on that same page … every feature, app
 // availability, pricing, literally everything"). Linked from the homepage's footer as "All features".
 //
-// What's here is the hand-written part: what's built into Arise To Do, the comparison with Notion and ClickUp, the
+// What's here is the hand-written part: what's built into Todo Super App, the comparison with Notion and ClickUp, the
 // prices and the devices. Every plugin and Template is added by the server from the live catalog
 // (server/publicStore.ts renderFeaturesPage), so the list never falls behind the Plugin Store.
 //
@@ -105,7 +105,7 @@ export const DEVICES: DeviceRow[] = [
   { device: "Web browser (any computer)", arise: ["y", "arisetodo.com"], notion: ["y"], clickup: ["y"] },
   { device: "Windows", arise: ["p", "In the browser"], notion: ["y"], clickup: ["y"] },
   { device: "Linux and Chromebook", arise: ["p", "In the browser"], notion: ["p", "In the browser"], clickup: ["y", "Linux app"] },
-  { device: "Android", arise: ["p", "In the browser; the app comes with Arise To Do 2.0"], notion: ["y"], clickup: ["y"] },
+  { device: "Android", arise: ["p", "In the browser; the app comes with Todo Super App 2.0"], notion: ["y"], clickup: ["y"] },
   { device: "Apple Watch", arise: ["y"], notion: ["n"], clickup: ["y"] },
   { device: "Apple TV", arise: ["y"], notion: ["n"], clickup: ["n"] },
   { device: "Apple Vision Pro", arise: ["y", "Its own visionOS app, arriving with the next App Store update"], notion: ["n"], clickup: ["n"] },
@@ -113,13 +113,13 @@ export const DEVICES: DeviceRow[] = [
   { device: "iPhone Duo and foldables", arise: ["y", "Made for two screens, plus split screen on any phone"], notion: ["n"], clickup: ["n"] },
   { device: "Siri and Shortcuts", arise: ["y"], notion: ["n", "Not on its download page"], clickup: ["n", "Not on its download page"] },
   { device: "Browser extension", arise: ["n"], notion: ["y", "Web Clipper"], clickup: ["y", "Chrome"] },
-  { device: "CarPlay", arise: ["p", "Comes with Arise To Do 2.0"], notion: ["n"], clickup: ["n"] },
+  { device: "CarPlay", arise: ["p", "Comes with Todo Super App 2.0"], notion: ["n"], clickup: ["n"] },
 ];
 
 export type PricePlan = { name: string; price: string; per: string; note?: string; points: string[] };
 export const PRICES: { id: "arise" | "notion" | "clickup"; name: string; plans: PricePlan[]; extras: string[] }[] = [
   {
-    id: "arise", name: "Arise To Do",
+    id: "arise", name: "Todo Super App",
     plans: [
       { name: "Free", price: "$0", per: "forever", points: ["Unlimited hubs: Work, Life, Family and your own", "Tasks, calendars, notes, chores and trackers", "Up to 3 plugins from the Plugin Store", "1 GB of storage", "5 tries of the AI"] },
       { name: "All Access", price: "$10", per: "a month", note: "Subscribe in 2026 and it never goes up", points: ["Every plugin, including the Premium ones", "AI built in, with 1,500 minutes of AI note taking a month", "50 GB of storage", "3 days free when you subscribe in the iPhone app", "Cancel anytime; nothing is deleted"] },
@@ -156,7 +156,7 @@ export const PRICES: { id: "arise" | "notion" | "clickup"; name: string; plans: 
 /** What a year costs for one person who wants every feature and AI, at each company's cheapest plan that has it (monthly billing). */
 export const ONE_PERSON_YEAR = { arise: 10 * 12, notion: 24 * 12, clickup: 25 * 12 };
 
-/** Everything built into Arise To Do, before a single plugin is added. */
+/** Everything built into Todo Super App, before a single plugin is added. */
 export const BUILT_IN: { title: string; items: string[] }[] = [
   { title: "Hubs", items: [
     "LifeHub for your own life, FamilyHub shared with your family, and WorkHub for work and school",
@@ -243,7 +243,7 @@ export const BUILT_IN: { title: string; items: string[] }[] = [
     "Apple Vision Pro: windows you place around the room; look and tap to check things off",
     "Widgets for iPhone, iPad, Mac and Apple HomeView: Family today and Groceries",
     "Siri and Shortcuts",
-    "Share to Arise To Do from other apps",
+    "Share to Todo Super App from other apps",
     "Made for the iPhone Duo's two screens and other foldables, with split screen on any phone",
     "Everything syncs to your account on every device",
   ] },
@@ -263,7 +263,7 @@ export const BUILT_IN: { title: string; items: string[] }[] = [
 
 export const COMING: { name: string; detail: string }[] = [
   { name: "More sellers", detail: "More creators and businesses selling plugins and templates in the Marketplace" },
-  { name: "Android app", detail: "Arise To Do as an app on Android phones" },
+  { name: "Android app", detail: "Todo Super App as an app on Android phones" },
   { name: "Home view app", detail: "Your household's day at a glance" },
   { name: "CarPlay", detail: "Your day, reminders and messages on the road" },
   { name: "Arise scholarships", detail: "Part of what Arise earns going to students" },

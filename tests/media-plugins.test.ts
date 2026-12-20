@@ -46,7 +46,7 @@ test("each opens on its own screen in the hub, and Arise Social is a social netw
   assert.match(server, /featured: !general && /);
 });
 
-test("all five are premium plugins on the Super apps shelf, free with an Arise To Do login (not one of Free's plugins)", async () => {
+test("all five are premium plugins on the Super apps shelf, free with a Todo Super App login (not one of Free's plugins)", async () => {
   const { pluginTier, pluginShelf } = await import("../shared/pluginStore");
   const { countsAsApp } = await import("../shared/todoPlan");
   const { isPluginApp } = await import("../shared/superApps");
@@ -57,6 +57,6 @@ test("all five are premium plugins on the Super apps shelf, free with an Arise T
     assert.equal(pluginShelf(p), "Super apps", id);
     assert.equal(p.premium, undefined, `${id} has no price`);
     assert.equal(countsAsApp("life", p), false, `${id} doesn't use a free plugin slot`);
-    assert.ok(isPluginApp(id) && p.description.includes("Free with your Arise To Do login"), id);
+    assert.ok(isPluginApp(id) && p.description.includes("Free with your Todo Super App login"), id);
   }
 });

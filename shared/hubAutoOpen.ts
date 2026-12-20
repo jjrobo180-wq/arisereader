@@ -1,4 +1,4 @@
-// Arise To Do: open a chosen hub by time or place (Nov 25, 2026). "Weekday mornings, open LifeHub", "From 8 to 4 on
+// Todo Super App: open a chosen hub by time or place (Nov 25, 2026). "Weekday mornings, open LifeHub", "From 8 to 4 on
 // school days, open WorkHub", "At work, open WorkHub". When To Do opens (or comes back after a while), the first rule
 // that fits picks the hub; a place rule wins over a time rule. Switching hubs by hand stays put until the next open.
 // Saved with LifeHub (Family.hubOpen), so the rules follow the account; the client keeps a copy for the other hubs.

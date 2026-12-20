@@ -70,7 +70,7 @@ export function LookDock({ look, screen, go, openApps, add, you, initial, off = 
   const words = WORDS[look.id] ?? (look.arch ? ARCH_WORDS[look.arch] : undefined);
   const textNav = !!words;
   const suite = SUITE_OS_LOOKS.has(look.id);
-  return <nav style={themeVars(look) as CSSProperties} className={`los-dock los-dock-${look.id}${hasArch(look) ? ` los-dock-studiox${archClass(look)}` : ""}${suite ? " los-dock-suite" : ""}${look.dark ? " los-dock-dark" : ""}${inApp ? " los-dock-inapp" : ""}`} aria-label="Arise To Do" data-testid="los-dock">
+  return <nav style={themeVars(look) as CSSProperties} className={`los-dock los-dock-${look.id}${hasArch(look) ? ` los-dock-studiox${archClass(look)}` : ""}${suite ? " los-dock-suite" : ""}${look.dark ? " los-dock-dark" : ""}${inApp ? " los-dock-inapp" : ""}`} aria-label="Todo Super App" data-testid="los-dock">
     {NAV.filter((n) => !off.includes(n as OsScreen)).map((n) => {
       const act = n === "add" ? () => add() : n === "apps" ? openApps : n === "you" ? you : () => go(n as OsScreen);
       return <button key={n} type="button" data-nav={n} data-add-toggle={n === "add" || undefined} aria-label={LABEL[n]} aria-current={screen === n ? "page" : undefined} onClick={act}>

@@ -1,4 +1,4 @@
-// Arise To Do's iPhone app opens on its own loading screen, not Capacitor's gray placeholder "X" and a black screen.
+// Todo Super App's iPhone app opens on its own loading screen, not Capacitor's gray placeholder "X" and a black screen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

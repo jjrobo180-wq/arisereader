@@ -205,15 +205,15 @@ test("the Reader opens the hub in a new tab, signs out to arisereader.com, and h
   // The hubs' own default is the same: sidebar left on a computer, left rail with a Hide button on a phone.
   // Both hubs moved to the floating tab bar on a phone, at the owner's request.
   assert.match(read("shared/hubLayout.ts"), /DEFAULT_LAYOUT: HubLayout = \{ menuSide: "tabs", deskSide: "left", folders: \[\], menuClose: "button"/);
-  // LifeHub (Arise To Do) moved to the floating tab bar on a phone, at the owner's request.
+  // LifeHub (Todo Super App) moved to the floating tab bar on a phone, at the owner's request.
   assert.match(read("shared/lifeLayout.ts"), /\{ menuSide: "tabs", menuClose: "button", homeHidden: \["widgets"\] \}/);
 });
 
-test("the donation banner can't be closed and shows in the Reader; Arise To Do's hubs have no Support", () => {
+test("the donation banner can't be closed and shows in the Reader; Todo Super App's hubs have no Support", () => {
   const support = read("client/src/components/SupportArise.tsx");
   const banner = support.slice(support.indexOf("export function SupportBanner"), support.indexOf("export function SupportMenuItem"));
   assert.doesNotMatch(banner, /support-banner-close|localStorage/, "no close button, nothing remembered");
-  // November 2026: the owner asked for Support (and its heart) to come off Arise To Do's desktop.
+  // November 2026: the owner asked for Support (and its heart) to come off Todo Super App's desktop.
   for (const hub of ["client/src/pages/TeacherHub.tsx", "client/src/pages/AriseTodo.tsx"]) assert.doesNotMatch(read(hub), /SupportBanner|SupportMenuItem|SupportButton/, hub);
   const reader = read("client/src/pages/TeacherReader.tsx");
   for (const href of ["/history/", "/math/", "/social/"]) assert.ok(reader.includes(`href: "${href}"`), href);

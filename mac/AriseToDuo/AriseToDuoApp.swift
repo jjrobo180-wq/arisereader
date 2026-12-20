@@ -1,4 +1,4 @@
-// Arise To Do for Mac: the To Do web app (arisetodo.com/app) in a real Mac window, with Mac menus and
+// Todo Super App for Mac: the To Do web app (arisetodo.com/app) in a real Mac window, with Mac menus and
 // keyboard shortcuts (⌘1 LifeHub, ⌘2 FamilyHub, ⌘3 WorkHub, ⌘R reload, ⌘[ / ⌘] back and forward, ⌘+ / ⌘- zoom),
 // sign-in kept between launches, links to other sites opened in the browser, file pickers for
 // uploads, and a page when you're offline. Built and uploaded by .github/workflows/arisetodo-mac.yml.
@@ -95,7 +95,7 @@ struct ContentView: View {
                 VStack(spacing: 14) {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 72, height: 72)
                     Text("You're offline").font(.title2).bold()
-                    Text("Arise To Do needs the internet to load your hubs. Check your connection and try again.")
+                    Text("Todo Super App needs the internet to load your hubs. Check your connection and try again.")
                         .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 360)
                     Button("Try again") { browser.reload() }.keyboardShortcut(.defaultAction)
                 }
@@ -118,7 +118,7 @@ struct AriseToDuoApp: App {
     @StateObject private var browser = Browser()
 
     var body: some Scene {
-        WindowGroup("Arise To Do") {
+        WindowGroup("Todo Super App") {
             ContentView(browser: browser)
         }
         .defaultSize(width: 1280, height: 820)
@@ -140,7 +140,7 @@ struct AriseToDuoApp: App {
                 Button("Zoom Out") { browser.zoom(-0.1) }.keyboardShortcut("-")
             }
             CommandGroup(replacing: .help) {
-                Button("Arise To Do Help") { NSWorkspace.shared.open(URL(string: "https://arisetodo.com/support")!) }
+                Button("Todo Super App Help") { NSWorkspace.shared.open(URL(string: "https://arisetodo.com/support")!) }
             }
         }
     }

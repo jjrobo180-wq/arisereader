@@ -1,6 +1,6 @@
 {
-  "name": "Arise To Do",
-  "short_name": "Arise To Do",
+  "name": "Todo Super App",
+  "short_name": "Todo Super App",
   "id": "/app",
   "start_url": "/app#/",
   "scope": "/",

@@ -1,4 +1,4 @@
-// MARK: - Arise To Do: the full-screen quick launch widgets (Dec 20, 2026)
+// MARK: - Todo Super App: the full-screen quick launch widgets (Dec 20, 2026)
 // The owner's ten designs ("Arise quick launch widget prototypes", page "Full screen (4×6)"), each its own widget in
 // the gallery, in the extra-large portrait size iOS 27 brought to iPhone (a whole Home Screen page). Added to
 // AriseWidgets.swift by .github/scripts/add_widget.rb with the task designs.

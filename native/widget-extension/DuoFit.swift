@@ -1,4 +1,4 @@
-// MARK: - Arise To Do: food and fitness widgets (Dec 13, 2026)
+// MARK: - Todo Super App: food and fitness widgets (Dec 13, 2026)
 // Added to AriseWidgets.swift by .github/scripts/add_widget.rb next to DuoDesigns.swift and DuoScores.swift (the
 // app's widget list has an id ending in ".designs"). They replace the old Health & Fitness widgets with calm,
 // minimal ones that follow the phone's light or dark look:

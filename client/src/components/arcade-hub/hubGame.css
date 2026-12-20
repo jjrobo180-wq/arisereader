@@ -1,5 +1,5 @@
 /* A game being played in the hubs (HubGameScreen.tsx). Since Dec 16, 2026 it is the owner's pick of five prototypes,
-   "To-do cards": the game is made of the same pieces as Arise To Do's lists. It sits on the panel's own white (no grey
+   "To-do cards": the game is made of the same pieces as Todo Super App's lists. It sits on the panel's own white (no grey
    behind it, so it blends in), players are soft chips, the question and board sit in hairline cards, answers are rows
    with round checkboxes, and your pieces wear the app's purple. Colors come from the hub (arcadeHub.css), so a look or
    night mode carries through. */

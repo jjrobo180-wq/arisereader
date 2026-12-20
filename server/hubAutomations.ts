@@ -21,7 +21,7 @@ const PER_TICK = 40;
 type IndexHub = "life" | "work" | "family";
 
 export type AutomationDeps = {
-  /** Whether this person has To Do Unlimited (no limit then). */
+  /** Whether this person has Todo Super App Unlimited (no limit then). */
   unlimited(user: any): Promise<boolean>;
   /** A hub's saved copy, for counting what was on before this save. */
   savedHub(hub: HubKind, userId: number): Promise<any>;
@@ -107,7 +107,7 @@ export function registerAutomationRoutes(app: Express, authMiddleware: RequestHa
       const [before, otherSaved] = await Promise.all([deps.savedHub(hub, userId), deps.savedHub(other, userId)]);
       const otherOn = automationsOn(automationsOf(other, otherSaved));
       if (automationsGrowPastFree(automationsOn(automationsOf(hub, before)) + otherOn, mine + otherOn)) {
-        return res.status(402).json({ code: AUTOMATIONS_FULL, limit: FREE_AUTOMATIONS, message: `The free plan includes ${FREE_AUTOMATIONS} automations switched on. Switch one off, or get Arise To Do Unlimited for as many as you like.` });
+        return res.status(402).json({ code: AUTOMATIONS_FULL, limit: FREE_AUTOMATIONS, message: `The free plan includes ${FREE_AUTOMATIONS} automations switched on. Switch one off, or get Todo Super App Unlimited for as many as you like.` });
       }
       next();
     } catch (error: any) {

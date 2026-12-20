@@ -491,7 +491,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     return () => { window.removeEventListener(REMINDERS_CHANGED, again); document.removeEventListener("visibilitychange", front); };
   }, [user]);
   const rawSet = sync.setWorkspace;
-  // Arise To Do Free: up to 3 App Store apps across LifeHub and WorkHub (shared/todoPlan.ts). A
+  // Todo Super App Free: up to 3 App Store apps across LifeHub and WorkHub (shared/todoPlan.ts). A
   // change that would add a 4th is held back here, quietly (so a save never fails over it). The upgrade
   // box only opens when the person taps Add on a 4th plugin (togglePlugin) or runs out of AI tries:
   // never from a background save (the owner, Dec 11, 2026).
@@ -1192,7 +1192,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   // The Tile theme is a Windows-Phone start screen: every app is a tile on Home, so there is no menu strip beside it.
   const tileMode = taskLayout === "tiles";
   const phone = usePhoneMenu(tileMode || hubLook.look ? "drawer" : layout.menuSide, layout.menuClose);
-  // Arise To Do: the iPhone Duo's inner screen gets two panes that meet at the fold (see useAriseDuo).
+  // Todo Super App: the iPhone Duo's inner screen gets two panes that meet at the fold (see useAriseDuo).
   const duo = useAriseDuo();
   /** The floating tab bar on a phone (Customize → Menu on your phone → Tab bar, the default), with the phone look
    *  picked, inside a split-screen side too (the owner, Dec 5, 2026: a side showed the old look); there the split
@@ -1204,7 +1204,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const [youOpen, setYouOpen] = useState(false);
   useEffect(() => {
     const before = document.title;
-    document.title = "Arise To Do";
+    document.title = "Todo Super App";
     return () => { document.title = before; };
   }, []);
   // The menu on a computer (Customize). Tasks keeps the full sidebar so its lists stay at hand. The Tile theme
@@ -1537,10 +1537,10 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   }, [user?.id, token, custom, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   // Circles tapped on the To-do and Chore checklist widgets: saved as done when the app opens.
   useEffect(() => watchHubWidgetTaps((t) => t.id !== "duo.worktodos" && t.id !== "duo.share.work", (taps) => {
-    // Share to Arise To Do (the iPhone share sheet): to-dos read from a screenshot, text or link.
+    // Share to Todo Super App (the iPhone share sheet): to-dos read from a screenshot, text or link.
     const shared = sharedTodos(taps, "life");
     if (shared.length) {
-      setData((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: makeId(), title: s.title, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Arise To Do` : ""].filter(Boolean).join("\n"), listId: p.lists[0]?.id || "", assignee: "", due: s.due, time: s.time, priority: "normal", repeat: "none", done: false, createdAt: new Date().toISOString() } as Task))] }));
+      setData((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: makeId(), title: s.title, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Todo Super App` : ""].filter(Boolean).join("\n"), listId: p.lists[0]?.id || "", assignee: "", due: s.due, time: s.time, priority: "normal", repeat: "none", done: false, createdAt: new Date().toISOString() } as Task))] }));
       setMessage(sharedMessage(shared.length, "life"));
     }
     const tasks = latest.current.data.tasks.filter((t) => !t.archived).map((t) => ({ id: t.id, title: t.title, due: t.due, time: t.time, done: t.done }));
@@ -1955,13 +1955,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         gallery: gallery.map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, category: p.category, installed: lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) })),
         themes: HUB_THEMES.map((t) => ({ id: t.id, name: t.name, tagline: t.tagline })),
         theme: layout.theme || "classic", night, nightAuto: autoNight,
-        plan: todoPlan?.unlimited ? "Arise To Do Unlimited" : `Free (${FREE_APPS} plugins)`,
+        plan: todoPlan?.unlimited ? "Todo Super App Unlimited" : `Free (${FREE_APPS} plugins)`,
       },
       setPlugin: (id, on) => {
         const p = gallery.find((x) => x.id === id);
         if (!p) return { ok: false, label: "That plugin isn't in the gallery" };
         if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
-        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Arise To Do Unlimited adds every plugin.` }; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Todo Super App Unlimited adds every plugin.` }; }
         togglePlugin(p, on);
         return { ok: true, label: on ? `Added ${p.name} from the Plugin Store` : `Removed ${p.name} (its data is kept)` };
       },
@@ -1996,8 +1996,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}
       onConnectCalendar={async () => { const list = await readIphoneEvents(); setFamily((f) => withPhoneEvents(f, list, makeId)); return Math.min(list.length, 1000); }} />}
-    {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). */}
-    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Arise To Do is free with 3 plugins and 5 free tries of the AI. To Do Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
+    {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). */}
+    <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />
     {removing && <div className="fixed inset-0 kb-sheet z-[120] flex items-end justify-center bg-slate-950/40 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="life-remove-title" data-testid="life-remove-confirm" onClick={() => setRemoving(null)}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <h2 id="life-remove-title" className="text-base font-bold text-slate-900">Remove {removing.label} from your menu?</h2>
@@ -2275,7 +2275,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
             <p className="text-sm font-extrabold text-[#2d2555]">A calmer day starts here.</p>
             <p className="mt-1 text-xs leading-5 text-slate-500">Tasks, chores, calendars, plans and bills for the whole family in one simple space.</p>
           </div>
-          <button onClick={goToSiteHome} className="mt-4 flex min-h-10 items-center gap-2 text-xs font-bold text-slate-500 hover:text-violet-700"><ArrowLeft size={15} /> {onTodoSite ? "Back to Arise To Do" : "Back to Arise Reader"}</button>
+          <button onClick={goToSiteHome} className="mt-4 flex min-h-10 items-center gap-2 text-xs font-bold text-slate-500 hover:text-violet-700"><ArrowLeft size={15} /> {onTodoSite ? "Back to Todo Super App" : "Back to Arise Reader"}</button>
         </div>
       </aside>
 
@@ -2393,7 +2393,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
 
     {editing && <div className="fixed inset-0 kb-sheet z-[500] flex items-end justify-center bg-[#16152a]/65 p-0 backdrop-blur-sm sm:items-center sm:p-4 duo-book:items-stretch duo-book:justify-start duo-book:bg-[#16152a]/25 duo-book:p-0 duo-book:backdrop-blur-none" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditing(null); }}>
       <div role="dialog" aria-modal="true" aria-labelledby="todo-modal-title" className="max-h-[96dvh] w-full overflow-y-auto overscroll-contain rounded-t-[1.5rem] bg-white p-4 shadow-2xl sm:max-w-lg sm:rounded-[1.5rem] sm:p-6 duo-book:h-[100dvh] duo-book:max-h-none duo-book:w-[var(--duo-left)] duo-book:max-w-none duo-book:rounded-none duo-book:rounded-r-[1.5rem] duo-book:p-5">
-        <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.15em] text-violet-600">{duo.isDuo ? "Arise To Do" : "Arise LifeHub"}</p><h2 id="todo-modal-title" className="mt-1 text-lg font-black sm:text-xl">{data.tasks.some(item => item.id === editing.id) ? "Edit task" : "Add a new task"}</h2></div><button onClick={() => setEditing(null)} aria-label="Close task editor" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>
+        <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.15em] text-violet-600">{duo.isDuo ? "Todo Super App" : "Arise LifeHub"}</p><h2 id="todo-modal-title" className="mt-1 text-lg font-black sm:text-xl">{data.tasks.some(item => item.id === editing.id) ? "Edit task" : "Add a new task"}</h2></div><button onClick={() => setEditing(null)} aria-label="Close task editor" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button></div>
         <form onSubmit={saveTask} className="space-y-3">
           <label className="block text-xs font-bold text-slate-600">Task name<input autoFocus required maxLength={200} value={editing.title} onChange={event => typeTitle(event.target.value)} className={inputClass + " mt-1.5"} placeholder="e.g. Dentist tomorrow 3pm" data-testid="life-task-title" /></label>
           {smartFound && <p className="-mt-1 flex items-center gap-1.5 text-xs font-semibold text-violet-700" data-testid="life-task-smart"><CalendarClock size={14} /> Due {smartLabel(smartFound)} · from “{smartFound.matched}”</p>}

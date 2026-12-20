@@ -1,4 +1,4 @@
-// Arise Podcasts in the car from Arise To Do (CarPlay, native/arise-carplay).
+// Arise Podcasts in the car from Todo Super App (CarPlay, native/arise-carplay).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

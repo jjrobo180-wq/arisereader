@@ -1,4 +1,4 @@
-// The pieces the plugins in Arise To Do's new look are built from (qp.css): a page head, underlined tabs, buttons,
+// The pieces the plugins in Todo Super App's new look are built from (qp.css): a page head, underlined tabs, buttons,
 // chips, cards, rows, checks, fields, sheets, rings and bars. Plain React, no state of their own beyond what each
 // piece needs, so every plugin (Accountability, Chores, Sleep Score, Arise Local, Arise Design) looks the same.
 import { useEffect, type CSSProperties, type ReactNode } from "react";

@@ -1,4 +1,4 @@
-// Arise To Do and WorkHub with an Arise Notes look: the hub root's colors and fonts, the areas around
+// Todo Super App and WorkHub with an Arise Notes look: the hub root's colors and fonts, the areas around
 // the page on the iPhone, and each look's own top of Home. Classic, Tile and Old Computer add nothing.
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { rememberHubBackdrop } from "@/lib/hubBackdrop";

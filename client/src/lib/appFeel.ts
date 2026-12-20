@@ -1,4 +1,4 @@
-// How Arise To Do feels to touch, in every hub (LifeHub, FamilyHub and WorkHub): one listener and one style
+// How Todo Super App feels to touch, in every hub (LifeHub, FamilyHub and WorkHub): one listener and one style
 // sheet, turned on by useAppFeel() in pages/AriseTodo.tsx and pages/TeacherHub.tsx.
 //
 // Haptics (iPhone app only, lib/haptics.ts):

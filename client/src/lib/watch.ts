@@ -14,7 +14,7 @@ const NAME = "AriseWatch";
 export type WatchAction = { type: string; at: number; hub?: string; [field: string]: unknown };
 
 let last = "";
-/** The watch's own session for Arise To Do (server/watchDuo.ts), so it saves to the account itself. */
+/** The watch's own session for Todo Super App (server/watchDuo.ts), so it saves to the account itself. */
 let server: { url: string; token: string } | null = null;
 let authToken: string | null = null, authUser = 0, linking: Promise<void> | null = null, lastMeta = { today: "", name: "" };
 const SESSION = (u: number) => `arise-watch-session:${u}`;

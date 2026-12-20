@@ -1,4 +1,4 @@
-// Arise To Do for Apple Vision Pro (visionOS 2+), a native SwiftUI app made for the space around you.
+// Todo Super App for Apple Vision Pro (visionOS 2+), a native SwiftUI app made for the space around you.
 // - Glass windows, with the tab bar as an ornament along the window's side: Today, Tasks, Calendar, Groceries, You.
 // - Tasks, Calendar and Groceries can each open in a window of their own, to place around the room (on the
 //   fridge for the grocery list, beside the desk for the to-dos).
@@ -170,7 +170,7 @@ final class VisionModel: ObservableObject {
                 error = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["message"] as? String ?? "Your hub isn't reachable right now."
             }
         } catch {
-            self.error = "Can't reach Arise To Do. Check the internet connection."
+            self.error = "Can't reach Todo Super App. Check the internet connection."
         }
         _ = await f
         _ = await w
@@ -209,7 +209,7 @@ final class VisionModel: ObservableObject {
             guard status == 200 else { show(VisionToast(text: json["message"] as? String ?? "That didn't save. Try again.")); return nil }
             return (json["created"] as? String, json["message"] as? String ?? "Saved")
         } catch {
-            show(VisionToast(text: "Can't reach Arise To Do. Check the internet connection."))
+            show(VisionToast(text: "Can't reach Todo Super App. Check the internet connection."))
             return nil
         }
     }
@@ -250,7 +250,7 @@ final class VisionModel: ObservableObject {
     }
 
     func grocery(_ g: VSummary.Grocery) async {
-        guard let gid = g.gid else { show(VisionToast(text: "Update Arise To Do on your phone to check groceries off here.")); return }
+        guard let gid = g.gid else { show(VisionToast(text: "Update Todo Super App on your phone to check groceries off here.")); return }
         if checked.contains("grocery:" + gid) { return }
         checked.insert("grocery:" + gid)
         guard let r = await act(["action": "grocery", "id": gid]) else { checked.remove("grocery:" + gid); return }
@@ -284,7 +284,7 @@ final class VisionModel: ObservableObject {
         guard let (data, _) = try? await URLSession.shared.data(for: req),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let c = obj["code"] as? String, let p = obj["poll"] as? String else {
-            error = "Can't reach Arise To Do. Check the internet connection."
+            error = "Can't reach Todo Super App. Check the internet connection."
             return
         }
         code = c; poll = p
@@ -686,7 +686,7 @@ struct VisionGroceries: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if s?.apps?.grocery == nil {
-                    VisionEmpty(text: "Turn on Grocery list in Arise To Do on your phone to see it here.")
+                    VisionEmpty(text: "Turn on Grocery list in Todo Super App on your phone to see it here.")
                 } else if items.isEmpty {
                     VisionEmpty(text: "The grocery list is empty.")
                 }
@@ -713,7 +713,7 @@ struct VisionYou: View {
     var body: some View {
         Form {
             Section("Signed in") {
-                Text(model.life?.name.isEmpty == false ? model.life!.name : "Your Arise To Do account")
+                Text(model.life?.name.isEmpty == false ? model.life!.name : "Your Todo Super App account")
                 if let u = model.updated { Text("Updated \(u.formatted(date: .omitted, time: .shortened))").foregroundStyle(.secondary) }
             }
             Section("Place around the room") {
@@ -724,7 +724,7 @@ struct VisionYou: View {
             Section {
                 Button(role: .destructive) { model.signOut() } label: { Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right") }
             } footer: {
-                Text("Change anything else in Arise To Do on your iPhone, iPad or computer. It shows here in a moment.")
+                Text("Change anything else in Todo Super App on your iPhone, iPad or computer. It shows here in a moment.")
             }
         }
         .padding(20)
@@ -738,7 +738,7 @@ struct VisionSignIn: View {
     var body: some View {
         HStack(spacing: 60) {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Arise To Do").font(.title2.weight(.semibold)).foregroundStyle(Arise.violetText)
+                Text("Todo Super App").font(.title2.weight(.semibold)).foregroundStyle(Arise.violetText)
                 Text("Your day, all around you.").font(.extraLargeTitle)
                 Text("To-dos, chores, the calendar and the grocery list, in windows you can place anywhere. Look at something and tap to check it off.")
                     .font(.title3).foregroundStyle(.secondary)

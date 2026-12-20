@@ -1,4 +1,4 @@
-// Arise Health & Fitness inside Arise To Do (the Cooked app's screens and data, signed in with the To Do account),
+// Arise Health & Fitness inside Todo Super App (the Cooked app's screens and data, signed in with the To Do account),
 // in To Do's look, under To Do's heading and tab bar. Its tabs are Today and every part with a screen of its
 // own; Edit (FitTabsEditor.tsx) turns tabs and Today's tools on and off and puts them in order.
 import { useMemo } from "react";

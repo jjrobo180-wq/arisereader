@@ -1,4 +1,4 @@
-// Arise To Do: Arise To Do laid out for the iPhone Duo's folding inner screen.
+// Todo Super App: Todo Super App laid out for the iPhone Duo's folding inner screen.
 //
 // The Duo's inner screen is 7.6" (1878 x 2670 px, about 626 x 890 points). Opened flat like a book
 // it is 890 wide x 626 tall with the fold straight down the middle, so To-Do splits into two panes
@@ -12,7 +12,7 @@
 // for testing on a computer. turnDuoOff() switches the layout off AND closes the split screen.
 //
 // The mode is written to <html data-duo="book|stack">, which the duo-book: / duo-stack: / duo:
-// Tailwind variants (tailwind.config.ts) key off, and the page is named "Arise To Do".
+// Tailwind variants (tailwind.config.ts) key off, and the page is named "Todo Super App".
 import { useEffect, useState } from "react";
 
 export type DuoMode = "book" | "stack" | null;

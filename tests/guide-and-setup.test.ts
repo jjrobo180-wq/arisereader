@@ -1,5 +1,5 @@
 // The first run, Nov 30, 2026: one guide (setup, then the tour on the real app, then tips as you go), Reminders
-// included with every account, the starter plugins, theme previews, and To Do Unlimited's list and free trial.
+// included with every account, the starter plugins, theme previews, and Todo Super App Unlimited's list and free trial.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { pluginsFor } from "../shared/pluginStore";
 import { FREE_AI_TRIES, countsAsApp, lifeApps } from "../shared/todoPlan";
 import { ALL_ACCESS } from "../shared/allAccess";
 
-test("free accounts get 5 tries of the AI, for good, then it's part of To Do Unlimited", () => {
+test("free accounts get 5 tries of the AI, for good, then it's part of Todo Super App Unlimited", () => {
   assert.equal(FREE_AI_TRIES, 5);
   const plans = read("server/plans.ts");
   assert.match(plans, /return \{ limit: FREE_AI_TRIES, used: tried, left: Math\.max\(0, FREE_AI_TRIES - tried\), unlimited: false, admin: false, trial: true \}/);
@@ -69,12 +69,12 @@ test("split screen: frames fill their side, and a side never signs the app out",
   assert.match(auth, /if \(!inSplitPane\(\)\) persistSession\(null, null\)/);
 });
 
-test("Arise To Do's code email comes from Arise To Do, in its own look", () => {
+test("Todo Super App's code email comes from Todo Super App, in its own look", () => {
   const signup = read("server/teacherSignup.ts");
   const fn = signup.slice(signup.indexOf("export function todoEmailCodeEmail"), signup.indexOf("/** To the teacher: the code"));
   assert.match(fn, /todoFrame\(/);
   assert.doesNotMatch(fn, /Arise Reader/);
-  assert.match(read("server/routes.ts"), /todoEmailCodeEmail\(displayName, code\), \{ brand: "Arise To Do" \}/);
+  assert.match(read("server/routes.ts"), /todoEmailCodeEmail\(displayName, code\), \{ brand: "Todo Super App" \}/);
 });
 
 test("WorkHub Home: IEP meetings and the school profile are off for people who aren't teachers", () => {
@@ -129,7 +129,7 @@ test("one guide: the old coach and spotlight tour are gone, and every hub passes
   assert.match(w, /<b>FamilyHub<\/b>/);
 });
 
-test("To Do Unlimited lists plugins, AI and storage, with a 3-day free trial", () => {
+test("Todo Super App Unlimited lists plugins, AI and storage, with a 3-day free trial", () => {
   assert.equal(ALL_ACCESS.trialDays, 3);
   const names = ALL_ACCESS.perks.map((p) => p.app);
   assert.deepEqual(names.slice(0, 3), ["All 600+ plugins", "Arise Intelligence", "50 GB of storage"]);
@@ -161,7 +161,7 @@ test("FamilyHub's start page colors the strip behind the clock", () => {
   assert.match(read("client/src/pages/FamilyHub.tsx"), /useNativeBackdrop\(page, \[night\]\)/);
 });
 
-test("storage: Free has 1 GB, To Do Unlimited has 50 GB in all, and no more storage add-ons are offered", async () => {
+test("storage: Free has 1 GB, Todo Super App Unlimited has 50 GB in all, and no more storage add-ons are offered", async () => {
   const { FREE_STORAGE_BYTES } = await import("../shared/driveApp");
   const { PLANS } = await import("../shared/plans");
   assert.equal(FREE_STORAGE_BYTES, 1024 ** 3);

@@ -1,4 +1,4 @@
-// November 2026: Arise Notes uses Arise To Do's floating bottom bar in every look, its menu is calmer, and the
+// November 2026: Arise Notes uses Todo Super App's floating bottom bar in every look, its menu is calmer, and the
 // readability check that froze scrolling in the hubs only runs when the page is still, in idle time, on what's on screen.
 // Run with: npx tsx --test tests/notes-dock-and-guard.test.ts
 import test from "node:test";

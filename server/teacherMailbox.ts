@@ -197,7 +197,7 @@ export function buildMime(m: { fromName: string; fromEmail: string; to: string; 
   ].join("\r\n");
 }
 
-export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string; /** The app the email is about ("Arise To Do"), for its footer. */ brand?: string };
+export type MailboxMessage = { to: string; subject: string; html: string; fromName?: string; /** The app the email is about ("Todo Super App"), for its footer. */ brand?: string };
 export type MailboxSendResult = { sent: boolean; error?: string; reconnect?: boolean };
 
 export function createMailboxService(deps: { store: MailboxStore; config: MailboxConfig; appUrl: string; key: Buffer; fetch?: Fetch; now?: () => number }) {

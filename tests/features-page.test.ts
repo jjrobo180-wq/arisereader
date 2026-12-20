@@ -1,4 +1,4 @@
-// arisetodo.com/features/ (Dec 13, 2026): everything Arise To Do does, compared with Notion and ClickUp, every
+// arisetodo.com/features/ (Dec 13, 2026): everything Todo Super App does, compared with Notion and ClickUp, every
 // plugin and Template from the live catalog, linked from the homepage's footer as "All features".
 // Run with: npx tsx --test tests/features-page.test.ts
 import test from "node:test";
@@ -34,7 +34,7 @@ test("the page is filled in: counts, comparison, prices, devices, built-in featu
   for (const d of DEVICES) assert.ok(html.includes(d.device), d.device);
   for (const c of PRICES) for (const p of c.plans) assert.ok(html.includes(`<b>${p.name}</b>`), `${c.name} ${p.name}`);
   assert.ok(html.includes(COMPARED_ON));
-  assert.match(html, /Arise To Do · All Access<\/span><span>\$120<\/span>/);
+  assert.match(html, /Todo Super App · All Access<\/span><span>\$120<\/span>/);
   assert.ok(!/innerHTML/.test(read("client/public/features/index.html")), "the page's script never writes HTML");
 });
 

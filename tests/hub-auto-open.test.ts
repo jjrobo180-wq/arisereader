@@ -1,4 +1,4 @@
-// Open a chosen hub by time or place when Arise To Do opens (Nov 25, 2026).
+// Open a chosen hub by time or place when Todo Super App opens (Nov 25, 2026).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

@@ -1,4 +1,4 @@
-/* Arise To Do night mode: the light colors swapped for dark ones, only inside .todo-night
+/* Todo Super App night mode: the light colors swapped for dark ones, only inside .todo-night
    (the same approach as the Teacher Hub's hubNight.css). */
 .todo-night { color-scheme: dark; background: #191919; color: #e3e3e1; }
 

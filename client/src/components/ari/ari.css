@@ -1,4 +1,4 @@
-/* The Ari page (LifeAssistant.tsx), in Arise To Do's quiet look: Inter, white, #37352f words, #ebebea hairlines, black
+/* The Ari page (LifeAssistant.tsx), in Todo Super App's quiet look: Inter, white, #37352f words, #ebebea hairlines, black
    buttons, no shadows or gradients. A computer: the hub's menu, the saved chats, then the welcome or the chat. A phone:
    one screen at a time (the welcome or the chat, and the chats list from the chat button). Class names avoid "bg-",
    "border" and "ring-" so the hubs' night rules for Tailwind classes leave them alone. */

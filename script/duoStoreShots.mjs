@@ -56,7 +56,7 @@ const sample = (hash, then) => async (p) => {
     const fix = () => {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) if (/\bSample\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\bSample\b/g, "Jordan");
-      for (const el of document.querySelectorAll("div,section,a")) if (el.children.length < 8 && /Free for iPhone/.test(el.textContent || "") && /Arise To Do app/.test(el.textContent || "") && el.getBoundingClientRect().height < 90 && el.getBoundingClientRect().height > 30) el.style.display = "none";
+      for (const el of document.querySelectorAll("div,section,a")) if (el.children.length < 8 && /Free for iPhone/.test(el.textContent || "") && /Todo Super App/.test(el.textContent || "") && el.getBoundingClientRect().height < 90 && el.getBoundingClientRect().height > 30) el.style.display = "none";
     };
     fix(); new MutationObserver(fix).observe(document.body, { subtree: true, childList: true, characterData: true });
   }).catch(() => {}); };

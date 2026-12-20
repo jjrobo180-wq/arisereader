@@ -297,18 +297,18 @@ test("signing doesn't fail on a moment out of reach, and big signatures fit", ()
   assert.ok(index.indexOf("/api\\/sign\\//, express.json") < index.indexOf("express.json({\n    verify"), "before the 100 KB parser");
 });
 
-test("Arise To Do's emails say Arise To Do, not Arise Reader: Arise Sign, meeting polls, shared apps, notes, coaching", async () => {
+test("Todo Super App's emails say Todo Super App, not Arise Reader: Arise Sign, meeting polls, shared apps, notes, coaching", async () => {
   const { emailDocument } = await import("../server/emailFormat");
-  const page = emailDocument("Sign this", "<p>Hi</p>", "https://www.arisereader.com", "Arise To Do");
-  assert.match(page, /Arise To Do: life, work and family in one app\./);
+  const page = emailDocument("Sign this", "<p>Hi</p>", "https://www.arisereader.com", "Todo Super App");
+  assert.match(page, /Todo Super App: life, work and family in one app\./);
   assert.match(page, /arisetodo\.com/);
   assert.ok(!/Arise Reader/.test(page));
   const routes = readFileSync(new URL("../server/routes.ts", import.meta.url), "utf8");
-  assert.match(routes, /supabaseSignStore\(getAdminSupabase\), sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Arise To Do" \}\)/);
-  assert.match(routes, /gate: hubGate, sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Arise To Do" \}\)/);
-  assert.match(routes, /Or open it on the web<\/a><\/p>`, \{ brand: "Arise To Do" \}\);/);
-  assert.match(routes, /email: async \(to, subject, html\) => \(await sendEmail\(to, subject, html, \{ brand: "Arise To Do" \}\)\)\.sent/);
-  assert.match(readFileSync(new URL("../server/meetingPoll.ts", import.meta.url), "utf8"), /fromName: senderFor\(req, poll\), brand: "Arise To Do" \}/);
+  assert.match(routes, /supabaseSignStore\(getAdminSupabase\), sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Todo Super App" \}\)/);
+  assert.match(routes, /gate: hubGate, sendEmail: \(to, subject, html, options\) => sendEmail\(to, subject, html, \{ \.\.\.options, brand: "Todo Super App" \}\)/);
+  assert.match(routes, /Or open it on the web<\/a><\/p>`, \{ brand: "Todo Super App" \}\);/);
+  assert.match(routes, /email: async \(to, subject, html\) => \(await sendEmail\(to, subject, html, \{ brand: "Todo Super App" \}\)\)\.sent/);
+  assert.match(readFileSync(new URL("../server/meetingPoll.ts", import.meta.url), "utf8"), /fromName: senderFor\(req, poll\), brand: "Todo Super App" \}/);
   assert.match(readFileSync(new URL("../server/teacherMailbox.ts", import.meta.url), "utf8"), /emailDocument\(message\.subject, message\.html, deps\.appUrl, message\.brand \|\| ""\)/);
   assert.ok(!readFileSync(new URL("../server/ariseSign.ts", import.meta.url), "utf8").includes("via Arise Sign"), "no 'via Arise Sign via Arise Reader'");
 });

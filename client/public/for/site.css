@@ -85,7 +85,7 @@
 .pricing-note{text-align:center;font-size:13px;color:#7f8aa1;max-width:720px;margin:26px auto 0;line-height:1.6}
 @media(min-width:1121px){.nav-links a[href="#pricing"]{display:none}}
 @media(max-width:680px){.pricing-section{padding:65px 0 75px}.pricing-grid{grid-template-columns:1fr;gap:16px}.pricing-card{padding:25px 23px}.pricing-card .price{font-size:44px}}
-/* Arise To Do public app showcase: safely scoped to the homepage. */
+/* Todo Super App public app showcase: safely scoped to the homepage. */
 .app-showcase{padding:96px 0 100px;background:linear-gradient(180deg,#fff 0%,#f7f9ff 100%);border-block:1px solid #e7edf6}
 .showcase-intro{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:30px}
 .showcase-intro .section-desc{max-width:720px}

@@ -212,7 +212,7 @@ export default function LifeScoreApp({ family, setFamily, today, say, token, lif
     try {
       const days = await readLifeHealth(30);
       update((d) => ({ ...d, health: { ...d.health, ...days }, healthAt: new Date().toISOString() }));
-      if (!quiet) say(Object.keys(days).length ? "Apple Health is up to date." : "Apple Health shared nothing yet. Check Settings → Health → Data Access & Devices → Arise To Do.");
+      if (!quiet) say(Object.keys(days).length ? "Apple Health is up to date." : "Apple Health shared nothing yet. Check Settings → Health → Data Access & Devices → Todo Super App.");
     } catch (e: any) { if (!quiet) say(e?.message || "Couldn't read Apple Health."); }
     finally { setSyncing(false); }
   };
@@ -407,7 +407,7 @@ function Overview({ data, result, insights, today, go, syncing, sync, connect, a
                 </div>
               ))}
             </div>
-            {!lifeHealthPossible() && <p className="mt-3 text-xs text-slate-500">Apple Health connects in the Arise To Do iPhone app; what it reads shows here too.</p>}
+            {!lifeHealthPossible() && <p className="mt-3 text-xs text-slate-500">Apple Health connects in the Todo Super App iPhone app; what it reads shows here too.</p>}
           </>
         )}
       </Card>
@@ -800,7 +800,7 @@ function SettingsView({ data, today, update, back, syncing, sync, connect }: { d
       <h1 className="px-1 text-[26px] font-extrabold tracking-[-0.02em] text-slate-900">Settings</h1>
       <Card>
         <Eyebrow>Apple Health</Eyebrow>
-        {!lifeHealthPossible() ? <p className="mt-2 text-sm text-slate-600">Connect Apple Health in the Arise To Do iPhone app. What it reads shows here on the website too.</p>
+        {!lifeHealthPossible() ? <p className="mt-2 text-sm text-slate-600">Connect Apple Health in the Todo Super App iPhone app. What it reads shows here on the website too.</p>
           : lifeHealthOn() ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <p className="min-w-0 flex-1 text-sm text-slate-600">Connected{data.healthAt ? ` · read ${new Date(data.healthAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}</p>
@@ -808,7 +808,7 @@ function SettingsView({ data, today, update, back, syncing, sync, connect }: { d
               <button type="button" onClick={() => { lifeHealthOff(); rerender((n) => n + 1); }} className="min-h-9 rounded-full px-3 text-sm font-semibold text-rose-600">Stop reading</button>
             </div>
           ) : <button type="button" onClick={connect} className="mt-2 min-h-10 rounded-full bg-[#ff2d55] px-4 text-sm font-bold text-white">Connect Apple Health</button>}
-        <p className="mt-2 text-xs leading-5 text-slate-400">Reads steps, active calories, sleep, resting heart rate, heart rate variability and mindful minutes. Nothing is written to Apple Health. To change what's shared: Settings → Health → Data Access & Devices → Arise To Do.</p>
+        <p className="mt-2 text-xs leading-5 text-slate-400">Reads steps, active calories, sleep, resting heart rate, heart rate variability and mindful minutes. Nothing is written to Apple Health. To change what's shared: Settings → Health → Data Access & Devices → Todo Super App.</p>
       </Card>
       <Card>
         <Eyebrow>About you</Eyebrow>

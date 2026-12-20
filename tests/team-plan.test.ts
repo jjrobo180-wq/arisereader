@@ -1,4 +1,4 @@
-// Arise To Do Team (Dec 12, 2026; the owner: "build checkout where a company picks how many people and pays"):
+// Todo Super App Team (Dec 12, 2026; the owner: "build checkout where a company picks how many people and pays"):
 // shared/teams.ts, server/plans.ts /api/team/*, client/public/teams/. The owner of a team in Chat (Dec 13, 2026: Chat's
 // teams, server/teamChat.ts chatTeamsForPlan) picks 3 to 50 people, pays with Stripe, and the team's people, first to
 // join first, get All Access.

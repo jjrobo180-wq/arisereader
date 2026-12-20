@@ -1,4 +1,4 @@
-// Small pieces of Podster inside Arise To Do that To Do itself needs without loading Podster: this device's
+// Small pieces of Podster inside Todo Super App that To Do itself needs without loading Podster: this device's
 // Podster id, and turning off new-episode alerts when Podster is taken out of To Do.
 import { API_BASE } from "@/lib/queryClient";
 import { isNativeApp, nativeAppInfo } from "@/lib/nativeApp";

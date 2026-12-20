@@ -1,4 +1,4 @@
-// Arise To Do's new food and fitness widgets (Dec 13, 2026): Food, Workouts, Water, Food Stats and Fitness Stats,
+// Todo Super App's new food and fitness widgets (Dec 13, 2026): Food, Workouts, Water, Food Stats and Fitness Stats,
 // from one data slot (client/src/lib/fitWidgets.ts fitWidgetData, native/widget-extension/DuoFit.swift).
 import test from "node:test";
 import assert from "node:assert/strict";

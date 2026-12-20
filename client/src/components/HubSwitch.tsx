@@ -120,7 +120,7 @@ export default function HubSwitch({ current, night, list = false }: { current: H
   };
   const builtIn = (hub: "work" | "life" | "family", cur: HubSwitchCurrent, href: "#/workhub" | "#/lifehub" | "#/familyhub", tone: "work" | "life" | "family", testId?: string) => {
     const on = current === cur || (!list && inside === hub), look = looks[hub];
-    return withSubs(hub, builtInName(looks, hub), <a key={hub} href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Arise To Do — ${builtInName(looks, hub)}`} data-testid={testId}>
+    return withSubs(hub, builtInName(looks, hub), <a key={hub} href={href} onClick={(e) => switchHub(href, e)} aria-current={on ? "page" : undefined} className={item(on)} style={style(on)} title={`Todo Super App — ${builtInName(looks, hub)}`} data-testid={testId}>
       <HubMark tone={tone} accent={look?.color || undefined} className="h-[15px] w-[15px] shrink-0" /><span className={list ? "truncate" : "hidden sm:inline"}>{builtInName(looks, hub)}</span></a>, href);
   };
   const own = (id: string, name: string, color: string, sub = false, mirrored = false) => {

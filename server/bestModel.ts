@@ -1,5 +1,5 @@
 // Every worksheet maker in Arise uses OpenAI's most capable model (the owner, Dec 1, 2026: "use the best AI for all
-// the worksheet makers on all worksheet makers on Arise To Do"). That's GPT-6.2 Astra ("gpt-6.2-astra", released
+// the worksheet makers on all worksheet makers on Todo Super App"). That's GPT-6.2 Astra ("gpt-6.2-astra", released
 // Nov 17, 2026, on Chat Completions). When it can't be used (not on this account yet, refused, too busy), the next one
 // is tried, down to gpt-4.1, which every account has. OPENAI_WORKSHEET_MODEL puts another first for all of them.
 //   The worksheet makers: WorkHub's Worksheet maker, scaffolds, Modify for students and Modified tests

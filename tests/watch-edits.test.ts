@@ -1,4 +1,4 @@
-// Arise To Do's Apple Watch app, rebuilt (Dec 13, 2026): to-dos, notes, groceries and events changed from the watch,
+// Todo Super App's Apple Watch app, rebuilt (Dec 13, 2026): to-dos, notes, groceries and events changed from the watch,
 // saved to the account itself (server/watchDuo.ts) or through the iPhone, the same way (shared/watchEdits.ts).
 import test from "node:test";
 import assert from "node:assert/strict";

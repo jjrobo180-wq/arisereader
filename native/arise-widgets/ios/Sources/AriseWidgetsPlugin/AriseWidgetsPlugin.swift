@@ -144,7 +144,7 @@ public class AriseWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// The buttons tapped on a widget since the app last asked: [{ id, action, amount, at }], and the to-dos shared
-    /// with "Share to Arise To Do" ({ id: "duo.share" or "duo.share.work", action: "add", item: JSON }). Clears them.
+    /// with "Share to Todo Super App" ({ id: "duo.share" or "duo.share.work", action: "add", item: JSON }). Clears them.
     @objc func takeActions(_ call: CAPPluginCall) {
         var pending: [[String: Any]] = []
         if let defaults = defaults {

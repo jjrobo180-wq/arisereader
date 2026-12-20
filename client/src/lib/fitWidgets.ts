@@ -102,7 +102,7 @@ export function applyWatchActions(data: FitData, actions: { type: string; at: nu
   return next;
 }
 
-/** Arise To Do's one Health & Fitness widget (arisetodo/ios-app/widgets.json, "duo.fit.today"): today's stats in one
+/** Todo Super App's one Health & Fitness widget (arisetodo/ios-app/widgets.json, "duo.fit.today"): today's stats in one
  *  place, built from the same numbers as the Cooked widgets above. A tap opens Health & Fitness inside To Do. */
 export function fitDuoSlot(data: FitData, kg: number | undefined, now = Date.now()): WidgetSlot {
   const all = fitWidgetSlots(data, kg, now);
@@ -128,7 +128,7 @@ export function fitHomeStats(data: FitData, kg: number | undefined, now = Date.n
   return { calories: pick("fit.calories"), water: pick("fit.water"), protein: pick("fit.protein"), workouts: pick("fit.workouts"), streak: pick("fit.streak") };
 }
 
-/** Arise To Do's food and fitness widgets (Dec 13, 2026, native/widget-extension/DuoFit.swift): Food, Workouts, Food
+/** Todo Super App's food and fitness widgets (Dec 13, 2026, native/widget-extension/DuoFit.swift): Food, Workouts, Food
  *  Stats and Fitness Stats on the Home Screen, and Lock Screen ones. One data slot, "duo.fit" (lib/duoBoard.ts
  *  publishFitWidgets). Everything is worked out here, so the widgets only draw. Weeks run Monday to Sunday. */
 export type FitWidgetData = {

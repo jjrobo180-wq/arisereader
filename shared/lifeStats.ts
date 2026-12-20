@@ -1,4 +1,4 @@
-// Life Score's Stats (client/src/components/family-hub/LifeScoreApp.tsx): everything a person tracks in Arise To Do,
+// Life Score's Stats (client/src/components/family-hub/LifeScoreApp.tsx): everything a person tracks in Todo Super App,
 // turned into numbers, charts, records and insights. One section per part of life, each with stat tiles and charts
 // (bars, lines, donuts, weekday patterns, heatmaps, ranked lists), and a catalog of daily series to compare any two
 // (the Explorer). Reads the whole LifeHub, the to-dos from LifeHub, WorkHub and FamilyHub, WorkHub's records, the

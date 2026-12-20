@@ -1,6 +1,6 @@
 // The page a Family Photos share link opens (arisetodo.com/app#/family-photos/<link>), no account needed: the
 // family's feed to look through, and Add photos under the name a guest types. Videos, hearts and comments need a
-// free Arise To Do account: the page says so where they'd be, and a signed-in visitor can join the feed in one tap
+// free Todo Super App account: the page says so where they'd be, and a signed-in visitor can join the feed in one tap
 // (then it's in their own Family Photos plugin). In arisetodo.com's own look: dark, Inter, amber.
 // The website's page only: the iPhone app leaves it out (script/todoBundle.mjs).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -136,10 +136,10 @@ export default function FamilyPhotosShare() {
 
       <section className="fps-card fps-account" data-testid="fp-account-card">
         {user ? <>
-          <p style={{ margin: 0 }}><b>Signed in as {first(user.displayName)}.</b> Join {data?.name || "this feed"} to share videos, heart and comment. It'll be in your Family Photos in Arise To Do.</p>
+          <p style={{ margin: 0 }}><b>Signed in as {first(user.displayName)}.</b> Join {data?.name || "this feed"} to share videos, heart and comment. It'll be in your Family Photos in Todo Super App.</p>
           <button type="button" className="fps-btn is-amber" onClick={() => void join()} disabled={joining} data-testid="fp-join">{joining ? <Loader2 size={16} className="fp-spin" /> : <Plus size={16} />}Join this feed</button>
         </> : <>
-          <p style={{ margin: 0 }}><b>Want to share videos, heart and comment?</b> Make a free Arise To Do account and you'll join {data?.name || "this feed"}.</p>
+          <p style={{ margin: 0 }}><b>Want to share videos, heart and comment?</b> Make a free Todo Super App account and you'll join {data?.name || "this feed"}.</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="fps-btn is-white" onClick={() => signUp(true)} data-testid="fp-create">Create free account</button>
             <button type="button" className="fps-btn" onClick={() => signUp(false)}>I have one</button>
@@ -155,7 +155,7 @@ export default function FamilyPhotosShare() {
         </div>
         : <div className="fps-card" style={{ textAlign: "center" }}><p style={{ margin: "0 0 4px", fontWeight: 700 }}>No photos yet</p><p className="fps-muted" style={{ margin: 0 }}>Be the first: add some of yours.</p></div>}
 
-      <footer className="fps-foot">Photos here are private to the family and people they gave this link. <a href="/" className="fps-link">Made with Arise To Do</a></footer>
+      <footer className="fps-foot">Photos here are private to the family and people they gave this link. <a href="/" className="fps-link">Made with Todo Super App</a></footer>
     </div>
 
     {composing && data && <GuestCompose picked={composing} setPicked={setComposing} name={data.name} pickMore={() => pickRef.current?.click()}
@@ -169,7 +169,7 @@ export default function FamilyPhotosShare() {
 }
 
 function Brand({ right }: { right?: ReactNode }) {
-  return <div className="fps-brand"><a href="/" className="fps-logo">Arise <span>To Do</span><i aria-hidden /></a>{right}</div>;
+  return <div className="fps-brand"><a href="/" className="fps-logo">Todo <span>Super App</span><small className="fps-by">by Arise</small><i aria-hidden /></a>{right}</div>;
 }
 
 /** A post as a guest sees it: hearts and comments show, and tapping them says they need an account. */
@@ -251,7 +251,7 @@ function AccountSheet({ why, name, signedIn, close, signUp, join }: { why: strin
         <li><Video size={18} />Share videos with the family</li>
         <li><Heart size={18} />Heart the photos you love</li>
         <li><MessageCircle size={18} />Comment and talk together</li>
-        <li><Camera size={18} />{name} in your own Arise To Do</li>
+        <li><Camera size={18} />{name} in your own Todo Super App</li>
       </ul>
       {signedIn ? <button type="button" className="fps-btn is-amber is-big is-wide" onClick={join}>Join {name}</button>
         : <><button type="button" className="fps-btn is-amber is-big is-wide" onClick={() => signUp(true)}>Create a free account</button>

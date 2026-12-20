@@ -26,7 +26,7 @@ import { BrandCard } from "../coach/Brand";
 
 type Tab = "clients" | "inbox" | "schedule" | "library" | "business";
 
-/** Cooked PT inside Arise To Do (components/super-apps/CookedPtInDuo.tsx): To Do draws the heading and the
+/** Cooked PT inside Todo Super App (components/super-apps/CookedPtInDuo.tsx): To Do draws the heading and the
  *  row of pages (`top`, with what's waiting on each), Cooked PT the page, in To Do's look and messages. */
 export type TrainerEmbed = {
   night: boolean;
@@ -104,7 +104,7 @@ function BellButton({ onClick }: { onClick: () => void }) {
 }
 
 function Header({ title, kicker, right }: { title: string; kicker?: string; right?: React.ReactNode }) {
-  // Inside Arise To Do, "Cooked PT" is already the page's heading and the open tab says which page this is, so the
+  // Inside Todo Super App, "Cooked PT" is already the page's heading and the open tab says which page this is, so the
   // page's own title is a smaller second heading, not a second giant one (Dec 13, 2026).
   const inDuo = useContext(InDuoCtx);
   if (inDuo) return <div className="mb-3 flex items-end justify-between px-1"><div>{kicker && <p className="text-[13px]" style={{ color: C.dim }}>{kicker}</p>}<h2 className="text-[20px] font-bold leading-[1.15]" data-testid="tr-page-title">{title}</h2></div>{right}</div>;

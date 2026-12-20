@@ -1,4 +1,4 @@
-// Arise To Do's Accountability, Chores and Sleep widgets (native/widget-extension/DuoLife.swift) read one slot,
+// Todo Super App's Accountability, Chores and Sleep widgets (native/widget-extension/DuoLife.swift) read one slot,
 // "duo.life", that the app sends (client/src/lib/duoBoard.ts publishLifeWidgets). Each plugin fills its own part;
 // what's missing shows as "Open the app". Everything is worked out before it's sent, so the widgets only draw.
 

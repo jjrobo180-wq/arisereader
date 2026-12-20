@@ -1,4 +1,4 @@
-// Arise To Do's "Who it's for" pages: one page per job (the Plugin Store's "Bundles by job") and one for
+// Todo Super App's "Who it's for" pages: one page per job (the Plugin Store's "Bundles by job") and one for
 // everyone else, written to client/public/for/<slug>/index.html, plus the /for/ list. The tools on each page come
 // from the job's bundle in shared/pluginStore.ts, so a page never names a tool the app doesn't have.
 // Run with: npx tsx script/industryPages.ts   (tests/industry-pages.test.ts checks the pages match.)
@@ -635,13 +635,13 @@ export const AUDIENCES: Audience[] = [
     lead: "A shift log, CE credits and license renewals, plus a start-of-shift routine and a little care for the carer.",
     pains: [["Every shift logged", "Keep a shift log and your hours worked, week by week."], ["CE credits that add up", "Track CE credits as you earn them, so renewal time isn't a scramble."], ["Licenses that don't lapse", "Every license and certification with its renewal date and a reminder before it's due."], ["Take care of yourself too", "A start-of-shift routine and care-for-the-carer check-ins, plus Focus for charting."]],
     sample: ["Renew BLS by June 2", "Log 12-hr shift", "CE: 2 hrs pain mgmt", "Swap Sat shift", "Drink water"],
-    faq: [["Is patient information kept here?", "No, and it shouldn't be. Arise To Do is for your own schedule, credits and to-dos, not patient records."], ["Will it remind me about renewals?", "Yes. Add a license or certification with its date and you get a reminder before it's due."], ["What does it cost?", "WorkHub is free to start. Arise All Access ($10 a month) adds every plugin and the AI features."]] },
+    faq: [["Is patient information kept here?", "No, and it shouldn't be. Todo Super App is for your own schedule, credits and to-dos, not patient records."], ["Will it remind me about renewals?", "Yes. Add a license or certification with its date and you get a reminder before it's due."], ["What does it cost?", "WorkHub is free to start. Arise All Access ($10 a month) adds every plugin and the AI features."]] },
   { slug: "contractors", bundle: "work-job-trades", nav: "Trades", kicker: "For contractors and the trades",
     title: "To-Do App for Contractors & the Trades", h1: ["Every job, estimate and part, ", "in your pocket"],
     lead: "Jobs, estimates, materials, tools and a job site safety check, with clients, vendors and invoices.",
     pains: [["Jobs and estimates", "Keep every job and every bid in one list, with the next step as a to-do."], ["Materials and tools", "A materials list per job and a tool inventory, so nothing's left at the shop."], ["Safe sites", "A job site safety check you can run every morning."], ["Paid for the work", "Log miles and expenses and send the invoice when the job's done."]],
     sample: ["Estimate: Kim bathroom", "Pick up 2x4s, drywall", "Safety check: Main St", "Invoice the Patel job", "Return the tile saw"],
-    faq: [["Does it work on a phone on the job site?", "Yes. Arise To Do runs on any phone, tablet or computer."], ["Can I send invoices?", "Yes. Invoices are part of the trades bundle."], ["What does it cost?", "WorkHub is free to start. Arise All Access ($10 a month) adds every plugin and the AI features."]] },
+    faq: [["Does it work on a phone on the job site?", "Yes. Todo Super App runs on any phone, tablet or computer."], ["Can I send invoices?", "Yes. Invoices are part of the trades bundle."], ["What does it cost?", "WorkHub is free to start. Arise All Access ($10 a month) adds every plugin and the AI features."]] },
   { slug: "salons-and-barbers", bundle: "work-job-salon", nav: "Salons & barbers", kicker: "For stylists and barbers",
     title: "To-Do App for Stylists, Salons & Barbers", h1: ["Your chair, ", "your clients, your way"],
     lead: "Client cards with formulas, your service menu, tips, products and sales, next to your day's to-dos.",
@@ -769,7 +769,7 @@ const head = (title: string, desc: string, path: string, ld: object) => `<!docty
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
 <link rel="canonical" href="${SITE}${path}" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="Arise To Do" />
+<meta property="og:site_name" content="Todo Super App" />
 <meta property="og:url" content="${SITE}${path}" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(desc)}" />
@@ -791,18 +791,18 @@ const head = (title: string, desc: string, path: string, ld: object) => `<!docty
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
 </head>`;
 
-const logo = (href: string, label: string) => `<a class="logo" href="${href}" aria-label="${label}"><img class="logo-symbol" src="${LOGO()}" alt="" /><span>Arise <span class="todo">To Do</span></span></a>`;
+const logo = (href: string, label: string) => `<a class="logo" href="${href}" aria-label="${label}"><img class="logo-symbol" src="${LOGO()}" alt="" /><span>Todo <span class="todo">Super App</span> <span class="sa" style="font-weight:600;font-size:.62em;opacity:.7;white-space:nowrap;letter-spacing:0">by Arise</span></span></a>`;
 
 const header = (links: [string, string][]) => `<header class="site-header">
  <div class="container nav-inner">
-  ${logo("/", "Arise To Do home")}
+  ${logo("/", "Todo Super App home")}
   <nav class="nav-links" id="navLinks" aria-label="Main navigation">${links.map(([h, t]) => `<a href="${h}">${t}</a>`).join("")}<a class="mobile-auth" href="/app#/signin">Sign in</a><a class="mobile-auth" href="/app#/signin?create">Create account</a></nav>
   <div class="nav-auth"><a class="header-signin" href="#pricing">Pricing</a><a class="header-signin" href="/app#/signin">Sign in</a><a class="button button-primary" href="/app#/signin?create">Get started <svg><use href="#i-arrow"/></svg></a></div>
   <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false" aria-controls="navLinks"><svg><use href="#i-menu"/></svg></button>
  </div>
 </header>`;
 
-const footer = () => `<footer class="site-footer"><div class="container footer-inner">${logo("#top", "Back to top")}<span class="footer-text">Arise To Do · To-dos, calendar and the tools for your work and your life · 2026</span><span class="footer-actions"><a class="footer-link" href="/">Home</a><a class="footer-link" href="/for/">Who it's for</a><a class="footer-link" href="/for/everyone/">For everyone</a><a class="footer-link" href="/#pricing">Pricing</a><a class="footer-link" href="/privacy/">Privacy</a><a class="footer-link" href="/terms/">Terms</a><a class="footer-link" href="/app#/signin">Sign in</a><a class="footer-link" href="/app#/signin?create">Create account</a><a class="footer-link" href="#top">Back to top ↑</a></span></div></footer>`;
+const footer = () => `<footer class="site-footer"><div class="container footer-inner">${logo("#top", "Back to top")}<span class="footer-text">Todo Super App · To-dos, calendar and the tools for your work and your life · 2026</span><span class="footer-actions"><a class="footer-link" href="/">Home</a><a class="footer-link" href="/for/">Who it's for</a><a class="footer-link" href="/for/everyone/">For everyone</a><a class="footer-link" href="/#pricing">Pricing</a><a class="footer-link" href="/privacy/">Privacy</a><a class="footer-link" href="/terms/">Terms</a><a class="footer-link" href="/app#/signin">Sign in</a><a class="footer-link" href="/app#/signin?create">Create account</a><a class="footer-link" href="#top">Back to top ↑</a></span></div></footer>`;
 
 // The menu button and the hero's checkboxes, the same way the homepage does them.
 const SCRIPT = `<script>
@@ -829,11 +829,11 @@ export function audiencePage(a: Audience): string {
   const hub = a.bundle ? "WorkHub" : "LifeHub";
   const who = a.kicker.replace(/^For /, "");
   const start = !a.bundle ? "Start free" : L.noun.startsWith("for ") ? `Start free ${L.noun}` : `Start free as ${/^[aeiou]/i.test(L.noun) ? "an" : "a"} ${L.noun}`;
-  const title = `${a.title} | Arise To Do`;
+  const title = `${a.title} | Todo Super App`;
   const ld = { "@context": "https://schema.org", "@graph": [
-    { "@type": "WebPage", "@id": `${SITE}${path}`, url: `${SITE}${path}`, name: title, description: a.lead, dateModified: UPDATED, isPartOf: { "@type": "WebSite", name: "Arise To Do", url: `${SITE}/` },
-      breadcrumb: { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Arise To Do", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: "Who it's for", item: `${SITE}/for/` }, { "@type": "ListItem", position: 3, name: a.nav, item: `${SITE}${path}` }] } },
-    { "@type": "SoftwareApplication", name: "Arise To Do", applicationCategory: "ProductivityApplication", operatingSystem: "iOS, Web", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
+    { "@type": "WebPage", "@id": `${SITE}${path}`, url: `${SITE}${path}`, name: title, description: a.lead, dateModified: UPDATED, isPartOf: { "@type": "WebSite", name: "Todo Super App", url: `${SITE}/` },
+      breadcrumb: { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Todo Super App", item: `${SITE}/` }, { "@type": "ListItem", position: 2, name: "Who it's for", item: `${SITE}/for/` }, { "@type": "ListItem", position: 3, name: a.nav, item: `${SITE}${path}` }] } },
+    { "@type": "SoftwareApplication", name: "Todo Super App", applicationCategory: "ProductivityApplication", operatingSystem: "iOS, Web", offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } },
     { "@type": "FAQPage", mainEntity: faqs(a).map(([q, ans]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: ans } })) },
   ] };
   const hero4 = a.sample.slice(0, 4);
@@ -864,7 +864,7 @@ export function audiencePage(a: Audience): string {
   return `${head(title, a.lead, path, ld)}
 <body>
 ${SPRITE()}
-<div class="educator-ribbon"><b>${esc(a.bundle ? `Arise To Do for ${who}` : "Arise To Do for everyone")}</b> · ${esc(L.strip.join(" · "))} · Free to start</div>
+<div class="educator-ribbon"><b>${esc(a.bundle ? `Todo Super App for ${who}` : "Todo Super App for everyone")}</b> · ${esc(L.strip.join(" · "))} · Free to start</div>
 ${header(a.bundle ? [["/for/", "Who it's for"], ["#day", "Your day"], ["#toolkit", "Toolkit"], ["#features", "Features"], ["#how", "How it works"], ["#pricing", "Pricing"], ["#faq", "FAQ"]] : [["/for/", "Who it's for"], ["#day", "Your day"], ["#features", "Features"], ["#how", "How it works"], ["#pricing", "Pricing"], ["#faq", "FAQ"]])}
 <main id="top">
 <section class="hero for-hero">
@@ -879,7 +879,7 @@ ${header(a.bundle ? [["/for/", "Who it's for"], ["#day", "Your day"], ["#toolkit
  <div class="hero-art" aria-label="${esc(hub)} preview for ${esc(who)}"><div class="halo"></div>
   <div class="float-tag top"><span class="bubble"><svg><use href="#i-spark"/></svg></span> ${esc(L.floats[0])}</div>
   <div class="app-window">
-    <div class="window-top"><span class="traffic"><i></i><i></i><i></i></span><span class="window-address">Arise To Do / ${esc(hub)}</span><svg class="icon-small"><use href="#i-lock"/></svg></div>
+    <div class="window-top"><span class="traffic"><i></i><i></i><i></i></span><span class="window-address">Todo Super App / ${esc(hub)}</span><svg class="icon-small"><use href="#i-lock"/></svg></div>
     <div class="window-content">
      <div class="window-sidebar"><div class="tiny-profile"><div class="tiny-logo"><svg><use href="#i-check"/></svg></div> ${esc(L.workspace)}</div><div class="mock-menu"><div class="menu-row active"><svg><use href="#i-calendar"/></svg><span>Today</span></div><div class="menu-row"><svg><use href="#i-list"/></svg><span>My tasks</span></div><div class="menu-row"><svg><use href="#i-repeat"/></svg><span>Routines</span></div><div class="menu-row"><svg><use href="#i-notes"/></svg><span>Notes</span></div></div><div class="mock-group-title">MY SPACES</div><div class="mock-menu">${L.spaces.map((sp, i) => `<div class="menu-row"><i class="little-circle${["", " purple", " coral"][i]}"></i><span>${esc(sp)}</span></div>`).join("")}</div></div>
      <div class="mock-main"><div class="mock-top"><div><div class="mock-overline" id="mockDate">YOUR DAILY DASHBOARD</div><h3>${esc(L.greet)} <span aria-hidden="true">☀️</span></h3><div class="mock-sub">A fresh day to make things happen.</div></div><div class="avatar">${esc(L.greet.replace(/^[^,]*,\s*/, "").replace(/^(Ms\.|Mr\.|Nurse|Coach|Chef|Pastor)\s+/, "").charAt(0))}</div></div>
@@ -936,7 +936,7 @@ ${tools.map((t, i) => `   <div class="showcase-card" style="--app-accent:${ACCEN
   <div class="toolkit-foot"><span>Keep the tools you use and hide the rest. 600+ more are in the Plugin Store.</span><a href="/app#/signin?create">Get the ${esc(pack!.name)} bundle free <svg aria-hidden="true" viewBox="0 0 24 24"><use href="#i-arrow"></use></svg></a></div>
  </div>
 </section>` : ""}
-<section class="section" id="features"><div class="container"><div class="features-header center"><div class="section-kicker">Everything in its place</div><h2 class="section-heading">${a.bundle ? "Plus everything in" : "Everything you need,"}<br /><span class="gradient-text">${a.bundle ? "Arise To Do." : "nothing you don't."}</span></h2><p class="section-desc">${a.bundle ? "Your job's tools sit next to the everyday ones: reminders, your calendar, email to to-do, and a hub you shape yourself." : "Not a template, a hub you build. Turn on the sections you need, hide the rest, and add more from the Plugin Store."}</p></div>
+<section class="section" id="features"><div class="container"><div class="features-header center"><div class="section-kicker">Everything in its place</div><h2 class="section-heading">${a.bundle ? "Plus everything in" : "Everything you need,"}<br /><span class="gradient-text">${a.bundle ? "Todo Super App." : "nothing you don't."}</span></h2><p class="section-desc">${a.bundle ? "Your job's tools sit next to the everyday ones: reminders, your calendar, email to to-do, and a hub you shape yourself." : "Not a template, a hub you build. Turn on the sections you need, hide the rest, and add more from the Plugin Store."}</p></div>
 <div class="features-grid">
 ${features.map(([c, ic, h, p]) => ` <article class="feature-card"><div class="feature-icon ${c}"><svg><use href="#${ic}"/></svg></div><h3>${esc(h)}</h3><p>${esc(p)}</p></article>`).join("\n")}
 </div></div></section>
@@ -949,7 +949,7 @@ ${PRICING(a.slug === "teachers")}
 ${faqs(a).map(([q, ans]) => `<details class="faq-item"><summary>${esc(q)}</summary><p>${esc(ans)}</p></details>`).join("\n")}
 </div>
 </section>
-<section class="section" id="who" aria-labelledby="who-title"><div class="container"><div class="features-header center"><div class="section-kicker">Who it's for</div><h2 class="section-heading" id="who-title">Arise To Do, <span class="gradient-text">for every kind of work.</span></h2></div>
+<section class="section" id="who" aria-labelledby="who-title"><div class="container"><div class="features-header center"><div class="section-kicker">Who it's for</div><h2 class="section-heading" id="who-title">Todo Super App, <span class="gradient-text">for every kind of work.</span></h2></div>
 ${jobCards(a.slug)}
 </div></section>
 <section class="bottom-cta"><div class="container"><div class="cta-card"><div class="section-kicker">Make space for what matters</div><h2>${esc(L.cta[0])}<br />${esc(L.cta[1])}</h2><p>Free to start, and yours to shape. <a href="#pricing" style="color:#fff;text-decoration:underline">See pricing</a>.</p><a href="/app#/signin?create" class="button">${esc(start)} <svg><use href="#i-arrow"/></svg></a><div class="cta-small"><a href="/app#/signin">Already have an account? Sign in</a> · <a href="/for/">See who it's for</a></div></div></div></section>
@@ -970,8 +970,8 @@ function faqs(a: Audience): [string, string][] {
 
 export function audienceIndex(): string {
   const path = "/for/";
-  const title = "Who Arise To Do Is For: Every Job, and Everyone | Arise To Do";
-  const desc = "Arise To Do has a version for your work: teachers, business owners, accountants, creators, trainers, agents, nurses, contractors, plus LifeHub for all.";
+  const title = "Who Todo Super App Is For: Every Job, and Everyone | Todo Super App";
+  const desc = "Todo Super App has a version for your work: teachers, business owners, accountants, creators, trainers, agents, nurses, contractors, plus LifeHub for all.";
   const ld = { "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${SITE}${path}`, url: `${SITE}${path}`, name: title, description: desc, dateModified: UPDATED,
     hasPart: AUDIENCES.map((a) => ({ "@type": "WebPage", name: a.title, url: `${SITE}/for/${a.slug}/` })) };
   return `${head(title, desc, path, ld)}
@@ -985,7 +985,7 @@ ${header([["/", "Home"], ["#jobs", "Choose your job"], ["/for/everyone/", "For e
  <div class="hero-copy">
   <div class="eyebrow"><i class="dot"></i> Who it's for</div>
   <h1>A to-do app <span class="gradient-text">made for your work.</span></h1>
-  <p class="lede">Pick your job and Arise To Do sets up WorkHub with the tools you need in one tap. Not here for work? LifeHub keeps the rest of your life on one simple list.</p>
+  <p class="lede">Pick your job and Todo Super App sets up WorkHub with the tools you need in one tap. Not here for work? LifeHub keeps the rest of your life on one simple list.</p>
   <div class="hero-actions"><a class="button button-primary" href="/app#/signin?create">Get started free <svg><use href="#i-arrow"/></svg></a><a class="button button-secondary" href="/for/everyone/">For everyone</a></div>
   <div class="hero-micro"><span class="mini-mark"><svg><use href="#i-check"/></svg> ${AUDIENCES.filter((x) => x.bundle).length} jobs</span><span class="mini-line"></span><span class="mini-mark"><svg><use href="#i-check"/></svg> One-tap bundles</span><span class="mini-line"></span><span class="mini-mark"><svg><use href="#i-check"/></svg> Free to start</span></div>
  </div>
@@ -994,12 +994,12 @@ ${header([["/", "Home"], ["#jobs", "Choose your job"], ["/for/everyone/", "For e
  </div>
  </div>
 </section>
-<section class="section" id="jobs" aria-labelledby="jobs-title"><div class="container"><div class="features-header center"><div class="section-kicker">Choose yours</div><h2 class="section-heading" id="jobs-title">Every kind of work. <span class="gradient-text">One app.</span></h2><p class="section-desc">Each page shows the tools that job's bundle adds, and how people in that work use Arise To Do.</p></div>
+<section class="section" id="jobs" aria-labelledby="jobs-title"><div class="container"><div class="features-header center"><div class="section-kicker">Choose yours</div><h2 class="section-heading" id="jobs-title">Every kind of work. <span class="gradient-text">One app.</span></h2><p class="section-desc">Each page shows the tools that job's bundle adds, and how people in that work use Todo Super App.</p></div>
 ${jobCards("")}
 </div></section>
 <section class="how" id="how"><div class="container"><div class="center"><div class="section-kicker">Simple by design</div><h2 class="section-heading">Up and running, in <span class="gradient-text">three steps.</span></h2></div><div class="steps"><div class="step"><div class="number">01</div><div><h3>Make your free account</h3><p>It takes a minute, and WorkHub and LifeHub are free to start.</p></div></div><div class="step"><div class="number">02</div><div><h3>Pick your job's bundle</h3><p>In WorkHub's Plugin Store, open Bundles by job and tap Add all.</p></div></div><div class="step"><div class="number">03</div><div><h3>Make it yours</h3><p>Hide what you don't use, add your to-dos, and connect your calendar.</p></div></div></div></div></section>
 ${PRICING(false)}
-<section class="bottom-cta"><div class="container"><div class="cta-card"><div class="section-kicker">Make space for what matters</div><h2>Your work.<br />Your command center.</h2><p>Free to start, and yours to shape. <a href="#pricing" style="color:#fff;text-decoration:underline">See pricing</a>.</p><a href="/app#/signin?create" class="button">Get started free <svg><use href="#i-arrow"/></svg></a><div class="cta-small"><a href="/app#/signin">Already have an account? Sign in</a> · <a href="/">Arise To Do home</a></div></div></div></section>
+<section class="bottom-cta"><div class="container"><div class="cta-card"><div class="section-kicker">Make space for what matters</div><h2>Your work.<br />Your command center.</h2><p>Free to start, and yours to shape. <a href="#pricing" style="color:#fff;text-decoration:underline">See pricing</a>.</p><a href="/app#/signin?create" class="button">Get started free <svg><use href="#i-arrow"/></svg></a><div class="cta-small"><a href="/app#/signin">Already have an account? Sign in</a> · <a href="/">Todo Super App home</a></div></div></div></section>
 </main>
 ${footer()}
 ${SCRIPT.replace(/var boxes[\s\S]*?count\(\)\}\)\}\);/, "")}

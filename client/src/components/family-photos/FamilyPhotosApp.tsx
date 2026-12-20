@@ -1,6 +1,6 @@
 // Family Photos (shared/familyPhotos.ts, server/familyPhotos.ts): the family's own photo feed, a premium plugin that
 // opens inside LifeHub, FamilyHub and WorkHub. The owner picked prototype 1, "Family Feed" (Dec 14, 2026): the
-// family along the top, then posts of photos and videos with hearts and comments. Drawn in Arise To Do's new look
+// family along the top, then posts of photos and videos with hearts and comments. Drawn in Todo Super App's new look
 // (QuietKit), so it follows the hub's day and night. The owner can turn on a share link (anyone with it sees the
 // feed and adds photos with no account: pages/FamilyPhotosShare.tsx); people who join from it with an account get
 // videos, hearts and comments too.
@@ -299,7 +299,7 @@ function ShareSheet({ data, call, close, setToast, changed, send, reload, leave 
               : <QpButton kind="plain" disabled={busy} onClick={() => setFreshSure(true)} testId="fp-new-link"><RefreshCw size={15} />Make a new link</QpButton>)}
           </div>
           {freshSure && <p className="qp-muted" style={{ fontSize: 13, margin: "6px 0 0" }}>The old link stops working at once. People who already joined stay in.</p>}
-          <p className="qp-note" style={{ marginTop: 12 }}>Guests can see the feed and add photos. With a free Arise To Do account they can join to share videos, heart and comment.</p>
+          <p className="qp-note" style={{ marginTop: 12 }}>Guests can see the feed and add photos. With a free Todo Super App account they can join to share videos, heart and comment.</p>
         </>}
       </div>
 
@@ -317,7 +317,7 @@ function ShareSheet({ data, call, close, setToast, changed, send, reload, leave 
       {space.owner && <div>
         <p className="qp-label">Storage</p>
         <QpBar value={pct} tone={pct > 0.9 ? "bad" : "accent"} label="Storage used" />
-        <p className="qp-muted" style={{ fontSize: 13, margin: "6px 0 0" }}>{formatBytes(data.usedBytes)} of {formatBytes(data.limitBytes)} · {pct > 0.9 ? "Almost full. Arise To Do Unlimited has 50 GB." : "Photos and videos use your Arise storage space."}</p>
+        <p className="qp-muted" style={{ fontSize: 13, margin: "6px 0 0" }}>{formatBytes(data.usedBytes)} of {formatBytes(data.limitBytes)} · {pct > 0.9 ? "Almost full. Todo Super App Unlimited has 50 GB." : "Photos and videos use your Arise storage space."}</p>
       </div>}
     </div>
   </QpSheet>;

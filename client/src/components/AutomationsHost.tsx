@@ -107,8 +107,8 @@ function List({ rules, hub, counts, plan, onHere, listName, onEdit, onFlip, onNe
     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-black/[.05]">
       <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#ece9ff] text-[#5b4fe0]"><Workflow className="h-6 w-6" /></span>
       <h1 className="mt-3 text-[24px] font-bold leading-tight tracking-[-.02em]">When something happens, do something</h1>
-      <p className="mt-1.5 text-[14.5px] leading-snug text-[#5d5a6b]">Set a rule once and Arise To Do follows it, exactly as you wrote it. No AI. Time rules run even when the app is closed.</p>
-      {counts && !plan?.unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-[13px] font-medium text-[#3f35c9]" data-testid="automations-free-note">{onHere + other} of {FREE_AUTOMATIONS} free automations on (LifeHub and WorkHub together). To Do Unlimited has no limit.</p>}
+      <p className="mt-1.5 text-[14.5px] leading-snug text-[#5d5a6b]">Set a rule once and Todo Super App follows it, exactly as you wrote it. No AI. Time rules run even when the app is closed.</p>
+      {counts && !plan?.unlimited && <p className="mt-3 rounded-xl bg-[#f4f2ff] px-3 py-2 text-[13px] font-medium text-[#3f35c9]" data-testid="automations-free-note">{onHere + other} of {FREE_AUTOMATIONS} free automations on (LifeHub and WorkHub together). Todo Super App Unlimited has no limit.</p>}
       {hub === "family" && <p className="mt-3 text-[13px] text-[#5d5a6b]">FamilyHub's automations are shared with your family, and don't count against anyone's free plan.</p>}
     </div>
     <button type="button" data-haptic="medium" onClick={onNew} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#111018] text-[16px] font-semibold text-white active:opacity-85" data-testid="automations-new"><Plus className="h-5 w-5" />New automation</button>

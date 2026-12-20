@@ -1,4 +1,4 @@
-// The frame Cooked, Cooked PT, Arise Notes and Podster share inside Arise To Do: To Do's own heading, its
+// The frame Cooked, Cooked PT, Arise Notes and Podster share inside Todo Super App: To Do's own heading, its
 // row of pages (a tab bar in To Do's look), a settings
 // button that picks which pages show, and the page below. Each app's pages are in shared/superApps.ts.
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";

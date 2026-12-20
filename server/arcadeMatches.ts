@@ -50,7 +50,7 @@ export type StoredState = {
   rewards?: Rewards;
   adminPreview?: boolean;
   opponentName?: string;
-  /** "hub": a match between Arise To Do people (shared/arcade/pools.ts). None: Arise Reader's students. */
+  /** "hub": a match between Todo Super App people (shared/arcade/pools.ts). None: Arise Reader's students. */
   pool?: "hub";
   createdAt: number;
 };

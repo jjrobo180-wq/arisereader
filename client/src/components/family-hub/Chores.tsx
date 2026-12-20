@@ -3,7 +3,7 @@
 // same tick), the watch and widgets. XP, levels, the day streak, badges and how fresh each room is
 // (shared/choreGame.ts) make it rewarding; the swipe session ("Instead of scrolling") deals one chore per screen.
 // Families get owners, weekly turns, stars, a leaderboard and a reward shop to spend stars in (shared with Behavior).
-// Drawn in Arise To Do's new look (components/quiet-plugin); deleting asks in the page, not with a pop-up.
+// Drawn in Todo Super App's new look (components/quiet-plugin); deleting asks in the page, not with a pop-up.
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { scrollToFocus, useIntent } from "@/lib/deepLink";
 import { Award, Check, CheckCircle2, ChevronLeft, ChevronRight, ChevronUp, Flame, Gift, Pencil, Plus, Repeat2, Search, Sprout, Star, Timer, Trash2, Trophy, Zap } from "lucide-react";

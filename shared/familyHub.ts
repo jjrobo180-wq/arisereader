@@ -73,7 +73,7 @@ export function cleanSectionOrder(v: unknown): FamilySection[] {
 
 /** The toggleable sections in the family's chosen order, each paired with its fixed spot in the
  *  menu (the section right before it). Rendering splices this block in after that anchor. */
-/** Apps taken out of Arise To Do: never shown or opened, nowhere to add them. What was saved in them
+/** Apps taken out of Todo Super App: never shown or opened, nowhere to add them. What was saved in them
  *  stays in the family's data. Earshot lives on as its own app, Podster. Health Lite (Nov 15, 2026): its
  *  tools are separate plugins again, and the ones someone picked inside it stay on, now in the menu. */
 // Health & fitness plugins are gone: Cooked (and Cooked PT) cover food, workouts and fitness, and the rest were

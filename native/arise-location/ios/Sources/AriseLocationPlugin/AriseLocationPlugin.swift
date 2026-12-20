@@ -1,4 +1,4 @@
-// Family Safety's location sharing in the Arise To Do iPhone app (shared/familySafety.ts, server/familySafety.ts).
+// Family Safety's location sharing in the Todo Super App iPhone app (shared/familySafety.ts, server/familySafety.ts).
 // It runs only after the person turns sharing on in Family Safety, and stops when they turn it off.
 //
 //   start({ token, url, places })  saves the sign-in token in the keychain, asks iOS for location (While Using,

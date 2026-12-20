@@ -1,6 +1,6 @@
-// Sports (an Arise To Do plugin in every hub; shared/todoSports.ts, server/todoSports.ts): the teams you follow,
+// Sports (a Todo Super App plugin in every hub; shared/todoSports.ts, server/todoSports.ts): the teams you follow,
 // today's games with live scores, the week ahead, recent results, and a to-do list for the next game. Drawn in
-// Arise To Do's new look (components/quiet-plugin) to the Dec 16, 2026 design, on a computer and on a phone.
+// Todo Super App's new look (components/quiet-plugin) to the Dec 16, 2026 design, on a computer and on a phone.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Plus, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";

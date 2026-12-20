@@ -1,4 +1,4 @@
-/* Arise To Do and WorkHub with an Arise Notes look. Like hubThemes.css, this remaps the shared utility
+/* Todo Super App and WorkHub with an Arise Notes look. Like hubThemes.css, this remaps the shared utility
    classes the hub's screens are built from, here to the look's variables (shared/notesThemes.ts). */
 .hub-look { background: var(--an-bg) !important; color: var(--an-ink) !important; font-family: var(--an-font); }
 .hub-look h1, .hub-look h2 { font-family: var(--an-serif); }

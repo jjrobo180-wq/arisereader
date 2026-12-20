@@ -105,7 +105,7 @@ export default function LessonPlansPublic() {
           </section>;
         })}
       </div>}
-      <footer className="mt-16 text-center text-xs text-slate-400 print:hidden">Shared from Arise To Do · read only</footer>
+      <footer className="mt-16 text-center text-xs text-slate-400 print:hidden">Shared from Todo Super App · read only</footer>
     </div>
     {present && <Slideshow slides={present} onClose={() => setPresent(null)} />}
   </main>;

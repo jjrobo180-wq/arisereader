@@ -1,9 +1,9 @@
-// Accountability (an Arise To Do app; shared/accountability.ts, shared/accountabilityTrack.ts, server/accountability.ts):
+// Accountability (a Todo Super App feature; shared/accountability.ts, shared/accountabilityTrack.ts, server/accountability.ts):
 // a space you share with your partner or family. Ask for something once or on repeat, they're nudged until it's
 // done, and they check it off with a photo or video, an AI worksheet, or a quiz your child took. To-dos can be linked
 // to Food, Workouts, Water, a Habit, Weigh-ins or Sleep and tick themselves off from what's logged; goals ("4 workouts
 // a week", "reach 170 lb") are followed from the same numbers, and the partner hears when one slips or is reached.
-// Drawn in Arise To Do's new look (components/quiet-plugin).
+// Drawn in Todo Super App's new look (components/quiet-plugin).
 import { duoOpen } from "@/lib/duoWidgets";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlarmClock, Bell, Camera, Check, ChevronLeft, CircleAlert, ClipboardList, Hand, Link2, ListChecks, Loader2, MessageSquarePlus, Pencil, Plus, Printer, RotateCcw, Share2, Sparkles, Star, Target, Trash2, Video, X } from "lucide-react";

@@ -1,4 +1,4 @@
-// Arise To Do Team (shared/teams.ts): a company that started on arisetodo.com/teams/ before signing in comes back
+// Todo Super App Team (shared/teams.ts): a company that started on arisetodo.com/teams/ before signing in comes back
 // there once signed in, to pay. Only on the website: the iPhone app never opens the website's checkout.
 import { isNativeApp } from "./nativeApp";
 

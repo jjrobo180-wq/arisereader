@@ -1,4 +1,4 @@
-// Arise To Do's Free plan and the To Do Unlimited upgrade ($10 a month, 3 days free the first time) in the hubs (rules in shared/todoPlan.ts):
+// Todo Super App's Free plan and the Todo Super App Unlimited upgrade ($10 a month, 3 days free the first time) in the hubs (rules in shared/todoPlan.ts):
 //  - useTodoPlan: Free or Unlimited, apps added in each hub, and this month's AI, from the server.
 //  - openUpgrade(...): opens the "Get Unlimited" box from anywhere (a 4th app, AI tapped on Free).
 //  - appsBlocked(...): would a change add an app past Free's 3? (The hubs ask before saving.)
@@ -116,8 +116,8 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     confirmed.current = true;
     const url = new URL(window.location.href); url.searchParams.delete("paid"); window.history.replaceState(null, "", url.toString());
     fetch(`${API_BASE}/api/billing/confirm`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ sessionId: id }) })
-      .then((r) => { setNote(r.ok ? "Payment received. You're on To Do Unlimited." : "We couldn't confirm the payment yet. If your card was charged, To Do Unlimited switches on within a few minutes."); })
-      .catch(() => setNote("We couldn't confirm the payment yet. If your card was charged, To Do Unlimited switches on within a few minutes."))
+      .then((r) => { setNote(r.ok ? "Payment received. You're on Todo Super App Unlimited." : "We couldn't confirm the payment yet. If your card was charged, Todo Super App Unlimited switches on within a few minutes."); })
+      .catch(() => setNote("We couldn't confirm the payment yet. If your card was charged, Todo Super App Unlimited switches on within a few minutes."))
       .finally(() => { refreshTodoPlan(); setReason("plan"); });
   }, [token, hub]);
 
@@ -140,16 +140,16 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
   const saves = yearly && plan ? Math.round((1 - yearly / (plan.priceCents * 12)) * 100) : 0;
   const trial = !native && !plan?.unlimited ? plan?.trialDays ?? 0 : 0;
   const close = () => setReason(null);
-  const title = plan?.unlimited ? "You have Arise To Do Unlimited"
+  const title = plan?.unlimited ? "You have Todo Super App Unlimited"
     : reason === "apps" ? `You're using your ${FREE_APPS} free plugins`
-    : reason === "ai" ? "AI comes with Arise To Do Unlimited"
+    : reason === "ai" ? "AI comes with Todo Super App Unlimited"
     : reason === "automations" ? `You're using your ${FREE_AUTOMATIONS} free automations`
-    : "Arise To Do Unlimited";
+    : "Todo Super App Unlimited";
   const lead = plan?.unlimited ? "Everything below is on your account, in LifeHub, FamilyHub and WorkHub."
-    : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with To Do Unlimited.`
-    : reason === "ai" ? `You've used your ${FREE_AI_TRIES} free tries. Arise Intelligence, Add with AI and meal estimates are part of To Do Unlimited, along with every plugin.`
-    : reason === "automations" ? `Free includes ${FREE_AUTOMATIONS} automations switched on. Switch one off to make room, or get as many as you like with To Do Unlimited.`
-    : "One plan for everything in Arise To Do.";
+    : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with Todo Super App Unlimited.`
+    : reason === "ai" ? `You've used your ${FREE_AI_TRIES} free tries. Arise Intelligence, Add with AI and meal estimates are part of Todo Super App Unlimited, along with every plugin.`
+    : reason === "automations" ? `Free includes ${FREE_AUTOMATIONS} automations switched on. Switch one off to make room, or get as many as you like with Todo Super App Unlimited.`
+    : "One plan for everything in Todo Super App.";
   // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website it's listed here.
   const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
 
@@ -211,7 +211,7 @@ export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: numb
   if (!plan) return null;
   if (plan.unlimited) {
     return <button type="button" onClick={() => openUpgrade("plan")} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 text-left text-sm text-violet-900" data-testid="todo-plan-card">
-      <InfinityIcon className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1"><span className="block font-bold">To Do Unlimited</span><span className="block text-xs text-violet-700">Every plugin in the Plugin Store · {plan.ai.left} AI uses left this month</span></span>
+      <InfinityIcon className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1"><span className="block font-bold">Todo Super App Unlimited</span><span className="block text-xs text-violet-700">Every plugin in the Plugin Store · {plan.ai.left} AI uses left this month</span></span>
     </button>;
   }
   const used = hubApps + (hub === "work" ? plan.apps.life : plan.apps.work);
@@ -220,13 +220,13 @@ export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: numb
   return <div className="mb-3 rounded-xl border border-slate-200 p-3 text-sm" data-testid="todo-plan-card">
     <div className="flex items-center justify-between gap-3">
       <span className="font-bold text-slate-900">Free plan</span>
-      <button type="button" onClick={() => openUpgrade("plan")} className="min-h-10 rounded-xl bg-violet-600 px-3 text-xs font-bold text-white hover:bg-violet-700" data-testid="todo-plan-upgrade">Get To Do Unlimited</button>
+      <button type="button" onClick={() => openUpgrade("plan")} className="min-h-10 rounded-xl bg-violet-600 px-3 text-xs font-bold text-white hover:bg-violet-700" data-testid="todo-plan-upgrade">Get Todo Super App Unlimited</button>
     </div>
     <div className="mt-2 flex items-center gap-2">
       <div className="flex flex-1 gap-1" aria-hidden>{Array.from({ length: limit }, (_, i) => <span key={i} className={`h-2 flex-1 rounded-full ${i < used ? (full ? "bg-amber-500" : "bg-violet-500") : "bg-slate-100"}`} />)}</div>
       <span className={`shrink-0 text-xs font-semibold ${full ? "text-amber-700" : "text-slate-600"}`}>{Math.min(used, 99)} of {limit} plugins</span>
     </div>
-    <p className="mt-1.5 text-xs text-slate-500">{used > limit ? "You can keep every plugin you have. To add another, remove one or get To Do Unlimited." : "Plugins from the Plugin Store, shared by WorkHub and LifeHub. Built-in sections are always free."} · {plan.ai.left > 0 ? `${plan.ai.left} of ${FREE_AI_TRIES} free AI tries left` : "Free AI tries used"}</p>
+    <p className="mt-1.5 text-xs text-slate-500">{used > limit ? "You can keep every plugin you have. To add another, remove one or get Todo Super App Unlimited." : "Plugins from the Plugin Store, shared by WorkHub and LifeHub. Built-in sections are always free."} · {plan.ai.left > 0 ? `${plan.ai.left} of ${FREE_AI_TRIES} free AI tries left` : "Free AI tries used"}</p>
   </div>;
 }
 

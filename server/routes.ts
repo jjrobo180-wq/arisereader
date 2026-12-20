@@ -991,7 +991,7 @@ async function sendEmail(to: string | string[], subject: string, html: string, o
   // A teacher's name can go in front of the site's own address, but mail can't truly come "from" their address: their email provider would mark it as fake.
   const fromAddress = /<([^>]+)>/.exec(EMAIL_FROM)?.[1] || EMAIL_FROM;
   const fromName = String(options.fromName || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 60);
-  // `brand`: the app the email is about (Arise To Do's own emails come from "Arise To Do", not "Arise Reader").
+  // `brand`: the app the email is about (Todo Super App's own emails come from "Todo Super App", not "Arise Reader").
   const brand = String(options.brand || "").replace(/["<>@\r\n]/g, "").trim().slice(0, 40);
   const from = fromName ? `"${fromName} via ${brand || "Arise Reader"}" <${fromAddress}>` : brand ? `"${brand}" <${fromAddress}>` : EMAIL_FROM;
   const body = JSON.stringify({ from, to: recipients, subject, html: emailDocument(subject, html, APP_URL, brand), ...(options.replyTo ? { reply_to: options.replyTo } : {}) });
@@ -1484,7 +1484,7 @@ export async function registerRoutes(
   // Plans and billing. Registered first: its teacher check has to run before every other route.
   // It locks nothing until the admin turns plan rules on, and takes no payment until a Stripe key is set.
   const plans = registerPlanRoutes(app, authMiddleware, adminMiddleware, {
-    // Arise To Do Team pays for one of Chat's teams (shared/teams.ts, server/teamChat.ts): its owner buys, its people
+    // Todo Super App Team pays for one of Chat's teams (shared/teams.ts, server/teamChat.ts): its owner buys, its people
     // take the seats in the order they joined.
     chatTeamsOf: (userId) => chatTeamsForPlan(supabaseKV(getAdminSupabase), userId),
     teamSeatOrder: (teamId) => chatTeamSeatOrder(supabaseKV(getAdminSupabase), teamId),
@@ -1658,10 +1658,10 @@ export async function registerRoutes(
       path === "/api/arise-todo/resend-code" ||
       path === "/api/arise-todo/apple-health/sync"),
     async (user) => (user?.role === "parent" || user?.role === "teacher" ? (await plans.todoStatus(user)).access : true),
-    "todo_required", "Arise LifeHub needs Arise To Do Unlimited.",
+    "todo_required", "Arise LifeHub needs Todo Super App Unlimited.",
   ));
   registerAdminHandoffRoutes(app, authMiddleware, {
-    // Podster's accounts are its own; To Do Unlimited lives on the Arise account with the same (verified)
+    // Podster's accounts are its own; Todo Super App Unlimited lives on the Arise account with the same (verified)
     // email. Its "Get it on arisetodo.com" opens that account signed in, made now if there isn't one.
     emailAccount: async (email) => {
       if (!looksLikeEmail(email)) return null;
@@ -1719,7 +1719,7 @@ export async function registerRoutes(
       return null;
     },
   });
-  // Arise To Do's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
+  // Todo Super App's Apple Watch app saves to the account itself (server/watchDuo.ts, Dec 13, 2026): its own session,
   // made by the phone; every hub's day; changes saved only over the copy read, like the Apple TV's.
   // Recipes (Premium plugin): save a recipe from a link, and photos of the dish (server/recipes.ts).
   registerRecipeRoutes(app, authMiddleware, { fetchPage: fetchPublicPage, savePhoto: supabaseRecipePhotos(() => getAdminSupabase()) });
@@ -1743,7 +1743,7 @@ export async function registerRoutes(
     { load: async () => { const { data } = await supabase.from("settings").select("value").eq("key", "client_error_log").maybeSingle(); try { return data?.value ? JSON.parse(String(data.value)) : []; } catch { return []; } } },
   );
   registerClientErrorRoutes(app, { keep: (e) => crashes.add(e) });
-  // Arise To Do Free and the $5 upgrade (shared/todoPlan.ts). These run before the routes they
+  // Todo Super App Free and the $5 upgrade (shared/todoPlan.ts). These run before the routes they
   // guard. Free has no AI, and up to 3 App Store apps across WorkHub and LifeHub: a save that would
   // add a 4th is refused. Nothing is ever taken away, and an account already over keeps every app
   // it has; it just can't add more.
@@ -1820,7 +1820,7 @@ export async function registerRoutes(
       const [before, otherSaved] = await Promise.all([savedHub(hub, Number(user.id)), savedHub(other, Number(user.id))]);
       const otherApps = appsIn(other, otherSaved);
       if (growsPastFree(appsIn(hub, before) + otherApps, mine + otherApps)) {
-        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Store. Remove one, or get Arise To Do Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
+        return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Store. Remove one, or get Todo Super App Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
       }
       next();
     } catch (error: any) {
@@ -1845,7 +1845,7 @@ export async function registerRoutes(
         apps: { work, life, limit: plan.unlimited ? null : FREE_APPS },
         automations: { work: appCounts.get(`work:${id}`)?.auto ?? 0, life: appCounts.get(`life:${id}`)?.auto ?? 0, limit: plan.unlimited ? null : FREE_AUTOMATIONS },
         ai: { limit: ai.limit, used: ai.used, left: ai.left },
-        // One paid plan, Arise To Do Unlimited ($10 a month on the website; the Apple subscription in the app).
+        // One paid plan, Todo Super App Unlimited ($10 a month on the website; the Apple subscription in the app).
         priceCents: PLANS.allAccess.monthlyCents, yearlyCents: null, allAccess: true,
         payment, paidByYou: !!paidProduct, paidProduct, fairUse: FAIR_USE,
         // The website's free trial for a first-time subscriber (the iPhone app asks Apple instead).
@@ -1855,7 +1855,7 @@ export async function registerRoutes(
       res.status(500).json({ message: "Your plan could not be loaded." });
     }
   });
-  // The personal Arise To Do sign-up confirms its email with the same 6-digit code the teacher
+  // The personal Todo Super App sign-up confirms its email with the same 6-digit code the teacher
   // sign-up uses, so there is one mechanism to get right rather than two.
   registerFamilySpaceRoutes(app, authMiddleware);
   // Family Safety (shared/familySafety.ts): location sharing, place alerts, drives and SOS inside a FamilyHub family.
@@ -1864,7 +1864,7 @@ export async function registerRoutes(
     codes: teacherEmailCodes,
     turnOn: (userId) => storage.approveTeacherAccount(userId),
     sendCode: async ({ email, displayName }, code) => {
-      const result = await sendEmail(email, `${code} is your Arise To Do code`, todoEmailCodeEmail(displayName, code), { brand: "Arise To Do" });
+      const result = await sendEmail(email, `${code} is your Todo Super App code`, todoEmailCodeEmail(displayName, code), { brand: "Todo Super App" });
       if (!result.sent) console.error("[arise-todo] could not email a code:", result.error);
       return result.sent;
     },
@@ -1921,7 +1921,7 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
-    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
+    sendEmail: (to, subject, html, options) => (emailConfigured() ? sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }) : Promise.resolve({ sent: false, error: "Email isn't set up" })),
   });
   // Plugins people make and sell in the Plugin Store (server/creatorStore.ts): credits, the review queue, payouts.
   registerCreatorRoutes(app, authMiddleware, {
@@ -1943,7 +1943,7 @@ export async function registerRoutes(
   // Older iPhone builds' updater is always told "nothing new"; desktop app downloads (server/ota.ts).
   registerOtaRoutes(app);
   registerContentCatalog(app);
-  // Accountability (an Arise To Do app): shared to-dos with nudges until done, proof, AI worksheets and quizzes.
+  // Accountability (a Todo Super App feature): shared to-dos with nudges until done, proof, AI worksheets and quizzes.
   const acctDeps = {
     db: () => getAdminSupabase(),
     kv: createSupabaseKv(),
@@ -1981,7 +1981,7 @@ export async function registerRoutes(
     },
   });
   // Arise Notes, the AI note taker (server/ariseNotes.ts): its own app at /notes/ and an app inside
-  // Arise To Do. Record or upload, a transcript with times, AI summaries, minutes per plan.
+  // Todo Super App. Record or upload, a transcript with times, AI summaries, minutes per plan.
   const notesStore = createSupabaseNotesStore(() => getAdminSupabase() as any);
   const notesMinutes = registerAriseNotesRoutes(app, authMiddleware, {
     store: notesStore,
@@ -1993,7 +1993,7 @@ export async function registerRoutes(
     // Students under 13 only come through a teacher or a parent: a student account needs one.
     studentAllowed: async (u) => !!u.teacherId || (await getStudentParentIds(Number(u.id))).length > 0,
     push: (userId, message) => notifyUser(userId, message),
-    email: async (to, subject, html) => (await sendEmail(to, subject, html, { brand: "Arise To Do" })).sent,
+    email: async (to, subject, html) => (await sendEmail(to, subject, html, { brand: "Todo Super App" })).sent,
     life: createSupabaseLifeStore(() => getAdminSupabase()),
     work: createSupabaseWorkspaceStore(),
     makeQuiz: async (user, q) => {
@@ -2039,7 +2039,7 @@ export async function registerRoutes(
     left: (id) => notesMinutes.left(id),
     spend: (id, m, kind) => notesMinutes.spend(id, m, kind),
   });
-  // Ad-free Podster is part of Arise To Do Unlimited. In To Do the listener is the Arise account; in the Podster
+  // Ad-free Podster is part of Todo Super App Unlimited. In To Do the listener is the Arise account; in the Podster
   // app it's the Arise account with the same email as the person's Podster sign-in.
   const adFreeSeen = new Map<string, { ok: boolean; at: number }>();
   const allAccessListener = async (req: any): Promise<boolean> => {
@@ -2062,9 +2062,9 @@ export async function registerRoutes(
   };
   registerEarshotRoutes(app, authMiddleware, { store: supabaseEarshotStore(getAdminSupabase), directory: podcasts, adStore: podcastAds, player: podcastPlayer, socialDb: getAdminSupabase, adFree: allAccessListener });
   registerPodscrollRoutes(app, supabaseEarshotStore(getAdminSupabase, "podscroll"), undefined, podcasts, podcastAds, podcastPlayer, getAdminSupabase, { sendEmail: (to, subject, html) => sendEmail(to, subject, html), adFree: allAccessListener,
-    // Podster inside Arise To Do: the To Do sign-in is the Podster sign-in (server/earshot.ts ariseListener).
+    // Podster inside Todo Super App: the To Do sign-in is the Podster sign-in (server/earshot.ts ariseListener).
     ariseUser: async (token) => { const s: any = await storage.getSession(token); const u = s?.user; return u ? { id: Number(u.id), email: u.email ?? null, role: u.role ?? null, displayName: u.displayName ?? null } : null; } });
-  // Contact us (server/supportContact.ts): Arise To Do's and Podster's Support pages and apps.
+  // Contact us (server/supportContact.ts): Todo Super App's and Podster's Support pages and apps.
   registerSupportRoutes(app, {
     deliver: async (m) => {
       const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
@@ -2119,7 +2119,7 @@ export async function registerRoutes(
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || "Teacher"); },
     fileUrl: async (path, name) => { const { data } = await getAdminSupabase().storage.from("life-drive-photos").createSignedUrl(path, 3600); void name; return data?.signedUrl ?? null; },
   });
-  // The account's storage space (free space, any storage add-on, To Do Unlimited's 50 GB): Drive and Memories share it.
+  // The account's storage space (free space, any storage add-on, Todo Super App Unlimited's 50 GB): Drive and Memories share it.
   const storageLimitFor = async (userId: number): Promise<number> => {
     let best = 0;
     for (const kind of STORAGE_PLAN_KINDS) {
@@ -2132,7 +2132,7 @@ export async function registerRoutes(
         }
       } catch { /* ignore malformed grant */ }
     }
-    // Arise To Do Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
+    // Todo Super App Unlimited comes with 50 GB in all (shared/allAccess.ts); an older, bigger storage plan wins.
     let unlimited = false;
     try { const u: any = await storage.getUser(userId); unlimited = !!u && (await plans.todoUnlimited(u)).unlimited; } catch { /* Free's space still applies */ }
     return Math.max(FREE_STORAGE_BYTES + best, unlimited ? PLANS.allAccess.storageGb * 1024 * 1024 * 1024 : 0);
@@ -2195,7 +2195,7 @@ export async function registerRoutes(
       const { data } = await getAdminSupabase().from("users").select("id").ilike("email", email).limit(1).maybeSingle();
       if (data?.id) { await notifyUser(Number(data.id), { title: `${ownerName} shared an app with you`, body: "Tap to see it and accept.", url: "/#/lifehub?go=linked", tag: "sharing" }); return; }
       const site = APP_URL.replace(/\/$/, "");
-      await sendEmail(email, `${ownerName} shared an app with you on Arise To Do`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Arise To Do.</p><p>To see what they shared and keep it up to date together, you need the Arise To Do app. This email guides you to download it: get it on the App Store or open it on the web, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${TODO_APP_STORE_URL}">Download Arise To Do on the App Store</a></p><p><a href="${site}/app#/lifehub?go=linked">Or open it on the web</a></p>`, { brand: "Arise To Do" });
+      await sendEmail(email, `${ownerName} shared an app with you on Todo Super App`, `<p><b>${ownerName.replace(/[<>&]/g, "")}</b> shared an app with you on Todo Super App.</p><p>To see what they shared and keep it up to date together, you need the Todo Super App. This email guides you to download it: get it on the App Store or open it on the web, make an account with this email address, and the invite will be waiting for you to accept.</p><p><a href="${TODO_APP_STORE_URL}">Download Todo Super App on the App Store</a></p><p><a href="${site}/app#/lifehub?go=linked">Or open it on the web</a></p>`, { brand: "Todo Super App" });
     },
     // Accountability turned on for a linked person: the two share an Accountability space (server/accountability.ts).
     lifeWorkspace: {
@@ -2398,8 +2398,8 @@ export async function registerRoutes(
   });
   // Arise Sign (shared/ariseSign.ts): documents to sign, sent from any hub; signers use a private link, no account.
   registerAriseSignRoutes(app, authMiddleware, raw, {
-    // Arise Sign is part of Arise To Do: its emails say so ("Ms. Kay via Arise To Do", Arise To Do's footer).
-    store: supabaseSignStore(getAdminSupabase), sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }),
+    // Arise Sign is part of Todo Super App: its emails say so ("Ms. Kay via Todo Super App", Todo Super App's footer).
+    store: supabaseSignStore(getAdminSupabase), sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }),
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
     me: async (id) => { const u: any = await storage.getUser(id); return u ? { name: String(u.displayName || u.username || "").slice(0, 80), email: String(u.email || "").trim().toLowerCase() } : null; },
   });
@@ -2409,10 +2409,10 @@ export async function registerRoutes(
     store: supabaseMailStore(getAdminSupabase, "arise-sites"), hubs: sitesHubs(createSupabaseLifeStore(() => getAdminSupabase()), createSupabaseWorkspaceStore() as any),
     siteUrl: process.env.TODO_SITE_URL || "https://arisetodo.com",
     notify: (id, message) => notifyUser(id, message),
-    emailOwner: async (id, subject, html) => { const u: any = await storage.getUser(id); const to = String(u?.email || "").trim(); if (to) await sendEmail(to, subject, html, { brand: "Arise To Do" }); },
+    emailOwner: async (id, subject, html) => { const u: any = await storage.getUser(id); const to = String(u?.email || "").trim(); if (to) await sendEmail(to, subject, html, { brand: "Todo Super App" }); },
   });
   registerMeetingPollRoutes(app, authMiddleware, {
-    gate: hubGate, sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Arise To Do" }), appUrl: APP_URL, mailbox,
+    gate: hubGate, sendEmail: (to, subject, html, options) => sendEmail(to, subject, html, { ...options, brand: "Todo Super App" }), appUrl: APP_URL, mailbox,
     teacher: {
       contact: async (id) => { const u: any = await storage.getUser(id); const email = String(u?.email || "").trim(); return email ? { email, name: String(u?.displayName || u?.username || "") } : null; },
       notify: (id, message) => notifyUser(id, message),
@@ -2423,7 +2423,7 @@ export async function registerRoutes(
   registerRecoveryRoutes(app, authMiddleware, { gate: hubGate, read: (k) => storage.getSetting(k), write: (k, v) => storage.upsertSetting(k, v) });
   // Reminders from the Apple Reminders app (an iPhone Shortcut sends them), one way into the Hub.
   registerAppleReminderRoutes(app, authMiddleware, { gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(), textBody: expressText({ type: ["text/*", "application/octet-stream"], limit: "200kb" }), appUrl: APP_URL });
-  // Google (Classroom, Docs, Calendar, Gmail) in Arise To Do. Off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
+  // Google (Classroom, Docs, Calendar, Gmail) in Todo Super App. Off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
   registerGoogleRoutes(app, authMiddleware, {
     gate: hubGate, getSetting: (k) => storage.getSetting(k), upsertSetting: (k, v) => storage.upsertSetting(k, v), key: () => secretKey(),
     clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, apiKey: process.env.GOOGLE_API_KEY,
@@ -3804,7 +3804,7 @@ export async function registerRoutes(
         }
       }
 
-      // A personal Arise To Do account that hasn't confirmed its email yet.
+      // A personal Todo Super App account that hasn't confirmed its email yet.
       if (user.role === 'todo' && !user.accountApproved) {
         let waitingForCode = false;
         try { waitingForCode = await teacherEmailCodes.waiting(user.id); } catch {}
@@ -3849,7 +3849,7 @@ export async function registerRoutes(
     }
   });
 
-  // Sign in with Apple (Arise To Do iPhone app): the identity token is checked against Apple's keys
+  // Sign in with Apple (Todo Super App iPhone app): the identity token is checked against Apple's keys
   // (server/appleSignIn.ts). An Apple ID used before signs back in to its account; one that's new links
   // to the one account with the same verified email, or else makes a new personal account (Apple has
   // already confirmed the email, so it's on at once). The link is kept in settings both ways.
@@ -3862,7 +3862,7 @@ export async function registerRoutes(
     try {
       const claims = await verifyAppleToken(String(req.body?.identityToken || ""), [ARISE_APP, EDUCATOR_APP, FIT_APP, EYEGAZER_APP, TRAINER_APP, NOTES_APP, TALK_APP]);
       // A new account made from the Educator app is a parent account (like the website's parent sign-up,
-      // a child can be connected later); from Arise To Do it's a personal LifeHub account.
+      // a child can be connected later); from Todo Super App it's a personal LifeHub account.
       const fromApp = claims.aud === EDUCATOR_APP ? EDUCATOR_APP : claims.aud === FIT_APP ? FIT_APP : claims.aud === EYEGAZER_APP ? EYEGAZER_APP : claims.aud === TRAINER_APP ? TRAINER_APP : claims.aud === NOTES_APP ? NOTES_APP : claims.aud === TALK_APP ? TALK_APP : ARISE_APP;
       const name = [req.body?.givenName, req.body?.familyName].filter((x) => typeof x === "string" && x.trim()).map((x: string) => x.trim().slice(0, 40)).join(" ");
       let userId = Number(await storage.getSetting(`apple_login:${claims.sub}`)) || 0;
@@ -13990,7 +13990,7 @@ Important:
     }
   });
 
-  // Admin: delete many accounts at once, by kind (students, Arise AAC users, teachers, parents, Arise To Do and
+  // Admin: delete many accounts at once, by kind (students, Arise AAC users, teachers, parents, Todo Super App and
   // Podster accounts). Never an admin, never the person asking, never a sample (App Review) account. The admin
   // first gets the exact count, then must send "DELETE <count>" back; it runs in the background, one account
   // at a time through deleteUserAccount (everything that belongs to each goes too), and can be watched.
@@ -15138,7 +15138,7 @@ Important:
     }
   });
 
-  // Teacher/parent: Dismiss the Arise To Do WorkHub tour (server-side, persists across devices)
+  // Teacher/parent: Dismiss the Todo Super App WorkHub tour (server-side, persists across devices)
   app.post("/api/todo-tour/dismiss", authMiddleware, async (req: any, res) => {
     try {
       const raw = await storage.getSetting('todo_tour_v2_shown_users');

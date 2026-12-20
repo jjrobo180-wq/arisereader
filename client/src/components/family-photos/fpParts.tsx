@@ -1,4 +1,4 @@
-// Family Photos' pieces used by both the plugin (FamilyPhotosApp.tsx, in Arise To Do's new look) and the share
+// Family Photos' pieces used by both the plugin (FamilyPhotosApp.tsx, in Todo Super App's new look) and the share
 // link's page (pages/FamilyPhotosShare.tsx, the website's dark look): getting a file ready to send (its small copy,
 // its size, a video's first frame and length), sending it, a post's photos laid out like the feed in prototype 1,
 // and the full-screen viewer. Colors come from the --fp-* variables each page sets (fp.css).

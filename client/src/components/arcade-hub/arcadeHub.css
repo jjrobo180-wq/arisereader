@@ -1,4 +1,4 @@
-/* Arise Arcade in the hubs: the arcade dressed as part of Arise To Do (Dec 15, 2026).
+/* Arise Arcade in the hubs: the arcade dressed as part of Todo Super App (Dec 15, 2026).
    Its colors come from the hub, in this order: the look the person picked (--an-*, HubLook.tsx), the hub's theme
    (--hub-*), then night mode, then the hub's plain light colors. Every arcade screen (arcade.css) reads --ax-*, so
    setting those here turns the dark neon arcade into the hub's own cards, type and accent. The real board games keep

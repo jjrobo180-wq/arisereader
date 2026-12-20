@@ -1,9 +1,9 @@
-// Arise To Do: where a tap on a Home Screen widget goes. The widgets open the app with an arisetodo:// link
+// Todo Super App: where a tap on a Home Screen widget goes. The widgets open the app with an arisetodo:// link
 // (client/src/lib/duoWidgets.ts makes them): "open?s=calendar" opens a LifeHub section, and "link?u=…" (a link on
 // the Link page widget) opens that web address in Safari. Focus timer links (arisetodo://focus/…) are duoFocus.ts's.
 import { isNativeApp, nativeCall, nativeFlavor, nativeListen, openOutside } from "@/lib/nativeApp";
 
-/** The Arise To Do iPhone app (the one with these widgets). */
+/** The Todo Super App iPhone app (the one with these widgets). */
 export const isTodoApp = () => isNativeApp() && nativeFlavor() === "todo";
 
 export type DuoLink = { kind: "section"; section: string } | { kind: "web"; url: string } | { kind: "ai"; text: string; attach: boolean; send: boolean; talk: boolean; voice: boolean };

@@ -1,4 +1,4 @@
-// The Studio series: looks that change the whole feel of Arise Notes and Arise To Do, not just the
+// The Studio series: looks that change the whole feel of Arise Notes and Todo Super App, not just the
 // colors. Each one has its own arrangement for Home, the list, recording, the note heading and (in
 // the hubs) the top of Home, the task list and the agenda. `arch` says which arrangement it uses
 // (client/src/components/arise-notes/protoLooks.tsx draws it; protoLooks.css dresses it).

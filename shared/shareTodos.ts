@@ -1,4 +1,4 @@
-// "Share to Arise To Do": a screenshot of a text, an email or anything else, shared from the iPhone's share sheet,
+// "Share to Todo Super App": a screenshot of a text, an email or anything else, shared from the iPhone's share sheet,
 // becomes to-dos. The share extension (native/share-extension/ShareViewController.swift) reads the picture on the
 // phone (Apple's text recognition), finds the to-dos (Apple's on-device model when the phone has one, else
 // extract() below), shows them to check over, and leaves them in the App Group for the app, the same way the

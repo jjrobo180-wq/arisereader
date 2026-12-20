@@ -49,8 +49,8 @@ const LAYOUT_CSS = `:root{--fit-display:${LAYOUTS.athletic.display};--fit-font:$
     return head + mode("light") + mode("dark"); }).join("")
   + ROUND_CSS;
 
-// ——— Inside Arise To Do ——————————————————————————————————————————————————————————————————————————
-// Cooked and Cooked PT are also plugins inside Arise To Do (shared/superApps.ts). There they wear To Do's
+// ——— Inside Todo Super App ——————————————————————————————————————————————————————————————————————————
+// Cooked and Cooked PT are also plugins inside Todo Super App (shared/superApps.ts). There they wear To Do's
 // look, over whatever was picked in the app itself: To Do's page color, white cards with a hairline edge,
 // its violet and its Barlow type, in To Do's Day or Night (pages/todoNight.css). Set on the page only
 // while one of them is showing (useDuoLook), so the Cooked apps keep their own look everywhere else.
@@ -104,10 +104,10 @@ export const DUO_CSS = `html[data-fit-duo="light"]{${important({ ...DUO_TOKENS.l
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[14px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[16px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[18px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[20px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[14px\\]{border-radius:1.25rem}`
   + `html[data-fit-duo] [data-fit-embed] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-embed] .rounded-\\[12px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[10px\\],html[data-fit-duo] [data-fit-duo-modal] .rounded-\\[12px\\]{border-radius:.75rem}`
   + `html[data-fit-duo] [data-fit-embed] input.h-12,html[data-fit-duo] [data-fit-duo-modal] input.h-12,html[data-fit-duo] [data-fit-embed] select.h-12,html[data-fit-duo] [data-fit-duo-modal] select.h-12{height:2.75rem;font-size:15px;background:var(--fit-card)!important;box-shadow:inset 0 0 0 1px var(--fit-line)}`;
-/** True inside Arise To Do (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
+/** True inside Todo Super App (Cooked and Cooked PT as plugins): pieces draw in To Do's own way. Given by the To Do wrapper. */
 export const InDuoCtx = createContext(false);
-/** The app's name as the person sees it: "Arise To Do" inside To Do, "Cooked" in the Cooked app. */
-export function AppName() { return <>{useContext(InDuoCtx) ? "Arise To Do" : "Cooked"}</>; }
+/** The app's name as the person sees it: "Todo Super App" inside To Do, "Cooked" in the Cooked app. */
+export function AppName() { return <>{useContext(InDuoCtx) ? "Todo Super App" : "Cooked"}</>; }
 /** Workouts in a hub (the owner, Dec 7, 2026: "access everything without pop up"): where its screens open, in the page
  *  itself instead of over it. A sheet or full-screen layer goes into this box, which takes the page's place until it
  *  closes (FitApp.tsx); null everywhere else, so every other screen keeps its sheets. */
@@ -117,7 +117,7 @@ export const FitPlainCtx = createContext(false);
 /** The tracker's own name when it opens as its own app (Water, Steps…): its heading is already at the top, so a
  *  screen of the same name doesn't say it a second time (the owner's audit, Dec 13, 2026). */
 export const FitTitleCtx = createContext("");
-/** The app's name where people read it: "Arise Health & Fitness" inside Arise To Do (Nov 24, 2026), "Cooked" in the
+/** The app's name where people read it: "Arise Health & Fitness" inside Todo Super App (Nov 24, 2026), "Cooked" in the
  *  Cooked app itself. `short` is for sentences ("Health & Fitness"). */
 export function useFitBrand(): { name: string; short: string; duo: boolean } {
   const duo = useContext(InDuoCtx);
@@ -205,7 +205,7 @@ export function setPalette(p: PaletteId) { try { localStorage.setItem(PALETTE_KE
 export function setTrueBlack(on: boolean) { try { localStorage.setItem(BLACK_KEY, on ? "1" : "0"); } catch { /* private mode */ } applyTheme(); }
 /** The accent showing now as #rrggbb, for things that can't take a CSS variable (map lines, canvas). */
 export const accentNow = () => duoLook ? DUO_TOKENS[duoLook].accent : PALETTES[paletteChoice()][resolvedTheme()][0];
-/** Cooked or Cooked PT inside Arise To Do: To Do's look on the page while it shows (null: their own). */
+/** Cooked or Cooked PT inside Todo Super App: To Do's look on the page while it shows (null: their own). */
 export function useDuoLook(mode: "light" | "dark" | null) {
   useEffect(() => {
     if (!mode) return;

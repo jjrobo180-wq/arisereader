@@ -48,7 +48,7 @@ const hubUrl = (hub: ChatHub, conv: string, msg?: string) =>
  * Everyone this person shares a chat or a team with, in any hub (tagging people on to-dos, server/taskTags.ts).
  * Read straight from Chat's own records, so it is always who they talk to now.
  */
-/** Arise To Do Team (server/plans.ts) pays for one of Chat's teams: the teams this person is in (not a family's own team),
+/** Todo Super App Team (server/plans.ts) pays for one of Chat's teams: the teams this person is in (not a family's own team),
  *  and whether they own or run it. The team's owners buy the plan; its people take the seats in the order they joined. */
 export async function chatTeamsForPlan(kv: KV, userId: number): Promise<{ workspaceId: string; name: string; role: "owner" | "member"; canBill: boolean }[]> {
   const me = cleanMe((await kv.get(K.me(userId)))?.value);

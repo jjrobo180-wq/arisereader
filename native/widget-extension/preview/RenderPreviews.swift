@@ -80,7 +80,7 @@ private struct Sheet: View {
     }
 }
 
-/// Arise To Do: the checklist widgets, and the focus timer on the Lock Screen and in the Dynamic Island.
+/// Todo Super App: the checklist widgets, and the focus timer on the Lock Screen and in the Dynamic Island.
 private struct DuoExtras: View {
     var body: some View {
         let now = Date()
@@ -126,7 +126,7 @@ private struct DuoExtras: View {
     }
 }
 
-/// Arise To Do: all 40 task designs (DuoDesigns.swift) with the sample board, each at its real size.
+/// Todo Super App: all 40 task designs (DuoDesigns.swift) with the sample board, each at its real size.
 private struct DuoDesignsSheet: View {
     func tile<V: View>(_ w: CGFloat, _ h: CGFloat, _ bg: Color, _ v: V) -> some View {
         v.frame(width: w, height: h).background(bg).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))

@@ -156,8 +156,8 @@ export const lastPlace = (): Place | null => { const p = store.get(LOC_KEY); ret
 export const keepPlace = (p: Place) => store.set(LOC_KEY, p);
 
 /** Where the phone is: a recent fix right away when there is one (up to 10 minutes old), else a quick one. */
-// Inside Arise To Do the fitness pages set data-fit-duo, so name the app the person is in.
-const appNow = () => (document.documentElement.dataset.fitDuo ? "Arise To Do" : "Cooked");
+// Inside Todo Super App the fitness pages set data-fit-duo, so name the app the person is in.
+const appNow = () => (document.documentElement.dataset.fitDuo ? "Todo Super App" : "Cooked");
 
 export function locate(): Promise<LatLng> {
   return new Promise((ok, fail) => {

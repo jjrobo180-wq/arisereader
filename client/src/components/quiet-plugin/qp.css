@@ -1,4 +1,4 @@
-/* The plugins in Arise To Do's new look (Dec 13, 2026): Accountability, Chores, Sleep Score, Arise Local and Arise
+/* The plugins in Todo Super App's new look (Dec 13, 2026): Accountability, Chores, Sleep Score, Arise Local and Arise
    Design are built from these pieces (QuietKit.tsx). Quiet is the base: Inter, white, soft grey hairlines, #37352f
    words, black buttons, underlined tabs, no shadows or gradients. Mac Finder and iPad change the accent and corners;
    every look has a night one, from the hub's own night colors (--qn-*, quiet-menu.css). Class names avoid "bg-",

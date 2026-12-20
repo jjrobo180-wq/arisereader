@@ -31,5 +31,5 @@ test("the To Do app's name under the icon is Super App, on iPhone, Share, Watch,
   assert.ok(readFileSync(".github/scripts/add_share_extension.rb", "utf8").includes("<key>CFBundleDisplayName</key><string>Super App</string>"));
   const yml = readFileSync(".github/workflows/arisetodo-signed-release.yml", "utf8");
   assert.equal((yml.match(/--display "Super App"/g) || []).length, 3);
-  assert.ok(!yml.includes('--display "Arise To Do"'));
+  assert.ok(!yml.includes('--display "Todo Super App"'));
 });

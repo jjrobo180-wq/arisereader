@@ -1,4 +1,4 @@
-// "@arise" asks in Arise To Do's tasks: reading the ask and its timing (shared/ariseAsks.ts), making it now or at
+// "@arise" asks in Todo Super App's tasks: reading the ask and its timing (shared/ariseAsks.ts), making it now or at
 // its time and telling the person (server/todoAsks.ts), the Arise tab (components/teacher-hub/AriseAsks.tsx) and
 // how they're wired into Tasks.
 import test from "node:test";

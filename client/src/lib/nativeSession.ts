@@ -1,4 +1,4 @@
-// The sign-in, kept in the iPhone's keychain too (Arise To Do app, native/arise-widgets: saveSession, readSession,
+// The sign-in, kept in the iPhone's keychain too (Todo Super App, native/arise-widgets: saveSession, readSession,
 // clearSession). The web view writes its cookies and localStorage to disk only now and then, so force-closing the
 // app or installing an update could lose them, and the person had to sign in again (Dec 2, 2026). The keychain
 // copy brings the sign-in back before the app draws. Signing out clears it.

@@ -289,7 +289,7 @@ function ProgressSheet({ data, update, list, onSettings, onClose, inline }: { da
   </Sheet>;
 }
 
-/** Settings inside Arise To Do (Nov 25, 2026): To Do's own grouped list, with only what belongs to Health & Fitness.
+/** Settings inside Todo Super App (Nov 25, 2026): To Do's own grouped list, with only what belongs to Health & Fitness.
  *  To Do looks after the look, the theme and signing out, so Cooked's layouts, themes and Sign out aren't here. */
 function DuoSettings({ data, update, say, onClose, onGoals, onTour, onAccount, onSiri, onApps }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void; onGoals: () => void; onTour: () => void; onAccount: () => void; onSiri: () => void; onApps: () => void }) {
   const [sheet, setSheet] = useState<"" | "health" | "reminders">("");
@@ -398,7 +398,7 @@ export default function FitApp() {
   </PlusProvider>;
 }
 
-/** Cooked inside Arise To Do (components/super-apps/CookedInDuo.tsx): To Do draws the heading and the row of
+/** Cooked inside Todo Super App (components/super-apps/CookedInDuo.tsx): To Do draws the heading and the row of
  *  pages (`top`), Cooked draws the page in To Do's look (useDuoLook), and its sheets open over To Do. */
 export type FitEmbed = {
   night: boolean;
@@ -413,7 +413,7 @@ export type FitEmbed = {
   only?: FitGroup;
 };
 
-/** Cooked as a plugin inside Arise To Do: the same screens and data, To Do's look, To Do's messages. */
+/** Cooked as a plugin inside Todo Super App: the same screens and data, To Do's look, To Do's messages. */
 export function FitInDuo({ say, embed }: { say: (m: string) => void; embed: FitEmbed }) {
   const [passCode, setPassCode] = useState<string | undefined>();
   return <PlusProvider say={say} passCode={passCode} onPassShown={() => setPassCode(undefined)}>
@@ -644,7 +644,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "food": return <Sheet inline={inline} title="Food" onClose={close} testId="fit-app-food"><FoodTab key={logMeal ?? "food"} token={token} data={data} update={update} say={say} snap={snap} startMeal={logMeal} onRecipes={() => setOver("recipes")} onEatOut={() => setOver("eat")} /></Sheet>;
       case "fast": return <FastingSheet inline={inline} data={data} update={update} onClose={close} />;
       case "run": return <OutdoorHub inline={inline} data={data} update={update} say={say} onClose={close} />;
-      // Inside Arise To Do, Sleep Score is in the To Do look with every page and setting (QuietSleep, Dec 13, 2026);
+      // Inside Todo Super App, Sleep Score is in the To Do look with every page and setting (QuietSleep, Dec 13, 2026);
       // the Cooked app keeps its own Sleep screen.
       case "sleep": if (embed) {
         const page = <QuietSleep data={data} update={update} say={say} onBreathe={() => openApp("mind")} guess={sleepAuto.guess} onSkipGuess={sleepAuto.skip} onClose={inline ? undefined : close} />;
@@ -661,7 +661,7 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
       case "recovery": return <RecoveryApp inline={inline} data={data} onClose={close} onBodyMap={() => setBody(true)} onSleep={() => openApp("sleep")} onYoga={() => openApp("yoga")} />;
       case "maxes": return <MaxesApp inline={inline} data={data} update={update} list={list} say={say} onClose={close} />;
       case "templates": return <TemplatesApp inline={inline} data={data} update={update} list={list} say={say} onStart={(a) => { close(); setActive(a); }} onClose={close} />;
-      // Inside Arise To Do the top bar already has the settings gear, so Fitness Stats shows no second one (Dec 13, 2026).
+      // Inside Todo Super App the top bar already has the settings gear, so Fitness Stats shows no second one (Dec 13, 2026).
       case "progress": return <ProgressSheet inline={inline} data={data} update={update} list={list} onClose={close} onSettings={embed && inline ? undefined : () => setSettings(true)} />;
       case "friends": return <FriendsApp inline={inline} token={token} onClose={close} onCircle={() => setOverRaw("circle")} onBuddy={() => setOverRaw("buddy")} />;
       default: return null;
@@ -692,8 +692,8 @@ function FitMain({ say, onPass, embed }: { say: (m: string) => void; onPass: (co
     {active && <LiveWorkout active={active} setActive={setActive} data={data} update={update} list={list} say={say} />}
     {setup && <Onboarding data={data} update={update} edit={!!data.onboarded} onDone={() => setSetup(false)} />}
     {tour && <Layer><FeatureTour onClose={() => setTour(false)} /></Layer>}
-    {/* After setup (the first-run goals): the To Do Unlimited pop-up, once. */}
-    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro={isNativeApp() ? "Cooked Fitness by Arise is free to use. Arise To Do Unlimited adds Premium, plus the extras in To Do and Notes." : "Cooked Fitness by Arise is free to use. Arise To Do Unlimited adds Premium with a guest pass for a friend, plus the extras in To Do, Notes and Podster."} />}
+    {/* After setup (the first-run goals): the Todo Super App Unlimited pop-up, once. */}
+    {!embed && <AllAccessPopup app="fit" userId={user?.id} token={token} ready={loaded && !!data.onboarded && !setup && !tour} dark intro={isNativeApp() ? "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium, plus the extras in To Do and Notes." : "Cooked Fitness by Arise is free to use. Todo Super App Unlimited adds Premium with a guest pass for a friend, plus the extras in To Do, Notes and Podster."} />}
     {invite && token && <InviteJoinSheet token={token} code={invite} onClose={() => setInvite(null)} onJoined={() => { setInvite(null); setCoach(true); }} />}
     {coach && <CoachScreen token={token} me={Number(user?.id) || 0} data={data} update={update} list={list} onStart={startNow} onClose={() => setCoach(false)} />}
     {form && <FormCheck onClose={() => setForm(false)} />}

@@ -1,4 +1,4 @@
-// If Cooked, Cooked PT, Arise Notes or Podster breaks inside Arise To Do, only that plugin's area says so (with
+// If Cooked, Cooked PT, Arise Notes or Podster breaks inside Todo Super App, only that plugin's area says so (with
 // a way to try again), and the rest of To Do keeps working. The crash is reported like any other.
 import { Component, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";

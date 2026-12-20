@@ -1,4 +1,4 @@
-// "@arise" asks from Arise To Do's tasks (shared/ariseAsks.ts): the person types "@arise make a worksheet for
+// "@arise" asks from Todo Super App's tasks (shared/ariseAsks.ts): the person types "@arise make a worksheet for
 // Kha by Monday" as a task, the phone works out when (now, or later for "on Monday") and sends it here. Arise's
 // AI makes it right away or at that time, it's saved with the person's other asks, and a notification says it's
 // ready. Asks are kept per person in the settings table (todo_asks_u<id>); asks waiting for their time are also

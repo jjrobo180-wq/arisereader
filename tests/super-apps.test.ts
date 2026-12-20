@@ -1,4 +1,4 @@
-// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do (November 2026): each is a Plugin Store
+// Cooked, Cooked PT, Arise Notes and Podster inside Todo Super App (November 2026): each is a Plugin Store
 // plugin that opens in To Do's frame and look, with its menu as To Do's row of pages, signed in with the To
 // Duo account (one login), with its alerts opening it inside To Do. The four App Store apps stay as they are.
 import test from "node:test";

@@ -33,7 +33,7 @@ test("3.1.1: no codes unlock paid features in the iPhone apps", () => {
 
 test("2.5.1: Apple Health (HealthKit) is named in the menu and the iPhone setup", () => {
   assert.match(read("client/src/components/HubMoreMenu.tsx"), /label: "Apple Health"/);
-  assert.match(read("client/src/components/AppWalkthrough.tsx"), /title: "Apple Health", text: "Arise To Do uses Apple Health \(HealthKit\)/);
+  assert.match(read("client/src/components/AppWalkthrough.tsx"), /title: "Apple Health", text: "Todo Super App uses Apple Health \(HealthKit\)/);
 });
 
 test("1.4.1: other health information has sources too", async () => {

@@ -29,7 +29,7 @@ test("the paywall offers the trial and says what it costs after", () => {
 test("arisetodo.com pricing shows the one subscription and the trial", () => {
   // The full To Do pricing lives on the iPhone Duo page now; the home page is for teachers, schools and parents.
   const html = read("client/public/iphone-duo/index.html");
-  assert.match(html, /The one Arise To Do subscription/);
-  assert.match(html, /data-testid="pricing-trial"><strong>3-day free trial<\/strong> when you subscribe in the Arise To Do iPhone app/);
+  assert.match(html, /The one Todo Super App subscription/);
+  assert.match(html, /data-testid="pricing-trial"><strong>3-day free trial<\/strong> when you subscribe in the Todo Super App iPhone app/);
   assert.match(html, /One subscription, \$10\./);
 });

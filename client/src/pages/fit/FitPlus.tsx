@@ -66,7 +66,7 @@ export function PlusHost({ say, passCode }: { say: (m: string) => void; passCode
 /** A small "Fit+" tag beside things that need it, for people who don't have it. */
 export function PlusTag() {
   const { plus } = usePlus();
-  // Inside Arise To Do it's never called Fit+ (the owner, Dec 13, 2026): the plain "Premium" tag.
+  // Inside Todo Super App it's never called Fit+ (the owner, Dec 13, 2026): the plain "Premium" tag.
   const plainCtx = useContext(FitPlainCtx), duo = useContext(InDuoCtx);
   const plain = plainCtx || duo;
   if (!plus && plain) return <span className="ml-1.5 inline-flex items-center rounded-md px-1.5 py-[1px] align-middle text-[11px] font-semibold" style={{ boxShadow: `inset 0 0 0 1px ${C.line}`, color: C.lime }}>Premium</span>;
@@ -76,11 +76,11 @@ export function PlusTag() {
 export function PlusSheet({ status, feature, passCode, reload, say, onClose }: { status: PlusStatus; feature?: PlusFeature; passCode?: string; reload: () => Promise<void>; say: (m: string) => void; onClose: () => void }) {
   const { token } = useAuth();
   const native = isNativeApp();
-  // Inside Arise To Do (the owner, Dec 13, 2026: "get rid of the references to Cooked, Fit+"): Arise's names. The
+  // Inside Todo Super App (the owner, Dec 13, 2026: "get rid of the references to Cooked, Fit+"): Arise's names. The
   // Cooked app keeps its own.
   const duo = useContext(InDuoCtx);
-  const PREMIUM = duo ? "Arise To Do Unlimited" : "Cooked Fitness by Arise Premium";
-  const PLUS = duo ? "To Do Unlimited" : "Fit+";
+  const PREMIUM = duo ? "Todo Super App Unlimited" : "Cooked Fitness by Arise Premium";
+  const PLUS = duo ? "Todo Super App Unlimited" : "Fit+";
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const [code, setCode] = useState(passCode ?? "");
@@ -101,7 +101,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
     if (!r?.code) return;
     await reload();
     const link = passLink(TODO_APP, r.code);
-    const text = `I'm sharing my ${PREMIUM} with you, free. Open ${link} or enter guest pass code ${r.code} in ${duo ? "Arise To Do" : "Cooked Fitness by Arise"} › Premium.`;
+    const text = `I'm sharing my ${PREMIUM} with you, free. Open ${link} or enter guest pass code ${r.code} in ${duo ? "Todo Super App" : "Cooked Fitness by Arise"} › Premium.`;
     try { if (navigator.share) { await navigator.share({ title: `${PREMIUM} guest pass`, text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); say("Guest pass copied. Paste it in a text."); } catch { say(`Your guest pass code is ${r.code}`); }
   };
@@ -109,7 +109,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
   const p = status.pass;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "long", day: "numeric" }) : "");
   return <Sheet title="Premium" onClose={onClose} testId="fit-plus">
-    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">{duo ? "Premium Health & Fitness, part of Arise To Do Unlimited" : "Cooked Fitness by Arise: Premium All in one Health & Fitness App"}</p>
+    <p className="mb-3 px-1 text-center text-[15px] font-semibold" style={{ color: C.text }} data-testid="fit-plus-name">{duo ? "Premium Health & Fitness, part of Todo Super App Unlimited" : "Cooked Fitness by Arise: Premium All in one Health & Fitness App"}</p>
     {status.plus ? <Card className="!p-4" testId="fit-plus-on"><div className="flex items-center gap-3"><Crown className="h-7 w-7 shrink-0" style={{ color: C.lime }} />
       <div><p className="text-[22px] leading-none" style={display}>You have {PLUS}</p>
         <p className="mt-1 text-[13px]" style={{ color: C.steel }}>{status.via === "guest-pass" && !native ? `Shared with you by ${p.owner?.name} with their guest pass.` : status.via === "admin" ? "On your account." : status.endsAt ? `Renews or ends ${date(status.endsAt)}.` : "On your account."}</p></div></div>
@@ -118,7 +118,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
       {feature && <p className="px-1 text-[15px]" style={{ color: C.steel }}><b style={{ color: C.text }}>{PLUS_NAME[feature]}</b> is part of {PREMIUM}.</p>}
       {/* In the iPhone app the price shown is Apple's, in the offer below (the website price can differ). */}
       {!native && <p className="mt-1 px-1 text-[40px] leading-none" style={display}>{status.price}</p>}
-      <p className="mt-1 px-1 text-[13px]" style={{ color: C.dim }}>{duo ? (native ? "One plan that unlocks every Arise To Do plugin and Arise Notes Plus." : "One plan that unlocks every Arise To Do plugin, Arise Notes Plus and ad-free Podster.") : native ? "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited and Arise Notes Plus." : "Fit+ comes with Arise To Do Unlimited: one plan that also unlocks To Do Unlimited, Arise Notes Plus and ad-free Podster."}</p>
+      <p className="mt-1 px-1 text-[13px]" style={{ color: C.dim }}>{duo ? (native ? "One plan that unlocks every Todo Super App plugin and Arise Notes Plus." : "One plan that unlocks every Todo Super App plugin, Arise Notes Plus and ad-free Podster.") : native ? "Fit+ comes with Todo Super App Unlimited: one plan that also unlocks Todo Super App Unlimited and Arise Notes Plus." : "Fit+ comes with Todo Super App Unlimited: one plan that also unlocks Todo Super App Unlimited, Arise Notes Plus and ad-free Podster."}</p>
     </>}
 
     <Title>{status.plus ? "Included" : "What you get"}</Title>
@@ -130,7 +130,7 @@ export function PlusSheet({ status, feature, passCode, reload, say, onClose }: {
     {!status.plus && (native
       ? <AllAccessOffer app="fit" className="mt-3" note={NATIVE_NO_PURCHASE} authToken={token} onBought={() => void reload()} />
       : status.payment
-        ? <Btn className="mt-4 w-full" onClick={() => void subscribe()} disabled={!!busy} testId="fit-plus-buy">{busy === "/billing/checkout" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Crown className="h-5 w-5" />}Get To Do Unlimited · {status.price}</Btn>
+        ? <Btn className="mt-4 w-full" onClick={() => void subscribe()} disabled={!!busy} testId="fit-plus-buy">{busy === "/billing/checkout" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Crown className="h-5 w-5" />}Get Todo Super App Unlimited · {status.price}</Btn>
         : <p className="mt-3 px-1 text-[13px]" style={{ color: C.dim }}>Payments aren't switched on for this site yet.</p>)}
 
     {/* No codes in the iPhone apps: paid features unlock only through In-App Purchase there (App Review 3.1.1). */}

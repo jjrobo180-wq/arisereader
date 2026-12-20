@@ -34,7 +34,7 @@ export default function SignIn() {
   const [who, setWho] = useState<Who>(() => !onTodo && /[?&]as=student(?:&|$)/.test(window.location.hash) ? "student" : "adult");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  // arisetodo.com's "I'm a teacher" / "I'm a parent" buttons open /signin?create: the Arise To Do account form
+  // arisetodo.com's "I'm a teacher" / "I'm a parent" buttons open /signin?create: the Todo Super App account form
   // straight away (not Arise Reader's teacher or parent sign-up).
   const [personalSignup, setPersonalSignup] = useState(() => { try { return /[?&]create\b/.test(window.location.hash) && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname); } catch { return false; } });
   const [email, setEmail] = useState("");
@@ -202,13 +202,14 @@ export default function SignIn() {
   );
 
   return (
-    // arisetodo.com: the homepage's dark look (signin-night.css) and its plain "Arise To Do" name, no icon.
+    // arisetodo.com: the homepage's dark look (signin-night.css) and its plain "Todo Super App" name, no icon.
     <div className={`min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]${onTodo ? " signin-night" : ""}`} style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
       <header className="border-b border-[#e8eafb] bg-white/90 backdrop-blur-lg">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           {onTodo ? (
-            <button type="button" onClick={goHome} className="text-left text-[22px] font-extrabold leading-none tracking-[-.04em]" aria-label="Arise To Do home" data-testid="todo-signin-name">
-              Arise <span className="font-semibold text-[#9a9aa5]">To Do</span>
+            <button type="button" onClick={goHome} className="text-left text-[22px] font-extrabold leading-none tracking-[-.04em]" aria-label="Todo Super App home" data-testid="todo-signin-name">
+              Todo <span className="font-semibold text-[#9a9aa5]">Super App</span>
+              <small className="mt-1 block text-[11px] font-semibold tracking-normal text-[#9a9aa5]">by Arise</small>
             </button>
           ) : (
           <button type="button" onClick={goHome} className="flex items-center gap-3 text-left" aria-label="A.R.I.S.E. home">
@@ -286,7 +287,7 @@ export default function SignIn() {
             ) : personalSignup ? (
               <section aria-label="Create your personal A.R.I.S.E. account">
                 <div className="mb-7">
-                  <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Arise To Do" : "Personal Life Hub"}</p>
+                  <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Todo Super App" : "Personal Life Hub"}</p>
                   <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Create your free account</h2>
                   <p className="mt-2 text-sm leading-6 text-[#737b94]">{onTodo ? "For anyone. No school or work email needed. You get both hubs, Work and Life." : "No school account needed. Your tasks and lists will be saved to your account."}</p>
                 </div>
@@ -325,7 +326,7 @@ export default function SignIn() {
               ))}
             </div>}
             <div className="mb-7">
-              <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Arise To Do" : adult ? "Teachers and parents" : "Student sign in"}</p>
+              <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Todo Super App" : adult ? "Teachers and parents" : "Student sign in"}</p>
               <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Sign in</h2>
               <p className="mt-2 text-sm text-[#737b94]">{onTodo ? "Your hubs open as soon as you sign in." : adult ? "Your hub opens as soon as you sign in." : "Use the username and password from your teacher or parent."}</p>
             </div>

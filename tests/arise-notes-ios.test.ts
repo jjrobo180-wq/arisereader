@@ -116,7 +116,7 @@ test("sign out, notifications, and Apple Reminders and Calendar in the Notes iPh
   const sheet = read("client/src/components/arise-notes/noteSheets.tsx");
   assert.match(sheet, /label="Add to-dos to Apple Reminders"/);
   assert.match(sheet, /label="Add events to the iPhone Calendar"/);
-  assert.ok(sheet.indexOf("await notesApi.send(") < sheet.indexOf("await addToAppleReminders("), "Arise To Do first, then the iPhone");
+  assert.ok(sheet.indexOf("await notesApi.send(") < sheet.indexOf("await addToAppleReminders("), "Todo Super App first, then the iPhone");
   const memo = read("client/src/components/arise-notes/MemoScreen.tsx");
   assert.match(memo, /label="Also add to Apple Reminders"/);
   assert.match(memo, /label="Also add to the iPhone Calendar"/);

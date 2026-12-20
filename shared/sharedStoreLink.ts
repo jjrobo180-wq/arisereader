@@ -23,6 +23,6 @@ export function sharedNotifyUrl(sharedIds: string[], ownerName: string): string 
   return `/#/lifehub?go=store&plugin=${encodeURIComponent(one.id)}&by=${encodeURIComponent(ownerName.slice(0, 60))}`;
 }
 
-/** Arise To Do on the App Store, for a share invite sent to someone without the app (kept equal to
+/** Todo Super App on the App Store, for a share invite sent to someone without the app (kept equal to
  *  client/public/app-links.json "todo" by tests/shared-store-link.test.ts). */
 export const TODO_APP_STORE_URL = "https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417";

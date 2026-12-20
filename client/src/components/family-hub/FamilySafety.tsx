@@ -181,16 +181,16 @@ export default function FamilySafety({ say, inHub = false }: { say: (message: st
       <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${settings?.sharing ? "fs-pill-accent" : "fs-soft"}`}><MapPin size={20} /></span>
       <div className="min-w-0 flex-1">
         <p className="font-extrabold">{settings?.sharing ? "You're sharing your location" : "Your location isn't shared"}</p>
-        <p className="text-sm fs-muted">{settings?.sharing ? (hasBackgroundLocation() ? (native?.permission === "always" ? "Your family sees where you are, also while the app is closed." : "Your family sees where you are while Arise To Do is open.") : "Your family sees where you are while this page is open.") : "Only you can turn it on, and you can turn it off any time."}</p>
+        <p className="text-sm fs-muted">{settings?.sharing ? (hasBackgroundLocation() ? (native?.permission === "always" ? "Your family sees where you are, also while the app is closed." : "Your family sees where you are while Todo Super App is open.") : "Your family sees where you are while this page is open.") : "Only you can turn it on, and you can turn it off any time."}</p>
       </div>
       <Switch on={!!settings?.sharing} disabled={busy} label="Share my location with my family" onChange={(v) => (v ? setExplain(true) : void save({ sharing: false }))} />
     </section>
     {settings?.sharing && hasBackgroundLocation() && native && native.permission !== "always" && <div className="fs-note flex flex-wrap items-center gap-3 p-4 text-sm font-semibold">
-      <span className="min-w-0 flex-1">{native.permission === "denied" ? "Location is turned off for Arise To Do, so nothing is shared. Turn it on in Settings to share." : "To keep sharing while the app is closed, set Location for Arise To Do to Always in Settings."}</span>
+      <span className="min-w-0 flex-1">{native.permission === "denied" ? "Location is turned off for Todo Super App, so nothing is shared. Turn it on in Settings to share." : "To keep sharing while the app is closed, set Location for Todo Super App to Always in Settings."}</span>
       <button type="button" className="fs-btn fs-ghost !min-h-10" onClick={() => void openLocationSettings()}><Settings2 size={16} />Open Settings</button>
     </div>}
     {settings?.sharing && !hasBackgroundLocation() && webError && <div className="fs-note p-4 text-sm font-semibold">{webError}</div>}
-    {settings?.sharing && !hasBackgroundLocation() && !webError && isNativeApp() && <div className="fs-note p-4 text-sm font-semibold">Update Arise To Do to keep sharing while the app is closed. Until then it shares while Family Safety is open.</div>}
+    {settings?.sharing && !hasBackgroundLocation() && !webError && isNativeApp() && <div className="fs-note p-4 text-sm font-semibold">Update Todo Super App to keep sharing while the app is closed. Until then it shares while Family Safety is open.</div>}
 
     <div className="fs-tabs" role="tablist" aria-label="Family Safety">
       {([["people", "People"], ["places", "Places"], ["drives", "Drives"], ["sos", "SOS"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className="fs-tab" onClick={() => setTab(id)} data-testid={`safety-tab-${id}`}>{label}</button>)}

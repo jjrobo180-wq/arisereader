@@ -1,4 +1,4 @@
-// Sleep Score inside Arise To Do, in the To Do look (Dec 13, 2026): white pages, Inter, hairlines, black buttons,
+// Sleep Score inside Todo Super App, in the To Do look (Dec 13, 2026): white pages, Inter, hairlines, black buttons,
 // underlined tabs, charcoal at night (components/quiet-plugin). The same nights as the Cooked Sleep app
 // (shared/fitSleep.ts) with more on top (shared/sleepInsights.ts): what helps and hurts your sleep from the tags you
 // add, chronotype, social jet lag, regularity, sleep debt, a bedtime calculator from sleep cycles, a wind-down
@@ -480,7 +480,7 @@ function SettingsSheet({ data, update, say, onClose }: { data: FitData; update: 
       {row("Wind down", "30 minutes before bedtime", <QpSwitch on={windDown} onChange={setWind} label="Wind-down reminder" testId="qs-remind-wind" />)}
       {row("Bedtime", "Tap it when you get into bed: that's when tonight's sleep starts", <QpSwitch on={bedtime} onChange={setBedtime} label="Bedtime reminder" />)}
       {row("Morning check-in", "Tap it when you're up: last night is saved with the time you got up", <QpSwitch on={morning} onChange={setMorning} label="Morning reminder" />)}
-      {!native && <p className="qp-muted" style={{ fontSize: 12, marginTop: 6 }}>Reminders come from the Arise To Do iPhone app.</p>}
+      {!native && <p className="qp-muted" style={{ fontSize: 12, marginTop: 6 }}>Reminders come from the Todo Super App iPhone app.</p>}
     </QpSection>
     <QpSection title="How sleep is tracked">
       {row("Apple Health", native ? (health ? "Connected. Nights from an Apple Watch or sleep app come in with deep and REM sleep." : "Wear an Apple Watch to bed and nights come in by themselves.") : "In the iPhone app.",

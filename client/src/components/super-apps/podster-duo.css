@@ -1,4 +1,4 @@
-/* Podster inside Arise To Do (PodsterInDuo.tsx): To Do's violet where Podster has its orange, and To Do's
+/* Podster inside Todo Super App (PodsterInDuo.tsx): To Do's violet where Podster has its orange, and To Do's
    frame around the page, so the banners Podster shows on its own website (what Podster is, its membership)
    are left out: To Do's account already is the membership. Only inside .pod-duo. */
 .pod-duo [class*="bg-[#ff6a1f]"], .pod-duo [class*="bg-[#ff8a3d]"] { background-color: #6e5ae0 !important; }

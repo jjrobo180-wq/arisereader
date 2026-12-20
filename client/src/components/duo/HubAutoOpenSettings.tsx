@@ -22,7 +22,7 @@ export function HubAutoOpenSettings({ family, setFamily, say }: { family: Family
   // This device keeps a copy, so WorkHub and FamilyHub can switch too (AriseTodo also keeps it current).
   useEffect(() => { saveHubOpenCopy(user?.id, family.hubOpen); }, [user?.id, family.hubOpen]);
   const save = (fn: (r: HubOpenRule[]) => HubOpenRule[]) => setFamily((f) => ({ ...f, hubOpen: cleanHubOpen(fn(f.hubOpen ?? [])) ?? [] }));
-  return <Panel eyebrow="Arise To Do" title="Open hubs automatically">
+  return <Panel eyebrow="Todo Super App" title="Open hubs automatically">
     <p className="mb-3 text-sm text-slate-500">Pick a hub for a time of day or a place. When To Do opens there, it goes straight to that hub. Switching by hand stays put until the next time you open it.</p>
     {rules.length > 0 && <ul className="mb-3 divide-y divide-slate-100 rounded-2xl ring-1 ring-slate-200" data-testid="hub-open-rules">
       {rules.map((r) => { const L = HUB_LOOK[r.hub]; return <li key={r.id} className="flex items-center gap-3 px-3 py-2.5">

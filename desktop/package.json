@@ -1,8 +1,8 @@
 {
   "name": "arise-to-duo-desktop",
-  "productName": "Arise To Do",
+  "productName": "Todo Super App",
   "version": "1.0.0",
-  "description": "Arise To Do for Windows and Linux: your Life and Work hubs in their own window.",
+  "description": "Todo Super App for Windows and Linux: your Life and Work hubs in their own window.",
   "author": "A.R.I.S.E.",
   "homepage": "https://arisetodo.com",
   "main": "main.js",
@@ -21,7 +21,7 @@
   },
   "build": {
     "appId": "com.arisereader.arisetodo.desktop",
-    "productName": "Arise To Do",
+    "productName": "Todo Super App",
     "artifactName": "Arise-To-Duo-${os}.${ext}",
     "files": [
       "main.js",
@@ -54,7 +54,7 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Arise To Do",
+      "shortcutName": "Todo Super App",
       "artifactName": "Arise-To-Duo-Setup.${ext}"
     },
     "linux": {

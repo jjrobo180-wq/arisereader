@@ -121,7 +121,7 @@ test("the website's Plugin Store has Arise Arcade: the games in a section of the
   assert.match(page, /p\.tier === "game" \? el\("span", "badge game", "GAME"\)/);
 });
 
-test("the Arise To Do home page has no Families link (the owner, Dec 16, 2026)", async () => {
+test("the Todo Super App home page has no Families link (the owner, Dec 16, 2026)", async () => {
   const { readFileSync } = await import("node:fs");
   const home = readFileSync("client/public/educator.html", "utf8");
   assert.ok(!/>Families<\/a>/.test(home), "neither the top menu nor the footer");

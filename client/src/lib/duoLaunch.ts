@@ -1,4 +1,4 @@
-// The full-screen quick launch widgets in the Arise To Do iPhone app (native/widget-extension/DuoLaunch.swift, the
+// The full-screen quick launch widgets in the Todo Super App iPhone app (native/widget-extension/DuoLaunch.swift, the
 // owner's ten designs, Dec 20, 2026). Tasks come from the board the task widgets already read (lib/duoBoard.ts) and
 // the day's events from the Life slot (shared/homeWidgets.ts); this adds what only Mail and Messenger know: unread
 // email, the latest emails, and unread chats. One slot per hub: "duo.launch" (LifeHub), "duo.launch.family"
@@ -10,7 +10,7 @@ import { publishRaw } from "@/lib/duoBoard";
 export { launchData, launchSlot, mailTime, type LaunchData, type LaunchHub, type LaunchMail } from "@shared/launchWidget";
 import { launchData, launchSlot, type LaunchHub } from "@shared/launchWidget";
 
-/** Only the Arise To Do iPhone app has these widgets. */
+/** Only the Todo Super App iPhone app has these widgets. */
 const launchSupported = () => isNativeApp() && nativeFlavor() === "todo" && hasNativePlugin(/arise.?widgets/i);
 
 let busy = false;

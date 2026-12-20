@@ -1,4 +1,4 @@
-// arisetodo.com/tv: sign in Arise Duo on an Apple TV, or Arise To Do on Apple Vision Pro (native/duo-vision), by typing
+// arisetodo.com/tv: sign in Arise Duo on an Apple TV, or Todo Super App on Apple Vision Pro (native/duo-vision), by typing
 // the code it shows (server/tvLink.ts).
 // Signed out, it sends you to sign in first and back here.
 import { useState, type FormEvent } from "react";
@@ -44,7 +44,7 @@ export default function TvLink() {
           </div>
         ) : (
           <form onSubmit={send}>
-            <p className="mt-2 text-slate-600">Open Arise To Do or Cooked on your Apple TV, or Arise To Do on Apple Vision Pro, and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
+            <p className="mt-2 text-slate-600">Open Todo Super App or Cooked on your Apple TV, or Todo Super App on Apple Vision Pro, and type the code it shows. You're signing it in as <b>{user.displayName || user.username}</b>.</p>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}

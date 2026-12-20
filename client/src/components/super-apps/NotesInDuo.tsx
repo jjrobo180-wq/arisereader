@@ -1,4 +1,4 @@
-// Arise Notes inside Arise To Do: Notes' own screens and notes (signed in with the To Do account), in To
+// Arise Notes inside Todo Super App: Notes' own screens and notes (signed in with the To Do account), in To
 // Duo's colors, under To Do's heading and row of pages. Which pages show is picked with the settings button;
 // the Notes plugins (Docs, Sheets, Slides, whiteboard…) are its Plugins page.
 import { useMemo, useState } from "react";

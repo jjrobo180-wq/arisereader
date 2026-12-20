@@ -35,7 +35,7 @@ const friendly = (e: any) => {
 
 /** Asks iOS to share everything (iOS never says what was refused, so reading just finds less). */
 export async function connectLifeHealth(): Promise<void> {
-  if (!isNativeApp()) throw new Error("Apple Health works in the Arise To Do iPhone app.");
+  if (!isNativeApp()) throw new Error("Apple Health works in the Todo Super App iPhone app.");
   const ok = await health("isAvailable").catch(() => null);
   if (ok && ok.available === false) throw new Error(ok.reason || "Apple Health isn't available on this device.");
   try { await health("requestAuthorization", { read: LIFE_HEALTH_READ, write: [] }); }

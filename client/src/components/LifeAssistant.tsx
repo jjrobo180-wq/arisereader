@@ -421,7 +421,7 @@ export function LifeAssistant({ token, accent, lift = false, raiseRem = 0, name,
       (text, final) => { setDraft(text); if (final && talking.current && !said && text.trim()) { said = true; setTalk("thinking"); void sendRef.current(text, { voice: true }); } },
       (why) => {
         ear.current = null;
-        if (why === "denied") { endTalk(); setError("Turn on the microphone and speech recognition for Arise To Do in Settings to talk to Ari."); return; }
+        if (why === "denied") { endTalk(); setError("Turn on the microphone and speech recognition for Todo Super App in Settings to talk to Ari."); return; }
         // Nothing heard: talk mode ends (tap the mic to start again).
         if (talking.current && !said) { setDraft(""); endTalk(); }
       },

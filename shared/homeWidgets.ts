@@ -1,6 +1,6 @@
 // Family today and Groceries widgets (native/widget-extension/DuoLife.swift HomeFamilyView, HomeGroceryView), made
 // for Apple HomeView's kitchen screen as much as the iPhone (the owner, Dec 13, 2026). HomeView has no App Store but
-// shows iPhone widgets, so these are how Arise To Do gets there. Sent in the "duo.life" slot as `home`
+// shows iPhone widgets, so these are how Todo Super App gets there. Sent in the "duo.life" slot as `home`
 // (lib/duoBoard.ts publishLifeWidgets), worked out here so the widgets only draw.
 import { addDays, eventsOn, type Family } from "./familyHub";
 import { clock12 } from "./dailyBrief";

@@ -483,9 +483,9 @@ function ReaderToTodoRedirect() {
     window.location.replace("https://arisetodo.com/app#/lifehub");
   }, []);
   return <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f6f7fc] p-6 text-center text-slate-900">
-    <h1 className="text-2xl font-black">Arise To Do has its own home.</h1>
+    <h1 className="text-2xl font-black">Todo Super App has its own home.</h1>
     <p className="max-w-md text-sm text-slate-600">Your LifeHub workspace is now available at arisetodo.com. You can sign in with your existing A.R.I.S.E. account.</p>
-    <a href="https://arisetodo.com/app#/lifehub" className="rounded-xl bg-violet-700 px-5 py-3 font-bold text-white">Open Arise To Do</a>
+    <a href="https://arisetodo.com/app#/lifehub" className="rounded-xl bg-violet-700 px-5 py-3 font-bold text-white">Open Todo Super App</a>
   </main>;
 }
 
@@ -573,7 +573,7 @@ function TodoPublicHomeRedirect() {
       window.location.replace("/");
     }
   }, []);
-  return <main className="min-h-screen bg-[#f9fafc] p-8 text-center"><a href={window.location.protocol === "capacitor:" ? "#/signin" : "/"} className="font-semibold text-indigo-700 underline">Open Arise To Do</a></main>;
+  return <main className="min-h-screen bg-[#f9fafc] p-8 text-center"><a href={window.location.protocol === "capacitor:" ? "#/signin" : "/"} className="font-semibold text-indigo-700 underline">Open Todo Super App</a></main>;
 }
 
 /** While a page's code arrives: the last hub's own background (never a white flash on a dark theme),
@@ -585,9 +585,9 @@ function PageFallback({ path }: { path: string }) {
 
 function AppRoutes() {
   const { user, isLoading, token } = useAuth();
-  // In the iPhone apps: hand Apple's running To Do Unlimited subscriptions (renewals) to the server.
+  // In the iPhone apps: hand Apple's running Todo Super App Unlimited subscriptions (renewals) to the server.
   useEffect(() => { if (user && token) startAppleSync(token); }, [user, token]);
-  // Arise To Do: open the hub a time or place rule picks when the app opens (lib/hubAutoOpen.ts).
+  // Todo Super App: open the hub a time or place rule picks when the app opens (lib/hubAutoOpen.ts).
   useHubAutoOpen(user?.id, !!user && !isLoading);
   // The routes below remount when the page changes. A page that redirects lands on another page that
   // often redirects too (a game → "/" → the hub); without a fresh mount React reused the first Redirect,
@@ -598,7 +598,7 @@ function AppRoutes() {
   const eyeGazerApp = isEyeGazerApp();
   const isEyeGazeStudent = !!user && user.role !== 'parent' && (eyeGazerApp || (!user.isAdmin && user.role !== 'teacher' && !!user.is_eye_gaze_user));
   const domain = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
-  // The two Arise Reader iPhone apps act as arisereader.com; the Arise To Do app as arisetodo.com.
+  // The two Arise Reader iPhone apps act as arisereader.com; the Todo Super App as arisetodo.com.
   const onReaderDomain = domain === "arisereader.com" || domain === "www.arisereader.com" || isReaderApp();
   const onTodoDomain = domain === "arisetodo.com" || domain === "www.arisetodo.com" || (window.location.protocol === "capacitor:" && !isReaderApp());
   // An adult in one hub is a tap away from the other (and from the split screen): fetch both hubs'
@@ -697,7 +697,7 @@ function AppRoutes() {
         {/* Signed out on the website: Cooked Fitness by Arise's own sign-in (from arisetodo.com/cooked/), not the To Do homepage. */}
         <AppSignInGate flavor="fit"><ProtectedRoute><FitApp /></ProtectedRoute></AppSignInGate>
       </Route>
-      {/* Arise To Do Unlimited: one $10 plan for To Do, Notes, Fit and Podster (pages/AllAccess.tsx). */}
+      {/* Todo Super App Unlimited: one $10 plan for To Do, Notes, Fit and Podster (pages/AllAccess.tsx). */}
       <Route path="/all-access">
         {/* Signed out (from an app's "Get it on arisetodo.com" link): sign in or make a free account right here,
             then this same page shows the plan. Never the homepage. */}
@@ -852,7 +852,7 @@ function AppRoutes() {
       <Route path="/math-lessons">
         {!user ? <Redirect to="/signin" replace /> : isHubAccount(user) ? <MathLessons /> : <Redirect to="/" replace />}
       </Route>
-      {/* Arise Notes, the AI note taker, inside Arise To Do (also on its own at /notes/). */}
+      {/* Arise Notes, the AI note taker, inside Todo Super App (also on its own at /notes/). */}
       <Route path="/arise-notes">
         {!user ? <Redirect to="/signin" replace /> : <AriseNotesPage />}
       </Route>
@@ -1338,7 +1338,7 @@ function AppInner() {
         <EyeGazeSiteShell>
           <ClubPlayGate><AppRoutes /></ClubPlayGate>
           <EyeGazeCelebrations />
-          {/* Sticky notes on any page, LifeHub and FamilyHub too, for everyone signed in to Arise To Do (not students, not in a game). */}
+          {/* Sticky notes on any page, LifeHub and FamilyHub too, for everyone signed in to Todo Super App (not students, not in a game). */}
           {stickiesHere && user && !isStudent && !isReaderApp() && <Suspense fallback={null}><PageStickies /></Suspense>}
         </EyeGazeSiteShell>
       </Router>

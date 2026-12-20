@@ -22,7 +22,7 @@ const CAL_VIEW_KEY = "arise-calendar-view";
 const CAL_VIEWS: [CalView, string][] = [["month", "Month"], ["week", "Week"], ["agenda", "Agenda"]];
 const readCalView = (): CalView => { try { const v = localStorage.getItem(CAL_VIEW_KEY); return v === "month" || v === "week" ? v : "agenda"; } catch { return "agenda"; } };
 
-/** The calendar the iPhone's own events go in (Arise To Do iPhone app). */
+/** The calendar the iPhone's own events go in (Todo Super App iPhone app). */
 const PHONE_CAL = { id: "iphone", name: "iPhone Calendar", color: "#64748b", show: true };
 
 /** The family with the iPhone's events in its "iPhone Calendar" calendar (replacing the last read).

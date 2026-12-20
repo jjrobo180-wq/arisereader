@@ -1,5 +1,5 @@
 /**
- * Shared public changelog/blog for Arise Reader and Arise To Do.
+ * Shared public changelog/blog for Arise Reader and Todo Super App.
  * Both hostnames reach this same server and persisted settings row. Never accept
  * an admin flag, author or user ID from a request body: the session decides.
  */

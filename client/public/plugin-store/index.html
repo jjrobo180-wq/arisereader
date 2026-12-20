@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Plugin Store · Arise To Do Super App</title>
-<meta name="description" content="Look through every Arise To Do Super App plugin, Premium plugin and Template. No account needed: sign up free when you find ones you want.">
+<title>Plugin Store · Todo Super App</title>
+<meta name="description" content="Look through every Todo Super App plugin, Premium plugin and Template. No account needed: sign up free when you find ones you want.">
 <link rel="canonical" href="https://arisetodo.com/plugin-store/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Arise To Do Super App">
+<meta property="og:site_name" content="Todo Super App">
 <meta property="og:url" content="https://arisetodo.com/plugin-store/">
-<meta property="og:title" content="The Arise To Do Super App Plugin Store">
-<meta property="og:description" content="Every Arise To Do Super App plugin, Premium plugin and Template in one place. Free to browse, free to start.">
+<meta property="og:title" content="The Todo Super App Plugin Store">
+<meta property="og:description" content="Every Todo Super App plugin, Premium plugin and Template in one place. Free to browse, free to start.">
 <meta property="og:image" content="https://arisetodo.com/todo-og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="The Arise To Do Super App Plugin Store">
-<meta name="twitter:description" content="Every Arise To Do Super App plugin, Premium plugin and Template in one place. Free to browse, free to start.">
+<meta name="twitter:title" content="The Todo Super App Plugin Store">
+<meta name="twitter:description" content="Every Todo Super App plugin, Premium plugin and Template in one place. Free to browse, free to start.">
 <meta name="twitter:image" content="https://arisetodo.com/todo-og.png">
 <meta name="theme-color" content="#0b0b0d">
 <link rel="icon" type="image/svg+xml" href="/todo-favicon.svg?v=20261012" />
@@ -139,7 +139,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 <body>
 <header class="top">
  <div class="wrap">
-  <a class="logo" href="/" aria-label="Arise To Do Super App home">Arise <span>To Do</span> <span class="sa" style="font-weight:600;font-size:.72em;opacity:.72;white-space:nowrap;letter-spacing:0">Super App</span><i aria-hidden="true"></i></a>
+  <a class="logo" href="/" aria-label="Todo Super App home">Todo <span>Super App</span> <span class="sa" style="font-weight:600;font-size:.62em;opacity:.7;white-space:nowrap;letter-spacing:0">by Arise</span><i aria-hidden="true"></i></a>
   <nav class="nav" aria-label="Main navigation"><a href="/plugin-store/" aria-current="page">Plugin Store</a><a href="/#plugins">Plugins</a><a href="/family-to-do-app/">Families</a><a href="/#pricing">Pricing</a></nav>
   <div class="auth"><a class="in" href="/app#/signin">Sign in</a><a class="go" href="/app#/signin?create">Get started →</a></div>
  </div>
@@ -152,7 +152,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
  <div class="chips" id="chips" role="toolbar" aria-label="Categories"></div>
  <div id="view"><p class="wait">Opening the Plugin Store…</p></div>
 </main>
-<footer><div class="wrap"><span>© Arise To Do Super App</span><span><a href="/">Home</a> · <a href="/#pricing">Pricing</a> · <a href="/app#/signin">Sign in</a></span></div></footer>
+<footer><div class="wrap"><span>© Todo Super App</span><span><a href="/">Home</a> · <a href="/#pricing">Pricing</a> · <a href="/app#/signin">Sign in</a></span></div></footer>
 
 <div class="guest" role="region" aria-label="Sign up">You're looking around as a guest. Everything here is free to browse.<a class="cta" href="/app#/signin?create" data-signup>Sign up free to add plugins</a></div>
 
@@ -211,7 +211,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
   function sellBanner() {
     var b = el("div", "mkt"), t = el("div", "mkt-t"), a = el("div", "mkt-a");
     t.append(el("small", null, "MARKETPLACE · NOW OPEN"), el("b", null, "If you made it, you can sell it."),
-      el("span", null, "Sell Google Sheets, Excel, docs, slides, pictures and more to everyone on Arise To Do Super App. Founders special: no Arise fees for a limited time."));
+      el("span", null, "Sell Google Sheets, Excel, docs, slides, pictures and more to everyone on Todo Super App. Founders special: no Arise fees for a limited time."));
     var sell = el("a", "cta", "Start selling"); sell.href = "/app#/signin?create";
     var how = el("a", "ghost", "How it works"); how.href = "/#creators";
     a.append(sell, how); b.append(t, a); return b;
@@ -225,7 +225,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     v.append(sellBanner());
     var list = market();
     if (!list.length) { v.append(el("p", "empty", "Nothing listed yet. Be the first: sell a template or plugin, and it shows up here once Arise checks it.")); return; }
-    drawList(v, list, "From people on Arise To Do Super App");
+    drawList(v, list, "From people on Todo Super App");
   }
   // ── Arise Arcade (Dec 16, 2026): the games, each its own plugin, in a section of their own as in the app's store ──
   var GAME_SHELVES = ["Board classics", "Quick games", "Brain battles", "Cards and dice", "Word games", "Math and trivia"];

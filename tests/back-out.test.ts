@@ -1,4 +1,4 @@
-// Backing out of full-screen views in the iPhone apps (November 2026). In the Arise To Do build the
+// Backing out of full-screen views in the iPhone apps (November 2026). In the Todo Super App build the
 // phone reports no safe area at the top, so html.todo-edge sets --sat (at least 44px) and every header
 // and Back button that has to clear the clock goes through it. The Plugin Store's top row, with its
 // close button, sat under the clock and could not be tapped: there was no way out of the gallery.
@@ -124,7 +124,7 @@ test("no look's top bar is shorter than its bell (the Desktop look's slim bar pu
   assert.match(read(dir + "systems.css"), /\.los-desktop \.los-topbar \{ height: 2\.75rem;/);
 });
 
-test("the Arise Notes iPhone app keeps the clock's space like Arise To Do", () => {
+test("the Arise Notes iPhone app keeps the clock's space like Todo Super App", () => {
   assert.match(read("client/src/index.css"), /html\.notes-app \{ --sat: max\(env\(safe-area-inset-top, 0px\), var\(--sat-device, 44px\)\); \}/);
   assert.match(read("client/src/todo-app.css"), /html\.todo-edge \{ --sat: max\(env\(safe-area-inset-top, 0px\), var\(--sat-device, 44px\)\);/);
 });

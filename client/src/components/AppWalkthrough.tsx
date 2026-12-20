@@ -1,8 +1,8 @@
-// The one guide to Arise To Do (Nov 30, 2026: it replaces the separate card tour, the on-hub coach and the spotlight
+// The one guide to Todo Super App (Nov 30, 2026: it replaces the separate card tour, the on-hub coach and the spotlight
 // tour). It runs straight after first-run setup (DuoSetup) and carries on its count, then keeps going as people use
 // the app:
 //  1. The tour, on the real app: each step lights up the real thing on screen (the hub switch, the tab bar, +, AI,
-//     Plugins, ⋯) with a short card at the thumb. Swipe or tap to move on. ⋯ → "How to use Arise To Do" starts it again.
+//     Plugins, ⋯) with a short card at the thumb. Swipe or tap to move on. ⋯ → "How to use Todo Super App" starts it again.
 //  2. Tips as you go (GuideTips, shared/guideTips.ts): the first time someone opens WorkHub or FamilyHub, the Plugin
 //     Gallery, or any plugin, a small card says what it is and what to try first. "Turn off tips" stops them.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -98,7 +98,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
     { id: "add", icon: <Plus />, tint: "#7968e5", title: "Add anything with +",
       body: <>Just type it: “dentist tomorrow 3pm” sets the day and time for you.</> },
     { id: "ai", icon: <Sparkles />, tint: "#5b4fe0", title: "Arise Intelligence",
-      body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”, “make a packing list”. It knows your day. Try it free {"5"} times; after that it comes with To Do Unlimited.</> },
+      body: <>Ask anything, or tell it what to do: “remind me to call Mom Friday at 5”, “make a packing list”. It knows your day. Try it free {"5"} times; after that it comes with Todo Super App Unlimited.</> },
     { id: "gallery", icon: <LayoutGrid />, tint: "#0f766e", title: "Only the plugins you want",
       body: <>{PLUGIN_COUNT_LABEL} plugins in the <b>Plugin Store</b>: budgets, meals, workouts, docs and more. Free includes 3.</>,
       action: { label: "Open the Plugin Store", run: () => { close(); onGallery(); } } },
@@ -118,7 +118,7 @@ export default function AppWalkthrough({ userId, hub, space, place = "", arise, 
     ...(arise ? [{ id: "arise", icon: <Sparkles />, tint: "#6d28d9", title: "Arise Reader and Arise Learning",
       body: <>Reader, Math, History and Connect are in your menu, below Home.</> }] : []),
     { id: "done", icon: <Search />, tint: "#16a34a", title: "Tips as you go",
-      body: <>The first time you open WorkHub, FamilyHub or a plugin, a short tip shows what it does. See this tour again in <b>⋯ → How to use Arise To Do</b>.</> },
+      body: <>The first time you open WorkHub, FamilyHub or a plugin, a short tip shows what it does. See this tour again in <b>⋯ → How to use Todo Super App</b>.</> },
   ];
   void looksLikeDuoInner;
   // The iPhone has no "notifications" card in the tour (App Review 5.1.1(iv)); the website has no iPhone card.
@@ -198,7 +198,7 @@ function LiveTour({ step, i, count, before = 0, last, next, back, onClose, font,
   }, []);
   const pad = 8;
   const high = rect && rect.top < window.innerHeight / 2; // the lit thing is in the top half: card goes below
-  return <div onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Arise To Do" data-testid="app-walkthrough"
+  return <div onClickCapture={(e) => tapFeel(e.target)} className="fixed inset-0 z-[700]" style={{ ...font, touchAction: "none" }} data-light-island role="dialog" aria-modal="true" aria-label="How to use Todo Super App" data-testid="app-walkthrough"
     onTouchStart={(e) => { touch.current = e.touches[0]?.clientX ?? null; }}
     onTouchEnd={(e) => { const x = touch.current; touch.current = null; if (x == null) return; const dx = (e.changedTouches[0]?.clientX ?? x) - x; if (dx < -60) { haptic(last ? "success" : "medium"); next(); } else if (dx > 60) { haptic("light"); back(); } }}>
     {rect
@@ -251,8 +251,8 @@ function IphoneSetup({ hub, font, shell, primary, onConnectCalendar, onDone, don
     { id: "notify", show: nativeRemindersAvailable(), icon: <Bell />, tint: "#e0465f", title: "Notifications", text: "A morning summary and a heads-up before tasks, events and bills.",
       go: async () => { await turnOnNativeReminders(hub); } },
     // Apple Health (HealthKit), named plainly so it's clear what the app reads (App Review 2.5.1).
-    { id: "health", show: nativeHealthAvailable(), icon: <HeartPulse />, tint: "#ff2d55", title: "Apple Health", text: "Arise To Do uses Apple Health (HealthKit). It reads steps, activity, calories, weight, sleep and heart data for Food & fitness, Cooked Fitness and Life Score, and saves the weight, workouts and mindful minutes you log, only if you allow it. Health data is never used for ads or sold.",
-      go: async () => { await askHealthPermission(); try { localStorage.setItem("arise-apple-health-asked", "1"); } catch { /* asked */ } return "Apple Health is connected. Your steps, active calories and weight show in Food & fitness. Change it any time in the Health app → Sharing → Apps → Arise To Do."; } },
+    { id: "health", show: nativeHealthAvailable(), icon: <HeartPulse />, tint: "#ff2d55", title: "Apple Health", text: "Todo Super App uses Apple Health (HealthKit). It reads steps, activity, calories, weight, sleep and heart data for Food & fitness, Cooked Fitness and Life Score, and saves the weight, workouts and mindful minutes you log, only if you allow it. Health data is never used for ads or sold.",
+      go: async () => { await askHealthPermission(); try { localStorage.setItem("arise-apple-health-asked", "1"); } catch { /* asked */ } return "Apple Health is connected. Your steps, active calories and weight show in Food & fitness. Change it any time in the Health app → Sharing → Apps → Todo Super App."; } },
     { id: "calendar", show: iphoneCalendarAvailable() && !!onConnectCalendar, icon: <CalendarDays />, tint: "#0a84ff", title: "iPhone Calendar", text: "Every calendar on your phone (iCloud, Google, Outlook, school), in your hub.",
       go: async () => { const n = await onConnectCalendar!(); try { localStorage.setItem("arise-iphone-calendar-on", "1"); } catch { /* still connected */ } return `${n} ${n === 1 ? "event" : "events"} brought in.`; } },
     { id: "reminders", show: appleRemindersAvailable(), icon: <ListChecks />, tint: "#f59e0b", title: "Apple Reminders", text: "Your reminders come into LifeHub → Tasks, and check-offs stay in step.",

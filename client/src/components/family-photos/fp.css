@@ -1,5 +1,5 @@
 /* Family Photos: the feed's own pieces (fpParts.tsx). Colors come from --fp-* variables: the plugin sets them from
-   Arise To Do's new look (--q-*, so day and night follow the hub), and the share link's page sets the website's
+   Todo Super App's new look (--q-*, so day and night follow the hub), and the share link's page sets the website's
    dark look (#0b0b0d, amber). Class names avoid "bg-", "border" and "ring-" so the hubs' night rules leave them alone. */
 
 .fp-app {
@@ -120,6 +120,7 @@
 .fps-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding-top: env(safe-area-inset-top); }
 .fps-logo { font-weight: 800; font-size: 20px; letter-spacing: -.02em; color: #fff; text-decoration: none; display: inline-flex; align-items: center; }
 .fps-logo span { font-weight: 500; color: #a1a1aa; margin-left: 5px; }
+.fps-logo .fps-by { font-size: 11px; font-weight: 600; color: #a1a1aa; margin-left: 6px; }
 .fps-logo i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--fp-accent); margin: 8px 0 0 5px; }
 .fps-link { color: var(--fp-accent) !important; font-weight: 600; text-decoration: none; }
 .fps-link:hover { text-decoration: underline; }

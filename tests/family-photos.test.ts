@@ -306,7 +306,7 @@ test("Family Photos is a premium plugin in both hubs (LifeHub, FamilyHub and Wor
   assert.ok(read("../server/routes.ts").includes("registerFamilyPhotosRoutes(app"));
 });
 
-test("the plugin is in Arise To Do's new look, and the guest page is on the website only", () => {
+test("the plugin is in Todo Super App's new look, and the guest page is on the website only", () => {
   const ui = read("../client/src/components/family-photos/FamilyPhotosApp.tsx");
   assert.ok(ui.includes('from "@/components/quiet-plugin/QuietKit"'), "built from the new look's pieces");
   assert.ok(ui.includes("QpPage") && ui.includes("QpSheet"));

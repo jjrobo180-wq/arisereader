@@ -1,4 +1,4 @@
-// Arise To Do ↔ Google: Classroom, Docs (Drive), Calendar and Gmail, from one Google sign-in.
+// Todo Super App ↔ Google: Classroom, Docs (Drive), Calendar and Gmail, from one Google sign-in.
 //
 // Each part is switched on by itself ("Connect Classroom", "Connect Docs"…), and Google asks only for what
 // that part needs, adding it to what was already allowed (include_granted_scopes), so a family that only

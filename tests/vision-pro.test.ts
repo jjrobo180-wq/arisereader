@@ -1,4 +1,4 @@
-// Arise To Do on Apple Vision Pro (native/duo-vision, Dec 13, 2026): a native visionOS app with glass windows, an
+// Todo Super App on Apple Vision Pro (native/duo-vision, Dec 13, 2026): a native visionOS app with glass windows, an
 // ornament tab bar, windows to place around the room, and look-and-tap check-offs (to-dos, chores, groceries)
 // with Undo. Run with: npx tsx --test tests/vision-pro.test.ts
 import test from "node:test";
@@ -84,7 +84,7 @@ test("add_companion.rb --kind vision: visionOS 2.0+, xros, device family 7, the 
 test("the signed release adds Vision Pro to the listing, then archives, validates and uploads it like the TV app", () => {
   const wf = read(".github/workflows/arisetodo-signed-release.yml");
   assert.match(wf, /PLATFORM=VISION_OS python3 \.github\/scripts\/add_tvos_platform\.py com\.arisereader\.arisetodo/);
-  assert.match(wf, /--kind vision --name DuoVision --display "Arise To Do" --host com\.arisereader\.arisetodo --sources native\/duo-vision\/DuoVisionApp\.swift --assets native\/duo-vision\/Assets\.xcassets/);
+  assert.match(wf, /--kind vision --name DuoVision --display "Todo Super App" --host com\.arisereader\.arisetodo --sources native\/duo-vision\/DuoVisionApp\.swift --assets native\/duo-vision\/Assets\.xcassets/);
   const step = wf.slice(wf.indexOf("- name: Vision Pro build"), wf.indexOf("- name: Remove temporary signing keychain"));
   assert.ok(step.length > 100);
   assert.match(step, /if: env\.VISION_ADDED == '1'/);

@@ -24,7 +24,7 @@ public class AriseCarPlayPlugin: CAPPlugin, CAPBridgedPlugin {
         _ = PodCarPlaySceneDelegate.self
         #endif
         #if canImport(WatchConnectivity)
-        // Podster's own watch app. Inside Arise To Do the watch link belongs to the To Do watch app (arise-watch).
+        // Podster's own watch app. Inside Todo Super App the watch link belongs to the To Do watch app (arise-watch).
         if !PodBrand.inToDo { PodLink.shared.start() }
         #endif
         DispatchQueue.main.async { [weak self] in

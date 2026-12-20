@@ -83,7 +83,7 @@ export function registerMemoriesRoutes(app: Express, authMiddleware: RequestHand
   };
   const limitOf = async (v: Vault, userId: number) => {
     // A family's vault uses the bigger space of the family's owner and the person adding photos,
-    // so whoever in the family has To Do Unlimited lifts it for everyone.
+    // so whoever in the family has Todo Super App Unlimited lifts it for everyone.
     const [a, b] = await Promise.all([deps.storageLimitFor(v.ownerId).catch(() => 0), v.ownerId === userId ? Promise.resolve(0) : deps.storageLimitFor(userId).catch(() => 0)]);
     return Math.max(a, b);
   };
@@ -133,7 +133,7 @@ export function registerMemoriesRoutes(app: Express, authMiddleware: RequestHand
       if (size > MAX_PHOTO_BYTES || thumbSize > 2 * 1024 * 1024) return res.status(413).json({ message: "Keep each photo under 40 MB." });
       const v = await vaultFor(user.id, deps);
       const [vault, limit] = await Promise.all([read(v), limitOf(v, user.id)]);
-      if (vaultBytes(vault) + size + thumbSize > limit) return res.status(413).json({ message: "Memories is out of space. Delete some photos, or get Arise To Do Unlimited for 50 GB.", code: "memories_storage_full" });
+      if (vaultBytes(vault) + size + thumbSize > limit) return res.status(413).json({ message: "Memories is out of space. Delete some photos, or get Todo Super App Unlimited for 50 GB.", code: "memories_storage_full" });
       const id = randomUUID().replace(/-/g, "").slice(0, 20);
       const base = `${v.prefix}${Date.now()}-${id}`;
       const path = `${base}.${ext}`, thumbPath = `${base}.thumb.jpg`;
@@ -176,7 +176,7 @@ export function registerMemoriesRoutes(app: Express, authMiddleware: RequestHand
         const [vault, limit] = await Promise.all([read(v), limitOf(v, user.id)]);
         if (vaultBytes(vault) + photos.reduce((n, p) => n + p.size, 0) > limit + 1024 * 1024) {
           await removeFiles(photos.flatMap((p) => [p.path, ...(p.thumbPath ? [p.thumbPath] : [])]));
-          return res.status(413).json({ message: "Memories is out of space. Delete some photos, or get Arise To Do Unlimited for 50 GB.", code: "memories_storage_full" });
+          return res.status(413).json({ message: "Memories is out of space. Delete some photos, or get Todo Super App Unlimited for 50 GB.", code: "memories_storage_full" });
         }
         checked = { op: "add", photos };
       }

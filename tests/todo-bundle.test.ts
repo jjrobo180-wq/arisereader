@@ -1,4 +1,4 @@
-// The Arise To Do iPhone app is built with To Do alone inside (vite.todo.config.ts, App Review 2.5.19:
+// The Todo Super App iPhone app is built with To Do alone inside (vite.todo.config.ts, App Review 2.5.19:
 // no hidden or dormant features): other products' pages become stand-ins, the Undercover looks are dropped,
 // other products' files are taken out, and the build fails if a forbidden word is left.
 // Run with: npx tsx --test tests/todo-bundle.test.ts
@@ -76,7 +76,7 @@ test("the prune step takes other products' files out and fails on a forbidden wo
   const dir = mkdtempSync(join(tmpdir(), "todo-bundle-"));
   const out = join(dir, "public");
   for (const d of ["eyegaze/wren", "eyegaze/pictures", "reads/book", "classics/x", "avatar", "assets"]) mkdirSync(join(out, d), { recursive: true });
-  writeFileSync(join(out, "index.html"), "<!doctype html><title>Arise To Do</title>");
+  writeFileSync(join(out, "index.html"), "<!doctype html><title>Todo Super App</title>");
   writeFileSync(join(out, "reader-landing.html"), "Arise Reader");
   writeFileSync(join(out, "prize-wheel.html"), "spin");
   writeFileSync(join(out, "eyegaze/pictures/apple.svg"), "<svg/>");

@@ -1,4 +1,4 @@
-// "@arise" asks in Arise To Do's tasks (shared/ariseAsks.ts, server/todoAsks.ts): sending one, the list of
+// "@arise" asks in Todo Super App's tasks (shared/ariseAsks.ts, server/todoAsks.ts): sending one, the list of
 // every ask (one store for the whole app, refreshed while any is still being made) and opening one from a
 // notification. The Tasks screen (components/teacher-hub/HubTasks.tsx) and the Add task sheet in
 // pages/AriseTodo.tsx both send asks through startTaskAsk.

@@ -1,4 +1,4 @@
-// Arise To Do's Home Screen widgets: a tap opens that widget's section, and a link on the Link page widget opens
+// Todo Super App's Home Screen widgets: a tap opens that widget's section, and a link on the Link page widget opens
 // that link (in Safari), not just the app's home screen.
 // Run with: npx tsx --test tests/duo-widget-links.test.ts
 import test from "node:test";

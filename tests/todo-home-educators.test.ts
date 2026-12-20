@@ -9,12 +9,12 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 test("the home page is the dark super-app page (Dec 7, 2026), and still has every section and sign-up", () => {
   const home = read("client/public/educator.html");
   const duo = read("client/public/iphone-duo/index.html");
-  assert.match(home, /<title>Arise To Do: The Free Super App with 600\+ Plugins<\/title>/);
+  assert.match(home, /<title>Todo Super App: The Free Super App with 600\+ Plugins<\/title>/);
   assert.match(home, /<h1 class="mn-h1">/);
   assert.match(home, /THE FIRST SUPER APP · 600\+ PLUGINS/);
   for (const w of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(home.includes(w), w);
   assert.match(home, /href="\/app#\/signin\?create">Start free/);
-  assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make an Arise To Do account, not an Arise Reader one");
+  assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make a Todo Super App account, not an Arise Reader one");
   assert.match(readFileSync("client/src/pages/SignIn.tsx", "utf8"), /\[\?&\]create\\b\/\.test\(window\.location\.hash\) && \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i/);
   assert.ok(!/href="\/(?:iphone-duo|teacher-to-do-app|for)\//.test(home), "the removed pages aren't linked (Dec 8, 2026)");
   assert.match(home, /Arise Reader is free for every student/);

@@ -68,7 +68,7 @@ for (const look of LOOKS) {
     const tidy = () => frame().evaluate(() => {
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = w.nextNode(); n; n = w.nextNode()) if (/\bSample\b/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/\bSample\b/g, "Jordan");
-      // The web-only "Arise To Do app · Free for iPhone · Get" banner: its outermost small box goes.
+      // The web-only "Todo Super App · Free for iPhone · Get" banner: its outermost small box goes.
       let banner = null;
       for (const el of document.querySelectorAll("div,section,a,aside")) { const r = el.getBoundingClientRect(); if (/Free for iPhone/.test(el.textContent || "") && r.height > 0 && r.height < 140 && r.width > 250) banner = banner && banner.contains(el) ? banner : el; }
       banner?.remove();

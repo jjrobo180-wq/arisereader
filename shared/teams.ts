@@ -1,4 +1,4 @@
-// Arise To Do Team (Dec 12, 2026; the owner: "build checkout where a company picks how many people and pays").
+// Todo Super App Team (Dec 12, 2026; the owner: "build checkout where a company picks how many people and pays").
 // A company picks how many people (3 to 50) and monthly or yearly, and pays on arisetodo.com/teams/. Each person
 // they invite with the team's link gets Arise All Access while the plan is paid. Priced from the P&L worked out on
 // Dec 12, 2026: $12 a person a month, or $10 a person a month paid yearly ($120 a person a year).
@@ -7,7 +7,7 @@ export const TEAM = {
   yearlyCentsPerPerson: 12000,
   minPeople: 3,
   maxPeople: 50,
-  name: "Arise To Do Team",
+  name: "Todo Super App Team",
 } as const;
 
 export type TeamInterval = "month" | "year";

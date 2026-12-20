@@ -9,11 +9,11 @@ import Foundation
 
 // MARK: - Whose app this is
 
-/** Podster, or Arise Podcasts when this runs inside Arise To Do (same player, the To Do app's name). */
+/** Podster, or Arise Podcasts when this runs inside Todo Super App (same player, the To Do app's name). */
 public enum PodBrand {
     public static var inToDo: Bool { (Bundle.main.bundleIdentifier ?? "").hasPrefix("com.arisereader.arisetodo") }
     public static var name: String { inToDo ? "Arise Podcasts" : "Podster" }
-    public static var phoneApp: String { inToDo ? "Arise To Do" : "Podster" }
+    public static var phoneApp: String { inToDo ? "Todo Super App" : "Podster" }
 }
 
 // MARK: - What Podster keeps
@@ -109,7 +109,7 @@ public struct PodLibrary: Codable {
     public var api: String
     public var device: String
     public var session: String?
-    /** Inside Arise To Do: the To Do sign-in, which the server takes as the same Podster account. */
+    /** Inside Todo Super App: the To Do sign-in, which the server takes as the same Podster account. */
     public var auth: String?
     public var speed: Double
     public var skipIntro: Bool

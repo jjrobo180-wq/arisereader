@@ -72,20 +72,20 @@ export function renderStorePage(html: string, items: PublicPlugin[]): string {
   const ld = {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "CollectionPage", "@id": "https://arisetodo.com/plugin-store/", url: "https://arisetodo.com/plugin-store/", name: `Arise To Do Plugin Store: ${n} plugins and Templates`,
-        description: `Browse all ${n} Arise To Do plugins, Premium plugins and Templates: meal tracking, workouts, budgets, Docs, Sheets, Slides, email, classroom tools and more. Free to look, free to start.`,
+      { "@type": "CollectionPage", "@id": "https://arisetodo.com/plugin-store/", url: "https://arisetodo.com/plugin-store/", name: `Todo Super App Plugin Store: ${n} plugins and Templates`,
+        description: `Browse all ${n} Todo Super App plugins, Premium plugins and Templates: meal tracking, workouts, budgets, Docs, Sheets, Slides, email, classroom tools and more. Free to look, free to start.`,
         isPartOf: { "@id": "https://arisetodo.com/#site" }, about: { "@id": "https://arisetodo.com/#app" }, mainEntity: { "@id": "https://arisetodo.com/plugin-store/#list" } },
-      { "@type": "ItemList", "@id": "https://arisetodo.com/plugin-store/#list", name: "Arise To Do plugins", numberOfItems: n,
+      { "@type": "ItemList", "@id": "https://arisetodo.com/plugin-store/#list", name: "Todo Super App plugins", numberOfItems: n,
         itemListElement: items.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.name, description: p.tagline, url: `https://arisetodo.com/plugin-store/#${encodeURIComponent(p.id)}` })) },
       { "@type": "BreadcrumbList", itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Arise To Do", item: "https://arisetodo.com/" },
+        { "@type": "ListItem", position: 1, name: "Todo Super App", item: "https://arisetodo.com/" },
         { "@type": "ListItem", position: 2, name: "Plugin Store", item: "https://arisetodo.com/plugin-store/" } ] },
     ],
   };
   const json = JSON.stringify(ld).replace(/</g, "\\u003c");
   return html
-    .replace(/<title>[^<]*<\/title>/, () => `<title>Plugin Store: ${n} Plugins and Templates · Arise To Do</title>`)
-    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Arise To Do plugins, Premium plugins and Templates: meal tracking, budgets, Docs, Sheets, Slides and classroom tools. No account needed.">`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>Plugin Store: ${n} Plugins and Templates · Todo Super App</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, () => `<meta name="description" content="Browse all ${n} Todo Super App plugins, Premium plugins and Templates: meal tracking, budgets, Docs, Sheets, Slides and classroom tools. No account needed.">`)
     .replace("</head>", () => `<script type="application/ld+json">${json}</script>\n</head>`)
     .replace('<p class="wait">Opening the Plugin Store…</p>', () => list)
     .replace('placeholder="Search plugins"', `placeholder="Search ${n} plugins"`);
@@ -138,7 +138,7 @@ export function registerPublicStoreRoutes(app: Express, deps: { templates(): Pro
 }
 
 // ─── arisetodo.com/features/ (Dec 13, 2026) ──────────────────────────────────────────────────────────────────────
-// The All features page: everything Arise To Do does, compared with Notion and ClickUp (shared/featuresPage.ts),
+// The All features page: everything Todo Super App does, compared with Notion and ClickUp (shared/featuresPage.ts),
 // with every plugin and Template from the live catalog filled in here, so it never falls behind the Plugin Store.
 
 /** Every plugin for the All features page: the public ones, the hubs each is offered in, and the teachers' own. */
@@ -177,7 +177,7 @@ const itemHtml = (p: PublicPlugin) => {
 export function renderFeaturesPage(html: string, plugins: PublicPlugin[], templates: PublicPlugin[]): string {
   const n = plugins.length, t = templates.length;
   const builtIn = BUILT_IN.reduce((a, g) => a + g.items.length, 0);
-  const head = (first: string) => `<thead><tr><th scope="col">${first}</th><th scope="col" class="us">Arise To Do</th><th scope="col">Notion</th><th scope="col">ClickUp</th></tr></thead>`;
+  const head = (first: string) => `<thead><tr><th scope="col">${first}</th><th scope="col" class="us">Todo Super App</th><th scope="col">Notion</th><th scope="col">ClickUp</th></tr></thead>`;
   const cols = '<colgroup><col class="f"><col><col><col></colgroup>';
   const compare = `<div class="scroll"><table class="ctable">${cols}${head("Feature")}<tbody>${COMPARE.map((g) => `<tr class="g"><th colspan="4" scope="colgroup">${esc(g.title.toUpperCase())}</th></tr>${g.rows.map((r) =>
     `<tr><td class="f">${esc(r.feature)}</td><td class="us">${cellHtml(r.arise, n)}</td><td>${cellHtml(r.notion, n)}</td><td>${cellHtml(r.clickup, n)}</td></tr>`).join("")}`).join("")}</tbody></table></div>`;
@@ -186,7 +186,7 @@ export function renderFeaturesPage(html: string, plugins: PublicPlugin[], templa
   const prices = `<div class="pgrid">${PRICES.map((c) => `<div class="pcol${c.id === "arise" ? " us" : ""}"><h3>${esc(c.name)}</h3>${c.plans.map((p) =>
     `<div class="plan"><div class="row"><b>${esc(p.name)}</b><span class="price">${esc(p.price)}</span></div>${p.per ? `<div class="per">${esc(p.per)}</div>` : ""}${p.note ? `<div class="pn">${esc(p.note)}</div>` : ""}<ul>${p.points.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}${c.extras.map((x) => `<p class="extras">${esc(x)}</p>`).join("")}</div>`).join("")}</div>`;
   const most = Math.max(ONE_PERSON_YEAR.arise, ONE_PERSON_YEAR.notion, ONE_PERSON_YEAR.clickup);
-  const bars: [string, number, boolean][] = [["Arise To Do · All Access", ONE_PERSON_YEAR.arise, true], ["Notion · Business (its Recommended plan)", ONE_PERSON_YEAR.notion, false], ["ClickUp · Business (its Most Popular plan)", ONE_PERSON_YEAR.clickup, false]];
+  const bars: [string, number, boolean][] = [["Todo Super App · All Access", ONE_PERSON_YEAR.arise, true], ["Notion · Business (its Recommended plan)", ONE_PERSON_YEAR.notion, false], ["ClickUp · Business (its Most Popular plan)", ONE_PERSON_YEAR.clickup, false]];
   const year = `<h3 style="margin-top:28px;font-size:20px">One person, one year, paid monthly</h3><div class="year">${bars.map(([label, v, us]) =>
     `<div class="bar${us ? " us" : ""}"><div class="t"><span>${esc(label)}</span><span>$${v}</span></div><div class="track"><div class="fill" style="width:${Math.round((v / most) * 100)}%"></div></div></div>`).join("")}</div>`;
   const builtin = `<div class="bgrid">${BUILT_IN.map((g) => `<div class="bgroup"><h3>${esc(g.title)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}</div>`;
@@ -199,7 +199,7 @@ export function renderFeaturesPage(html: string, plugins: PublicPlugin[], templa
   const coming = `<div class="cgrid">${COMING.map((c) => `<div><b>${esc(c.name)}</b><p>${esc(c.detail)}</p></div>`).join("")}</div>`;
   const sources = `<ul>${SOURCES.map((x) => `<li><a href="${esc(x.url)}" rel="noopener">${esc(x.name)}</a></li>`).join("")}</ul>`;
   const ld = { "@context": "https://schema.org", "@type": "WebPage", "@id": "https://arisetodo.com/features/", url: "https://arisetodo.com/features/",
-    name: "All features · Arise To Do", description: `Everything Arise To Do does: ${builtIn} built-in features, ${n} plugins and ${t} Templates, compared with Notion and ClickUp.`,
+    name: "All features · Todo Super App", description: `Everything Todo Super App does: ${builtIn} built-in features, ${n} plugins and ${t} Templates, compared with Notion and ClickUp.`,
     isPartOf: { "@id": "https://arisetodo.com/#site" }, about: { "@id": "https://arisetodo.com/#app" } };
   const fill: Record<string, string> = { "<!--COMPARE-->": compare, "<!--DEVICES-->": devices, "<!--PRICES-->": prices, "<!--YEAR-->": year, "<!--BUILTIN-->": builtin,
     "<!--PLUGINS-->": list, "<!--TEMPLATES-->": tpl, "<!--COMING-->": coming, "<!--SOURCES-->": sources };

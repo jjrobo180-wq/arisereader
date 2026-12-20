@@ -1,4 +1,4 @@
-// Arise To Do is on the App Store (Nov 30, 2026): the same two ways as Arise Reader. A bar at the top of the home
+// Todo Super App is on the App Store (Nov 30, 2026): the same two ways as Arise Reader. A bar at the top of the home
 // page plus an App Store button in its hero, and a "Get the app" card on the website's home in every hub.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ test("the card in every hub, never inside the app itself", () => {
   assert.ok(life.includes('{shown === "home" && !quiet && <GetTodoApp className="mb-4" />}'), "and not a second time lower down");
 });
 
-// The "Arise To Do is now an app" card was only on WorkHub's home (and LifeHub's computer looks); every hub's home
+// The "Todo Super App is now an app" card was only on WorkHub's home (and LifeHub's computer looks); every hub's home
 // shows it now (the owner, Dec 5, 2026).
 test("the App Store card is on every hub's home", () => {
   const life = readFileSync("client/src/pages/AriseTodo.tsx", "utf8");

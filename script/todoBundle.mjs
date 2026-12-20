@@ -1,4 +1,4 @@
-// What the Arise To Do iPhone app's build leaves out (vite.todo.config.ts): the pages and parts of the
+// What the Todo Super App iPhone app's build leaves out (vite.todo.config.ts): the pages and parts of the
 // other products that share this web code (Arise Reader's student side, the games, the eye-gaze and AAC
 // apps, Arise Talk, Arise Undercover, admin). None of them can be opened in To Do, so none of them goes
 // into the app (App Review 2.5.19: no hidden or dormant features in the binary).

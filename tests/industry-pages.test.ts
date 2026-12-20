@@ -24,7 +24,7 @@ test("each page lists only tools the app really has, and the files are up to dat
     assert.equal(html, audiencePage(a), `${a.slug} is stale: run npx tsx script/industryPages.ts`);
     assert.match(html, new RegExp(`<link rel="canonical" href="https://arisetodo\\.com/for/${a.slug}/" />`));
     assert.match(html, /href="\/app#\/signin\?create">Start free/);
-    assert.ok(!/To Duo|iPhone Duo/.test(html), `${a.slug}: Arise To Do, never To Duo`);
+    assert.ok(!/To Duo|iPhone Duo/.test(html), `${a.slug}: Todo Super App, never To Duo`);
   }
   assert.equal(read("client/public/for/index.html"), audienceIndex());
 });

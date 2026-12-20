@@ -1,4 +1,4 @@
-// Podster inside Arise To Do: Podster's own pages (its home page, the swipe feed, audiobooks, music, radio,
+// Podster inside Todo Super App: Podster's own pages (its home page, the swipe feed, audiobooks, music, radio,
 // news, Study Podster, Social, the library…) as To Do's row of pages instead of Podster's side menu and tab
 // bar, in To Do's look. Signed in with the To Do account: the server turns the To Do sign-in into the same
 // Podster account the Podster app uses (server/earshot.ts, the podscroll gate), so there's no second sign-in.
@@ -103,7 +103,7 @@ export default function PodsterInDuo({ family, setFamily, say, night, start, onl
   useEffect(() => { api("/api/earshot/account").then((b) => setAcct({ signedIn: !!b?.signedIn, email: b?.email ?? null })).catch(() => {}); }, [api]);
   const pro = acct.signedIn;
   const proRef = useRef(pro); proRef.current = pro;
-  // Ad-free listening is Arise To Do Unlimited, the same as in the Podster app.
+  // Ad-free listening is Todo Super App Unlimited, the same as in the Podster app.
   const [paid, setPaid] = useState(false);
   useEffect(() => { if (!pro) { setPaid(false); return; } let alive = true; api("/api/earshot/ad-free").then((j) => { if (alive) setPaid(!!j?.adFree); }).catch(() => {}); return () => { alive = false; }; }, [pro, api]);
   // In the iPhone app episodes play exactly as their publishers made them: no ad skipping and no ad-free

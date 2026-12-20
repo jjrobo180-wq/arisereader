@@ -1,5 +1,5 @@
 /**
- * Arise To Do's Apple Watch app talking to the account itself (Dec 13, 2026), not only through the phone:
+ * Todo Super App's Apple Watch app talking to the account itself (Dec 13, 2026), not only through the phone:
  *   POST /api/watch/duo/session   (signed in, from the phone)  -> { token }  the watch's own session, like the Apple TV's
  *   GET  /api/watch/duo?day=…     (the watch's session)        -> the watch payload, every hub the person has
  *   POST /api/watch/duo/edit { hub, day, edits }                -> saves the changes, answers with the new payload

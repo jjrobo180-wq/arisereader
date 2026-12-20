@@ -1,4 +1,4 @@
-// MARK: - Arise To Do: Accountability, Chores and Sleep widgets (Dec 13, 2026)
+// MARK: - Todo Super App: Accountability, Chores and Sleep widgets (Dec 13, 2026)
 // Added to AriseWidgets.swift by .github/scripts/add_widget.rb with DuoFit.swift (the app's widget list has an id
 // ending in ".designs"). Quiet like the app: white with #37352f text and a black accent, charcoal in dark mode.
 //   Accountability (small, medium) · Chores (small, medium) · Sleep (small, medium)
@@ -294,7 +294,7 @@ struct LifeEmpty: View {
             LifeHeader(symbol: symbol, title: title)
             Spacer(minLength: 0)
             Text(text).font(lifeFont(14, .semibold)).foregroundStyle(LifeLook.text).lineLimit(3)
-            Text("Open Arise To Do").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted)
+            Text("Open Todo Super App").font(lifeFont(11, .medium)).foregroundStyle(LifeLook.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -674,7 +674,7 @@ struct HomeFamilyView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            LifeEmpty(symbol: "calendar", title: "Today", text: "Open Arise To Do once to show your family's day here.")
+            LifeEmpty(symbol: "calendar", title: "Today", text: "Open Todo Super App once to show your family's day here.")
         }
     }
 }
@@ -722,7 +722,7 @@ struct HomeGroceryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
-            LifeEmpty(symbol: "cart", title: "Groceries", text: "Open Arise To Do once to show the grocery list here.")
+            LifeEmpty(symbol: "cart", title: "Groceries", text: "Open Todo Super App once to show the grocery list here.")
         }
     }
 }

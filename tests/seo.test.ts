@@ -12,8 +12,8 @@ test("the Plugin Store page has every plugin in it before any script runs, with 
   const items = [...publicPlugins(), ...publicTemplates(STARTER_TEMPLATES)];
   const out = renderStorePage(read("client/public/plugin-store/index.html"), items);
   const n = items.length;
-  assert.match(out, new RegExp(`<title>Plugin Store: ${n} Plugins and Templates · Arise To Do</title>`));
-  assert.match(out, new RegExp(`<meta name="description" content="Browse all ${n} Arise To Do plugins`));
+  assert.match(out, new RegExp(`<title>Plugin Store: ${n} Plugins and Templates · Todo Super App</title>`));
+  assert.match(out, new RegExp(`<meta name="description" content="Browse all ${n} Todo Super App plugins`));
   assert.ok(!out.includes("Opening the Plugin Store…"));
   for (const p of items.slice(0, 40)) assert.ok(out.includes(`id="p-${p.id}"`), p.id);
   assert.ok(out.includes("<b>Money <span class=\"badge\">PREMIUM</span></b>"));
@@ -41,8 +41,8 @@ test("the homepage's structured data matches the page", () => {
   assert.equal(g.SoftwareApplication.downloadUrl, "https://apps.apple.com/us/app/arise-to-do-super-app/id6828284417");
   const faq = home.slice(home.indexOf('id="faq"'));
   for (const q of g.FAQPage.mainEntity) assert.ok(faq.includes(q.name.replace(/'/g, "&#39;")) || faq.includes(q.name) || faq.includes(q.name.replace(/'/g, "’")), q.name);
-  assert.match(home, /<meta property="og:title" content="Arise To Do: The Free Super App with 600\+ Plugins" \/>/);
-  assert.match(home, /<h1 class="mn-h1"><span class="mn-sr">Arise To Do, the first super app/, "the headline reads as a sentence first");
+  assert.match(home, /<meta property="og:title" content="Todo Super App: The Free Super App with 600\+ Plugins" \/>/);
+  assert.match(home, /<h1 class="mn-h1"><span class="mn-sr">Todo Super App, the first super app/, "the headline reads as a sentence first");
 });
 
 test("the sitemap lists the Notes homepage without sending arisereader.com's Notes app away", () => {

@@ -1,4 +1,4 @@
-// The Studio looks (shared/protoLooks.ts) in Arise To Do and WorkHub. Each arrangement draws the hubs the way
+// The Studio looks (shared/protoLooks.ts) in Todo Super App and WorkHub. Each arrangement draws the hubs the way
 // it draws Arise Notes, so a look is the same thing in both apps: Stickies is a wall of sticky notes, Receipts
 // is paper slips, Tape Rack is cassettes, Chronograph is a dial, and so on. Tasks, the days coming up and notes
 // all go through one list (ArchList) that each arrangement draws its own way; protoHub.css dresses them.

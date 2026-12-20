@@ -27,10 +27,10 @@ test("a link or notification closes the phone's Plugins menu in every hub", () =
   assert.match(read("client/src/pages/TeacherHub.tsx"), /if \(go\) setLookMenu\(false\);/);
 });
 
-test("trackers name Arise To Do, not the old Cooked app", () => {
+test("trackers name Todo Super App, not the old Cooked app", () => {
   assert.doesNotMatch(read("client/src/pages/fit/FitTrackers.tsx"), /Cooked account/);
-  assert.match(read("client/src/pages/fit/FitCircle.tsx"), /Join my workout circle on Arise To Do!/);
-  assert.match(read("client/src/pages/fit/FitSleepLab.tsx"), /inDuo \? "Arise To Do" : "Cooked"/);
+  assert.match(read("client/src/pages/fit/FitCircle.tsx"), /Join my workout circle on Todo Super App!/);
+  assert.match(read("client/src/pages/fit/FitSleepLab.tsx"), /inDuo \? "Todo Super App" : "Cooked"/);
 });
 
 test("the plain phone look keeps fitness pages and the App Store card grey, not violet", () => {
@@ -53,9 +53,9 @@ test("readiness never says you slept well when no sleep has been tracked", async
   assert.doesNotMatch(r.advice, /slept well/);
 });
 
-test("fitness pages inside Arise To Do don't send people to the old Cooked iPhone app", () => {
+test("fitness pages inside Todo Super App don't send people to the old Cooked iPhone app", () => {
   for (const f of ["FitSiri", "FitGym", "FitSleep", "FitApps", "FitOnboard", "FitHealth"]) assert.doesNotMatch(read(`client/src/pages/fit/${f}.tsx`), /Cooked iPhone app/, f);
-  assert.match(read("client/src/pages/fit/fitUi.tsx"), /export function AppName\(\) \{ return <>\{useContext\(InDuoCtx\) \? "Arise To Do" : "Cooked"\}<\/>; \}/);
+  assert.match(read("client/src/pages/fit/fitUi.tsx"), /export function AppName\(\) \{ return <>\{useContext\(InDuoCtx\) \? "Todo Super App" : "Cooked"\}<\/>; \}/);
 });
 
 test("Eat Out keeps the whole 'What should I order?' question in one card", () => {

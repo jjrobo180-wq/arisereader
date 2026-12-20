@@ -15,7 +15,7 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
     /** Files on their way to the phone (a recorded meeting), by file name. Kept until the phone has them. */
     @Published private(set) var sending: [String] = []
     private let key = "arise.watch.payload"
-    /** What to keep from a copy the iPhone sends, or nil to keep what's shown. Arise To Do sets it (Dec 13, 2026):
+    /** What to keep from a copy the iPhone sends, or nil to keep what's shown. Todo Super App sets it (Dec 13, 2026):
      *  the iPhone answers with the last copy it made, which can be hours older than the watch's own copy from the
      *  account, and taking it put back to-dos that had just been checked off on the watch. Other apps take it as is. */
     var fromPhone: (@MainActor ([String: Any]) -> [String: Any]?)?
@@ -73,7 +73,7 @@ final class AriseWatchLink: NSObject, ObservableObject, WCSessionDelegate {
         sending = WCSession.default.outstandingFileTransfers.map { $0.file.fileURL.lastPathComponent }
     }
 
-    /** Changes the watch's copy only: the app saves the change itself (Arise To Do saves to the account, Dec 13, 2026). */
+    /** Changes the watch's copy only: the app saves the change itself (Todo Super App saves to the account, Dec 13, 2026). */
     func changeLocal(_ change: (inout [String: Any]) -> Void) {
         var p = payload
         change(&p)

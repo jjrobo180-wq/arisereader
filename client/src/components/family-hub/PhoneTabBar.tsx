@@ -1,4 +1,4 @@
-// Arise To Do on a phone: a floating tab bar along the bottom (Home, Tasks, Add, Apps, You), the same
+// Todo Super App on a phone: a floating tab bar along the bottom (Home, Tasks, Add, Apps, You), the same
 // shape as the one in Podster. Apps opens the full app drawer (PhoneMenu); You opens a sheet with the
 // account and every setting. On a computer (lg and up) the sidebar is used instead, so this hides.
 import { useEffect, type ReactNode } from "react";
@@ -28,7 +28,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   /** Whether everything is saved, as the ⋯ menu said it. */ status?: ReactNode;
   youOpen: boolean; setYouOpen: (open: boolean) => void;
   /** Sits a little higher, e.g. while something else is pinned to the bottom. */ raise?: boolean;
-  /** LifeHub (Arise To Do, purple, sidebar from lg) or WorkHub (teal, sidebar from md). */ hub?: "life" | "work";
+  /** LifeHub (Todo Super App, purple, sidebar from lg) or WorkHub (teal, sidebar from md). */ hub?: "life" | "work";
   /** Shows the Arise Intelligence tab (in every hub; a hub without it adds it when it's tapped). */ ai?: boolean;
   /** The phone look (shared/hubLayout.ts PhoneLook, Dec 3, 2026): Plugins opens that look's menu (PhoneLookMenu)
    *  instead of the app drawer, the + takes the look's color, and Mac Finder and Night have their own You menus. */
@@ -53,7 +53,7 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
   const shut = () => { if (pluginsOpen && onPlugins) onPlugins(); if (youOpen) setYouOpen(false); };
   const tab = (active: boolean) => `relative flex min-h-12 min-w-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-semibold transition active:scale-90 ${active ? "text-white" : "text-white/60"}`;
   return <>
-    <nav aria-label={work ? "WorkHub" : "Arise To Do"} data-testid={id("tab-bar")} data-duo-chrome=""
+    <nav aria-label={work ? "WorkHub" : "Todo Super App"} data-testid={id("tab-bar")} data-duo-chrome=""
       data-phone-bar={look ?? undefined}
       className={`fixed inset-x-3 ${look && (pluginsOpen || youOpen) ? "z-[61]" : "z-[45]"} mx-auto flex max-w-md items-center gap-1 rounded-full ${darkYou ? "bg-[#2c2c2e]" : "bg-[#1c1c1e]"} px-2 py-1.5 shadow-[0_12px_32px_#00000055] ring-1 ring-white/10 ${phoneOnly} ${raise ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.5rem)]" : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>

@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { isNativeApp } from "@/lib/nativeApp";
 
-// "todo" is Arise To Do's (shown by components/GetTodoApp.tsx and on the To Do home page, public/educator.html).
+// "todo" is Todo Super App's (shown by components/GetTodoApp.tsx and on the To Do home page, public/educator.html).
 export type AppKey = "reader" | "todo";
 let cached: Record<AppKey, string> | null = null;
 let pending: Promise<Record<AppKey, string>> | null = null;

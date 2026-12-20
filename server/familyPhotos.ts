@@ -232,7 +232,7 @@ export function registerFamilyPhotosRoutes(app: Express, authMiddleware: Request
       const video = !!FP_VIDEO_TYPES[type];
       if (size > (video ? FP_MAX_VIDEO_BYTES : FP_MAX_PHOTO_BYTES) || thumbSize > FP_MAX_THUMB_BYTES) return res.status(413).json({ message: video ? "Keep each video under 300 MB." : "Keep each photo under 40 MB." });
       const [feed, limit] = await Promise.all([read(a.s.key), limitOf(a.s, userId)]);
-      if (feedBytes(feed) + size + thumbSize > limit) return res.status(413).json({ message: "Family Photos is out of space. Delete some posts, or get Arise To Do Unlimited for 50 GB.", code: "fp_storage_full" });
+      if (feedBytes(feed) + size + thumbSize > limit) return res.status(413).json({ message: "Family Photos is out of space. Delete some posts, or get Todo Super App Unlimited for 50 GB.", code: "fp_storage_full" });
       res.json({ ...(await uploadLinks(feedPrefix(a.s.key), ext, thumbSize > 0)), contentType: type });
     } catch (e: any) {
       console.error("[family-photos] upload link failed:", e?.message || e);
@@ -255,7 +255,7 @@ export function registerFamilyPhotosRoutes(app: Express, authMiddleware: Request
         const [feed, limit] = await Promise.all([read(a.s.key), limitOf(a.s, userId)]);
         if (feedBytes(feed) + c.media.reduce((n, m) => n + m.size, 0) > limit + 1024 * 1024) {
           await removeFiles(a.s.key, c.media.flatMap((m) => [m.path, ...(m.thumbPath ? [m.thumbPath] : [])]));
-          return res.status(413).json({ message: "Family Photos is out of space. Delete some posts, or get Arise To Do Unlimited for 50 GB.", code: "fp_storage_full" });
+          return res.status(413).json({ message: "Family Photos is out of space. Delete some posts, or get Todo Super App Unlimited for 50 GB.", code: "fp_storage_full" });
         }
         checked = { op: "post", id: op.id, caption: op.caption, media: c.media };
       }

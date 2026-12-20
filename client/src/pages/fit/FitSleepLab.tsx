@@ -114,9 +114,9 @@ export function summarize(epochs: Epoch[]): { stages: SleepStages; asleepMin: nu
 
 export function PillowTracker({ data, update, say, onClose }: { data: FitData; update: Update; say: (m: string) => void; onClose: () => void }) {
   const sched = data.sleep?.schedule;
-  // Inside Arise To Do: To Do's look and name (the owner, Dec 13, 2026); the Cooked app keeps its own.
+  // Inside Todo Super App: To Do's look and name (the owner, Dec 13, 2026); the Cooked app keeps its own.
   const duo = useContext(InDuoCtx);
-  const app = duo ? "Arise To Do" : "Cooked";
+  const app = duo ? "Todo Super App" : "Cooked";
   const [phase, setPhase] = useState<"setup" | "night">("setup");
   const [alarmOn, setAlarmOn] = useState(true);
   const [alarm, setAlarm] = useState(sched?.wake || "07:00");
@@ -295,7 +295,7 @@ export function SleepLab({ data, update, say }: { data: FitData; update: Update;
         <div className="flex items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px]" style={{ background: "linear-gradient(145deg,#6366f1,#3730a3)", color: "#fff" }}><Watch className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[16px] font-semibold leading-tight">Apple Watch</span><span className="block text-[12.5px] leading-snug" style={{ color: C.dim }}>{connected ? "Connected. Wear your watch to bed and nights, stages and heart data arrive on their own." : "Wear it to bed. Nights, deep and REM sleep and heart data come in from Apple Health."}</span></span></div>
         {native && !connected && <Btn kind="soft" className="mt-3 w-full" onClick={async () => { try { await connectHealth(); say("Apple Health connected."); } catch { say("Couldn't connect Apple Health."); } }}><Check className="h-4 w-4" />Connect Apple Health</Btn>}
-        {!native && <p className="mt-2 text-[12px]" style={{ color: C.dim }}>Open {inDuo ? "Arise To Do" : "Cooked"} on your iPhone to connect your watch.</p>}
+        {!native && <p className="mt-2 text-[12px]" style={{ color: C.dim }}>Open {inDuo ? "Todo Super App" : "Cooked"} on your iPhone to connect your watch.</p>}
       </div>
     </div>
     {open === "pillow" && <PillowTracker data={data} update={update} say={say} onClose={() => setOpen("")} />}

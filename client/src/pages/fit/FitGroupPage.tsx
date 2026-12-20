@@ -1,4 +1,4 @@
-// One Health & Fitness tab inside Arise To Do (Nov 25, 2026): a calm row of the tab's parts at the top, then the
+// One Health & Fitness tab inside Todo Super App (Nov 25, 2026): a calm row of the tab's parts at the top, then the
 // part that's open. Parts with a page of their own show here; the tools (camera, sleep sounds, coach...) open over
 // it, marked with an arrow. Which tabs and parts show is set in Edit (FitTabsEditor.tsx); shared/fitGroups.ts.
 import { useContext, useEffect, useRef, type ReactNode } from "react";
@@ -22,7 +22,7 @@ export function FitGroupPage({ group, parts, current, onPick, onTool, render, wa
   useEffect(() => { row.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [open]);
   // Workouts in a hub (Dec 7, 2026): the new look's underlined tab row, like Calendar and Para Team.
   const plain = useContext(FitPlainCtx);
-  // Sleep Score inside Arise To Do has its own tabs in the To Do look, with Sounds and Pillow tracking under Tonight
+  // Sleep Score inside Todo Super App has its own tabs in the To Do look, with Sounds and Pillow tracking under Tonight
   // (QuietSleep.tsx), so the old chip row above it goes (the owner, Dec 13, 2026).
   const duo = useContext(InDuoCtx);
   const ownTabs = duo && open === "sleep";

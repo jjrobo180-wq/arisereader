@@ -1,4 +1,4 @@
-// Arise To Do on the iPhone: checklist widgets you tap to check off, and the focus timer on the Lock Screen
+// Todo Super App on the iPhone: checklist widgets you tap to check off, and the focus timer on the Lock Screen
 // and in the Dynamic Island (a Live Activity). Swift is checked here by its text; the iOS builds compile it.
 import test from "node:test";
 import assert from "node:assert/strict";

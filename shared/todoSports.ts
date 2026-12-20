@@ -1,4 +1,4 @@
-// Sports (an Arise To Do plugin in every hub: LifeHub and FamilyHub section "sports", WorkHub tab "sports";
+// Sports (a Todo Super App plugin in every hub: LifeHub and FamilyHub section "sports", WorkHub tab "sports";
 // client/src/components/family-hub/Sports.tsx, server/todoSports.ts): the teams you follow, today's games with live
 // scores, the week ahead, recent results, and a short to-do list for the next game. Scores come from ESPN's public
 // scoreboard feed, fetched and cached by the server; this file holds the leagues, the feed's parsing and the plugin's

@@ -1,4 +1,4 @@
-// What can be changed from Arise To Do's Apple Watch app (native/duo-watch), on any hub (Life, Family, Work).
+// What can be changed from Todo Super App's Apple Watch app (native/duo-watch), on any hub (Life, Family, Work).
 // The owner, Dec 13, 2026: "I can't edit things, add things, mark off things, to-do list, notes… it needs a whole
 // new update". The watch now sends its changes straight to the account (server/watchDuo.ts), so they land even when
 // the hub isn't open on the phone; with no internet the phone applies the same changes (client pages). Both use

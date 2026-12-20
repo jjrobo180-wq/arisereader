@@ -1,4 +1,4 @@
-// Accountability (an Arise To Do app): shared/accountability.ts and the nudges in server/accountability.ts.
+// Accountability (a Todo Super App feature): shared/accountability.ts and the nudges in server/accountability.ts.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

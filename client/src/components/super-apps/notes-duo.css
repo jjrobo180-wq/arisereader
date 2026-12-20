@@ -1,4 +1,4 @@
-/* Arise Notes inside Arise To Do (NotesInDuo.tsx): To Do frames the page (its own header, menu and page
+/* Arise Notes inside Todo Super App (NotesInDuo.tsx): To Do frames the page (its own header, menu and page
    color), so Notes paints no backdrop or clock strip of its own, its headers sit in the page instead of
    sticking under the clock, and its colors are To Do's: the page, white cards with a hairline edge, the
    violet. Night follows To Do's Night (pages/todoNight.css). Only inside .an-in-duo. */

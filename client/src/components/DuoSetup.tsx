@@ -1,4 +1,4 @@
-// Arise To Do's first-run setup (Nov 2026): full-screen pages that actually set the app up, before the
+// Todo Super App's first-run setup (Nov 2026): full-screen pages that actually set the app up, before the
 // tour. Pick a look, pick goals, tell it your day (a routine of repeating reminders is made from it), then
 // pick your first apps. It always draws in day mode (on the page body, outside the hub's night mode and
 // theme), and nothing slides sideways. It respects Free's 3 plugins: every starter plugin uses one (only Calendar and
@@ -211,7 +211,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
     return lockPageScroll({ fixed: true });
   }, []);
   const page = <div onClickCapture={(e) => tapFeel(e.target)} data-backdrop-hold className="fixed inset-0 z-[9000] flex flex-col overflow-hidden bg-white pb-[max(14px,env(safe-area-inset-bottom))] pt-[var(--sat,env(safe-area-inset-top,0px))] text-[#111018] [color-scheme:light]"
-    style={SETUP_STYLE} data-light-island role="dialog" aria-modal="true" aria-label="Set up Arise To Do" data-testid="duo-setup">
+    style={SETUP_STYLE} data-light-island role="dialog" aria-modal="true" aria-label="Set up Todo Super App" data-testid="duo-setup">
     <style>{`
       .duo-time { -webkit-appearance: none; appearance: none; display: block; box-sizing: border-box; width: 7.25rem; min-width: 0; height: 36px; padding: 0 10px; border: 0; border-radius: 10px; background: #ebeaf2; color: #111018; font: 600 16px/36px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; text-align: center; }
       .duo-time::-webkit-date-and-time-value { text-align: center; }
@@ -236,7 +236,7 @@ export default function DuoSetup({ userId, layout, setLayout, plugins, setFamily
       {/* Only up and down, never sideways; each page is laid out to fit without scrolling. */}
       <div className="duo-page min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-5 pb-3 pt-1" key={step}>
         {step === "theme" && <>
-          {head("Pick your look", <>Arise To Do is the only app with themes like these. <b className="font-semibold text-[#111018]">New ones arrive every month</b>, and you can change yours any time.</>)}
+          {head("Pick your look", <>Todo Super App is the only app with themes like these. <b className="font-semibold text-[#111018]">New ones arrive every month</b>, and you can change yours any time.</>)}
           <div role="radiogroup" aria-label="Look" className="mt-5 grid grid-cols-2 gap-2.5">
             {SETUP_LOOKS.map((t) => { const on = onSetupLook(layout, t); return <button key={t.id} type="button" role="radio" aria-checked={on} data-testid={`setup-theme-${t.id}`}
               onClick={() => setLayout(t.kind === "menu" ? setMenuLook(layout, t.id as MenuLook) : setTheme(layout, t.id as HubThemeId))}

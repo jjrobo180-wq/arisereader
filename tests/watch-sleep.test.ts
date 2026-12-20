@@ -71,9 +71,9 @@ test("the server: the watch's payload carries Sleep, and a tap saves it", async 
   assert.match(readFileSync("server/routes.ts", "utf8"), /readFit: \(id\) => createSupabaseFitStore\(\)\.get\(id\),\n\s+saveFit: \(id, data\) => createSupabaseFitStore\(\)\.set\(id, cleanFit\(data\)\),/);
 });
 
-test("inside Arise To Do, Sleep Score and Premium use Arise's names and look", () => {
+test("inside Todo Super App, Sleep Score and Premium use Arise's names and look", () => {
   const plus = readFileSync("client/src/pages/fit/FitPlus.tsx", "utf8");
-  assert.match(plus, /const PREMIUM = duo \? "Arise To Do Unlimited" : "Cooked Fitness by Arise Premium";/);
+  assert.match(plus, /const PREMIUM = duo \? "Todo Super App Unlimited" : "Cooked Fitness by Arise Premium";/);
   assert.match(plus, /You have \{PLUS\}/);
   assert.match(plus, /const plainCtx = useContext\(FitPlainCtx\), duo = useContext\(InDuoCtx\);/, "both hooks always run");
   const lab = readFileSync("client/src/pages/fit/FitSleepLab.tsx", "utf8");

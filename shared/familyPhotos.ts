@@ -5,7 +5,7 @@
 // their own. People with an account can also join someone's feed from its link.
 //
 // The share link: the feed's owner can turn on a link. Anyone with it can see the feed and add photos with no
-// account (a guest gives a name). Videos, hearts and comments need a free Arise To Do account: someone signed
+// account (a guest gives a name). Videos, hearts and comments need a free Todo Super App account: someone signed
 // in who opens the link can join the feed and do everything a family member can, except manage the link.
 //
 // Where things live: photos and videos in the Drive bucket ("life-drive-photos", private, signed links only)
@@ -49,7 +49,7 @@ export const FP_MAX_PHOTO_BYTES = 40 * 1024 * 1024;
 export const FP_MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 export const FP_MAX_THUMB_BYTES = 2 * 1024 * 1024;
 /** What a guest sees when they try something that needs an account. */
-export const FP_ACCOUNT_WORDS = "Make a free Arise To Do account to share videos, heart and comment.";
+export const FP_ACCOUNT_WORDS = "Make a free Todo Super App account to share videos, heart and comment.";
 
 export const emptyFeed = (): FpFeed => ({ posts: [], joined: [], link: null, updatedAt: "" });
 

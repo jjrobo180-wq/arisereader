@@ -49,7 +49,7 @@ test("if iPhone lays the page out wider than the screen, the viewport is pinned 
   assert.match(main, /Math\.abs\(window\.innerWidth - wide\) < 2/);
 });
 
-test("Arise To Do is smaller through its type size, never the viewport, so a tapped text box can't zoom it", () => {
+test("Todo Super App is smaller through its type size, never the viewport, so a tapped text box can't zoom it", () => {
   // A viewport below 100% (even locked at 93%) draws a 16px text box at about 15px, and iPhone zooms in when it's tapped.
   const main = read("client/src/main.tsx");
   assert.doesNotMatch(main.replace(/\/\/.*$/gm, ""), /TODO_SCALE|initial-scale=0\.93/);

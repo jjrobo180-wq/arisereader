@@ -11,7 +11,7 @@ import type { Express, RequestHandler } from "express";
 import { cleanAppleToken, sendApplePush, type AppleMessage } from "./applePush";
 
 export const PODPLUS_TOPIC = "com.arisereader.podplus";
-/** Podster inside Arise To Do (client/src/components/super-apps/PodsterInDuo.tsx): the To Do iPhone app signs up
+/** Podster inside Todo Super App (client/src/components/super-apps/PodsterInDuo.tsx): the To Do iPhone app signs up
  *  its own token, saved as "todo:<token>", and its alerts go to To Do, opening Podster there. */
 export const TODO_PREFIX = "todo:";
 const todoToken = (saved: string) => (saved.startsWith(TODO_PREFIX) ? saved.slice(TODO_PREFIX.length) : null);
@@ -32,7 +32,7 @@ export type PodPushDeps = {
   };
   /** The newest episode of a show (from the podcast directory). */
   newest(showId: string): Promise<{ show: string; episodeId: string; title: string } | null>;
-  /** `topic` is the app it goes to: undefined for Arise To Do (the default), Podster's otherwise. */
+  /** `topic` is the app it goes to: undefined for Todo Super App (the default), Podster's otherwise. */
   send?: (token: string, m: AppleMessage, topic?: string) => Promise<{ ok: boolean; gone: boolean }>;
   /** The server is free to call Apple (nobody is waiting on it). */
   idle?: () => boolean;

@@ -24,7 +24,7 @@ import { AUTO_HIDE_REPORTS, cleanCouponInput, cleanDealInput, cleanReport, rankC
 import type { KV } from "./podcastDirectory";
 
 export const OSM_CREDIT = "Places © OpenStreetMap contributors (ODbL)";
-const UA = "AriseLocal/1.0 (+https://arisetodo.com; places for Arise To Do)";
+const UA = "AriseLocal/1.0 (+https://arisetodo.com; places for Todo Super App)";
 const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 
 export type LocalDeps = {

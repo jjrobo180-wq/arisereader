@@ -33,7 +33,7 @@ export function hubMoreGroups(o: {
       { id: "notification-settings", label: "Notification settings", detail: "Reminders on this phone and in the app", icon: <BellRing />, onClick: o.notificationSettings },
       // In the iPhone app: the first-run setup again, for anything skipped then.
       ...(isNativeApp() ? [{ id: "iphone-setup", label: "iPhone connections", detail: "Apple Health, Notifications, Calendar, Reminders", icon: <Smartphone />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) },
-        { id: "apple-health", label: "Apple Health", detail: "What Arise To Do reads from and saves to Health", icon: <HeartPulse />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
+        { id: "apple-health", label: "Apple Health", detail: "What Todo Super App reads from and saves to Health", icon: <HeartPulse />, onClick: () => window.dispatchEvent(new Event(IPHONE_SETUP_EVENT)) }] : []),
     ] },
     { title: "Settings", items: [
       { id: "fullscreen", label: "Full screen", detail: "Just the plugin, no menus", icon: <Maximize2 />, onClick: () => setFocusMode(true) },
@@ -52,7 +52,7 @@ export function hubMoreGroups(o: {
       ...(o.extra ?? []),
     ] },
     { title: "Help & account", items: [
-      { id: "walkthrough", label: "How to use Arise To Do", detail: "The quick tour again", icon: <HelpCircle />, onClick: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
+      { id: "walkthrough", label: "How to use Todo Super App", detail: "The quick tour again", icon: <HelpCircle />, onClick: () => window.dispatchEvent(new Event(WALKTHROUGH_EVENT)) },
       { id: "feedback", label: "Feedback & issues", detail: "Report a problem or send an idea", icon: <MessageSquareWarning />, onClick: () => window.dispatchEvent(new Event(OPEN_FEEDBACK_EVENT)) },
       { id: "privacy", label: "Account & privacy", detail: "Your account, data and deleting it", icon: <ShieldCheck />, onClick: o.privacy },
       { id: "signout", label: "Sign out", icon: <LogOut />, danger: true, onClick: o.signOut },

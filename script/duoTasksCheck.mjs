@@ -1,4 +1,4 @@
-// Arise To Do's Tasks, end to end in a real browser: the built app on arisetodo.com (served from dist/public),
+// Todo Super App's Tasks, end to end in a real browser: the built app on arisetodo.com (served from dist/public),
 // signed in, with a workspace shaped like a real one (script/fixtures/duo-workspace.json: titles blanked). It ticks a
 // task and quick-adds one, and checks each is saved to the server (a PUT of the workspace). Run by duo-tasks-check.yml.
 import { readFile, stat, mkdir, writeFile } from "node:fs/promises";

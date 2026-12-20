@@ -622,7 +622,7 @@ function TeacherHubPage() {
   const [more, setMore] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   /** The menu strip down the left side on a phone: shown, or tucked away behind a small tab. Remembered on this device. */
-  // In a pane of the Arise To Do split screen the menu starts tucked away (and that isn't remembered).
+  // In a pane of the Todo Super App split screen the menu starts tucked away (and that isn't remembered).
   const [rail, setRailState] = useState(() => { if (inDuoPane()) return false; try { return localStorage.getItem("arise-hub-rail") !== "closed"; } catch { return true; } });
   /** A WorkHub plugin (from the Plugin Kit) open as its own page. Picking any tab closes it. */
   const [kitOpen, setKitOpen] = useStayOnRefresh<string | null>("work-kit", null);
@@ -658,7 +658,7 @@ function TeacherHubPage() {
     return () => window.removeEventListener(OPEN_APPS_EVENT, show);
   }, []);
   const [youOpen, setYouOpen] = useState(false);
-  // Arise To Do: on the iPhone Duo's inner screen the header keeps its extra buttons in ⋯ More.
+  // Todo Super App: on the iPhone Duo's inner screen the header keeps its extra buttons in ⋯ More.
   const duo = useAriseDuo();
   const setRail = (open: boolean) => { setRailState(open); if (inDuoPane()) return; try { localStorage.setItem("arise-hub-rail", open ? "open" : "closed"); } catch { /* not remembered */ } };
   // The ⋯ menu (components/HubMoreMenu.tsx) closes itself on a tap outside it or Escape.
@@ -712,7 +712,7 @@ function TeacherHubPage() {
   }, [subMenu]);
   useEffect(() => { setLastInGroup((prev) => (prev[groupOf(tab).id] === tab ? prev : { ...prev, [groupOf(tab).id]: tab })); }, [tab]);
 
-  // WorkHub is for anyone with an adult account, personal Arise To Do accounts included —
+  // WorkHub is for anyone with an adult account, personal Todo Super App accounts included —
   // which is what the server has always said (hubAccessFor in shared/plans.ts: "Both hubs are for
   // anyone with an adult account"). This gate disagreed and turned those people away at the door.
   // What stays paid is the A.R.I.S.E. programs inside, not the hub itself.
@@ -738,7 +738,7 @@ function TeacherHubPage() {
     window.addEventListener(REMINDERS_CHANGED, again); document.addEventListener("visibilitychange", front);
     return () => { window.removeEventListener(REMINDERS_CHANGED, again); document.removeEventListener("visibilitychange", front); };
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Arise To Do Free: up to 3 App Store apps across WorkHub and LifeHub (shared/todoPlan.ts). A
+  // Todo Super App Free: up to 3 App Store apps across WorkHub and LifeHub (shared/todoPlan.ts). A
   // change that would add a 4th is held back here (so a save never fails over it), and the
   // upgrade box opens, at most once every ten minutes so a background refresh can't keep popping it.
   const todoPlan = useTodoPlan();
@@ -1012,10 +1012,10 @@ function TeacherHubPage() {
   // The Links widget: WorkHub's Link page, each link opening in Safari.
   useEffect(() => { const t = window.setTimeout(() => publishDuoLinks("work", workLinks.links || []), 1500); return () => window.clearTimeout(t); }, [workLinks]);
   useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos" || t.id === "duo.share.work", (taps) => {
-    // Share to Arise To Do (the iPhone share sheet), when WorkHub was picked: to-dos read from a screenshot.
+    // Share to Todo Super App (the iPhone share sheet), when WorkHub was picked: to-dos read from a screenshot.
     const shared = sharedTodos(taps, "work");
     if (shared.length) toasts.show(sharedMessage(shared.length, "work"), [{ label: "View", run: () => setTab("tasks") }]);
-    if (shared.length) setWorkspace((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: id(), title: s.title, dueDate: s.due, ...(s.time ? { dueTime: s.time } : {}), recurring: "", done: false, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Arise To Do` : ""].filter(Boolean).join("\n") }))] }));
+    if (shared.length) setWorkspace((p) => ({ ...p, tasks: [...p.tasks, ...shared.map((s) => ({ id: id(), title: s.title, dueDate: s.due, ...(s.time ? { dueTime: s.time } : {}), recurring: "", done: false, notes: [s.notes, s.source ? `From a ${s.source.toLowerCase()} shared to Todo Super App` : ""].filter(Boolean).join("\n") }))] }));
     const today = TODAY(), d = new Date(); d.setDate(d.getDate() + 1);
     const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     setWorkspace((p) => {
@@ -1245,7 +1245,7 @@ function TeacherHubPage() {
         <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <AlertTriangle className="mx-auto h-10 w-10 text-amber-500" />
           <h1 className="mt-4 text-2xl font-bold text-slate-950">This one's for grown-ups</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600">Arise WorkHub comes with any Arise To Do account — yours, a parent's or a teacher's. Student accounts are for reading, so sign in with an adult account to open it.</p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">Arise WorkHub comes with any Todo Super App account — yours, a parent's or a teacher's. Student accounts are for reading, so sign in with an adult account to open it.</p>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
             <GhostButton onClick={() => { logout(); goToSignIn(); }}><LogOut className="h-4 w-4" /> Sign out</GhostButton>
             <a href="#/signin?mode=signup" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-950 px-4 py-2 text-sm font-semibold text-white">Create an account</a>
@@ -1604,8 +1604,8 @@ function TeacherHubPage() {
           setWorkspace((prev) => { const had = prev.calendars.find((c) => isIphoneCalendar(c.url)); return replaceCalendarEvents(prev, { id: had?.id || id(), name: "iPhone Calendar", url: IPHONE_CALENDAR_URL, syncedAt: new Date().toISOString() }, events, id); });
           return events.length;
         }} />}
-      {/* After the first-run walkthrough: the To Do Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
-      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Arise To Do is free with 3 plugins and 5 free tries of the AI. To Do Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
+      {/* After the first-run walkthrough: the Todo Super App Unlimited pop-up, once (iPhone app only). The same one LifeHub shows. */}
+      {canUseHub && loaded && !loadError && !needsPlan && <AllAccessPopup userId={user.id} token={token} doneKey={`arise-walkthrough-v1:${user.id}`} intro={`Todo Super App is free with 3 plugins and 5 free tries of the AI. Todo Super App Unlimited unlocks all ${PLUGIN_COUNT_LABEL} plugins, Arise Intelligence and 50 GB of storage.`} />}
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}

@@ -1,4 +1,4 @@
-// Arise To Do ↔ Google (Classroom, Docs, Calendar, Gmail). Run with: npx tsx --test tests/google-connect.test.ts
+// Todo Super App ↔ Google (Classroom, Docs, Calendar, Gmail). Run with: npx tsx --test tests/google-connect.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -212,7 +212,7 @@ test("A page left open across an update reloads itself instead of showing Someth
   assert.match(src, /shouldAutoReload\(location\.hash \|\| location\.pathname, Date\.now\(\)\)/);
 });
 
-test("The iPhone app's loading screen and page title say Arise To Do, never To Duo (App Review 5.2.5)", async () => {
+test("The iPhone app's loading screen and page title say Todo Super App, never To Duo (App Review 5.2.5)", async () => {
   const fs = await import("node:fs");
   for (const f of ["client/todo-loading.html", "client/index.html", "client/public/privacy/index.html", "client/public/terms/index.html"]) {
     assert.ok(!/To Duo/.test(fs.readFileSync(f, "utf8")), f);

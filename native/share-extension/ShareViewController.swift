@@ -1,4 +1,4 @@
-// "Share to Arise To Do": the iPhone share sheet's Arise To Do button (a share extension, bundle id
+// "Share to Todo Super App": the iPhone share sheet's Todo Super App button (a share extension, bundle id
 // com.arisereader.arisetodo.share, added by .github/scripts/add_share_extension.rb).
 //
 // Share a screenshot of a text, an email or anything else (or some text, or a link) and it:
@@ -371,7 +371,7 @@ struct ShareSheet: View {
                     VStack(spacing: 12) {
                         Image(systemName: "text.viewfinder").font(.system(size: 44)).foregroundStyle(.secondary)
                         Text("No words found").font(.headline)
-                        Text("Share a screenshot, some text or a link, and Arise To Do turns it into to-dos.")
+                        Text("Share a screenshot, some text or a link, and Todo Super App turns it into to-dos.")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         Button("Close", action: close).buttonStyle(.bordered).padding(.top, 6)
                     }
@@ -380,7 +380,7 @@ struct ShareSheet: View {
                     VStack(spacing: 12) {
                         Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(accent)
                         Text(model.chosen.count == 1 ? "Added 1 to-do" : "Added \(model.chosen.count) to-dos").font(.title3.bold())
-                        Text("They're in \(model.hub == "work" ? "WorkHub" : "LifeHub") as soon as Arise To Do opens.")
+                        Text("They're in \(model.hub == "work" ? "WorkHub" : "LifeHub") as soon as Todo Super App opens.")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                     .padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -389,7 +389,7 @@ struct ShareSheet: View {
                     list
                 }
             }
-            .navigationTitle("Add to Arise To Do")
+            .navigationTitle("Add to Todo Super App")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close) }

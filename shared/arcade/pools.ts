@@ -1,4 +1,4 @@
-// Arise Arcade in the hubs (Dec 15, 2026): Arise To Do people (LifeHub, FamilyHub, WorkHub) play the same games as
+// Arise Arcade in the hubs (Dec 15, 2026): Todo Super App people (LifeHub, FamilyHub, WorkHub) play the same games as
 // Arise Reader's students, but the two never meet. A match belongs to one pool:
 //   - "reader": Arise Reader's students, as before (open tables, challenges between readers, coins and points).
 //   - "hub": grown-ups' hub accounts (To Do, parents, teachers, admins). They play the computer, or challenge someone

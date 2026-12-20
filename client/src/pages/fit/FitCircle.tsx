@@ -56,7 +56,7 @@ export function CircleSheet({ onClose, say, joinCode }: { onClose: () => void; s
   };
   const share = async (c: string) => {
     const link = circleLink(TODO_APP, c);
-    const text = `Join my workout circle on Arise To Do! We'll see each other's workouts and keep each other going. Open ${link} or enter code ${c} in Workout Friends.`;
+    const text = `Join my workout circle on Todo Super App! We'll see each other's workouts and keep each other going. Open ${link} or enter code ${c} in Workout Friends.`;
     try { if (navigator.share) { await navigator.share({ title: "Join my workout circle", text }); return; } } catch (e: any) { if (e?.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(text); say("Invite copied. Paste it in a text."); } catch { say(`The code is ${c}`); }
   };

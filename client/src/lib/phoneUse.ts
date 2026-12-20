@@ -1,6 +1,6 @@
 // When the app was last put away at night and first opened in the morning, for Health & Fitness's
 // sleep check-in (pages/fit/FitSleep.tsx, shared/fitSleep.ts morningGuess). Installed once for the
-// whole app (main.tsx), so using any part of Arise To Do counts, not only when Sleep is open.
+// whole app (main.tsx), so using any part of Todo Super App counts, not only when Sleep is open.
 // Stays on this phone; nothing is sent anywhere.
 import { phoneNight } from "@shared/fitSleep";
 

@@ -8,9 +8,9 @@ const read = (p: string) => readFileSync(p, "utf8");
 
 test("a report is a problem report the admin Inbox and email understand, with where it came from", () => {
   const t = feedbackText("bug", "  Save lost my task  ", { hub: "LifeHub", screen: "lifehub", device: "iPhone app" })!;
-  assert.match(t, /^\[REPORT A PROBLEM - Arise To Do · Bug\]\nSave lost my task\n\n— Sent from LifeHub · lifehub · iPhone app$/);
+  assert.match(t, /^\[REPORT A PROBLEM - Todo Super App · Bug\]\nSave lost my task\n\n— Sent from LifeHub · lifehub · iPhone app$/);
   // The Inbox's own pattern (components/admin/AdminInbox.tsx) reads it as a report.
-  assert.equal(/^\[REPORT A PROBLEM(?: - ([^\]]+))?\]\s*/i.exec(t)?.[1], "Arise To Do · Bug");
+  assert.equal(/^\[REPORT A PROBLEM(?: - ([^\]]+))?\]\s*/i.exec(t)?.[1], "Todo Super App · Bug");
   assert.equal(feedbackText("idea", "   ", { hub: "WorkHub" }), null);
   assert.equal(feedbackText("idea", "x".repeat(5000), { hub: "WorkHub" })!.length < 2200, true);
 });

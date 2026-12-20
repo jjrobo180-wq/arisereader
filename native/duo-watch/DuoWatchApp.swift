@@ -1,4 +1,4 @@
-// Arise To Do for Apple Watch: Life, Family and Work on your wrist, switched at the top.
+// Todo Super App for Apple Watch: Life, Family and Work on your wrist, switched at the top.
 // Rebuilt Dec 13, 2026 (the owner: "family is on two lines, I can't edit things, add things, mark off things, to-do
 // list, notes… it needs a whole new update"):
 //   · Saves straight to your account (server/watchDuo.ts) with the watch's own session from the phone, so a to-do
@@ -287,7 +287,7 @@ extension DuoSync {
      *  (server/watchDuo.ts, shared/watchSleep.ts), the same nights the phone shows. Answers with what to say. */
     func sleep(_ type: String, q: Int? = nil) async -> String {
         guard connected, let s = server, let url = URL(string: "\(s.url)/api/watch/duo/sleep") else {
-            return "Open Arise To Do on your iPhone once to connect your watch."
+            return "Open Todo Super App on your iPhone once to connect your watch."
         }
         // Shown at once; the account's copy follows.
         link.changeLocal { p in
@@ -308,7 +308,7 @@ extension DuoSync {
         do {
             let (data, res) = try await URLSession.shared.data(for: req)
             let code = (res as? HTTPURLResponse)?.statusCode ?? 0
-            if code == 401 { lostSession(); return "Open Arise To Do on your iPhone to connect your watch again." }
+            if code == 401 { lostSession(); return "Open Todo Super App on your iPhone to connect your watch again." }
             guard code == 200, let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { offline = true; return "That didn't save. Try again." }
             offline = false
             lastSaved = Date()
@@ -568,7 +568,7 @@ struct DuoWatchHome: View {
             List {
                 switcher.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 2, bottom: 4, trailing: 2))
                 if !h.sent {
-                    Text(hub == "work" ? "Open WorkHub on your iPhone once, and your work to-dos show up here." : "Open Arise To Do on your iPhone once, and your day shows up here.")
+                    Text(hub == "work" ? "Open WorkHub on your iPhone once, and your work to-dos show up here." : "Open Todo Super App on your iPhone once, and your day shows up here.")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else {
                     DuoSummary(h: h).listRowBackground(Color.clear)
@@ -672,7 +672,7 @@ struct DuoSyncNote: View {
             } else if sync.offline {
                 Label("No internet: changes go through your iPhone", systemImage: "iphone").font(.caption2).foregroundStyle(.secondary)
             }
-            AriseUpdatedNote(empty: "Open Arise To Do on your iPhone once, and your day shows up here.")
+            AriseUpdatedNote(empty: "Open Todo Super App on your iPhone once, and your day shows up here.")
         }
     }
 }

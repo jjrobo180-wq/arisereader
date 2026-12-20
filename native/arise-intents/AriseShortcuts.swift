@@ -1,7 +1,7 @@
 // Arise Intelligence through Siri, Spotlight, the Action Button and the Shortcuts app (app only).
-//   "Hey Siri, ask Arise To Do"            -> Siri asks what you want to know, then the app opens and answers out loud
-//   "Hey Siri, talk to Arise To Do"        -> the app opens in talk mode (it listens, answers out loud, listens again)
-//   "Open Arise Intelligence in Arise To Do"
+//   "Hey Siri, ask Todo Super App"            -> Siri asks what you want to know, then the app opens and answers out loud
+//   "Hey Siri, talk to Todo Super App"        -> the app opens in talk mode (it listens, answers out loud, listens again)
+//   "Open Arise Intelligence in Todo Super App"
 // Siri also knows the app as "Arise" and "Arise Intelligence" (INAlternativeAppNames, arisetodo/ios-app/configure-ios.py).
 import AppIntents
 import Foundation

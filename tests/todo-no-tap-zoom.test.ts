@@ -1,4 +1,4 @@
-// Arise To Do on the iPhone zoomed in whenever a text box was tapped (November 2026). The app shrank the page with
+// Todo Super App on the iPhone zoomed in whenever a text box was tapped (November 2026). The app shrank the page with
 // initial-scale=0.93, so a 16px text box drew at about 15px and iPhone zoomed to 100% to make it readable; the native
 // zoom guard only undid zoom above 1, so a zoom from 0.93 to exactly 1 stayed. Run with: npx tsx --test tests/todo-no-tap-zoom.test.ts
 import test from "node:test";

@@ -1,4 +1,4 @@
-// Phone-size screenshots of Arise To Do and Podster for checking layouts before an App Store release
+// Phone-size screenshots of Todo Super App and Podster for checking layouts before an App Store release
 // (.github/workflows/app-store-screens.yml). Serves the two built sites locally and opens them in an
 // iPhone-sized Chromium. Arise's hubs use the built-in sample profile (lib/sampleMode.ts), so no
 // account is needed; Podster reads the live Podster server for podcasts.

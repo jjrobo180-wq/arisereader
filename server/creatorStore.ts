@@ -517,7 +517,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     const site = (deps.appUrl && /arisetodo\.com/.test(deps.appUrl) ? deps.appUrl : SITE).replace(/\/$/, "");
     const s = await stripe("POST", "/checkout/sessions", {
       mode: "payment", client_reference_id: String(u), success_url: `${site}/bought/?session={CHECKOUT_SESSION_ID}`, cancel_url: `${site}/bought/?canceled=1`,
-      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name, description: tipTo ? "Thanks for what they make" : "From the Arise To Do Marketplace" } } } },
+      line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name, description: tipTo ? "Thanks for what they make" : "From the Todo Super App Marketplace" } } } },
       metadata: { arise_user: String(u), arise_buy: ids.join(","), arise_tip_to: tipTo ? String(tipTo) : "", arise_cents: String(cents) },
     });
     await kv.set(K.buyPend(u), [{ sid: String(s.id), at: now() }, ...(await get<Pend[]>(K.buyPend(u), []))].slice(0, 20));

@@ -322,7 +322,7 @@ export function registerMeetingPollRoutes(app: Express, authMiddleware: RequestH
   async function sendOneEmail(req: any, poll: PollRow, to: string, subject: string, html: string, note: Note): Promise<boolean> {
     emailsSent.fail(String(poll.teacher_id));
     if (poll.send_via === "mailbox" && deps.mailbox) {
-      const r = await deps.mailbox.send(poll.teacher_id, { to, subject, html, fromName: senderFor(req, poll), brand: "Arise To Do" });
+      const r = await deps.mailbox.send(poll.teacher_id, { to, subject, html, fromName: senderFor(req, poll), brand: "Todo Super App" });
       if (r.sent) return true;
       note.fellBack = true;
       note.reason = r.reconnect ? "reconnect" : "error";

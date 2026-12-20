@@ -1,4 +1,4 @@
-// Cooked, Cooked PT, Arise Notes and Podster inside Arise To Do, in a real browser (iPhone Safari's engine,
+// Cooked, Cooked PT, Arise Notes and Podster inside Todo Super App, in a real browser (iPhone Safari's engine,
 // and Chrome on a computer): the built app (dist/public) signed in with a To Do workspace shaped like a real
 // one. It opens the Plugin Store on its Super apps, then each plugin and every page in its row of pages, in
 // Day and in Night, and keeps screenshots and any page errors. Podster's podcasts come from the live site (read

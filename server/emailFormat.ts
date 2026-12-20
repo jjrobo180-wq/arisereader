@@ -29,8 +29,8 @@ export function siteHost(siteUrl: string): string {
  */
 export function emailDocument(subject: string, content: string, siteUrl: string = DEFAULT_SITE_URL, brand = ""): string {
   if (/<html[\s>]/i.test(content)) return content;
-  // Arise To Do's own emails point to its own site.
-  const url = brand === "Arise To Do" ? "https://arisetodo.com" : siteUrl.replace(/\/+$/, "") || DEFAULT_SITE_URL;
+  // Todo Super App's own emails point to its own site.
+  const url = brand === "Todo Super App" ? "https://arisetodo.com" : siteUrl.replace(/\/+$/, "") || DEFAULT_SITE_URL;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -41,7 +41,7 @@ export function emailDocument(subject: string, content: string, siteUrl: string 
 <body style="margin:0;padding:24px 12px;background-color:#f3f4f6;">
 ${content.trim()}
 <div style="max-width:600px;margin:16px auto 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#4b5563;text-align:center;">
-${brand === "Arise To Do" ? "Arise To Do: life, work and family in one app." : "Arise Reader is a reading site for students, teachers and families."}<br>
+${brand === "Todo Super App" ? "Todo Super App: life, work and family in one app." : "Arise Reader is a reading site for students, teachers and families."}<br>
 You got this email because of an account or a request on <a href="${escapeHtml(url)}" style="color:#4b5563;text-decoration:underline;">${escapeHtml(siteHost(url))}</a>.
 </div>
 </body>

@@ -51,14 +51,14 @@ if (isNativeApp() && nativeFlavor() === "reader") document.documentElement.class
 // apps instead of zoomed in. The viewport itself is left alone (changing it caused stuck zoom while typing).
 if (isNotesApp()) document.documentElement.classList.add("notes-app");
 
-// Arise To Do draws edge to edge (contentInset "never" in arisetodo/ios-app/capacitor.config.json): the hub's
+// Todo Super App draws edge to edge (contentInset "never" in arisetodo/ios-app/capacitor.config.json): the hub's
 // header grows up behind the clock and its bottom bars reach the bottom edge (todo-app.css).
 if (isNativeApp() && nativeFlavor() === "todo") {
   const html = document.documentElement;
   html.classList.add("todo-app");
   html.classList.add("todo-edge"); // the app now always draws edge to edge (capacitor.config.json)
 }
-// Arise To Do on a phone: everything a touch smaller, so more fits on screen. Done with the type size
+// Todo Super App on a phone: everything a touch smaller, so more fits on screen. Done with the type size
 // (html.todo-compact in todo-app.css: 93.75%), never with the viewport. Any viewport below 100% (even locked at 93%)
 // draws a 16px text box at about 15px, and iPhone zooms the page in when one is tapped. At 100% it has nothing to zoom to.
 const todoCompact = isNativeApp() && nativeFlavor() === "todo" && (() => {
@@ -98,7 +98,7 @@ if (isFitApp()) {
 
 // iPhone apps: the page is exactly as wide as the screen. If iPhone ever lays the page out wider than the
 // screen, the bars and cards run off the edge and the page drags sideways, so the viewport is pinned to the
-// screen's own width in pixels. Cooked and Arise To Do are left out: their page is meant to be wider than
+// screen's own width in pixels. Cooked and Todo Super App are left out: their page is meant to be wider than
 // the screen (laid out at 90% / 93%), and pinning it is exactly what made To Do jump to 100% while typing.
 if (window.location.protocol === "capacitor:" && !isFitApp()) {
   const meta = () => document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -124,7 +124,7 @@ installMediaUnlock();
 // Spoken lines everywhere use the AI voice, through the one unlocked player.
 configureAiVoice({ base: API_BASE, element: voiceElement });
 
-// A pane of the Arise To Do split screen: one shared floating button instead of each pane's own.
+// A pane of the Todo Super App split screen: one shared floating button instead of each pane's own.
 installDuoPaneBridge();
 
 // Old personal-account signup links must open the shared A.R.I.S.E. sign-in/

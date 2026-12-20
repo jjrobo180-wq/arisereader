@@ -7,7 +7,7 @@
 //    (runOnChange, called from each hub's save step), so there is no delay and no double run;
 //  - clock rules (a time of day, a day of the month, overdue tasks, a calendar event starting or ending) run on the
 //    server once a minute (server/hubAutomations.ts, runOnClock), so they work with the app closed.
-// Free accounts can keep FREE_AUTOMATIONS switched on across LifeHub and WorkHub; To Do Unlimited has no limit.
+// Free accounts can keep FREE_AUTOMATIONS switched on across LifeHub and WorkHub; Todo Super App Unlimited has no limit.
 // FamilyHub's automations don't count against anyone (like its plugins).
 
 export const FREE_AUTOMATIONS = 3;

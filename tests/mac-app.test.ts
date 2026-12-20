@@ -1,14 +1,14 @@
-// The Mac app (mac/): named Arise To Do like the iPhone app, with every hub in its Go menu.
+// The Mac app (mac/): named Todo Super App like the iPhone app, with every hub in its Go menu.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-test("the Mac app is called Arise To Do", () => {
+test("the Mac app is called Todo Super App", () => {
   const yml = read("mac/project.yml");
-  assert.match(yml, /PRODUCT_NAME: Arise To Do\n/);
-  assert.match(yml, /CFBundleDisplayName: Arise To Do\n/);
+  assert.match(yml, /PRODUCT_NAME: Todo Super App\n/);
+  assert.match(yml, /CFBundleDisplayName: Todo Super App\n/);
   assert.doesNotMatch(read("mac/AriseToDuo/AriseToDuoApp.swift"), /"Arise To Duo/);
 });
 

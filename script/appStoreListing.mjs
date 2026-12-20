@@ -1,4 +1,4 @@
-// Framed App Store screenshots for Arise To Do (.github/workflows/arisetodo-store-shots.yml).
+// Framed App Store screenshots for Todo Super App (.github/workflows/arisetodo-store-shots.yml).
 // Opens the built site's sample profile (lib/sampleMode.ts) in an iPhone-sized Chromium, then draws each
 // screen inside a phone frame with a headline on a colour wash. Output: listing/6.9/NN-name.png (1320x2868)
 // and listing/6.5/NN-name.png (1284x2778), plus listing/raw/*.png (the plain captures).

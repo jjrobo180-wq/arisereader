@@ -1,4 +1,4 @@
-// What the Arise To Do iPhone widgets draw (native/widget-extension/DuoDesigns.swift): the 40 designs for
+// What the Todo Super App iPhone widgets draw (native/widget-extension/DuoDesigns.swift): the 40 designs for
 // small, medium, large and the Lock Screen all read this one "board" of the person's tasks: the counts, the
 // tasks that matter now, this week and this month. Sent as a slot named "duo.board" next to the other slots.
 // Pure (apart from publishDuoBoard), so it's tested.
@@ -123,7 +123,7 @@ export function publishDuoLinks(hub: "life" | "work", links: { id: string; title
 
 /** The Life Score widgets (native/widget-extension/DuoScores.swift) read this one "duo.scores" slot (made by
  *  shared/lifeInsights.ts lifeWidgetData). */
-/** Arise To Do's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
+/** Todo Super App's food and fitness widgets (native/widget-extension/DuoFit.swift): one slot, "duo.fit". */
 export function publishFitWidgets(fit: import("@/lib/fitWidgets").FitWidgetData): void {
   publishRaw({ id: "duo.fit", title: "Health & Fitness", value: `${fit.food.left}`, fit });
 }

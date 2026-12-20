@@ -1,4 +1,4 @@
-// "Feedback & issues" in Arise To Do (the owner, Dec 13, 2026): anyone can report a problem or send an idea from the
+// "Feedback & issues" in Todo Super App (the owner, Dec 13, 2026): anyone can report a problem or send an idea from the
 // ⋯ menu or the You sheet in every hub. It goes to the admin Inbox as a problem report (server/routes.ts POST
 // /api/messages emails the admin; components/admin/AdminInbox.tsx shows it under Reports), and the admin's replies
 // come back in the same sheet.
@@ -14,7 +14,7 @@ export const FEEDBACK_MAX = 2000;
 /** Where it was sent from, so the admin can find the problem. */
 export type FeedbackPlace = { hub: string; screen?: string; device?: string };
 
-const PREFIX = /^\[REPORT A PROBLEM - Arise To Do · ([^\]]+)\]\s*/;
+const PREFIX = /^\[REPORT A PROBLEM - Todo Super App · ([^\]]+)\]\s*/;
 
 /** The message the admin Inbox reads as a problem report (its REPORT pattern). Null when there's nothing to send. */
 export function feedbackText(kind: FeedbackKind, body: string, place: FeedbackPlace): string | null {
@@ -22,7 +22,7 @@ export function feedbackText(kind: FeedbackKind, body: string, place: FeedbackPl
   if (!text) return null;
   const k = FEEDBACK_KINDS.find((x) => x.id === kind) ?? FEEDBACK_KINDS[3];
   const where = [place.hub, place.screen, place.device].map((s) => String(s || "").trim().slice(0, 80)).filter(Boolean).join(" · ");
-  return `[REPORT A PROBLEM - Arise To Do · ${k.short}]\n${text}${where ? `\n\n— Sent from ${where}` : ""}`;
+  return `[REPORT A PROBLEM - Todo Super App · ${k.short}]\n${text}${where ? `\n\n— Sent from ${where}` : ""}`;
 }
 
 export type FeedbackMessage = { id: number; senderType: string; messageText: string; createdAt: string };

@@ -31,20 +31,20 @@ test("App Review: no TestFlight wording, no locale-guessed purchase link, no upd
   assert.doesNotMatch(readFileSync("client/src/components/arise-notes/SettingsScreen.tsx", "utf8"), /Check for updates/);
 });
 
-test("No more All Access: the one paid plan is Arise To Do Unlimited", () => {
+test("No more All Access: the one paid plan is Todo Super App Unlimited", () => {
   const s = readFileSync("shared/allAccess.ts", "utf8");
-  assert.match(s, /name: "Arise To Do Unlimited"/);
+  assert.match(s, /name: "Todo Super App Unlimited"/);
   for (const f of ["client/src/components/AllAccessOffer.tsx", "client/src/components/hub-pieces/TodoPlan.tsx", "client/src/pages/AriseTodo.tsx", "client/src/pages/AllAccess.tsx", "server/aiMinutes.ts"])
     assert.doesNotMatch(readFileSync(f, "utf8").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""), /"[^"\n]*All Access[^"\n]*"/, f);
 });
 
 test("App Review: one paid plan, no ad stripping or trainer online-coaching payments in the iPhone app, honest permission sentences", () => {
   const plans = readFileSync("server/plans.ts", "utf8");
-  // A To Do Unlimited from before (monthly, yearly or an Admin trial) unlocks exactly what the subscription does.
+  // A Todo Super App Unlimited from before (monthly, yearly or an Admin trial) unlocks exactly what the subscription does.
   assert.match(plans, /for \(const kind of \["todo_unlimited", "todo_unlimited_year"\] as PlanKind\[\]\) \{\n\s+const g = await current\(kind, userId\);\n\s+if \(grantLive\(g, now\(\)\)\) return \{ live: true, admin: false, grant: g \};/);
   assert.doesNotMatch(plans, /Every Arise app's paid tier/);
   const offer = readFileSync("client/src/components/AllAccessOffer.tsx", "utf8");
-  assert.match(offer, />Everything in Arise To Do\. Signing up is free, with 3 plugins and \{ALL_ACCESS\.freeAiTries\} free tries of the AI\.</);
+  assert.match(offer, />Everything in Todo Super App\. Signing up is free, with 3 plugins and \{ALL_ACCESS\.freeAiTries\} free tries of the AI\.</);
   assert.doesNotMatch(offer, /every Arise app/i);
   assert.match(offer, /ALL_ACCESS\.perks\.filter\(\(p\) => !\(isNativeApp\(\) && p\.app === "Arise Podcasts"\)\)/);
   // Podster plays episodes as published in the iPhone app: no ad skipping, no ad-free copies, nothing selling it.
