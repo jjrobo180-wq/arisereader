@@ -1,6 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
 import { HUB_RAIL_WIDTH, tuckHubMenu } from "@/components/HubMenuToggle";
+import { phoneMargins } from "@shared/hubFillMath";
 
 /** An app that fills the hub's whole page area (Arise Mail, Arise Messenger's looks), so it blends into the page
  *  instead of sitting in a box.
@@ -55,8 +56,18 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
       const strip = shown(document.querySelector<HTMLElement>(".plm-side"));
       const tabs = shown(document.querySelector<HTMLElement>('nav[data-testid$="tab-bar"]'));
       const top = el.getBoundingClientRect().top + window.scrollY;
-      put("ml", (inLeft - (strip ? strip.right : 0)) / z);
-      put("mr", (window.innerWidth - inRight) / z);
+      // Corrects itself, like the computer's "left" above: from where the app really sits now, not only from where its
+      // parent was. A parent measured mid-slide (a page opening), or a page drawn smaller, left the app far past the
+      // screen's left edge, its list cut off (the owner, Dec 19, 2026). It always ends at the screen's edges (or the
+      // strip), never wider than the screen.
+      const m = phoneMargins({
+        z, screenW: window.innerWidth, edgeL: strip ? strip.right : 0, inLeft, inRight,
+        self: el.getBoundingClientRect(),
+        curL: parseFloat(html.style.getPropertyValue(`--${prefix}-ml`)) || 0,
+        curR: parseFloat(html.style.getPropertyValue(`--${prefix}-mr`)) || 0,
+      });
+      put("ml", m.ml);
+      put("mr", m.mr);
       put("h", (window.innerHeight - top) / z);
       put("pb", (tabs ? window.innerHeight - tabs.top + 8 : 0) / z);
       paint();
@@ -95,8 +106,14 @@ export function useHubFill(root: RefObject<HTMLElement>, on: boolean, { attr, pr
     seen.observe(html, { attributes: true, attributeFilter: ["data-hub-menu-hidden"] });
     const later = [300, 600, 1200, 2500, 5000].map((ms) => window.setTimeout(fit, ms));
     window.addEventListener("resize", fit);
+    // A page sliding in, or anything else that moves it without resizing it: placed again once it has stopped.
+    const settled = () => fit();
+    document.addEventListener("transitionend", settled, true);
+    document.addEventListener("animationend", settled, true);
+    window.addEventListener("pageshow", settled);
     return () => {
       cancelAnimationFrame(raf); cancelAnimationFrame(paintRaf); inside.disconnect(); later.forEach((t) => window.clearTimeout(t)); watch?.disconnect(); seen.disconnect(); window.removeEventListener("resize", fit);
+      document.removeEventListener("transitionend", settled, true); document.removeEventListener("animationend", settled, true); window.removeEventListener("pageshow", settled);
       html.removeAttribute(attr);
       tuckHubMenu(false);
       for (const n of names) html.style.removeProperty(n);
