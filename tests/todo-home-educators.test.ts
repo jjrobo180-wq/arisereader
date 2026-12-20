@@ -15,7 +15,7 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   for (const w of ["Meal tracking", "Workouts", "Arise Bank", "Docs", "Sheets", "Slides", "Mail", "Messenger"]) assert.ok(home.includes(w), w);
   assert.match(home, /href="\/app#\/signin\?create">Start free/);
   assert.ok(!/teacher-signup|parent-signup/.test(home), "the sign-up buttons make a Todo Super App account, not an Arise Reader one");
-  assert.match(readFileSync("client/src/pages/SignIn.tsx", "utf8"), /\[\?&\]create\\b\/\.test\(window\.location\.hash\) && \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i/);
+  assert.match(readFileSync("client/src/pages/SignIn.tsx", "utf8"), /\[\?&\]create\\b\/\.test\(window\.location\.hash\) && \/\^\(www\\\.\)\?\(arisetodo\|todosuperapp\)\\\.com\$\/i/);
   assert.ok(!/href="\/(?:iphone-duo|teacher-to-do-app|for)\//.test(home), "the removed pages aren't linked (Dec 8, 2026)");
   assert.match(home, /Arise Reader is free for every student/);
   // Dec 8, 2026: the owner took these off the homepage.

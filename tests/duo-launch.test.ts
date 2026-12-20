@@ -116,3 +116,36 @@ test("the preview picture draws all ten, so they can be checked against the prot
   assert.ok(read("native/widget-extension/preview/RenderPreviews.swift").includes('app == "duolaunch" ? ImageRenderer(content: AnyView(DuoLaunchSheet()))'));
   assert.ok(read(".github/workflows/widget-sim-diag.yml").includes('"$RUNNER_TEMP/render" duolaunch'));
 });
+
+// The same ten on the app's own Home (the owner, Dec 20, 2026: "make the new widgets available for a widget option on
+// the app"): the Widgets board in LifeHub, FamilyHub and WorkHub offers them under Quick launch.
+test("the ten are on the app's Widgets board too, full size, with every button opening its place", async () => {
+  const { WIDGET_DEFS, WIDGET_GROUPS, cleanWidgets, isLaunchWidget } = await import("../shared/widgets");
+  const launch = WIDGET_DEFS.filter((d) => d.group === "Quick launch");
+  assert.deepEqual(launch.map((d) => d.id), ["launch-grid", "launch-today", "launch-command", "launch-lilac", "launch-bento", "launch-agenda", "launch-greeting", "launch-type", "launch-hubs", "launch-focus"]);
+  assert.equal(WIDGET_GROUPS[0], "Quick launch");
+  assert.ok(launch.every((d) => d.size === "full" && isLaunchWidget(d.id)));
+  // Always full size; the other widgets never are.
+  assert.deepEqual(cleanWidgets([{ id: "a", type: "launch-bento", theme: "classic", size: "small" }, { id: "b", type: "analog", theme: "classic", size: "full" }]).map((w) => w.size), ["full", "small"]);
+  const faces = read("client/src/components/widgets/LaunchFaces.tsx");
+  for (const d of launch) assert.ok(faces.includes(`"${d.id}": `), d.id);
+  // Every button goes where the iPhone widget's goes (DuoLaunch.swift LaunchItem.url).
+  for (const [b, where] of [["mail", '{ to: "pro", app: "mail" }'], ["messages", '{ to: "teamchat" }'], ["notetaker", '{ to: "pro", app: "notetaker" }'], ["classroom", '{ to: "pro", app: "classroom" }'],
+    ["boards", '{ to: "pro", app: "kanban" }'], ["store", '{ to: "market" }'], ["plugins", '{ to: "store" }'], ["ai", '"ai"'], ["templates", '{ to: "templates" }'], ["search", '{ to: "search" }'], ["you", '{ to: "you" }'], ["settings", '{ to: "settings" }']])
+    assert.ok(faces.includes(`${b}: ${where}`), b);
+  const board = read("client/src/components/widgets/WidgetBoard.tsx");
+  assert.ok(board.includes('full: "col-span-2 row-span-4"') && board.includes("<LaunchWidget type={w.type} inert={arranging} />"));
+  assert.ok(board.includes("{arranging && !isLaunchType(w.type) && ("), "no resize handle: they're always full size");
+  // Each hub hands over its tasks, events and check-off.
+  assert.ok(read("client/src/pages/AriseTodo.tsx").includes('setLaunchHub(familySpace ? "family" : "life", { board, events, check: (id) => launchToggle.current(id) });'));
+  assert.ok(read("client/src/pages/TeacherHub.tsx").includes('setLaunchHub("work", { board, events, check: (tid) =>'));
+});
+
+test("a launch button's address is the hub's own ?go= address", () => {
+  // LaunchFaces.tsx's launchHash builds it with widgetGoHash, the same address an iPhone widget tap opens.
+  const faces = read("client/src/components/widgets/LaunchFaces.tsx");
+  assert.ok(faces.includes('const go: WidgetGo = { kind: "go", hub, to: w.to as WidgetGo["to"], view: extra.view ?? "", task: extra.task ?? "", ...(w.app ? { app: w.app } : {}) };'));
+  assert.ok(faces.includes("return widgetGoHash(go);") && faces.includes("if (hash === null) { openAi(); return; }"));
+  assert.equal(widgetGoHash({ kind: "go", hub: "work", to: "pro", view: "", task: "", app: "mail" }), "#/workhub?go=pro&app=mail");
+  assert.equal(widgetGoHash({ kind: "go", hub: "life", to: "tasks", view: "", task: "t1" }), "#/lifehub?go=tasks&task=t1");
+});

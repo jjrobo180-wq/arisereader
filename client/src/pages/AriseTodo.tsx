@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type ComponentType } from "react";
+import { setLaunchHub } from "@/lib/launchBoard";
 import { openMailLater } from "@/lib/mailOpen";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
@@ -1535,6 +1536,21 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     document.addEventListener("visibilitychange", run);
     return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", run); };
   }, [user?.id, token, custom, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The quick launch widgets on this hub's own Home (Widgets board, components/widgets/LaunchFaces.tsx): the same
+  // board the iPhone widgets read, today's events, and a way to check a task off from the widget.
+  const launchToggle = useRef<(id: string) => void>(() => {});
+  launchToggle.current = (id: string) => { const t = data.tasks.find((x) => x.id === id); if (t && !t.done) toggleDone(t); };
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const listName = (id: string) => data.lists.find(l => l.id === id)?.name;
+      const live = data.tasks.filter(x => !x.archived);
+      const board = duoBoard(live.map(x => ({ id: x.id, title: x.title, due: x.due, time: x.time, done: x.done, listName: listName(x.listId) })),
+        data.lists.map(l => ({ name: l.name, color: l.color, count: live.filter(x => !x.done && x.listId === l.id).length })), currentDay);
+      const events = homeWidget(family, new Date()).events.filter((e) => !e.past).map((e) => ({ time: e.time, title: e.title, color: e.color }));
+      setLaunchHub(familySpace ? "family" : "life", { board, events, check: (id) => launchToggle.current(id) });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [family, data.tasks, data.lists, currentDay, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   // Circles tapped on the To-do and Chore checklist widgets: saved as done when the app opens.
   useEffect(() => watchHubWidgetTaps((t) => t.id !== "duo.worktodos" && t.id !== "duo.share.work", (taps) => {
     // Share to Todo Super App (the iPhone share sheet): to-dos read from a screenshot, text or link.

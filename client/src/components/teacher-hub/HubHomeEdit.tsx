@@ -45,9 +45,9 @@ const CAP: Record<HomeSize, string> = { small: "max-h-[26rem] overflow-y-auto ov
 // Edit mode shows each part at its real size, so every widget in it stays visible while you arrange.
 const PREVIEW: Record<HomeSize, string> = { small: "aspect-square", medium: "h-36", large: "h-52" };
 /** A widget on Home: its width by its own size, and a fixed height like on the Widgets board. */
-const W_SPAN: Record<WidgetSize, string> = { small: "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-4", wide: "col-span-full md:col-span-10 xl:col-span-8", large: "col-span-full md:col-span-10 xl:col-span-8" };
-const W_HEIGHT: Record<WidgetSize, string> = { small: WIDGET_ROW, wide: WIDGET_ROW, large: `calc(2 * ${WIDGET_ROW} + 0.75rem)` };
-const W_TO_HOME: Record<WidgetSize, HomeSize> = { small: "small", wide: "medium", large: "large" };
+const W_SPAN: Record<WidgetSize, string> = { small: "col-span-3 sm:col-span-4 md:col-span-5 xl:col-span-4", wide: "col-span-full md:col-span-10 xl:col-span-8", large: "col-span-full md:col-span-10 xl:col-span-8", full: "col-span-full md:col-span-10 xl:col-span-8" };
+const W_HEIGHT: Record<WidgetSize, string> = { small: WIDGET_ROW, wide: WIDGET_ROW, large: `calc(2 * ${WIDGET_ROW} + 0.75rem)`, full: `calc(4 * ${WIDGET_ROW} + 2.25rem)` };
+const W_TO_HOME: Record<WidgetSize, HomeSize> = { small: "small", wide: "medium", large: "large", full: "large" };
 const HOME_TO_W: Record<HomeSize, WidgetSize> = { small: "small", medium: "wide", large: "large" };
 /** The widgets a hub keeps on Home, so each one can be its own part (see shared/hubLayout's widgetHomeId). */
 export type HomeWidgets = { items: unknown; setItems: (update: (items: WidgetItem[]) => WidgetItem[]) => void; makeId: () => string };

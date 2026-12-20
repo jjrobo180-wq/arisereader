@@ -34,10 +34,13 @@ export const themeOf = (id: string | undefined): WidgetTheme => WIDGET_THEMES.fi
 
 // ── Catalog ──────────────────────────────────────────────────────────────────
 
-export type WidgetGroup = "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
-export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
-export type WidgetSize = "small" | "wide" | "large";
+export type WidgetGroup = "Quick launch" | "Clocks" | "Calendars" | "Countdowns" | "Fun" | "Focus" | "Links";
+export const WIDGET_GROUPS: readonly WidgetGroup[] = ["Quick launch", "Clocks", "Calendars", "Countdowns", "Fun", "Focus", "Links"];
+/** "full": the quick launch widgets' own size, tall like the iPhone's full-screen widget (two columns, four rows). */
+export type WidgetSize = "small" | "wide" | "large" | "full";
 export const WIDGET_SIZES: { id: WidgetSize; label: string }[] = [{ id: "small", label: "Small" }, { id: "wide", label: "Wide" }, { id: "large", label: "Large" }];
+/** The quick launch widgets (Dec 20, 2026): the iPhone Home Screen's ten full-screen designs, on the app's own Home too. */
+export const isLaunchWidget = (type: string) => type.startsWith("launch-");
 
 /** What a widget can be set up with. */
 export type WidgetOption = "label" | "date" | "tz" | "tz3" | "workday" | "bells" | "text" | "minutes" | "dice";
@@ -52,6 +55,17 @@ export type WidgetDef = {
 };
 
 export const WIDGET_DEFS: readonly WidgetDef[] = [
+  // Quick launch (the iPhone's full-screen widgets, client/src/components/widgets/LaunchFaces.tsx): every button opens its place.
+  { id: "launch-grid", name: "Launcher grid", group: "Quick launch", blurb: "Sixteen apps, Add a task and what's next.", size: "full", theme: "classic", options: [], mood: "both" },
+  { id: "launch-today", name: "Today + shortcuts", group: "Quick launch", blurb: "Today's tasks to tick off, with Task, Mail, Messages and Ask AI.", size: "full", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-command", name: "Command center", group: "Quick launch", blurb: "Ask Arise anything, and eight places with their counts.", size: "full", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-lilac", name: "Lilac list", group: "Quick launch", blurb: "Inbox, tasks, messages and more as a tidy list.", size: "full", theme: "classic", options: [], mood: "both" },
+  { id: "launch-bento", name: "Bento", group: "Quick launch", blurb: "Big tiles: tasks due, mail, chat, what's next and Record.", size: "full", theme: "classic", options: [], mood: "both" },
+  { id: "launch-agenda", name: "Agenda + launcher", group: "Quick launch", blurb: "Today's events with eight apps underneath.", size: "full", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-greeting", name: "Greeting + dock", group: "Quick launch", blurb: "A hello, your counts, the latest mail and a dock.", size: "full", theme: "classic", options: [], mood: "fun" },
+  { id: "launch-type", name: "Minimal type", group: "Quick launch", blurb: "Big words, nothing else. Tap one to open it.", size: "full", theme: "classic", options: [], mood: "serious" },
+  { id: "launch-hubs", name: "Hub switcher", group: "Quick launch", blurb: "Life, Family and Work, and every app in this hub.", size: "full", theme: "classic", options: [], mood: "both" },
+  { id: "launch-focus", name: "Focus", group: "Quick launch", blurb: "Your progress, the next task with Done, and the rest.", size: "full", theme: "classic", options: [], mood: "serious" },
   // Clocks
   { id: "analog", name: "Classic clock", group: "Clocks", blurb: "A clock face with numbers and a sweeping second hand.", size: "small", theme: "classic", options: [], mood: "both" },
   { id: "analog-minimal", name: "Minimal clock", group: "Clocks", blurb: "Clean tick marks, thin hands, no numbers.", size: "small", theme: "midnight", options: [], mood: "serious" },
@@ -143,7 +157,8 @@ export function cleanWidgets(raw: unknown): WidgetItem[] {
     const item: WidgetItem = {
       id, type: def.id,
       theme: WIDGET_THEMES.some((t) => t.id === x.theme) ? String(x.theme) : def.theme,
-      size: WIDGET_SIZES.some((s) => s.id === x.size) ? (x.size as WidgetSize) : def.size,
+      // A quick launch widget is always full size; the others never are.
+      size: def.size === "full" ? "full" : WIDGET_SIZES.some((s) => s.id === x.size) ? (x.size as WidgetSize) : def.size,
     };
     if (def.options.includes("label") && text(x.label, 60)) item.label = text(x.label, 60);
     if (def.options.includes("date") && isDate(x.date)) item.date = x.date;

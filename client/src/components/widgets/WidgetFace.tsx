@@ -1,6 +1,7 @@
 // What each widget looks like: one face per widget type, drawn in the widget's theme and size.
 // Faces read the time from `now` (the board ticks it once a second) and never save anything,
 // except Today's one thing, which reports a tick through onChange.
+import { LaunchWidget, isLaunchType } from "./LaunchFaces";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   DAY_COLORS, DAY_EMOJIS, DECISIONS, FORTUNES, binaryDigits, cityOf, countdownTo, dayKey, dayOfYear, daysInYear, handAngles, isoWeek, monthGrid,
@@ -548,6 +549,7 @@ function OneThingFace({ t, item, now, size, onChange }: FaceProps & { t: WidgetT
 
 export function WidgetFace(props: FaceProps) {
   const { item, theme: t, now, size } = props;
+  if (isLaunchType(item.type)) return <LaunchWidget type={item.type} />;
   switch (item.type) {
     case "analog": return <AnalogFace t={t} now={now} />;
     case "analog-minimal": return <AnalogFace t={t} now={now} minimal />;

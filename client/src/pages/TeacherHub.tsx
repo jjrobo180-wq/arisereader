@@ -1,4 +1,5 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { setLaunchHub } from "@/lib/launchBoard";
 import { refreshLaunchWidget } from "@/lib/duoLaunch";
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import { useAppFeel } from "@/lib/appFeel";
@@ -1009,6 +1010,24 @@ function TeacherHubPage() {
     document.addEventListener("visibilitychange", run);
     return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", run); };
   }, [user?.id, token]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The quick launch widgets on WorkHub's own Home (Widgets board, components/widgets/LaunchFaces.tsx): WorkHub's board,
+  // today's events, and a way to check a to-do off from the widget.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const live = (workspace.tasks || []).filter((x) => !x.archived);
+      const lists = workspace.taskLists || [];
+      const listName = (lid?: string) => lists.find((l) => l.id === lid)?.name;
+      const today = TODAY();
+      const board = duoBoard(live.map((x) => ({ id: x.id, title: x.title, due: x.dueDate || "", time: x.dueTime || "", done: x.done, listName: listName(x.listId) })),
+        lists.map((l) => ({ name: l.name, color: l.color, count: live.filter((x) => !x.done && x.listId === l.id).length })), today, 0, "work");
+      const nowHm = `${String(new Date().getHours()).padStart(2, "0")}:${String(new Date().getMinutes()).padStart(2, "0")}`;
+      const events = (workspace.events || []).filter((e) => e.date === today && (!e.start || (e.end || e.start) >= nowHm))
+        .sort((a, b) => (a.start || "").localeCompare(b.start || ""))
+        .map((e) => ({ time: e.start ? clock12(e.start) : "All day", title: e.title, color: "#6D5DF6" }));
+      setLaunchHub("work", { board, events, check: (tid) => setWorkspace((p) => { const task = p.tasks.find((x) => x.id === tid); return task && !task.done ? { ...p, tasks: toggleTask(p.tasks, tid, TODAY()).tasks } : p; }) });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [workspace.tasks, workspace.taskLists, workspace.events]); // eslint-disable-line react-hooks/exhaustive-deps
   // The Links widget: WorkHub's Link page, each link opening in Safari.
   useEffect(() => { const t = window.setTimeout(() => publishDuoLinks("work", workLinks.links || []), 1500); return () => window.clearTimeout(t); }, [workLinks]);
   useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos" || t.id === "duo.share.work", (taps) => {
