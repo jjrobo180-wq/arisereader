@@ -29,7 +29,7 @@ function route(p: any): string {
     }
     case "section": case "layer": case "widget": case "tab": return "hub data (Plugin data + data_*) and open_app";
     case "fitPart": return "fitness data (fit.* + log_food/log_workout…)";
-    case "notesApp": case "sheetsApp": case "driveApp": case "dropApp": case "brief": case "assistant": case "assistantPro": case "connection": case "app": return "open_app / add_plugin";
+    case "notesApp": case "sheetsApp": case "driveApp": case "dropApp": case "brief": case "tips": case "assistant": case "assistantPro": case "connection": case "app": return "open_app / add_plugin";
     default: return "";
   }
 }

@@ -33,6 +33,8 @@ import { hubThemeOf } from "@shared/appThemes";
 import { HubSearch, HubSearchButton, type HubSearchEntry } from "@/components/HubSearch";
 import { STORE_KIND } from "@shared/hubSearch";
 import { DailyBrief, useMorningBrief } from "@/components/DailyBrief";
+import { AriseTips } from "@/components/AriseTips";
+import { Lightbulb as TipsBulb } from "lucide-react";
 import { buildWorkBrief } from "@shared/dailyBrief";
 import { foldMenu, type MenuEntry, type MenuFolder } from "@shared/hubLayout";
 import { dropInMenu, moveInMenu, orderMenu, saveMenuOrder } from "@shared/menuOrder";
@@ -1117,6 +1119,9 @@ function TeacherHubPage() {
   const [linksOpen, setLinksOpen] = useState(false);
   const hubReady = canUseHub && loaded && !loadError && !needsPlan;
   const pollAnswers = usePollAnswers(token, user?.id, hubReady);
+  // Arise Tips (components/AriseTips.tsx): on in every hub until removed (Dec 20, 2026).
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const tipsOn = !(workspace as any).tipsOff;
   const [briefOpen, setBriefOpen] = useMorningBrief("work", TODAY(), loaded && !loadError && !needsPlan && !(workspace as any).briefOff && !!user && walkthroughDone(user.id));
   const listPhone = across ? "snap-x gap-1 overflow-x-auto" : "h-full touch-pan-y flex-col gap-1 overflow-y-auto overscroll-contain px-1 py-1.5";
   /** A reminder added from the pop-up lands on another screen, so say where it went. */
@@ -1330,6 +1335,7 @@ function TeacherHubPage() {
           if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
           // The Widgets board is a part of Home: adding it shows that part, removing it hides it again.
           setWorkspace((prev) => (p.target.kind === "brief" ? { ...prev, briefOff: !on }
+            : p.target.kind === "tips" ? { ...prev, tipsOff: !on }
             : (p.target.kind === "sheetsApp" || p.target.kind === "officeApp") ? { ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, on) }
             : p.target.kind === "driveApp" ? { ...prev, driveInstalled: on }
             : p.target.kind === "dropApp" ? { ...prev, dropInstalled: on }
@@ -1461,6 +1467,7 @@ function TeacherHubPage() {
     const dateWord = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
     for (const g of menu) for (const t of groupTabs(g.id, visible, seeAll)) out.push({ id: `tab-${t}`, kind: "Section", icon: tabIcon(t), title: TAB_META.find((m) => m.id === t)?.label || t, sub: groupLabel(g.id, visible), open: () => goTab(t) });
     // Only when the Daily Brief app is added (App Store), so searching can't open something removed.
+    if (tipsOn) out.push({ id: "tips", kind: "Section", title: "Arise Tips", sub: "A tip of the day and every tip", keywords: "tips help how to learn tricks", icon: <TipsBulb className="h-4 w-4" />, open: () => setTipsOpen(true) });
     if (!(workspace as any).briefOff) out.push({ id: "brief", kind: "Section", title: "Daily Brief", sub: "Today at a glance", keywords: "morning summary today brief", icon: <Sun className="h-4 w-4" />, open: () => setBriefOpen(true) });
     out.push({ id: "customize", kind: "Section", title: "Customize", sub: "Menu, folders and Home", keywords: "settings layout", icon: <Settings2 className="h-4 w-4" />, open: () => setCustomize(true) });
     out.push({ id: "notify", kind: "Section", title: "Notification settings", sub: "Morning summary, heads-ups and vacation mode", keywords: "notifications reminders alerts push phone bell vacation holiday break away out of office pause", icon: <Bell className="h-4 w-4" />, open: () => setNotifyOpen(true) });
@@ -1482,7 +1489,7 @@ function TeacherHubPage() {
     if (dropPlugin) out.push({ id: "drop-app", kind: "App", title: dropPlugin.name, sub: dropPlugin.tagline, color: dropPlugin.color, open: () => { closeApps(); setDropOpen(true); } });
     // Apps not added yet: under "In the Plugin Store", opening straight on that app's page.
     for (const p of pluginsFor("work", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })) {
-      if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)) continue;
+      if (!isAddable(p) || workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)) continue;
       const Icon = STORE_ICONS[p.icon] ?? kitIcon(p.icon);
       out.push({ id: `store-${p.id}`, kind: STORE_KIND, title: p.name, sub: p.tagline, keywords: `${p.category} ${p.description}`.slice(0, 300), icon: <Icon />, color: p.color, open: () => { setStoreOpenApp(p.id); setStore(true); } });
     }
@@ -1563,6 +1570,7 @@ function TeacherHubPage() {
                       ...menu.map((m) => ({ id: m.id, label: groupLabel(m.id, visible), icon: GROUP_ICON[m.id], active: group.id === m.id, fixed: m.id === "home",
                         corner: m.id === "arise" && readerNeedsPremium ? <span className="absolute -right-2 -top-1 rounded-full bg-white px-1.5 py-0.5 text-[9px] font-bold text-violet-800 shadow">Add-on</span> : undefined, onClick: () => goGroup(m.id) })),
                       ...myKits.map((d) => { const Icon = kitIcon(d.icon); return { id: `kit-${d.id}`, label: d.name, icon: <Icon />, background: d.color, onClick: () => openKit(d.id) }; }),
+                      ...(tipsOn ? [{ id: "arise-tips", label: "Arise Tips", icon: <TipsBulb />, background: "#6a55dc", onClick: () => setTipsOpen(true) }] : []),
                       ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, background: p.color, onClick: () => openNotesApp(p.id) })),
                       ...myTables.map((t) => ({ id: `kit-tables:${t.id}`, label: t.name, icon: <TemplateIcon name={t.icon} />, background: t.color, onClick: () => { closeApps(); setKitOpen(`tables:${t.id}`); } })),
                       ...mySheetsApps.map((a) => ({ id: `sheets-app-${a.id}`, label: a.name, icon: <Table />, background: a.color, onClick: () => { closeApps(); setSheetsAppOpen(a.id); } })),
@@ -1607,7 +1615,7 @@ function TeacherHubPage() {
         teacher
         teacherApps={user.role === "teacher" || !!user.isAdmin}
         arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}
-        isInstalled={(p: Plugin) => workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled)}
+        isInstalled={(p: Plugin) => workInstalled(p, workspace.visibleTabs, (workspace as any).kitInstalled, !!(workspace as any).aiChat, !!(workspace as any).widgetsOn, (workspace as any).notesInstalled, !!(workspace as any).briefOff, (workspace as any).sheetsInstalled, !!(workspace as any).driveInstalled, !!(workspace as any).dropInstalled, !!(workspace as any).tipsOff)}
         onToggle={toggleWorkPlugin}
         kit={{
           records: kitRecords,
@@ -1620,7 +1628,7 @@ function TeacherHubPage() {
           setNotes: setNotesAppRecords,
           makeId: id,
         }}
-        onOpen={(p: Plugin) => { const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
+        onOpen={(p: Plugin) => { const at = pluginOpens(p); if (at && "tab" in at) setTab(at.tab); if (p.target.kind === "widget") setTab("overview"); if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; } if (p.target.kind === "brief") setBriefOpen(true); if (p.target.kind === "sheetsApp") { closeApps(); setSheetsAppOpen(p.target.id); } if (p.target.kind === "officeApp") { closeApps(); const inHub = inHubOf(p.target.href); if (inHub) setKitOpen(inHub); else window.location.hash = p.target.href; } if (p.target.kind === "driveApp") { closeApps(); setDriveOpen(true); } if (p.target.kind === "dropApp") { closeApps(); setDropOpen(true); } setStore(false); if (p.target.kind === "assistant") toasts.show("Tap the ✦ button at the bottom right to chat.", []); if (p.target.kind === "assistantPro") window.location.hash = "#/billing"; }}
         onClose={() => { setStore(false); setStoreOpenApp(null); }}
         onUseTemplate={(t) => { const copy = tableFromTemplate(t); setWorkspace((p) => ({ ...p, tables: [copy, ...cleanTables((p as any).tables)] } as Workspace)); closeApps(); setKitOpen(`tables:${copy.id}`); setStore(false); toasts.show(`${t.name} added. It's yours to change.`, []); }}
       />}
@@ -2530,6 +2538,7 @@ function TeacherHubPage() {
         <GoogleRecentDocs token={token} status={google.status} />
       </div></HubModal>}
       {notifyOpen && <HubModal title="Notification settings" onClose={() => setNotifyOpen(false)} closeOnBackdrop size="lg"><HubNotifySettings token={token} workspace={workspace} setWorkspace={setWorkspace} inModal /></HubModal>}
+      {tipsOpen && <AriseTips hub="work" onClose={() => setTipsOpen(false)} onShow={(where) => { if (where === "store") setStore(true); else if (where === "ai") openAi(); else setTab(where as any); }} />}
       {briefOpen && canUseHub && loaded && !loadError && <DailyBrief hub="work" brief={buildWorkBrief(workspace, TODAY(), new Date().getHours(), (user.displayName || "").split(" ")[0])} onClose={() => setBriefOpen(false)} onOpen={(t) => goTab(t as HubTab)} tint="from-teal-900 via-teal-700 to-amber-500" />}
       {canUseHub && loaded && !loadError && !needsPlan && (
         <div ref={addRef} data-duo-chrome="" className={`${osOn ? "los-addwrap " : ""}fixed z-50 md:bottom-[max(1.25rem,env(safe-area-inset-bottom))] md:right-4 ${tabBar ? "max-md:bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] max-md:left-1/2 max-md:right-auto md:left-auto" : side === "bottom" && menuOpen ? "bottom-[calc(env(safe-area-inset-bottom,0px)+4.9rem)]" : "bottom-[max(1.25rem,env(safe-area-inset-bottom))]"} ${tabBar ? "" : side === "right" && menuOpen ? "right-[88px]" : "right-4"}`}>

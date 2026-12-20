@@ -58,6 +58,9 @@ export type PluginTarget =
    *  search, and once each morning by itself. It used to be a header button, which had nowhere to
    *  fit — the label only appeared on very wide screens and the icon alone was easy to miss. */
   | { kind: "brief" }
+  /** Arise Tips (shared/ariseTips.ts): the Tip of the day and every tip, opened from the store, the menu or search.
+   *  On in every hub until it is removed (the owner, Dec 20, 2026). */
+  | { kind: "tips" }
   /** Arise AI Pro: the premium, metered assistant ($10/mo, see shared/plans.ts's "ai_pro" kind and
    *  shared/aiProApp.ts's usage cap). A paid add-on like the Arise apps below, not a toggle. */
   | { kind: "assistantPro" }
@@ -146,6 +149,14 @@ export const ARISE_APPS_RETIRED = (hub: PluginHub): Plugin[] => [
 
 /** The Daily Brief, in both hubs. On unless it is removed, so it does not vanish for anyone who
  *  was using the header button it replaces. */
+/** Arise Tips, in both hubs: on for everyone until removed, in the Premium section to add back (Dec 20, 2026). */
+const TIPS_PLUGIN = (hub: PluginHub): Plugin => ({
+  id: `${hub}-arise-tips`, hub, name: "Arise Tips", tagline: "A tip of the day and quick ways to do more", category: hub === "work" ? "Premium" : "Super apps",
+  icon: "Lightbulb", color: "#6a55dc", target: { kind: "tips" },
+  description: "A new Tip of the day every day, and every tip in one place. Tap a tip to see it full screen, then tap through the rest like a story. New tips show up by themselves.",
+  features: ["A Tip of the day", "Tips full screen, one after another", "Show me takes you right there", "New tips arrive without an update"],
+});
+
 const BRIEF_PLUGIN = (hub: PluginHub): Plugin => ({
   id: `${hub}-brief`, hub, name: "Daily Brief", tagline: "Today at a glance, every morning", category: hub === "work" ? "Teaching tools" : "Tools",
   icon: "Sun", color: "#f29a14", featured: true, target: { kind: "brief" },
@@ -315,6 +326,7 @@ export const PLUGINS: readonly Plugin[] = [
   // ── Arise WorkHub ──────────────────────────────────────────────────────────
   WIDGETS_PLUGIN("work"),
   BRIEF_PLUGIN("work"),
+  TIPS_PLUGIN("work"),
   { id: "work-assistant", hub: "work", name: "Arise Intelligence", tagline: "An AI that knows your work and updates WorkHub for you", category: "Planning", icon: "Sparkles", color: "#0f766e", featured: true,
     description: "Your AI, on every page of WorkHub. It knows your to-dos, notes, meetings, lessons, emails and schedule, and it changes them when you ask: \"add a meeting Tuesday at 3\", \"what's due this week?\", \"draft a reply to that email\". Send it photos, screenshots, PDFs and documents, or talk to it. Students' records are only shared if you turn that on. Every change has an Undo.",
     features: ["A button on every page and in the tab bar", "Knows your whole WorkHub", "Photos, PDFs, documents and talking", "Every change has an Undo"], target: { kind: "assistant" } },
@@ -563,6 +575,7 @@ export const PLUGINS: readonly Plugin[] = [
     description: f.description, features: f.features, target: { kind: "fitPart", group: f.group, parts: f.parts } })),
   WIDGETS_PLUGIN("life"),
   BRIEF_PLUGIN("life"),
+  TIPS_PLUGIN("life"),
   { id: "life-stickies", hub: "life", name: "Sticky notes", tagline: "Notes you can put anywhere on Home", category: "Everyday", icon: "StickyNote", color: "#eab308", featured: true,
     target: { kind: "widget", widget: "stickies", opens: "home" },
     description: "Stick colorful notes anywhere on your LifeHub Home screen. Drag them where you want them, change the color, and they stay put on every device.",
@@ -904,7 +917,7 @@ export function pluginTier(p: Plugin): PluginTier {
   if (PREMIUM_ARISE.test(p.id) || PREMIUM_FIT.test(p.id) || PREMIUM_READS.test(p.id)) return "premium";
   if (k === "sheetsApp" || k === "driveApp" || k === "dropApp" || k === "notesApp" || k === "app") return "premium";
   if (k === "officeApp" && PREMIUM_OFFICE.test(p.id)) return "premium";
-  if (p.category === "Super apps") return "premium";
+  if (p.category === "Super apps" || k === "tips") return "premium";
   return "mini";
 }
 
@@ -936,6 +949,7 @@ export function pluginShelf(p: Plugin): string {
   const game = p.category === GAMES_CATEGORY ? gameOfPlugin(p.id) : null;
   if (game) return GAME_SHELF[game.category].title;
   if (pluginTier(p) === "premium") {
+    if (p.target.kind === "tips") return "Super apps";
     if (p.target.kind === "app" || /-buddy$/.test(p.id)) return "Learning apps";
     if (/-(atmosphere|sleep-studio)$/.test(p.id)) return "Sleep & Standby";
     if (PREMIUM_FIT.test(p.id)) return "Health trackers";
@@ -1067,7 +1081,7 @@ export function dropAppPlugin(hub: PluginHub): Plugin | undefined {
 }
 
 /** Plugins that can be added and removed from the store (the rest open somewhere instead). */
-export const isAddable = (p: Plugin) => p.target.kind === "brief" || p.target.kind === "fitPart" || p.target.kind === "tab" || p.target.kind === "section" || p.target.kind === "layer" || p.target.kind === "widget" || p.target.kind === "assistant" || p.target.kind === "kit" || p.target.kind === "notesApp" || p.target.kind === "sheetsApp" || p.target.kind === "officeApp" || p.target.kind === "driveApp" || p.target.kind === "dropApp";
+export const isAddable = (p: Plugin) => p.target.kind === "brief" || p.target.kind === "tips" || p.target.kind === "fitPart" || p.target.kind === "tab" || p.target.kind === "section" || p.target.kind === "layer" || p.target.kind === "widget" || p.target.kind === "assistant" || p.target.kind === "kit" || p.target.kind === "notesApp" || p.target.kind === "sheetsApp" || p.target.kind === "officeApp" || p.target.kind === "driveApp" || p.target.kind === "dropApp";
 
 /** Where a plugin opens in its hub: a WorkHub tab or a LifeHub section. null for an Arise app. */
 export function pluginOpens(p: Plugin): { tab: HubTab } | { section: FamilySection } | null {
@@ -1084,8 +1098,9 @@ export function pluginOpens(p: Plugin): { tab: HubTab } | { section: FamilySecti
 // ── WorkHub ────────────────────────────────────────────────────────────────
 
 /** Is this WorkHub plugin on? A tab is on unless it was switched off. */
-export function workInstalled(p: Plugin, visibleTabs: Partial<Record<HubTab, boolean>>, kitInstalled?: readonly string[], assistant?: boolean, widgets?: boolean, notesInstalled?: readonly string[], briefOff?: boolean, sheetsInstalled?: readonly string[], driveInstalled?: boolean, dropInstalled?: boolean): boolean {
+export function workInstalled(p: Plugin, visibleTabs: Partial<Record<HubTab, boolean>>, kitInstalled?: readonly string[], assistant?: boolean, widgets?: boolean, notesInstalled?: readonly string[], briefOff?: boolean, sheetsInstalled?: readonly string[], driveInstalled?: boolean, dropInstalled?: boolean, tipsOff?: boolean): boolean {
   const t = p.target;
+  if (t.kind === "tips") return !tipsOff;
   // The brief is on until it is taken off, so replacing the old header button with an app did not
   // quietly remove it from everyone who had been using it.
   if (t.kind === "brief") return !briefOff;
@@ -1145,8 +1160,9 @@ export function setWorkPlugin<V extends Partial<Record<HubTab, boolean>>>(visibl
 // ── LifeHub ────────────────────────────────────────────────────────────────
 
 /** Is this LifeHub plugin on? A section is on unless it was switched off. */
-export function lifeInstalled(p: Plugin, family: Pick<Family, "sections" | "layers"> & Partial<Pick<Family, "widgets" | "driveInstalled" | "dropInstalled" | "briefOff" | "kitInstalled">>, notesInstalled?: readonly string[], sheetsInstalled?: readonly string[]): boolean {
+export function lifeInstalled(p: Plugin, family: Pick<Family, "sections" | "layers"> & Partial<Pick<Family, "widgets" | "driveInstalled" | "dropInstalled" | "briefOff" | "kitInstalled" | "tipsOff">>, notesInstalled?: readonly string[], sheetsInstalled?: readonly string[]): boolean {
   const t = p.target;
+  if (t.kind === "tips") return !family.tipsOff;
   const sectionOn = (s: FamilySection) => isOn(s, family);
   if (t.kind === "brief") return !family.briefOff;
   if (t.kind === "section") return sectionOn(t.section);
@@ -1165,8 +1181,9 @@ export function lifeInstalled(p: Plugin, family: Pick<Family, "sections" | "laye
 }
 
 /** The family with this plugin added or removed. Adding the WorkHub calendar also adds the Calendar section it shows in. */
-export function setLifePlugin<F extends Pick<Family, "sections" | "layers"> & Partial<Pick<Family, "widgets" | "layout" | "driveInstalled" | "dropInstalled" | "briefOff">>>(family: F, p: Plugin, on: boolean): F {
+export function setLifePlugin<F extends Pick<Family, "sections" | "layers"> & Partial<Pick<Family, "widgets" | "layout" | "driveInstalled" | "dropInstalled" | "briefOff" | "tipsOff">>>(family: F, p: Plugin, on: boolean): F {
   const t = p.target;
+  if (t.kind === "tips") return { ...family, tipsOff: !on };
   if (t.kind === "brief") return { ...family, briefOff: !on };
   // The Widgets board is a part of Home: adding it shows that part, removing it hides it again.
   if (t.kind === "widget" && t.widget === "board") return { ...family, widgets: { ...(family.widgets ?? { stickies: false }), board: on }, layout: showSection(cleanLifeLayout(family.layout), "widgets", on) };

@@ -47,6 +47,7 @@ import { schoolYearOf } from "../shared/classTeachers";
 import { registerPrizeRoutes } from "./prizes";
 import { registerRewardStoreRoutes, tremendousSender } from "./rewardStore";
 import { catalogOf, readStored, registerHubTemplateRoutes, TEMPLATES_KEY } from "./hubTemplates";
+import { registerTipsRoutes } from "./ariseTips";
 import { registerPublicStoreRoutes } from "./publicStore";
 import { transferIndependentStudents } from "./independentTransfer";
 import { registerSchoolPickerRoutes, SchoolPickError } from "./schoolPicker";
@@ -2572,6 +2573,12 @@ export async function registerRoutes(
 
   // Templates for the Plugin Store (shared/hubTemplates.ts): served from here so new ones need no app update.
   registerHubTemplateRoutes(app, authMiddleware, {
+    getSetting: (key) => storage.getSetting(key),
+    upsertSetting: (key, value) => storage.upsertSetting(key, value),
+    isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",
+  });
+  // Arise Tips (shared/ariseTips.ts): served from here so new and changed tips need no app update.
+  registerTipsRoutes(app, authMiddleware, {
     getSetting: (key) => storage.getSetting(key),
     upsertSetting: (key, value) => storage.upsertSetting(key, value),
     isAdmin: (u) => !!u?.isAdmin || u?.role === "admin",

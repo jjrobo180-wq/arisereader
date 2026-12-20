@@ -53,7 +53,7 @@ export type AppInfo = {
 
 /** Family lists and settings the assistant never reads or writes: the passcode, layout, sync bookkeeping, its own memory. */
 const NOT_DATA = new Set(["members", "sections", "sectionOrder", "layers", "widgets", "widgetBoard", "layout", "recaps", "movedToFamily", "familyMoveV", "assistant", "lock",
-  "notify", "daily", "news", "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "chorePointsCount", "menuOrder", "bundleSet",
+  "notify", "daily", "news", "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "tipsOff", "chorePointsCount", "menuOrder", "bundleSet",
   "superPages", "hubOpen", "earshot", "drive", "sheets", "linkPage", "browserMarks", "clocks", "weather", "calendars", "lifePlan",
   // Shown in their own parts of the picture.
   "events", "goals", "habits", "groceries", "notes", "bills", "pills", "moods", "rise", "mindset", "money", "budget", "expenses", "income", "lifeScore"]);
@@ -752,7 +752,7 @@ export function apply(a: Action, w: World, prefs: AssistantPrefs, refs: Record<s
 
 /** Settings and bookkeeping no AI change ever touches (the passcode, layout, sync, what's installed: plugins go through add_plugin). */
 const NEVER_WRITE = new Set(["members", "sections", "sectionOrder", "layers", "widgets", "widgetBoard", "layout", "recaps", "movedToFamily", "familyMoveV", "assistant", "lock",
-  "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "menuOrder", "bundleSet", "superPages", "hubOpen", "drive", "sheets", "earshot"]);
+  "notesInstalled", "sheetsInstalled", "kitInstalled", "driveInstalled", "dropInstalled", "briefOff", "tipsOff", "menuOrder", "bundleSet", "superPages", "hubOpen", "drive", "sheets", "earshot"]);
 const MONEY_KEYS = new Set(["money", "budget", "expenses", "bills", "income", "jars", "subscriptions", "ious", "giftCards", "allowance"]);
 const label = (key: string) => key.replace(/([A-Z])/g, " $1").toLowerCase();
 const titleOf = (x: any) => one(String(x?.title ?? x?.name ?? x?.text ?? x?.label ?? x?.note ?? x?.date ?? "item"), 60);

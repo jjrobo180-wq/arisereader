@@ -68,6 +68,7 @@ import Ious from "@/components/family-hub/Ious";
 import KitchenTimers from "@/components/family-hub/KitchenTimers";
 import { ListMusic as ListMusicNav3, Podcast as PodcastNav3 } from "lucide-react";
 import { SunMoon, MessagesSquare as TeamChatNav } from "lucide-react";
+import { Lightbulb as TipsBulb } from "lucide-react";
 import { Gamepad2 as GamesNav } from "lucide-react";
 import { GAMES_GROUP, GAMES_FOLDER_ID, GAMES_PAGE_APP, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { MessengerMark, QuizzesMark } from "@/components/AppMarks";
@@ -233,6 +234,7 @@ import { tileColorOf } from "@/components/teacher-hub/HubHomeEdit";
 import { HubSearch, HubSearchButton, type HubSearchEntry } from "@/components/HubSearch";
 import { STORE_KIND } from "@shared/hubSearch";
 import { DailyBrief, useMorningBrief } from "@/components/DailyBrief";
+import { AriseTips } from "@/components/AriseTips";
 import { NotificationBell } from "@/components/NotificationBell";
 import { useMinWidth } from "@/lib/useMinWidth";
 import { quietMenu } from "@shared/hubLayout";
@@ -1236,6 +1238,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const [customizeTab, setCustomizeTab] = useState<string | undefined>(undefined);
   const [lockSettings, setLockSettings] = useState(false);
   const [searching, setSearching] = useState(false);
+  // Arise Tips (components/AriseTips.tsx): on in every hub until removed (Dec 20, 2026).
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const showFromTip = (where: string) => { if (where === "store") setStore(true); else if (where === "ai") openAi(); else goSectionRef.current(where); };
   const [briefOpen, setBriefOpen] = useMorningBrief("life", currentDay, !!user && !family.briefOff && !setupOpen && walkthroughDone(user.id));
   /** Opening a menu section. Reading is a page of its own now (/reader), so that one leaves
    *  LifeHub rather than switching section; everything else behaves as it always did. */
@@ -1338,6 +1343,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       out.push({ id: `store-${p.id}`, kind: STORE_KIND, title: p.name, sub: p.tagline, keywords: `${p.category} ${p.description}`.slice(0, 300), icon: <Icon />, color: p.color, open: () => { setStoreOpenApp(p.id); setStore(true); } });
     }
     // Only when the Daily Brief app is added (App Store), so searching can't open something removed.
+    if (!family.tipsOff) out.push({ id: "tips", kind: "Section", title: "Arise Tips", sub: "A tip of the day and every tip", keywords: "tips help how to learn tricks", icon: <TipsBulb />, open: () => setTipsOpen(true) });
     if (!family.briefOff) out.push({ id: "brief", kind: "Section", title: "Daily Brief", sub: "Today at a glance", keywords: "morning summary today brief", icon: <Sun />, open: () => setBriefOpen(true) });
     out.push({ id: "customize", kind: "Section", title: "Customize", sub: "Menu, folders and Home", keywords: "settings layout", icon: <Settings2 />, open: () => setCustomizing(true) });
     out.push({ id: "passcode", kind: "Section", title: "Passcode & locks", sub: "Lock plugins and notes", keywords: "lock passcode password privacy hide secure settings", icon: <Lock />, open: () => setLockSettings(true) });
@@ -1470,6 +1476,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     ...collapseGroups([...builtInSections, ...installedSections], sections).filter((id) => id !== "reader").flatMap((id): PhoneMenuItem[] => { const Icon = SECTION_ICONS[id]; const item: PhoneMenuItem = { id, label: groupLabel(id, sections, SECTION_INFO[id].label), icon: <Icon />, active: !notesAppOpen && !kitOpen && !sheetsAppOpen && leadOf(shown, sections) === id, badge: badge(id), onClick: () => { closeApps(); goSection(id); } };
       return id !== "home" || !learningHere ? [item] : [item,
         ...LEARNING_APPS.map((a) => ({ id: `learning-${a.id}`, label: a.short, icon: <a.icon className={a.text} />, active: false, color: a.color, onClick: () => openLearning(a.id, learningAccess[a.id], getLearning) }))]; }),
+    ...(!family.tipsOff ? [{ id: "arise-tips", label: "Arise Tips", icon: <TipsBulb />, active: tipsOpen, color: "#6a55dc", onClick: () => { setTipsOpen(true); } }] : []),
     ...myNotesApps.map((p) => ({ id: `notes-app-${p.id}`, label: p.name, icon: <StickyNote />, active: notesAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setNotesAppOpen(p.id); } })),
     ...pinnableSheets.map((p) => ({ id: `sheets-app-${p.id}`, label: p.name, icon: <Table />, active: sheetsAppOpen === p.id, color: p.color, onClick: () => { closeApps(); setSheetsAppOpen(p.id); } })),
     // Docs, Slides, Sheets and Designs come with LifeHub, each its own plugin (they were one, WorkHub Essentials,
@@ -2018,6 +2025,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (p.target.kind === "fitPart") { closeApps(); setKitOpen(`fit:${p.id}`); setStore(false); return; }
         if (at && "section" in at) setSection(at.section);
         if (p.target.kind === "brief") { setBriefOpen(true); setStore(false); return; }
+        if (p.target.kind === "tips") { setTipsOpen(true); setStore(false); return; }
         if (p.target.kind === "sheetsApp") { setSheetsAppOpen(p.target.id); setStore(false); return; }
         if (p.target.kind === "officeApp") { setStore(false); const pro = proAppOf(p.target.href); if (pro) { closeApps(); setKitOpen(`pro:${pro}`); } else window.location.hash = p.target.href; return; }
         if (p.target.kind === "driveApp") { setDriveOpen(true); setStore(false); return; }
@@ -2200,6 +2208,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     {phoneLook && <PhoneLookMenu look={phoneLook === "side" ? (night ? "night" : "quiet") : phoneLook} open={lookMenu} onClose={() => setLookMenu(false)} items={[...phoneItems.filter((i) => i.id === "home"), ...sortByUse(phoneItems.filter((i) => i.id !== "home"), (i) => i.label, menuUse, layout.menuSort)]} byUse={byUse} onPick={(item) => noteMenuOpen(useHub, item.label)} hubName={hubTitle} owner={(user.displayName || "").split(" ")[0]}
       current={custom ? `space:${customSpace!.id}` : familySpace ? "family" : "todo"} canSwitch={user.role === "teacher" || user.role === "parent" || user.role === "todo" || !!user.isAdmin}
       onSearch={() => setSearching(true)} inbox={(cls) => bellFor(cls, "Notifications")} />}
+    {tipsOpen && <AriseTips hub="life" onClose={() => setTipsOpen(false)} onShow={showFromTip} />}
     {briefOpen && <DailyBrief hub="life" brief={buildLifeBrief(family, data.tasks, currentDay, new Date().getHours(), (user.displayName || "").split(" ")[0], !familySpace)} onClose={() => setBriefOpen(false)} onOpen={goSection} />}
     {/* On a computer the menu beside the page has Home, so the Start button is for phones and tablets. */}
     {awayFromStart && <button type="button" onClick={backToStart} aria-label="Back to Start" data-duo-chrome="" data-testid="life-start-back"

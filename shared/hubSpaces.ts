@@ -84,9 +84,9 @@ export const topHubs = (all: HubSpace[]) => all.filter((s) => !s.parent || (!["w
 // plugin records, files…) doesn't. Unknown settings come along when they're plain values or lists of names.
 
 export const LIFE_SETUP = new Set(["sections", "sectionOrder", "layers", "chorePointsCount", "notify", "widgets", "news", "weather", "mileageRate", "layout", "theme",
-  "kitInstalled", "fitInstalled", "notesInstalled", "sheetsInstalled", "driveInstalled", "dropInstalled", "briefOff", "bundleSet", "lock"]);
+  "kitInstalled", "fitInstalled", "notesInstalled", "sheetsInstalled", "driveInstalled", "dropInstalled", "briefOff", "tipsOff", "bundleSet", "lock"]);
 export const WORK_SETUP = new Set(["version", "profile", "visibleTabs", "tabsV2", "tabsV3", "groupOrder", "layout", "theme",
-  "kitInstalled", "sheetsInstalled", "notesInstalled", "aiChat", "widgetsOn", "briefOff", "driveInstalled", "dropInstalled", "lessonState", "lessonCalendar"]);
+  "kitInstalled", "sheetsInstalled", "notesInstalled", "aiChat", "widgetsOn", "briefOff", "tipsOff", "driveInstalled", "dropInstalled", "lessonState", "lessonCalendar"]);
 const plain = (v: unknown) => v === null || ["string", "number", "boolean"].includes(typeof v) || (Array.isArray(v) && v.every((x) => typeof x === "string"));
 
 function keep(src: Record<string, unknown>, listed: Set<string>): Record<string, unknown> {

@@ -405,6 +405,8 @@ export type Family = {
   /** The Daily Brief is OFF only when this is true: it ships on, so replacing its old header button
    *  with an App Store app took it away from nobody. */
   briefOff?: boolean;
+  /** Arise Tips (shared/ariseTips.ts) is OFF only when this is true: it comes added in every hub (Dec 20, 2026). */
+  tipsOff?: boolean;
   /** Bundled plugins (shared/appBundles.ts) whose "Pick your tools" box has been answered. */
   bundleSet?: Record<string, boolean>;
   /** Cooked, Cooked PT, Arise Notes and Podster inside To Do (shared/superApps.ts): the pages each one
@@ -449,7 +451,7 @@ export const emptyFamily = (): Family => ({
   habits: [], gratitude: [], focusLog: [], recipes: [], meals: [], care: [], birthdays: [], contacts: [], subscriptions: [], jars: [], collections: [], weather: { place: "", unit: "F" },
   sleep: [], sleepApp: emptySleepApp(), sleepFinder: emptySleepFinder(), earshot: emptyEarshot(), sports: emptySports(), workouts: [], routines: [], milestones: [], ious: [], allowance: [], giftCards: [], warranties: [], mileage: [], mileageRate: 0.7, clocks: [], medical: [], kit: [], kitInstalled: [], fitInstalled: [],
   notesInstalled: [], notesApps: {}, lock: null,
-  sheetsInstalled: [], sheets: {}, driveInstalled: false, drive: [], dropInstalled: false, briefOff: false, bundleSet: {}, superPages: {}, kitchen: emptyKitchen(),
+  sheetsInstalled: [], sheets: {}, driveInstalled: false, drive: [], dropInstalled: false, briefOff: false, tipsOff: false, bundleSet: {}, superPages: {}, kitchen: emptyKitchen(),
 });
 
 /* ---------------- sanitizing ---------------- */
@@ -878,6 +880,7 @@ export function cleanFamily(input: unknown): Family {
     driveInstalled: bool(raw.driveInstalled, false),
     dropInstalled: bool(raw.dropInstalled, false),
     briefOff: bool(raw.briefOff, false),
+    tipsOff: bool(raw.tipsOff, false),
     kitchen: cleanKitchen(raw.kitchen),
     bundleSet: Object.fromEntries(Object.entries(obj(raw.bundleSet) || {}).filter(([k, v]) => BUNDLE_BY_SECTION.has(k) && v === true)),
     superPages: cleanSuperPages(raw.superPages),
