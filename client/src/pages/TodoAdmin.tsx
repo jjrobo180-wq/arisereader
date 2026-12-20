@@ -12,6 +12,7 @@ import {
   type Overview, type Person, type PersonSort, type PlanFilter, type RoleFilter, type ProgramId, type ProgramMembership, type ProgramRow, type ProgramStats,
 } from "@shared/todoAdmin";
 import { lockPageScroll } from "@/lib/scrollLock";
+import { TipsEditor } from "@/components/admin/TipsEditor";
 
 type ListData = { rows: (Person & { memberships: ProgramMembership[] })[]; page: number; pages: number; total: number; counts: Record<PlanFilter, number>; moneyAvailable: boolean };
 type Payment = { id: string; at: string; cents: number; refundedCents: number; description: string };
@@ -480,6 +481,10 @@ export default function TodoAdmin() {
               </button>
             ))}
           </div>
+        </Section>
+
+        <Section title="Arise Tips" hint="Add, change or remove tips. Saved tips show in every hub and on every phone right away, with no app update.">
+          <TipsEditor api={api} />
         </Section>
 
         <>

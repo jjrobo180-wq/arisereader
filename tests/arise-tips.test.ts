@@ -73,3 +73,12 @@ test("both hub pages open Tips from the store, search and the menu", () => {
   }
   assert.ok(read("shared/hubSpaces.ts").includes('"tipsOff"'));
 });
+
+test("the admin edits tips on the Arise Admin page, and saving sends them to the server", () => {
+  const admin = read("client/src/pages/TodoAdmin.tsx");
+  assert.ok(admin.includes("<TipsEditor api={api} />"));
+  const ed = read("client/src/components/admin/TipsEditor.tsx");
+  assert.ok(ed.includes('api(`/api/tips/${encodeURIComponent(id)}`, { method: "PUT", body: ok })'));
+  assert.ok(ed.includes('{ method: "DELETE" }'));
+  assert.ok(ed.includes("cleanTip({ ...edit, id })"), "only clean tips are sent");
+});
