@@ -40,8 +40,10 @@ test("the call lives in the app, not in the chat, so leaving Messages doesn't ha
   assert.match(call, /onMinimize\?: \(\) => void/);
 });
 
-test("Messages on a phone in the Lilac look: one color, edge to edge", () => {
+test("Messages on a phone in the Lilac look: the lilac and its card stay, clipped at the round corners", () => {
+  // The owner, Dec 19, 2026: "lilac isn't showing": the card with the app inside stays (lib/hubFill.ts sizes the app to
+  // it). Dec 20: clip, never hidden, or the card scrolls on its own and Messenger can go blank.
   const css = read("client/src/messengerLooks.css");
-  assert.match(css, /html\[data-msg-full\]:has\(\[data-phone-look="lilac"\]\), html\[data-msg-full\]:has\(\[data-phone-look="lilac"\]\) body, html\[data-msg-full\] \[data-phone-look="lilac"\] \{ background: var\(--amsg-bg, #ffffff\) !important; \}/);
-  assert.match(css, /html\[data-msg-full\] \[data-phone-look="lilac"\] main\[data-tour\] \{ margin: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var\(--amsg-bg, #ffffff\) !important; \}/);
+  assert.match(css, /html\[data-msg-full\] \[data-phone-look="lilac"\] main\[data-tour\] \{ overflow: clip; \}/);
+  assert.doesNotMatch(css, /\[data-phone-look="lilac"\] main\[data-tour\] \{[^}]*overflow: hidden/);
 });
