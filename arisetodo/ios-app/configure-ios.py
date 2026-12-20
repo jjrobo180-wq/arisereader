@@ -18,10 +18,13 @@ import sys
 
 PLIST = sys.argv[1] if len(sys.argv) > 1 else "ios/App/App/Info.plist"
 NAME = "Arise To Do"
+# The name under the icon on the home screen and in TestFlight (Dec 20, 2026, the owner: "Super App"; part of the
+# App Store name "Todo Super app", and short enough to show in full). The permission sentences keep NAME.
+DISPLAY = "Super App"
 # Kept word for word the same as LOCATION_ALWAYS_REASON in shared/familySafety.ts (tests/family-safety.test.ts checks).
 ALWAYS_REASON = "If you turn on location sharing in Family Safety, Arise To Do shares your location with the family members in your FamilyHub, even when the app is closed, so they can see where you are, get an alert when you arrive at or leave a place your family saved, like home or school, and see your driving reports if you choose to show them. You can turn sharing off at any time in Family Safety."
 KEYS = {
-    "CFBundleDisplayName": NAME,
+    "CFBundleDisplayName": DISPLAY,
     "NSHealthShareUsageDescription": f"{NAME} reads your activity (steps, distance, floors, exercise and stand time, calories burned), sleep and sleep stages, heart (heart rate, resting heart rate, heart rate variability, VO2 max, blood pressure), breathing rate, blood oxygen, temperature, weight, body fat, blood glucose, calories and water you log, mindful minutes and workouts to fill in your Food & fitness diary and your Life Score.",
     "NSHealthUpdateUsageDescription": f"{NAME} saves your weigh-ins, active calories, workout distance and mindful minutes to Apple Health when you log them in Health & Fitness and allow it.",
     "NSCalendarsFullAccessUsageDescription": f"{NAME} shows the events from your iPhone's calendars on your WorkHub and LifeHub calendar.",

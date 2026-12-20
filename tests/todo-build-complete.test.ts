@@ -23,3 +23,13 @@ test("every app change on master goes to TestFlight by itself, one build at a ti
   assert.equal(wf.split("github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]')").length - 1, 4, "the iPhone, widget check, Apple TV and Vision Pro uploads");
   assert.match(wf, /concurrency:\n  group: arisetodo-testflight-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false/);
 });
+
+test("the To Do app's name under the icon is Super App, on iPhone, Share, Watch, TV and Vision Pro", () => {
+  const cfg = readFileSync("arisetodo/ios-app/configure-ios.py", "utf8");
+  assert.match(cfg, /^DISPLAY = "Super App"$/m);
+  assert.ok(cfg.includes('"CFBundleDisplayName": DISPLAY,'));
+  assert.ok(readFileSync(".github/scripts/add_share_extension.rb", "utf8").includes("<key>CFBundleDisplayName</key><string>Super App</string>"));
+  const yml = readFileSync(".github/workflows/arisetodo-signed-release.yml", "utf8");
+  assert.equal((yml.match(/--display "Super App"/g) || []).length, 3);
+  assert.ok(!yml.includes('--display "Arise To Do"'));
+});
