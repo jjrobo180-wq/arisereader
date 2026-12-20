@@ -77,6 +77,8 @@ enum LaunchItem: String, AppEnum, CaseIterable {
     }
     /// The launcher's sixteen, in the prototype's order.
     static let launcher: [LaunchItem] = [.tasks, .mail, .messages, .calendar, .notes, .notetaker, .classroom, .boards, .templates, .store, .plugins, .ai, .search, .home, .you, .settings]
+    /// Hub switcher's prototype puts Home first in the last row.
+    static let hubsLauncher: [LaunchItem] = [.tasks, .mail, .messages, .calendar, .notes, .notetaker, .classroom, .boards, .templates, .store, .plugins, .ai, .home, .search, .you, .settings]
 }
 
 // MARK: What they show
@@ -626,16 +628,23 @@ struct Launch6View: View {
                 VStack(spacing: 0) {
                     if e.day.isEmpty { Text(verbatim: "Nothing else on today").font(lnFont(15, .medium)).foregroundStyle(dc(lnSub)).frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10) }
                     ForEach(Array(e.day.prefix(5)), id: \.self) { ev in
+                        // The prototype's times: "9:00" in bold, with AM or PM (when the event has one) small beside it.
+                        let parts = ev.time.split(separator: " ", maxSplits: 1).map(String.init)
                         HStack(spacing: 12) {
-                            Text(verbatim: ev.time).font(lnFont(13, .bold)).foregroundStyle(dc(lnInk)).frame(width: 58, alignment: .leading).lineLimit(1).minimumScaleFactor(0.7)
+                            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                                Text(verbatim: parts.first ?? ev.time).font(lnFont(14, .bold)).foregroundStyle(dc(lnInk))
+                                if parts.count > 1 { Text(verbatim: parts[1]).font(lnFont(9.5, .bold)).foregroundStyle(dc(lnSub)) }
+                            }
+                            .fixedSize().frame(width: 64, alignment: .leading)
                             RoundedRectangle(cornerRadius: 2).fill(dc(ev.color)).frame(width: 4, height: 28)
                             Text(verbatim: ev.title).font(lnFont(15)).foregroundStyle(dc("#2A2838")).lineLimit(1)
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 6)
+                        // Rows share the room the prototype gives the day, so nothing is left empty above Add a task.
+                        .frame(minHeight: 40, maxHeight: 58)
                     }
                 }
-                .padding(.horizontal, 14).padding(.vertical, 6)
+                .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(dc("#F7F6FA")))
             }
             Rectangle().fill(dc(lnLine)).frame(height: 1)
@@ -789,7 +798,7 @@ struct Launch9View: View {
             .padding(.horizontal, 4)
             VStack {
                 Spacer(minLength: 0)
-                LaunchGrid(items: Array(e.items.prefix(16)), hub: e.hub, size: 50, gap: 14)
+                LaunchGrid(items: Array((e.items == LaunchItem.launcher ? LaunchItem.hubsLauncher : e.items).prefix(16)), hub: e.hub, size: 50, gap: 14)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8).padding(.vertical, 16)
