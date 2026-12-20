@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { isTodoHostName } from "@shared/todoHosts";
 import { installAi } from "./aiProvider";
 installAi();
 import express, { Response, NextFunction } from 'express';
@@ -24,7 +25,7 @@ app.use(nativeAppCors);
 // this server but must not share a sitemap or cross-domain discovery directives.
 function isAriseTodoHostname(req: Request): boolean {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  return host === "arisetodo.com" || host === "www.arisetodo.com";
+  return isTodoHostName(host);
 }
 
 // The 5-Minute Reads as pages search engines can read (arisereader.com/5-minute-reads/), and the Reader sitemap
@@ -92,7 +93,7 @@ app.use((req, res, next) => {
 // The HTML is a self-contained public page; static assets and API routes are unaffected.
 app.get("/", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "educator.html")
     : path.resolve(process.cwd(), "client", "public", "educator.html");
@@ -168,7 +169,7 @@ export const REMOVED_TODO_PAGES = /^\/(?:for(?:\/.*)?|teacher-to-do-app\/?(?:ind
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   if (!REMOVED_TODO_PAGES.test(req.path)) return next();
   res.redirect(301, "/");
 });
@@ -177,7 +178,7 @@ app.use((req, res, next) => {
 // links must not fall through into the dark React app on this hostname.
 app.get("/pricing", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   res.redirect(302, "/#pricing");
 });
 
@@ -185,7 +186,7 @@ app.get("/pricing", (req, res, next) => {
 // independent educator landing page at /. This keeps Reader's homepage untouched.
 app.get("/app", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (host !== "arisetodo.com" && host !== "www.arisetodo.com") return next();
+  if (!isTodoHostName(host)) return next();
   const appIndex = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "index.html")
     : path.resolve(process.cwd(), "client", "index.html");

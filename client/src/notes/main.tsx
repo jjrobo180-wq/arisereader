@@ -25,7 +25,7 @@ if ("serviceWorker" in navigator && window.location.protocol === "https:") {
 }
 
 const shareToken = () => /^#\/s\/([A-Za-z0-9_-]{16,64})/.exec(window.location.hash)?.[1] ?? "";
-const mainApp = () => (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) ? "/app#" : "/#");
+const mainApp = () => (/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app#" : "/#");
 
 function Root() {
   const { user, isLoading } = useAuth();

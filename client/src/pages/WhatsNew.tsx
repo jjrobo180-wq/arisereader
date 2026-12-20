@@ -31,7 +31,7 @@ function ArticleBody({ body }: { body: string }) {
 export default function WhatsNew({ embedded = false }: { embedded?: boolean }) {
   const { user, token, adminPreviewMode } = useAuth();
   const canEdit = user?.isAdmin === true && !adminPreviewMode;
-  const todo = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
+  const todo = /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname);
   const home = todo ? "/" : "/#/";
   const signIn = todo ? "/app#/signin" : "/#/signin";
   const readerTheme = !todo;

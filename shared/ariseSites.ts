@@ -225,7 +225,7 @@ export const slugOk = (s: string) => SLUG.test(s) && !RESERVED_SLUGS.has(s) && !
 export function cleanDomain(v: unknown): string {
   const s = line(v, 120).trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\.$/, "");
   if (!/^(?=.{4,120}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/.test(s)) return "";
-  if (/(^|\.)(arisetodo\.com|arisereader\.com|onrender\.com|localhost)$/.test(s)) return "";
+  if (/(^|\.)(arisetodo\.com|todosuperapp\.com|arisereader\.com|onrender\.com|localhost)$/.test(s)) return "";
   return s;
 }
 

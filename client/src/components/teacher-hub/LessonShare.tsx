@@ -9,7 +9,7 @@ import type { ShareShow } from "@shared/lessonShare";
 /** The link to give out: this site's page for it (on arisetodo.com the app lives at /app; the iPhone app uses the website). */
 export const lessonShareUrl = (token: string) => {
   const o = typeof window !== "undefined" && /^https:\/\//.test(window.location.origin) ? window.location.origin : "https://arisetodo.com";
-  return /arisetodo\.com$/i.test(new URL(o).hostname) ? `${o}/app#/plans/${token}` : `${o}/#/plans/${token}`;
+  return /(arisetodo|todosuperapp)\.com$/i.test(new URL(o).hostname) ? `${o}/app#/plans/${token}` : `${o}/#/plans/${token}`;
 };
 
 export function LessonSharePanel({ token, onClose }: { token: string | null; onClose: () => void }) {

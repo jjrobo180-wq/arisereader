@@ -465,7 +465,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const hubTitle = custom ? customSpace!.name : familySpace ? "FamilyHub" : "LifeHub";
   const [location, navigate] = useLocation();
   const { user, token, logout } = useAuth();
-  const onTodoSite = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
+  const onTodoSite = /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname);
   const goToSiteHome = () => onTodoSite ? window.location.assign("/") : navigate("/");
   /** The plugin waiting on "Remove it from your menu?" (asked in the page; see removeFromMenu). */
   const [removing, setRemoving] = useState<{ label: string; run: () => void } | null>(null);

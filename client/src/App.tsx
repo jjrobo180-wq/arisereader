@@ -1,4 +1,5 @@
 import EyeGazeCelebrations from "@/components/EyeGazeCelebrations";
+import { isTodoHostName } from "@shared/todoHosts";
 import NativeBack from "@/components/NativeBack";
 import { useHubAutoOpen } from "@/lib/hubAutoOpen";
 
@@ -600,7 +601,7 @@ function AppRoutes() {
   const domain = typeof window === "undefined" ? "" : window.location.hostname.toLowerCase();
   // The two Arise Reader iPhone apps act as arisereader.com; the Todo Super App as arisetodo.com.
   const onReaderDomain = domain === "arisereader.com" || domain === "www.arisereader.com" || isReaderApp();
-  const onTodoDomain = domain === "arisetodo.com" || domain === "www.arisetodo.com" || (window.location.protocol === "capacitor:" && !isReaderApp());
+  const onTodoDomain = isTodoHostName(domain) || (window.location.protocol === "capacitor:" && !isReaderApp());
   // An adult in one hub is a tap away from the other (and from the split screen): fetch both hubs'
   // code, and the other hub's saved copy, as soon as the page has loaded, so switching between
   // Arise WorkHub and Arise LifeHub is instant — no white screen and no loading circle, even the

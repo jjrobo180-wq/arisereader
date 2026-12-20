@@ -9,7 +9,7 @@ type HubUser = { isAdmin?: boolean; role?: string | null } | null | undefined;
 export const TODO_APP = "https://arisetodo.com/app";
 export const READER_APP = "https://www.arisereader.com/";
 
-export const isTodoHost = () => typeof window !== "undefined" && /^(www\.)?arisetodo\.com$/i.test(window.location.hostname);
+export const isTodoHost = () => typeof window !== "undefined" && /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname);
 /** arisereader.com, or one of the two Arise Reader iPhone apps (they act as that site). */
 export const isReaderHost = () => typeof window !== "undefined" && (isReaderApp() || /^(www\.)?arisereader\.com$/i.test(window.location.hostname));
 

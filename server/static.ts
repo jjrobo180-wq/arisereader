@@ -1,4 +1,5 @@
 import express from 'express';
+import { isTodoHostName } from "@shared/todoHosts";
 import type { Express } from 'express';
 import fs from "node:fs";
 import path from "node:path";
@@ -85,7 +86,7 @@ export function serveStatic(app: Express, distPath = path.resolve(__dirname, "pu
     // On arisetodo.com, an address that is neither a page of the site nor one of the app's own ways in (APP_ENTRY_PARTS) is
     // mistyped: a real "can't find that page", with a 404, instead of the home page (the owner, Dec 12, 2026).
     const host = String(req.headers.host || "").split(":")[0].toLowerCase();
-    if ((host === "arisetodo.com" || host === "www.arisetodo.com") && !isAppEntry(requested)) {
+    if (isTodoHostName(host) && !isAppEntry(requested)) {
       res.setHeader("X-Robots-Tag", "noindex, nofollow");
       res.setHeader("Cache-Control", "no-store");
       return res.status(404).type("html").sendFile(path.resolve(distPath, "not-found", "index.html"));

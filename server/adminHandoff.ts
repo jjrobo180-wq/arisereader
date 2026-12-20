@@ -10,6 +10,7 @@
  * (The routes keep their original "admin-handoff" names so links already in
  * people's browsers keep working.)
  */
+import { TODO_HOSTS } from "@shared/todoHosts";
 import { randomBytes } from "node:crypto";
 import type { Express, Request, Response, NextFunction } from "express";
 
@@ -35,7 +36,7 @@ export function issueEmailHandoff(email: string, at = Date.now()): string | null
 const TTL_MS = 60_000;
 const MAX_TICKETS = 500;
 const readerHosts = new Set(["arisereader.com", "www.arisereader.com"]);
-const todoHosts = new Set(["arisetodo.com", "www.arisetodo.com"]);
+const todoHosts = new Set<string>(TODO_HOSTS);
 
 /** Accounts whose home is a hub on arisetodo.com. */
 export function isHubAccount(user: any): boolean {

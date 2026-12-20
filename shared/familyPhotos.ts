@@ -311,5 +311,5 @@ export const lengthText = (seconds?: number) => (seconds ? `${Math.floor(seconds
 /** The share link to give out: this site's page for it (on arisetodo.com the app lives at /app; the iPhone app uses the website). */
 export function fpShareUrl(token: string, origin?: string): string {
   const o = origin && /^https:\/\//.test(origin) ? origin : "https://arisetodo.com";
-  return /(^|\.)arisetodo\.com$/i.test(new URL(o).hostname) ? `${o}/app#/family-photos/${token}` : `${o}/#/family-photos/${token}`;
+  return /(^|\.)(arisetodo|todosuperapp)\.com$/i.test(new URL(o).hostname) ? `${o}/app#/family-photos/${token}` : `${o}/#/family-photos/${token}`;
 }

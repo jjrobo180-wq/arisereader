@@ -129,7 +129,7 @@ installDuoPaneBridge();
 
 // Old personal-account signup links must open the shared A.R.I.S.E. sign-in/
 // sign-up screen, never the retired LifeHub signup view.
-if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
+if (/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) &&
     /^#\/(?:lifehub|to-do)\?mode=signup(?:&|$)/.test(window.location.hash)) {
   window.history.replaceState(null, "", "/app#/signin");
 }
@@ -144,14 +144,14 @@ if (/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) &&
   } else if (path === "/buddy" || path === "/ttsbuddy" || path === "/tts-buddy") {
     // TTS Buddy: a child types arisetodo.com/buddy or arisereader.com/buddy on a school laptop. The app lives at /app
     // on both (on arisereader.com, "/" is the Reader homepage for anyone signed out, so a reload there would lose it).
-    const appPath = /^(www\.)?(arisetodo|arisereader)\.com$/i.test(window.location.hostname) ? "/app" : "/";
+    const appPath = /^(www\.)?(arisetodo|todosuperapp|arisereader)\.com$/i.test(window.location.hostname) ? "/app" : "/";
     window.history.replaceState(null, "", `${appPath}#/buddy`);
   } else if (path === "/tv") {
     // arisetodo.com/tv, the address the Apple TV apps show for signing in. The app's pages live after the "#",
     // so the bare address opened the home page (or the hub) and never the page for typing the TV's code.
     // On arisetodo.com the app itself is at /app ("/" there is the home page).
     const code = new URLSearchParams(window.location.search).get("code");
-    const appPath = /^(www\.)?arisetodo\.com$/i.test(window.location.hostname) ? "/app" : "/";
+    const appPath = /^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app" : "/";
     window.history.replaceState(null, "", `${appPath}#/tv${code ? `?code=${encodeURIComponent(code)}` : ""}`);
   }
 }

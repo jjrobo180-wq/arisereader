@@ -443,7 +443,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
   }
   const back = (req: any) => {
     const asked = String(req.body?.returnTo || "");
-    try { const x = new URL(asked); if (x.protocol === "https:" && [new URL(deps.appUrl || SITE).host, "arisetodo.com", "www.arisetodo.com"].includes(x.host)) return x.origin + x.pathname; } catch { /* default */ }
+    try { const x = new URL(asked); if (x.protocol === "https:" && [new URL(deps.appUrl || SITE).host, "arisetodo.com", "www.arisetodo.com", "todosuperapp.com", "www.todosuperapp.com"].includes(x.host)) return x.origin + x.pathname; } catch { /* default */ }
     return (deps.appUrl || SITE).replace(/\/$/, "") + "/";
   };
   /** A card checkout for a pack (the website; the iPhone app sells packs with Apple). */
@@ -514,7 +514,7 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
       cents = picked.length > 1 ? bundlePrice(picked.map((p) => p.price)).price : picked[0].price;
       name = picked.length > 1 ? `Bundle: ${picked.map((p) => p.def.name).join(", ")}`.slice(0, 120) : picked[0].def.name;
     }
-    const site = (deps.appUrl && /arisetodo\.com/.test(deps.appUrl) ? deps.appUrl : SITE).replace(/\/$/, "");
+    const site = (deps.appUrl && /(arisetodo|todosuperapp)\.com/.test(deps.appUrl) ? deps.appUrl : SITE).replace(/\/$/, "");
     const s = await stripe("POST", "/checkout/sessions", {
       mode: "payment", client_reference_id: String(u), success_url: `${site}/bought/?session={CHECKOUT_SESSION_ID}`, cancel_url: `${site}/bought/?canceled=1`,
       line_items: { 0: { quantity: 1, price_data: { currency: "usd", unit_amount: cents, product_data: { name, description: tipTo ? "Thanks for what they make" : "From the Todo Super App Marketplace" } } } },

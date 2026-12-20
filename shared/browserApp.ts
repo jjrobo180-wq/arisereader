@@ -11,7 +11,7 @@ export type BrowserMark = { id: string; title: string; url: string };
 export const BROWSER_LIMITS = { marks: 300, title: 120, url: 2000 } as const;
 
 /** The places that may show a page inside the app (our own sites). */
-export const OUR_ORIGINS = ["https://arisetodo.com", "https://www.arisetodo.com", "https://arisereader.com", "https://www.arisereader.com"];
+export const OUR_ORIGINS = ["https://arisetodo.com", "https://www.arisetodo.com", "https://todosuperapp.com", "https://www.todosuperapp.com", "https://arisereader.com", "https://www.arisereader.com"];
 
 export const SEARCH_URL = (q: string) => `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
 

@@ -17,7 +17,7 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "u
 test("arisetodo.com/tv opens the page for typing the TV's code, keeping a code in the address", () => {
   const main = read("client/src/main.tsx");
   assert.match(main, /\} else if \(path === "\/tv"\) \{/);
-  assert.match(main, /const appPath = \/\^\(www\\\.\)\?arisetodo\\\.com\$\/i\.test\(window\.location\.hostname\) \? "\/app" : "\/";/);
+  assert.match(main, /const appPath = \/\^\(www\\\.\)\?\(arisetodo\|todosuperapp\)\\\.com\$\/i\.test\(window\.location\.hostname\) \? "\/app" : "\/";/);
   assert.match(main, /window\.history\.replaceState\(null, "", `\$\{appPath\}#\/tv\$\{code \? `\?code=\$\{encodeURIComponent\(code\)\}` : ""\}`\);/);
   // Signing in first goes to the app's sign-in page (after the "#"), not the bare /signin address.
   assert.match(read("client/src/pages/TvLink.tsx"), /href="#\/signin"/);

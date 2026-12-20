@@ -910,7 +910,7 @@ export function registerPlanRoutes(app: Express, auth: RequestHandler, admin: Re
     // On arisetodo.com the app is served at /app and "/" is the educator landing page, so a
     // hash-routed page has to be sent back to /app — otherwise someone who has just paid lands on
     // marketing, the "?paid=" confirmation never runs, and the app goes on asking them to pay.
-    const onTodoSite = /^https:\/\/(www\.)?arisetodo\.com$/i.test(origin);
+    const onTodoSite = /^https:\/\/(www\.)?(arisetodo|todosuperapp)\.com$/i.test(origin);
     const base = onTodoSite && hash && (path === "" || path === "/") ? "/app" : path;
     return { done: `${origin}${base}?paid={CHECKOUT_SESSION_ID}${hash ? `#${hash}` : ""}`, back: `${origin}${base}${hash ? `#${hash}` : ""}` };
   };

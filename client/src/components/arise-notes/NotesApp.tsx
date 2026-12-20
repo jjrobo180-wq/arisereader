@@ -387,7 +387,7 @@ export function MinutesBanner({ ctx }: { ctx: AppCtx }) {
 export function openSplit(mode: "standalone" | "embedded", right: "tasks" | "calendar" | "workhub" = "tasks") {
   try { localStorage.setItem("arise_duo_split_v1", JSON.stringify({ left: "arisenotes", right })); } catch { /* the split opens with its own picks */ }
   if (mode === "embedded") window.location.hash = "#/duo";
-  else window.location.assign(/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) ? "/app#/duo" : "/#/duo");
+  else window.location.assign(/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app#/duo" : "/#/duo");
 }
 
 // ─── The two tabs: AI Notes (recordings) and Notes (typed and handwritten) ───
@@ -496,7 +496,7 @@ function Home({ ctx, notes, onExit }: { ctx: AppCtx; notes: ListNote[] | null; o
           : q ? <p className="an-card px-5 py-8 text-center text-[15px] text-[var(--an-muted)]">Nothing matched “{q}”.</p>
             : <EmptyNotes ctx={ctx} />}
       </section>
-      {ctx.mode === "standalone" && <p className="an-extra pt-4 text-center text-[13px] text-[var(--an-faint)]">Part of the A.R.I.S.E. family · <a className="font-semibold text-[var(--an-violet)] underline-offset-2 hover:underline" href={/^(www\.)?arisetodo\.com$/i.test(window.location.hostname) ? "/app#/lifehub" : "/#/lifehub"}>Open Todo Super App</a> · <button type="button" className="font-semibold text-[var(--an-violet)] underline-offset-2 hover:underline" onClick={() => ctx.go({ name: "privacy" })}>Privacy</button></p>}
+      {ctx.mode === "standalone" && <p className="an-extra pt-4 text-center text-[13px] text-[var(--an-faint)]">Part of the A.R.I.S.E. family · <a className="font-semibold text-[var(--an-violet)] underline-offset-2 hover:underline" href={/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(window.location.hostname) ? "/app#/lifehub" : "/#/lifehub"}>Open Todo Super App</a> · <button type="button" className="font-semibold text-[var(--an-violet)] underline-offset-2 hover:underline" onClick={() => ctx.go({ name: "privacy" })}>Privacy</button></p>}
     </main>
   </>;
 }

@@ -30,7 +30,7 @@ export function readDuoLink(url: string): DuoLink | null {
 export function widgetWebUrl(url: string): string {
   const u = String(url || "").trim();
   if (!/^https?:\/\/[^\s"<>]{3,2000}$/i.test(u)) return "";
-  try { if (/(^|\.)(arisetodo\.com|arisereader\.com|localhost)$/i.test(new URL(u).hostname)) return ""; } catch { return ""; }
+  try { if (/(^|\.)(arisetodo\.com|todosuperapp\.com|arisereader\.com|localhost)$/i.test(new URL(u).hostname)) return ""; } catch { return ""; }
   return u;
 }
 
