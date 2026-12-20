@@ -320,6 +320,12 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Mail");
   assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
   assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
+  // Selling on Arise is one thin row, design 8 "Icon row" (Dec 19, 2026): a dark tag tile, two short lines, an arrow,
+  // the whole row a button to the seller page.
+  const sell = s.slice(s.indexOf('data-testid="discover-sell"') - 400, s.indexOf('data-testid="discover-sell"') + 900);
+  assert.ok(sell.includes('<button type="button" onClick={() => goSide({ view: "creators" })}') && sell.includes("<TagStrip") && sell.includes("<ChevronRightStrip"));
+  assert.ok(sell.includes("Founders special: no Arise fee, limited time"));
+  assert.doesNotMatch(s, /Made a great template\? Sell it here\./, "the big cream card is gone");
   for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
   assert.doesNotMatch(s, /Top this week|New this week/);

@@ -20,6 +20,7 @@ import { discoverCollections } from "@shared/storeDiscover";
 import { SuperBoundary } from "@/components/super-apps/SuperBoundary";
 import { Rocket, ShieldAlert, MessagesSquare, FileCheck, Lightbulb as LightbulbCoach, Podcast as PodcastTile3, BadgeCheck as BadgeCheckTile4, AudioLines as AudioLinesTile } from "lucide-react";
 import { LayoutGrid, PanelLeft, Gamepad2 as Gamepad2Tile } from "lucide-react";
+import { Tag as TagStrip, ChevronRight as ChevronRightStrip } from "lucide-react";
 import { ARCADE_NAME, GAME_SHELVES, GAMES_GROUP } from "@shared/arcade/hubArcade";
 /** Arise Arcade's games (Dec 15, 2026), loaded when the section opens: their cover art is heavy. */
 const ArcadeShelf = lazy(() => import("@/components/arcade-hub/ArcadeShelf"));
@@ -801,15 +802,17 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </span>
     </div>}
 
-    {sellOn && <div className="flex flex-col gap-3 rounded-[1.4rem] border border-[#f3d6b3] bg-[#fff4e6] p-5 text-[#2a1c10]" data-testid="discover-sell">
-      {FOUNDERS_SPECIAL && <span className="flex items-center gap-2"><span className="rounded-full bg-[#ffe0bd] px-2.5 py-1 text-[11px] font-extrabold uppercase tracking-[.1em] text-[#8f3f00]">Founders special</span><span className="text-[12.5px] font-semibold text-[#7a4d22]">For a limited time</span></span>}
-      <span className="text-[23px] font-extrabold leading-[1.15] tracking-[-.01em]">Made a great template? Sell it here.</span>
-      <span className="text-[14.5px] leading-relaxed text-[#5a4632]">{FOUNDERS_SPECIAL ? "Arise takes no fee right now. You keep the price minus the card fee, paid to your bank through Stripe." : "List it in the Marketplace and get paid to your bank through Stripe."}</span>
-      <span className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => goSide({ view: "creators" })} className={`inline-flex min-h-11 items-center rounded-xl bg-[#17161c] px-4 text-[14.5px] font-bold text-white ${ring}`} data-testid="discover-sell-open">Start selling</button>
-        <span className="text-[12.5px] text-[#7a4d22]">Free, or {priceLabel(PRICE_MIN_PAID_CENTS).replace("$0.", "")}{PRICE_MIN_PAID_CENTS < 100 ? "¢" : ""} to {priceLabel(PRICE_MAX_CENTS).replace(".00", "")}</span>
+    {/* Selling on Arise, as one thin row (the owner picked design 8, "Icon row", Dec 19, 2026: "more professional,
+        thinner like a strip"). The whole row opens the seller page, which has the full details. */}
+    {sellOn && <button type="button" onClick={() => goSide({ view: "creators" })}
+      className={`flex w-full items-center gap-3 rounded-[0.9rem] bg-[var(--s-raised)] py-3 pl-3 pr-3.5 text-left text-[var(--s-text)] transition-colors hover:bg-[var(--s-line)] ${ring}`} data-testid="discover-sell">
+      <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#1c1b1f] text-[#f5c36b]" aria-hidden><TagStrip className="h-[22px] w-[22px]" /></span>
+      <span className="min-w-0 flex-1" data-testid="discover-sell-open">
+        <span className="block truncate text-[15.5px] font-bold leading-tight">Sell your templates</span>
+        <span className="mt-0.5 block truncate text-[12.5px] text-[var(--s-sub)]">{FOUNDERS_SPECIAL ? "Founders special: no Arise fee, limited time" : `Free, or ${priceLabel(PRICE_MIN_PAID_CENTS).replace("$0.", "")}${PRICE_MIN_PAID_CENTS < 100 ? "¢" : ""} to ${priceLabel(PRICE_MAX_CENTS).replace(".00", "")}, paid through Stripe`}</span>
       </span>
-    </div>}
+      <ChevronRightStrip className="h-4 w-4 shrink-0 text-[var(--s-sub)]" aria-hidden />
+    </button>}
 
     {collections[0] && discoverList(collections[0].c, collections[0].items)}
 
