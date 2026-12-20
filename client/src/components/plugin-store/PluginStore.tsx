@@ -156,7 +156,8 @@ export type PluginStoreProps = {
    *  and that adding it is how to see what they shared (the owner, Dec 12, 2026). */
   sharedBy?: string;
   /** Open on the Connections tab (⋯ / You → Connections), or Arise Arcade (the Games page's "Get more games"). */
-  initialSection?: "connections" | "arcade";
+  /** templates and market: the full-screen quick launch widgets' Templates and Store buttons (Dec 20, 2026). */
+  initialSection?: "connections" | "arcade" | "templates" | "market";
   /** Teachers (and admins) have both hubs and see the teacher-only apps. */
   teacher: boolean;
   /** Teacher-only apps and teacher wording (defaults to `teacher`). False for someone who didn't sign up as a teacher. */
@@ -218,12 +219,12 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     "--s-chip-on": pal.chipOn, "--s-chip-on-text": pal.chipOnText, "--s-accent": pal.accent, "--s-on-accent": pal.onAccent, "--s-accent-soft": pal.accentSoft, "--s-accent-text": pal.accentText,
     colorScheme: night ? "dark" : "light",
   } as CSSProperties;
-  const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">("discover");
+  const [view, setView] = useState<"discover" | "installed" | "templates" | "creators">(initialSection === "market" ? "creators" : "discover");
   const [category, setCategory] = useState<string | null>(null);
   /** Premium plugins, Mini plugins, or both. */
   const [tier, setTier] = useState<"all" | PluginTier>("all");
   /** Templates (Notion-style tables with formulas), the gallery's third kind (Dec 1, 2026). */
-  const [tplOn, setTplOn] = useState(false);
+  const [tplOn, setTplOn] = useState(initialSection === "templates");
   /** Connections: Google, calendars, email, Apple (Dec 2, 2026), in their own tab, not among the plugins. */
   const [connOn, setConnOn] = useState(initialSection === "connections");
   /** Arise Arcade (Dec 15, 2026): the games, in a section of their own like Templates and Connections. */

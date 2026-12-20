@@ -11,8 +11,13 @@ export type FocusNow = { id: string; title: string; startedAt: number; endsAt: n
 /** "add" and "tasks" come from the Home Screen widgets' buttons (native/widget-extension/DuoDesigns.swift). */
 export type FocusLink = { kind: "done"; id: string } | { kind: "stop" } | { kind: "open" } | { kind: "add" } | { kind: "tasks" } | WidgetGo;
 /** A tap on a Home Screen or Lock Screen widget: the hub and the section it's about, and the task when it's about one. */
-export type WidgetGo = { kind: "go"; hub: "work" | "life"; to: string; view: string; task: string };
-const GO_TO = new Set(["tasks", "calendar", "asks", "add", "links", "home"]);
+export type WidgetGo = { kind: "go"; hub: "work" | "life" | "family"; to: string; view: string; task: string; app?: string };
+/** The places a widget tap can open. The full-screen quick launch widgets (Dec 20, 2026, native/widget-extension/
+ *  DuoLaunch.swift) added Messenger ("teamchat"), Notes, a plugin ("pro" with its app: Mail, Notetaker, Classroom,
+ *  Boards), Templates, the Marketplace ("market"), the Plugin Store, Search, You and Settings. */
+const GO_TO = new Set(["tasks", "calendar", "asks", "add", "links", "home", "teamchat", "notes", "pro", "templates", "market", "store", "search", "you", "settings"]);
+/** The plugins a widget may open by name ("pro" links). */
+const GO_APPS = new Set(["mail", "notetaker", "classroom", "kanban"]);
 
 export const FOCUS_MINUTES = [15, 25, 45, 60] as const;
 
@@ -66,7 +71,10 @@ export function readFocusLink(url: string): FocusLink | null {
     const q = new URLSearchParams(m[2] || "");
     const to = (q.get("to") || "").toLowerCase();
     const view = (q.get("view") || "").toLowerCase();
-    return { kind: "go", hub: q.get("hub") === "work" ? "work" : "life", to: GO_TO.has(to) ? to : "tasks", view: /^(today|upcoming|all)$/.test(view) ? view : "", task: (q.get("task") || "").slice(0, 80) };
+    const app = (q.get("app") || "").toLowerCase();
+    const hub = q.get("hub") === "work" ? "work" : q.get("hub") === "family" ? "family" : "life";
+    const place = GO_TO.has(to) ? (to === "pro" && !GO_APPS.has(app) ? "home" : to) : "tasks";
+    return { kind: "go", hub, to: place, view: /^(today|upcoming|all)$/.test(view) ? view : "", task: (q.get("task") || "").slice(0, 80), ...(place === "pro" ? { app } : {}) };
   }
   if (kind === "stop") return { kind: "stop" };
   if (kind === "open") return { kind: "open" };
@@ -103,9 +111,10 @@ export function listenForFocusLinks(handle: (link: FocusLink) => void): void {
 /** Where a widget tap goes in the app: the hub's own "?go=" link (each hub reads it and opens that section or task). */
 export function widgetGoHash(g: WidgetGo): string {
   const q = new URLSearchParams({ go: g.to });
+  if (g.app) q.set("app", g.app);
   if (g.view) q.set("view", g.view);
   if (g.task) q.set("task", g.task);
-  return `#/${g.hub === "work" ? "workhub" : "lifehub"}?${q.toString()}`;
+  return `#/${g.hub === "work" ? "workhub" : g.hub === "family" ? "familyhub" : "lifehub"}?${q.toString()}`;
 }
 
 /**

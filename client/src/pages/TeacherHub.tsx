@@ -1,4 +1,5 @@
 import { useAutoHideHeader } from "@/hooks/useAutoHideHeader";
+import { refreshLaunchWidget } from "@/lib/duoLaunch";
 import { addPageSticky, useStickyScreen } from "@/lib/stickyPage";
 import { useAppFeel } from "@/lib/appFeel";
 import { haptic } from "@/lib/haptics";
@@ -885,6 +886,14 @@ function TeacherHubPage() {
         const focus = params.get("focus");
         if (focus) scrollToFocus(focus);
         if (!task && !focus) window.scrollTo({ top: 0 });
+      } else if (go === "search" || go === "you" || go === "settings" || go === "store" || go === "templates" || go === "market" || go === "notes") {
+        // The full-screen quick launch widgets (native/widget-extension/DuoLaunch.swift, Dec 20, 2026).
+        closeApps();
+        if (go === "search") setSearching(true);
+        else if (go === "you") setYouOpen(true);
+        else if (go === "settings") setCustomize(true);
+        else if (go === "notes") guideOpenNow.current("notes");
+        else { setStoreOpenApp(go === "templates" ? "@templates" : go === "market" ? "@market" : null); setStore(true); }
       } else if (go === "notifications") {
         // News's bell (components/family-hub/reads/ReadsKit.tsx): WorkHub's Notification settings.
         setNotifyOpen(true);
@@ -988,6 +997,16 @@ function TeacherHubPage() {
     }, 1500);
     return () => window.clearTimeout(t);
   }, [workspace.tasks, workspace.taskLists]);
+  // The full-screen quick launch widgets (lib/duoLaunch.ts): unread mail, the latest emails and unread chats, when
+  // the app opens or comes back, and every five minutes while it's open.
+  useEffect(() => {
+    if (!user || !token) return;
+    const run = () => { if (document.visibilityState === "visible") void refreshLaunchWidget("work", token); };
+    run();
+    const t = window.setInterval(run, 5 * 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", run); };
+  }, [user?.id, token]); // eslint-disable-line react-hooks/exhaustive-deps
   // The Links widget: WorkHub's Link page, each link opening in Safari.
   useEffect(() => { const t = window.setTimeout(() => publishDuoLinks("work", workLinks.links || []), 1500); return () => window.clearTimeout(t); }, [workLinks]);
   useEffect(() => watchHubWidgetTaps((t) => t.id === "duo.worktodos" || t.id === "duo.share.work", (taps) => {
@@ -1397,6 +1416,9 @@ function TeacherHubPage() {
     // A screen they haven't added yet: its page in the App Store, ready to add.
     else { setStoreOpenApp(`work-${t}`); setStore(true); }
   };
+  /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store. */
+  const guideOpenNow = useRef(guideOpen);
+  guideOpenNow.current = guideOpen;
   /** Everything the header's ⚡ shortcut can open (components/HeaderShortcut.tsx): each menu tab, Arise Reader, and installed apps. */
   const shortcutChoices = (): ShortcutChoice[] => [
     ...menu.flatMap((g): ShortcutChoice[] => g.id === "arise"
@@ -1579,7 +1601,7 @@ function TeacherHubPage() {
       {store && canUseHub && loaded && !loadError && !needsPlan && <PluginStore
         hub="work"
         onHome={() => { setStore(false); closeApps(); setTab("overview"); }}
-        initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : undefined}
+        initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : storeOpenApp === "@templates" ? "templates" : storeOpenApp === "@market" ? "market" : undefined}
         night={night}
         accent={accent}
         teacher

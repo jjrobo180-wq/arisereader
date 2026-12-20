@@ -68,7 +68,7 @@ export function duoBoard(tasks: BoardTask[], lists: { name: string; color: strin
 const PLUGIN = /arise.?widgets/i;
 const sent = new Map<string, string>();
 /** Saves a slot as it is (the board and the focus timer have their own shapes, not the simple slot's). */
-function publishRaw(slot: Record<string, unknown> & { id: string }): void {
+export function publishRaw(slot: Record<string, unknown> & { id: string }): void {
   if (!isNativeApp() || !hasNativePlugin(PLUGIN)) return;
   const j = JSON.stringify(slot);
   if (sent.get(slot.id) === j) return;

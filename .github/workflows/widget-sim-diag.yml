@@ -73,6 +73,8 @@ jobs:
           if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duofit > "$RUNNER_TEMP/fit.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/fit.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/fit.txt" | sed 's/^/FIT|/'; fi
           # Accountability, Chores and Sleep (native/widget-extension/DuoLife.swift), light and dark.
           if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duolife > "$RUNNER_TEMP/life.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/life.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/life.txt" | sed 's/^/LIFE|/'; fi
+          # The ten full-screen quick launch widgets (native/widget-extension/DuoLaunch.swift).
+          if [[ "${{ matrix.flavor }}" == "todo" ]]; then xcrun simctl spawn "$UDID" "$RUNNER_TEMP/render" duolaunch > "$RUNNER_TEMP/launch.txt" 2>&1 || true; head -c 300 "$RUNNER_TEMP/launch.txt"; echo; sed -n '/PNG-BEGIN/,/PNG-END/p' "$RUNNER_TEMP/launch.txt" | sed 's/^/LAUNCH|/'; fi
       - name: Install, launch and read what iOS says about the widgets
         working-directory: ${{ matrix.dir }}/ios-app
         run: |

@@ -157,6 +157,7 @@ import { useEmailInbox } from "@/components/family-hub/EmailForward";
 import { useLifeFeed } from "@/components/family-hub/useLifeFeed";
 import type { Forecast } from "@shared/lifePlugins";
 import { publishWidgets } from "@/lib/widgets";
+import { refreshLaunchWidget } from "@/lib/duoLaunch";
 import { duoBoard, publishDuoBoard, publishDuoLinks, publishLifeScores, publishLifeWidgets, watchHubWidgetTaps } from "@/lib/duoBoard";
 import { sharedMessage, sharedTodos } from "@shared/shareTodos";
 import { scrollToFocus, setIntent } from "@/lib/deepLink";
@@ -611,6 +612,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       // the calendar falls back to upcoming tasks when the Calendar is switched off.
       const widgetTask = params.get("task");
       if (go === "add") { dismissOverlays(); setSection("tasks"); setTimeout(() => latest.current.openAdd(), 0); }
+      // The full-screen quick launch widgets (native/widget-extension/DuoLaunch.swift, Dec 20, 2026): Search, You,
+      // Settings, Templates and the Marketplace. Notes is turned on if it was off, like Messenger below.
+      if (go === "search") { dismissOverlays(); setSearching(true); }
+      if (go === "you") { dismissOverlays(); setYouOpen(true); }
+      if (go === "settings") { dismissOverlays(); setCustomizing(true); }
+      if (go === "templates" || go === "market") { dismissOverlays(); setStoreSharedBy(""); setStoreOpenApp(go === "templates" ? "@templates" : "@market"); setStore(true); }
+      if (go === "notes") setFamily((f) => (f.sections.notes ? f : { ...f, sections: { ...f.sections, notes: true } }));
       if (go === "calendar" && !sectionsNow.current.includes("calendar")) { go = "tasks"; params.set("view", "upcoming"); }
       if (go === "tasks" && widgetTask) {
         dismissOverlays();
@@ -1510,6 +1518,16 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     }, 1500);
     return () => window.clearTimeout(t);
   }, [family, data.tasks, data.lists, currentDay, weatherFeed.data, lifeNow, lifeIn, lifeLeft]);
+  // The full-screen quick launch widgets (lib/duoLaunch.ts): unread mail, the latest emails and unread chats, when
+  // the app opens or comes back, and every five minutes while it's open.
+  useEffect(() => {
+    if (!user || !token || custom) return;
+    const run = () => { if (document.visibilityState === "visible") void refreshLaunchWidget(familySpace ? "family" : "life", token); };
+    run();
+    const t = window.setInterval(run, 5 * 60_000);
+    document.addEventListener("visibilitychange", run);
+    return () => { window.clearInterval(t); document.removeEventListener("visibilitychange", run); };
+  }, [user?.id, token, custom, familySpace]); // eslint-disable-line react-hooks/exhaustive-deps
   // Circles tapped on the To-do and Chore checklist widgets: saved as done when the app opens.
   useEffect(() => watchHubWidgetTaps((t) => t.id !== "duo.worktodos" && t.id !== "duo.share.work", (taps) => {
     // Share to Arise To Do (the iPhone share sheet): to-dos read from a screenshot, text or link.
@@ -1987,7 +2005,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       hub="life"
       onHome={() => { setStore(false); setSection("home"); }}
       familySpace={familySpace}
-      initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} sharedBy={storeSharedBy || undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : undefined}
+      initialOpen={storeOpenApp && !storeOpenApp.startsWith("@") ? storeOpenApp : undefined} sharedBy={storeSharedBy || undefined} initialSection={storeOpenApp === "@connections" ? "connections" : storeOpenApp === "@arcade" ? "arcade" : storeOpenApp === "@templates" ? "templates" : storeOpenApp === "@market" ? "market" : undefined}
       night={night}
       teacher={user.role === "teacher" || !!user.isAdmin}
       arise={user.role === "teacher" || user.role === "parent" || !!user.isAdmin}

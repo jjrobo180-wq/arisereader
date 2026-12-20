@@ -152,7 +152,7 @@ private struct DuoDesignsSheet: View {
 struct RenderPreviews {
     @MainActor static func main() {
         let app = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "fit"
-        let r = app == "duolife" ? ImageRenderer(content: AnyView(DuoLifeSheet())) : app == "duofit" ? ImageRenderer(content: AnyView(DuoFitSheet())) : app == "todo" ? ImageRenderer(content: AnyView(DuoDesignsSheet())) : ImageRenderer(content: AnyView(Sheet(slots: sample(app))))
+        let r = app == "duolaunch" ? ImageRenderer(content: AnyView(DuoLaunchSheet())) : app == "duolife" ? ImageRenderer(content: AnyView(DuoLifeSheet())) : app == "duofit" ? ImageRenderer(content: AnyView(DuoFitSheet())) : app == "todo" ? ImageRenderer(content: AnyView(DuoDesignsSheet())) : ImageRenderer(content: AnyView(Sheet(slots: sample(app))))
         r.scale = 1.5
         guard let cg = r.cgImage else { print("RENDER FAILED"); return }
         let data = NSMutableData()
