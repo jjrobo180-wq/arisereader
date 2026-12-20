@@ -313,8 +313,13 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
   assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
   assert.match(s, /c\("discover", phoneStore \? "Discover" : "Today"/);
-  // The Plugin of the day's headline is the short tagline, at most three lines, never the long description.
-  assert.match(s, /line-clamp-3 max-w-\[13\.5rem\][^"]*">\{p\.tagline \|\| p\.name\}/);
+  // The phone's top card is the black Super app card with Arise Mail (Dec 19, 2026), in place of the Plugin of the
+  // day, and the Super app card is not shown a second time lower down.
+  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Mail"\) \?\? premiumPick/);
+  const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections[0] && discoverList("));
+  assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Mail");
+  assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
+  assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
   for (const id of ["today-hero", "today-story", "today-picks", "today-quick"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // Honest labels: no made-up rankings or "new this week" claims the store has no data for.
   assert.doesNotMatch(s, /Top this week|New this week/);

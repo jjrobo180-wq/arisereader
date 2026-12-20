@@ -774,8 +774,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // A magazine-style front page: the Plugin of the day, a card for selling on Arise, this month's collections
   // (shared/storeDiscover.ts), a Premium spotlight and the Arcade. The shelves follow below as before.
   const [discoverMonth] = useState(() => new Date().getMonth());
-  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== spotlight?.id), discoverMonth), [live, spotlight, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   const premiumPick = useMemo(() => live.find((p) => p.tier === "premium" && p.shelf === "Super apps" && p.id !== spotlight?.id) ?? null, [live, spotlight]);
+  /** The phone's top card (Dec 19, 2026): Arise Mail, or the Super app pick where a hub has no Mail. */
+  const topPick = useMemo(() => live.find((p) => p.name === "Arise Mail") ?? premiumPick, [live, premiumPick]);
+  const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth), [live, topPick, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   const sellOn = creators && CREATOR_STORE_OPEN;
   const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
   const eyebrow = "text-[11.5px] font-extrabold uppercase tracking-[.12em]";
@@ -785,21 +787,18 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       <h2 id="ps-discover" className="mt-1 text-[32px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">Discover</h2>
     </div>
 
-    {p && <div onClick={() => setOpenId(p.id)} className="cursor-pointer overflow-hidden rounded-[1.4rem] bg-[var(--s-surface)] shadow-[0_14px_34px_-20px_rgba(0,0,0,.5)] ring-1 ring-[var(--s-line)]" data-testid="plugin-spotlight">
-      <div className="relative overflow-hidden px-5 pb-6 pt-5 text-white" style={{ background: mix(p.color, "#000000", 0.55) }}>
-        <span className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full opacity-30" style={{ background: mix(p.color, "#ffffff", 0.3) }} aria-hidden />
-        <span className="pointer-events-none absolute right-5 top-12 rounded-[1.5rem] bg-white/15 p-1" aria-hidden><Tile p={p} size="lg" /></span>
-        <span className={`relative ${eyebrow}`} style={{ color: mix(p.color, "#ffffff", 0.65) }}>Plugin of the day</span>
-        <span className="relative mt-2 line-clamp-3 max-w-[13.5rem] pr-1 text-[24px] font-extrabold leading-[1.12] tracking-[-.01em]">{p.tagline || p.name}</span>
-      </div>
-      <div className="flex items-center gap-3 px-4 py-3">
-        <Tile p={p} />
-        <span className="min-w-0 flex-1">
-          {openName(p.id, p.name, "block truncate text-[16px] font-bold leading-tight text-[var(--s-text)]")}
-          <span className="block truncate text-[13px] text-[var(--s-sub)]">{p.shelf || p.tagline}</span>
-        </span>
-        <span onClick={(e) => e.stopPropagation()}>{action(p)}</span>
-      </div>
+    {/* The top card: the black Super app card, with Arise Mail (the owner, Dec 19, 2026: in place of the Plugin of
+        the day, "keep the same black color", only the plugin changed to Arise Mail). */}
+    {topPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
+      <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: topPick.color }} aria-hidden />
+      <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(topPick.color, "#ffffff", 0.45) }} aria-hidden />
+      <span className={`relative ${eyebrow}`} style={{ color: mix(topPick.color, "#ffffff", 0.5) }}>Super app</span>
+      <span className="relative mt-1.5 block max-w-[14rem] text-[24px] font-extrabold leading-[1.15]">{topPick.name}</span>
+      <span className="relative mt-2 line-clamp-2 max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{topPick.tagline}</span>
+      <span className="relative mt-4 flex gap-2">
+        <button type="button" onClick={(e) => { e.stopPropagation(); pickTier("premium"); }} className={`inline-flex min-h-10 items-center rounded-full bg-white px-4 text-[14px] font-extrabold text-[#141318] ${ring}`}>See Premium</button>
+        <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(topPick.id); }} className={`inline-flex min-h-10 items-center rounded-full bg-white/15 px-4 text-[14px] font-bold text-white ${ring}`}>Details</button>
+      </span>
     </div>}
 
     {sellOn && <div className="flex flex-col gap-3 rounded-[1.4rem] border border-[#f3d6b3] bg-[#fff4e6] p-5 text-[#2a1c10]" data-testid="discover-sell">
@@ -814,17 +813,6 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
 
     {collections[0] && discoverList(collections[0].c, collections[0].items)}
 
-    {premiumPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
-      <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: premiumPick.color }} aria-hidden />
-      <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(premiumPick.color, "#ffffff", 0.45) }} aria-hidden />
-      <span className={`relative ${eyebrow}`} style={{ color: mix(premiumPick.color, "#ffffff", 0.5) }}>Super app</span>
-      <span className="relative mt-1.5 block max-w-[14rem] text-[24px] font-extrabold leading-[1.15]">{premiumPick.name}</span>
-      <span className="relative mt-2 line-clamp-2 max-w-[15rem] text-[14px] leading-relaxed text-[#cfcbd8]">{premiumPick.tagline}</span>
-      <span className="relative mt-4 flex gap-2">
-        <button type="button" onClick={(e) => { e.stopPropagation(); pickTier("premium"); }} className={`inline-flex min-h-10 items-center rounded-full bg-white px-4 text-[14px] font-extrabold text-[#141318] ${ring}`}>See Premium</button>
-        <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(premiumPick.id); }} className={`inline-flex min-h-10 items-center rounded-full bg-white/15 px-4 text-[14px] font-bold text-white ${ring}`}>Details</button>
-      </span>
-    </div>}
 
     {collections[1] && discoverList(collections[1].c, collections[1].items)}
 
