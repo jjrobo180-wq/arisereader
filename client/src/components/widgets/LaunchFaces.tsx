@@ -359,7 +359,7 @@ export function LaunchWidget({ type, inert = false }: { type: string; inert?: bo
   }, []);
   const Face = LAUNCH_FACES[type] ?? Grid1;
   return (
-    <div ref={box} className="flex h-full w-full items-center justify-center" data-launch-widget={type} style={{ pointerEvents: inert ? "none" : undefined }}>
+    <div ref={box} data-launch-widget={type} style={{ display: "flex", width: "100%", height: "100%", alignItems: "center", justifyContent: "center", pointerEvents: inert ? "none" : undefined }}>
       <div style={{ width: LAUNCH_W * scale, height: LAUNCH_H * scale, flex: "none", visibility: scale ? "visible" : "hidden" }}>
         <div style={{ width: LAUNCH_W, height: LAUNCH_H, transform: `scale(${scale})`, transformOrigin: "0 0", borderRadius: 26, overflow: "hidden", fontFamily: "Inter, system-ui, -apple-system, sans-serif", boxShadow: "0 10px 30px rgba(15,23,42,.14)" }}>
           <Face c={c} />
