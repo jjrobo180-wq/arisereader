@@ -14,3 +14,12 @@ test("a To Do TestFlight build never goes out without its widgets, watch app and
   assert.match(signing, /except \(TimeoutError, urllib\.error\.URLError, ConnectionError\)/);
   assert.match(signing, /e\.code in \(429, 500, 502, 503, 504\)/);
 });
+
+test("every app change on master goes to TestFlight by itself, one build at a time (the owner, Dec 20, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const wf = readFileSync(".github/workflows/arisetodo-signed-release.yml", "utf8");
+  assert.match(wf, /branches: \[master, /);
+  for (const p of ["'client/src/**'", "'shared/**'", "'native/**'", "'arisetodo/ios-app/**'"]) assert.ok(wf.includes(`- ${p}`), p);
+  assert.equal(wf.split("github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]')").length - 1, 4, "the iPhone, widget check, Apple TV and Vision Pro uploads");
+  assert.match(wf, /concurrency:\n  group: arisetodo-testflight-\$\{\{ github\.ref \}\}\n  cancel-in-progress: false/);
+});

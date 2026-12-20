@@ -1,5 +1,6 @@
 name: Arise To Do signed iOS release candidate
-# Development beta validation only. Upload is a separate, explicitly approved release step.
+# Signed beta builds. On master every app change uploads to TestFlight by itself (the owner's standing approval, Dec 20,
+# 2026); elsewhere upload is a separate, explicitly approved step.
 on:
   workflow_dispatch:
     inputs:
@@ -7,15 +8,22 @@ on:
         description: Send this build to TestFlight (the owner's approval)
         type: boolean
         default: false
+  # master: every change to what runs in the app goes to TestFlight by itself (the owner, Dec 20, 2026: "I want it to
+  # be sent automatically every time"). The feature branches still upload only with [approved-testflight].
   push:
-    branches: [feat/arisetodo-ios-app-store-starter, feat/arisetodo-native-ios-foundation]
+    branches: [master, feat/arisetodo-ios-app-store-starter, feat/arisetodo-native-ios-foundation]
     paths:
       - '.github/scripts/**'
       - '.github/workflows/arisetodo-signed-release.yml'
       - 'arisetodo/ios-app/**'
       - 'client/src/**'
-      - 'native/**'
       - 'client/index.html'
+      - 'shared/**'
+      - 'native/**'
+# One build at a time: a change saved while one is building waits, and only the newest waiting change is built next.
+concurrency:
+  group: arisetodo-testflight-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   signed-archive:
     # GitHub's Xcode 27 image (Apple Silicon): builds with the iOS 27.1 SDK, for iPhone Duo.
@@ -256,7 +264,7 @@ jobs:
       # Apple Watch app and no Share, and installing it deletes the watch app from the owner's Apple Watch
       # (Dec 13, 2026: build 575 did that after Apple's API timed out). Stop instead; run it again.
       - name: Stop if the widgets, watch app or Share would be missing from a TestFlight build
-        if: env.WIDGETS != '1' && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload))
+        if: env.WIDGETS != '1' && ((github.event_name == 'push' && (github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]'))) || (github.event_name == 'workflow_dispatch' && inputs.upload))
         run: |
           echo "::error title=Not uploaded::The widget profile didn't come back from Apple, so this build would have no widgets, no Apple Watch app and no Share, and installing it would remove the watch app. Run the workflow again."
           exit 1
@@ -375,7 +383,7 @@ jobs:
           retention-days: 3
       - name: Validate beta and perform explicitly approved TestFlight upload
         env:
-          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]'))) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
           APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -401,7 +409,7 @@ jobs:
         continue-on-error: true
         working-directory: arisetodo/ios-app
         env:
-          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]'))) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |
@@ -425,7 +433,7 @@ jobs:
         continue-on-error: true
         working-directory: arisetodo/ios-app
         env:
-          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[approved-testflight]')) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
+          APPROVED_UPLOAD: ${{ (github.event_name == 'push' && (github.ref == 'refs/heads/master' || contains(github.event.head_commit.message, '[approved-testflight]'))) || (github.event_name == 'workflow_dispatch' && inputs.upload) }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
         run: |

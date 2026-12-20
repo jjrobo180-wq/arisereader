@@ -4,11 +4,12 @@
 
 - **Always push.** After a change is made and its tests pass, commit it and push it to `master`. Do not ask
   first and do not wait to be told "push" or "merge": the owner has said to push every change, every time.
-- **Always send it to TestFlight.** After pushing any change to what runs in the app (`client/`, `shared/`,
-  `native/`, `arisetodo/ios-app/`), also start the signed To Do build with TestFlight upload
-  (`gh workflow run arisetodo-signed-release.yml -R jjrobo180-wq/arisereader --ref master -f upload=true`), without
-  asking: the iPhone app gets no web updates (see "No live updates" below), so a fix reaches the owner's phone
-  only in a new build. The owner said so on Nov 26, 2026. Changes only to `server/`, `tests/` or docs need no build.
+- **TestFlight is automatic.** Every push to `master` that changes what runs in the app (`client/`, `shared/`,
+  `native/`, `arisetodo/ios-app/`) starts the signed To Do build and uploads it to TestFlight by itself
+  (`.github/workflows/arisetodo-signed-release.yml`; the owner, Dec 20, 2026: "I want it to be sent automatically
+  every time"). Don't start another one by hand; tell the owner it is on its way and check it went through. The
+  iPhone app gets no web updates (see "No live updates" below), so a fix reaches the owner's phone only in a new
+  build. Changes only to `server/`, `tests/` or docs start no build.
 
 - **Every hub, every time.** Anything added or changed for one hub goes to ALL hubs (LifeHub, FamilyHub and WorkHub;
   `pages/AriseTodo.tsx` is LifeHub and FamilyHub, `pages/TeacherHub.tsx` is WorkHub) unless the owner says otherwise.
