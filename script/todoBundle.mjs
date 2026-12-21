@@ -30,7 +30,9 @@ export const TODO_LEFT_OUT_FILES = [
     "Beginners", "CoursePage", "ReadingAssessment", "GrowthCheck", "ARISECityComingLater", "ReadingLevelUp", "QuizBuilder",
     "About", "FypPage", "FypSharePage",
     "FypMyBooksPage", "ReadingClub", "TeacherArise2", "ParentArise2", "Pricing", "Billing", "ReaderScholarship",
-    "CustomEyeGazeQuiz"].map((p) => `client/src/pages/${p}`),
+    "CustomEyeGazeQuiz",
+    // Haven City's Reader Coin shops (the hubs' Haven City keeps them closed: shared/city/hubCity.ts).
+    "CityShops"].map((p) => `client/src/pages/${p}`),
   // The eye-gaze and AAC apps (Arise AAC is its own app).
   ...["Account", "Buddy", "BuddyWorld", "CustomLesson", "FarmWorld", "FidgetLab", "Flashcards", "Games", "Home", "LearningZone",
     "Lessons", "LifeSkills", "MyWorld", "ParentControls", "ParentMode", "PhotoTalk", "PottyCoach", "Progress", "Quiz", "TV",

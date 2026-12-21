@@ -219,3 +219,9 @@
 .fair-result b { font-size: 22px; color: var(--gold); }
 .fair-shelf { margin: 12px 0 0; font-size: 13px; color: var(--dim); font-weight: 600; }
 .fair-shelf span { color: var(--ink); font-weight: 800; }
+
+/* Haven City in the hubs (game/city/CityPage.tsx, mode "hub"): the whole screen, over the hub's menu, clear of the
+   phone's notch and home bar. Back returns to the hub. */
+.city-root.city-hub { position: fixed; inset: 0; z-index: 90; height: auto; }
+.city-hub .city-top { top: calc(12px + env(safe-area-inset-top, 0px)); }
+.city-hub .city-map { top: calc(12px + env(safe-area-inset-top, 0px)); }

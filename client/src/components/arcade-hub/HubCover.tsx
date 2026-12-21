@@ -3,7 +3,7 @@
 // the game itself (its board, cards, dice or a real question) sliding in from the corner, mid-play. The drawing is
 // shared/arcade/covers.ts, plain SVG: sharp at any size and weighing nothing.
 import { useMemo } from "react";
-import { GAME_INFO } from "@shared/arcade/catalog";
+import { HUB_GAME_INFO as GAME_INFO } from "@shared/arcade/hubArcade";
 import { coverScene, posterSvg } from "@shared/arcade/covers";
 
 export const hasHubCover = (gameId: string) => !!coverScene(gameId);

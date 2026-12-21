@@ -24,8 +24,8 @@ import { FIT_PLUGINS, type FitGroupId, type FitPartId } from "./fitGroups";
 import { SUPER_APPS } from "./superApps";
 import { MEDIA_PLUGINS } from "./mediaPlugins";
 import { KIT_WORK_INDEX } from "./kitIndex";
-import { GAMES } from "./arcade/catalog";
-import { GAMES_CATEGORY, GAME_SHELF, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
+import { GAMES, type GameInfo } from "./arcade/catalog";
+import { GAMES_CATEGORY, GAME_SHELF, HUB_WORLDS, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
 
 export type PluginHub = "work" | "life";
 
@@ -306,13 +306,21 @@ const CLASSROOM_APPS: readonly Plugin[] = [
  *  separately like the other plugins"). Added one at a time, they sit together under Games in the hub's menu and
  *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
  *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
-const GAME_PLUGINS = (hub: PluginHub): Plugin[] => GAMES.map((g): Plugin => ({
+const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
   id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
   description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
   features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
   category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
   target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
-}));
+}))];
+/** An open world as a game plugin (Haven City, Dec 21, 2026): the hubs' own city, full screen. */
+const WORLD_PLUGIN = (hub: PluginHub, g: GameInfo): Plugin => ({
+  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.tagline,
+  description: `${g.blurb} ${g.how.join(" ")} It's the hubs' own city: you only see people you know in Arise (your Chat, teams and family), never Arise Reader's students. Works on a computer with the keyboard, and on a phone or tablet with on-screen controls.`,
+  features: ["A whole 3D city to drive and walk", "Races at Haven Speedway and rides at Haven Fair", "Hidden stars to find", "Meet up with people you know in Arise"],
+  category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
+  target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
+});
 
 export const PLUGINS: readonly Plugin[] = [
   ...PREMIUM_APPS("work"),

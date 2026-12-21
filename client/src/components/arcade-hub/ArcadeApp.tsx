@@ -2,20 +2,22 @@
 // beside its menu, like any premium plugin, and wears the hub's theme (arcadeHub.css): the same colors, type and
 // cards as the rest of the app, light or dark, in every look. Play the computer or someone you know in Arise (your
 // Chat, teams and family); never Arise Reader's students (shared/arcade/pools.ts keeps the two apart).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { arcadeApi, useArcadeLobby, useArcadeMatch, type LobbyTable, type StartOptions } from "@/arcade/api";
 import HubCover from "./HubCover";
 import { sfx } from "@/arcade/sound";
 import { CATEGORIES, GAMES, GAME_INFO, LEVEL_NAMES, type CategoryId, type GameInfo } from "@shared/arcade/catalog";
-import { ARCADE_START_KEY, GAME_SHELF } from "@shared/arcade/hubArcade";
+import { ARCADE_START_KEY, GAME_SHELF, HUB_GAME_INFO, isWorldGame } from "@shared/arcade/hubArcade";
 import "@/arcade/arcade.css";
 import "./arcadeHub.css";
 // After the styles above, so the game screen's flat boards (hubGame.css) win over them.
 import HubGameScreen from "./HubGameScreen";
 
 type Person = { id: number; name: string };
+/** Haven City, the hubs' open world: opened from "Your games" too, full screen (Back comes back here). */
+const HubCity = lazy(() => import("@/game/city/CityPage"));
 /** The shelves, in the hub's words (shared/arcade/hubArcade.ts, the same as the Plugin Store's). */
 const SHELF = GAME_SHELF;
 const RECENT_KEY = "arise-arcade-recent";
@@ -41,6 +43,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   const [recent, setRecent] = useState<string[]>(() => readList(RECENT_KEY));
   const [people, setPeople] = useState<Person[] | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const [world, setWorld] = useState(false);
   const last = useRef<{ id: string; opts: StartOptions } | null>(null);
 
   // The people I may challenge: the same list the share sheets use (Chat people, teams, family).
@@ -86,7 +89,9 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   };
 
   const one = only && GAME_INFO[only] ? GAME_INFO[only] : null;
-  const mine = useMemo(() => (added ?? []).filter((id) => GAME_INFO[id]), [added]);
+  const mine = useMemo(() => (added ?? []).filter((id) => HUB_GAME_INFO[id]), [added]);
+  /** A card in "Your games": an open world opens its city, a game its page. */
+  const pick = (id: string) => { if (isWorldGame(id)) setWorld(true); else setOpen(id); };
   const invites = lobby.invites.filter((t) => !dismissed.has(t.matchId) && (!one || t.gameId === one.id));
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -140,6 +145,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
   }
 
   // The games someone added (the menu's Games): like a folder of them.
+  if (added && world) return <Suspense fallback={<p className="axh-empty">Opening Haven City…</p>}><HubCity mode="hub" onExit={() => setWorld(false)} /></Suspense>;
   if (added) {
     return <div className="ax-hub ax-home" data-testid="arcade-my-games">
       <header className="axh-head">
@@ -151,7 +157,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
         {onMoreGames && <button type="button" className="axh-btn axh-primary" onClick={onMoreGames} data-testid="arcade-more-games">Get more games</button>}
       </header>
       {challenges}
-      {mine.length ? <ul className="axh-grid">{mine.map((id) => <GameCard key={id} g={GAME_INFO[id]} onOpen={setOpen} />)}</ul>
+      {mine.length ? <ul className="axh-grid">{mine.map((id) => <GameCard key={id} g={HUB_GAME_INFO[id]} onOpen={pick} />)}</ul>
         : <p className="axh-empty">No games yet. Add them from the Plugin Store's Arise Arcade.</p>}
       {sheet}
     </div>;
@@ -210,7 +216,7 @@ function GameCard({ g, onOpen }: { g: GameInfo; onOpen: (id: string) => void }) 
       <span className="axh-card-text">
         <b>{g.title}</b>
         <span>{g.name !== g.title ? g.name : g.blurb}</span>
-        <small>{g.minutes} min</small>
+        <small>{g.category === "worlds" ? "Open world" : `${g.minutes} min`}</small>
       </span>
     </button>
   </li>;
