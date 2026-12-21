@@ -10,7 +10,7 @@
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Home as HomeIcon, Lightbulb, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
+import { ChevronDown, Home as HomeIcon, Lightbulb, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -184,6 +184,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const hubs = useHubChips(current);
   const [openGroups, toggleGroup] = useOpenMenuGroups();
   const [pins, togglePinned] = usePinnedPlugins(current);
+  const [hubsOpen, setHubsOpen] = useState(false); // the hub drop-down under the hub's name
   if (!shown) return null;
 
   const pick = (item: PhoneMenuItem) => { onPick?.(item); onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); item.onClick(); };
@@ -202,6 +203,13 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const searchRow = <button type="button" onClick={search} className="quiet-row plm-search" data-testid="phone-look-search"><Search className="h-4 w-4 shrink-0" />Search</button>;
   const aiRow = <button type="button" onClick={() => { onClose(); openAi(); }} className="quiet-row" data-testid="phone-look-ai"><Sparkles className="h-4 w-4 shrink-0" />Ask AI</button>;
   const hubList = canSwitch && <><div className="quiet-label quiet-spaces-label">Hubs</div><HubSwitch current={current} list /></>;
+  // The hubs live under the hub's name (the owner, Dec 20, 2026: "to clean up the menu"): tap the name and a drop-down
+  // opens to switch hubs, add a hub or a sub-hub, rename or delete one; the menu itself no longer lists them.
+  const hubTitle = (cls: string, node: ReactNode = hubName) => <>
+    <button type="button" className={`${cls} plm-hub-title`} aria-expanded={hubsOpen} onClick={() => setHubsOpen((v) => !v)} data-testid="phone-look-hub-title">
+      <span className="truncate">{node}</span><ChevronDown className={`plm-hub-chev h-4 w-4 shrink-0 transition-transform ${hubsOpen ? "rotate-180" : ""}`} aria-hidden /></button>
+    {hubsOpen && <div className="plm-hub-drop" data-testid="phone-look-hub-drop"><HubSwitch current={current} list /></div>}
+  </>;
   const label = (text: string) => <div className="quiet-label">{text}</div>;
   /** The plugins in groups (Health & fitness, Money…), each folded under its name until tapped (Dec 7, 2026). */
   /** A plugin row with its star, to put it in Pinned or take it out. */
@@ -212,11 +220,11 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     const { essentials, rest } = splitMenuEssentials(list, (x) => x.id);
     const pinned = pins.map((id) => list.find((x) => x.id === id)).filter((x): x is PhoneMenuItem => !!x);
     return <>
-      {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
-      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)))}</Fragment>)}
-      {/* Pinned: the starred plugins, on top and always open (20 at most). */}
+      {/* Pinned: the starred plugins, on top and always open (20 at most), above Essentials (the owner, Dec 20, 2026). */}
       {pinned.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-pinned">Pinned</div>}
       {pinned.map((item) => starred(item, draw(item, list.indexOf(item))))}
+      {essentials.length > 0 && <div className={`${headClass} plm-pinned-head`} data-testid="phone-look-essentials">Essentials</div>}
+      {essentials.map((item) => <Fragment key={`ess-${item.id}`}>{starred(item, draw(item, list.indexOf(item)))}</Fragment>)}
       {groupMenu(rest, (x) => x.id, (x) => x.label).map(({ group, items: inGroup }) => {
       const on = openGroups.has(group) || inGroup.some((x) => x.active);
       return <Fragment key={group}>
@@ -242,7 +250,7 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     <div className="plm-dim" onClick={onClose} aria-hidden />
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel">
       <div className="plm-grabzone" {...sheet}><span className="plm-grab" /></div>
-      {ws}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
+      {hubTitle("plm-ws-title", ws)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{label("Plugins")}
       {home && row(home, 0)}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
@@ -286,8 +294,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
 
   if (look === "lilac") return <div className={`plm plm-lilac${closing ? " plm-closing" : ""}`} data-quiet-look="lilac" data-testid={testId}>
     <aside data-quiet-menu="phone" aria-label="Menu" className="plm-panel">
-      <p className="plm-lilac-title">{hubName}</p>
-      {home && row(home, 0)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{hubList}{label("Plugins")}
+      {hubTitle("plm-lilac-title")}
+      {home && row(home, 0)}{searchRow}{aiRow}{inboxAndStore("quiet-row")}{label("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
     {/* The page itself sits here, slid aside (taps go through it to this): tapping it closes the menu. */}
@@ -299,8 +307,8 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
     {/* Tapping another hub in the strip opens that hub with this menu open (usePhoneLookMenu). */}
     <aside data-quiet-menu="phone" role="dialog" aria-modal="true" aria-label="Menu" className="plm-panel" {...drawer}
       onClickCapture={(e) => { const a = (e.target as HTMLElement).closest("a[href^='#/']"); if (a && a.closest("nav[aria-label='Switch app']") && a.getAttribute("aria-current") !== "page") try { sessionStorage.setItem(REOPEN, "1"); } catch { /* not kept */ } }}>
-      <p className="plm-rail-title">{hubName}</p>
-      {home && row(home, 0)}{searchRow}{inboxAndStore("quiet-row")}{aiRow}{canSwitch ? <HubSwitch current={current} list /> : null}{label("Plugins")}
+      {hubTitle("plm-rail-title")}
+      {home && row(home, 0)}{searchRow}{inboxAndStore("quiet-row")}{aiRow}{label("Plugins")}
       {grouped(plugins, (item, i) => row(item, i + 1))}
     </aside>
   </div>;

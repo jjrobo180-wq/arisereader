@@ -151,7 +151,7 @@ test("no Hub / Page line on any page, and no gap above the page title on a phone
 test("split-screen sides use the phone look picked, with the shared button above the bar", () => {
   assert.match(readFileSync("client/src/pages/TeacherHub.tsx", "utf8"), /const tabBar = side === "tabs";/);
   assert.match(readFileSync("client/src/pages/AriseTodo.tsx", "utf8"), /const tabBar = osOn \|\| \(!tileMode && layout\.menuSide === "tabs" && duo\.mode !== "book"\);/);
-  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-duo-pane\] \[data-phone-bar\] :is\(\[data-testid\$="tab-add"\], \[data-testid\$="tab-ai"\]\) \{ display: none !important; \}/);
+  assert.match(readFileSync("client/src/index.css", "utf8"), /html\[data-duo-pane\] \[data-phone-bar\] :is\(\[data-testid\$="tab-add"\], \[data-testid\$="tab-add-label"\], \[data-testid\$="tab-ai"\]\) \{ display: none !important; \}/);
   const bridge = readFileSync("client/src/lib/duoPaneBridge.ts", "utf8");
   assert.match(bridge, /const ADD = \['\[data-phone-bar\] \[data-testid\$="tab-add"\]'/);
   assert.match(bridge, /const AI = \['\[data-phone-bar\] \[data-testid\$="tab-ai"\]'/);

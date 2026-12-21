@@ -310,7 +310,7 @@ body.club-play-active .bq-setup { padding-bottom: calc(35px + var(--club-timer-h
 html[data-duo-pane] [data-testid="life-add-button"],
 html[data-duo-pane] [data-testid="quick-add-event"],
 html[data-duo-pane] [data-testid="hub-chat-open"],
-html[data-duo-pane] [data-phone-bar] :is([data-testid$="tab-add"], [data-testid$="tab-ai"]) { display: none !important; }
+html[data-duo-pane] [data-phone-bar] :is([data-testid$="tab-add"], [data-testid$="tab-add-label"], [data-testid$="tab-ai"]) { display: none !important; }
 
 /* Each side of the split screen is phone-width or less (a regular iPhone held sideways gives each
    side about 420 points), so its header keeps the logo, the Work / Life / Family switch (icons only), search,

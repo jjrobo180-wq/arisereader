@@ -70,3 +70,16 @@ test("Dec 20 follow-ups: notes paper, link page card, sticky tab in Mail, Arcade
   const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
   assert.ok(menu.includes("{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}") && menu.includes('i.id !== "arise-tips"'));
 });
+
+test("phone menu: hubs in a drop-down under the hub's name, Pinned above Essentials; You opens over the Plugin Store", () => {
+  const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  assert.ok(menu.includes('{hubTitle("plm-lilac-title")}') && menu.includes('{hubTitle("plm-ws-title", ws)}') && menu.includes('{hubTitle("plm-rail-title")}'));
+  assert.ok(menu.indexOf('data-testid="phone-look-pinned"') < menu.indexOf('data-testid="phone-look-essentials"'));
+  assert.ok(menu.indexOf("const [hubsOpen, setHubsOpen] = useState(false)") < menu.indexOf("if (!shown) return null;"));
+  assert.ok(readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8").includes("if (!youOpen) closeStore();"));
+});
+
+test("the + on the phone tab bar says what it is: Quick add", () => {
+  const bar = readFileSync("client/src/components/family-hub/PhoneTabBar.tsx", "utf8");
+  assert.ok(bar.includes('aria-label="Quick add"') && bar.includes('data-testid={id("tab-add-label")}>Quick add</span>'));
+});
