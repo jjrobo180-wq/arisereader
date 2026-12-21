@@ -131,7 +131,11 @@ test("the Plugin Store in a quiet style: design 9 home, design 1 pages, the hub 
   assert.ok(!store.includes('data-testid="quiet-store-nav-switch"') && !store.includes('data-testid="quiet-store-strip"') && store.includes('data-testid="quiet-store-chips"'));
   assert.match(work, /onHome=\{\(\) => \{ setStore\(false\); closeApps\(\); setTab\("overview"\); \}\}/);
   assert.match(life, /onHome=\{\(\) => \{ setStore\(false\); setSection\("home"\); \}\}/);
-  assert.ok(work.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}') && life.includes('onClickCapture={quiet && store ? () => setStore(false) : undefined}'));
+  // Except "Hide the menu": that widens the store instead of closing it and going Home (the owner, Dec 20, 2026).
+  const keep = 'onClickCapture={quiet && store ? (e) => { if (!(e.target as HTMLElement).closest?.("[data-testid=\\"hub-menu-hide\\"]")) setStore(false); } : undefined}';
+  assert.ok(work.includes(keep) && life.includes(keep));
+  const storeSrc = read("client/src/components/plugin-store/PluginStore.tsx");
+  assert.match(storeSrc, /\|\| document\.querySelector<HTMLElement>\("\.hub-menu-rail"\)\?\.getBoundingClientRect\(\)\.right/);
   assert.match(css, /\[data-quiet-store\] \{/);
 });
 

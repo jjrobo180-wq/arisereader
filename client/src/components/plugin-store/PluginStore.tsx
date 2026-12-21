@@ -690,7 +690,9 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [hubMenuRight, setHubMenuRight] = useState(0);
   useLayoutEffect(() => {
     if (!quietStore || phoneStore) { setHubMenuRight(0); return; }
-    const measure = () => setHubMenuRight(Math.round(document.querySelector<HTMLElement>("aside[data-quiet-menu]")?.getBoundingClientRect().right || 0));
+    // With the menu hidden (its own "Hide the menu" button), the store widens to the slim Menu strip left in its place.
+    const measure = () => setHubMenuRight(Math.round(document.querySelector<HTMLElement>("aside[data-quiet-menu]")?.getBoundingClientRect().right
+      || document.querySelector<HTMLElement>(".hub-menu-rail")?.getBoundingClientRect().right || 0));
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
