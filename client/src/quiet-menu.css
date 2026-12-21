@@ -376,7 +376,7 @@ html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px
 [data-phone-look="lilac"][data-phone-night] main[data-tour] [class*="ring-1"] { --tw-ring-color: #2f2f2f !important; }
 /* Text boxes stand out from the card they sit on (white on white by day, with a gray line; at night they had melted into
    the card: the Add forms of the kits, Links, Contacts). */
-[data-phone-look="lilac"][data-phone-night] main[data-tour] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
+:is([data-phone-look="lilac"][data-phone-night] main[data-tour], [data-quiet-store][data-quiet-night]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #2f2f2f !important; }
 
 /* 5 · Spaces rail: a drawer with the hubs strip on the left (the computer's rail) beside the hub's menu. */

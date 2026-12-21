@@ -47,7 +47,7 @@ test("WorkHub's page makes every hook before its early returns (React error 310 
 
 test("night: text boxes stand out from their card, Pro charts and recipe tiles go dark", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(input:not\(/);
+  assert.match(css, /\[data-quiet-store\]\[data-quiet-night\]\) :is\(input:not\(/);
   const kit = readFileSync("client/src/components/pro/kit.tsx", "utf8");
   assert.ok(kit.includes('<ChartSvg dark={night} bg={night ? "#202020" : undefined}'));
   assert.ok(kit.includes('data-card-tint={tint ? "" : undefined}'));
