@@ -25,7 +25,6 @@ import {
 import { MailError, fileData, mailApi, type MailAiSummary, type MailApi, type MailChange, type MailDraft, type MailHome } from "./mailApi";
 import "./mail.css";
 import { onMailToOpen, takeMailToOpen } from "@/lib/mailOpen";
-import { useLilacOff } from "@/lib/lilacColor";
 
 /** Inside a hub, Arise Mail fills the whole page area (lib/hubFill.ts): on a computer from the hub's side menu to the
  *  edges, on a phone from the hub's top line to the screen's edges and bottom. */
@@ -162,7 +161,6 @@ function useMailLook() {
 }
 
 export default function MailApp() {
-  useLilacOff(); // the Lilac panel shows plain gray while Mail is open (the owner, Dec 13, 2026)
   const { token } = useAuth();
   const { lookAttrs } = useMailLook();
   const api = useMemo(() => mailApi(token), [token]);

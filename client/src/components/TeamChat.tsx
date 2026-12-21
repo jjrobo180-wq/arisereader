@@ -18,7 +18,6 @@ import "@/messengerLooks.css";
 import { DEFAULT_MESSENGER_LOOK, lookById, lookVars, type MessengerLook } from "@shared/messengerLooks";
 import { useNight } from "@/lib/useNight";
 import { startCall, useActiveCall } from "@/lib/activeCall";
-import { useLilacOff } from "@/lib/lilacColor";
 import {
   CHAT_LIMITS, PRESENCE_LABEL, REACTIONS, REACTION_LABEL, TEAM_COLORS, callLine, channelConv, fileSize, initials, isImage, mergeMsgs, msgHtml, personColor, preview, threads,
   type Activity, type Chat, type ChatFile, type ChatHub, type ChatNotes, type ChatTask, type Member, type Msg, type Presence, type Reaction, type Summary, type Team,
@@ -89,7 +88,6 @@ function Modal({ title, onClose, children, wide = false }: { title: string; onCl
 }
 
 export default function TeamChat({ token, hub }: { token: string | null; hub: ChatHub }) {
-  useLilacOff(); // the Lilac panel shows plain gray while Messages is open (the owner, Dec 13, 2026)
   // Quiet is Arise Messenger's only look, in every hub (the owner, Dec 19, 2026: "only use Quiet, get rid of the other
   // themes"). There is no Look button; a look picked on a device before is no longer read (shared/messengerLooks.ts).
   const look: MessengerLook = DEFAULT_MESSENGER_LOOK;

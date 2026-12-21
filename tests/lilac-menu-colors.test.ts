@@ -39,7 +39,6 @@ test("Essentials, Pinned, the group names, counts, stars and badge take the Lila
 test("day ⇄ night switches at once: one frame with every transition off", () => {
   assert.equal(switchesLook("data-phone-night", null, ""), true);
   assert.equal(switchesLook("data-phone-night", "", null), true);
-  assert.equal(switchesLook("data-lilac-off", null, ""), true);
   assert.equal(switchesLook("class", "min-h-screen", "min-h-screen todo-night"), true);
   assert.equal(switchesLook("class", "a todo-night", "a todo-night b"), false, "other class changes don't count");
   assert.equal(switchesLook("class", "plm-lilac-on", "plm-lilac-on theme-instant"), false, "its own class doesn't set it off again");

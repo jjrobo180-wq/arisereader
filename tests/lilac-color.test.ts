@@ -49,11 +49,7 @@ test("the colour is saved with the hub, shared between the hubs, and picked in C
   void cleanLayout;
 });
 
-test("Arise Email and Messages show plain gray instead of the Lilac colour while they're open", () => {
-  assert.match(read("client/src/components/mail/MailApp.tsx"), /export default function MailApp\(\) \{\n  useLilacOff\(\);/);
-  assert.match(read("client/src/components/TeamChat.tsx"), /export default function TeamChat\([^)]*\) \{\n  useLilacOff\(\);/);
-  const lib = read("client/src/lib/lilacColor.ts");
-  assert.match(lib, /setAttribute\("data-lilac-off", ""\)/);
-  assert.match(lib, /BACKDROP_REFRESH/, "the iPhone's strips above and below follow");
-  assert.match(read("client/src/quiet-menu.css"), /html\[data-lilac-off\] \{ --lilac-bg: #f7f7f5 !important;[^}]*--lilac-night: #202020 !important;/);
+test("the Lilac menu keeps its colour everywhere: Email and Messages no longer turn it gray (Dec 20, 2026)", () => {
+  for (const f of ["client/src/components/mail/MailApp.tsx", "client/src/components/TeamChat.tsx", "client/src/lib/lilacColor.ts", "client/src/quiet-menu.css"]) assert.ok(!/useLilacOff|data-lilac-off/.test(read(f)), f);
+  assert.match(read("client/src/lib/lilacColor.ts"), /BACKDROP_REFRESH/, "the iPhone's strips above and below follow");
 });

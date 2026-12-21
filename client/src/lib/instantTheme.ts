@@ -5,7 +5,7 @@
 // frame, which turns every transition off (index.css), so the new colours are painted in one go and any fade already
 // running ends where it was going.
 const NIGHT_CLASSES = /(^|\s)(todo-night|hub-night|dark)(\s|$)/;
-const WATCHED = ["data-phone-night", "data-quiet-night", "data-hub-night", "data-hub-theme", "data-lilac-off", "data-theme", "class"];
+const WATCHED = ["data-phone-night", "data-quiet-night", "data-hub-night", "data-hub-theme", "data-theme", "class"];
 
 let frame = 0;
 /** Turns transitions off until the next frame has been painted with the new colours. */

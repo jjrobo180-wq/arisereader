@@ -1,9 +1,8 @@
-// The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac", let people change it, and while
-// Arise Mail or Messages is open show the plain gray so the colour isn't mistaken for something in them).
-// The hub sets the picked colours on <html> as CSS variables (quiet-menu.css reads them); Mail and Messages mark
-// <html> with data-lilac-off while they're open, and quiet-menu.css swaps in the grays then. The strips the iPhone app
-// draws above and below the page follow, through BACKDROP_REFRESH.
-import { useEffect, useLayoutEffect } from "react";
+// The Lilac panel's background colour (the owner, Dec 13, 2026: "bring back lilac", and let people change it). The hub
+// sets the picked colours on <html> as CSS variables (quiet-menu.css reads them); the strips the iPhone app draws above
+// and below the page follow, through BACKDROP_REFRESH. It's the same colour everywhere, Email and Messages included
+// (Dec 20, 2026: they used to turn it gray while open, which looked like the menu changing colour at random).
+import { useLayoutEffect } from "react";
 import { lilacPalette } from "@shared/hubLayout";
 import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
 import { instantTheme } from "@/lib/instantTheme";
@@ -22,16 +21,4 @@ export function useLilacColor(pick: string | undefined | null): void {
     for (const [v, k] of Object.entries(VARS)) html.style.setProperty(v, p[k]);
     refresh();
   }, [pick]);
-}
-
-let off = 0;
-/** While a screen using this is open (Arise Mail, Messages), the Lilac panel shows plain gray instead of its colour. */
-export function useLilacOff(on = true): void {
-  useEffect(() => {
-    if (!on) return;
-    off++;
-    document.documentElement.setAttribute("data-lilac-off", "");
-    refresh();
-    return () => { if (--off <= 0) { off = 0; document.documentElement.removeAttribute("data-lilac-off"); } refresh(); };
-  }, [on]);
 }

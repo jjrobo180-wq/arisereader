@@ -87,10 +87,10 @@ aside[data-quiet-menu] .uppercase.tracking-wide { text-transform: none; letter-s
    not lilac (the owner, Dec 12, 2026: "change the color on the lilac"); the phone's Lilac look went gray too on Dec 13, 2026.
    Lilac came back later on Dec 13, 2026, with a colour people can pick (below). */
 /* Lilac is lilac again (the owner, Dec 13, 2026: "bring back lilac"), or the colour picked in Customize › Look: the
-   hub sets --lilac-* on <html> (client/src/lib/lilacColor.ts, shared/hubLayout.ts lilacPalette). While Arise Email or
-   Messages is open (html[data-lilac-off]) the plain grays come back, so the colour is never mistaken for part of them. */
+   hub sets --lilac-* on <html> (client/src/lib/lilacColor.ts, shared/hubLayout.ts lilacPalette). It stays the same
+   everywhere, Email and Messages included (the owner, Dec 20, 2026: "consistent and professional"): the menu no longer
+   turns gray while they're open. */
 :root { --lilac-bg: #e7e1fb; --lilac-ink: #2a1f5a; --lilac-muted: #5d5385; --lilac-hover: #dcd4f7; --lilac-night: #17132a; --lilac-night-active: #332c55; --lilac-night-ink: #ece8ff; --lilac-night-muted: #a9a1d0; }
-html[data-lilac-off] { --lilac-bg: #f7f7f5 !important; --lilac-ink: #37352f !important; --lilac-muted: #6b6a66 !important; --lilac-hover: #ebebea !important; --lilac-night: #202020 !important; --lilac-night-active: #2f2f2f !important; --lilac-night-ink: #e3e3e1 !important; --lilac-night-muted: #9b9a97 !important; }
 /* Only the hub page itself: the notification panel carries data-quiet-look too, and must keep its own day and night colors. */
 [data-quiet-page][data-quiet-look="lilac"] { background: var(--lilac-bg) !important; }
 [data-quiet-look="lilac"] aside[data-quiet-menu], [data-quiet-look="lilac"] aside[data-quiet-menu="work"] > div { background: transparent !important; }
