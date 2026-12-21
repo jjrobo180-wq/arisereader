@@ -549,7 +549,7 @@ function OneThingFace({ t, item, now, size, onChange }: FaceProps & { t: WidgetT
 
 export function WidgetFace(props: FaceProps) {
   const { item, theme: t, now, size } = props;
-  if (isLaunchType(item.type)) return <LaunchWidget type={item.type} />;
+  if (isLaunchType(item.type)) return <LaunchWidget type={item.type} theme={t} />;
   switch (item.type) {
     case "analog": return <AnalogFace t={t} now={now} />;
     case "analog-minimal": return <AnalogFace t={t} now={now} minimal />;
