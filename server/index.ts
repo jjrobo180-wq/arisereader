@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { isTodoHostName } from "@shared/todoHosts";
+import { isTodoHostName, isTodoRedirectHost } from "@shared/todoHosts";
 import { installAi } from "./aiProvider";
 installAi();
 import express, { Response, NextFunction } from 'express';
@@ -17,6 +17,13 @@ import { nativeAppCors } from "./nativeAppCors";
 
 const app = express();
 const httpServer = createServer(app);
+
+// todosuperapp.com (and www) sends everyone to arisetodo.com, the same address and page (the owner, Dec 20, 2026: "the new
+// url should go to the old one"). Sign-ins, links and the iPhone app all stay on arisetodo.com.
+app.use((req, res, next) => {
+  if (!isTodoRedirectHost(req.headers.host)) return next();
+  res.redirect(req.method === "GET" || req.method === "HEAD" ? 301 : 308, `https://arisetodo.com${req.originalUrl || "/"}`);
+});
 
 // The A.R.I.S.E. To-Do iPhone app (capacitor://localhost) calling the API, sign-in included.
 app.use(nativeAppCors);

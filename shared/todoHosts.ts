@@ -9,3 +9,9 @@ export function isTodoHostName(host: string | null | undefined): boolean {
 
 /** The same test as a pattern, for code that matches a host name with a regular expression. */
 export const TODO_HOST_RE = /^(www\.)?(arisetodo|todosuperapp)\.com$/i;
+
+/** todosuperapp.com and its www: the server sends them on to arisetodo.com (server/index.ts). */
+export function isTodoRedirectHost(host: string | null | undefined): boolean {
+  const h = String(host || "").split(":")[0].toLowerCase();
+  return h === "todosuperapp.com" || h === "www.todosuperapp.com";
+}
