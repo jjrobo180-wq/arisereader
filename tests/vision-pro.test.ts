@@ -81,10 +81,11 @@ test("add_companion.rb --kind vision: visionOS 2.0+, xros, device family 7, the 
   assert.match(rb, /bundle = opts\[:bundle\] \|\| \(watch \? "#\{opts\[:host\]\}\.watchkitapp" : opts\[:host\]\)/, "one App Store listing");
 });
 
+// The name under the icon is "Super App" on every device since Dec 20, 2026 (61c2825b).
 test("the signed release adds Vision Pro to the listing, then archives, validates and uploads it like the TV app", () => {
   const wf = read(".github/workflows/arisetodo-signed-release.yml");
   assert.match(wf, /PLATFORM=VISION_OS python3 \.github\/scripts\/add_tvos_platform\.py com\.arisereader\.arisetodo/);
-  assert.match(wf, /--kind vision --name DuoVision --display "Todo Super App" --host com\.arisereader\.arisetodo --sources native\/duo-vision\/DuoVisionApp\.swift --assets native\/duo-vision\/Assets\.xcassets/);
+  assert.match(wf, /--kind vision --name DuoVision --display "Super App" --host com\.arisereader\.arisetodo --sources native\/duo-vision\/DuoVisionApp\.swift --assets native\/duo-vision\/Assets\.xcassets/);
   const step = wf.slice(wf.indexOf("- name: Vision Pro build"), wf.indexOf("- name: Remove temporary signing keychain"));
   assert.ok(step.length > 100);
   assert.match(step, /if: env\.VISION_ADDED == '1'/);
