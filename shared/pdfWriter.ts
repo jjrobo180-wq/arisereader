@@ -23,7 +23,7 @@ export function imagesToPdf(pages: PdfPage[], info: { title?: string; author?: s
   obj(2, () => push(`<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`));
   const now = new Date();
   const d = `D:${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, "0")}${String(now.getUTCDate()).padStart(2, "0")}${String(now.getUTCHours()).padStart(2, "0")}${String(now.getUTCMinutes()).padStart(2, "0")}${String(now.getUTCSeconds()).padStart(2, "0")}Z`;
-  obj(3, () => push(`<< /Producer (Arise Sign) /CreationDate (${d})${info.title ? ` /Title (${pdfText(info.title)})` : ""}${info.author ? ` /Author (${pdfText(info.author)})` : ""}${info.subject ? ` /Subject (${pdfText(info.subject)})` : ""} >>`));
+  obj(3, () => push(`<< /Producer (Arise Document Sign) /CreationDate (${d})${info.title ? ` /Title (${pdfText(info.title)})` : ""}${info.author ? ` /Author (${pdfText(info.author)})` : ""}${info.subject ? ` /Subject (${pdfText(info.subject)})` : ""} >>`));
   pages.forEach((p, i) => {
     const id = pageIds[i];
     const w = pageWidthPt, h = Math.round((pageWidthPt * p.height) / p.width * 100) / 100;

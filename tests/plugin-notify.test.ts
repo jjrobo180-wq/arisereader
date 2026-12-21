@@ -33,7 +33,7 @@ test("mail: tabs, muted senders and sites, only people I pick, all off", () => {
 test("the server sends new mail only as chosen, and only says “New email” without a preview", () => {
   const s = read("server/ariseMail.ts");
   assert.match(s, /ruled\.folder === "inbox" && deps\.notify && mailShouldNotify\(settings\.notify, \{ from: from\.email, category: ruled\.category \}\)/);
-  assert.match(s, /\{ title: "Arise Mail", body: "New email" \}/);
+  assert.match(s, /\{ title: "Arise Email", body: "New email" \}/);
 });
 
 test("messenger: all, direct and mentions, muted chats, Do not disturb, urgent, off", () => {

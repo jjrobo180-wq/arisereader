@@ -50,7 +50,7 @@ export function registerScreenRoutes(app: Express, auth: RequestHandler, setting
   const isStudent = (req: any) => req.user?.role === "student";
   // No TMDB key on the server: Apple's free catalog (server/screenApple.ts) stands in, so Screen always works.
   const apple = createAppleCatalog(fetcher);
-  const fail = (res: any, e: any) => res.status(e?.status === 503 ? 503 : e?.status === 404 ? 404 : 502).json({ message: e?.status === 503 ? "Arise Screen isn't set up yet." : "Couldn't load movies right now." });
+  const fail = (res: any, e: any) => res.status(e?.status === 503 ? 503 : e?.status === 404 ? 404 : 502).json({ message: e?.status === 503 ? "Arise Movies isn't set up yet." : "Couldn't load movies right now." });
   const tvOrMovie = (v: unknown): ScreenKind => (v === "tv" ? "tv" : "movie");
   const genreOf = (v: unknown) => GENRES.find((g) => g.id === v);
   const pageOf = (v: unknown) => Math.max(1, Math.min(50, Math.floor(Number(v)) || 1));

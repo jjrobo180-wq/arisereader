@@ -106,7 +106,7 @@ function LilacBgPicker({ value, dark, onPick }: { value: string; dark: string; o
         <input type="color" value={value} onChange={(e) => onPick(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label="Pick any background colour" data-testid="lilac-bg-any" />
       </label>
     </div>
-    <p className="mt-1.5 text-[11px] text-slate-500">Arise Mail and Messages stay plain gray while you're in them.</p>
+    <p className="mt-1.5 text-[11px] text-slate-500">Arise Email and Messages stay plain gray while you're in them.</p>
   </div>;
 }
 

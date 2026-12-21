@@ -189,12 +189,12 @@ test("small pieces: addresses, reply all, rules, categories, Gmail's code, the s
   assert.equal(cleanSettings({ undoSeconds: 7 }).undoSeconds, 10);
 });
 
-test("Arise Mail is a Premium plugin that opens inside every hub, and has its own look for the new themes", async () => {
+test("Arise Email is a Premium plugin that opens inside every hub, and has its own look for the new themes", async () => {
   const { officeAppPlugin, pluginTier, pluginsFor } = await import("../shared/pluginStore");
   for (const hub of ["work", "life"] as const) {
     const p = officeAppPlugin(hub, `${hub}-mail`);
-    assert.ok(p, `${hub} store has Arise Mail`);
-    assert.equal(p!.name, "Arise Mail");
+    assert.ok(p, `${hub} store has Arise Email`);
+    assert.equal(p!.name, "Arise Email");
     assert.equal(pluginTier(p!), "premium");
     assert.equal(p!.target.kind === "officeApp" ? p!.target.href : "", "#/pro?app=mail");
     assert.ok(pluginsFor(hub, { teacher: hub === "work" }).some((x) => x.id === `${hub}-mail`));

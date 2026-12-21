@@ -1,4 +1,4 @@
-// Arise Sites, round two (Dec 15, 2026, the owner: "i also want arise sites plugins to be updated with more features
+// Arise Website Maker, round two (Dec 15, 2026, the owner: "i also want arise sites plugins to be updated with more features
 // and templates"): six more templates (24), and a team, events with Add to calendar, a video, an email list to join, a
 // map, a bar of buttons on phones, a countdown, and the words Google shows.
 import test from "node:test";

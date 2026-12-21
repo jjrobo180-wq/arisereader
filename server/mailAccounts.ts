@@ -396,7 +396,7 @@ export function registerMailAccountRoutes(app: Express, auth: RequestHandler, de
   const tries = new Map<number, number[]>();
   const who = (req: any, res: any) => {
     const u = Number(req.user?.id);
-    if (!Number.isSafeInteger(u) || u <= 0 || req.adminPreview) { res.status(403).json({ message: "Sign in to your own account to use Arise Mail." }); return 0; }
+    if (!Number.isSafeInteger(u) || u <= 0 || req.adminPreview) { res.status(403).json({ message: "Sign in to your own account to use Arise Email." }); return 0; }
     return u;
   };
   app.get("/api/mail/accounts", auth, async (req: any, res) => {

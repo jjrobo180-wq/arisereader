@@ -58,7 +58,7 @@ export const HUB_GROUPS: readonly { id: HubGroupId; label: string; tabs: readonl
   { id: "parents", label: "Parents", tabs: ["parents"] },
   { id: "email", label: "Email", tabs: ["email"] },
   // Arise Screen: movies and shows with trailers as a swipe feed (shared/screenFeed.ts), the same plugin as in LifeHub.
-  { id: "screen", label: "Arise Screen", tabs: ["screen"] },
+  { id: "screen", label: "Arise Movies", tabs: ["screen"] },
   // Wartime: World War II on the same day it happened (shared/wartime.ts), the same plugin as in LifeHub.
   { id: "wartime", label: "Wartime", tabs: ["wartime"] },
   // Fidget Spinners: the same ten spinners as in LifeHub.
@@ -93,7 +93,7 @@ export const SUB_LABELS: Partial<Record<HubTab, string>> = {
   tasks: "Tasks", notes: "Notes", journal: "Journal",
   lessons: "Lesson Planning", gradebook: "Gradebook",
   behavior: "Student Behavior", passes: "Hall passes", attendance: "Attendance", wall: "Student wall",
-  parents: "Parents", email: "Email", screen: "Arise Screen", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
+  parents: "Parents", email: "Email", screen: "Arise Movies", wartime: "Wartime", safety: "Family Safety", bible: "Bible", study: "Study", sports: "Sports", weather: "Weather",
   reader: "Overview", readerLive: "Live quiz", readerScenes: "Scenes", readerStudents: "My Students", readerAdvisory: "View all students", readerApprovals: "Approvals", readerParents: "Parents", readerQuizzes: "Quizzes & grading",
   readerGames: "Game time", readerPrizes: "Prizes", readerCatalog: "Book catalog", arise: "Reading records", admin: "Admin console",
 };

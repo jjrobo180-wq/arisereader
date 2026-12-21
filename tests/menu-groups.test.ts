@@ -7,7 +7,7 @@ import { groupMenu, menuGroupOf } from "../shared/menuGroups";
 test("each plugin lands in a group by what it's for", () => {
   const cases: [string, string, string][] = [
     ["workouts", "Workouts", "Health & fitness"], ["pills", "Medicine", "Health & fitness"], ["cookedpt", "Cooked PT", "Health & fitness"],
-    ["moneyhub", "Money", "Money"], ["messenger", "Arise Messenger", "Messages & mail"], ["mail", "Arise Mail", "Messages & mail"],
+    ["moneyhub", "Money", "Money"], ["messenger", "Arise Messenger", "Messages & mail"], ["mail", "Arise Email", "Messages & mail"],
     ["tasks", "Tasks", "Plan & organize"], ["calendar", "Calendar", "Plan & organize"], ["chores", "Chores", "Home & family"],
     ["x:sheet-potty", "Potty Training", "Home & family"], ["x:sheet-meal", "AI Meal Planner", "Home & family"], ["podster", "Arise Podcasts", "Learn & read"],
     ["stepquizzes", "Step quizzes", "Fun"], ["family", "Family & settings", "Tools & settings"], ["store", "Plugin Store", "Tools & settings"], ["para", "Para Team", "Work & school"], ["x:sleep-tips", "Better sleep tips", "Health & fitness"], ["tips", "Tip calculator", "Money"],
@@ -158,7 +158,7 @@ test("every Plugin Store plugin, in every hub, has a real group, never More", as
   const cases: [string, string, string][] = [
     ["x:life-pro-meds", "Medication Schedule", "Health & fitness"], ["x:work-pro-kanban", "Kanban Boards", "Work & school"],
     ["x:life-pro-invoice", "Invoice Maker", "Money"], ["x:life-arcade", "Arise Arcade", "Games"], ["x:life-memories", "Arise Memories", "Home & family"],
-    ["x:life-ai-flashcards", "Flashcards", "Learn & read"], ["x:life-pro-mind-map", "Mind Map", "Plan & organize"], ["x:life-sites", "Arise Sites", "Creators & media"],
+    ["x:life-ai-flashcards", "Flashcards", "Learn & read"], ["x:life-pro-mind-map", "Mind Map", "Plan & organize"], ["x:life-sites", "Arise Website Maker", "Creators & media"],
     ["x:life-pro-bookstore", "Book Store", "Learn & read"], ["x:life-pro-passwords", "Password Generator", "Tools & settings"], ["x:life-ai-email-rewrite", "Email Helper", "Messages & mail"],
   ];
   for (const [id, label, want] of cases) assert.equal(menuGroupOf(id, label), want, label);

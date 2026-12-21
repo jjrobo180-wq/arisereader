@@ -49,7 +49,7 @@ async function certificate(d: FinalDoc): Promise<PdfPage[]> {
     ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#4b2a8a"; ctx.fillRect(0, 0, W, 16);
     ctx.fillStyle = "#111827"; ctx.font = "bold 54px Helvetica, Arial, sans-serif"; ctx.fillText(more ? "Certificate of completion (continued)" : "Certificate of completion", M, 140);
-    ctx.font = "28px Helvetica, Arial, sans-serif"; ctx.fillStyle = "#6b7280"; ctx.fillText("Arise Sign", M, 186);
+    ctx.font = "28px Helvetica, Arial, sans-serif"; ctx.fillStyle = "#6b7280"; ctx.fillText("Arise Document Sign", M, 186);
     y = 250;
   };
   const line = (label: string, value: string, size = 30) => {
@@ -109,7 +109,7 @@ export async function buildSignedPdf(d: FinalDoc, pageSrc: (n: number) => Promis
   const pages: PdfPage[] = [];
   for (let n = 0; n < d.pages.length; n++) pages.push(await drawPage(await pageSrc(n), d.fields.filter((f) => f.page === n), d.values));
   if (opts.certificate !== false) pages.push(...await certificate(d));
-  const bytes = imagesToPdf(pages, { title: d.title, author: d.senderName, subject: `Signed with Arise Sign · ${d.id}` });
+  const bytes = imagesToPdf(pages, { title: d.title, author: d.senderName, subject: `Signed with Arise Document Sign · ${d.id}` });
   return new Blob([bytes], { type: "application/pdf" });
 }
 

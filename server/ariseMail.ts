@@ -280,7 +280,7 @@ export async function storeIncoming(deps: MailDeps, u: number, m: IncomingMail, 
     // New mail rings only as the person chose (Mail's Settings or the hub's Notifications page, the same settings).
     if (!m.quiet && !m.read && ruled.folder === "inbox" && deps.notify && mailShouldNotify(settings.notify, { from: from.email, category: ruled.category })) {
       const n = settings.notify;
-      void deps.notify(u, { ...(n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Mail", body: "New email" }), mail: id }).catch(() => undefined);
+      void deps.notify(u, { ...(n.preview ? { title: (from.name || from.email).slice(0, 80), body: subject.slice(0, 160) } : { title: "Arise Email", body: "New email" }), mail: id }).catch(() => undefined);
     }
     if (away) {
       const name = settings.name || (await deps.me(u))?.name || box.local;
@@ -536,7 +536,7 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
   const fail = (res: any, error: any) => { console.error("[arise-mail] failed:", error?.message); res.status(500).json({ message: "That didn't work. Try again." }); };
   const who = (req: any, res: any): number => {
     const u = Number(req.user?.id);
-    if (!Number.isSafeInteger(u) || u <= 0 || req.adminPreview) { res.status(403).json({ message: "Sign in to your own account to use Arise Mail." }); return 0; }
+    if (!Number.isSafeInteger(u) || u <= 0 || req.adminPreview) { res.status(403).json({ message: "Sign in to your own account to use Arise Email." }); return 0; }
     return u;
   };
   const route = (fn: (req: any, res: any, u: number) => Promise<unknown>) => async (req: any, res: any) => {
@@ -573,7 +573,7 @@ export function registerAriseMailRoutes(app: Express, auth: RequestHandler, deps
 
   app.post("/api/mail/address", auth, route(async (req, res, u) => {
     const domain = await mailDomain(deps);
-    if (!domain) return res.status(503).json({ message: "Arise Mail isn't set up on the site yet." });
+    if (!domain) return res.status(503).json({ message: "Arise Email isn't set up on the site yet." });
     const r = await claimAddress(deps, u, req.body?.local);
     if (!r.ok) return res.status(409).json({ message: r.message });
     res.json({ address: `${r.local}@${domain}` });

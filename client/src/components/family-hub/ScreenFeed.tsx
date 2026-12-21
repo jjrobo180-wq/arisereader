@@ -132,7 +132,7 @@ function Details({ c, d, saved, onClose, onSave, onSeen, onShare, onPlay }: { c:
         <button type="button" onClick={onSeen} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Check size={16} />Seen it</button>
         <button type="button" onClick={onShare} className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-white/10 text-[14px] font-bold"><Share2 size={16} />Share</button>
       </div>
-      <p className="mt-4 text-[11px] text-white/40">Movie and show details from TMDB or Apple. Arise Screen isn't endorsed or certified by either.</p>
+      <p className="mt-4 text-[11px] text-white/40">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
     </div>
   </div>;
 }
@@ -271,9 +271,9 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
   return <div className="mx-auto w-full max-w-2xl py-6" data-testid="screen-feed">
     <div className="relative overflow-hidden rounded-[24px] bg-[#0b0b0f] px-5 pb-6 pt-5 text-white sm:px-7">
       <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[radial-gradient(circle,rgba(251,191,36,.35),transparent_65%)]" />
-      <div className="relative flex items-center gap-2.5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b45309]"><Clapperboard size={20} /></span><p className="text-[26px] font-black tracking-tight">Arise Screen</p></div>
+      <div className="relative flex items-center gap-2.5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#b45309]"><Clapperboard size={20} /></span><p className="text-[26px] font-black tracking-tight">Arise Movies</p></div>
       <p className="relative mt-2 text-[15px] leading-snug text-white/75">Movies and shows, one trailer at a time. Swipe up for the next. It learns what you like as you go, so it gets better every time you open it.</p>
-      {ready === false ? <p className="relative mt-5 rounded-2xl bg-white/5 p-4 text-sm text-white/75" data-testid="screen-not-ready">Arise Screen can't reach its movie library right now. Try again in a little while.</p>
+      {ready === false ? <p className="relative mt-5 rounded-2xl bg-white/5 p-4 text-sm text-white/75" data-testid="screen-not-ready">Arise Movies can't reach its movie library right now. Try again in a little while.</p>
         : onboarding ? <div className="relative mt-5">
           <p className="text-sm font-bold">What do you like to watch? Pick a few.</p>
           <div className="mt-3 flex flex-wrap gap-2">{genres.map((g) => { const on = picks.includes(g.id); return <button key={g.id} type="button" aria-pressed={on} onClick={() => setPicks((p) => (on ? p.filter((x) => x !== g.id) : [...p, g.id]))} className={chip(on)}>{g.label}</button>; })}</div>
@@ -306,9 +306,9 @@ export default function ScreenFeed({ say, token, student = false, userId }: Prop
           </button>)}
         </div>}
     </div>
-    <p className="mt-6 text-[11px] text-slate-400">Movie and show details from TMDB or Apple. Arise Screen isn't endorsed or certified by either.</p>
+    <p className="mt-6 text-[11px] text-slate-400">Movie and show details from TMDB or Apple. Arise Movies isn't endorsed or certified by either.</p>
 
-    {open && <SwipeFeed key={`${mode.kind}${mode.kind === "search" ? mode.q : ""}`} ref={feedRef} pages={pages} label="Arise Screen" onClose={close} onIndex={onIndex} onNearEnd={() => void more()} top={top} />}
+    {open && <SwipeFeed key={`${mode.kind}${mode.kind === "search" ? mode.q : ""}`} ref={feedRef} pages={pages} label="Arise Movies" onClose={close} onIndex={onIndex} onNearEnd={() => void more()} top={top} />}
     {info && <Details c={info} d={details[info.key]} saved={!!profile && onWatchlist(profile, info.key)} onClose={() => setInfo(null)} onSave={() => save(info)} onSeen={() => seen(info)} onShare={() => void share(info)}
       onPlay={!open && (details[info.key]?.trailer || details[info.key]?.video) ? () => { const t = info; setInfo(null); gen.current++; inFeed.current = new Set([t.key]); setMode({ kind: "you" }); setCards([t]); setIndex(0); setOpen(true); } : undefined} />}
     <InfoLoader info={info} has={!!(info && details[info.key])} get={get} onLoaded={(k, d) => setDetails((x) => ({ ...x, [k]: d }))} />

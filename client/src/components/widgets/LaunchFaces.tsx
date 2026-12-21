@@ -404,7 +404,7 @@ function Greeting({ c, p, h, w }: F) {
               <span style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ ...one, fontSize: 13.5, fontWeight: 700, color: p.fg }}>{m.from}</span><span style={{ flex: "none", fontSize: 11.5, color: p.sub }}>{m.time}</span></span>
               <span style={{ ...one, fontSize: 12.5, color: p.sub }}>{m.subject}</span>
             </B>
-          )) : <B onClick={() => c.go("mail")} style={{ display: "block", padding: "8px 0", fontSize: 13.5, color: p.sub }}>{c.launch.hasMail ? "No new mail" : "Set up Arise Mail to see your email here"}</B>}
+          )) : <B onClick={() => c.go("mail")} style={{ display: "block", padding: "8px 0", fontSize: 13.5, color: p.sub }}>{c.launch.hasMail ? "No new mail" : "Set up Arise Email to see your email here"}</B>}
         </div>
       )}</Fill>}
       {h >= 320 && <div style={{ flex: "none", display: "flex", justifyContent: "space-between" }}>{dock.map(([id, n, l]) => <Round key={id} c={c} p={p} id={id} n={n} l={l} strong={id === "add"} labels={false} />)}</div>}

@@ -1,4 +1,4 @@
-// Lilac is back, with a background colour people can pick, and plain gray in Arise Mail and Messages (Dec 13, 2026).
+// Lilac is back, with a background colour people can pick, and plain gray in Arise Email and Messages (Dec 13, 2026).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -49,7 +49,7 @@ test("the colour is saved with the hub, shared between the hubs, and picked in C
   void cleanLayout;
 });
 
-test("Arise Mail and Messages show plain gray instead of the Lilac colour while they're open", () => {
+test("Arise Email and Messages show plain gray instead of the Lilac colour while they're open", () => {
   assert.match(read("client/src/components/mail/MailApp.tsx"), /export default function MailApp\(\) \{\n  useLilacOff\(\);/);
   assert.match(read("client/src/components/TeamChat.tsx"), /export default function TeamChat\([^)]*\) \{\n  useLilacOff\(\);/);
   const lib = read("client/src/lib/lilacColor.ts");

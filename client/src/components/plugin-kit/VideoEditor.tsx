@@ -504,7 +504,7 @@ export default function VideoEditor({ say }: KitProps) {
   return <div ref={root} className="ave" style={{ position: "relative" }} data-testid="video-editor" data-layout="desktop">
     {hidden}{inputs}
     <div className="ave-head">
-      <span className="ave-crumb">Arise Video<i>/</i></span>{nameInput}
+      <span className="ave-crumb">Arise Video Editor<i>/</i></span>{nameInput}
       <span className="ave-chip ave-num">{chip}</span>
       <span className="ave-grow" />
       <button type="button" className="ave-ib" onClick={doUndo} disabled={!undo.current.length} aria-label="Undo" title="Undo"><Undo2 size={18} /></button>

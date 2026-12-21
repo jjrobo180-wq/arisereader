@@ -37,7 +37,7 @@ async function call<T>(path: string, init: RequestInit & { token?: string | null
     if (body?.message || !BRIEF.has(res.status)) break;
   }
   const { status, body } = last;
-  const message = body?.message || (status === 0 || BRIEF.has(status) ? "Couldn't reach Arise Sign. Check your connection and try again." : "That didn't work. Try again.");
+  const message = body?.message || (status === 0 || BRIEF.has(status) ? "Couldn't reach Arise Document Sign. Check your connection and try again." : "That didn't work. Try again.");
   throw Object.assign(new Error(message), { status, problems: body?.problems as string[] | undefined, missing: body?.missing as string[] | undefined });
 }
 

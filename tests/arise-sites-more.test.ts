@@ -1,4 +1,4 @@
-// Arise Sites, more templates and features (Dec 15, 2026, the owner: "improve arise sites plugins to make it better
+// Arise Website Maker, more templates and features (Dec 15, 2026, the owner: "improve arise sites plugins to make it better
 // with more features, perfected with more templates"). shared/ariseSites.ts, components/sites/SitesApp.tsx.
 import test from "node:test";
 import assert from "node:assert/strict";

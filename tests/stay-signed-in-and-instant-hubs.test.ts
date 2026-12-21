@@ -36,11 +36,11 @@ test("switching hubs opens on the saved copy at the first draw, and the wait (if
   assert.match(read("client/src/lib/hubBackdrop.tsx"), /className="fixed inset-0 z-\[45\]/);
 });
 
-test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Screen, Fidget Spinners, Wartime; one Sheets", async () => {
+test("Premium: Arise Intelligence, Money, Arise Wiki, Arise Movies, Fidget Spinners, Wartime; one Sheets", async () => {
   const { pluginsFor, pluginTier } = await import("../shared/pluginStore");
   for (const hub of ["life", "work"] as const) {
     const list = pluginsFor(hub, { teacher: true });
-    for (const name of ["Arise Intelligence", "Arise Screen", "Fidget Spinners", "Wartime"]) {
+    for (const name of ["Arise Intelligence", "Arise Movies", "Fidget Spinners", "Wartime"]) {
       const p = list.find((x) => x.name === name);
       assert.ok(p, `${hub}: ${name}`);
       assert.equal(pluginTier(p!), "premium", `${hub}: ${name}`);

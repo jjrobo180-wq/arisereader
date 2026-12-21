@@ -164,7 +164,7 @@ test("the gallery splits into Premium plugins and Mini plugins, and every plugin
     if (hub === "life") assert.ok(mini.has("Gifts & Dates"));
     // Premium stays a short shelf. Notetaker, Sites, Family Safety and Memories joined it on Dec 11, 2026, and Recipes and
     // Family Photos on Dec 14, and News, Today in history, What's trending and Dictionary on Dec 15, and Sports, Weather,
-    // Study, Bible and Arise Video on Dec 16 (the owner asked for them).
+    // Study, Bible and Arise Video Editor on Dec 16 (the owner asked for them).
     assert.ok(premium.size < 56 && mini.size > 400, `${hub}: ${premium.size} premium, ${mini.size} mini`);
   }
 });
@@ -313,11 +313,11 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
   assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
   assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
-  // The phone's top card is the black Super app card with Arise Mail (Dec 19, 2026), in place of the Plugin of the
+  // The phone's top card is the black Super app card with Arise Email (Dec 19, 2026), in place of the Plugin of the
   // day, and the Super app card is not shown a second time lower down.
-  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Mail"\) \?\? premiumPick/);
+  assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Email"\) \?\? premiumPick/);
   const phone = s.slice(s.indexOf("const discoverPhone = "), s.indexOf("{collections[0] && discoverList("));
-  assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Mail");
+  assert.ok(phone.includes('data-testid="discover-premium"') && phone.includes("{topPick.name}"), "the black card comes first, with Arise Email");
   assert.ok(!phone.includes("Plugin of the day</span>"), "no Plugin of the day card on the phone");
   assert.equal(s.split('data-testid="discover-premium"').length, 2, "one black card");
   // Selling on Arise is one thin row, design 8 "Icon row" (Dec 19, 2026): a dark tag tile, two short lines, an arrow,
@@ -359,10 +359,10 @@ test("on a phone the store's grid is two across, so no card is cut off at the ri
   assert.doesNotMatch(src, /"grid grid-cols-3 gap-4 xl:grid-cols-4"/);
 });
 
-test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible and Arise Video (the owner, Dec 16, 2026)", () => {
+test("the Dec 16 plugins are premium in every hub: Sports, Weather, Study, Bible and Arise Video Editor (the owner, Dec 16, 2026)", () => {
   for (const hub of ["life", "work"] as const) {
     const shown = pluginsFor(hub, { teacher: true, arise: true });
-    for (const name of ["Sports", "Study", "Bible", "Arise Video", ...(hub === "life" ? ["Weather"] : [])]) {
+    for (const name of ["Sports", "Study", "Bible", "Arise Video Editor", ...(hub === "life" ? ["Weather"] : [])]) {
       const p = shown.find((x) => x.name === name && x.hub === hub);
       assert.ok(p, `${hub} ${name}`);
       assert.equal(pluginTier(p!), "premium", `${hub} ${name}`);

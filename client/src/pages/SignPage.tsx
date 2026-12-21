@@ -167,7 +167,7 @@ function Decline({ reason, setReason, busy, onCancel, onDecline }: { reason: str
 
 function Shell({ title, from, children }: { title?: string; from?: string; children: React.ReactNode }) {
   return <main className="min-h-screen bg-slate-100 pb-16 text-slate-900" data-testid="sign-page">
-    <header className="bg-[#2a1650] px-4 py-3 text-white"><div className="mx-auto flex max-w-4xl items-center gap-2"><FileSignature size={20} /><span className="font-black">Arise Sign</span><span className="ml-auto flex items-center gap-1 text-xs text-white/70"><ShieldCheck size={14} /> Private link</span></div></header>
+    <header className="bg-[#2a1650] px-4 py-3 text-white"><div className="mx-auto flex max-w-4xl items-center gap-2"><FileSignature size={20} /><span className="font-black">Arise Document Sign</span><span className="ml-auto flex items-center gap-1 text-xs text-white/70"><ShieldCheck size={14} /> Private link</span></div></header>
     <div className="mx-auto max-w-4xl px-4 pt-5">
       {title && <div className="mb-4"><h1 className="text-2xl font-black">{title}</h1>{from && <p className="text-sm text-slate-500">From {from}</p>}</div>}
       {children}

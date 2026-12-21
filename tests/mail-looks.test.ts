@@ -1,4 +1,4 @@
-// Arise Mail's looks (Dec 6, 2026): the ten Mail prototypes plus "Follow my theme" (how Mail looked before), picked
+// Arise Email's looks (Dec 6, 2026): the ten Mail prototypes plus "Follow my theme" (how Mail looked before), picked
 // under Look in Mail's side menu (shared/mailLooks.ts, components/mail/mail.css, components/mail/MailApp.tsx).
 import { test } from "node:test";
 import assert from "node:assert/strict";

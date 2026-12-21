@@ -435,7 +435,7 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
 @media (max-width: 899px) { .amail .am-panel { padding: 14px 16px 120px; } }
 
 /* ── The phone layout (Dec 19, 2026) ─────────────────────────────────────────
-   Design 6 of the "Arise Mail inbox prototypes" canvas, picked by the owner: a big title, the inbox tabs as one pill,
+   Design 6 of the "Arise Email inbox prototypes" canvas, picked by the owner: a big title, the inbox tabs as one pill,
    roomy three-line rows (who and when, the subject, a line of the email) with even margins, and the dates always in
    view. Checkboxes and stars wait for Select. An open email swipes left and right to the next and previous ones
    (SwipeReader in MailApp.tsx), has up and down arrows, and the hub's tab bar steps aside while it is open.

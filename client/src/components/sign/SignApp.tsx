@@ -95,7 +95,7 @@ export default function SignApp() {
     setUploading("Reading the pages…");
     try {
       const pages = pdf ? await pdfPagePictures(pdf, 40, 1400) : await photosToPages(files.filter((f) => f.type.startsWith("image/")));
-      if (!pages.length) throw new Error("That file has no pages Arise Sign can read. Try a PDF or photos.");
+      if (!pages.length) throw new Error("That file has no pages Arise Document Sign can read. Try a PDF or photos.");
       const title = (pdf?.name || files[0].name).replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim() || "Document";
       const { envelope } = await api.create({ title, docName: pdf?.name || `${title}.pdf`, docType: pdf ? "pdf" : "images", pages: pages.map((p) => ({ w: p.w, h: p.h })) });
       if (pdf) { setUploading("Uploading the document…"); await api.uploadDoc(envelope.id, pdf); void pdfWords(pdf).then((w) => words.current.set(envelope.id, w)).catch(() => {}); }
@@ -135,7 +135,7 @@ export default function SignApp() {
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white" style={{ background: PURPLE }}><FileSignature size={22} /></span>
       {/* The name and line keep their width; on a phone the two buttons go under them, side by side (Dec 5, 2026: the
           words were squeezed into a column one word wide). */}
-      <div className="min-w-[12rem] flex-1"><h2 className="text-xl font-black">Arise Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
+      <div className="min-w-[12rem] flex-1"><h2 className="text-xl font-black">Arise Document Sign</h2><p className="text-sm text-slate-500">Send documents to be signed, and sign anything.</p></div>
       <div className="flex w-full gap-2 sm:w-auto" data-testid="sign-actions">
         <button type="button" className={`${SECOND} flex-1 sm:flex-none`} onClick={() => { selfRef.current = true; fileRef.current?.click(); }} data-testid="sign-self"><PenLine size={16} /> Sign it myself</button>
         <button type="button" className={`${PRIMARY} flex-1 sm:flex-none`} onClick={() => { selfRef.current = false; fileRef.current?.click(); }} data-testid="sign-new"><FilePlus2 size={16} /> New document</button>

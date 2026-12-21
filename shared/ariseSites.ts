@@ -780,7 +780,7 @@ var day=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.weekday),m=(+p.hou
 tag.textContent=on?"Open now":"Closed now";tag.className="open"+(on?" yes":"");tag.hidden=false;var row=document.querySelector('.hours [data-day="'+day+'"]');if(row)row.className="today"}catch(e){}})();
 document.addEventListener("click",function(e){var b=e.target.closest("[data-open]");if(b){var it=D.items.filter(function(x){return x.id===b.getAttribute("data-item")})[0];if(it){(it.kind==="book"?openBook:openOrder)(it)}}if(e.target.closest("[data-close]"))dlg.close()});
 })();</script></body></html>`;
-  return `${head(s.name ? `${s.name}${s.tagline ? ` · ${s.tagline}` : ""}` : "Arise Sites")}${body}`;
+  return `${head(s.name ? `${s.name}${s.tagline ? ` · ${s.tagline}` : ""}` : "Arise Website Maker")}${body}`;
 }
 
 /** A plain page for an address with no live site. */

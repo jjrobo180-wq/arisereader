@@ -169,7 +169,7 @@ export default function MailApp() {
   const [loading, setLoading] = useState(true);
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
-    try { setHome(await api.home()); setProblem(""); } catch (e: any) { setProblem(e?.message || "Couldn't open Arise Mail."); } finally { setLoading(false); }
+    try { setHome(await api.home()); setProblem(""); } catch (e: any) { setProblem(e?.message || "Couldn't open Arise Email."); } finally { setLoading(false); }
   }, [api]);
   useEffect(() => { void load(); }, [load]);
   // New mail shows up by itself.
@@ -178,7 +178,7 @@ export default function MailApp() {
     return () => window.clearInterval(t);
   }, [load]);
 
-  if (loading && !home) return <div className="amail amail-center" data-testid="arise-mail" {...lookAttrs}><Loader2 className="am-spin" size={22} /><p>Opening Arise Mail…</p></div>;
+  if (loading && !home) return <div className="amail amail-center" data-testid="arise-mail" {...lookAttrs}><Loader2 className="am-spin" size={22} /><p>Opening Arise Email…</p></div>;
   if (!home) return <div className="amail amail-center" data-testid="arise-mail" {...lookAttrs}><p>{problem}</p><button type="button" className="am-btn" onClick={() => void load()}>Try again</button></div>;
   if (!home.address) return <MailSetup home={home} api={api} onDone={() => void load()} />;
   return <MailMain home={home} setHome={setHome} api={api} reload={load} />;
@@ -216,7 +216,7 @@ function MailSetup({ home, api, onDone }: { home: MailHome; api: MailApi; onDone
         <p className={`am-check ${check?.free ? "am-ok" : "am-bad"}`} aria-live="polite">{cleanLocal(local) && check ? (check.free ? `${cleanLocal(local)}@${home.domain} is free` : check.message) : ""}</p>
         {err && <p className="am-bad">{err}</p>}
         <button type="button" className="am-btn am-btn-primary am-btn-wide" disabled={busy || !check?.free} onClick={() => void claim()} data-testid="mail-claim">{busy ? <Loader2 className="am-spin" size={16} /> : <Check size={16} />}Get this address</button>
-      </> : <p className="am-note">Arise Mail isn't set up on the site yet.{home.admin ? " As the admin, set the mail domain below." : " Check back soon."}</p>}
+      </> : <p className="am-note">Arise Email isn't set up on the site yet.{home.admin ? " As the admin, set the mail domain below." : " Check back soon."}</p>}
       {home.admin && <AdminSetup api={api} onSaved={onDone} />}
     </div>
   </div>;
@@ -692,7 +692,7 @@ function MailThread({ mails, api, settings, mine, address, place, onPrev, onNext
     if (!hubTasks || tasked) return;
     const who = from ? (from.name || from.email) : top.from.name || top.from.email;
     const when = new Date(last.at);
-    const notes = `Email from ${who}${isNaN(when.getTime()) ? "" : `, ${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`} (Arise Mail)${last.snippet ? `\n\n${last.snippet}` : ""}`;
+    const notes = `Email from ${who}${isNaN(when.getTime()) ? "" : `, ${when.toLocaleDateString(undefined, { month: "short", day: "numeric" })}`} (Arise Email)${last.snippet ? `\n\n${last.snippet}` : ""}`;
     hubTasks.add((top.subject || "(No subject)").slice(0, 200), notes);
     setTasked(true);
     say(`Added to your ${hubTasks.hub === "work" ? "to-dos" : "tasks"}`);
@@ -1125,7 +1125,7 @@ function Accounts({ address, settings, list, save, say, api, logins, msReady, re
   return <section className="am-panel" aria-label="Email accounts" data-testid="mail-accounts">
     <PanelBack />
     <h2><Users size={18} />Your email accounts</h2>
-    <p className="am-muted">Log in to the email you already have (Gmail, Outlook, iCloud, Yahoo, school or work) and it comes into Arise Mail by itself, every few minutes. You can answer from that address too.</p>
+    <p className="am-muted">Log in to the email you already have (Gmail, Outlook, iCloud, Yahoo, school or work) and it comes into Arise Email by itself, every few minutes. You can answer from that address too.</p>
     <div className="am-address-card">
       <AtSign size={18} /><span><span className="am-faint">Your Arise address</span><b>{address}</b></span>
       <button type="button" className="am-btn" onClick={() => { void navigator.clipboard?.writeText(address); say("Address copied"); }}><Copy size={14} />Copy</button>
@@ -1152,7 +1152,7 @@ function Accounts({ address, settings, list, save, say, api, logins, msReady, re
       </> : typed ? <>
         {preset && <div className="am-guide am-guide-tight">
           <h3>{preset.name} needs an app password</h3>
-          <p className="am-faint">It's a separate password just for Arise Mail. Your normal password stays private, and you can delete this one any time.</p>
+          <p className="am-faint">It's a separate password just for Arise Email. Your normal password stays private, and you can delete this one any time.</p>
           <ol>{preset.steps.map((x) => <li key={x}>{x}</li>)}</ol>
           {preset.appPasswordUrl && <a className="am-btn" href={preset.appPasswordUrl} target="_blank" rel="noreferrer noopener">Get an app password</a>}
         </div>}

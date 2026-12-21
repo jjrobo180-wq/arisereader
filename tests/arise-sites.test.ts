@@ -1,4 +1,4 @@
-// Arise Sites (Dec 11, 2026): the shared rules, the public page, and the server's routes end to end on a real
+// Arise Website Maker (Dec 11, 2026): the shared rules, the public page, and the server's routes end to end on a real
 // Express server with a memory store and stand-in hubs (calendar and Money).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -283,7 +283,7 @@ test("the owner's own domain shows the site at / and /links; Arise's own pages a
   } finally { await s.close(); }
 });
 
-test("Arise Sites is a Premium plugin in both hubs and opens inside the hub", () => {
+test("Arise Website Maker is a Premium plugin in both hubs and opens inside the hub", () => {
   for (const hub of ["life", "work"] as const) {
     const p = officeAppPlugin(hub, `${hub}-sites`);
     assert.ok(p, hub);

@@ -37,7 +37,7 @@ test("the store can draw its icon", () => {
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /Link2, Trophy, (FileSignature, )?type LucideIcon/);
   assert.match(store, /Link2, Sun, Trophy,/);
-  assert.match(store, /FileSignature,/, "Arise Sign's icon");
+  assert.match(store, /FileSignature,/, "Arise Document Sign's icon");
 });
 
 test("the board never shows the teacher's controls without a hold, and keeps changes until saved", () => {

@@ -203,7 +203,7 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
     if (e.inMoney) return { entry: e, message: "Already in Money." };
     if (!(e.total && e.total > 0)) throw new Refused("It has no price to log.");
     const site = await siteOf(id);
-    await deps.hubs.addIncome(id, { date: nowIn(site.timeZone, now()).date, amount: e.total, note: `${site.name || "Arise Sites"}: ${e.itemName || "order"} (${e.name})` });
+    await deps.hubs.addIncome(id, { date: nowIn(site.timeZone, now()).date, amount: e.total, note: `${site.name || "Arise Website Maker"}: ${e.itemName || "order"} (${e.name})` });
     e.inMoney = true;
     await saveInbox(id, list);
     return { entry: e, message: "Logged as income in Money." };
@@ -287,7 +287,7 @@ export function registerAriseSitesRoutes(app: Express, authMiddleware: RequestHa
     const what = kind === "signup" ? "Someone joined your list" : kind === "message" ? "New message" : kind === "order" ? "New order" : status === "confirmed" ? "New booking" : "Booking request";
     const detail = kind === "signup" ? e.email : kind === "booking" ? `${e.itemName} · ${whenText(e.date!, e.time!)}` : kind === "order" ? `${e.qty} × ${e.itemName}` : e.message.slice(0, 100);
     void Promise.resolve(deps.notify?.(live.owner, { title: `${what} from your website`, body: kind === "signup" ? `${e.name ? `${e.name}: ` : ""}${detail}` : `${e.name}: ${detail}`, url: "#/pro?app=sites", tag: `site-${e.id}` })).catch(() => null);
-    if (kind === "order" || kind === "booking") void deps.emailOwner?.(live.owner, `${what}: ${e.itemName}`, `<p><b>${esc(e.name)}</b> ${kind === "order" ? `ordered ${e.qty} × ${esc(e.itemName || "")}` : `${status === "confirmed" ? "booked" : "asked to book"} ${esc(e.itemName || "")} for ${esc(whenText(e.date!, e.time!))}`} on ${esc(site.name)}.</p>${e.message ? `<p>${esc(e.message)}</p>` : ""}<p>${[e.email, e.phone].filter(Boolean).map(esc).join(" · ")}</p><p>Open Arise Sites in Todo Super App to answer.</p>`).catch(() => null);
+    if (kind === "order" || kind === "booking") void deps.emailOwner?.(live.owner, `${what}: ${e.itemName}`, `<p><b>${esc(e.name)}</b> ${kind === "order" ? `ordered ${e.qty} × ${esc(e.itemName || "")}` : `${status === "confirmed" ? "booked" : "asked to book"} ${esc(e.itemName || "")} for ${esc(whenText(e.date!, e.time!))}`} on ${esc(site.name)}.</p>${e.message ? `<p>${esc(e.message)}</p>` : ""}<p>${[e.email, e.phone].filter(Boolean).map(esc).join(" · ")}</p><p>Open Arise Website Maker in Todo Super App to answer.</p>`).catch(() => null);
     const message = kind === "signup" ? "You're on the list. Thanks for joining!" : kind === "message" ? "Sent. They'll get back to you soon."
       : kind === "order" ? `Order sent to ${site.name}. They'll be in touch to confirm.`
       : status === "confirmed" ? `You're booked for ${whenText(e.date!, e.time!)}.` : `Request sent for ${whenText(e.date!, e.time!)}. ${site.name} will confirm.`;
@@ -308,7 +308,7 @@ function whenText(date: string, time: string) {
 function bookingEvent(e: InboxEntry) {
   const end = e.time && e.minutes ? fromMin(Math.min(24 * 60 - 1, toMin(e.time) + e.minutes)) : "";
   return { title: `${e.itemName}: ${e.name}`.slice(0, 120), date: e.date || "", time: e.time || "", endTime: end,
-    notes: [e.phone, e.email, e.message].filter(Boolean).join("\n").slice(0, 800) + "\nBooked on your Arise Sites website." };
+    notes: [e.phone, e.email, e.message].filter(Boolean).join("\n").slice(0, 800) + "\nBooked on your website (Arise Website Maker)." };
 }
 
 // ── LifeHub and WorkHub ──────────────────────────────────────────────────────────────────────────────────────────

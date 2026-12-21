@@ -123,19 +123,19 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   if (id === "classroom") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Classroom…</p>}><ClassroomApp /></Suspense>;
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;
   if (id === "notetaker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Notetaker…</p>}><NotetakerApp /></Suspense>;
-  if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sign…</p>}><SignApp /></Suspense>;
+  if (id === "sign") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Document Sign…</p>}><SignApp /></Suspense>;
   if (id === "arcade") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Arcade…</p>}><ArcadeApp onBack={onClose} /></Suspense>;
   // Each game is its own plugin (Dec 16, 2026): "game-four" opens that game's page, "games" the ones added (the menu's Games).
   if (id === GAMES_PAGE_APP) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening your games…</p>}><ArcadeApp onBack={onClose} games={games ?? []} onMoreGames={onMoreGames} /></Suspense>;
   const game = gameOfApp(id);
   if (game) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening {game.title}…</p>}><ArcadeApp key={id} onBack={onClose} only={game.id} /></Suspense>;
-  if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Sites…</p>}><SitesApp /></Suspense>;
+  if (id === "sites") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Website Maker…</p>}><SitesApp /></Suspense>;
   if (id === "family-photos") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Family Photos…</p>}><FamilyPhotosApp /></Suspense>;
   if (id === "memories") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Memories…</p>}><MemoriesApp /></Suspense>;
   if (id === "local") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Local…</p>}><LocalApp /></Suspense>;
   if (id === "bank") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Bank…</p>}><BankApp /></Suspense>;
   if (id === "essentials" || id.startsWith("essentials-")) return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening…</p>}><Essentials key={id} start={essentialsStart(id)} /></Suspense>;
-  if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Mail…</p>}><MailApp /></Suspense>;
+  if (id === "mail") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Email…</p>}><MailApp /></Suspense>;
   if (id === "buddy") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening TTS Buddy…</p>}><BuddyInDuo /></Suspense>;
   const found = proApp(id);
   const meta = found && PRO_LIVE_GROUPS.includes(found.group) ? found : undefined;

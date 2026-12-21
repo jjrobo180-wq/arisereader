@@ -89,7 +89,7 @@ function fakeApp() {
   return { app, run };
 }
 
-test("Arise Screen's server: TMDB behind it, students kept to family titles, a safe trailer page, taste on the account", async () => {
+test("Arise Movies's server: TMDB behind it, students kept to family titles, a safe trailer page, taste on the account", async () => {
   const settings = new Map<string, string>();
   const calls: string[] = [];
   const fakeFetch = (async (url: string) => {
@@ -140,7 +140,7 @@ test("Arise Screen's server: TMDB behind it, students kept to family titles, a s
   } finally { if (was === undefined) delete process.env.TMDB_API_KEY; else process.env.TMDB_API_KEY = was; }
 });
 
-test("Arise Screen is a plugin in every hub", () => {
+test("Arise Movies is a plugin in every hub", () => {
   const life = PLUGINS.find((p) => p.id === "life-screen")!, work = PLUGINS.find((p) => p.id === "work-screen")!;
   assert.deepEqual(life.target, { kind: "section", section: "screen" });
   assert.deepEqual(work.target, { kind: "tab", tab: "screen" });

@@ -17,7 +17,7 @@ export const SECTION_INFO: Record<FamilySection, { label: string; detail: string
   home: { label: "Home", detail: "Today at a glance", icon: null },
   lifescore: { label: "Life Score", detail: "Every part of your life scored, with the science and how to raise it", icon: <GaugeIcon2 size={17} /> },
   wiki: { label: "Arise Wiki", detail: "Every Wikipedia article as an endless swipe feed that learns what you like", icon: <WikiGlobe size={17} /> },
-  screen: { label: "Arise Screen", detail: "Movies and shows as a swipe feed of trailers, with a watchlist", icon: <ScreenClapper size={17} /> },
+  screen: { label: "Arise Movies", detail: "Movies and shows as a swipe feed of trailers, with a watchlist", icon: <ScreenClapper size={17} /> },
   healthlite: { label: "Health", detail: "Food, water, steps and weight in one simple page", icon: <HealthLitePulse size={17} /> },
   checkin: { label: "Daily Check-in", detail: "A 60-second check-in each day: your check-ins, your streak and your why", icon: <CheckinCircle size={17} /> },
   spinners: { label: "Fidget Spinners", detail: "Ten full-screen fidget spinners you can feel", icon: <SpinnerDisc size={17} /> },

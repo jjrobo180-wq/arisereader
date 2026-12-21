@@ -40,7 +40,7 @@ export default function SitesApp() {
   const [problem, setProblem] = useState("");
   const load = useCallback(async () => { try { setProblem(""); setData(await api.mine()); } catch (e: any) { setProblem(e.message); } }, [api]);
   useEffect(() => { void load(); }, [load]);
-  if (!data) return <div className="asites asites-center" data-testid="arise-sites">{problem ? <><AlertCircle size={22} /><p>{problem}</p><button type="button" className="as-btn" onClick={() => void load()}>Try again</button></> : <><Loader2 className="as-spin" size={22} /><p>Opening Arise Sites…</p></>}</div>;
+  if (!data) return <div className="asites asites-center" data-testid="arise-sites">{problem ? <><AlertCircle size={22} /><p>{problem}</p><button type="button" className="as-btn" onClick={() => void load()}>Try again</button></> : <><Loader2 className="as-spin" size={22} /><p>Opening Arise Website Maker…</p></>}</div>;
   if (!data.site.name && !data.site.slug) return <Start onStart={async (s) => { const r = await api.save(s); setData(r); }} />;
   return <Editor api={api} initial={data} />;
 }
@@ -51,7 +51,7 @@ function Start({ onStart }: { onStart: (s: SiteConfig) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   return <div className="asites" data-testid="arise-sites">
-    <header className="as-head"><div><h2>Arise Sites</h2><p className="as-muted">A real website with your own address, a contact form, Book now or Order, and a link-in-bio page.</p></div></header>
+    <header className="as-head"><div><h2>Arise Website Maker</h2><p className="as-muted">A real website with your own address, a contact form, Book now or Order, and a link-in-bio page.</p></div></header>
     <label className="as-field as-wide"><span>What's it called?</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Maya's Hair Studio" maxLength={80} data-testid="sites-start-name" /></label>
     <h3>Pick a template</h3>
     <div className="as-templates">{SITE_TEMPLATES.map((t) => <button key={t.id} type="button" aria-pressed={pick === t.id} onClick={() => setPick(t.id)} className="as-template" data-testid={`sites-template-${t.id}`}>
@@ -106,7 +106,7 @@ function Editor({ api, initial }: { api: ReturnType<typeof sitesApi>; initial: M
 
   return <div className="asites" data-testid="arise-sites">
     <header className="as-head">
-      <div className="as-grow"><h2>{site.name || "Arise Sites"}</h2>
+      <div className="as-grow"><h2>{site.name || "Arise Website Maker"}</h2>
         <p className="as-muted">{site.published ? <span className="as-live"><i />Live</span> : <span className="as-draft">Draft</span>}{saved.url && <> · <button type="button" className="as-link" onClick={() => open(saved.url)} data-testid="sites-open">{saved.url.replace(/^https?:\/\//, "")}<ExternalLink size={12} /></button></>}</p>
       </div>
       <span className="as-faint as-state" aria-live="polite">{state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved" : state === "error" ? "Not saved" : "Saved"}</span>

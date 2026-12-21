@@ -165,10 +165,10 @@ test("the phone store names the hub once", () => {
   assert.match(store, /data-testid="phone-store-where">Adding to <b className="[^"]*">\{whereName\}<\/b>/);
 });
 
-// Arise Mail in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
+// Arise Email in a hub fills the page, with a button to hide or show the hub's side menu (Dec 5, 2026).
 // The owner (Dec 6, 2026): the button that hides the hub's menu lives on the menu itself, and Mail then fills the space,
 // flush against the menu (or the window edge), with no card edges.
-test("the hub menu hides from its own button and Arise Mail blends into the space", () => {
+test("the hub menu hides from its own button and Arise Email blends into the space", () => {
   const mail = readFileSync("client/src/components/mail/MailApp.tsx", "utf8");
   assert.ok(!/mail-hub-menu/.test(mail), "no menu button inside Mail");
   assert.match(mail, /useHubFill\(rootRef, true, \{ attr: "data-mail-full", prefix: "amail", desktop: 900 \}\)/);
@@ -241,7 +241,7 @@ test("iPhone: iOS's grey edge band behind the clock stays off", () => {
   assert.match(edge, /UIApplication\.didBecomeActiveNotification/);
 });
 
-// WorkHub's night mode (.hub-night) left Arise Mail, Bank and the Notes apps light (Dec 5, 2026).
+// WorkHub's night mode (.hub-night) left Arise Email, Bank and the Notes apps light (Dec 5, 2026).
 test("Mail, Bank and the Notes apps follow WorkHub's night mode too, and the app card and tips go dark", () => {
   for (const f of ["client/src/components/mail/mail.css", "client/src/components/bank/bank.css", "client/src/components/super-apps/notes-duo.css"]) {
     const css = readFileSync(f, "utf8");

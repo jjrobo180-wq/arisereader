@@ -1,4 +1,4 @@
-// Arise Video (shared/videoEditor.ts): the timeline's arithmetic, and the plugin's place in the kit and both hubs.
+// Arise Video Editor (shared/videoEditor.ts): the timeline's arithmetic, and the plugin's place in the kit and both hubs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -87,12 +87,12 @@ test("a saved project reads back, and broken parts are dropped", () => {
   assert.deepEqual([...usedMedia(back)].sort(), ["m-a", "mm"]);
 });
 
-test("Arise Video is a kit app offered in LifeHub and WorkHub", () => {
+test("Arise Video Editor is a kit app offered in LifeHub and WorkHub", () => {
   const def = kitDef("video-editor");
   assert.equal(def?.type, "video");
   assert.ok(KIT_LIFE_INDEX.includes("video-editor"));
-  assert.ok(pluginsFor("life", { teacher: false }).some((p) => p.name === "Arise Video"), "LifeHub");
-  assert.ok(pluginsFor("work", { teacher: true }).some((p) => p.name === "Arise Video"), "WorkHub");
+  assert.ok(pluginsFor("life", { teacher: false }).some((p) => p.name === "Arise Video Editor"), "LifeHub");
+  assert.ok(pluginsFor("work", { teacher: true }).some((p) => p.name === "Arise Video Editor"), "WorkHub");
   const kit = readFileSync(new URL("../client/src/components/plugin-kit/KitPlugin.tsx", import.meta.url), "utf8");
   assert.match(kit, /def\.type === "video"/);
   assert.match(kit, /lazy\(\(\) => import\("\.\/VideoEditor"\)\)/);

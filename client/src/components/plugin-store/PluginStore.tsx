@@ -780,7 +780,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   const [discoverMonth] = useState(() => new Date().getMonth());
   const premiumPick = useMemo(() => live.find((p) => p.tier === "premium" && p.shelf === "Super apps" && p.id !== spotlight?.id) ?? null, [live, spotlight]);
   /** The phone's top card (Dec 19, 2026): Arise Mail, or the Super app pick where a hub has no Mail. */
-  const topPick = useMemo(() => live.find((p) => p.name === "Arise Mail") ?? premiumPick, [live, premiumPick]);
+  const topPick = useMemo(() => live.find((p) => p.name === "Arise Email") ?? premiumPick, [live, premiumPick]);
   const collections = useMemo(() => discoverCollections(live.filter((p) => isAddable(p) && p.id !== topPick?.id), discoverMonth), [live, topPick, discoverMonth]); // eslint-disable-line react-hooks/exhaustive-deps
   const sellOn = creators && CREATOR_STORE_OPEN;
   const ARCADE_TONES = ["#1f2937", "#7c3aed", "#0e7490", "#be123c"];
@@ -792,7 +792,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>
 
     {/* The top card: the black Super app card, with Arise Mail (the owner, Dec 19, 2026: in place of the Plugin of
-        the day, "keep the same black color", only the plugin changed to Arise Mail). */}
+        the day, "keep the same black color", only the plugin changed to Arise Email). */}
     {topPick && <div onClick={() => pickTier("premium")} className="relative cursor-pointer overflow-hidden rounded-[1.4rem] bg-[#141318] p-5 text-white" data-testid="discover-premium">
       <span className="pointer-events-none absolute -right-20 -top-12 h-44 w-44 rounded-full border-[22px] opacity-90" style={{ borderColor: topPick.color }} aria-hidden />
       <span className="pointer-events-none absolute -right-1 top-6 h-14 w-14 rounded-full" style={{ background: mix(topPick.color, "#ffffff", 0.45) }} aria-hidden />

@@ -62,8 +62,8 @@ export const COMPARE: CompareGroup[] = [
       { feature: "Slide decks", arise: ["y", "Arise Slides"], notion: ["p", "Present any page"], clickup: ["n"] },
       { feature: "Posters, flyers and social posts", arise: ["y", "Arise Designs"], notion: ["n"], clickup: ["n"] },
       { feature: "Forms and surveys", arise: ["y", "Anyone can fill one in, no account"], notion: ["y"], clickup: ["y"] },
-      { feature: "Your own website", arise: ["y", "Arise Sites: website, link-in-bio, Book now"], notion: ["y", "Notion Sites"], clickup: ["n"] },
-      { feature: "Documents to sign (like DocuSign)", arise: ["y", "Arise Sign, with an audit trail"], notion: ["n"], clickup: ["n"] },
+      { feature: "Your own website", arise: ["y", "Arise Website Maker: website, link-in-bio, Book now"], notion: ["y", "Notion Sites"], clickup: ["n"] },
+      { feature: "Documents to sign (like DocuSign)", arise: ["y", "Arise Document Sign, with an audit trail"], notion: ["n"], clickup: ["n"] },
       { feature: "Email", arise: ["y", "Your own address, plus Gmail, Outlook, iCloud and Yahoo in one inbox"], notion: ["y", "Notion Mail, for Gmail"], clickup: ["p", "Email from tasks; connect Gmail"] },
       { feature: "Team chat", arise: ["y", "Channels, threads, files, polls and calls"], notion: ["n", "Comments only"], clickup: ["y", "Chat"] },
       { feature: "File storage", arise: ["y", "1 GB free; 50 GB with All Access"], notion: ["y", "5 MB a file on Free; up to 5 GB a file on paid"], clickup: ["y", "60 MB on Free; unlimited on paid"] },
@@ -256,7 +256,7 @@ export const BUILT_IN: { title: string; items: string[] }[] = [
   ] },
   { title: "Selling and the Marketplace", items: [
     "Sell your own plugins and templates in the Marketplace",
-    "Arise Sites: a website, a link-in-bio page and Book now for your business",
+    "Arise Website Maker: a website, a link-in-bio page and Book now for your business",
     "Invoices, clients, a sales pipeline and shop inventory",
   ] },
 ];

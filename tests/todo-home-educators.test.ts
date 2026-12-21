@@ -19,7 +19,7 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
   assert.ok(!/href="\/(?:iphone-duo|teacher-to-do-app|for)\//.test(home), "the removed pages aren't linked (Dec 8, 2026)");
   assert.match(home, /Arise Reader is free for every student/);
   // Dec 8, 2026: the owner took these off the homepage.
-  for (const gone of ['id="duo"', 'id="duo-live"', 'id="studio"', 'id="screenshots"', "Your whole teaching day", "Make your hub", "Arise Screen", "Pay with Arise Credits", "Made safe"]) assert.ok(!home.includes(gone), gone);
+  for (const gone of ['id="duo"', 'id="duo-live"', 'id="studio"', 'id="screenshots"', "Your whole teaching day", "Make your hub", "Arise Movies", "Pay with Arise Credits", "Made safe"]) assert.ok(!home.includes(gone), gone);
   // Dec 8, 2026 (later): Pick your job, the plugin preview, the store screens, A thousand things to track, One place,
   // Your day starts right here and the three steps came off too.
   for (const gone of ['id="jobs"', 'id="features"', 'id="life"', 'id="demo"', 'id="how"', 'id="showcaseLibrary"', 'class="mk-store"', "A thousand things to track", "Every kind of day", "Your day starts", "A smoother day"]) assert.ok(!home.includes(gone), gone);

@@ -25,7 +25,7 @@ export function mailApi(token: string | null) {
       last = { status: res.status, body: body ?? {} };
       if (body?.message || !BRIEF.has(res.status) || (init.method && init.method !== "GET" && path.endsWith("/send"))) break;
     }
-    throw new MailError(last.body?.message || (last.status === 0 || BRIEF.has(last.status) ? "Couldn't reach Arise Mail. Check your connection." : "That didn't work. Try again."), last.status, last.body);
+    throw new MailError(last.body?.message || (last.status === 0 || BRIEF.has(last.status) ? "Couldn't reach Arise Email. Check your connection." : "That didn't work. Try again."), last.status, last.body);
   }
   const post = <T,>(path: string, body: unknown, method = "POST") => call<T>(path, { method, body: JSON.stringify(body) });
   return {

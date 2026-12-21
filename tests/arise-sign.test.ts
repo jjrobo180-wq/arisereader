@@ -1,4 +1,4 @@
-// Arise Sign (Dec 3, 2026): the shared rules, the PDF writer, and the server's routes end to end with a memory store.
+// Arise Document Sign (Dec 3, 2026): the shared rules, the PDF writer, and the server's routes end to end with a memory store.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -225,7 +225,7 @@ test("decline and void close it; students can't send", async () => {
   } finally { s.close(); }
 });
 
-test("Arise Sign and Para Team are Premium plugins that open inside every hub", async () => {
+test("Arise Document Sign and Para Team are Premium plugins that open inside every hub", async () => {
   const { officeAppPlugin, pluginTier, pluginsFor } = await import("../shared/pluginStore");
   for (const hub of ["work", "life"] as const) {
     for (const id of [`${hub}-sign`, `${hub}-para-team`]) {
@@ -235,7 +235,7 @@ test("Arise Sign and Para Team are Premium plugins that open inside every hub", 
       assert.equal(pluginTier(p!), "premium", id);
       assert.match(p!.target.kind === "officeApp" ? p!.target.href : "", /^#\/pro\?app=(sign|para)$/, `${id} opens inside the hub, not as its own page`);
     }
-    assert.ok(pluginsFor(hub, { teacher: hub === "work" }).some((p) => p.id === `${hub}-sign`), `${hub} lists Arise Sign`);
+    assert.ok(pluginsFor(hub, { teacher: hub === "work" }).some((p) => p.id === `${hub}-sign`), `${hub} lists Arise Document Sign`);
   }
 });
 
@@ -297,7 +297,7 @@ test("signing doesn't fail on a moment out of reach, and big signatures fit", ()
   assert.ok(index.indexOf("/api\\/sign\\//, express.json") < index.indexOf("express.json({\n    verify"), "before the 100 KB parser");
 });
 
-test("Todo Super App's emails say Todo Super App, not Arise Reader: Arise Sign, meeting polls, shared apps, notes, coaching", async () => {
+test("Todo Super App's emails say Todo Super App, not Arise Reader: Arise Document Sign, meeting polls, shared apps, notes, coaching", async () => {
   const { emailDocument } = await import("../server/emailFormat");
   const page = emailDocument("Sign this", "<p>Hi</p>", "https://www.arisereader.com", "Todo Super App");
   assert.match(page, /Todo Super App: life, work and family in one app\./);
@@ -310,5 +310,5 @@ test("Todo Super App's emails say Todo Super App, not Arise Reader: Arise Sign, 
   assert.match(routes, /email: async \(to, subject, html\) => \(await sendEmail\(to, subject, html, \{ brand: "Todo Super App" \}\)\)\.sent/);
   assert.match(readFileSync(new URL("../server/meetingPoll.ts", import.meta.url), "utf8"), /fromName: senderFor\(req, poll\), brand: "Todo Super App" \}/);
   assert.match(readFileSync(new URL("../server/teacherMailbox.ts", import.meta.url), "utf8"), /emailDocument\(message\.subject, message\.html, deps\.appUrl, message\.brand \|\| ""\)/);
-  assert.ok(!readFileSync(new URL("../server/ariseSign.ts", import.meta.url), "utf8").includes("via Arise Sign"), "no 'via Arise Sign via Arise Reader'");
+  assert.ok(!readFileSync(new URL("../server/ariseSign.ts", import.meta.url), "utf8").includes("via Arise Document Sign"), "no 'via Arise Document Sign via Arise Reader'");
 });

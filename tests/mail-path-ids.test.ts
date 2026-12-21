@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 // "%2F" in an address turns into "/" in req.params, and the storage address then folds "u/1/m/../../5/m/x"
 // into another account's folder. Mail ids are one name, so a route checks the id before it builds a path.
-test("Arise Mail checks an email's id (and a file's id) before reading it", () => {
+test("Arise Email checks an email's id (and a file's id) before reading it", () => {
   const src = readFileSync("server/ariseMail.ts", "utf8");
   const one = src.slice(src.indexOf('app.get("/api/mail/m/:id"'), src.indexOf('app.post("/api/mail/update"'));
   assert.ok(one.indexOf("ids([id]).length") > 0 && one.indexOf("ids([id]).length") < one.indexOf("msgPath("), "email id checked before the path");

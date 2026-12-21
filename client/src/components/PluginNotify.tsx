@@ -152,7 +152,7 @@ export function PluginNotificationsCard({ Frame }: { Frame: (p: { eyebrow: strin
   if (!mail && !chat) return null;
   return <div className="space-y-4" data-testid="plugin-notifications">
     {err && <p role="alert" className="rounded-2xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{err}</p>}
-    {mail && <Frame eyebrow="Arise Mail" title="Email notifications" icon={<Mail size={18} />}><MailNotifyEditor value={cleanMailNotify(mail.notify)} onChange={(n) => void saveMail(n)} /></Frame>}
+    {mail && <Frame eyebrow="Arise Email" title="Email notifications" icon={<Mail size={18} />}><MailNotifyEditor value={cleanMailNotify(mail.notify)} onChange={(n) => void saveMail(n)} /></Frame>}
     {chat && <Frame eyebrow="Messenger" title="Message notifications" icon={<MessageCircle size={18} />}><ChatNotifyEditor value={chat.notify} mutedCount={chat.muted} onChange={(n) => void saveChat(n)} /></Frame>}
   </div>;
 }

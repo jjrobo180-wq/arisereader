@@ -1,4 +1,4 @@
-// Arise Mail: an email can be added to the open hub's task list, in every hub (the owner, Dec 7, 2026).
+// Arise Email: an email can be added to the open hub's task list, in every hub (the owner, Dec 7, 2026).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

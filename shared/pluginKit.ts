@@ -58,7 +58,7 @@ const W = { hub: "work" as const };
 
 const KIT_DEFS_1: readonly KitDef[] = [
   // Video
-  { ...L, id: "video-editor", type: "video", name: "Arise Video", tagline: "Cut, caption and score a video in minutes", category: "Tools", icon: "Film", color: "#18181b", featured: true,
+  { ...L, id: "video-editor", type: "video", name: "Arise Video Editor", tagline: "Cut, caption and score a video in minutes", category: "Tools", icon: "Film", color: "#18181b", featured: true,
     description: "A simple video editor: bring in clips and photos, put them in order on the timeline, split and trim them, add text and music, change the speed, and export the finished video to share. Your clips stay on this device.",
     features: ["Timeline with video, text and music tracks", "Split, trim, speed, volume and fades", "Text on screen and a music track", "Export a video to save or share"] },
   // Planner
