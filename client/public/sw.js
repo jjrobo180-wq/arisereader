@@ -12,7 +12,7 @@ const SNOOZES = { snooze: 30, later: 120 };
 /** On arisetodo.com "/" is the welcome page and the app lives at /app, so "/#/lifehub" goes to "/app#/lifehub". */
 function appUrl(url) {
   const u = new URL(url || "/", self.location.origin);
-  if (/^(www\.)?arisetodo\.com$/i.test(u.hostname) && u.pathname === "/" && u.hash.startsWith("#/")) u.pathname = "/app";
+  if (/^(www\.)?(arisetodo|todosuperapp)\.com$/i.test(u.hostname) && u.pathname === "/" && u.hash.startsWith("#/")) u.pathname = "/app";
   return u.href;
 }
 
@@ -30,8 +30,8 @@ self.addEventListener("push", (event) => {
   const title = data.title || "A.R.I.S.E.";
   const options = {
     body: data.body || "",
-    icon: /arisetodo\.com$/i.test(self.location.hostname) ? "/todo-icon-192.png" : "/icon-192.png",
-    badge: /arisetodo\.com$/i.test(self.location.hostname) ? "/todo-icon-192.png" : "/icon-192.png",
+    icon: /(arisetodo|todosuperapp)\.com$/i.test(self.location.hostname) ? "/todo-icon-192.png" : "/icon-192.png",
+    badge: /(arisetodo|todosuperapp)\.com$/i.test(self.location.hostname) ? "/todo-icon-192.png" : "/icon-192.png",
     tag: data.tag || undefined,
     data: { url: data.url || "/", snooze: data.snooze || null },
   };

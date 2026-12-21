@@ -17,4 +17,8 @@ test("no check names arisetodo.com alone", () => {
   assert.ok(readFileSync("server/index.ts", "utf8").includes("if (!isTodoHostName(host)) return next();"));
   assert.ok(readFileSync("server/static.ts", "utf8").includes("if (isTodoHostName(host) && !isAppEntry(requested)) {"));
   assert.ok(readFileSync("client/src/App.tsx", "utf8").includes("const onTodoDomain = isTodoHostName(domain) ||"));
+  // The page head names the tab "Todo Super App" and uses the To Do icon on both addresses.
+  const head = readFileSync("client/index.html", "utf8");
+  assert.equal((head.match(/\/\^\(www\\\.\)\?\(arisetodo\|todosuperapp\)\\\.com\$\/i\.test\(window\.location\.hostname\)/g) || []).length, 2);
+  assert.ok(!/\/\^\(www\\\.\)\?arisetodo\\\.com\$\//.test(head));
 });
