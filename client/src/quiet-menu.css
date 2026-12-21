@@ -240,7 +240,7 @@ aside[data-quiet-menu] .quiet-row.quiet-archived-toggle { color: #6b6a66 !import
 [data-quiet-night][data-quiet-look="lilac"] :is(.quiet-label, .quiet-hub-toggle, .quiet-sub-more), [data-quiet-night][data-quiet-look="lilac"] aside[data-quiet-menu] .uppercase.tracking-wide { color: var(--lilac-night-muted) !important; }
 /* Pages: cards, lines, fields and words in the style's dark colors; white-text tiles and dots keep theirs. */
 [data-quiet-night][data-quiet-look][data-quiet-page] main { color: var(--qn-text); }
-[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"], [class*="bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: var(--qn-card) !important; }
+[data-quiet-night][data-quiet-look][data-quiet-page] main :is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"], [class^="bg-[#e"], [class*=" bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: var(--qn-card) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: var(--qn-line) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main :is(section, article, div)[class*="ring-1"] { --tw-ring-color: var(--qn-line) !important; }
 [data-quiet-night][data-quiet-look][data-quiet-page] main button[class*="ring-slate"]{--tw-ring-color:var(--qn-line)!important}
@@ -371,12 +371,12 @@ html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px
 /* Lilac at night: the page's white panels and cards are one step above the page (#202020 on #191919), as white sits on
    white by day; only small chips and boxes (the pale grays) are lighter (the owner, Dec 20, 2026: every white panel had
    become a lighter slab, #2c2c2c, under a darker strip at the top: Tasks, Messages, Links, the Home cards). */
-[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-[#f"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #202020 !important; }
-[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class*="bg-slate-100"], [class*="bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #2a2a2a !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #202020 !important; }
+[data-phone-look="lilac"][data-phone-night] main[data-tour] :is([class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#e"], [class*=" bg-[#e"]):not([data-light-island] *):not([class~="text-white"]):not(span[class~="h-2"]) { background-color: #2a2a2a !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] [class*="ring-1"] { --tw-ring-color: #2f2f2f !important; }
 /* Text boxes stand out from the card they sit on (white on white by day, with a gray line; at night they had melted into
    the card: the Add forms of the kits, Links, Contacts). */
-:is([data-phone-look="lilac"][data-phone-night] main[data-tour], [data-quiet-store][data-quiet-night]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class~="bg-white"], [class*="bg-white/"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
+:is([data-phone-look="lilac"][data-phone-night] main[data-tour], [data-quiet-store][data-quiet-night]) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is([class^="bg-white"], [class*=" bg-white"], [class^="bg-slate-50"], [class*=" bg-slate-50"], [class^="bg-slate-100"], [class*=" bg-slate-100"], [class^="bg-[#f"], [class*=" bg-[#f"]):not([data-light-island] *) { background-color: #2a2a2a !important; border-color: #3a3a3a !important; }
 [data-phone-look="lilac"][data-phone-night] main[data-tour] :is(section, article, div)[class*="border"]:not([class*="border-0"]):not([class*="border-transparent"]) { border-color: #2f2f2f !important; }
 
 /* 5 · Spaces rail: a drawer with the hubs strip on the left (the computer's rail) beside the hub's menu. */

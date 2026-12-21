@@ -10,7 +10,7 @@
 //   Night   the menu fills the screen with search on top, the bar still showing
 // Every hub has it: LifeHub, FamilyHub and hubs of your own (pages/AriseTodo.tsx) and WorkHub (pages/TeacherHub.tsx).
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type TouchEvent } from "react";
-import { Home as HomeIcon, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
+import { Home as HomeIcon, Lightbulb, Plus, Search, ShoppingBag, Sparkles } from "lucide-react";
 import HubSwitch, { switchHub, type HubSwitchCurrent } from "@/components/HubSwitch";
 import { openAi } from "@/lib/duoLinks";
 import { lockPageScroll } from "@/lib/scrollLock";
@@ -192,7 +192,9 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   // The Plugin Store has its own pinned row (below), so it isn't listed again among the plugins.
   const storeItem = items.find((i) => STORE_IDS.has(i.id));
   const openStore = onStore ?? storeItem?.onClick;
-  const plugins = items.filter((i) => i.id !== "home" && !(openStore && STORE_IDS.has(i.id)));
+  // Arise Tips sits up top, under the Plugin Store, for everyone until they remove it (the owner, Dec 20, 2026).
+  const tipsItem = items.find((i) => i.id === "arise-tips");
+  const plugins = items.filter((i) => i.id !== "home" && i.id !== "arise-tips" && !(openStore && STORE_IDS.has(i.id)));
   const row = (item: PhoneMenuItem, i: number, cls = "quiet-row") => <button key={item.id} type="button" className={cls} aria-current={item.active ? "page" : undefined} onClick={() => pick(item)} data-testid={`phone-look-item-${item.id}`}>
     <span aria-hidden style={{ background: dot(item, i) }} /><span className="truncate">{item.label}</span>{!!item.badge && <span className="plm-badge">{item.badge}</span>}
   </button>;
@@ -232,7 +234,9 @@ export function PhoneLookMenu({ look, open, onClose, items, onPick, byUse = fals
   const store = (cls: string, icon = true) => openStore ? <button type="button" className={`${cls} plm-store`} onClick={() => { onClose(); window.dispatchEvent(new Event(CLOSE_STORE_EVENT)); openStore(); }} data-testid="phone-look-store">
     {icon && <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden />}Plugin Store</button> : null;
   /** The notification button with the Plugin Store pinned right under it. */
-  const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}</>;
+  const tips = (cls: string, icon = true) => tipsItem ? <button type="button" className={cls} aria-current={tipsItem.active ? "page" : undefined} onClick={() => pick(tipsItem)} data-testid="phone-look-tips">
+    {icon && <Lightbulb className="h-4 w-4 shrink-0" aria-hidden />}{tipsItem.label}</button> : null;
+  const inboxAndStore = (cls: string, icon = true) => <>{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}</>;
 
   if (look === "quiet") return <div className={`plm plm-quiet${closing ? " plm-closing" : ""}`} data-quiet-look="quiet" data-testid={testId}>
     <div className="plm-dim" onClick={onClose} aria-hidden />

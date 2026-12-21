@@ -497,8 +497,7 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   .amail .am-reply-bar .am-btn { flex: 1; min-height: 44px; border-radius: 22px; }
   .amail .am-reply-bar .am-btn[data-testid="mail-reply"] { background: var(--m-accent); color: var(--m-accent-text); box-shadow: none; }
   html[data-mail-reading] nav[data-testid$="tab-bar"] { display: none !important; }
-  /* The sticky-notes tab tucks to a thin edge in Mail on a phone, so it doesn't sit on the dates; a tap still opens it. */
-  html[data-mail-full] [data-testid="page-sticky-tab"] { transform: translateX(62%); opacity: .9; }
+  /* The sticky-notes tab shows whole in Mail like on every page (the owner, Dec 20, 2026: it looked cut off tucked to the edge). */
   html[data-mail-reading][data-mail-full] .amail { padding-bottom: 0; }
 }
 

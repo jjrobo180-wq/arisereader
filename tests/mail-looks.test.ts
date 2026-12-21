@@ -52,7 +52,7 @@ test("Phone rows keep the subject on its own line, previews are readable, and an
   for (const part of ['<span className="am-row-snip">{cleanSnippet(s.snippet)}</span>', "asked.current.has(id)", 'data-testid="mail-open-retry"']) assert.ok(ui.includes(part), part);
   assert.ok(!ui.includes("return () => { live = false; };\n  }, [open, api]);"), "a reload no longer throws an email's answer away");
   const css = read("client/src/components/mail/mail.css");
-  for (const part of ['grid-template-areas: "who when" "what what" "snip snip"', ".amail .am-row.am-unread .am-row-who::before", 'html[data-mail-full] [data-testid="page-sticky-tab"]']) assert.ok(css.includes(part), part);
+  for (const part of ['grid-template-areas: "who when" "what what" "snip snip"', ".amail .am-row.am-unread .am-row-who::before"]) assert.ok(css.includes(part), part);
 });
 
 test("On the Lilac phone look, Mail and Messenger stay in the white card on lilac (Dec 19, 2026: lilac isn't showing)", () => {

@@ -1009,14 +1009,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** Arise Arcade: every game, each its own plugin with its own Add button (Dec 16, 2026). Added games sit under
    *  Games in the hub's menu. Tapping a game opens its page here, like any plugin. */
   const arcadeSection = () => gameCount === 0 ? null : <div className="space-y-6" data-testid="store-arcade">
-    <div className="flex flex-wrap items-center gap-4 rounded-[1.2rem] border border-[var(--s-line)] bg-[var(--s-surface)] p-4 sm:p-5">
-      <span className="flex min-w-0 flex-1 basis-[15rem] items-center gap-4">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[1.1rem] text-white" style={{ background: "linear-gradient(160deg, #7a6de0, #5b4bd6 60%, #4f41bd)" }} aria-hidden><Gamepad2Tile className="h-8 w-8" strokeWidth={1.9} /></span>
-        <span className="min-w-0"><span className="block text-[20px] font-bold leading-tight text-[var(--s-text)]">{ARCADE_NAME}</span>
-          <span className="mt-0.5 block text-[14px] text-[var(--s-sub)]">{gameCount} games · add the ones you like · they go under {GAMES_GROUP} in your menu</span></span>
-      </span>
-      <span className="shrink-0 rounded-full bg-[var(--s-raised)] px-3.5 py-1.5 text-[13px] font-semibold text-[var(--s-text)]" data-testid="store-arcade-added">{gamePlugins.filter((p) => isInstalled(p)).length} added</span>
-    </div>
+    {/* No Arise Arcade header card above the games (the owner, Dec 20, 2026: "get rid of this"). */}
     <Suspense fallback={<p className="py-10 text-center text-[14px] font-semibold text-[var(--s-sub)]">Loading the games…</p>}>
       <ArcadeShelf plugins={gamePlugins} query={query} ring={ring} action={(p) => action(p)} onOpen={(p) => setOpenId(p.id)} />
     </Suspense>

@@ -255,7 +255,7 @@ export default function PageScreen({ ctx, id, onBack, expanded, onExpand }: { ct
   const meta = sync.meta(page.id);
   const trashed = !!(meta?.deletedAt ?? page.deletedAt);
 
-  return <div className="flex h-full min-h-0 flex-col" data-paper={look.theme} style={{ background: lookStyle(look).background as string }} data-testid="pages-note">
+  return <div className="flex h-full min-h-0 flex-col" data-paper={look.theme} style={{ background: lookStyle(look, appearance.dark).background as string }} data-testid="pages-note">
     {/* Top bar */}
     <header className="an-noprint an-notehead sticky top-0 z-30 flex items-center gap-1 px-2 pt-[var(--sat,env(safe-area-inset-top,0px))]">
       <IconBtn label="Back to notes" onClick={back}><ChevronLeft className="h-6 w-6" /></IconBtn>
@@ -284,7 +284,7 @@ export default function PageScreen({ ctx, id, onBack, expanded, onExpand }: { ct
 
     {/* Body */}
     {page.locked && !content ? <LockedCover hasVault={!!settings.vault} onUnlock={() => setPanel(settings.vault ? "unlock" : "vault")} />
-      : content && page.kind === "text" ? <TextBody key={`${page.id}-${resetKey}`} content={content} look={look} edit={edit} onSketch={() => setPanel("sketch")} onAiNote={() => setPanel("ainote")} />
+      : content && page.kind === "text" ? <TextBody key={`${page.id}-${resetKey}`} content={content} look={look} dark={appearance.dark} edit={edit} onSketch={() => setPanel("sketch")} onAiNote={() => setPanel("ainote")} />
         : content ? <InkBody content={content} pencilOnly={settings.prefs.pencilOnly} edit={(p) => { edit(p); if (p.ink) readInk(p.ink); }} onPencilOnly={(v) => sync.saveSettings({ ...settings, prefs: { ...settings.prefs, pencilOnly: v } })} title={title} />
           : <Spinner />}
 
@@ -379,7 +379,7 @@ function LockedCover({ hasVault, onUnlock }: { hasVault: boolean; onUnlock: () =
 }
 
 // ─── Typed notes ─────────────────────────────────────────────────────────────
-function TextBody({ content, look, edit, onSketch, onAiNote }: { content: PageContent; look: PageLook; edit: (p: Partial<PageContent>) => void; onSketch: () => void; onAiNote: () => void }) {
+function TextBody({ content, look, dark = false, edit, onSketch, onAiNote }: { content: PageContent; look: PageLook; dark?: boolean; edit: (p: Partial<PageContent>) => void; onSketch: () => void; onAiNote: () => void }) {
   const say = useToast();
   // The editor reports the page once as it fills it; that isn't a change, so it isn't saved.
   const filled = useRef(false);
@@ -395,7 +395,7 @@ function TextBody({ content, look, edit, onSketch, onAiNote }: { content: PageCo
     catch { say("That picture couldn't be added."); }
   };
   const addTable = () => insertHtml(`<table style="border-collapse: collapse; width: 100%">${Array.from({ length: 3 }, (_, r) => `<tr>${Array.from({ length: 3 }, () => `<${r ? "td" : "th"} style="border: 1px solid #cbd5e1; padding: 6px 8px; text-align: left"><br></${r ? "td" : "th"}>`).join("")}</tr>`).join("")}</table><p><br></p>`);
-  const style = lookStyle(look);
+  const style = lookStyle(look, dark);
   return <>
     <div className="an-noprint an-notebar z-20 flex items-center">
       <div className="min-w-0 flex-1">{toolbar}</div>

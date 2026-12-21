@@ -40,6 +40,21 @@ export const PAPER_THEMES: Record<PaperTheme, { name: string; bg: string; ink: s
   charcoal: { name: "Charcoal", bg: "#1c1c1e", ink: "#f2f2f7", muted: "#a1a1a8", line: "#2c2c2e", dark: true },
 };
 export const PAPER_THEME_IDS = Object.keys(PAPER_THEMES) as PaperTheme[];
+/** Each light paper at night (the owner, Dec 20, 2026: a cream note stayed a bright cream page in dark mode): the same
+ *  hue, deep, with light words. The note keeps its own paper; this is only how it shows while the app is dark. */
+const NIGHT_PAPERS: Partial<Record<PaperTheme, { bg: string; ink: string; muted: string; line: string }>> = {
+  paper: { bg: "#1c1c1e", ink: "#f2f2f7", muted: "#a1a1a8", line: "#2c2c2e" },
+  cream: { bg: "#25221a", ink: "#f3ead6", muted: "#b2a586", line: "#39342a" },
+  sepia: { bg: "#2a2218", ink: "#f0e2cc", muted: "#b49a78", line: "#3e3426" },
+  mint: { bg: "#172420", ink: "#dff3ea", muted: "#8fb5a4", line: "#26372f" },
+  rose: { bg: "#2a1c20", ink: "#f8e1e6", muted: "#c09aa3", line: "#3d2a30" },
+  sky: { bg: "#172130", ink: "#e1ecf8", muted: "#93a9c4", line: "#26344a" },
+};
+/** A paper's colors as shown: its night version while the app is dark. */
+export function paperColors(theme: PaperTheme, dark: boolean) {
+  const t = PAPER_THEMES[theme] ?? PAPER_THEMES.paper, n = dark && !t.dark ? NIGHT_PAPERS[theme] : undefined;
+  return n ? { ...t, ...n, dark: true } : t;
+}
 
 export type PageFont = "system" | "serif" | "rounded" | "mono" | "lexend" | "hand" | "classic" | "modern";
 export const PAGE_FONTS: Record<PageFont, { name: string; css: string; google?: string }> = {

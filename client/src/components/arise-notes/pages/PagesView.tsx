@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SwipeItem } from "./SwipeItem";
 import type { ListNote } from "../api";
 import { AudioLines, CheckCircle2, Circle, FolderInput, PinOff, X, Upload, ChevronLeft, ChevronRight, FileText, LayoutGrid, Mic, Folder as FolderIcon, FolderPlus, Grid2X2, Hash, LayoutTemplate, List as ListIcon, Lock, LockOpen, MoreHorizontal, PenLine, Pin, Plus, RotateCcw, Search, Settings as SettingsIcon, Settings2, MessageCircle, SquarePen, Trash2 } from "lucide-react";
-import { DEFAULT_LOOK, PAGE_TEMPLATES, PAPER_THEMES, TRASH_DAYS, blankInkPage, cleanLook, pageTitle, type Folder, type Page, type PageMeta, type PageTemplate } from "@shared/arisePages";
+import { DEFAULT_LOOK, PAGE_TEMPLATES, PAPER_THEMES, paperColors, TRASH_DAYS, blankInkPage, cleanLook, pageTitle, type Folder, type Page, type PageMeta, type PageTemplate } from "@shared/arisePages";
 import { api } from "../api";
 import { Btn, Notice, Sheet, Spinner, Toggle, shortDate, useToast } from "../ui";
 import type { AppCtx } from "../NotesApp";
@@ -377,7 +377,7 @@ type ClickMods = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
 function PageCard({ m, i, grid, on, folder, trash, selecting, selected, onSelect, onMove, onMenu, onOpen, onTrash, onPin, onRestore, onForever }: { m: PageMeta; i: number; grid: boolean; on: boolean; folder?: Folder; trash: boolean; selecting: boolean; selected: boolean; onSelect: (e?: ClickMods) => void; onMove: () => void; onMenu: (x: number, y: number) => void; onOpen: (e?: ClickMods) => void; onTrash: () => void; onPin: () => void; onRestore: () => void; onForever: () => void }) {
   const look = cleanLook(m.content?.look ?? DEFAULT_LOOK);
   const dark = useAppearance().dark;
-  const paper = PAPER_THEMES[dark && look.theme === "paper" ? "charcoal" : look.theme];
+  const paper = paperColors(look.theme, dark);
   const title = pageTitle(m as any);
   const meta = <span className="flex items-center gap-1.5 text-[12px] text-[var(--an-muted)]">{m.pinned && <Pin className="h-3 w-3" aria-label="Pinned" />}{m.locked && <Lock className="h-3 w-3" aria-label="Locked" />}{shortDate(m.updatedAt)}{folder && <span className="truncate">· {folder.name}</span>}</span>;
   const preview = m.locked ? "Locked" : m.preview || (m.kind === "ink" ? "Handwritten note" : "No text yet");

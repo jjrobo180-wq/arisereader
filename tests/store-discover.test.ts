@@ -19,9 +19,11 @@ test("a collection finds the open hub's own copy of a kit plugin", () => {
 });
 
 test("seasonal collections show only in their months, first, and at most two", () => {
-  const dec = discoverCollections(life, 11).map((x) => x.c.id);
-  assert.equal(dec[0], "winter");
-  assert.ok(dec.length <= 2);
+  // December (no seasonal one since Dec 20, 2026): the Premium work plugins, then the Premium fitness ones.
+  assert.deepEqual(discoverCollections(life, 11).map((x) => x.c.id), ["office", "fitness"]);
+  assert.deepEqual(discoverCollections(life, 11)[0].items.map((p) => p.id), ["life-office-doc", "life-office-slides", "life-office-sheet", "life-office-design"]);
+  assert.deepEqual(discoverCollections(life, 11)[1].items.map((p) => p.id), ["life-fit-water", "life-fit-sleep", "life-fit-meds", "life-fit-period"]);
+  assert.equal(discoverCollections(work, 11)[0].c.id, "office");
   assert.ok(!discoverCollections(life, 6).some((x) => x.c.id === "winter"));
   assert.equal(discoverCollections(life, 0)[0].c.id, "new-year");
 });

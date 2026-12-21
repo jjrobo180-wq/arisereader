@@ -30,8 +30,10 @@ test("Mail is never white at night, whatever look is picked", () => {
 
 test("Lilac at night: white panels are one step above the page, not a lighter slab", () => {
   const css = readFileSync("client/src/quiet-menu.css", "utf8");
-  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(\[class~="bg-white"\][^{]*\{ background-color: #202020 !important; \}/);
-  assert.doesNotMatch(css, /\[class~="bg-white"\][^{]*\{ background-color: #2c2c2c !important; \}/);
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(\[class\^="bg-white"\], \[class\*=" bg-white"\][^{]*\{ background-color: #202020 !important; \}/);
+  assert.doesNotMatch(css, /bg-white"\][^{]*\{ background-color: #2c2c2c !important; \}/);
+  // Only a background class itself: "hover:bg-slate-100" made every calendar day a filled gray circle at night.
+  assert.doesNotMatch(css, /\[class\*="bg-(white|slate-50|slate-100|\[#f|\[#e)/);
   // The store's phone sections are plain words at night too; only the chip style gets boxes.
   assert.match(css, /quiet-store-chips"\] button\.rounded-full \{/);
 });
@@ -53,4 +55,18 @@ test("night: text boxes stand out from their card, Pro charts and recipe tiles g
   assert.ok(kit.includes('data-card-tint={tint ? "" : undefined}'));
   assert.match(readFileSync("client/src/nightGaps.css", "utf8"), /\[data-card-tint\] \{ background: #202020 !important; \}/);
   assert.match(readFileSync("client/src/components/family-hub/recipes.css", "utf8"), /\.qp \.rcp-tile \{ filter: brightness/);
+});
+
+test("Dec 20 follow-ups: notes paper, link page card, sticky tab in Mail, Arcade header, Tips up top", async () => {
+  const { paperColors, PAPER_THEMES } = await import("../shared/arisePages");
+  for (const id of Object.keys(PAPER_THEMES) as (keyof typeof PAPER_THEMES)[]) {
+    const c = paperColors(id, true);
+    assert.ok(lum(c.bg) < 0.05, `${id} at night: ${c.bg}`);
+    assert.equal(paperColors(id, false).bg, PAPER_THEMES[id].bg);
+  }
+  assert.ok(readFileSync("client/src/components/family-hub/LinkPageCard.tsx", "utf8").includes('night && (page.theme ?? "light") !== "dark"'));
+  assert.ok(!readFileSync("client/src/components/mail/mail.css", "utf8").includes('[data-testid="page-sticky-tab"] { transform'));
+  assert.ok(!readFileSync("client/src/components/plugin-store/PluginStore.tsx", "utf8").includes('data-testid="store-arcade-added"'));
+  const menu = readFileSync("client/src/components/family-hub/PhoneLookMenu.tsx", "utf8");
+  assert.ok(menu.includes("{inbox(cls)}{store(cls, icon)}{tips(cls, icon)}") && menu.includes('i.id !== "arise-tips"'));
 });
