@@ -116,7 +116,7 @@ export default function ArcadeApp({ onBack, only, games: added, onMoreGames }: A
     <div className="axh-invites">{invites.map((t) => {
       const g = GAME_INFO[t.gameId];
       return <div key={t.matchId} className="axh-invite" data-testid="arcade-invite">
-        <span className="axh-mini-art">{g ? <HubCover gameId={g.id} /> : null}</span>
+        <span className="axh-mini-art">{g ? <HubCover gameId={g.id} mini /> : null}</span>
         <span className="axh-invite-text"><b>{t.hostName}</b> challenged you to {g?.title || t.gameName}</span>
         <button type="button" className="axh-btn axh-primary" onClick={() => void start(t.gameId, { matchId: t.matchId })}>Play</button>
         <button type="button" className="axh-btn" onClick={() => void decline(t)}>Not now</button>
