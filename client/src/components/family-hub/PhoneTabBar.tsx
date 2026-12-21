@@ -59,11 +59,11 @@ export function PhoneTabBar({ home, tasks, addOpen, onHome, onTasks, onAdd, name
       <button type="button" onClick={() => { closeStore(); shut(); onHome(); }} aria-current={home && !pluginsOpen ? "page" : undefined} className={tab(home && !pluginsOpen)} data-testid={id("tab-home")}><Home className="h-[22px] w-[22px]" />Home</button>
       <button type="button" onClick={() => { closeStore(); shut(); onTasks(); }} aria-current={tasks && !pluginsOpen ? "page" : undefined} className={tab(tasks && !pluginsOpen)} data-testid={id("tab-tasks")}><CheckSquare className="h-[22px] w-[22px]" />Tasks</button>
       {/* The + carries its name, so it's clear right away what it's for (the owner, Dec 20, 2026). */}
-      <div className="mx-1 -mt-5 flex shrink-0 flex-col items-center gap-1">
+      <div className="mx-1 -mt-2 flex shrink-0 flex-col items-center gap-0.5">
         <button type="button" onClick={onAdd} aria-label="Quick add" aria-haspopup="menu" aria-expanded={addOpen} data-add-toggle data-testid={id("tab-add")}
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${look ? "" : "bg-[#7968e5] text-white"} shadow-md transition active:scale-90`}
           style={look ? (addOpen ? { background: "#ffffff", color: "#1c1c1e" } : { background: PHONE_ACCENT[look], color: "#ffffff" }) : undefined}>
-          <Plus className={`h-6 w-6 transition-transform ${addOpen ? "rotate-45" : ""}`} />
+          <Plus className={`h-5 w-5 transition-transform ${addOpen ? "rotate-45" : ""}`} />
         </button>
         <span className="text-[10px] font-semibold leading-none text-white/80" aria-hidden data-testid={id("tab-add-label")}>Quick add</span>
       </div>
