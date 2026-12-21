@@ -312,7 +312,7 @@ test("on a computer the store opens on Today (prototype 1, Dec 3, 2026); phones 
   for (const id of ["plugin-discover", "discover-sell", "discover-premium", "discover-arcade"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   // The phone layout (phoneStore) opens on the same Discover, and its first chip says Discover.
   assert.match(s, /data-testid="phone-store-home">[^]*?\{discoverPhone\(spotlight\)\}/);
-  assert.match(s, /c\("discover", phoneStore \? "Discover" : "Today"/);
+  assert.match(s, /c\("discover", phoneStore \|\| wide \? "Discover" : "Today"/);
   // The phone's top card is the black Super app card with Arise Mail (Dec 19, 2026), in place of the Plugin of the
   // day, and the Super app card is not shown a second time lower down.
   assert.match(s, /const topPick = useMemo\(\(\) => live\.find\(\(p\) => p\.name === "Arise Mail"\) \?\? premiumPick/);
@@ -345,7 +345,7 @@ test("two layouts on a computer, Today and Sidebar (prototypes 1 and 2), switche
   assert.match(s, /const sidebarOn = wide && layout === "sidebar";/);
   assert.match(s, /matchMedia\?\.\("\(min-width: 1024px\)"\)/);
   // The sidebar replaces the tabs and chips; the content area is the sidebar view.
-  assert.match(s, /\{quietStore \? quietBody\(\) : sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
+  assert.match(s, /: quietStore \? quietBody\(\) : sidebarOn \? sidebarView\(\) : <div className="space-y-9 lg:space-y-7">/);
   assert.match(s, /lg:p-0\.5 \$\{phoneStore \? "hidden" : sidebarOn \|\| quietStore \? "lg:hidden" : ""\}`\} role="group" aria-label="Kind of plugin"/); // a phone store has chips instead
   for (const k of ["discover", "premium", "tpl", "packs", "conn", "added"]) assert.ok(s.includes(`sideItem("${k}"`), k);
   assert.match(s, /shelvesOf\("mini"\)\.map\(\(sh\) => sideItem\(`shelf:\$\{sh\}`/);
