@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { API_BASE } from "@/lib/queryClient";
 import { lockPageScroll } from "@/lib/scrollLock";
-import { STARTER_TIPS, cleanTips, isNewTip, tipOfDay, tipsFor, type ArisTip, type TipIcon } from "@shared/ariseTips";
+import { STARTER_TIPS, cleanTips, comingSoonFor, isNewTip, tipOfDay, tipsFor, type ArisTip, type TipIcon } from "@shared/ariseTips";
 
 const ICONS: Record<TipIcon, LucideIcon> = {
   bulb: Lightbulb, spark: Sparkles, layers: Layers, star: Star, users: Users, note: StickyNote, plus: Plus, bag: ShoppingBag,
@@ -55,6 +55,7 @@ const Icon = ({ name, className }: { name: TipIcon; className?: string }) => { c
 export function AriseTips({ hub, onClose, onShow }: { hub: "work" | "life"; onClose: () => void; onShow: (where: string) => void }) {
   const all = useTips();
   const tips = useMemo(() => tipsFor(all, hub), [all, hub]);
+  const soon = useMemo(() => comingSoonFor(all, hub), [all, hub]);
   const day = localDay();
   const daily = tipOfDay(tips, day);
   const topics = useMemo(() => ["All", ...Array.from(new Set(tips.map((t) => t.topic)))], [tips]);
@@ -160,6 +161,22 @@ export function AriseTips({ hub, onClose, onShow }: { hub: "work" | "life"; onCl
           </button>
         </li>)}
       </ul>
+
+      {/* Coming soon (the owner, Dec 20, 2026): what's on its way, added on the Arise Admin page. Shows once there's one. */}
+      {soon.length > 0 && <section aria-labelledby="tips-soon" className="mt-7" data-testid="tips-soon">
+        <h2 id="tips-soon" className="text-[21px] font-extrabold tracking-[-.01em]">Coming soon</h2>
+        <p className="mt-1 text-[13.5px] text-[#5d5b68] dark:text-[#b4b1c0]">What we're working on next.</p>
+        <ul className="mt-3 space-y-2.5">
+          {soon.map((t) => <li key={t.id} className="flex items-start gap-3 rounded-[18px] border border-dashed border-[#d9d6e3] bg-white/60 p-3.5 dark:border-white/15 dark:bg-white/[.03]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] text-white opacity-90" style={{ background: t.color }}><Icon name={t.icon} className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-1.5"><span className="text-[15px] font-bold">{t.title}</span>
+                <span className="rounded-md bg-[#efedfb] px-1.5 py-0.5 text-[10.5px] font-extrabold uppercase tracking-[.06em] text-[#4433b8] dark:bg-white/10 dark:text-[#d6ceff]">{t.when || "Soon"}</span></span>
+              <span className="mt-0.5 block text-[13.5px] leading-snug text-[#5d5b68] dark:text-[#b4b1c0]">{t.body}</span>
+            </span>
+          </li>)}
+        </ul>
+      </section>}
     </div>
   </div>;
 }

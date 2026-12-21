@@ -82,3 +82,22 @@ test("the admin edits tips on the Arise Admin page, and saving sends them to the
   assert.ok(ed.includes('{ method: "DELETE" }'));
   assert.ok(ed.includes("cleanTip({ ...edit, id })"), "only clean tips are sent");
 });
+
+test("Coming soon: its own section, set on the Arise Admin page, never the Tip of the day (Dec 20, 2026)", async () => {
+  const { comingSoonFor } = await import("../shared/ariseTips");
+  const soon = cleanTip({ id: "dark-icons", kind: "soon", when: "January", title: "Dark app icons", body: "Pick a dark icon.", opens: "store", newUntil: "2027-01-01" })!;
+  assert.equal(soon.kind, "soon");
+  assert.equal(soon.when, "January");
+  const plain = cleanTip({ id: "x", title: "T", body: "B", when: "January" })!;
+  assert.equal(plain.kind, "tip");
+  assert.equal(plain.when, "", "only Coming soon items keep a when");
+  const all = tipsCatalog(readTips(JSON.stringify({ added: [soon], hidden: [] })));
+  assert.ok(!tipsFor(all, "life").some((t) => t.id === "dark-icons"), "not in the tips");
+  assert.deepEqual(comingSoonFor(all, "work").map((t) => t.id), ["dark-icons"]);
+  for (let d = 1; d <= 31; d++) assert.notEqual(tipOfDay(tipsFor(all, "life"), `2027-01-${String(d).padStart(2, "0")}`)!.id, "dark-icons");
+  assert.ok(!STARTER_TIPS.some((t) => t.kind === "soon"), "only the owner knows what's coming");
+  const ui = read("client/src/components/AriseTips.tsx");
+  assert.ok(ui.includes('{soon.length > 0 && <section aria-labelledby="tips-soon"'));
+  const ed = read("client/src/components/admin/TipsEditor.tsx");
+  assert.ok(ed.includes('data-testid="tips-add-soon"'));
+});

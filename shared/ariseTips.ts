@@ -28,12 +28,17 @@ export type ArisTip = {
   newUntil: string;
   /** Goes up each time the owner changes it. */
   version: number;
+  /** "tip" (the default), or "soon": an item in the Coming soon section, something the owner is working on
+   *  (the owner, Dec 20, 2026). Coming soon items are never the Tip of the day and have no "Show me". */
+  kind: "tip" | "soon";
+  /** For a Coming soon item: when, in a few words ("January", "Spring 2027"), or "". */
+  when: string;
 };
 
 export const TIP_ICONS = ["bulb", "spark", "layers", "star", "users", "note", "plus", "bag", "bell", "calendar", "check", "share", "lock", "search", "heart", "book"] as const;
 export type TipIcon = (typeof TIP_ICONS)[number];
 export const TIP_TOPICS = ["Basics", "Hubs", "Plugins", "AI", "Sharing"] as const;
-export const TIP_LIMITS = { tips: 200, title: 80, body: 400, topic: 24 } as const;
+export const TIP_LIMITS = { tips: 200, title: 80, body: 400, topic: 24, when: 24 } as const;
 
 const HEX = /^#[0-9a-f]{6}$/i;
 const ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
@@ -56,6 +61,8 @@ export function cleanTip(raw: unknown): ArisTip | null {
     opens: typeof r.opens === "string" && OPENS.test(r.opens) ? r.opens : "",
     newUntil: typeof r.newUntil === "string" && DAY.test(r.newUntil) ? r.newUntil : "",
     version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1,
+    kind: r.kind === "soon" ? "soon" : "tip",
+    when: r.kind === "soon" ? text(r.when, TIP_LIMITS.when) : "",
   };
 }
 export function cleanTips(raw: unknown): ArisTip[] {
@@ -69,8 +76,10 @@ export function cleanTips(raw: unknown): ArisTip[] {
   return out;
 }
 
-/** The tips one hub shows, in order. */
-export const tipsFor = (tips: readonly ArisTip[], hub: "work" | "life") => tips.filter((t) => t.hub === "both" || t.hub === hub);
+/** The tips one hub shows, in order (tips only, not Coming soon). */
+export const tipsFor = (tips: readonly ArisTip[], hub: "work" | "life") => tips.filter((t) => t.kind !== "soon" && (t.hub === "both" || t.hub === hub));
+/** The Coming soon items one hub shows, in order. */
+export const comingSoonFor = (tips: readonly ArisTip[], hub: "work" | "life") => tips.filter((t) => t.kind === "soon" && (t.hub === "both" || t.hub === hub));
 
 /** The Tip of the day: the same one all day, a different one each day, going through the list in turn. */
 export function tipOfDay(tips: readonly ArisTip[], day: string): ArisTip | null {
@@ -83,9 +92,10 @@ export function tipOfDay(tips: readonly ArisTip[], day: string): ArisTip | null 
 /** Whether a tip still shows its NEW badge on this day. */
 export const isNewTip = (t: Pick<ArisTip, "newUntil">, day: string) => !!t.newUntil && day <= t.newUntil;
 
-const tip = (t: Omit<ArisTip, "version" | "newUntil" | "hub"> & Partial<Pick<ArisTip, "newUntil" | "hub">>): ArisTip => ({ hub: "both", newUntil: "", version: 1, ...t });
+const tip = (t: Omit<ArisTip, "version" | "newUntil" | "hub" | "kind" | "when"> & Partial<Pick<ArisTip, "newUntil" | "hub">>): ArisTip => ({ hub: "both", newUntil: "", version: 1, kind: "tip", when: "", ...t });
 
-/** The tips the app ships with (the server adds to, changes or hides these). */
+/** The tips the app ships with (the server adds to, changes or hides these). No Coming soon items ship: only the
+ *  owner knows what's coming, so he adds them on the Arise Admin page and the section shows once there is one. */
 export const STARTER_TIPS: readonly ArisTip[] = [
   tip({ id: "ask-ari", topic: "AI", title: "Ask Ari to add things for you", body: "Type \"remind me to call the dentist Friday\" and Ari adds the to-do. Every change it makes has an Undo, and it asks before removing anything.", color: "#6a55dc", icon: "spark", opens: "ai" }),
   tip({ id: "sub-hub", topic: "Hubs", title: "Give a project its own sub-hub", body: "Open the menu, tap the arrow next to your hub, then New sub-hub. It keeps that project's lists and plugins apart.", color: "#7c3aed", icon: "layers", opens: "" }),
