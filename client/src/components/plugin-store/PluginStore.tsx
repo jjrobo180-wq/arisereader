@@ -1052,6 +1052,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>
   </>;
   const [deskHubs, setDeskHubs] = useState(false);
+  // Full screen on a computer (the owner, Dec 20, 2026: hiding the hub's menu to make the store bigger sent him Home):
+  // the store's own button covers the menu instead, and leaves the hub's menu as it is. Kept on this device.
+  const [deskFull, setDeskFullState] = useState(() => { try { return localStorage.getItem("arise-store-full") === "1"; } catch { return false; } });
+  const setDeskFull = (on: boolean) => { setDeskFullState(on); try { localStorage.setItem("arise-store-full", on ? "1" : "0"); } catch { /* this visit only */ } };
   /** How large the store is drawn on a computer: smaller than the phone's sizes, so more fits (Dec 20, 2026). */
   const DESK_ZOOM = 0.78;
   /** The computer's header (design 1, Dec 20, 2026): Back, search and the hub on top, then the big title with "Adding to"
@@ -1062,6 +1066,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
         className={`-ml-2 inline-flex h-11 items-center rounded-full pr-3 text-[18px] font-medium text-[var(--s-text)] hover:bg-[var(--s-raised)] ${ring}`} data-testid="plugin-store-close">
         <ChevronLeft className="h-6 w-6 shrink-0" strokeWidth={2.2} aria-hidden />Back
       </button>
+      <span className="flex min-w-0 items-center gap-2.5">
+      {quietStore && (hubMenuRight > 0 || deskFull) && <button type="button" onClick={() => setDeskFull(!deskFull)} aria-pressed={deskFull} title={deskFull ? "Show the menu beside the store" : "Full screen"}
+        className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[14px] font-semibold text-[var(--s-text)] hover:bg-[var(--s-raised)] ${ring}`} data-testid="desk-store-full">
+        <PanelLeft className="h-[18px] w-[18px]" aria-hidden />{deskFull ? "Show menu" : "Full screen"}
+      </button>}
       <label className="relative block w-[320px] max-w-[40%]">
         <span className="sr-only">Search apps</span>
         <Search className="pointer-events-none absolute left-3.5 top-[0.7rem] h-[18px] w-[18px] text-[var(--s-faint)]" aria-hidden />
@@ -1070,6 +1079,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           className={`h-10 w-full rounded-xl border-0 !bg-[var(--s-raised)] pl-10 pr-10 text-[15px] !text-[var(--s-text)] outline-none placeholder:text-[var(--s-faint)] ${ring}`} data-testid="plugin-search" />
         {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className={`absolute right-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--s-faint)] hover:bg-[var(--s-line)] ${ring}`} data-testid="plugin-search-clear"><X className="h-4 w-4" /></button>}
       </label>
+      </span>
     </div>
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-3">
       <h1 className="text-[52px] font-extrabold leading-none tracking-[-.02em] text-[var(--s-text)]">{STORE_NAME}</h1>
@@ -1218,7 +1228,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   // Rendered on the page itself, outside the hub, so the hub's theme (a dark look, night mode) can't
   // repaint its own light and night colors (that left dark words on dark boxes).
   return createPortal(<div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[80] flex flex-col bg-[var(--s-bg)] text-[var(--s-text)] outline-none" data-quiet-store={quietStore ? storeLook : undefined} data-phone-store={phoneStore ? "" : undefined} data-quiet-night={quietStore && night ? "" : undefined}
-    style={quietStore ? { ...vars, ...(hubMenuRight ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
+    style={quietStore ? { ...vars, ...(hubMenuRight && !(wide && deskFull) ? { left: hubMenuRight } : {}) } : vars} role="dialog" aria-modal="true" aria-label={`Arise ${STORE_NAME} for ${HUB_NAME[hub]}`} data-testid="plugin-store" data-plugin-store>
     {/* A plain header like the App Store's: a large title on the page colour, then search. */}
     <header className={`shrink-0 pt-[var(--sat,env(safe-area-inset-top,0px))] ${phoneStore ? "relative z-10 bg-[var(--s-bg)]" : "border-b border-[var(--s-line)] bg-[var(--s-bg)]/95 backdrop-blur-xl"}`}>
       {phoneStore ? phoneHeader() : wide ? deskHeader() : <div className="mx-auto max-w-[1100px] px-5 sm:px-8 lg:flex lg:max-w-[1280px] lg:flex-wrap lg:items-center lg:gap-x-5 lg:gap-y-2 lg:px-12 lg:py-3" data-testid="plugin-store-bar">
