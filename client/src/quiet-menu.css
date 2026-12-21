@@ -363,6 +363,16 @@ html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] 
 html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a):hover { background: rgba(255,255,255,.06) !important; }
 html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] :is([data-hub-nav], [data-hub-store], .quiet-row, [data-testid="lifehub-plugin-store"], button, a)[aria-current="page"] { background: var(--lilac-night-active) !important; box-shadow: none !important; }
 html.plm-lilac-on:has([data-phone-night]) [data-phone-store] { box-shadow: -10px 10px 40px rgba(0,0,0,.45); }
+/* Every word and icon in the Lilac menu takes the Lilac palette, day and night (the owner, Dec 20, 2026: "Essentials"
+   and "Pinned" stayed dark gray on the night panel; the counts, stars and badge were faint on lilac). The menu was drawn
+   with this CSS and every word and icon measured against the panel, day and night; tests/lilac-menu-colors.test.ts. */
+.plm-lilac :is(.plm-group, .plm-pinned-head) { color: var(--lilac-ink); }
+.plm-lilac :is(.plm-group-count, .plm-badge) { color: var(--lilac-muted) !important; }
+.plm-lilac .plm-group svg, .plm-lilac .plm-star:not([aria-pressed="true"]) { color: var(--lilac-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac :is(.plm-group, .plm-pinned-head) { color: var(--lilac-night-ink) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) .plm-lilac :is(.plm-group-count, .plm-badge, .plm-group svg) { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] .plm-star:not([aria-pressed="true"]) { color: var(--lilac-night-muted) !important; }
+html:has([data-phone-look="lilac"][data-phone-night]) [data-quiet-look="lilac"] aside[data-quiet-menu] .plm-star[aria-pressed="true"] { color: #e8b92a !important; }
 /* Inside the page at night: the hub's navy night colors (buttons, chips, cards) in the same charcoal as the panel. */
 /* Home's App Store card in the Lilac look: gray, not lavender (audit, Dec 13, 2026). */
 [data-phone-look="lilac"]:not([data-phone-night]) [data-testid="get-todo-app"] { background: #f7f7f5 !important; border-color: #e9e9e7 !important; }

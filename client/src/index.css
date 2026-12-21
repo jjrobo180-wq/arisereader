@@ -1238,3 +1238,6 @@ html body :is(.todo-night, .hub-night, .hub-look, [data-dark-island], [data-ligh
    & desktop"). Everything still scrolls by swipe, wheel, trackpad and keyboard; only the bar is gone. */
 *, *::before, *::after { scrollbar-width: none !important; -ms-overflow-style: none !important; }
 *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; background: transparent !important; }
+
+/* Day ⇄ night at once (lib/instantTheme.ts, Dec 20, 2026): for the one frame a switch is painted in, nothing fades. */
+html.theme-instant *, html.theme-instant *::before, html.theme-instant *::after { transition: none !important; }

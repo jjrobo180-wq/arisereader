@@ -6,6 +6,7 @@
 import { useEffect, useLayoutEffect } from "react";
 import { lilacPalette } from "@shared/hubLayout";
 import { BACKDROP_REFRESH } from "@/lib/nativeBackdrop";
+import { instantTheme } from "@/lib/instantTheme";
 
 const VARS: Record<string, keyof ReturnType<typeof lilacPalette>> = {
   "--lilac-bg": "bg", "--lilac-ink": "ink", "--lilac-muted": "muted", "--lilac-hover": "hover",
@@ -17,6 +18,7 @@ const refresh = () => requestAnimationFrame(() => window.dispatchEvent(new Event
 export function useLilacColor(pick: string | undefined | null): void {
   useLayoutEffect(() => {
     const p = lilacPalette(pick), html = document.documentElement;
+    instantTheme(); // a new colour is painted at once, not faded in
     for (const [v, k] of Object.entries(VARS)) html.style.setProperty(v, p[k]);
     refresh();
   }, [pick]);

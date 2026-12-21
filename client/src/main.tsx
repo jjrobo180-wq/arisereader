@@ -16,6 +16,8 @@ import "./keyboard-inset.css";
 import "./reader-app.css";
 import "./todo-app.css";
 import "./quiet-menu.css";
+import { installInstantTheme } from "./lib/instantTheme";
+installInstantTheme(); // day ⇄ night switches at once, no fading (lib/instantTheme.ts)
 import { watchKeyboard } from "./lib/keyboardInset";
 import { applyDeviceBottomInset, applyDeviceTopInset, applyTabletInsets, drawsEdgeToEdge } from "./lib/deviceInsets";
 import { startReaderNative } from "./lib/readerNative";
