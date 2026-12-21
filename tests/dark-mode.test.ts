@@ -44,3 +44,13 @@ test("WorkHub's page makes every hook before its early returns (React error 310 
   const after = src.slice(firstReturn, end);
   assert.doesNotMatch(after, /\buse(State|Ref|Effect|Memo|Callback|LayoutEffect|Night|Context)\(/);
 });
+
+test("night: text boxes stand out from their card, Pro charts and recipe tiles go dark", () => {
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(input:not\(/);
+  const kit = readFileSync("client/src/components/pro/kit.tsx", "utf8");
+  assert.ok(kit.includes('<ChartSvg dark={night} bg={night ? "#202020" : undefined}'));
+  assert.ok(kit.includes('data-card-tint={tint ? "" : undefined}'));
+  assert.match(readFileSync("client/src/nightGaps.css", "utf8"), /\[data-card-tint\] \{ background: #202020 !important; \}/);
+  assert.match(readFileSync("client/src/components/family-hub/recipes.css", "utf8"), /\.qp \.rcp-tile \{ filter: brightness/);
+});

@@ -5,6 +5,7 @@ import { sayAI } from "@/lib/aiVoice";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useAppData } from "@/lib/cloudDocs";
+import { useNight } from "@/lib/useNight";
 import { ChartSvg, type ChartKindName } from "@/components/office/ChartSvg";
 
 // ─── Saved data ──────────────────────────────────────────────────────────────
@@ -119,8 +120,9 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T>, number] 
   return [ref, w];
 }
 export function Chart({ labels, series, kind = "column", height = 220, colors, title, stacked, legend }: { labels: string[]; series: { name: string; values: number[] }[]; kind?: ChartKindName; height?: number; colors?: string[]; title?: string; stacked?: boolean; legend?: boolean }) {
+  const night = useNight("life"); // at night the chart sits on the card in light lines (it was a white box, Dec 20, 2026)
   const [ref, w] = useWidth<HTMLDivElement>();
-  return <div ref={ref} className="w-full overflow-hidden rounded-xl">{w > 0 && <ChartSvg kind={kind} labels={labels} series={series} width={w} height={height} colors={colors} title={title} stacked={stacked} legend={legend ?? series.length > 1} />}</div>;
+  return <div ref={ref} className="w-full overflow-hidden rounded-xl">{w > 0 && <ChartSvg dark={night} bg={night ? "#202020" : undefined} kind={kind} labels={labels} series={series} width={w} height={height} colors={colors} title={title} stacked={stacked} legend={legend ?? series.length > 1} />}</div>;
 }
 
 /** A GitHub-style grid of the last weeks, coloured by a value per day. */

@@ -10,15 +10,17 @@ const nice = (max: number) => {
 };
 const short = (n: number) => (Math.abs(n) >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : Math.abs(n) >= 1e4 ? `${+(n / 1e3).toFixed(1)}K` : `${+n.toFixed(2)}`);
 
-export function ChartSvg({ kind, labels, series, title, legend = true, stacked, width, height, colors = CHART_COLORS, dark }: {
+export function ChartSvg({ kind, labels, series, title, legend = true, stacked, width, height, colors = CHART_COLORS, dark, bg }: {
   kind: ChartKindName; labels: string[]; series: { name: string; values: number[] }[]; title?: string; legend?: boolean; stacked?: boolean; width: number; height: number; colors?: string[]; dark?: boolean;
+  /** The background behind the chart (default white, or navy when dark). */
+  bg?: string;
 }) {
   const ink = dark ? "#e2e8f0" : "#334155", faint = dark ? "#475569" : "#e2e8f0", sub = dark ? "#94a3b8" : "#64748b";
   const top = title ? 34 : 12;
   const showLegend = legend && (series.length > 1 || kind === "pie" || kind === "doughnut");
   const legendH = showLegend ? 26 : 0;
   const empty = !series.length || !labels.length;
-  if (empty) return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}><rect width={width} height={height} fill={dark ? "#0f172a" : "#fff"} /><text x={width / 2} y={height / 2} textAnchor="middle" fontSize="13" fill={sub}>Pick a range with numbers to chart</text></svg>;
+  if (empty) return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}><rect width={width} height={height} fill={bg ?? (dark ? "#0f172a" : "#fff")} /><text x={width / 2} y={height / 2} textAnchor="middle" fontSize="13" fill={sub}>Pick a range with numbers to chart</text></svg>;
 
   const legendItems = kind === "pie" || kind === "doughnut" ? labels.map((l, i) => ({ name: l, color: colors[i % colors.length] })) : series.map((s, i) => ({ name: s.name, color: colors[i % colors.length] }));
   const legendEl = showLegend && <g transform={`translate(0 ${height - 18})`}>{(() => {
@@ -43,7 +45,7 @@ export function ChartSvg({ kind, labels, series, title, legend = true, stacked, 
       const mid = (a0 + a1) / 2;
       const lab = v / total >= 0.05 ? <text x={cx + (ri ? (r + ri) / 2 : r * 0.62) * Math.cos(mid)} y={cy + (ri ? (r + ri) / 2 : r * 0.62) * Math.sin(mid) + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill="#fff">{Math.round((v / total) * 100)}%</text> : null;
       a0 = a1;
-      return <g key={i}><path d={d} fill={colors[i % colors.length]} stroke={dark ? "#0f172a" : "#fff"} strokeWidth="1.5" fillRule="evenodd"><title>{`${labels[i]}: ${v}`}</title></path>{lab}</g>;
+      return <g key={i}><path d={d} fill={colors[i % colors.length]} stroke={bg ?? (dark ? "#0f172a" : "#fff")} strokeWidth="1.5" fillRule="evenodd"><title>{`${labels[i]}: ${v}`}</title></path>{lab}</g>;
     })}</g>;
   } else {
     const horizontal = kind === "bar";
@@ -107,7 +109,7 @@ export function ChartSvg({ kind, labels, series, title, legend = true, stacked, 
     body = <g>{grid}<line x1={left} x2={left + (horizontal ? 0 : pw)} y1={top + ph} y2={top + (horizontal ? 0 : ph)} stroke={sub} />{marks}{kind !== "scatter" && catLabels}</g>;
   }
   return <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} fontFamily="Inter, Arial, sans-serif">
-    <rect width={width} height={height} fill={dark ? "#0f172a" : "#fff"} />
+    <rect width={width} height={height} fill={bg ?? (dark ? "#0f172a" : "#fff")} />
     {title && <text x={width / 2} y={22} textAnchor="middle" fontSize="15" fontWeight="700" fill={ink}>{title}</text>}
     {body}
     {legendEl}
