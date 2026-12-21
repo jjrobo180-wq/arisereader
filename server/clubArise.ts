@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { clubDay } from "../shared/clubPlay";
 import { registerArcadeMatchRoutes, matchGameId } from "./arcadeMatches";
 import { clampToBounds, SPAWN } from "../shared/city/layout";
+import { HUB_CITY_API, HUB_CITY_CAPACITY, hubCityLook, visibleInHubCity } from "../shared/city/hubCity";
 
 const SAFE_PHRASES = new Set([
   "Hi!","Want to play?","Good game!","Nice job!","Your turn!",
@@ -117,6 +118,15 @@ function activeCityVisitors(){
   return Array.from(cityVisitors.values()).map(v=>({...v,phrase:v.phrase&&now-v.phraseAt<6000?v.phrase:null}));
 }
 
+const hubCityVisitors=new Map<number,CityVisitor>();
+const hubCircles=new Map<number,{ids:Set<number>;at:number}>();
+function activeHubCityVisitors(){
+  const now=Date.now();
+  hubCityVisitors.forEach((v,id)=>{if(now-v.updatedAt>20000)hubCityVisitors.delete(id);});
+  hubCircles.forEach((c,id)=>{if(now-c.at>300000)hubCircles.delete(id);});
+  return Array.from(hubCityVisitors.values()).map(v=>({...v,phrase:v.phrase&&now-v.phraseAt<6000?v.phrase:null}));
+}
+
 /** What the hubs' Arise Arcade adds (server/arcadeMatches.ts): who a grown-up may challenge, and how they're told. */
 export type ClubHubDeps = {
   peopleOf?: (userId: number) => Promise<{ id: number; name: string }[]>;
@@ -163,6 +173,52 @@ export function registerClubAriseRoutes(app:Express, authMiddleware:RequestHandl
 
   app.post("/api/city/leave",authMiddleware,(req:any,res)=>{
     cityVisitors.delete(req.user.id);res.json({ok:true});
+  });
+
+  // ─── Haven City in the hubs (shared/city/hubCity.ts): its own city, for grown-ups' accounts ───
+  // Never the students' city, and you only see the people you know in Arise (Chat, teams, family).
+  const known=async(userId:number)=>{
+    const hit=hubCircles.get(userId);
+    if(hit&&Date.now()-hit.at<60000)return hit.ids;
+    const people=await (hub.peopleOf?.(userId)??Promise.resolve([])).catch(()=>[] as {id:number}[]);
+    const ids=new Set<number>(people.map(p=>Number(p.id)).filter(Number.isSafeInteger));
+    hubCircles.set(userId,{ids,at:Date.now()});
+    return ids;
+  };
+  const hubPlayers=async(userId:number)=>visibleInHubCity(userId,await known(userId),activeHubCityVisitors());
+  app.get(HUB_CITY_API+"/bootstrap",authMiddleware,async(req:any,res)=>{
+    try{
+      if(!req.user||isStudent(req.user))return res.status(403).json({message:"Students play Haven City in Arise Reader."});
+      const existing=hubCityVisitors.get(req.user.id);
+      if(!existing&&activeHubCityVisitors().length>=HUB_CITY_CAPACITY)return res.status(503).json({message:"Haven City is full right now. Try again in a minute."});
+      const displayName=await readerIdentity(req.user.id,req.user).catch(()=>"Someone");
+      const self:CityVisitor={userId:req.user.id,displayName:displayName==="Reader"?"Someone":displayName,
+        characterId:hubCityLook(req.user.id),petId:"pet-none",carId:"car-starter",
+        x:existing?.x??SPAWN.x+(Math.random()-.5)*6,z:existing?.z??SPAWN.z+(Math.random()-.5)*3,facing:existing?.facing??SPAWN.facing,
+        driving:existing?.driving??false,speed:0,phrase:null,phraseAt:0,updatedAt:Date.now()};
+      hubCityVisitors.set(req.user.id,self);
+      res.set("Cache-Control","no-store");
+      res.json({self,players:await hubPlayers(req.user.id),safePhrases:Array.from(SAFE_PHRASES)});
+    }catch(error:any){console.error("[hub-city] bootstrap",error?.message);res.status(500).json({message:"Could not enter Haven City."});}
+  });
+  app.post(HUB_CITY_API+"/presence",authMiddleware,async(req:any,res)=>{
+    if(!req.user||isStudent(req.user))return res.status(403).json({message:"Students play Haven City in Arise Reader."});
+    const current=hubCityVisitors.get(req.user.id);
+    if(!current)return res.status(409).json({message:"Enter Haven City again to reconnect."});
+    const x=Number(req.body?.x),z=Number(req.body?.z),facing=Number(req.body?.facing),speed=Number(req.body?.speed);
+    const [cx,cz]=clampToBounds(Number.isFinite(x)?x:current.x,Number.isFinite(z)?z:current.z);
+    const phrase=String(req.body?.phrase||"").trim();
+    if(phrase&&!SAFE_PHRASES.has(phrase))return res.status(400).json({message:"That phrase is not available."});
+    const now=Date.now();
+    const canSay=!!phrase&&now-current.phraseAt>2500;
+    hubCityVisitors.set(req.user.id,{...current,x:cx,z:cz,
+      facing:Number.isFinite(facing)?Math.max(-Math.PI*2,Math.min(Math.PI*2,facing)):current.facing,
+      driving:!!req.body?.driving,speed:Number.isFinite(speed)?Math.max(-10,Math.min(40,speed)):0,
+      phrase:canSay?phrase:current.phrase,phraseAt:canSay?now:current.phraseAt,updatedAt:now});
+    res.set("Cache-Control","no-store");res.json({players:await hubPlayers(req.user.id)});
+  });
+  app.post(HUB_CITY_API+"/leave",authMiddleware,(req:any,res)=>{
+    if(req.user)hubCityVisitors.delete(req.user.id);res.json({ok:true});
   });
 
   const db=()=>getAdminSupabase();

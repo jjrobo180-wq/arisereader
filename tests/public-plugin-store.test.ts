@@ -112,7 +112,7 @@ test("the website's Plugin Store has Arise Arcade: the games in a section of the
   const { readFileSync } = await import("node:fs");
   const { publicPlugins } = await import("../server/publicStore");
   const games = publicPlugins().filter((p) => p.tier === "game");
-  assert.equal(games.length, 47, "every game is on the website");
+  assert.equal(games.length, 48, "every game is on the website: the arcade's 47 and Haven City");
   const page = readFileSync("client/public/plugin-store/index.html", "utf8");
   assert.match(page, /\{ id: "@arcade", label: "Arise Arcade · " \+ gm \}/, "its own tab");
   assert.match(page, /if \(chip === "@arcade"\) return drawArcade\(v\);/);

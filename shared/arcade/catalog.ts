@@ -1,6 +1,7 @@
 // Display info for every arcade game (shared by the client UI and the server).
 
-export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn";
+/** "worlds": the hubs' open-world games (shared/arcade/hubArcade.ts HUB_WORLDS), not in Arise Reader's Arcade. */
+export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn" | "worlds";
 
 export const CATEGORIES: { id: CategoryId; name: string; emoji: string; blurb: string; color: string }[] = [
   { id: "board", name: "Board Classics", emoji: "♟️", blurb: "Timeless strategy games", color: "#3b82f6" },

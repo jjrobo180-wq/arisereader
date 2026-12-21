@@ -20,11 +20,36 @@ export const arcadePluginId = (hub: string) => `${hub}-arcade`;
 /** "Your games": everything someone added, as one page (the phone menu's and app drawer's Games). */
 export const GAMES_PAGE_APP = "games";
 
+/** The hubs' open worlds (Dec 21, 2026, the owner: "place the game I made for arisereader, the gta real world type
+ *  game and make it into a plugin under plugin store arcade"): Haven City, Arise Reader's open-world city, as a game
+ *  plugin. It opens the hubs' own city (shared/city/hubCity.ts, game/city/CityPage.tsx), not a match. */
+export const HAVEN_CITY: GameInfo = {
+  id: "haven_city", name: "Open world", title: "Haven City", tagline: "Drive, explore and hang out in a whole city.", emoji: "🏙️",
+  category: "worlds", color: "#0f4c81", minutes: 15,
+  blurb: "A whole 3D city to drive and explore.",
+  how: [
+    "Walk the streets, or get in your free City Cruiser and drive anywhere.",
+    "Race three laps at Haven Speedway, or beat your best time.",
+    "Ride the Big Wheel, the carousel and the bumper cars at Haven Fair, and win prizes at the booths.",
+    "Eat at the plaza restaurants for a burst of speed.",
+    "Find all the hidden stars. Some take a big jump.",
+    "See the people you know in Arise who are in the city too, and say hi.",
+  ],
+};
+export const HUB_WORLDS: readonly GameInfo[] = [HAVEN_CITY];
+/** Every game in the hubs: the open worlds first, then Arise Reader's arcade games. */
+export const HUB_GAMES: readonly GameInfo[] = [...HUB_WORLDS, ...GAMES];
+export const HUB_GAME_INFO: Readonly<Record<string, GameInfo>> = Object.fromEntries(HUB_GAMES.map((g) => [g.id, g]));
+/** An open world (it opens its city), not a game played as a match. */
+export const isWorldGame = (gameId: string) => HUB_WORLDS.some((g) => g.id === gameId);
+/** The hubs' shelves, in order: open worlds, then the arcade's own. */
+export const HUB_SHELF_ORDER: readonly CategoryId[] = ["worlds", ...CATEGORIES.map((c) => c.id)];
+
 /** A game's id in links and plugin ids: hyphens, since links only allow letters, digits and hyphens (word_tiles → word-tiles). */
 export const gameSlug = (gameId: string) => gameId.replace(/_/g, "-");
 /** The game a slug names, or null. */
 export function gameOfSlug(slug: string): GameInfo | null {
-  return GAMES.find((g) => gameSlug(g.id) === slug) ?? null;
+  return HUB_GAMES.find((g) => gameSlug(g.id) === slug) ?? null;
 }
 /** A game's plugin id in a hub: life-game-four, work-game-word-tiles. */
 export const gamePluginId = (hub: string, gameId: string) => `${hub}-game-${gameSlug(gameId)}`;
@@ -49,8 +74,9 @@ export const GAME_SHELF: Record<CategoryId, { title: string; note: string }> = {
   cards: { title: "Cards and dice", note: "Luck plus good choices" },
   words: { title: "Word games", note: "Spelling, meaning and grammar" },
   learn: { title: "Math and trivia", note: "Fast facts and numbers" },
+  worlds: { title: "Open worlds", note: "Drive, explore and hang out" },
 };
-export const GAME_SHELVES: readonly string[] = CATEGORIES.map((c) => GAME_SHELF[c.id].title);
+export const GAME_SHELVES: readonly string[] = HUB_SHELF_ORDER.map((c) => GAME_SHELF[c].title);
 
 /** The hub menu's Games folder (Dec 16, 2026, the owner: "on the menu it should store it under games"): every game
  *  someone added, kept together like a folder of apps on a phone. It isn't saved with the person's own folders: it is

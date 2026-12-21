@@ -70,7 +70,7 @@ test("each game is its own plugin in every hub, and opens inside the hub (the ow
   for (const hub of ["life", "work"] as const) {
     const list = pluginsFor(hub, { teacher: true });
     const games = list.filter((p) => p.tier === "game");
-    assert.equal(games.length, GAMES.length, hub);
+    assert.equal(games.length, GAMES.length + 1, `${hub}: the arcade's games and Haven City (tests/hub-city.test.ts)`);
     for (const g of GAMES) {
       const p = officeAppPlugin(hub, gamePluginId(hub, g.id));
       assert.ok(p && games.includes(p), `${hub}: ${g.id}`);
@@ -87,7 +87,7 @@ test("each game is its own plugin in every hub, and opens inside the hub (the ow
   }
   const pro = read("client/src/pages/ProApps.tsx");
   assert.match(pro, /if \(id === GAMES_PAGE_APP\) return .*<ArcadeApp onBack=\{onClose\} games=\{games \?\? \[\]\} onMoreGames=\{onMoreGames\} \/>/);
-  assert.match(pro, /const game = gameOfApp\(id\);\n  if \(game\) return .*<ArcadeApp key=\{id\} onBack=\{onClose\} only=\{game\.id\} \/>/);
+  assert.match(pro, /const game = gameOfApp\(id\);\n  if \(game && isWorldGame\(game\.id\)\) return .*\n  if \(game\) return .*<ArcadeApp key=\{id\} onBack=\{onClose\} only=\{game\.id\} \/>/);
   assert.match(read("server/arcadeMatches.ts"), /url: game \? gameHref\(game\.id\) : "#\/pro\?app=arcade"/, "a challenge opens that game");
 });
 

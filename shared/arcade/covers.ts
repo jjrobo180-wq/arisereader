@@ -3,7 +3,11 @@
 // with the game itself (its board, cards, dice or a real question) sliding in from the corner, mid-play.
 // Plain SVG markup for a 400 × 300 view (client/src/components/arcade-hub/HubCover.tsx draws it), so they are sharp at
 // any size, weigh nothing and need no pictures.
-import { GAME_INFO } from "./catalog";
+import { GAME_INFO as ARCADE_INFO } from "./catalog";
+import { HAVEN_CITY } from "./hubArcade";
+
+/** The arcade's games and the hubs' open worlds. */
+const GAME_INFO = { ...ARCADE_INFO, [HAVEN_CITY.id]: HAVEN_CITY };
 
 const INK = "#1d1d1f";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif";
@@ -51,6 +55,15 @@ function quiz(q: string, options: string[], correct: string, accent: string): Sc
 
 /* ---------- every game, mid-play ---------- */
 const BOARD: Record<string, Scene> = {
+  haven_city: { w: 300, h: 230, draw: () => {
+    const towers = [[0, 44, 46, "#7dd3fc"], [50, 12, 40, "#fde68a"], [96, 30, 52, "#c4b5fd"], [154, 4, 42, "#fca5a5"], [202, 36, 48, "#86efac"], [254, 22, 46, "#fdba74"]] as const;
+    let t = `<rect width="300" height="230" rx="16" fill="#1e3a5f" stroke="${INK}" stroke-width="1.6"/>`;
+    t += towers.map(([x, y, w, c]) => `<rect x="${x + 4}" y="${y}" width="${w - 6}" height="${112 - y}" fill="${c}" stroke="${INK}" stroke-width="1.5"/>` + Array.from({ length: Math.floor((100 - y) / 20) }, (_, r) => `<rect x="${x + 11}" y="${y + 9 + r * 20}" width="${w - 20}" height="8" rx="2" fill="rgba(255,255,255,.75)"/>`).join("")).join("");
+    t += `<rect x="1" y="112" width="298" height="117" rx="0" fill="#3f4655"/><path d="M0 142 H300" stroke="#fde047" stroke-width="4" stroke-dasharray="22 16"/>`;
+    t += `<g transform="translate(54 104)"><rect x="0" y="12" width="104" height="30" rx="10" fill="#ef4444" stroke="${INK}" stroke-width="1.8"/><path d="M20 12 L34 -6 H72 L88 12 Z" fill="#fca5a5" stroke="${INK}" stroke-width="1.8"/><path d="M38 -2 H54 V12 H30 Z M58 -2 H70 L80 12 H58 Z" fill="#bae6fd"/>${disc(24, 44, 10, "#1d1d1f", INK)}${disc(82, 44, 10, "#1d1d1f", INK)}</g>`;
+    t += `<path d="M196 112 l7 15 16 2 -12 11 3 16 -14 -8 -14 8 3 -16 -12 -11 16 -2 z" fill="#facc15" stroke="${INK}" stroke-width="1.6"/>`;
+    return t;
+  } },
   // Fourfall (Connect Four): yellow has four on the diagonal.
   four: { w: 280, h: 240, draw: () => {
     const rows = [".......", ".......", "...Y...", "..YR...", ".YRR.Y.", "YRRYRY."];

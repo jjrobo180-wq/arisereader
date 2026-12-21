@@ -215,10 +215,15 @@ allowPopups();
 const nativeApiOrigin = nativeAppInfo().api;
 /** Books' chapters (/reads/<book>/, /classics/<book>/) and covers (/covers/) come from the server in the apps, not inside
  *  them: the app and its live updates stay small, and a new book needs no app update. */
-const SERVER_FILES = /^\/(reads|classics|covers|plugin-shots)\/[a-z0-9-]+\//;
+/** Haven City's 3D people, pets and cars (/avatar/, /pets/, /world/) come from the server too: the To Do app leaves
+ *  them out (.github/scripts/prune_todo_bundle.sh) and its Haven City plugin loads them like book covers. */
+const SERVER_FILES = /^\/(reads|classics|covers|plugin-shots)\/[a-z0-9-]+\/|^\/(avatar|pets|world)\//;
 function resolveNativeApiUrl(url: string): string {
-  if (!isAriseTodoNative || !(url.startsWith("/api/") || SERVER_FILES.test(url))) return url;
-  return nativeApiOrigin + url;
+  if (!isAriseTodoNative) return url;
+  // three.js asks for its models with full addresses (capacitor://localhost/avatar/…): the same files, from the server.
+  const path = url.startsWith(window.location.origin + "/") ? url.slice(window.location.origin.length) : url;
+  if (!(path.startsWith("/api/") || SERVER_FILES.test(path))) return url;
+  return nativeApiOrigin + path;
 }
 
 // Pictures and media from the server (book covers: <img src="/api/book-cover/…">) load the same way:
