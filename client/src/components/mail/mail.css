@@ -501,3 +501,11 @@ html[data-mail-full] main[data-tour] :is([data-kit-view], [data-testid="lifehub-
   html[data-mail-full] [data-testid="page-sticky-tab"] { transform: translateX(62%); opacity: .9; }
   html[data-mail-reading][data-mail-full] .amail { padding-bottom: 0; }
 }
+
+/* A picked look at night (data-mail-night, Dec 20, 2026: Mail stayed white in dark mode). Its colors come from
+   mailLookVars(look, night); these keep the shapes from bringing back day colors. */
+.amail[data-mail-look][data-mail-night] { color-scheme: dark; --m-danger: #ff6b66; --m-ok: #5fbf8a; --m-shadow: 0 12px 36px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
+.amail[data-mail-look][data-mail-night] .am-nav { background: var(--m-side); }
+.amail[data-mail-look][data-mail-night] .am-nav-row[aria-current="page"] { box-shadow: none; }
+.amail[data-mail-look][data-mail-night] .am-frame { box-shadow: 0 0 0 1px var(--m-line); }
+.amail[data-mail-look][data-mail-night] .am-toast { background: #3a3a3a; }

@@ -1256,6 +1256,9 @@ function TeacherHubPage() {
     goToSignIn();
   }
 
+  /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store.
+   *  Made here, above the early returns: made after them, WorkHub broke on every open with React error 310 (Dec 20, 2026). */
+  const guideOpenNow = useRef<(t: string) => void>(() => {});
   if (!user) return <Redirect to="/signin" replace />;
 
   if (!canUseHub) {
@@ -1441,8 +1444,6 @@ function TeacherHubPage() {
     // A screen they haven't added yet: its page in the App Store, ready to add.
     else { setStoreOpenApp(`work-${t}`); setStore(true); }
   };
-  /** guideOpen as it is now, for the "?go=" handler (set up once): a widget's Notes button opens Notes, or its page in the store. */
-  const guideOpenNow = useRef(guideOpen);
   guideOpenNow.current = guideOpen;
   /** Everything the header's ⚡ shortcut can open (components/HeaderShortcut.tsx): each menu tab, Arise Reader, and installed apps. */
   const shortcutChoices = (): ShortcutChoice[] => [

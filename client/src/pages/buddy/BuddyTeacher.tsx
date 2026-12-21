@@ -17,7 +17,7 @@ const KIND: Record<ItemKind, string> = { read: "Directions or reading", choice: 
 
 const Btn = ({ children, onClick, kind = "main", disabled, className = "", testId }: { children: React.ReactNode; onClick?: () => void; kind?: "main" | "soft" | "ink"; disabled?: boolean; className?: string; testId?: string }) =>
   <button type="button" onClick={onClick} disabled={disabled} data-testid={testId} className={`flex min-h-12 items-center justify-center gap-2 rounded-[14px] px-4 text-[17px] font-bold disabled:opacity-40 ${className}`}
-    style={kind === "main" ? { background: B.accent, color: "#fff", boxShadow: `0 4px 0 ${B.accentDeep}` } : kind === "ink" ? { background: B.ink, color: "#fff" } : { background: B.card, color: B.ink, border: `2px solid ${B.line}` }}>{children}</button>;
+    style={kind === "main" ? { background: B.accent, color: "#fff", boxShadow: `0 4px 0 ${B.accentDeep}` } : kind === "ink" ? { background: B.solid, color: "#fff" } : { background: B.card, color: B.ink, border: `2px solid ${B.line}` }}>{children}</button>;
 
 export default function BuddyTeacher() {
   useBuddyFont();
@@ -36,7 +36,7 @@ export default function BuddyTeacher() {
       {open ? <Editor id={open} reader={reader} onBack={() => { setOpen(""); void load(); }} onSent={() => { setOpen(""); void load(); say("Sent to the class"); }} say={say} />
         : <Main home={home} reader={reader} reload={load} onOpen={setOpen} say={say} />}
     </div>
-    {toast && <div className="fixed inset-x-4 bottom-5 z-50 mx-auto max-w-md rounded-[14px] px-4 py-3 text-center text-[16px] font-bold text-white" style={{ background: B.ink }} role="status">{toast}</div>}
+    {toast && <div className="fixed inset-x-4 bottom-5 z-50 mx-auto max-w-md rounded-[14px] px-4 py-3 text-center text-[16px] font-bold text-white" style={{ background: B.solid }} role="status">{toast}</div>}
   </div>;
 }
 
@@ -61,7 +61,7 @@ function Main({ home, reader, reload, onOpen, say }: { home: Home | null; reader
 
 function Steps() {
   return <div className="mt-8 space-y-3">{STEPS.map(([t, d], i) => <div key={i} className="flex gap-3 rounded-[16px] p-4" style={{ background: B.card, border: `2px solid ${B.line}` }}>
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[17px] font-bold text-white" style={{ background: B.ink, fontFamily: BRAND_FONT }}>{i + 1}</span>
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[17px] font-bold text-white" style={{ background: B.solid, fontFamily: BRAND_FONT }}>{i + 1}</span>
     <div><p className="text-[17px] font-bold">{t}</p><p className="text-[15px]" style={{ color: B.dim }}>{d}</p></div></div>)}</div>;
 }
 
@@ -81,7 +81,7 @@ function Snap({ reader, onDone, say, aiReady, first }: { reader: WorksheetReader
     catch (e: any) { say(e.message); } finally { setOpening(false); }
   };
   const doneCount = pages.filter((p) => p.state === "done").length;
-  return <section className="mt-5 rounded-[22px] p-5" style={{ background: first ? B.ink : B.card, color: first ? "#fff" : B.ink, border: first ? "none" : `2px solid ${B.line}` }}>
+  return <section className="mt-5 rounded-[22px] p-5" style={{ background: first ? B.solid : B.card, color: first ? "#fff" : B.ink, border: first ? "none" : `2px solid ${B.line}` }}>
     <input ref={input} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => void pick(e.target.files)} data-testid="buddy-photo-input" />
     {first && !pages.length && <><p className="text-[28px] font-semibold leading-tight" style={{ fontFamily: BRAND_FONT }}>Snap a worksheet.<br />It reads it to your students.</p><p className="mt-2 text-[16px] opacity-80">One question at a time, out loud, with each word lit up as it's read.</p></>}
     {pages.length > 0 && <>
@@ -108,7 +108,7 @@ function PageThumb({ p, n, dark, onRemove }: { p: Page; n: number; dark: boolean
 function AccSwitches({ acc, onChange, compact }: { acc: Acc; onChange: (a: Acc) => void; compact?: boolean }) {
   return <div className={compact ? "flex flex-wrap gap-1.5" : "space-y-1.5"} data-testid="buddy-acc">{ACC_KEYS.map((k) => {
     const on = acc[k];
-    return compact ? <button key={k} type="button" aria-pressed={on} onClick={() => onChange({ ...acc, [k]: !on })} className="rounded-full px-3 py-1.5 text-[14px] font-bold" style={{ background: on ? B.ink : B.bg, color: on ? "#fff" : B.dim, border: `2px solid ${on ? B.ink : B.line}` }}>{on ? "✓ " : ""}{ACC_LABEL[k][0]}</button>
+    return compact ? <button key={k} type="button" aria-pressed={on} onClick={() => onChange({ ...acc, [k]: !on })} className="rounded-full px-3 py-1.5 text-[14px] font-bold" style={{ background: on ? B.solid : B.bg, color: on ? "#fff" : B.dim, border: `2px solid ${on ? B.ink : B.line}` }}>{on ? "✓ " : ""}{ACC_LABEL[k][0]}</button>
       : <label key={k} className="flex cursor-pointer items-start gap-3 rounded-[12px] p-2" style={{ background: on ? B.soft : "transparent" }}>
         <input type="checkbox" checked={on} onChange={() => onChange({ ...acc, [k]: !on })} className="mt-1 h-5 w-5 shrink-0" />
         <span><span className="block text-[16px] font-bold">{ACC_LABEL[k][0]}</span><span className="text-[13px]" style={{ color: B.dim }}>{ACC_LABEL[k][1]}</span></span></label>;
@@ -134,8 +134,8 @@ function ClassPanel({ home, current, reload, say }: { home: Home; current: Summa
       <p className="text-[14px]" style={{ color: B.dim }}>Type the 4 numbers on the laptop's screen (arisetodo.com/buddy or arisereader.com/buddy). Students can also type the class code <b style={{ color: B.ink, letterSpacing: ".1em" }}>{home.classCode}</b>.</p>
       <div className="mt-3 flex gap-2">
         <input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" placeholder="1234" aria-label="Laptop code" data-testid="buddy-link-code"
-          className="w-28 rounded-[12px] px-3 py-3 text-center text-[24px] font-bold tracking-[.2em] outline-none" style={{ border: `2px solid ${B.ink}`, fontFamily: BRAND_FONT, background: "#fff" }} />
-        <input value={name} onChange={(e) => setName(e.target.value.slice(0, 24))} placeholder="Name (optional)" aria-label="Student name or seat" className="min-w-0 flex-1 rounded-[12px] px-3 text-[16px] outline-none" style={{ border: `2px solid ${B.line}`, background: "#fff" }} />
+          className="w-28 rounded-[12px] px-3 py-3 text-center text-[24px] font-bold tracking-[.2em] outline-none" style={{ border: `2px solid ${B.ink}`, fontFamily: BRAND_FONT, background: B.card }} />
+        <input value={name} onChange={(e) => setName(e.target.value.slice(0, 24))} placeholder="Name (optional)" aria-label="Student name or seat" className="min-w-0 flex-1 rounded-[12px] px-3 text-[16px] outline-none" style={{ border: `2px solid ${B.line}`, background: B.card }} />
       </div>
       <Btn className="mt-3 w-full" disabled={code.length !== 4 || busy} onClick={link} testId="buddy-link">{busy ? "Linking…" : "Link laptop"}</Btn>
     </div>
@@ -246,17 +246,17 @@ function SupportsEditor({ it, onChange }: { it: Item; onChange: (s: Supports) =>
   const field = "w-full rounded-[8px] px-2 py-1.5 text-[15px] outline-none";
   return <div className="mt-2 space-y-2.5 rounded-[12px] p-3 text-[14px]" style={{ background: B.soft }} data-testid="buddy-supports">
     <label className="block"><span className="font-bold">{it.kind === "read" ? "Short, simple summary" : "In simpler words"}</span>
-      <textarea value={s.simple} onChange={(e) => set({ simple: e.target.value })} rows={2} className={field} style={{ background: "#fff" }} /></label>
+      <textarea value={s.simple} onChange={(e) => set({ simple: e.target.value })} rows={2} className={field} style={{ background: B.card }} /></label>
     {it.kind !== "read" && <label className="block"><span className="font-bold">Hints, one at a time (one per line)</span>
-      <textarea value={s.steps.join("\n")} onChange={(e) => set({ steps: e.target.value.split("\n").slice(0, 4) })} rows={Math.max(2, s.steps.length)} className={field} style={{ background: "#fff" }} /></label>}
+      <textarea value={s.steps.join("\n")} onChange={(e) => set({ steps: e.target.value.split("\n").slice(0, 4) })} rows={Math.max(2, s.steps.length)} className={field} style={{ background: B.card }} /></label>}
     {(it.kind === "short" || it.kind === "long") && <label className="block"><span className="font-bold">Sentence starter</span>
-      <input value={s.starter} onChange={(e) => set({ starter: e.target.value })} className={field} style={{ background: "#fff" }} /></label>}
+      <input value={s.starter} onChange={(e) => set({ starter: e.target.value })} className={field} style={{ background: B.card }} /></label>}
     {it.kind === "short" && <label className="block"><span className="font-bold">Word bank (commas between)</span>
-      <input value={s.bank.join(", ")} onChange={(e) => set({ bank: e.target.value.split(",").map((x) => x.trimStart()).slice(0, 8) })} className={field} style={{ background: "#fff" }} /></label>}
+      <input value={s.bank.join(", ")} onChange={(e) => set({ bank: e.target.value.split(",").map((x) => x.trimStart()).slice(0, 8) })} className={field} style={{ background: B.card }} /></label>}
     <label className="block"><span className="font-bold">Word meanings (word: meaning, one per line)</span>
-      <textarea value={s.vocab.map((v) => `${v.w}: ${v.m}`).join("\n")} onChange={(e) => set({ vocab: e.target.value.split("\n").slice(0, 4).map((l) => { const [w, ...m] = l.split(":"); return { w: w.trim(), m: m.join(":").trim() }; }) })} rows={Math.max(2, s.vocab.length)} className={field} style={{ background: "#fff" }} /></label>
+      <textarea value={s.vocab.map((v) => `${v.w}: ${v.m}`).join("\n")} onChange={(e) => set({ vocab: e.target.value.split("\n").slice(0, 4).map((l) => { const [w, ...m] = l.split(":"); return { w: w.trim(), m: m.join(":").trim() }; }) })} rows={Math.max(2, s.vocab.length)} className={field} style={{ background: B.card }} /></label>
     {it.kind === "choice" && <div><span className="font-bold">With fewer choices, show:</span>
-      <div className="mt-1 flex flex-wrap gap-1.5">{it.choices.map((c, i) => { const on = s.keep.includes(i); return <button key={i} type="button" onClick={() => set({ keep: on ? s.keep.filter((x) => x !== i) : [...s.keep, i].sort() })} className="rounded-full px-2.5 py-1 font-bold" style={{ background: on ? B.ink : "#fff", color: on ? "#fff" : B.dim }}>{LETTERS[i]}. {c}</button>; })}</div></div>}
+      <div className="mt-1 flex flex-wrap gap-1.5">{it.choices.map((c, i) => { const on = s.keep.includes(i); return <button key={i} type="button" onClick={() => set({ keep: on ? s.keep.filter((x) => x !== i) : [...s.keep, i].sort() })} className="rounded-full px-2.5 py-1 font-bold" style={{ background: on ? B.solid : B.card, color: on ? "#fff" : B.dim }}>{LETTERS[i]}. {c}</button>; })}</div></div>}
   </div>;
 }
 

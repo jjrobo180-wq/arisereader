@@ -60,7 +60,7 @@ function TeacherInfo() {
       <p className="text-[17px] font-bold">{t}</p><p className="mt-0.5 text-[15px] leading-relaxed" style={{ color: B.dim }}>{d}</p></div>)}</div>
     <h3 className="mt-6 text-[14px] font-bold uppercase tracking-wide" style={{ color: B.dim }}>How to use it</h3>
     <ol className="mt-2 space-y-2.5">{STEPS.map(([t, d], i) => <li key={t} className="flex gap-3">
-      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] font-bold text-white" style={{ background: B.ink, fontFamily: BRAND_FONT }}>{i + 1}</span>
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] font-bold text-white" style={{ background: B.solid, fontFamily: BRAND_FONT }}>{i + 1}</span>
       <span><span className="block text-[17px] font-bold">{t}</span><span className="text-[15px]" style={{ color: B.dim }}>{d}</span></span></li>)}</ol>
   </>;
 }

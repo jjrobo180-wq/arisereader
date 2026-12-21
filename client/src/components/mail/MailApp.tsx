@@ -13,6 +13,7 @@ import {
   ListOrdered, ListTodo, Loader2, Mail, MailOpen, MoreHorizontal, Paperclip, PenSquare, Pin, Plus, RefreshCw, Reply, ReplyAll, Search, Send, Settings, ShieldAlert,
   Palette, Sparkles, Star, Tag, Trash2, Underline, Undo2, Users, Wand2, X,
 } from "lucide-react";
+import { useNight } from "@/lib/useNight";
 import { CLEAN_MAIL_COLORS, DEFAULT_MAIL_LOOK, MAIL_LOOKS, MAIL_LOOK_KEY, isMailLook, mailLookVars, type MailLook } from "@shared/mailLooks";
 import { MESSENGER_LOOKS } from "@shared/messengerLooks";
 import { useAuth } from "@/context/AuthContext";
@@ -155,7 +156,8 @@ function useMailLook() {
   const [look, setLookState] = useState<MailLook>(read);
   useEffect(() => { const on = () => setLookState(read()); window.addEventListener(MAIL_LOOK_EVENT, on); return () => window.removeEventListener(MAIL_LOOK_EVENT, on); }, []);
   const setLook = (l: MailLook) => { setLookState(l); try { localStorage.setItem(MAIL_LOOK_KEY, l); } catch { /* this visit only */ } window.dispatchEvent(new Event(MAIL_LOOK_EVENT)); };
-  const lookAttrs = look === "auto" ? {} : { "data-mail-look": look, style: mailLookVars(look) as CSSProperties };
+  const night = useNight("life");
+  const lookAttrs = look === "auto" ? {} : { "data-mail-look": look, ...(night ? { "data-mail-night": "" } : {}), style: mailLookVars(look, night) as CSSProperties };
   return { look, setLook, lookAttrs };
 }
 

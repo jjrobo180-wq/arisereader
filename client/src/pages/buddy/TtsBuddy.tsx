@@ -39,7 +39,7 @@ export default function TtsBuddy({ mode, onPick }: { mode?: string; onPick?: (m:
           <p className="text-[18px] font-bold">{t}</p><p className="mt-1 text-[15px] leading-relaxed" style={{ color: B.dim }}>{d}</p></div>)}
         <p className="pt-3 text-[14px] font-bold uppercase tracking-wide" style={{ color: B.dim }}>How it works</p>
         <ol className="space-y-2">{STEPS.map(([t], i) => <li key={t} className="flex items-center gap-3 text-[17px] font-bold">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] text-white" style={{ background: B.ink, fontFamily: BRAND_FONT }}>{i + 1}</span>{t}</li>)}</ol>
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[16px] text-white" style={{ background: B.solid, fontFamily: BRAND_FONT }}>{i + 1}</span>{t}</li>)}</ol>
       </div>
     </div>
   </div>;

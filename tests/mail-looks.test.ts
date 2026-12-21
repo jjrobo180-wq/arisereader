@@ -25,7 +25,7 @@ test("Clean blue, Follow my theme and the same ten looks as Arise Messenger", ()
 
 test("Mail has the Look picker, and the hub theme steps aside while a look is picked", () => {
   const ui = read("client/src/components/mail/MailApp.tsx");
-  for (const part of ['data-testid="mail-nav-look"', "mailLookVars(look)", '"data-mail-look": look', "{...lookAttrs}"]) assert.ok(ui.includes(part), part);
+  for (const part of ['data-testid="mail-nav-look"', "mailLookVars(look, night)", '"data-mail-look": look', "{...lookAttrs}"]) assert.ok(ui.includes(part), part);
   const css = read("client/src/components/mail/mail.css");
   assert.ok(css.includes('[data-quiet-look="finder"] .amail:not([data-mail-look])'));
   assert.ok(!/\[data-quiet-look="finder"\] \.amail \{/.test(css), "no hub rule overrides a picked look");

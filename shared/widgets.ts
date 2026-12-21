@@ -31,6 +31,16 @@ export const WIDGET_THEMES: readonly WidgetTheme[] = [
   { id: "bold", name: "Bold", bg: "#ffffff", fg: "#000000", sub: "#3f3f46", accent: "#ef4444", border: "#000000", soft: "#f4f4f5", font: "sans", dark: false },
 ];
 export const themeOf = (id: string | undefined): WidgetTheme => WIDGET_THEMES.find((t) => t.id === id) ?? WIDGET_THEMES[0];
+/** The light themes at night (the owner, Dec 20, 2026: white widgets on the dark Home). Each keeps its accent, typeface
+ *  and character in the hub's night colors; the dark themes are already made for night and stay as they are. */
+const NIGHT_THEMES: Record<string, Partial<WidgetTheme>> = {
+  classic: { bg: "#202020", fg: "#ececea", sub: "#9b9a97", accent: "#5b8def", border: "#2f2f2f", soft: "#2a2a2a" },
+  bold: { bg: "#111111", fg: "#ffffff", sub: "#a1a1aa", accent: "#f87171", border: "#e5e5e5", soft: "#262626" },
+  paper: { bg: "#27221b", fg: "#efe4cf", sub: "#b3a184", accent: "#e0895f", border: "#3a3126", soft: "#322a20" },
+  pastel: { bg: "#221d33", fg: "#ebe3ff", sub: "#a99bd0", accent: "#f472b6", border: "#342b4d", soft: "#2c2541" },
+};
+export const nightTheme = (t: WidgetTheme): WidgetTheme => (t.dark ? t : { ...t, ...(NIGHT_THEMES[t.id] ?? NIGHT_THEMES.classic), dark: true });
+export const widgetThemeOf = (id: string | undefined, night: boolean): WidgetTheme => (night ? nightTheme(themeOf(id)) : themeOf(id));
 
 // ── Catalog ──────────────────────────────────────────────────────────────────
 

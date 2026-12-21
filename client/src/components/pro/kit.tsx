@@ -58,7 +58,7 @@ export function streak(has: (day: string) => boolean, from = today()): number {
 // ─── Look ────────────────────────────────────────────────────────────────────
 
 export function Card({ children, className = "", title, right, tint }: { children: ReactNode; className?: string; title?: ReactNode; right?: ReactNode; tint?: string }) {
-  return <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 ${className}`} style={tint ? { background: tint } : undefined}>
+  return <section className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 ${className}`} style={tint ? { background: tint } : undefined} data-card-tint={tint ? "" : undefined}>
     {(title || right) && <div className="mb-3 flex items-center justify-between gap-2"><h3 className="text-sm font-black text-slate-800">{title}</h3>{right}</div>}
     {children}
   </section>;

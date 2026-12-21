@@ -1,6 +1,7 @@
 // TTS Buddy's calls to the server (server/ttsBuddy.ts) and the voice player that lights up each word as it's said.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE } from "@/lib/queryClient";
+import { useNight } from "@/lib/useNight";
 import { wordAt, type Item, type WordTime, type Worksheet } from "@shared/ttsBuddy";
 
 const store = {
@@ -109,6 +110,7 @@ export function useVoice(fetchClip: Fetch, rate: number) {
 
 /** Atkinson Hyperlegible: a typeface made for readers who find letters hard to tell apart. */
 export function useBuddyFont() {
+  useBuddyNight();
   useEffect(() => {
     if (document.getElementById("buddy-font")) return;
     const l = document.createElement("link"); l.id = "buddy-font"; l.rel = "stylesheet";
@@ -118,7 +120,13 @@ export function useBuddyFont() {
 }
 export const FONT = "'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif";
 export const BRAND_FONT = "Fredoka, 'Atkinson Hyperlegible', ui-rounded, system-ui, sans-serif";
-export const B = { bg: "#fbf6ec", ink: "#1d2433", dim: "#5d6577", line: "#e7dfcf", card: "#ffffff", accent: "#ff6b3d", accentDeep: "#e2521f", blue: "#2f6fdb", green: "#1f9d6b", mark: "#ffe066", soft: "#fff1e8" };
+/** TTS Buddy's colors. solid is the dark fill under white words (buttons, the step numbers). At night (the hub's dark mode,
+ *  Dec 20, 2026: Buddy stayed a cream page) the same names take warm charcoal colors; useBuddyFont switches them. */
+const BUDDY_DAY = { bg: "#fbf6ec", ink: "#1d2433", dim: "#5d6577", line: "#e7dfcf", card: "#ffffff", accent: "#ff6b3d", accentDeep: "#e2521f", blue: "#2f6fdb", green: "#1f9d6b", mark: "#ffe066", soft: "#fff1e8", solid: "#1d2433" };
+const BUDDY_NIGHT: typeof BUDDY_DAY = { bg: "#191919", ink: "#f1ede6", dim: "#a9a49a", line: "#34302a", card: "#232120", accent: "#ff7a4f", accentDeep: "#c9451a", blue: "#6aa0ff", green: "#3fbf8a", mark: "#8a6d1a", soft: "#33261f", solid: "#3d4253" };
+export const B = { ...BUDDY_DAY };
+/** Puts Buddy in day or night colors (called while drawing, before any color is read). */
+export function useBuddyNight() { const night = useNight("life"); Object.assign(B, night ? BUDDY_NIGHT : BUDDY_DAY); return night; }
 
 // ---------------- Pictures ----------------
 /** Fetches an image the server only gives to the right device (teacher key or linked laptop) as a local URL. */

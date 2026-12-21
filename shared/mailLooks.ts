@@ -21,8 +21,24 @@ export const MAIL_LOOKS: { id: MailLook; label: string; detail: string }[] = [
 ];
 export const isMailLook = (v: unknown): v is MailLook => MAIL_LOOKS.some((l) => l.id === v);
 
-/** Mail's own variables for a look ({} for Follow my theme). */
-export function mailLookVars(id: MailLook): Record<string, string> {
+/** Clean blue at night (Dec 20, 2026: Mail stayed white in dark mode): the hub's charcoal, its words and lines, and a
+ *  lighter blue that reads on it. */
+export const CLEAN_MAIL_NIGHT = { page: "#191919", side: "#191919", card: "#191919", raised: "#2a2a2a", text: "#ececea", muted: "#9b9a97", line: "#2f2f2f", hover: "#242424", sel: "#1d2a42", accent: "#4f8cff" };
+
+/** Mail's own variables for a look ({} for Follow my theme). At night a light look takes the night colors (its own
+ *  accent kept), so Mail is never a white page in dark mode. */
+export function mailLookVars(id: MailLook, night = false): Record<string, string> {
+  if (night && id !== "auto") {
+    const look = id === "clean" ? null : MESSENGER_LOOKS.find((l) => l.id === id)?.colors;
+    if (!look || !look.dark) {
+      const k = CLEAN_MAIL_NIGHT, accent = look ? (id === "lilac" ? "#9b85ff" : look.accent === "#37352f" ? "#e3e3e1" : look.accent) : k.accent;
+      return {
+        "--m-bg": k.card, "--m-side": k.side, "--m-card": k.card, "--m-raised": k.raised, "--m-text": k.text, "--m-strong": "#ffffff", "--m-muted": k.muted,
+        "--m-faint": "#7d7c78", "--m-line": k.line, "--m-hover": k.hover, "--m-sel": `color-mix(in srgb, ${accent} 20%, ${k.card})`, "--m-accent": accent,
+        "--m-accent-text": accent === "#e3e3e1" ? "#191919" : "#ffffff", "--m-font": look?.font ?? 'Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif', "--m-page": k.page,
+      };
+    }
+  }
   if (id === "clean") {
     const k = CLEAN_MAIL_COLORS;
     return {

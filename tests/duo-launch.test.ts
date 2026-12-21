@@ -143,7 +143,7 @@ test("the ten are on the app's Widgets board too, made for the app: any theme, W
     ["boards", '{ to: "pro", app: "kanban" }'], ["store", '{ to: "market" }'], ["plugins", '{ to: "store" }'], ["ai", '"ai"'], ["templates", '{ to: "templates" }'], ["search", '{ to: "search" }'], ["you", '{ to: "you" }'], ["settings", '{ to: "settings" }']])
     assert.ok(faces.includes(`${b}: ${where}`), b);
   const board = read("client/src/components/widgets/WidgetBoard.tsx");
-  assert.ok(board.includes('full: "col-span-2 row-span-4"') && board.includes("<LaunchWidget type={w.type} theme={themeOf(w.theme)} inert={arranging} />"));
+  assert.ok(board.includes('full: "col-span-2 row-span-4"') && board.includes("<LaunchWidget type={w.type} theme={tOf(w.theme)} inert={arranging} />"));
   assert.ok(board.includes("resize.start(e, w.id, w.size, sizesFor(w.type))") && board.includes("WIDGET_SIZES.filter((s) => sizesFor(item.type).includes(s.id))"));
   // Each hub hands over its tasks, events and check-off.
   assert.ok(read("client/src/pages/AriseTodo.tsx").includes('setLaunchHub(familySpace ? "family" : "life", { board, events, check: (id) => launchToggle.current(id) });'));

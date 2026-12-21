@@ -147,3 +147,12 @@
 .bs-auto input { width: 18px; height: 18px; accent-color: #b9a5ff; }
 @media (prefers-reduced-motion: reduce) { .bs *, .bs-reader * { transition: none !important; animation: none !important; } }
 @media (min-width: 900px) { .bs-genres { flex-wrap: wrap; overflow: visible; } }
+
+/* At night, inside a hub in dark mode (Dec 20, 2026: the store's header, search and chips stayed white). */
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs { --bs-ink: #ecebf3; --bs-sub: #a5a2b8; --bs-line: #2f2f2f; --bs-accent: #a58bff; --bs-accent-soft: #2b2540; --bs-card: #202020; color-scheme: dark; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs-mast { background: radial-gradient(120% 140% at 100% 0%, rgba(255, 190, 110, .16) 0%, transparent 55%), linear-gradient(160deg, #241f36, #201c18); }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) :is(.bs-search, .bs-genres button, .bs-sort select, .bs-ghost) { background: #202020; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs-genres button[aria-pressed="true"] { background: var(--bs-ink); color: #191919; }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs-ghost[aria-pressed="true"] { border-color: #4ade80; color: #4ade80; background: rgba(74, 222, 128, .12); }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs-sheet { background: #202020; color: var(--bs-ink); }
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) .bs-x { background: #2c2c2c; color: var(--bs-ink); }

@@ -1,0 +1,46 @@
+// Dark mode in every hub (the owner, Dec 20, 2026: "perfect dark mode"): no white widget, no white Mail, no lighter slab.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { WIDGET_THEMES, nightTheme, widgetThemeOf, themeOf } from "../shared/widgets";
+import { mailLookVars, MAIL_LOOKS } from "../shared/mailLooks";
+
+const lum = (hex: string) => { const n = parseInt(hex.slice(1), 16); const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255); };
+
+test("every light widget theme has a dark night version; dark ones stay as they are", () => {
+  for (const t of WIDGET_THEMES) {
+    const n = nightTheme(t);
+    assert.equal(n.dark, true, t.id);
+    if (t.dark) assert.deepEqual(n, t);
+    else { assert.ok(lum(n.bg) < 0.05, `${t.id} night background ${n.bg}`); assert.ok(lum(n.fg) > 0.6, `${t.id} night words ${n.fg}`); assert.equal(n.font, t.font); }
+  }
+  assert.deepEqual(widgetThemeOf("classic", false), themeOf("classic"));
+  assert.notEqual(widgetThemeOf("classic", true).bg, "#ffffff");
+});
+
+test("Mail is never white at night, whatever look is picked", () => {
+  for (const l of MAIL_LOOKS) {
+    if (l.id === "auto") { assert.deepEqual(mailLookVars("auto", true), {}); continue; }
+    const v = mailLookVars(l.id, true);
+    assert.ok(lum(v["--m-bg"]) < 0.05, `${l.id}: ${v["--m-bg"]}`);
+    assert.ok(lum(v["--m-text"]) > 0.6, `${l.id}: ${v["--m-text"]}`);
+  }
+  assert.equal(mailLookVars("clean", false)["--m-bg"], "#ffffff");
+});
+
+test("Lilac at night: white panels are one step above the page, not a lighter slab", () => {
+  const css = readFileSync("client/src/quiet-menu.css", "utf8");
+  assert.match(css, /\[data-phone-look="lilac"\]\[data-phone-night\] main\[data-tour\] :is\(\[class~="bg-white"\][^{]*\{ background-color: #202020 !important; \}/);
+  assert.doesNotMatch(css, /\[class~="bg-white"\][^{]*\{ background-color: #2c2c2c !important; \}/);
+  // The store's phone sections are plain words at night too; only the chip style gets boxes.
+  assert.match(css, /quiet-store-chips"\] button\.rounded-full \{/);
+});
+
+test("WorkHub's page makes every hook before its early returns (React error 310 broke every open)", () => {
+  const src = readFileSync("client/src/pages/TeacherHub.tsx", "utf8");
+  const start = src.indexOf("function TeacherHubPage(");
+  const firstReturn = src.indexOf('if (!user) return <Redirect', start);
+  const end = src.indexOf("\n  return (", firstReturn);
+  const after = src.slice(firstReturn, end);
+  assert.doesNotMatch(after, /\buse(State|Ref|Effect|Memo|Callback|LayoutEffect|Night|Context)\(/);
+});

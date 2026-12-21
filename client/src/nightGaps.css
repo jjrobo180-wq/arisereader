@@ -109,3 +109,6 @@
 @media (min-width: 640px) { :where(.hub-night) .sm\:bg-slate-50\/60 { background-color: #262626; } }
 /* The chosen chip (dark fill, white words, as Recent in Sheets) turns light at night, so the choice stands out (Dec 13, 2026). */
 :is(.todo-night, .hub-night) button.rounded-full.bg-slate-900.text-white:not(:has(.text-white)):not([data-light-island] *) { background-color: #ececec !important; color: #191919 !important; }
+/* A Pro app card tinted with a pale wash (Card's tint: Sounds, Meeting cost and others) is a plain night card at night
+   (Dec 20, 2026: they stayed light blue and pink). */
+:is(.todo-night, .hub-night, [data-phone-night], [data-quiet-night]) [data-card-tint] { background: #202020 !important; }
