@@ -1052,9 +1052,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     </div>
   </>;
   const [deskHubs, setDeskHubs] = useState(false);
+  /** How large the store is drawn on a computer: smaller than the phone's sizes, so more fits (Dec 20, 2026). */
+  const DESK_ZOOM = 0.78;
   /** The computer's header (design 1, Dec 20, 2026): Back, search and the hub on top, then the big title with "Adding to"
    *  (which opens the hub list), then the store's sections as words, the open one underlined, like the phone. */
-  const deskHeader = () => <div className="mx-auto max-w-[1180px] px-12 pt-4" data-testid="plugin-store-bar">
+  const deskHeader = () => <div className="mx-auto max-w-[1600px] px-12 pt-4" style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar">
     <div className="flex h-12 items-center justify-between gap-4">
       <button ref={closeRef} type="button" onClick={close} aria-label={`Back to ${hubLong(here)}`} title={`Back to ${hubLong(here)}`}
         className={`-ml-2 inline-flex h-11 items-center rounded-full pr-3 text-[18px] font-medium text-[var(--s-text)] hover:bg-[var(--s-raised)] ${ring}`} data-testid="plugin-store-close">
@@ -1153,7 +1155,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
     const sec = (title: string, list: Plugin[], seeAll?: () => void) => list.length > 0 && <section className="space-y-3">
       <div className="flex items-baseline justify-between"><h3 className="text-[16px] font-bold text-[var(--s-text)]">{title}</h3>
         {seeAll && <button type="button" onClick={seeAll} className={`text-[13px] text-[var(--s-sub)] hover:text-[var(--s-text)] ${ring}`}>See all</button>}</div>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">{list.map(gridCard)}</ul>
+      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">{list.map(gridCard)}</ul>
     </section>;
     if (phoneStore) return phoneHome(getting);
     return <div className="space-y-7" data-testid="quiet-store-home">
@@ -1305,9 +1307,11 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
       </div>}
     </header>
 
-    <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]">
-      <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5">
-        {wide ? <div className="mx-auto max-w-[1180px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}</div>
+    {/* On a computer the whole store is drawn at DESK_ZOOM, so it isn't huge and more fits on a row (the owner, Dec 20,
+        2026: "everything is HUGE on the desktop version"). */}
+    <main ref={listRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [-webkit-overflow-scrolling:touch]" style={wide ? { zoom: DESK_ZOOM } : undefined} data-desk-zoom={wide ? DESK_ZOOM : undefined}>
+      <div className="mx-auto max-w-[1100px] px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-8 lg:max-w-[1280px] lg:px-12 lg:pt-5" style={wide ? { maxWidth: 1600 } : undefined}>
+        {wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}</div>
         : quietStore ? quietBody() : sidebarOn ? sidebarView() : <div className="space-y-9 lg:space-y-7">
           {arcOn ? <section aria-label={ARCADE_NAME} data-testid="plugin-arcade">{arcadeSection()}</section>
           : connOn ? <section aria-label="Connections" data-testid="plugin-connections">{rows(searchPlugins(connections, query))}</section>

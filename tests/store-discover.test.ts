@@ -38,9 +38,19 @@ test("on a computer the store opens on design 1 (Dec 20, 2026): Discover wide, C
   const { readFileSync } = await import("node:fs");
   const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
   assert.ok(s.includes('{phoneStore ? phoneHeader() : wide ? deskHeader() :'), "the computer's own header");
-  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1180px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}'));
+  assert.ok(s.includes('{wide ? <div className="mx-auto max-w-[1504px]" data-testid="desk-store-body">{!query.trim() && sideSel === "discover" ? discoverDesktop(spotlight) : sidebarView("main")}'));
   for (const id of ["plugin-discover-desktop", "discover-categories", "desk-store-hub-btn", "discover-sell-desk", "discover-premium-desk", "discover-arcade-desk", "plugin-spotlight-desk"]) assert.ok(s.includes(`data-testid="${id}"`), id);
   assert.ok(s.includes('{shelvesOf("mini").map(categoryTile)}</div>\n    </section>'), "every shelf in Categories");
   assert.ok(s.includes('{hubMenu(() => setDeskHubs(false), "absolute right-0 top-12")}'), "Adding to opens the hubs");
   assert.ok(s.includes('{hubMenu(() => setPhoneHubs(false), "absolute right-0 top-11")}'), "the phone keeps the same list");
+});
+
+test("on a computer the store is drawn smaller, so it isn't huge (Dec 20, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
+  assert.match(s, /const DESK_ZOOM = 0\.\d+;/);
+  assert.ok(Number(/const DESK_ZOOM = (0\.\d+);/.exec(s)![1]) < 0.9);
+  assert.ok(s.includes("style={wide ? { zoom: DESK_ZOOM } : undefined}"), "the page");
+  assert.ok(s.includes('style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar"'), "the header");
+  assert.ok(s.includes("lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"), "more cards on a row");
 });
