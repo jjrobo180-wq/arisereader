@@ -310,6 +310,11 @@ export type Family = {
   movedToFamily?: string[];
   /** Which version of the move `movedToFamily` was made by: an older one is run again once (shared/familyTransfer.ts). */
   familyMoveV?: number;
+  /** LifeHub: apps copied to FamilyHub and kept in both, mirrored (shared/familyCopy.ts). FamilyHub's copy is the one
+   *  that reminds, so nothing comes twice. */
+  familyCopies?: FamilySection[];
+  /** Which version of turning earlier moves into copies has run in this LifeHub (shared/familyCopy.ts). */
+  familyCopyV?: number;
   stickies: Sticky[];
   randomLists: RandomList[];
   savedWords: SavedWord[];
@@ -740,6 +745,8 @@ export function cleanFamily(input: unknown): Family {
     ...(obj(raw.layout) ? { layout: cleanLifeLayout(raw.layout) } : {}),
     ...(obj(raw.recaps) ? { recaps: cleanRecaps(raw.recaps) } : {}),
     ...(Number.isInteger(raw.familyMoveV) && raw.familyMoveV > 0 && raw.familyMoveV < 1000 ? { familyMoveV: raw.familyMoveV as number } : {}),
+    ...(Number.isInteger(raw.familyCopyV) && raw.familyCopyV > 0 && raw.familyCopyV < 1000 ? { familyCopyV: raw.familyCopyV } : {}),
+    ...(Array.isArray(raw.familyCopies) ? { familyCopies: [...new Set(raw.familyCopies.filter((x: unknown): x is FamilySection => typeof x === "string" && (TOGGLEABLE as readonly string[]).includes(x)))].slice(0, 120) } : {}),
     ...(Array.isArray(raw.movedToFamily) ? { movedToFamily: [...new Set(raw.movedToFamily.filter((x: unknown): x is string => typeof x === "string" && x.length <= 80))].slice(0, 200) as string[] } : {}),
     stickies: rows(raw.stickies, LIMITS.stickies, (r) => ({ id: id(r.id), text: str(r.text, 1000), color: color(r.color, NOTE_COLORS[0]), x: num(r.x, 0, 1, 0.5), y: int(r.y, 0, 6000, 40) })),
     randomLists: rows(raw.randomLists, LIMITS.randomLists, (r) => {

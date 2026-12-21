@@ -36,7 +36,7 @@ test("Kitchen's share is Kitchen (it took over the old meal plan's id), not the 
   for (const a of SHARED_APPS) assert.ok(itemForShare(a.id) || ["health", "cycle", "pills", "mood", "meditate", "habits", "gratitude", "checkups", "sleep", "workouts", "medical"].includes(a.section), a.id);
 });
 
-test("everything I share with my family moves to FamilyHub and leaves LifeHub, data and all, once", () => {
+test("everything I share with my family goes to FamilyHub and stays in LifeHub as a copy, data and all, once", () => {
   const kitchen = { ...emptyKitchen(), setup: true, choice: { rice: "Jasmine 5 lb" } } as any;
   const life = ws({
     sections: on("kitchen", "accountability", "calendar", "chores", "trips"),
@@ -58,9 +58,11 @@ test("everything I share with my family moves to FamilyHub and leaves LifeHub, d
 
   const after = outOfLife(life, m);
   const clean = cleanFamily(after.family as any);
-  for (const s of ["kitchen", "accountability", "calendar", "chores"] as const) assert.equal(clean.sections[s], false, s);
+  // Since Dec 20, 2026 they stay in LifeHub too, as copies of FamilyHub's (shared/familyCopy.ts).
+  for (const s of ["kitchen", "accountability", "calendar", "chores"] as const) assert.equal(clean.sections[s], true, s);
+  assert.deepEqual([...(clean.familyCopies ?? [])].sort(), ["accountability", "calendar", "chores", "kitchen"]);
   assert.equal(clean.sections.trips, true);
-  assert.deepEqual(clean.sheetsInstalled, ["life-pro-water"]);
+  assert.deepEqual(clean.sheetsInstalled, ["life-pro-potty", "life-pro-water"]);
   assert.deepEqual(after.family.kitchen, kitchen, "LifeHub keeps its copy");
   assert.deepEqual(after.tasks.map((t) => t.id), ["t1"], "to-do lists are copied: Tasks is in both hubs");
   assert.equal(clean.familyMoveV, TRANSFER_VERSION);

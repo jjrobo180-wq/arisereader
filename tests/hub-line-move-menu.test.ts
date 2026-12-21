@@ -19,7 +19,7 @@ test("Move to FamilyHub is in a ··· menu, not a violet pill", () => {
   const fn = s.slice(s.indexOf("export function MoveAppButton"));
   assert.match(fn, /MoreHorizontal/);
   assert.match(fn, /role="menu"/);
-  assert.match(fn, /data-testid="move-app-go"/);
+  assert.match(fn, /"move-app-go"\)/);
   assert.ok(!/border-violet-200/.test(fn));
 });
 

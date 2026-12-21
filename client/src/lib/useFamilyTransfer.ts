@@ -1,13 +1,15 @@
 // Moving things between LifeHub and FamilyHub from either one (shared/hubMove.ts, shared/familyTransfer.ts).
 // The hub that's open changes its own copy as usual; the other hub's saved copy is read, changed and saved
 // here, checked against the version it was read at (and tried once more if someone saved it in between).
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { API_BASE } from "@/lib/queryClient";
 import { linksApi } from "@/lib/profileLinks";
 import { BANK_UPDATED, moveBankFeed } from "@/lib/bankBridge";
 import { cleanFamily, emptyFamily } from "@shared/familyHub";
-import { moveItem, type HubItem, type HubWorkspace } from "@shared/hubMove";
+import { moveItem, partsFor, type HubItem, type HubWorkspace } from "@shared/hubMove";
 import { intoFamily, outOfLife, pendingMoves } from "@shared/familyTransfer";
+import { COPY_VERSION, copiesOf, copyIntoLife, copyToFamily, earlierMovesToCopies, forgetCopy, sliceKey, syncCopies, takeSections, type CopyBase, type CopySync } from "@shared/familyCopy";
+import type { FamilySection } from "@shared/familyHub";
 
 type Space = "life" | "family";
 const LIFE_API = `${API_BASE}/api/arise-todo/workspace`;
@@ -44,12 +46,79 @@ export async function changeHub(space: Space, token: string, change: (ws: HubWor
 /** Moves one app out of the open hub into the other one. The other hub is saved first; only then is the app
  *  turned off here, so nothing is ever only half moved. */
 export async function moveToOtherHub(space: Space, token: string, item: HubItem, setData: (fn: (d: HubWorkspace) => HubWorkspace) => void, current: HubWorkspace): Promise<boolean> {
-  const done = await changeHub(otherHub(space), token, (other) => moveItem(current, other, item).to);
+  // A move ends a copy (shared/familyCopy.ts): the app is in one hub again.
+  const s: FamilySection | null = item.kind === "section" ? item.section : null;
+  const done = await changeHub(otherHub(space), token, (other) => { const to = moveItem(current, other, item).to; return space === "family" && s ? forgetCopy(to, s) : to; });
   if (done !== "ok") return false;
-  setData((d) => moveItem(d, d, item).from);
+  setData((d) => { const from = moveItem(d, d, item).from; return space === "life" && s ? forgetCopy(from, s) : from; });
   // Money moved: the bank fills the hub it went to now (lib/bankBridge.tsx, Dec 13, 2026).
   if (item.kind === "section" && item.section === "money") void moveBankFeed(token, null, space, otherHub(space)).then((changed) => { if (changed) window.dispatchEvent(new Event(BANK_UPDATED)); });
   return true;
+}
+
+/** Copies one app into the other hub and keeps it here too, the two mirrored (shared/familyCopy.ts). From LifeHub,
+ *  FamilyHub is saved first; from FamilyHub, only LifeHub changes. */
+export async function copyToOtherHub(space: Space, token: string, item: HubItem, setData: (fn: (d: HubWorkspace) => HubWorkspace) => void, current: HubWorkspace): Promise<boolean> {
+  if (space === "family") return (await changeHub("life", token, (life) => copyIntoLife(life, current, item))) === "ok";
+  let res: { life: HubWorkspace; fam: HubWorkspace } | null = null;
+  const done = await changeHub("family", token, (fam) => { res = copyToFamily(current, fam, item); return res.fam; });
+  if (done !== "ok" || !res) return false;
+  const got: { life: HubWorkspace } = res;
+  setData((d) => takeSections(d, got.life, item.kind === "section" ? [item.section] : [], [item]));
+  return true;
+}
+
+const BASE_KEY = (me: number) => `arise-family-copy-base:${me}`;
+const readBase = (me: number): CopyBase => { try { const v = JSON.parse(localStorage.getItem(BASE_KEY(me)) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; } };
+const writeBase = (me: number, b: CopyBase) => { try { localStorage.setItem(BASE_KEY(me), JSON.stringify(b)); } catch { /* the next sync merges */ } };
+
+/** LifeHub's copies of FamilyHub's apps kept in step with FamilyHub (shared/familyCopy.ts): a moment after LifeHub opens,
+ *  when it comes back to the screen, and a moment after a copied app changes here. The first time, everything moved
+ *  to FamilyHub before copies existed comes back as a copy. */
+export function useFamilyCopies({ on, token, me, data, setData }: { on: boolean; token: string | null; me: number; data: HubWorkspace; setData: (fn: (d: HubWorkspace) => HubWorkspace) => void }) {
+  const dataRef = useRef(data); dataRef.current = data;
+  const busy = useRef(false);
+  const wanted = on && !!token && !!me && (copiesOf(data.family).length > 0 || data.family.familyCopyV !== COPY_VERSION);
+  // What the copied apps hold here: a change to it is sent to FamilyHub.
+  const sig = useMemo(() => (wanted ? copiesOf(data.family).map((sec) => `${sec}${data.family.sections[sec] ? 1 : 0}${sliceKey(data.family, partsFor(sec))}`).join("|") : ""), [wanted, data.family]);
+  const noFamily = useRef(false);
+  const run = useRef<() => Promise<void>>(async () => {});
+  run.current = async () => {
+    if (!wanted || !token || busy.current || noFamily.current) return;
+    busy.current = true;
+    try {
+      let synced: CopySync | null = null;
+      let migrated: HubWorkspace | null = null;
+      const base = readBase(me);
+      const r = await changeHub("family", token, (fam) => {
+        migrated = earlierMovesToCopies(dataRef.current, fam);
+        synced = syncCopies(migrated ?? dataRef.current, fam, base);
+        return synced.famChanged.length ? synced.fam : null;
+      });
+      const got = synced as CopySync | null;
+      // No FamilyHub (or offline) with nothing copied yet: not asked again until LifeHub opens next time.
+      if (r === "failed" || !got) { if (!copiesOf(dataRef.current.family).length) noFamily.current = true; return; }
+      const back = migrated as HubWorkspace | null;
+      const before = new Set(copiesOf(dataRef.current.family));
+      const brought = back ? copiesOf(back.family).filter((x) => !before.has(x)) : [];
+      const appsBack = back ? (back.family.sheetsInstalled ?? []).filter((a) => !(dataRef.current.family.sheetsInstalled ?? []).includes(a)) : [];
+      if (back || got.lifeChanged.length) {
+        setData((d) => takeSections(d, got.life, [...got.lifeChanged, ...brought], [...brought.map((section) => ({ kind: "section" as const, section })), ...appsBack.map((app) => ({ kind: "app" as const, app }))]));
+      }
+      writeBase(me, got.base);
+    } catch { /* tried again next time */ } finally { busy.current = false; }
+  };
+  useEffect(() => {
+    if (!wanted) return;
+    const t = window.setTimeout(() => void run.current(), 1500);
+    return () => window.clearTimeout(t);
+  }, [wanted, sig]);
+  useEffect(() => {
+    if (!wanted) return;
+    const back = () => { if (document.visibilityState === "visible") void run.current(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [wanted]);
 }
 
 /** Who is in my family (ids), or null when I have no FamilyHub. A family of one counts: what I share with

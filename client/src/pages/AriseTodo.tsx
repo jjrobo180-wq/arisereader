@@ -52,7 +52,7 @@ import LinkedProfiles from "@/components/family-hub/LinkedProfiles";
 import FamilyShared from "@/components/family-hub/FamilyShared";
 import MoveBetweenHubs, { MoveAppButton } from "@/components/family-hub/MoveBetweenHubs";
 import Recaps from "@/components/family-hub/Recaps";
-import { useFamilyTransfer } from "@/lib/useFamilyTransfer";
+import { useFamilyTransfer, useFamilyCopies } from "@/lib/useFamilyTransfer";
 import type { HubWorkspace } from "@shared/hubMove";
 import { JOIN_PENDING_KEY, linksApi } from "@/lib/profileLinks";
 import { FP_JOIN_PENDING_KEY, FP_OPEN_KEY } from "@shared/familyPhotos";
@@ -1089,6 +1089,8 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const pinnableSheets = (family.sheetsInstalled ?? []).map((id) => sheetsAppPlugin("life", id)).filter((p): p is Plugin => !!p && (!p.retired || (family.sheets?.[p.id]?.length ?? 0) > 0));
   // What you share with your family lives in FamilyHub, not here (shared/familyTransfer.ts).
   useFamilyTransfer({ space: familySpace ? "family" : "life", on: sync.loaded && !sync.recovery && !custom, token, me: Number(user?.id), data: data as unknown as HubWorkspace, setData: setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void });
+  // Apps copied to FamilyHub stay mirrored in LifeHub (shared/familyCopy.ts), and earlier moves become copies once.
+  useFamilyCopies({ on: sync.loaded && !sync.recovery && !custom && !familySpace, token, me: Number(user?.id), data: data as unknown as HubWorkspace, setData: setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void });
   // "Move to FamilyHub" / "Move to LifeHub" at the top of each app (components/family-hub/MoveBetweenHubs.tsx).
   const moveButton = (TOGGLEABLE as readonly string[]).includes(shown)
     ? <MoveAppButton key={`move-${shown}`} space={familySpace ? "family" : "life"} token={token} userId={user?.id} section={shown as FamilySection} data={data as unknown as HubWorkspace} setData={setData as unknown as (fn: (d: HubWorkspace) => HubWorkspace) => void} say={setMessage} onMoved={() => setSection("home")} />

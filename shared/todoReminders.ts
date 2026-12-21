@@ -22,6 +22,7 @@ import { cycleSummary } from "./familyCycle";
 import { duePlanReminders } from "./lifePlan";
 import { dailyReminderPlan, dueDailyReminders } from "./dailyCheckins";
 import { motivation, riseReminders } from "./rise";
+import { withoutCopies } from "./familyCopy";
 
 export const TODO_REMINDER_URL = "/#/lifehub";
 /** Where tapping a reminder lands: the screen it's about (AriseTodo reads `go`). */
@@ -57,7 +58,8 @@ export function prepareTodoReminders(workspace: unknown): Record<string | symbol
   // `tasks` stays every task (the evening summary counts the ones done today); `openTasks` are the ones still to do.
   const openTasks: any[] = (Array.isArray(ws.tasks) ? ws.tasks : []).filter((t) => t && typeof t.title === "string" && !t.done);
   // A day's events are worked out once per run and reused for each of that day's 288 five-minute steps.
-  return { ...ws, family: cleanFamily(ws.family), openTasks, eventsByDay: new Map<string, ReturnType<typeof eventsOn>>(), [PREPARED]: true };
+  // An app copied to FamilyHub reminds from FamilyHub only, so it's left out here (shared/familyCopy.ts: one of each).
+  return { ...ws, family: withoutCopies(cleanFamily(ws.family)), openTasks, eventsByDay: new Map<string, ReturnType<typeof eventsOn>>(), [PREPARED]: true };
 }
 function eventsFor(ws: Record<string | symbol, any>, family: ReturnType<typeof cleanFamily>, date: string) {
   const memo = ws.eventsByDay as Map<string, ReturnType<typeof eventsOn>>;
