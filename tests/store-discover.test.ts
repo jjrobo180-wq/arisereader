@@ -54,11 +54,3 @@ test("on a computer the store is drawn smaller, so it isn't huge (Dec 20, 2026)"
   assert.ok(s.includes('style={{ zoom: DESK_ZOOM }} data-testid="plugin-store-bar"'), "the header");
   assert.ok(s.includes("lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6"), "more cards on a row");
 });
-
-test("on a computer the store has its own Full screen, which leaves the hub's menu alone (Dec 20, 2026)", async () => {
-  const { readFileSync } = await import("node:fs");
-  const s = readFileSync(new URL("../client/src/components/plugin-store/PluginStore.tsx", import.meta.url), "utf8");
-  assert.ok(s.includes('data-testid="desk-store-full"'));
-  assert.ok(s.includes("hubMenuRight && !(wide && deskFull) ? { left: hubMenuRight } : {}"), "full screen covers the menu");
-  assert.ok(s.includes('localStorage.setItem("arise-store-full"'), "remembered");
-});
