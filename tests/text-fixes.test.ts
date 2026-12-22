@@ -38,7 +38,9 @@ test("everyone reads the fixes; only the admin changes them", async () => {
 });
 
 test("every copy of the app applies them; only an admin sees Fix words; nothing is set as code", () => {
-  assert.match(read("client/src/App.tsx"), /<CallHost \/>\n\s+\{\/\* The admin's word fixes[^\n]*\*\/\}\n\s+<TextFixes \/>/);
+  const app = read("client/src/App.tsx");
+  assert.match(app, /<CallHost \/>\n\s+\{\/\* The admin's word fixes[^\n]*\*\/\}\n\s+<Suspense fallback=\{null\}><TextFixes \/><\/Suspense>/);
+  assert.match(app, /const TextFixes = lazy\(\(\) => import\("@\/components\/TextFixes"\)\);/, "not in the startup code");
   const c = read("client/src/components/TextFixes.tsx");
   assert.match(c, /if \(!user\?\.isAdmin \|\| hidden\) return null;/);
   assert.doesNotMatch(c, /innerHTML|dangerouslySetInnerHTML|eval\(/);
