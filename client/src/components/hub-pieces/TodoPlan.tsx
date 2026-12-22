@@ -13,11 +13,11 @@ import { NATIVE_NO_PURCHASE, isNativeApp } from "@/lib/nativeApp";
 import AllAccessOffer from "@/components/AllAccessOffer";
 import { PLUGIN_COUNT_LABEL } from "@shared/pluginStore";
 import { ALL_ACCESS } from "@shared/allAccess";
-import { AI_LIMIT, APPS_FULL, FREE_AI_TRIES, FREE_APPS, growsPastFree } from "@shared/todoPlan";
+import { AI_LIMIT, APPS_FULL, FREE_AI_TRIES, FREE_APPS, appsBlockedFor, appsFullFor, otherHubApps, type PlanApps, type PlanHub } from "@shared/todoPlan";
 import { AUTOMATIONS_FULL, FREE_AUTOMATIONS } from "@shared/automations";
 
 export type TodoPlan = {
-  unlimited: boolean; via: string | null; endsAt: string | null; apps: { work: number; life: number; limit: number | null };
+  unlimited: boolean; via: string | null; endsAt: string | null; apps: PlanApps;
   ai: { limit: number; used: number; left: number }; priceCents: number; yearlyCents: number | null; payment: boolean; paidByYou: boolean; paidProduct: "unlimited" | "unlimited_year" | "all_access" | null; allAccess?: boolean; fairUse: string;
   /** The website's free trial this account can still start (0 = none). */ trialDays?: number;
   /** Automations switched on in each hub (shared/automations.ts); limit null on Unlimited. */ automations?: { work: number; life: number; limit: number | null };
@@ -46,26 +46,16 @@ export function useTodoPlan(): TodoPlan | null {
   return plan;
 }
 
+/** Plugins in the other hubs: Free's 3 are across WorkHub, LifeHub and FamilyHub together (shared/todoPlan.ts). */
+export const otherApps = (plan: TodoPlan | null, hub: PlanHub) => otherHubApps(plan?.apps, hub);
 /**
  * Would this change add an app past Free's 3? `before` and `after` are this hub's app counts; the
- * other hub's comes from the plan. Before loading finishes, the local free allowance is enforced.
+ * other hubs' come from the plan. Before loading finishes, the local free allowance is enforced
+ * (never "still loading" as Unlimited, or a fast run of installs could slip past the 3).
  */
-export function appsBlocked(plan: TodoPlan | null, hub: "work" | "life", before: number, after: number): boolean {
-  if (plan?.unlimited || after <= before) return false;
-  // Before /api/todo-plan finishes, enforce the free allowance locally rather
-  // than allowing unlimited installs during a slow initial request. Paid accounts
-  // become unrestricted immediately when their entitlement is confirmed.
-  const other = plan ? (hub === "work" ? plan.apps.life : plan.apps.work) : 0;
-  return growsPastFree(before + other, after + other, plan?.apps.limit ?? FREE_APPS);
-}
+export const appsBlocked = (plan: TodoPlan | null, hub: PlanHub, before: number, after: number) => appsBlockedFor(plan, hub, before, after);
 /** Is a free account already at its 3 apps (counting this hub's `here` apps now)? */
-export function appsFull(plan: TodoPlan | null, hub: "work" | "life", here: number): boolean {
-  if (plan?.unlimited) return false;
-  // Do not treat "still loading" as Unlimited; otherwise a fast sequence of
-  // installs can slip well beyond the three-app allowance before the plan loads.
-  const other = plan ? (hub === "work" ? plan.apps.life : plan.apps.work) : 0;
-  return here + other >= (plan?.apps.limit ?? FREE_APPS);
-}
+export const appsFull = (plan: TodoPlan | null, hub: PlanHub, here: number) => appsFullFor(plan, hub, here);
 
 /** Watches every answer from the site: a "free plan is full" one opens the upgrade box. Installed once. */
 let watching = false;
@@ -206,7 +196,7 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
   );
 }
 /** Free or Unlimited, with the apps added across both hubs, for the Customize panel and the App Store. `hubApps` is this hub's count now. */
-export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: number }) {
+export function PlanCard({ hub, hubApps }: { hub: PlanHub; hubApps: number }) {
   const plan = useTodoPlan();
   if (!plan) return null;
   if (plan.unlimited) {
@@ -214,7 +204,7 @@ export function PlanCard({ hub, hubApps }: { hub: "work" | "life"; hubApps: numb
       <InfinityIcon className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1"><span className="block font-bold">Todo Super App Unlimited</span><span className="block text-xs text-violet-700">Every plugin in the Plugin Store · {plan.ai.left} AI uses left this month</span></span>
     </button>;
   }
-  const used = hubApps + (hub === "work" ? plan.apps.life : plan.apps.work);
+  const used = hubApps + otherApps(plan, hub);
   const limit = plan.apps.limit ?? FREE_APPS;
   const full = used >= limit;
   return <div className="mb-3 rounded-xl border border-slate-200 p-3 text-sm" data-testid="todo-plan-card">

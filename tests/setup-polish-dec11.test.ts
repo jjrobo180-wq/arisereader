@@ -25,7 +25,7 @@ test("the Unlimited box never opens by itself from a background save", () => {
     assert.doesNotMatch(s, /upgradeShownAt/, `${hub} still pops the box from its save guard`);
     assert.doesNotMatch(s, /queueMicrotask\(\(\) => openUpgrade/);
     // It still opens when the person taps Add on a 4th plugin.
-    assert.match(s, /appsFull\(todoPlan, "(life|work)", appsIn\("(life|work)", (data|workspace)\)\)\) \{ openUpgrade\("apps"\)/);
+    assert.match(s, /appsFull\(todoPlan, (planHub|"work"), appsIn\((planHub|"work"), (data|workspace)\)\)\) \{ openUpgrade\("apps"\)/);
   }
 });
 

@@ -127,7 +127,7 @@ import { cleanSpreadsheets, type Spreadsheet } from "@shared/sheetsApp";
 import { cleanDriveFiles } from "@shared/driveApp";
 import NotesKitApp from "@/components/plugin-kit/NotesKitApp";
 import { LEARNING_APPS, LearningIcon, openLearning, useLearningAccess } from "@/components/hub-pieces/LearningApps";
-import { PlanCard, UpgradeHost, appsBlocked, appsFull, openUpgrade, useTodoPlan } from "@/components/hub-pieces/TodoPlan";
+import { PlanCard, UpgradeHost, appsBlocked, appsFull, openUpgrade, otherApps, useTodoPlan } from "@/components/hub-pieces/TodoPlan";
 import { parentOf } from "@shared/appBundles";
 import { appsIn, countsAsApp, FREE_APPS } from "@shared/todoPlan";
 import { addDays, eventsOn, choreDoneOn, choreDueOn, choreOwner, toggleChore, cleanFamily, cleanSectionOrder, emptyFamily, FAMILY_SECTIONS, isCurrentFamily, isOn, orderedToggleable, TOGGLEABLE, ADD_ON_SECTIONS, type Family, type FamilySection } from "@shared/familyHub";
@@ -453,6 +453,8 @@ function OfficeAppIcon({ icon, className }: { icon: string; className?: string }
  *  (server/familySpace.ts). `onFamilyPeople` opens the family's people and code (pages/FamilyHub.tsx). */
 export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: "life" | "family" | `custom:${string}`; onFamilyPeople?: () => void } = {}) {
   const familySpace = space === "family";
+  /** Which hub's plugins this is, for Free's 3 (shared/todoPlan.ts): FamilyHub's count too since Dec 22, 2026. */
+  const planHub = familySpace ? "family" as const : "life" as const;
   /** One of your own hubs that's like LifeHub (shared/hubSpaces.ts, pages/HubSpacePage.tsx): its own saved things;
    *  the phone's reminders, widgets, the watch, email, Apple Reminders and Arise Link stay with LifeHub itself. */
   const customSpace = useHubSpace();
@@ -507,11 +509,13 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
       // Automations: a task just finished or added runs its rules here, the moment it happens (shared/automations.ts).
       if ((value as unknown) !== previous) { const ran = runOnChange("life", previous, value, today()); if (ran.fired.length) { value = ran.workspace; announceFired(ran.fired); } }
       const plan = todoPlanRef.current;
-      if ((value as unknown) === previous || !plan || plan.unlimited || familySpace) return value; // FamilyHub's plugins don't count against anyone's free plan
-      if (!appsBlocked(plan, "life", appsIn("life", previous), appsIn("life", value))) return value;
+      // Free's 3 plugins are across every hub, FamilyHub's included (Dec 22, 2026). Until the plan loads nothing is undone
+      // here (adding a plugin is still checked by appsFull, and the server checks every save).
+      if ((value as unknown) === previous || !plan || plan.unlimited) return value;
+      if (!appsBlocked(plan, planHub, appsIn(planHub, previous), appsIn(planHub, value))) return value;
       return previous;
     });
-  }, [rawSet, familySpace]);
+  }, [rawSet, planHub]);
   // Tagging people on to-dos (shared/taskTags.ts): the to-dos tagged here are kept up to date on the server, and what
   // tagged people did (a check, someone leaving) comes back onto them, whichever section is open.
   const tagTasks = useMemo(() => lifeTasksToWork(data.tasks), [data.tasks]);
@@ -1709,9 +1713,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
   const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
   const togglePlugin = (p: Plugin, on: boolean) => {
-        // Every plugin uses one of Free's 3, Health & Fitness trackers included (FamilyHub's don't count against anyone).
-        if (on && !familySpace && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
-        if (on && !familySpace && p.id === "life-cooked" && !todoPlan?.unlimited && !family.fitSplit) { openUpgrade("apps"); return; }
+        // Every plugin uses one of Free's 3, Health & Fitness trackers included, in FamilyHub too (Dec 22, 2026).
+        if (on && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return; }
+        if (on && p.id === "life-cooked" && !todoPlan?.unlimited && !family.fitSplit) { openUpgrade("apps"); return; }
         if (p.target.kind === "fitPart") {
           const id = p.id;
           setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, on) }));
@@ -1728,7 +1732,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           return;
         }
         // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
-        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return; }
         // A Kit plugin from WorkHub's shelf. LifeHub's own kits are sections and fall through to
         // setLifePlugin below, the same as before.
         if (p.target.kind === "kit") {
@@ -1979,7 +1983,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         const p = gallery.find((x) => x.id === id);
         if (!p) return { ok: false, label: "That plugin isn't in the gallery" };
         if (lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled) === on) return { ok: false, label: `${p.name} is already ${on ? "added" : "off"}` };
-        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, "life", appsIn("life", data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Todo Super App Unlimited adds every plugin.` }; }
+        if (on && countsAsApp("life", p, family) && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return { ok: false, label: `Couldn't add ${p.name}: Free has room for ${FREE_APPS} plugins. Todo Super App Unlimited adds every plugin.` }; }
         togglePlugin(p, on);
         return { ok: true, label: on ? `Added ${p.name} from the Plugin Store` : `Removed ${p.name} (its data is kept)` };
       },
@@ -2009,7 +2013,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
     <UpgradeHost hub="life" />
     <FeedbackHost hub={customSpace?.name ?? (familySpace ? "FamilyHub" : "LifeHub")} />
     <AutomationsHost hub={familySpace ? "family" : "life"} lists={data.lists} set={family.automations} onChange={(automations) => setFamily((f) => ({ ...f, automations }))} />
-    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn("life", data) - (todoPlan?.apps.work ?? 0))} lifeplanOn={isOn("lifeplan", family)} onClose={() => setSetupOpen(false)} />}
+    {setupOpen && <DuoSetup userId={user.id} layout={layout} setLayout={setLayout} plugins={pluginsFor("life", { teacher: user.role === "teacher" || !!user.isAdmin, arise: user.role === "teacher" || user.role === "parent" || !!user.isAdmin })} setFamily={setFamily as any} unlimited={!!todoPlan?.unlimited} room={Math.max(0, (todoPlan?.apps.limit ?? FREE_APPS) - appsIn(planHub, data) - otherApps(todoPlan, planHub))} lifeplanOn={isOn("lifeplan", family)} onClose={() => setSetupOpen(false)} />}
     {!setupOpen && setupChecked && <AppWalkthrough userId={user.id} hub="life" space={familySpace ? "family" : "life"} arise={user.role === "teacher" || user.role === "parent"}
       place={store ? "store" : kitOpen ? (/^(fit|pro):/.test(kitOpen) ? kitOpen : `kit:${kitOpen}`) : shown === "home" ? "home" : `section:${shown}`}
       onGallery={() => setStore(true)} onCustomize={(t) => { setCustomizeTab(t); setCustomizing(true); }} onNotificationSettings={() => { closeApps(); goSection("notifications"); }}
@@ -2114,7 +2118,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
           <FolderEditor layout={layout} setLayout={setLayout} makeId={makeId} items={sections.filter((x) => x !== "home").map((x) => ({ id: x, label: SECTION_INFO[x].label }))} />
         </> },
         { id: "more", label: "Plan & more", icon: <Sparkles />, content: <>
-          <PlanCard hub="life" hubApps={appsIn("life", data)} />
+          <PlanCard hub={planHub} hubApps={appsIn(planHub, data)} />
           <CustomizeGroup title="Saving & backup" help="Everything saves to your account by itself and stays the same on every device you sign in on. Changes made offline go up as soon as you're back online.">
             <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" onChange={event => void importData(event)} aria-label="Restore LifeHub backup" />
             <div className="flex flex-wrap gap-2"><button onClick={exportData} className={buttonClass + " border border-slate-200 bg-slate-50 text-slate-700"}><Download size={16} /> Back up</button><button onClick={() => fileInput.current?.click()} className={buttonClass + " border border-slate-200 bg-slate-50 text-slate-700"}><FileUp size={16} /> Restore</button></div>

@@ -29,14 +29,14 @@ test("pages picked inside Daily Reads stay on, each in the menu", () => {
   assert.equal(isOn("history", f), false);
 });
 
-test("the four still count as one of Free's plugins together", () => {
+test("each of the four is one of Free's plugins (Dec 22, 2026: every plugin counts)", () => {
   const one = lifeApps({ family: { sections: { news: true } } });
   const all = lifeApps({ family: { sections: { news: true, history: true, trending: true, dictionary: true } } });
-  assert.equal(all.length, one.length);
-  assert.equal(all.filter((a) => a === "section:dailyhub").length, 1);
+  assert.equal(all.length, one.length + 3);
+  assert.equal(all.filter((a) => a === "section:dailyhub").length, 0);
   const history = PLUGINS.find((p) => p.id === "life-history")!;
   const f = cleanFamily({ sections: { news: true } });
-  assert.equal(countsAsApp("life", history, f), false, "adding one beside another uses no new slot");
+  assert.equal(countsAsApp("life", history, f), true, "adding one beside another uses a slot too");
   assert.equal(countsAsApp("life", history, cleanFamily({ sections: {} })), true);
   assert.equal(countsAsApp("life", history), true);
 });

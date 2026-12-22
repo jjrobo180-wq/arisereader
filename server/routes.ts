@@ -1806,21 +1806,32 @@ export async function registerRoutes(
     familyOwner: (userId) => familyOf(userId),
     notify: (userId, message) => notifyUser(userId, message, "todo"),
   }, { ticker: process.env.NODE_ENV !== "test" });
-  app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace"], authMiddleware, async (req: any, res, next) => {
+  // FamilyHub's plugins count too (Dec 22, 2026), for everyone in the family: Free's 3 are across WorkHub, LifeHub and
+  // the family's FamilyHub together. A family whose owner is on Unlimited has an unlimited FamilyHub.
+  const familyHubApps = async (userId: number): Promise<number> => appsIn("family", (await readFamilyWorkspace(userId))?.workspace ?? null);
+  app.put(["/api/teacher-hub/workspace", "/api/arise-todo/workspace", "/api/family-space/workspace"], authMiddleware, async (req: any, res, next) => {
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
       const workspace = req.body?.workspace;
       if (!user || !workspace || typeof workspace !== "object") return next();
-      const hub = req.path.startsWith("/api/teacher-hub") ? "work" : "life";
-      const other = hub === "work" ? "life" : "work";
-      appCounts.delete(`${hub}:${Number(user.id)}`);
+      const id = Number(user.id);
+      const hub = req.path.startsWith("/api/teacher-hub") ? "work" : req.path.startsWith("/api/family-space") ? "family" : "life";
+      appCounts.delete(`${hub}:${id}`);
       const mine = appsIn(hub, workspace);
       // No apps in this hub: this save can't be adding one, so skip the lookups.
       if (mine === 0) return next();
       if ((await plans.todoUnlimited(user)).unlimited) return next();
-      const [before, otherSaved] = await Promise.all([savedHub(hub, Number(user.id)), savedHub(other, Number(user.id))]);
-      const otherApps = appsIn(other, otherSaved);
-      if (growsPastFree(appsIn(hub, before) + otherApps, mine + otherApps)) {
+      const owner = hub === "family" ? await familyOf(id) : null;
+      if (hub === "family") {
+        if (owner === null) return next(); // the family route answers "start or join a family first"
+        const ownerUser: any = owner === id ? null : await storage.getUser(owner).catch(() => null);
+        if (ownerUser && (await plans.todoUnlimited(ownerUser)).unlimited) return next();
+      }
+      const [work, life, family] = await Promise.all([savedHub("work", id), savedHub("life", id), readFamilyWorkspace(id).then((r) => r?.workspace ?? null)]);
+      const saved = { work: appsIn("work", work), life: appsIn("life", life), family: appsIn("family", family) };
+      const before = saved.work + saved.life + saved.family;
+      const after = before - saved[hub] + mine;
+      if (growsPastFree(before, after)) {
         return res.status(402).json({ code: APPS_FULL, limit: FREE_APPS, message: `The free plan includes up to ${FREE_APPS} plugins from the Plugin Store. Remove one, or get Todo Super App Unlimited ($${PLANS.allAccess.monthlyCents / 100} a month) for every app and AI.` });
       }
       next();
@@ -1836,14 +1847,15 @@ export async function registerRoutes(
     try {
       const user = req.adminPreview && req.realUser ? req.realUser : req.user;
       const id = Number(user.id);
-      const [plan, ai, work, life, payment, paidProduct] = await Promise.all([
+      const [plan, ai, work, life, family, payment, paidProduct] = await Promise.all([
         plans.todoUnlimited(user), plans.aiUsage(user), appsCount("work", id).catch(() => 0), appsCount("life", id).catch(() => 0),
-        plans.stripeReady(), plans.unlimitedPaidBy(id),
+        familyHubApps(id).catch(() => 0), plans.stripeReady(), plans.unlimitedPaidBy(id),
       ]);
       res.set("Cache-Control", "no-store");
       res.json({
         unlimited: plan.unlimited, via: plan.via, endsAt: plan.endsAt,
-        apps: { work, life, limit: plan.unlimited ? null : FREE_APPS },
+        // FamilyHub's plugins count toward Free's 3 too (Dec 22, 2026).
+        apps: { work, life, family, limit: plan.unlimited ? null : FREE_APPS },
         automations: { work: appCounts.get(`work:${id}`)?.auto ?? 0, life: appCounts.get(`life:${id}`)?.auto ?? 0, limit: plan.unlimited ? null : FREE_AUTOMATIONS },
         ai: { limit: ai.limit, used: ai.used, left: ai.left },
         // One paid plan, Todo Super App Unlimited ($10 a month on the website; the Apple subscription in the app).

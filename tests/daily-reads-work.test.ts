@@ -21,7 +21,7 @@ test("the four are WorkHub plugins too, premium, opening inside WorkHub", () => 
     assert.equal(p.shelf, "Daily reads");
   }
   const apps = workApps({ sheetsInstalled: ["work-news", "work-history", "work-trending", "work-dictionary"] });
-  assert.deepEqual(apps.filter((a) => a.startsWith("sheets:")), ["sheets:reads"], "together they count as one");
+  assert.deepEqual(apps.filter((a) => a.startsWith("sheets:")), ["sheets:work-news", "sheets:work-history", "sheets:work-trending", "sheets:work-dictionary"], "each one counts (Dec 22, 2026)");
 });
 
 test("WorkHub keeps its own reads, cleaned like LifeHub's", () => {
