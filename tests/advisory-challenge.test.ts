@@ -289,7 +289,7 @@ test("a parent's Overview has the teacher format: greeting, four counts, a list 
 test("admins have the admin console in the Reader's menu, one item per section", () => {
   const reader = read("client/src/pages/TeacherReader.tsx");
   // One short admin list: the teacher's menu, then just the console's sections, nothing twice.
-  assert.match(reader, /\(\["overview", "people", "schools", "library", "competitions", "releases", "inbox", "stats", "todo", "settings"\] as AdminSection\[\]\)/);
+  assert.match(reader, /\(\["overview", "people", "schools", "library", "competitions", "releases", "builder", "inbox", "stats", "todo", "settings"\] as AdminSection\[\]\)/);
   assert.match(reader, /\{user\.isAdmin && <>\n\s*<p [^>]*>Admin<\/p>/);
   assert.match(reader, /<AdminConsole night bare section=\{adminSection\}/);
   assert.match(reader, /\.\.\.\(user\.isAdmin \? \[null, \.\.\.ADMIN_MENU\] : \[\]\)/, "on a phone too");

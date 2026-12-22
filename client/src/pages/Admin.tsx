@@ -46,6 +46,8 @@ const AdminStats = lazy(() => import("@/components/admin/AdminStats"));
 const AdminCompetitions = lazy(() => import("@/components/admin/AdminCompetitions"));
 // Releases: TestFlight and App Review with buttons.
 const AdminReleases = lazy(() => import("@/components/admin/AdminReleases"));
+// The plugin builder: new Plugin Store plugins made here.
+const AdminPluginBuilder = lazy(() => import("@/components/admin/AdminPluginBuilder"));
 import {
   ActionMenu, AdminSection, CountBadge, EmptyState, INPUT_CLASS, PersonRow, SELECT_CLASS, SegmentedTabs, StatTile, StatusPill,
 } from "@/components/admin/AdminUi";
@@ -60,7 +62,7 @@ import InvitePrizesEditor from "@/components/InvitePrizesEditor";
 import FamilyEmailSettings from "@/components/FamilyEmailSettings";
 import { cn } from "@/lib/utils";
 import {
-  Users, KeyRound, Send, Trophy, Rocket, BookOpen, Eye, PlusCircle, ImagePlus, Mail, Inbox, X, ClipboardPaste, Copy, LogOut,
+  Users, KeyRound, Send, Trophy, Rocket, Puzzle, BookOpen, Eye, PlusCircle, ImagePlus, Mail, Inbox, X, ClipboardPaste, Copy, LogOut,
   MessageSquarePlus, CheckCircle2, Search, ChevronDown, ChevronLeft, ChevronRight, Building, FileQuestion, FileSearch,
   RotateCcw, Brain, Trash2, BarChart3, Gift, Check, ShieldCheck, Clock3, Archive, Printer, LayoutDashboard, ListTodo,
   GraduationCap, Library, Settings, BellRing, Megaphone, Gamepad2, Sparkles, MoreVertical, UserPlus, PartyPopper,
@@ -2553,6 +2555,7 @@ Generate exactly 10 questions.`;
     { id: "library", label: "Library", icon: Library },
     { id: "competitions", label: "Competitions", icon: Trophy },
     { id: "releases", label: "Releases", icon: Rocket },
+    { id: "builder", label: "Plugin builder", icon: Puzzle },
     { id: "schools", label: "Schools & plans", icon: School },
     { id: "settings", label: "Settings", icon: Settings },
   ];
@@ -4467,6 +4470,7 @@ Generate exactly 10 questions.`;
           )}
           {tab === "people" && peopleTabContent}
           {tab === "library" && libraryTab}
+          {tab === "builder" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminPluginBuilder token={token || getTokenFromCookie() || ""} /></Suspense>}
           {tab === "releases" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminReleases token={token || getTokenFromCookie() || ""} /></Suspense>}
           {tab === "competitions" && <Suspense fallback={<div className="h-40 animate-pulse rounded-2xl border border-card-border bg-card" />}><AdminCompetitions token={token || getTokenFromCookie() || ""} students={students} /></Suspense>}
           {tab === "schools" && schoolsTab}

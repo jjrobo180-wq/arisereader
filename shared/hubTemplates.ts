@@ -191,6 +191,14 @@ export function tableFromTemplate(t: HubTemplateDef, now = Date.now()): TableDoc
     views, viewId: views[0]?.id ?? "v-table", summaries: t.summaries.map((x) => ({ ...x })), createdAt: now, updatedAt: now,
   };
 }
+/** A table made in the admin's plugin builder (client/src/components/admin/AdminPluginBuilder.tsx) as a template for
+ *  the Plugin Store: its design and starting rows, with the store's words (Dec 22, 2026). */
+export function templateFromTable(id: string, table: TableDoc, meta: { tagline: string; description: string; category: string; hubs: ("life" | "family" | "work")[] }) {
+  return {
+    id, name: table.name, tagline: meta.tagline, description: meta.description, icon: table.icon, color: table.color, category: meta.category || "Everyday",
+    hubs: meta.hubs.length ? meta.hubs : (["life", "family", "work"] as ("life" | "family" | "work")[]), columns: table.columns, rows: table.rows, views: table.views, summaries: table.summaries,
+  };
+}
 /** An empty table to start from scratch. */
 export function blankTable(now = Date.now()): TableDoc {
   const cols: TCol[] = [{ id: "c-name", name: "Name", type: "text" }, { id: "c-status", name: "Status", type: "select", options: [{ name: "To do", color: "#64748b" }, { name: "Doing", color: "#2563eb" }, { name: "Done", color: "#16a34a" }] }, { id: "c-date", name: "Date", type: "date" }];
