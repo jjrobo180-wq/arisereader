@@ -4,7 +4,7 @@
 // them in its one dropdown without importing (and so eagerly loading) the admin console.
 import { BarChart3, BellRing, Brain, Gamepad2, Inbox, KeyRound, LayoutDashboard, Library, ListTodo, Mail, Megaphone, School, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 
-export type AdminSection = "overview" | "stats" | "todo" | "inbox" | "people" | "library" | "schools" | "settings" | "updates";
+export type AdminSection = "overview" | "stats" | "todo" | "inbox" | "people" | "library" | "competitions" | "schools" | "settings" | "updates";
 
 export const ADMIN_SECTIONS: { id: AdminSection; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -14,6 +14,8 @@ export const ADMIN_SECTIONS: { id: AdminSection; label: string; icon: LucideIcon
   { id: "inbox", label: "Inbox", icon: Inbox },
   { id: "people", label: "People", icon: Users },
   { id: "library", label: "Library", icon: Library },
+  // The admin's own competitions (Dec 22, 2026): goals, a leaderboard, an end date and a banner each.
+  { id: "competitions", label: "Competitions", icon: Trophy },
   { id: "schools", label: "Schools & plans", icon: School },
   { id: "settings", label: "Settings", icon: Settings },
 ];

@@ -12027,8 +12027,12 @@ Important:
   });
 
   // A short competition's own leaderboard (the Fall Break Competition): only points earned between its start and its end.
+  // The admin's own competitions (shared/customCompetitions.ts) are kept in app_settings and made in the admin console.
   registerTimedCompetitionRoutes(app, {
     now: () => Date.now(),
+    auth: authMiddleware,
+    getSetting: (key) => storage.getSetting(key),
+    saveSetting: (key, value) => storage.upsertSetting(key, value),
     loadRows: async (competition) => {
       const { startMs, endMs } = competitionWindow(competition);
       const from = new Date(startMs).toISOString(), to = new Date(endMs).toISOString();

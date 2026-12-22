@@ -13,6 +13,7 @@ import { EnglishExplorerBanner, useEnglishExplorer } from "@/components/EnglishE
 import { QuizReadyBanner } from "@/components/QuizReadyBanner";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import CompetitionBanners from "@/components/competitions/CompetitionBanners";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { useLocation } from "wouter";
@@ -1492,6 +1493,8 @@ export default function Library() {
         {/* Quizzes this student asked for that a teacher approved: shown first, until taken. */}
         {user?.role === 'student' && <QuizReadyBanner />}
         {/* The Advisory Challenge: this student's advisory's place. Tapping it opens the leaderboard. */}
+        {/* The admin's competitions this student is in: banner, goal and place (Admin → Competitions). */}
+        {user?.role === 'student' && !user.is_eye_gaze_user && <CompetitionBanners onOpen={(slug) => navigate(`/competitions/${slug}`)} />}
         {user?.role === 'student' && <TopReaderBanner onOpen={() => navigate("/leaderboard")} />}
         {user?.role === 'student' && <AdvisoryChallengeBanner onOpen={() => navigate("/leaderboard")} />}
         {/* English Explorer: only for students a teacher turned it on for. */}
