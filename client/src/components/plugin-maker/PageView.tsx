@@ -354,11 +354,11 @@ function HubAgenda({ b }: { b: Block }) {
 
 function DatabaseBlock({ b, recs, set, saveBlock }: { b: Block; recs: MakerRecord[]; set: SetRecs; saveBlock?: (b: Block) => void }) {
   const doc = useMemo(() => dbDoc(b, recs), [b, recs]);
-  const shape = (x: { columns: unknown; views: unknown; viewId: unknown; summaries: unknown; name: unknown }) => JSON.stringify([x.columns, x.views, x.viewId, x.summaries, x.name]);
+  const shape = (x: { columns: unknown; views: unknown; viewId: unknown; summaries: unknown; name: unknown; rules?: unknown }) => JSON.stringify([x.columns, x.views, x.viewId, x.summaries, x.name, x.rules ?? null]);
   return <div className="rounded-[var(--mk-r)] border border-[var(--mk-line)] bg-white p-3 text-slate-900 sm:p-4" data-light-island data-testid="page-database">
     <TableView compact table={doc} onChange={(next) => {
       set((all) => dbRecords(b, next.rows, all));
-      if (saveBlock && shape(next) !== shape(doc)) saveBlock({ ...b, title: (next.name || b.title).slice(0, 40), db: { ...b.db!, columns: next.columns, views: next.views, viewId: next.viewId, summaries: next.summaries } });
+      if (saveBlock && shape(next) !== shape(doc)) saveBlock({ ...b, title: (next.name || b.title).slice(0, 40), db: { ...b.db!, columns: next.columns, views: next.views, viewId: next.viewId, summaries: next.summaries, rules: next.rules } });
     }} />
     {!saveBlock && <p className="mt-2 text-[12px] text-slate-500">Rows you add are kept. Its columns and views are set by who made it.</p>}
   </div>;

@@ -1016,7 +1016,7 @@ export function pageFromTableTemplate(t: HubTemplateDef, now = Date.now()): Make
     layout: "page", cover: "accent", from: `t-${t.id}`.slice(0, 30).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
     blocks: [
       ...(t.description || t.tagline ? [{ id: "intro", type: "text", style: "p", text: t.description || t.tagline }] : []),
-      { id: "db", type: "database", title: t.name, db: { columns: t.columns, rows: t.rows, views: t.views, viewId: t.views[0]?.id, summaries: t.summaries } },
+      { id: "db", type: "database", title: t.name, db: { columns: t.columns, rows: t.rows, views: t.views, viewId: t.views[0]?.id, summaries: t.summaries, rules: t.rules } },
     ],
     actions: [], createdAt: now, updatedAt: now,
   });
