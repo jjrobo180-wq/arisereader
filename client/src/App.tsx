@@ -189,6 +189,8 @@ const LeaderboardPage = lazyPage(() => import("./pages/LeaderboardPage"));
 const StudentProgress = lazyPage(() => import("./pages/StudentProgress"));
 const Competition = lazyPage(() => import("./pages/Competition"));
 const TimedCompetition = lazyPage(() => import("./pages/TimedCompetition"));
+// The admin's own competitions (Admin → Competitions): a leaderboard page each.
+const CompetitionPage = lazyPage(() => import("./pages/CompetitionPage"));
 const Polls = lazyPage(() => import("./pages/Polls"));
 const EnglishExplorer = lazyPage(() => import("./pages/EnglishExplorer"));
 const Beginners = lazyPage(() => import("./pages/Beginners"));
@@ -961,6 +963,9 @@ function AppRoutes() {
       {/* A short competition with its own leaderboard: www.arisereader.com/#/fall-break */}
       <Route path="/fall-break">
         <TimedCompetition slug="fall-break" />
+      </Route>
+      <Route path="/competitions/:slug">
+        {(params: { slug: string }) => <CompetitionPage slug={params.slug} />}
       </Route>
       <Route path="/competition">
         {isEyeGazeStudent ? <Redirect to="/eye-gaze-games" replace /> : <Competition />}

@@ -41,7 +41,7 @@ type View = ReaderTab | "leaderboard" | "whatsnew" | "help" | "prizes" | "childr
 
 /** The admin console, as its own part of the menu (admins only). Its Overview is broken into one
  *  item per part, and the buttons that used to sit in the console's own header are items too. */
-const ADMIN_MENU: Array<{ id: View; label: string; icon: LucideIcon }> = (["overview", "people", "schools", "library", "inbox", "stats", "todo", "settings"] as AdminSection[])
+const ADMIN_MENU: Array<{ id: View; label: string; icon: LucideIcon }> = (["overview", "people", "schools", "library", "competitions", "inbox", "stats", "todo", "settings"] as AdminSection[])
   .map((id) => ADMIN_SECTIONS.find((a) => a.id === id)!).filter(Boolean)
   .map((a) => ({ id: `admin:${a.id}` as View, label: a.id === "schools" ? "Schools & plans" : a.label, icon: a.icon }));
 const ADMIN_PART_LABEL: Record<OverviewPart, string> = { home: "Overview", attention: "Needs attention", actions: "Quick actions", leaderboard: "Student leaderboard" };
