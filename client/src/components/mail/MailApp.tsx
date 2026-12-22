@@ -813,12 +813,13 @@ async function withCidPictures(html: string, m: MailMessage, api: MailApi): Prom
 const cidKey = (cid: string) => { let c = cid.replace(/[<>]/g, "").trim(); try { c = decodeURIComponent(c); } catch { /* as written */ } return c.toLowerCase(); };
 const cidsIn = (html: string) => new Set(Array.from(html.matchAll(/cid:([^"'\s)>]+)/gi), (m) => cidKey(m[1])));
 
-/** An email's own HTML, in a frame where it can't run anything; remote pictures wait until you allow them. */
+/** An email's own HTML, in a frame where it can't run anything. Pictures show, unless you turned on "Hide pictures"
+ *  in Settings; then they wait until you allow them. An email wider than the screen is shrunk to fit it. */
 function MailBody({ message, api, settings, saveSettings }: { message: MailMessage; api: MailApi; settings: MailSettings; saveSettings: (s: MailSettings, w?: string) => Promise<void> }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const swipe = useContext(SwipeContext);
   const [inline, setInline] = useState<Record<string, string>>({});
-  const [allow, setAllow] = useState(settings.loadImages || settings.imageSenders.includes(message.from.email));
+  const [allow, setAllow] = useState(!settings.hidePictures || settings.imageSenders.includes(message.from.email));
   const html = message.html || `<pre style="white-space:pre-wrap;font:inherit">${escapeHtml(message.text)}</pre>`;
   const remote = /<img[^>]+src=["']?https?:/i.test(html) || /url\(\s*['"]?https?:/i.test(html);
   // Pictures sent inside the email ("cid:") need the sign-in, so they are fetched here.
@@ -834,12 +835,30 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
   const doc = useMemo(() => {
     const body = html.replace(/cid:([^"'\s)>]+)/gi, (all, cid: string) => inline[cidKey(cid)] || all);
     const csp = `default-src 'none'; img-src data: blob:${allow ? " https: http:" : ""}; style-src 'unsafe-inline'${allow ? " https:" : ""}; font-src data:${allow ? " https:" : ""}; media-src data: blob:`;
-    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html{touch-action:pan-y pinch-zoom}html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}</style></head><body>${body}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>html{touch-action:pan-y pinch-zoom}html,body{margin:0;padding:0;background:#fff;color:#1f1f1f;font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif;overflow-wrap:anywhere}body{padding:4px 2px 12px}img{max-width:100%;height:auto}blockquote{margin:0 0 0 .8ex;border-left:2px solid #ddd;padding-left:1ex;color:#555}table{max-width:100%}a{color:#1a5fd0}pre{white-space:pre-wrap}#am-fit{min-width:0}</style></head><body><div id="am-fit">${body}</div></body></html>`;
   }, [html, inline, allow]);
   // Only ever grows to the email's height: an email sized to its window (height: 100%) would otherwise grow each time.
   const fit = () => {
     const f = ref.current; const d = f?.contentDocument;
     if (!f || !d?.body) return;
+    // An email laid out wider than the screen (most newsletters are 600px or more) is shrunk to fit, the way Apple Mail
+    // and Gmail do it: an iPhone can't scroll sideways inside the frame, so its right side was cut off. The email keeps
+    // its own width and is scaled down as a whole, and the frame takes the scaled height.
+    const box = d.getElementById("am-fit");
+    const room = d.body.clientWidth - 4;
+    if (box && room > 0) {
+      const natural = Math.max(Number(box.dataset.w || 0), box.scrollWidth);
+      if (natural > room + 1) {
+        const scale = Math.max(0.25, room / natural);
+        box.dataset.w = String(natural);
+        box.style.width = `${natural}px`;
+        box.style.transformOrigin = "0 0";
+        box.style.transform = `scale(${scale})`;
+        d.documentElement.style.overflow = "hidden";
+        f.style.height = `${Math.min(20000, Math.max(60, Math.ceil(box.offsetHeight * scale) + 16)) + 4}px`;
+        return;
+      }
+    }
     const want = Math.min(20000, Math.max(60, d.documentElement.scrollHeight));
     if (want > f.clientHeight + 1 || !f.style.height) f.style.height = `${want + 4}px`;
   };
@@ -855,6 +874,8 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => fit()) : null;
     ro?.observe(d.documentElement);
     if (d.body) ro?.observe(d.body);
+    const fitBox = d.getElementById("am-fit");
+    if (fitBox) ro?.observe(fitBox);
     const imgs = Array.from(d.images);
     for (const im of imgs) { im.addEventListener("load", fit); im.addEventListener("error", fit); }
     const late = [800, 2000, 5000].map((ms) => window.setTimeout(fit, ms));
@@ -869,7 +890,7 @@ function MailBody({ message, api, settings, saveSettings }: { message: MailMessa
   };
   useEffect(() => () => grow.current(), []);
   return <div className="am-body">
-    {remote && !allow && <p className="am-pics">Pictures in this email are hidden to protect your privacy. <button type="button" className="am-link" onClick={() => setAllow(true)}>Show pictures</button> · <button type="button" className="am-link" onClick={() => { setAllow(true); void saveSettings({ ...settings, imageSenders: [...settings.imageSenders, message.from.email] }, `Pictures from ${message.from.email} will always show`); }}>Always show from this sender</button></p>}
+    {remote && !allow && <p className="am-pics">Pictures are hidden (Hide pictures is on in Settings). <button type="button" className="am-link" onClick={() => setAllow(true)}>Show pictures</button> · <button type="button" className="am-link" onClick={() => { setAllow(true); void saveSettings({ ...settings, imageSenders: [...settings.imageSenders, message.from.email] }, `Pictures from ${message.from.email} will always show`); }}>Always show from this sender</button></p>}
     <iframe ref={ref} title={message.subject || "Email"} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={doc} onLoad={onFrameLoad} className="am-frame" />
   </div>;
 }
@@ -1237,7 +1258,7 @@ function MailSettingsPanel({ home, api, save, reload }: { home: MailHome; api: M
     <div className="am-set-group">
       <h3>Inbox</h3>
       <label className="am-check-row"><input type="checkbox" checked={draft.tabs} onChange={(e) => set({ tabs: e.target.checked })} />Split the inbox into Primary, Updates and Promotions</label>
-      <label className="am-check-row"><input type="checkbox" checked={draft.loadImages} onChange={(e) => set({ loadImages: e.target.checked })} />Always show pictures in emails (otherwise you're asked, to block trackers)</label>
+      <label className="am-check-row"><input type="checkbox" checked={draft.hidePictures} onChange={(e) => set({ hidePictures: e.target.checked })} />Hide pictures until I ask (stops senders seeing that you opened their email)</label>
       <label className="am-set"><span>Undo send</span><select className="am-input" value={draft.undoSeconds} onChange={(e) => set({ undoSeconds: Number(e.target.value) })}>{[0, 5, 10, 20, 30].map((n) => <option key={n} value={n}>{n ? `${n} seconds` : "Off"}</option>)}</select></label>
     </div>
     <div className="am-set-group">

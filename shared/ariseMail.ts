@@ -120,8 +120,10 @@ export type MailSettings = {
   tabs: boolean;
   /** Show a summary line at the top of long emails. */
   conversation: boolean;
-  /** Remote pictures in emails load only after you ask, per sender. */
-  loadImages: boolean;
+  /** Pictures in emails show unless you turn this on (the owner, Dec 22, 2026: hidden pictures were "annoying").
+   *  On, pictures from the web wait until you ask (they can tell a sender you opened the email), except from the
+   *  senders in imageSenders. The older loadImages setting is gone: everyone starts with pictures showing. */
+  hidePictures: boolean;
   imageSenders: string[];
   /** Which new mail rings this phone (Dec 13, 2026). Kept here, with the rest of Mail's settings, so Mail's Settings
    *  and the hub's Notifications page change the same thing. */
@@ -371,7 +373,7 @@ export function applyRules(s: MailSummary, settings: Pick<MailSettings, "rules" 
 
 export const DEFAULT_SETTINGS: MailSettings = {
   name: "", signature: "", accounts: [], labels: [], rules: [], blocked: [], templates: [],
-  vacation: { on: false, subject: "Away", message: "" }, undoSeconds: 10, tabs: true, conversation: true, loadImages: false, imageSenders: [],
+  vacation: { on: false, subject: "Away", message: "" }, undoSeconds: 10, tabs: true, conversation: true, hidePictures: false, imageSenders: [],
   notify: DEFAULT_MAIL_NOTIFY,
 };
 
@@ -417,7 +419,7 @@ export function cleanSettings(raw: unknown): MailSettings {
     undoSeconds: [0, 5, 10, 20, 30].includes(Number(d.undoSeconds)) ? Number(d.undoSeconds) : 10,
     tabs: d.tabs !== false,
     conversation: d.conversation !== false,
-    loadImages: d.loadImages === true,
+    hidePictures: d.hidePictures === true,
     imageSenders: splitAddresses(Array.isArray(d.imageSenders) ? d.imageSenders : []).slice(0, 2000),
     notify: cleanMailNotify(d.notify),
   };
