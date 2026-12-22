@@ -12,6 +12,7 @@ import { registerDriveAppRoutes } from "./driveApp";
 import { describeWithOpenAI, registerMemoriesRoutes } from "./memories";
 import { registerFamilyPhotosRoutes } from "./familyPhotos";
 import { registerLocalRoutes } from "./local";
+import { registerRoadTripRoutes } from "./roadTrip";
 import { registerLessonShareRoutes } from "./lessonShare";
 import { registerParaTeamRoutes, supabaseParaDb } from "./paraTeam";
 import { nameKey, registerAccountMergeRoutes, supabaseMergeDb, type Candidate } from "./accountMerge";
@@ -1769,7 +1770,7 @@ export async function registerRoutes(
     return n;
   };
   // AI off (shared/aiOff.ts): an account that switched the AI off is never sent to it, from any hub or phone.
-  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/arise-todo/grade/label", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, aiOffGuard);
+  app.post(["/api/teacher-hub/import", "/api/teacher-hub/import/minutes", "/api/hub-chat", "/api/assistant", "/api/arise-todo/food/estimate", "/api/arise-todo/grade/label", "/api/life-plan/build", "/api/accountability/ai/worksheet", "/api/accountability/ai/quiz", "/api/quizzes/ai", "/api/road-trip/pack", "/api/road-trip/story", "/api/sleep-finder/ask", "/api/comprehension/review/:id/suggest"], authMiddleware, aiOffGuard);
   registerAiOffRoutes(app, authMiddleware);
   // Ari with the person's own OpenAI key (server/ownAiKey.ts) isn't counted against Arise's AI uses: OpenAI bills them.
   const ownKeyDeps = { getSetting: (key: string) => storage.getSetting(key), setSetting: (key: string, value: string) => storage.upsertSetting(key, value) };
@@ -2154,6 +2155,8 @@ export async function registerRoutes(
     nameOf: async (id) => { const u: any = await storage.getUser(id).catch(() => null); return String(u?.displayName || u?.display_name || u?.username || ""); },
     notify: (userId, m) => notifyUser(userId, m),
   });
+  // Arise Arcade's Road trip games (server/roadTrip.ts): fresh questions, and Roadside History's stories, metered.
+  registerRoadTripRoutes(app, authMiddleware, { aiMeter: plans.aiMeter });
   // Arise Local (server/local.ts): places near you from OpenStreetMap, Arise's own reviews, and plan-a-day with Ari.
   registerLocalRoutes(app, authMiddleware, {
     getAdminSupabase, aiMeter: plans.aiMeter, kv: supabaseKV(getAdminSupabase),

@@ -5,9 +5,10 @@
 // any size, weigh nothing and need no pictures.
 import { GAME_INFO as ARCADE_INFO } from "./catalog";
 import { HAVEN_CITY } from "./hubArcade";
+import { ROAD_GAME_INFO } from "./roadTrip";
 
-/** The arcade's games and the hubs' open worlds. */
-const GAME_INFO = { ...ARCADE_INFO, [HAVEN_CITY.id]: HAVEN_CITY };
+/** The arcade's games, the hubs' open worlds and the Road trip games. */
+const GAME_INFO = { ...ARCADE_INFO, [HAVEN_CITY.id]: HAVEN_CITY, ...ROAD_GAME_INFO };
 
 const INK = "#1d1d1f";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Inter, Roboto, sans-serif";
@@ -251,8 +252,41 @@ const QUIZ: Record<string, [string, string[], string]> = {
 };
 
 /** Every game's scene, mid-play. */
+/* ---------- the Road trip games (Dec 21, 2026): a question being read aloud in the car, mid-game ---------- */
+function voiceCard(said: string, answer: string, accent: string, scores = "Maya 7 · Jordan 4"): Scene {
+  return { w: 280, h: 214, draw: () => {
+    const lines = wrap(said, 27);
+    let s = `<rect width="280" height="214" rx="16" fill="#fff" stroke="${INK}" stroke-width="1.8"/>`;
+    s += `<g transform="translate(16 14)"><rect width="30" height="30" rx="9" fill="${accent}"/><path d="M9 12h4l5-4v14l-5-4H9z" fill="#fff"/><path d="M21 11c2 2 2 6 0 8" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/></g>`;
+    s += `<text x="54" y="34" font-family="${FONT}" font-size="12" font-weight="800" fill="#8a8a94">${esc(scores)}</text>`;
+    s += lines.map((l, i) => `<text x="18" y="${74 + i * 21}" font-family="${FONT}" font-size="16" font-weight="800" fill="${INK}">${esc(l)}</text>`).join("");
+    const bars = [10, 22, 14, 30, 18, 26, 12, 20, 8];
+    s += bars.map((h, i) => `<rect x="${22 + i * 9}" y="${176 - h / 2}" width="5" height="${h}" rx="2.5" fill="${accent}"/>`).join("");
+    s += `<rect x="116" y="158" width="148" height="36" rx="18" fill="#22a05a" stroke="#167a42" stroke-width="1.5"/><text x="190" y="181" text-anchor="middle" font-family="${FONT}" font-size="${answer.length > 13 ? 12.5 : 15}" font-weight="800" fill="#fff">${esc(answer)}</text>`;
+    return s;
+  } };
+}
+const ROAD: Record<string, Scene> = {
+  road_mix: voiceCard("Clue one: a 1975 summer movie that made people afraid of the ocean.", "Jaws! +3", "#4f46e5"),
+  road_songs: voiceCard("Clue two: it's the first rap song to win the Oscar for Best Original Song.", "Lose Yourself", "#db2777"),
+  road_lyrics: voiceCard("Finish the line: take me out to the ball game, take me out with the…", "crowd!", "#ea580c", "Sing-along · 6 in a row"),
+  road_movies: voiceCard("Clue one: a 1985 comedy about a teenager stuck in 1955.", "Back to the Future", "#0f766e"),
+  road_people: voiceCard("Who am I? I commanded Apollo 11.", "Neil Armstrong", "#7c3aed"),
+  road_history: voiceCard("Juneteenth marks the day news of freedom reached which state?", "Texas", "#b45309"),
+  road_facts: voiceCard("Fact or fiction? Octopuses have three hearts.", "Fact!", "#0284c7"),
+  road_roadside: { w: 300, h: 230, draw: () => {
+    let t = `<rect width="300" height="230" rx="16" fill="#d9f0dc" stroke="${INK}" stroke-width="1.6"/>`;
+    t += `<path d="M0 60 C 70 40, 110 110, 180 90 S 280 40, 300 70" stroke="#7cc4e8" stroke-width="14" fill="none"/>`;
+    t += `<path d="M40 230 C 80 170, 120 150, 160 120 S 230 60, 270 0" stroke="#3f4655" stroke-width="30" fill="none" stroke-linecap="round"/><path d="M40 230 C 80 170, 120 150, 160 120 S 230 60, 270 0" stroke="#fde047" stroke-width="3" stroke-dasharray="14 12" fill="none"/>`;
+    t += `<g transform="translate(150 54)"><path d="M0 34 C -18 14, -16 -6, 0 -6 S 18 14, 0 34 Z" fill="#e5484d" stroke="${INK}" stroke-width="1.8"/><circle cx="0" cy="6" r="6" fill="#fff"/></g>`;
+    t += `<g transform="translate(14 140)"><rect width="196" height="74" rx="12" fill="#fff" stroke="${INK}" stroke-width="1.6"/><text x="12" y="24" font-family="${FONT}" font-size="11" font-weight="800" fill="#166534">NOW PASSING</text><text x="12" y="44" font-family="${FONT}" font-size="15" font-weight="900" fill="${INK}">Selma, Alabama</text><text x="12" y="62" font-family="${FONT}" font-size="11.5" font-weight="700" fill="#5a5a63">The bridge where history marched</text></g>`;
+    return t;
+  } },
+};
+
 export function coverScene(gameId: string): Scene | null {
   if (BOARD[gameId]) return BOARD[gameId];
+  if (ROAD[gameId]) return ROAD[gameId];
   const q = QUIZ[gameId], g = GAME_INFO[gameId];
   return q && g ? quiz(q[0], q[1], q[2], g.color) : null;
 }

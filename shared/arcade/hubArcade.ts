@@ -4,6 +4,7 @@
 // together under Games in the hub's menu, and counted in the store's plugin total. A game opens inside the hub
 // (ProApps.tsx "#/pro?app=game-<id>", components/arcade-hub/ArcadeApp.tsx).
 import { CATEGORIES, GAMES, type CategoryId, type GameInfo } from "./catalog";
+import { ROAD_GAMES } from "./roadTrip";
 
 /** The store's name for the section (and the old all-games plugin, retired Dec 16, 2026). */
 export const ARCADE_NAME = "Arise Arcade";
@@ -37,13 +38,13 @@ export const HAVEN_CITY: GameInfo = {
   ],
 };
 export const HUB_WORLDS: readonly GameInfo[] = [HAVEN_CITY];
-/** Every game in the hubs: the open worlds first, then Arise Reader's arcade games. */
-export const HUB_GAMES: readonly GameInfo[] = [...HUB_WORLDS, ...GAMES];
+/** Every game in the hubs: the open worlds first, the Road trip games (Dec 21, 2026), then Arise Reader's arcade games. */
+export const HUB_GAMES: readonly GameInfo[] = [...HUB_WORLDS, ...ROAD_GAMES, ...GAMES];
 export const HUB_GAME_INFO: Readonly<Record<string, GameInfo>> = Object.fromEntries(HUB_GAMES.map((g) => [g.id, g]));
 /** An open world (it opens its city), not a game played as a match. */
 export const isWorldGame = (gameId: string) => HUB_WORLDS.some((g) => g.id === gameId);
-/** The hubs' shelves, in order: open worlds, then the arcade's own. */
-export const HUB_SHELF_ORDER: readonly CategoryId[] = ["worlds", ...CATEGORIES.map((c) => c.id)];
+/** The hubs' shelves, in order: open worlds, Road trip, then the arcade's own. */
+export const HUB_SHELF_ORDER: readonly CategoryId[] = ["worlds", "road", ...CATEGORIES.map((c) => c.id)];
 
 /** A game's id in links and plugin ids: hyphens, since links only allow letters, digits and hyphens (word_tiles → word-tiles). */
 export const gameSlug = (gameId: string) => gameId.replace(/_/g, "-");
@@ -75,6 +76,7 @@ export const GAME_SHELF: Record<CategoryId, { title: string; note: string }> = {
   words: { title: "Word games", note: "Spelling, meaning and grammar" },
   learn: { title: "Math and trivia", note: "Fast facts and numbers" },
   worlds: { title: "Open worlds", note: "Drive, explore and hang out" },
+  road: { title: "Road trip", note: "Hands-free games and stories for the car" },
 };
 export const GAME_SHELVES: readonly string[] = HUB_SHELF_ORDER.map((c) => GAME_SHELF[c].title);
 

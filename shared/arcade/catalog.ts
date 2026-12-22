@@ -1,7 +1,8 @@
 // Display info for every arcade game (shared by the client UI and the server).
 
-/** "worlds": the hubs' open-world games (shared/arcade/hubArcade.ts HUB_WORLDS), not in Arise Reader's Arcade. */
-export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn" | "worlds";
+/** "worlds": the hubs' open-world games (shared/arcade/hubArcade.ts HUB_WORLDS), and "road": the hubs' Road trip games
+ *  (shared/arcade/roadTrip.ts), neither in Arise Reader's Arcade. */
+export type CategoryId = "board" | "quick" | "brain" | "cards" | "words" | "learn" | "worlds" | "road";
 
 export const CATEGORIES: { id: CategoryId; name: string; emoji: string; blurb: string; color: string }[] = [
   { id: "board", name: "Board Classics", emoji: "♟️", blurb: "Timeless strategy games", color: "#3b82f6" },
@@ -27,6 +28,8 @@ export type GameInfo = {
   color: string;
   minutes: number;
   isNew?: boolean;
+  /** A premium game (the Road trip shelf): its fresh rounds come with Todo Super App Unlimited. */
+  premium?: boolean;
 };
 
 export const GAMES: GameInfo[] = [

@@ -43,7 +43,9 @@ test("every plugin the store shows has real screenshots, and every file is there
   // Arise Tips (Dec 20, 2026) is new: its real screenshots are taken by script/pluginShots/capture.mjs once the
   // build with it is live. Until then the store shows its drawn App Store-style screenshots (shared/pluginShots.ts).
   // Haven City (Dec 21, 2026) too: its real screenshots are taken from the 3D city once it's live in the hubs.
-  const NOT_YET = new Set(["life-arise-tips", "work-arise-tips", "life-game-haven-city", "work-game-haven-city"]);
+  // The Road trip games (Dec 21, 2026) too: their real screenshots are taken once the build with them is live.
+  const ROAD = ["mix", "songs", "lyrics", "movies", "people", "history", "facts", "roadside"].flatMap((m) => [`life-game-road-${m}`, `work-game-road-${m}`]);
+  const NOT_YET = new Set(["life-arise-tips", "work-arise-tips", "life-game-haven-city", "work-game-haven-city", ...ROAD]);
   const missing = shown.filter((p) => !pluginShotUrls(p.id).length && !NOT_YET.has(p.id)).map((p) => p.id);
   assert.deepEqual(missing, [], `no real screenshots: ${missing.join(", ")}`);
   for (const [key, n] of Object.entries(PLUGIN_SHOT_COUNT)) {

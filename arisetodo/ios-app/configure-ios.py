@@ -35,11 +35,11 @@ KEYS = {
     "NSCameraUsageDescription": f"{NAME} uses the camera for video calls in Arise Chat, to scan barcodes, and to take photos you add to your notes, tasks and posts.",
     "NSPhotoLibraryUsageDescription": f"{NAME} lets you pick photos to add to your notes, tasks and posts.",
     "NSPhotoLibraryAddUsageDescription": f"{NAME} saves pictures you choose to your photo library.",
-    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone for voice and video calls in Arise Chat, when you talk to Arise Intelligence, or when you choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
-    "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing.",
+    "NSMicrophoneUsageDescription": f"{NAME} uses the microphone for voice and video calls in Arise Chat, when you talk to Arise Intelligence, when you answer out loud in the Road trip games in Arise Arcade, or when you choose to record a voice note or a meeting in Notes, or the sound of a video for your trainer.",
+    "NSSpeechRecognitionUsageDescription": f"{NAME} turns what you say to Arise Intelligence into text, so you can talk to it instead of typing, and hears your answers in the Road trip games in Arise Arcade.",
     # Siri knows the app by these names too: "Hey Siri, ask Arise Intelligence" (native/arise-intents/AriseShortcuts.swift).
     "INAlternativeAppNames": [{"INAlternativeAppName": "Arise Intelligence"}, {"INAlternativeAppName": "Arise"}],
-    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location in the plugins that need it, like weather, mileage and places near you in Arise Local, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety, to share where you are with the family members in your FamilyHub.",
+    "NSLocationWhenInUseUsageDescription": f"{NAME} uses your location in the plugins that need it, like weather, mileage and places near you in Arise Local, to tell stories about the places you drive through in Roadside History, to open the hub you chose for a place, and, if you turn on location sharing in Family Safety, to share where you are with the family members in your FamilyHub.",
     # Family Safety (shared/familySafety.ts LOCATION_ALWAYS_REASON, native/arise-location): only after the person turns
     # sharing on for themselves. The same sentence for both keys (the older key is read by older iOS versions).
     "NSLocationAlwaysAndWhenInUseUsageDescription": ALWAYS_REASON,

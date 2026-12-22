@@ -26,6 +26,7 @@ import { MEDIA_PLUGINS } from "./mediaPlugins";
 import { KIT_WORK_INDEX } from "./kitIndex";
 import { GAMES, type GameInfo } from "./arcade/catalog";
 import { GAMES_CATEGORY, GAME_SHELF, HUB_WORLDS, gameHref, gameOfPlugin, gamePluginId } from "./arcade/hubArcade";
+import { ROAD_GAMES, isRoadside } from "./arcade/roadTrip";
 
 export type PluginHub = "work" | "life";
 
@@ -306,13 +307,25 @@ const CLASSROOM_APPS: readonly Plugin[] = [
  *  separately like the other plugins"). Added one at a time, they sit together under Games in the hub's menu and
  *  open inside the hub (ProApps.tsx "game-<id>"). They're the store's third kind, after Premium and Mini ("game"),
  *  and count toward the plugin total. Play the computer or someone you know; never Reader's students (shared/arcade/pools.ts). */
-const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
+const GAME_PLUGINS = (hub: PluginHub): Plugin[] => [...HUB_WORLDS.map((g) => WORLD_PLUGIN(hub, g)), ...ROAD_GAMES.map((g) => ROAD_PLUGIN(hub, g)), ...GAMES.map((g): Plugin => ({
   id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.name,
   description: `${g.blurb} ${g.how.join(" ")} Play the computer on Easy, Medium or Hard, or challenge someone you know in Arise (your Chat, teams and family); they get a notification. About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game.`,
   features: [...(g.blurb.length <= 48 ? [g.blurb.replace(/[.!]$/, "")] : []), "Play the computer: Easy, Medium or Hard", "Challenge family and friends in Arise", `About ${g.minutes} ${g.minutes === 1 ? "minute" : "minutes"} a game`],
   category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
   target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
 }))];
+/** A Road trip game as a plugin (Dec 21, 2026): premium, hands-free, played out loud in the car. */
+const ROAD_PLUGIN = (hub: PluginHub, g: GameInfo): Plugin => ({
+  id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.tagline,
+  description: isRoadside(g.id)
+    ? `${g.blurb} ${g.how.join(" ")} Stories come from Wikipedia and the news about the places around you, read aloud, with their sources on screen. Premium: every story is written fresh for where you are, with Todo Super App Unlimited.`
+    : `${g.blurb} ${g.how.join(" ")} Up to six players, each answering out loud on their turn, with scores read aloud. Premium: new questions every round with Todo Super App Unlimited, so a long drive never repeats.`,
+  features: isRoadside(g.id)
+    ? ["Stories about the place you're driving through, every few miles", "History, civil rights, famous people, news and landmarks", "Hands-free: say “tell me more”, “next” or “pause”", "Every story shows its sources", "Premium"]
+    : ["Hands-free: questions read aloud, answers said out loud", "Up to six players taking turns", "Say “repeat”, “hint” or “skip” any time", "New questions every round", "Premium"],
+  category: GAMES_CATEGORY, icon: "Gamepad2", color: g.color,
+  target: { kind: "officeApp", id: gamePluginId(hub, g.id), href: gameHref(g.id) },
+});
 /** An open world as a game plugin (Haven City, Dec 21, 2026): the hubs' own city, full screen. */
 const WORLD_PLUGIN = (hub: PluginHub, g: GameInfo): Plugin => ({
   id: gamePluginId(hub, g.id), hub, name: g.title, tagline: g.tagline,

@@ -42,7 +42,7 @@ export default function ArcadeShelf({ plugins, query, action, onOpen, ring = "" 
               </span>
             </button>
             <span className="flex items-center justify-between gap-2 px-3 pb-3 pt-2">
-              <span className="text-[12px] font-medium text-[var(--s-faint)]">{g.category === "worlds" ? "Open world" : `${g.minutes} min`}</span>
+              <span className="text-[12px] font-medium text-[var(--s-faint)]">{g.category === "worlds" ? "Open world" : g.category === "road" ? "Premium · hands-free" : `${g.minutes} min`}</span>
               {action(p)}
             </span>
           </li>)}
