@@ -49,6 +49,8 @@ export default function SignIn() {
   const [showAccounts, setShowAccounts] = useState(false);
   const [showSamples, setShowSamples] = useState(false);
   const adult = who === "adult";
+  // arisereader.com, teachers and parents: Arise Reader now opens as a plugin inside their hub.
+  const readerAdult = adult && !onTodo;
   // "Student sign in" and "Sign in" links switch the tab even when this screen is already open.
   useEffect(() => {
     const sync = () => setWho(!onTodo && /[?&]as=student(?:&|$)/.test(window.location.hash) ? "student" : "adult");
@@ -205,7 +207,7 @@ export default function SignIn() {
     // arisetodo.com: the homepage's dark look (signin-night.css) and its plain "Todo Super App" name, no icon.
     <div className={`min-h-[100dvh] bg-[#f8f9ff] text-[#19203b]${onTodo ? " signin-night" : ""}`} style={{fontFamily:"'DM Sans',system-ui,sans-serif"}}>
       <header className="border-b border-[#e8eafb] bg-white/90 backdrop-blur-lg">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+        <div className={`mx-auto flex ${readerAdult ? "max-w-7xl" : "max-w-6xl"} flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8`}>
           {onTodo ? (
             <button type="button" onClick={goHome} className="text-left text-[22px] font-extrabold leading-none tracking-[-.04em]" aria-label="Todo Super App home" data-testid="todo-signin-name">
               Todo <span className="font-semibold text-[#9a9aa5]">Super App</span>
@@ -216,7 +218,7 @@ export default function SignIn() {
             <span className="grid grid-cols-1 h-11 w-11 place-items-center rounded-2xl bg-[#5b53df] text-white shadow-md shadow-violet-200"><BookOpen size={24} strokeWidth={2.3}/></span>
             <span>
               <span className="block text-[19px] font-black leading-tight tracking-[-.05em]">A.R.I.S.E.</span>
-              <span className="block text-[10px] font-bold uppercase tracking-[.13em] text-[#717a95]">Reader · WorkHub · LifeHub</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[.13em] text-[#717a95]">Reader · now in the Todo Super App</span>
             </span>
           </button>
           )}
@@ -226,7 +228,8 @@ export default function SignIn() {
         </div>
       </header>
 
-      <main className="relative mx-auto grid grid-cols-1 min-h-[calc(100dvh-83px)] w-full max-w-6xl items-center gap-12 overflow-hidden px-5 py-12 sm:px-8 lg:grid-cols-[minmax(0,1fr)_450px] lg:gap-20 lg:py-16">
+      <main className={`relative mx-auto grid grid-cols-1 min-h-[calc(100dvh-83px)] w-full items-center overflow-hidden px-5 py-12 sm:px-8 lg:py-16 ${readerAdult ? "max-w-7xl gap-10 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-14" : "max-w-6xl gap-12 lg:grid-cols-[minmax(0,1fr)_450px] lg:gap-20"}`}>
+        {readerAdult ? <ReaderMovedPanel /> : (
         <section className="relative order-2 max-w-xl lg:order-1">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#dcd7fd] bg-[#eeebff] px-4 py-2 text-[11px] font-black uppercase tracking-[.12em] text-[#6257d7]">
             <Sparkles size={15}/> {onTodo ? "One sign-in for everyone" : adult ? "One sign-in for teachers and families" : "Your reading adventure awaits"}
@@ -237,8 +240,6 @@ export default function SignIn() {
           <p className="mt-6 max-w-md text-base font-medium leading-8 text-[#68728b] sm:text-lg">
             {onTodo
               ? "Your Work and Life hubs, for anyone: home, family, work, school and everything in between. Already use Arise Reader? Same username and password."
-              : adult
-              ? "Teachers open Arise WorkHub. Parents open Arise LifeHub. Same username and password on arisereader.com and arisetodo.com."
               : "Your books, quizzes, rewards, and favorite learning spaces are all right where you left them."}
           </p>
           <div className="mt-10 grid grid-cols-1 max-w-lg gap-4 sm:grid-cols-2">
@@ -255,8 +256,9 @@ export default function SignIn() {
           </div>
           <p className="mt-7 flex items-start gap-2 text-xs font-semibold text-[#7d839d]"><Check size={16} className="mt-0.5 shrink-0 text-[#409b72]"/> Designed for students, educators, families, and every kind of learner.</p>
         </section>
+        )}
 
-        <section className="relative order-1 z-10 lg:order-2">
+        <section className={`relative order-1 z-10 ${readerAdult ? "lg:order-1" : "lg:order-2"}`}>
           <div className="pointer-events-none absolute -inset-5 -z-10 rounded-[40px] bg-gradient-to-br from-[#e5ddff] via-[#f4f1ff] to-[#dcf8f9] blur-lg"/>
           <div className="rounded-[28px] border border-[#e3e5f6] bg-white p-6 shadow-[0_24px_70px_rgba(65,51,139,.10)] sm:p-8">
             {codeFor ? (
@@ -328,7 +330,7 @@ export default function SignIn() {
             <div className="mb-7">
               <p className="text-xs font-black uppercase tracking-[.13em] text-[#695ede]">{onTodo ? "Todo Super App" : adult ? "Teachers and parents" : "Student sign in"}</p>
               <h2 className="mt-2 text-3xl font-black tracking-[-.045em]">Sign in</h2>
-              <p className="mt-2 text-sm text-[#737b94]">{onTodo ? "Your hubs open as soon as you sign in." : adult ? "Your hub opens as soon as you sign in." : "Use the username and password from your teacher or parent."}</p>
+              <p className="mt-2 text-sm text-[#737b94]">{onTodo ? "Your hubs open as soon as you sign in." : adult ? "Teachers and parents: Arise Reader is now a plugin in your hub. Sign in and you'll find it there." : "Use the username and password from your teacher or parent."}</p>
             </div>
             <form onSubmit={handleLogin} className="space-y-5">
               <div>
@@ -408,5 +410,44 @@ export default function SignIn() {
         </section>
       </main>
     </div>
+  );
+}
+
+/** arisereader.com, teachers and parents: what changed, and a drawing of the hub with the Arise Reader
+ *  plugin open, so people can see where it went. */
+function ReaderMovedPanel() {
+  const rail = ["To-dos", "Calendar", "Notes"];
+  return (
+    <section className="relative order-2 lg:order-2" aria-labelledby="reader-moved">
+      <div className="rounded-[32px] bg-[#eeecff] p-6 sm:p-10">
+        <p className="text-xs font-black uppercase tracking-[.14em] text-[#5b53df]">What's new</p>
+        <h1 id="reader-moved" className="mt-3 max-w-xl text-3xl font-black leading-[1.08] tracking-[-.045em] sm:text-[40px]">Your reading tools now sit next to everything else.</h1>
+        <p className="mt-3 max-w-xl text-base font-medium leading-7 text-[#555b78]">Arise Reader is now a plugin in the Todo Super App. Teachers open it from WorkHub, parents from LifeHub, right beside to-dos, the calendar and notes. Same username and password as always.</p>
+        <div aria-hidden="true" className="mt-7 grid overflow-hidden rounded-[20px] bg-white shadow-[0_30px_70px_rgba(61,52,140,.18)] sm:grid-cols-[180px_minmax(0,1fr)]">
+          <div className="hidden flex-col gap-1.5 border-r border-[#ececf5] bg-[#f7f7fc] px-3.5 py-4 sm:flex">
+            <div className="px-2 pb-3 pt-1 text-[13px] font-black">WorkHub</div>
+            {rail.map(r => <div key={r} className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">{r}</div>)}
+            <div className="px-2.5 pb-1 pt-3 text-[10px] font-black tracking-[.12em] text-[#9a9db0]">PLUGINS</div>
+            <div className="flex items-center gap-2 rounded-[10px] bg-[#5b53df] px-2.5 py-2 text-[13px] font-black text-white"><BookOpen size={15}/> Arise Reader</div>
+            <div className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">Chat</div>
+            <div className="rounded-[10px] px-2.5 py-2 text-[13px] font-semibold text-[#5f6680]">Kanban</div>
+          </div>
+          <div className="flex min-h-[300px] flex-col gap-4 p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-lg font-black tracking-[-.03em]">Arise Reader · My class</div>
+              <span className="rounded-full bg-[#eeecff] px-3 py-1.5 text-xs font-black text-[#5b53df]">Plugin</span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {([["Students", "w-11"], ["Assignments", "w-14"], ["Reading time", "w-9"]] as const).map(([l, w]) => (
+                <div key={l} className="rounded-[14px] bg-[#f7f7fc] p-3.5"><div className="truncate text-[11px] font-bold text-[#8b8fa6]">{l}</div><div className={`mt-2.5 h-2.5 ${w} rounded bg-[#d8d5fb]`}/></div>
+              ))}
+            </div>
+            <div className="flex flex-1 flex-col gap-3 rounded-[14px] border border-[#ececf5] p-4">
+              {["w-1/2", "w-4/5", "w-2/3", "w-3/4", "w-2/5"].map(w => <div key={w} className={`h-2.5 ${w} rounded bg-[#e9e9f3]`}/>)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
