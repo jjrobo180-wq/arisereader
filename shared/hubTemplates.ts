@@ -14,11 +14,18 @@
 //  - a total works on the whole column:      =SUM([Spent]),  =COUNTIF([Status],"Done")/COUNTA([Task])
 import { E, colName, dateToSerial, evalFormula, formatDate, fromSerial, isErr, numToText, parseDateText, type EvalCtx, type Scalar } from "./office/formula";
 
-export type ColType = "text" | "number" | "money" | "date" | "checkbox" | "select" | "progress" | "formula" | "tags" | "url" | "email" | "phone" | "rating";
+export type ColType = "text" | "number" | "money" | "date" | "checkbox" | "select" | "progress" | "formula" | "tags" | "url" | "email" | "phone" | "rating" | "button";
 /** How a formula's answer is shown. "bar" is a progress bar for an answer from 0 to 1. */
 export type FormulaFormat = "number" | "money" | "percent" | "date" | "text" | "bar";
 export type TOption = { name: string; color: string };
-export type TCol = { id: string; name: string; type: ColType; options?: TOption[]; formula?: string; format?: FormulaFormat; decimals?: number };
+/** What a button or an automation does to one cell (step 4, Dec 22, 2026): a value, or "@today", "@check",
+ *  "@uncheck", "@clear", "@plus1" (add 1). */
+export type TSet = { col: string; to: string };
+/** An automation: when a column is changed to a value ("@check", "@uncheck" or "@filled" too), set other cells. */
+export type TRule = { id: string; when: { col: string; is: string }; then: TSet[] };
+export type TCol = { id: string; name: string; type: ColType; options?: TOption[]; formula?: string; format?: FormulaFormat; decimals?: number;
+  /** A button column: its words and what it does to the row. */
+  button?: { label: string; sets: TSet[] } };
 export type CellValue = string | number | boolean | null;
 export type TRow = { id: string; cells: Record<string, CellValue> };
 export type ViewKind = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart";
@@ -53,6 +60,8 @@ export type HubTemplateDef = {
   rows: TRow[];
   views: TView[];
   summaries: TSummary[];
+  /** Automations a copy starts with (step 4). */
+  rules?: TRule[];
   /** Raised when the template is changed on the server. Copies already made keep their own version. */
   version: number;
   /** Who made it. "Arise" for the gallery's own (the starters and any the admin adds); the gallery shows "Made by Arise". */
@@ -71,6 +80,8 @@ export type TableDoc = {
   views: TView[];
   viewId: string;
   summaries: TSummary[];
+  /** Automations, run when a cell is changed (step 4). */
+  rules?: TRule[];
   createdAt: number;
   updatedAt: number;
 };
@@ -80,7 +91,9 @@ export const COL_TYPES: { type: ColType; label: string }[] = [
   { type: "text", label: "Text" }, { type: "number", label: "Number" }, { type: "money", label: "Money" }, { type: "date", label: "Date" },
   { type: "checkbox", label: "Checkbox" }, { type: "select", label: "Dropdown" }, { type: "progress", label: "Progress" }, { type: "formula", label: "Formula" },
   { type: "tags", label: "Tags (pick several)" }, { type: "rating", label: "Stars" }, { type: "url", label: "Link" }, { type: "email", label: "Email" }, { type: "phone", label: "Phone" },
+  { type: "button", label: "Button" },
 ];
+export const RULE_LIMIT = 10, SETS_LIMIT = 4;
 /** Words a tag can't have: tags are kept as one text, "a, b". */
 export const tagsOf = (v: CellValue): string[] => (typeof v === "string" && v ? v.split(",").map((x) => x.trim()).filter(Boolean) : []);
 export const FILTER_LIMIT = 5;
@@ -109,9 +122,87 @@ function cleanCols(raw: unknown): TCol[] {
     if (type === "formula") { col.formula = s((c as any).formula, 500); if (FORMATS.has((c as any).format)) col.format = (c as any).format; }
     const d = Number((c as any).decimals);
     if (Number.isInteger(d) && d >= 0 && d <= 6) col.decimals = d;
+    if (type === "button") col.button = { label: s((c as any).button?.label, 30).trim() || name, sets: Array.isArray((c as any).button?.sets) ? (c as any).button.sets : [] };
     out.push(col);
   }
+  // A button's sets point at columns that are there (cleaned once every column is known).
+  for (const col of out) if (col.button) col.button.sets = cleanSets(col.button.sets, out);
   return out;
+}
+/** Sets made safe: a column that holds data, and a value that column can take (or one of the @ words). */
+function cleanSets(raw: unknown, cols: TCol[]): TSet[] {
+  const out: TSet[] = [];
+  for (const x of Array.isArray(raw) ? raw : []) {
+    const col = cols.find((c) => c.id === (x as any)?.col);
+    if (!col || col.type === "formula" || col.type === "button" || out.some((o) => o.col === col.id)) continue;
+    const to = s((x as any)?.to, 100);
+    if (!to) continue;
+    if (to.startsWith("@")) { if (setWordsFor(col).includes(to)) out.push({ col: col.id, to }); continue; }
+    const v = cleanCell(col, to);
+    if (v !== null) out.push({ col: col.id, to: String(v) });
+    if (out.length >= SETS_LIMIT) break;
+  }
+  return out;
+}
+/** The @ words a column can be set to. */
+export function setWordsFor(col: TCol): string[] {
+  switch (col.type) {
+    case "date": return ["@today", "@clear"];
+    case "checkbox": return ["@check", "@uncheck"];
+    case "number": case "money": case "progress": case "rating": return ["@plus1", "@clear"];
+    case "formula": case "button": return [];
+    default: return ["@clear"];
+  }
+}
+function rulesOf(raw: unknown, cols: TCol[]): { rules?: TRule[] } {
+  const rules: TRule[] = [];
+  for (const x of Array.isArray(raw) ? raw.slice(0, RULE_LIMIT) : []) {
+    const col = cols.find((c) => c.id === (x as any)?.when?.col);
+    if (!col || col.type === "formula" || col.type === "button") continue;
+    const is = s((x as any)?.when?.is, 100);
+    if (!is) continue;
+    const then = cleanSets((x as any)?.then, cols).filter((t) => t.col !== col.id);
+    if (!then.length) continue;
+    rules.push({ id: id((x as any)?.id) || newTid("u"), when: { col: col.id, is }, then });
+  }
+  return rules.length ? { rules } : {};
+}
+/** A row after a button or an automation: each set applied ("today" is the person's own day). */
+export function applySets(row: TRow, sets: readonly TSet[], cols: readonly TCol[], today: string): TRow {
+  const cells = { ...row.cells };
+  for (const st of sets) {
+    const col = cols.find((c) => c.id === st.col);
+    if (!col || col.type === "formula" || col.type === "button" || !st.to) continue;
+    let v: CellValue;
+    if (st.to === "@today") v = col.type === "date" ? today : null;
+    else if (st.to === "@check") v = true;
+    else if (st.to === "@uncheck") v = false;
+    else if (st.to === "@clear") v = null;
+    else if (st.to === "@plus1") v = cleanCell(col, (Number(cells[col.id]) || 0) + 1);
+    else v = cleanCell(col, st.to);
+    if (v === null) delete cells[col.id]; else cells[col.id] = v;
+  }
+  return { ...row, cells };
+}
+/** Whether a cell's value is what a rule waits for. */
+export function ruleMatches(col: TCol, v: CellValue, is: string): boolean {
+  if (is === "@check") return v === true;
+  if (is === "@uncheck") return v !== true;
+  if (is === "@filled") return v !== null && v !== undefined && v !== "" && v !== false;
+  if (col.type === "tags") return tagsOf(v).includes(is);
+  return v !== null && v !== undefined && String(v) === is;
+}
+/** After a change to a row: every automation whose column changed to its value, in order, once each. */
+export function runRules(before: TRow, after: TRow, cols: readonly TCol[], rules: readonly TRule[] | undefined, today: string): TRow {
+  let row = after;
+  for (const rule of rules ?? []) {
+    const col = cols.find((c) => c.id === rule.when.col);
+    if (!col) continue;
+    const was = before.cells[col.id] ?? null, now = row.cells[col.id] ?? null;
+    if (String(was) === String(now) || !ruleMatches(col, now, rule.when.is) || ruleMatches(col, was, rule.when.is)) continue;
+    row = applySets(row, rule.then, cols, today);
+  }
+  return row;
 }
 function cleanCell(col: TCol, v: unknown): CellValue {
   if (v === null || v === undefined || v === "") return null;
@@ -124,7 +215,7 @@ function cleanCell(col: TCol, v: unknown): CellValue {
     case "email": { const t = s(v, 200).trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? t : null; }
     case "phone": { const t = s(v, 40).replace(/[^\d+()\-. ]/g, "").trim(); return t.replace(/\D/g, "").length >= 3 ? t : null; }
     case "date": { const t = s(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null; }
-    case "formula": return null;
+    case "formula": case "button": return null;
     default: return s(v, TEMPLATE_LIMITS.text);
   }
 }
@@ -178,7 +269,7 @@ export function cleanTemplateDef(raw: unknown): HubTemplateDef | null {
   return {
     id: tid, name, tagline: s(r.tagline, 120), description: s(r.description, 600), icon: s(r.icon, 40).replace(/[^A-Za-z0-9]/g, "") || "Table",
     color: color(r.color), category: s(r.category, 40) || "Everyday", hubs: hubs.length ? hubs : ["life", "family", "work"],
-    columns, rows: cleanRows(r.rows, columns), views: cleanViews(r.views, columns), summaries: cleanSummaries(r.summaries),
+    columns, rows: cleanRows(r.rows, columns), views: cleanViews(r.views, columns), summaries: cleanSummaries(r.summaries), ...rulesOf(r.rules, columns),
     version: Number.isInteger(r.version) && r.version > 0 ? r.version : 1,
     ...(s(r.by, 40).trim() ? { by: s(r.by, 40).trim() } : {}),
   };
@@ -198,7 +289,7 @@ export function cleanTable(raw: unknown): TableDoc | null {
   const at = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : Date.now());
   return {
     id: tid, ...(id(r.templateId) ? { templateId: id(r.templateId) } : {}), name: s(r.name, 80).trim() || "Untitled", icon: s(r.icon, 40).replace(/[^A-Za-z0-9]/g, "") || "Table", color: color(r.color),
-    columns, rows: cleanRows(r.rows, columns), views, viewId: views.some((v) => v.id === r.viewId) ? r.viewId : views[0].id, summaries: cleanSummaries(r.summaries),
+    columns, rows: cleanRows(r.rows, columns), views, viewId: views.some((v) => v.id === r.viewId) ? r.viewId : views[0].id, summaries: cleanSummaries(r.summaries), ...rulesOf(r.rules, columns),
     createdAt: at(r.createdAt), updatedAt: at(r.updatedAt),
   };
 }
@@ -215,7 +306,7 @@ export function tableFromTemplate(t: HubTemplateDef, now = Date.now()): TableDoc
     id: newTid("tb"), templateId: t.id, name: t.name, icon: t.icon, color: t.color,
     columns: t.columns.map((c) => ({ ...c, ...(c.options ? { options: c.options.map((o) => ({ ...o })) } : {}) })),
     rows: t.rows.map((r) => ({ id: newTid("r"), cells: { ...r.cells } })),
-    views, viewId: views[0]?.id ?? "v-table", summaries: t.summaries.map((x) => ({ ...x })), createdAt: now, updatedAt: now,
+    views, viewId: views[0]?.id ?? "v-table", summaries: t.summaries.map((x) => ({ ...x })), ...(t.rules?.length ? { rules: t.rules.map((x) => ({ ...x, then: x.then.map((y) => ({ ...y })) })) } : {}), createdAt: now, updatedAt: now,
   };
 }
 /** A table made in the admin's plugin builder (client/src/components/admin/AdminPluginBuilder.tsx) as a template for
@@ -223,7 +314,7 @@ export function tableFromTemplate(t: HubTemplateDef, now = Date.now()): TableDoc
 export function templateFromTable(id: string, table: TableDoc, meta: { tagline: string; description: string; category: string; hubs: ("life" | "family" | "work")[] }) {
   return {
     id, name: table.name, tagline: meta.tagline, description: meta.description, icon: table.icon, color: table.color, category: meta.category || "Everyday",
-    hubs: meta.hubs.length ? meta.hubs : (["life", "family", "work"] as ("life" | "family" | "work")[]), columns: table.columns, rows: table.rows, views: table.views, summaries: table.summaries,
+    hubs: meta.hubs.length ? meta.hubs : (["life", "family", "work"] as ("life" | "family" | "work")[]), columns: table.columns, rows: table.rows, views: table.views, summaries: table.summaries, ...(table.rules?.length ? { rules: table.rules } : {}),
   };
 }
 /** An empty table to start from scratch. */

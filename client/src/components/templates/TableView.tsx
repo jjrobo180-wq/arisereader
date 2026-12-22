@@ -4,8 +4,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, BarChart3, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, Filter, LayoutGrid, List, MoreHorizontal, Plus, Search, Star, Table as TableIcon, Trash2, X } from "lucide-react";
 import {
-  COL_TYPES, FILTER_LIMIT, OPTION_COLORS, boardGroups, chartBarsOf, computeTable, filterOps, newTid, rowDate, showCell, showValue, tagsOf, timelineOf, visibleRows,
-  type CellValue, type ColType, type Computed, type FilterOp, type FormulaFormat, type TCol, type TFilter, type TRow, type TSummary, type TView, type TableDoc, type ViewKind,
+  COL_TYPES, FILTER_LIMIT, OPTION_COLORS, RULE_LIMIT, SETS_LIMIT, applySets, runRules, setWordsFor, boardGroups, chartBarsOf, computeTable, filterOps, newTid, rowDate, showCell, showValue, tagsOf, timelineOf, visibleRows,
+  type CellValue, type ColType, type Computed, type FilterOp, type FormulaFormat, type TCol, type TFilter, type TRow, type TRule, type TSet, type TSummary, type TView, type TableDoc, type ViewKind,
 } from "@shared/hubTemplates";
 import { TemplateIcon } from "./templateCatalog";
 
@@ -70,6 +70,35 @@ function CellEdit({ col, value, set, autoFocus, compact }: { col: TCol; value: C
   }
 }
 
+const WORD_LABEL: Record<string, string> = { "@today": "today", "@check": "ticked", "@uncheck": "not ticked", "@clear": "empty", "@plus1": "one more (+1)", "@filled": "anything" };
+const firstTo = (c: TCol) => c.options?.[0]?.name ?? setWordsFor(c)[0] ?? "";
+/** Picks what a cell is set to, or what a rule waits for: the column's choices and the @ words, or a value typed in. */
+function ValuePick({ col, value, words, onChange }: { col: TCol; value: string; words: string[]; onChange: (v: string) => void }) {
+  const pickOnly = col.type === "select" || col.type === "tags" || col.type === "checkbox" || col.type === "date";
+  const cls = "min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-[14px] text-slate-900 outline-none focus:border-violet-400";
+  if (pickOnly) return <select className={cls} value={value} onChange={(e) => onChange(e.target.value)} aria-label="Value">
+    {!value && <option value="">Choose…</option>}{words.map((w) => <option key={w} value={w}>{WORD_LABEL[w] ?? w}</option>)}{(col.options ?? []).map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}</select>;
+  const word = value.startsWith("@");
+  return <span className="flex min-w-0 gap-1.5">
+    <select className={cls} value={word ? value : ""} onChange={(e) => onChange(e.target.value)} aria-label="Kind of value"><option value="">this:</option>{words.map((w) => <option key={w} value={w}>{WORD_LABEL[w] ?? w}</option>)}</select>
+    {!word && <input className={`${cls} min-w-0 w-28`} value={value} inputMode={["number", "money", "progress", "rating"].includes(col.type) ? "decimal" : undefined} onChange={(e) => onChange(e.target.value.slice(0, 100))} aria-label="Value" placeholder="value" />}
+  </span>;
+}
+/** The cells a button or an automation sets: "Set [column] to [value]", up to four. */
+function SetsEditor({ sets, cols, exclude, onChange }: { sets: TSet[]; cols: TCol[]; exclude?: string; onChange: (s: TSet[]) => void }) {
+  const targets = cols.filter((c) => c.type !== "formula" && c.type !== "button" && c.id !== exclude);
+  const up = (i: number, p: Partial<TSet>) => onChange(sets.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  return <div className="space-y-2" data-testid="tpl-sets">
+    {sets.map((st, i) => { const c = targets.find((x) => x.id === st.col) ?? targets[0]; return c && <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2 text-[13px] text-slate-600">
+      <span>Set</span>
+      <select className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-[14px] text-slate-900" value={c.id} onChange={(e) => { const nc = targets.find((x) => x.id === e.target.value)!; up(i, { col: nc.id, to: firstTo(nc) }); }} aria-label="Column">{targets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      <span>to</span><ValuePick col={c} value={st.to} words={setWordsFor(c)} onChange={(to) => up(i, { to })} />
+      <button type="button" onClick={() => onChange(sets.filter((_, j) => j !== i))} aria-label="Remove" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
+    </div>; })}
+    {sets.length < SETS_LIMIT && targets.length > 0 && <button type="button" onClick={() => onChange([...sets, { col: targets[0].id, to: firstTo(targets[0]) }])} className={`${btn} text-violet-700 hover:bg-violet-50`}><Plus className="h-4 w-4" />{sets.length ? "And set another" : "Set a cell"}</button>}
+  </div>;
+}
+
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return <div className="fixed inset-0 kb-sheet z-[90] flex items-end justify-center bg-black/40 sm:items-center sm:p-6" onClick={onClose} data-light-island>
     <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()} className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl">
@@ -94,7 +123,13 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const save = (next: Partial<TableDoc>) => onChange({ ...t, ...next, updatedAt: Date.now() });
   const setView = (v: TView) => save({ views: t.views.map((x) => (x.id === v.id ? v : x)) });
-  const setCell = (rowId: string, colId: string, v: CellValue) => save({ rows: t.rows.map((r) => (r.id === rowId ? { ...r, cells: { ...r.cells, [colId]: v } } : r)) });
+  // Every change to a cell runs the table's automations; a button sets its cells, then the automations run too (step 4).
+  const todayKey = ymd(new Date());
+  const setCell = (rowId: string, colId: string, v: CellValue) => save({ rows: t.rows.map((r) => (r.id === rowId ? runRules(r, { ...r, cells: { ...r.cells, [colId]: v } }, t.columns, t.rules, todayKey) : r)) });
+  const press = (rowId: string, c: TCol) => save({ rows: t.rows.map((r) => (r.id === rowId ? runRules(r, applySets(r, c.button?.sets ?? [], t.columns, todayKey), t.columns, t.rules, todayKey) : r)) });
+  const RowButton = ({ rowId, c }: { rowId: string; c: TCol }) => <button type="button" onClick={(e) => { e.stopPropagation(); press(rowId, c); }} disabled={!c.button?.sets.length}
+    className="inline-flex min-h-8 items-center whitespace-nowrap rounded-lg px-2.5 text-[13px] font-bold text-white disabled:opacity-40" style={{ background: t.color }} data-testid="tpl-row-button">{c.button?.label || c.name}</button>;
+  const [rulesOpen, setRulesOpen] = useState(false);
   const addRow = (cells: Record<string, CellValue> = {}) => { const row = { id: newTid("r"), cells }; save({ rows: [...t.rows, row] }); return row.id; };
   const delRow = (id: string) => { save({ rows: t.rows.filter((r) => r.id !== id) }); setRowOpen(null); };
   const titleCol = t.columns.find((c) => c.type === "text") ?? t.columns[0];
@@ -120,7 +155,8 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
       </tr></thead>
       <tbody>{order.map((r) => { const row = t.rows[r]; return <tr key={row.id} className="group">
         {t.columns.map((c) => <td key={c.id} className="border-b border-slate-100 px-1 py-0.5 align-middle">
-          {c.type === "formula" ? <div className="flex h-10 items-center px-2"><CellShow col={c} row={row} r={r} k={k} accent={t.color} /></div>
+          {c.type === "button" ? <div className="flex h-10 items-center px-1.5"><RowButton rowId={row.id} c={c} /></div>
+            : c.type === "formula" ? <div className="flex h-10 items-center px-2"><CellShow col={c} row={row} r={r} k={k} accent={t.color} /></div>
             : c.type === "checkbox" ? <div className="flex h-10 items-center px-2"><CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} /></div>
             : <CellEdit compact col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} />}
         </td>)}
@@ -264,6 +300,7 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
     const next: TCol = { id: c.id, name: c.name, type };
     if (type === "select" || type === "tags") next.options = c.options?.length ? c.options : [...new Set(t.rows.map((r) => r.cells[c.id]).filter((v): v is string => typeof v === "string" && !!v))].slice(0, 12).map((name, i) => ({ name, color: OPTION_COLORS[i % OPTION_COLORS.length] }));
     if (type === "formula") { next.formula = c.formula ?? ""; next.format = c.format ?? "number"; }
+    if (type === "button") next.button = { label: c.name, sets: [] };
     setCol(next);
   };
 
@@ -310,7 +347,7 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
         {filters.map((f, i) => { const c = t.columns.find((x) => x.id === f.col) ?? t.columns[0]; const ops = filterOps(c); const op = ops.find((o) => o.op === f.op) ?? ops[0];
           const up = (p: Partial<TFilter>) => setFilters(filters.map((x, j) => (j === i ? { ...x, ...p } : x)));
           return <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-2.5">
-            <div className="flex gap-2"><select className={field} value={c.id} onChange={(e) => { const nc = t.columns.find((x) => x.id === e.target.value)!; up({ col: nc.id, op: filterOps(nc)[0].op, value: undefined }); }} aria-label="Column">{t.columns.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+            <div className="flex gap-2"><select className={field} value={c.id} onChange={(e) => { const nc = t.columns.find((x) => x.id === e.target.value)!; up({ col: nc.id, op: filterOps(nc)[0].op, value: undefined }); }} aria-label="Column">{t.columns.filter((x) => x.type !== "button").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <button type="button" onClick={() => setFilters(filters.filter((_, j) => j !== i))} aria-label="Remove this filter" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
             <select className={field} value={op.op} onChange={(e) => up({ op: e.target.value as FilterOp })} aria-label="Match">{ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}</select>
             {op.needs === "choice" ? <select className={field} value={f.value ?? ""} onChange={(e) => up({ value: e.target.value || undefined })} aria-label="Value"><option value="">Choose…</option>{(c.options ?? []).map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}</select>
@@ -326,7 +363,8 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
     {row && <Sheet title={showCell(titleCol, row.cells[titleCol.id] ?? null) || "Row"} onClose={() => setRowOpen(null)}>
       <div className="space-y-3" data-testid="tpl-row-sheet">{t.columns.map((c) => <label key={c.id} className="block">
         <span className="mb-1 block text-[13px] font-semibold text-slate-600">{c.name}</span>
-        {c.type === "formula" ? <div className="rounded-xl bg-slate-50 px-3 py-2.5"><CellShow col={c} row={row} r={rowIdx} k={k} accent={t.color} /></div>
+        {c.type === "button" ? <span className="flex"><RowButton rowId={row.id} c={c} /></span>
+          : c.type === "formula" ? <div className="rounded-xl bg-slate-50 px-3 py-2.5"><CellShow col={c} row={row} r={rowIdx} k={k} accent={t.color} /></div>
           : c.type === "checkbox" ? <span className="flex h-10 items-center"><CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} /></span>
           : <CellEdit col={c} value={row.cells[c.id] ?? null} set={(v) => setCell(row.id, c.id, v)} />}
       </label>)}</div>
@@ -345,6 +383,11 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
             <button type="button" onClick={() => setCol({ ...col, options: col.options!.filter((_, j) => j !== i) })} aria-label={`Remove ${o.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
           </div>)}</div>
           <button type="button" onClick={() => setCol({ ...col, options: [...(col.options ?? []), { name: `Choice ${(col.options?.length ?? 0) + 1}`, color: OPTION_COLORS[(col.options?.length ?? 0) % OPTION_COLORS.length] }] })} className={`${btn} mt-2 text-violet-700 hover:bg-violet-50`}><Plus className="h-4 w-4" />Add a choice</button>
+        </div>}
+        {col.type === "button" && <div className="space-y-3" data-testid="tpl-button-settings">
+          <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Button words</span><input className={field} value={col.button?.label ?? ""} onChange={(e) => setCol({ ...col, button: { label: e.target.value.slice(0, 30), sets: col.button?.sets ?? [] } })} placeholder="Mark done" /></label>
+          <div><span className="mb-1 block text-[13px] font-semibold text-slate-600">When it's tapped</span>
+            <SetsEditor sets={col.button?.sets ?? []} cols={t.columns} onChange={(sets) => setCol({ ...col, button: { label: col.button?.label || col.name, sets } })} /></div>
         </div>}
         {col.type === "formula" && <div className="space-y-3">
           <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Formula</span>
@@ -385,8 +428,27 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
       {t.views.length > 1 && <button type="button" onClick={() => { const rest = t.views.filter((v) => v.id !== view.id); save({ views: rest, viewId: rest[0].id }); setAddingView(false); }} className={`${btn} mt-4 w-full bg-rose-50 text-rose-700`}><Trash2 className="h-4 w-4" />Remove the “{view.name}” view</button>}
     </Sheet>}
 
+    {rulesOpen && <Sheet title="Automations" onClose={() => setRulesOpen(false)}>
+      <div className="space-y-3" data-testid="tpl-rules">
+        <p className="text-[13px] text-slate-500">When a cell is changed to a value, other cells in the same row change by themselves. Like: when Status becomes Done, set Finished to today.</p>
+        {(t.rules ?? []).map((rule, i) => { const whenCols = t.columns.filter((c) => c.type !== "formula" && c.type !== "button"); const wc = whenCols.find((c) => c.id === rule.when.col) ?? whenCols[0];
+          const upRule = (p: Partial<TRule>) => save({ rules: (t.rules ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+          return wc && <div key={rule.id} className="space-y-2 rounded-2xl border border-slate-200 p-2.5">
+            <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600"><b className="text-slate-800">When</b>
+              <select className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-[14px] text-slate-900" value={wc.id} onChange={(e) => { const nc = whenCols.find((x) => x.id === e.target.value)!; upRule({ when: { col: nc.id, is: nc.type === "checkbox" ? "@check" : nc.options?.[0]?.name ?? "@filled" }, then: rule.then.filter((x) => x.col !== nc.id) }); }} aria-label="When">{whenCols.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <span>becomes</span><ValuePick col={wc} value={rule.when.is} words={wc.type === "checkbox" ? ["@check", "@uncheck"] : ["@filled"]} onChange={(is) => upRule({ when: { ...rule.when, is } })} />
+              <button type="button" onClick={() => save({ rules: (t.rules ?? []).filter((_, j) => j !== i) })} aria-label="Remove this automation" className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Trash2 className="h-4 w-4" /></button></div>
+            <SetsEditor sets={rule.then} cols={t.columns} exclude={wc.id} onChange={(then) => upRule({ then })} />
+          </div>; })}
+        {(t.rules?.length ?? 0) < RULE_LIMIT && <button type="button" onClick={() => { const wc = t.columns.find((c) => c.type === "select" || c.type === "checkbox") ?? t.columns.find((c) => c.type !== "formula" && c.type !== "button"); if (!wc) return; const target = t.columns.find((c) => c.id !== wc.id && c.type !== "formula" && c.type !== "button");
+          save({ rules: [...(t.rules ?? []), { id: newTid("u"), when: { col: wc.id, is: wc.type === "checkbox" ? "@check" : wc.options?.[0]?.name ?? "@filled" }, then: target ? [{ col: target.id, to: firstTo(target) }] : [] }] }); }}
+          className={`${btn} w-full bg-slate-100 text-slate-800`} data-testid="tpl-add-rule"><Plus className="h-4 w-4" />Add an automation</button>}
+      </div>
+    </Sheet>}
+
     {menu && <Sheet title={t.name} onClose={() => setMenu(false)}>
       <div className="space-y-2">
+        <button type="button" onClick={() => { setMenu(false); setRulesOpen(true); }} className={`${btn} w-full justify-start bg-slate-100 text-slate-800`} data-testid="tpl-automations"><Plus className="h-4 w-4" />Automations{t.rules?.length ? ` (${t.rules.length})` : ""}</button>
         {!sums.length && <button type="button" onClick={() => { setMenu(false); setSumOpen({ id: newTid("s"), label: "", formula: "=SUM()" }); }} className={`${btn} w-full justify-start bg-slate-100 text-slate-800`}><Plus className="h-4 w-4" />Add a total</button>}
         <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Color</span><input type="color" value={t.color} onChange={(e) => save({ color: e.target.value })} className="h-11 w-full cursor-pointer rounded-xl border border-slate-200" /></label>
         {onDelete && <button type="button" onClick={() => { if (sure) { setMenu(false); onDelete(); } else setSure(true); }} className={`${btn} w-full ${sure ? "bg-rose-600 text-white" : "bg-rose-50 text-rose-700"}`} data-testid="tpl-delete-table"><Trash2 className="h-4 w-4" />{sure ? "Tap again to delete it and everything in it" : "Delete this table"}</button>}
