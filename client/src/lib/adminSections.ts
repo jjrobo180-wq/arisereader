@@ -2,9 +2,9 @@
 //
 // They live here, apart from the admin page itself, so Arise WorkHub's Reader menu can list
 // them in its one dropdown without importing (and so eagerly loading) the admin console.
-import { BarChart3, BellRing, Brain, Gamepad2, Inbox, KeyRound, LayoutDashboard, Library, ListTodo, Mail, Megaphone, School, Settings, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, BellRing, Brain, Gamepad2, Inbox, KeyRound, LayoutDashboard, Library, ListTodo, Mail, Megaphone, School, Settings, Puzzle, Rocket, ShieldCheck, Trophy, Users, type LucideIcon } from "lucide-react";
 
-export type AdminSection = "overview" | "stats" | "todo" | "inbox" | "people" | "library" | "competitions" | "schools" | "settings" | "updates";
+export type AdminSection = "overview" | "stats" | "todo" | "inbox" | "people" | "library" | "competitions" | "releases" | "builder" | "schools" | "settings" | "updates";
 
 export const ADMIN_SECTIONS: { id: AdminSection; label: string; icon: LucideIcon }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -16,6 +16,10 @@ export const ADMIN_SECTIONS: { id: AdminSection; label: string; icon: LucideIcon
   { id: "library", label: "Library", icon: Library },
   // The admin's own competitions (Dec 22, 2026): goals, a leaderboard, an end date and a banner each.
   { id: "competitions", label: "Competitions", icon: Trophy },
+  // Releases (Dec 22, 2026): TestFlight and App Review with buttons, no developer needed (server/releases.ts).
+  { id: "releases", label: "Releases", icon: Rocket },
+  // The plugin builder (Dec 22, 2026): new Plugin Store plugins (Templates) made by the admin, no developer or app build.
+  { id: "builder", label: "Plugin builder", icon: Puzzle },
   { id: "schools", label: "Schools & plans", icon: School },
   { id: "settings", label: "Settings", icon: Settings },
 ];

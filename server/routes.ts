@@ -1,7 +1,10 @@
 import { existsSync as turnFileExists, readFileSync } from "node:fs";
 import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
-import { registerVersionRoute } from "./version";
+import { registerVersionRoute, versionInfo } from "./version";
+import { registerReleaseRoutes } from "./releases";
+import { registerSiteEditRoutes } from "./siteEdits";
+import { registerTextFixRoutes } from "./textFixes";
 import { registerGoalQuizRoutes } from "./goalQuiz";
 import { registerIepAiRoutes } from "./iepAi";
 import { registerParentEmailAiRoutes } from "./parentEmailAi";
@@ -1316,6 +1319,12 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Which commit is live (server/version.ts), so a deploy can be checked after a push.
   registerVersionRoute(app);
+  // The admin console's Releases page (server/releases.ts): what changed, TestFlight and App Review, with buttons.
+  registerReleaseRoutes(app, authMiddleware, { token: () => process.env.RELEASE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || undefined, fetch: (...a) => fetch(...a), now: () => Date.now(), liveCommit: () => versionInfo().commit });
+  // The website editor (server/siteEdits.ts): admins change the landing pages on the page itself, with ?edit.
+  registerSiteEditRoutes(app, authMiddleware);
+  // Text fixes (server/textFixes.ts): words the admin corrects right in the app, applied by every copy of it.
+  registerTextFixRoutes(app, authMiddleware, { getSetting: (k) => storage.getSetting(k), saveSetting: (k, v) => storage.upsertSetting(k, v), now: () => Date.now() });
   // One admin-managed changelog drives both public A.R.I.S.E. domains.
   registerWhatsNewRoutes(app, authMiddleware);
   // Picking a school at sign-up: search the US school list, or (teachers) type one that is missing.
