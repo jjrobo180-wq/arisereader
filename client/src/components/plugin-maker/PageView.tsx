@@ -5,10 +5,11 @@
 // Everything is settings (shared/pluginMaker.ts); nothing here runs anything a page brings.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ChevronRight, GripVertical, ImagePlus, Plus } from "lucide-react";
+import { useHubTasks } from "@/lib/hubTasksBridge";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import TableView from "@/components/templates/TableView";
 import {
-  BLOCK_INFO, PHOTO_MAX, TEXT_STYLE_INFO, dbDoc, dbRecords, insertAfter, moveBlock, newText, pageRows, removeBlock, slashMatches, turnInto,
+  BLOCK_INFO, PHOTO_MAX, TEXT_STYLE_INFO, agendaRange, todosFor, dbDoc, dbRecords, insertAfter, moveBlock, newText, pageRows, removeBlock, slashMatches, turnInto,
   type Block, type Cover, type MakerRecord, type MakerSpec, type SlashItem, type TextStyle,
 } from "@shared/pluginMaker";
 
@@ -293,8 +294,62 @@ export function PageBlock({ b, recs, set, edit, number, ticked, onTick, openPage
       <I className="h-5 w-5 shrink-0 text-[var(--mk-sub)]" aria-hidden /><span className="min-w-0 flex-1 truncate text-[16px] font-semibold underline decoration-[var(--mk-line)] underline-offset-4">{b.title || "Untitled"}</span>
       <span className="text-[12px] text-[var(--mk-sub)]">{(b.blocks ?? []).length} {(b.blocks ?? []).length === 1 ? "block" : "blocks"}</span></button>; }
     case "database": return <DatabaseBlock b={b} recs={recs} set={set} saveBlock={saveBlock} />;
+    case "todos": return <HubTodos b={b} />;
+    case "agenda": return <HubAgenda b={b} />;
     default: return <>{renderPlugin(b)}</>;
   }
+}
+
+const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const dayLabel = (day: string, today: string) => { if (day === today) return "Today"; const diff = Math.round((Date.parse(`${day}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000);
+  return diff === 1 ? "Tomorrow" : diff === -1 ? "Yesterday" : diff < 0 ? `${-diff} days late` : new Date(`${day}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }); };
+const time12 = (t?: string) => { if (!t || !/^\d{2}:\d{2}/.test(t)) return ""; const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+/** Where a hub block is seen outside a hub (the Plugin Store's preview, the check): what it would show. */
+const NoHub = ({ what }: { what: string }) => <p className="rounded-[calc(var(--mk-r)*0.6)] bg-[var(--mk-soft)] px-3 py-2.5 text-[13.5px] text-[var(--mk-sub)]">Opened in a hub, this shows {what}.</p>;
+
+/** "My to-dos": the hub's real to-dos (HubTasksContext), ticked and added right here. */
+function HubTodos({ b }: { b: Block }) {
+  const hub = useHubTasks();
+  const [adding, setAdding] = useState("");
+  const today = localToday();
+  const list = hub ? todosFor(hub.tasks, b.scope, today) : [];
+  return <section className="rounded-[var(--mk-r)] border border-[var(--mk-line)] bg-[var(--mk-card)] p-3" data-testid="page-todos">
+    <h3 className="mb-1.5 text-[15px] font-extrabold">{b.title}</h3>
+    {!hub ? <NoHub what="your to-dos from the hub" /> : <>
+      {!list.length && <p className="py-1.5 text-[14px] text-[var(--mk-sub)]">{b.scope === "all" ? "Nothing open. Nice." : "Nothing due. Add one below."}</p>}
+      <ul className="space-y-0.5">{list.map((t) => <li key={t.id} className="flex items-start gap-2.5 py-1">
+        <input type="checkbox" checked={t.done} disabled={!hub.toggle} onChange={() => hub.toggle?.(t.id)} aria-label={t.title} className="mt-[3px] h-[18px] w-[18px] shrink-0 accent-[var(--mk-a)]" />
+        <span className={`min-w-0 flex-1 text-[15px] leading-snug ${t.done ? "line-through opacity-55" : ""}`}>{t.title}</span>
+        {t.dueDate && <span className={`shrink-0 text-[12px] font-semibold ${!t.done && t.dueDate < today ? "text-rose-600" : "text-[var(--mk-sub)]"}`}>{dayLabel(t.dueDate, today)}{t.dueTime ? ` ${time12(t.dueTime)}` : ""}</span>}
+      </li>)}</ul>
+      <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); const v = adding.trim(); if (!v) return; hub.add(v.slice(0, 200), "", b.scope === "all" ? undefined : today); setAdding(""); }}>
+        <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder={b.scope === "all" ? "Add a to-do" : "Add a to-do for today"} aria-label="Add a to-do"
+          className="min-h-9 min-w-0 flex-1 rounded-[calc(var(--mk-r)*0.6)] border border-[var(--mk-line)] bg-[var(--mk-tint)] px-3 text-[14px] outline-none focus:border-[var(--mk-a)]" />
+        <button type="submit" className="inline-flex min-h-9 items-center gap-1 rounded-[calc(var(--mk-r)*0.6)] bg-[var(--mk-a)] px-3 text-[13px] font-bold text-white"><Plus className="h-4 w-4" />Add</button>
+      </form>
+    </>}
+  </section>;
+}
+
+/** "My calendar": what's coming up on the hub's calendar, day by day. */
+function HubAgenda({ b }: { b: Block }) {
+  const hub = useHubTasks();
+  const today = localToday();
+  const [from, to] = agendaRange(b.scope, today);
+  const events = useMemo(() => hub?.eventsBetween?.(from, to) ?? [], [hub, from, to]);
+  const days = [...new Set(events.map((e) => e.date))];
+  return <section className="rounded-[var(--mk-r)] border border-[var(--mk-line)] bg-[var(--mk-card)] p-3" data-testid="page-agenda">
+    <h3 className="mb-1.5 text-[15px] font-extrabold">{b.title}</h3>
+    {!hub?.eventsBetween ? <NoHub what="what's coming up on the hub's calendar" />
+      : !events.length ? <p className="py-1.5 text-[14px] text-[var(--mk-sub)]">Nothing on the calendar {b.scope === "today" ? "today" : "coming up"}.</p>
+      : <div className="space-y-2.5">{days.map((d) => <div key={d}>
+        <p className="mb-1 text-[11.5px] font-extrabold uppercase tracking-[.12em] text-[var(--mk-sub)]">{dayLabel(d, today)}</p>
+        <ul className="space-y-1">{events.filter((e) => e.date === d).map((e) => <li key={e.id} className="flex items-center gap-2.5">
+          <i className="h-8 w-1 shrink-0 rounded-full" style={{ background: e.color || "var(--mk-a)" }} />
+          <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold">{e.title}</span>
+          <span className="shrink-0 text-[12.5px] text-[var(--mk-sub)]">{time12(e.time) || "All day"}</span></li>)}</ul>
+      </div>)}</div>}
+  </section>;
 }
 
 function DatabaseBlock({ b, recs, set, saveBlock }: { b: Block; recs: MakerRecord[]; set: SetRecs; saveBlock?: (b: Block) => void }) {

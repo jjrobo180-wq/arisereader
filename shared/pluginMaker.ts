@@ -21,6 +21,8 @@ export const BLOCK_TYPES = [
   // Page blocks (Dec 22, 2026: "Notion type templates", merged into Plugin Maker): text in every style, toggles,
   // callouts, dividers, pictures, pages inside pages and databases (the Notion-style tables of shared/hubTemplates.ts).
   "text", "toggle", "callout", "divider", "image", "page", "database",
+  // The hub's own plugins on a page (step 3): its real to-dos and calendar, live.
+  "todos", "agenda",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 export type BlockGroup = "Page" | "Keep" | "Track" | "Show" | "Do";
@@ -54,10 +56,15 @@ export const BLOCK_INFO: Record<BlockType, { name: string; line: string; icon: s
   image: { name: "Picture", line: "A picture with a caption", icon: "Image", group: "Page" },
   page: { name: "Page", line: "A page inside this page", icon: "FileText", group: "Page" },
   database: { name: "Database", line: "A Notion-style table: views, formulas, totals", icon: "Table", group: "Page" },
+  todos: { name: "My to-dos", line: "Your real to-dos from this hub: tick and add", icon: "ListTodo", group: "Page" },
+  agenda: { name: "My calendar", line: "What's coming up on this hub's calendar", icon: "CalendarDays", group: "Page" },
 };
 export const BLOCK_GROUPS: readonly BlockGroup[] = ["Page", "Keep", "Track", "Do", "Show"];
 /** The blocks that only make sense on a page: everywhere else they still show, one under another. */
-export const PAGE_BLOCKS: readonly BlockType[] = ["text", "toggle", "callout", "divider", "image", "page", "database"];
+export const PAGE_BLOCKS: readonly BlockType[] = ["text", "toggle", "callout", "divider", "image", "page", "database", "todos", "agenda"];
+/** What a hub block shows: to-dos due today, this week or all open ones; the calendar for today, a week or a month. */
+export const TODO_SCOPES = { today: "Today and late", week: "Next 7 days", all: "Everything open" } as const;
+export const AGENDA_SCOPES = { today: "Today", week: "Next 7 days", month: "Next 30 days" } as const;
 
 /** How a text block looks: a paragraph, a heading, a list item, a to-do or a quote. */
 export const TEXT_STYLES = ["p", "h1", "h2", "h3", "bullet", "number", "todo", "quote"] as const;
@@ -159,6 +166,8 @@ export type Block = {
   blocks?: Block[];
   /** database: its columns, views, totals and the rows it starts with (what people add is kept as records) */
   db?: TableDoc;
+  /** todos and agenda: which of the hub's to-dos or days it shows */
+  scope?: string;
 };
 
 // ——— Looks and layouts ————————————————————————————————————————————————————————————————————————————————————————————
@@ -285,7 +294,7 @@ export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.t
   if (!type) return null;
   if (type === "page" && depth >= PAGE_LIMITS.depth) return null;
   const id = typeof raw?.id === "string" && /^[a-z0-9]{3,16}$/.test(raw.id) ? raw.id : `b${i}${Math.random().toString(36).slice(2, 7)}`;
-  const untitled = (PAGE_BLOCKS as readonly string[]).includes(type) && type !== "page" && type !== "database";
+  const untitled = ["text", "toggle", "callout", "divider", "image"].includes(type);
   const b: Block = { id, type, title: t(raw?.title, type === "toggle" ? 120 : 40) || (untitled ? "" : BLOCK_INFO[type].name) };
   if (raw?.wide === true) b.wide = true;
   if (raw?.beside === true) b.beside = true;
@@ -308,6 +317,8 @@ export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.t
     b.blocks = cleanBlockList(raw?.blocks, PAGE_LIMITS.top, ctx, depth + 1);
     if (!b.title) b.title = "Untitled";
   }
+  if (type === "todos") b.scope = raw?.scope in TODO_SCOPES ? raw.scope : "today";
+  if (type === "agenda") b.scope = raw?.scope in AGENDA_SCOPES ? raw.scope : "week";
   if (type === "database") {
     const doc = cleanTable({ ...(raw?.db && typeof raw.db === "object" ? raw.db : {}), id, name: b.title, columns: Array.isArray(raw?.db?.columns) ? raw.db.columns.slice(0, PAGE_LIMITS.dbColumns) : [] });
     const cols = doc?.columns.length ? doc : cleanTable({ id, name: b.title, columns: [{ id: "c-name", name: "Name", type: "text" }, { id: "c-notes", name: "Notes", type: "text" }] })!;
@@ -677,6 +688,14 @@ export const MAKER_TEMPLATES: readonly Tpl[] = [
       { id: "cal", type: "calendar", title: "Dates this week", fields: [F("f0", "What"), F("f1", "Date", "date")], dateField: "f1" },
       { id: "notes", type: "toggle", title: "Notes and ideas", text: "Anything that comes up during the week goes here." },
     ], actions: [] },
+  { tid: "my-day", line: "A page: today's to-dos and calendar from your hub, and notes", name: "My Day", tagline: "Everything for today on one page", icon: "Sun", category: "Home", theme: th("sunset"), layout: "page", cover: "dawn",
+    blocks: [
+      { id: "todos", type: "todos", title: "To do today", scope: "today" },
+      { id: "agenda", type: "agenda", title: "On the calendar", scope: "today", beside: true },
+      { id: "win", type: "callout", title: "", icon: "Star", tone: "yellow", text: "One win for today:" },
+      { id: "notes", type: "text", title: "", style: "h3", text: "Notes" },
+      { id: "n1", type: "text", title: "", style: "p", text: "" },
+    ], actions: [] },
   { tid: "meeting-notes", line: "A page: agenda, notes, decisions and next steps", name: "Meeting Notes", tagline: "Every meeting on one tidy page", icon: "ClipboardList", category: "Work", theme: th("slate"), layout: "page", cover: "paper",
     blocks: [
       { id: "h1", type: "text", title: "", style: "h2", text: "Agenda" },
@@ -733,11 +752,24 @@ export function newBlock(type: BlockType, existing: Block[]): Block {
   if (type === "toggle") { base.title = "Toggle"; base.text = ""; }
   if (type === "callout") { base.title = ""; base.text = "Something worth noticing."; }
   if (type === "divider" || type === "image") base.title = "";
+  if (type === "todos") { base.title = "To-dos"; base.scope = "today"; }
+  if (type === "agenda") { base.title = "Coming up"; base.scope = "week"; }
   if (type === "page") { base.title = "Untitled"; base.blocks = [{ id: `text${Math.random().toString(36).slice(2, 7)}`, type: "text", style: "p", text: "" }]; }
   if (type === "database") { base.title = "Database"; base.db = { columns: [{ id: "c-name", name: "Name", type: "text" }, { id: "c-status", name: "Status", type: "select", options: [{ name: "To do", color: "#64748b" }, { name: "Doing", color: "#2563eb" }, { name: "Done", color: "#16a34a" }] }, { id: "c-date", name: "Date", type: "date" }],
     views: [{ id: "v-table", name: "Table", kind: "table" }, { id: "v-board", name: "Board", kind: "board", groupBy: "c-status" }], viewId: "v-table", summaries: [], rows: [] }; }
   return cleanBlock(base)!;
 }
+
+/** The hub's to-dos a "My to-dos" block shows: open ones in its scope, late first then by day (no day last), and
+ *  the ones ticked today so a tick doesn't make one vanish. */
+export function todosFor<T extends { id: string; done: boolean; dueDate: string; completedAt?: string }>(tasks: readonly T[], scope: string | undefined, today: string, max = 40): T[] {
+  const until = scope === "week" ? dayAdd(today, 6) : scope === "all" ? "9999-12-31" : today;
+  const doneToday = (t: T) => t.done && (t.completedAt ?? "").slice(0, 10) === today;
+  return tasks.filter((t) => doneToday(t) || (!t.done && (scope === "all" ? true : !!t.dueDate && t.dueDate <= until)))
+    .sort((a, b) => Number(a.done) - Number(b.done) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999")).slice(0, max);
+}
+/** The days a "My calendar" block covers. */
+export const agendaRange = (scope: string | undefined, today: string): [string, string] => [today, scope === "today" ? today : dayAdd(today, scope === "month" ? 29 : 6)];
 
 /** A text block of a style, for Enter and the slash menu. */
 export function newText(style: TextStyle = "p", text = ""): Block {
