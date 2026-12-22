@@ -10,15 +10,20 @@
 // (client/src/components/plugin-maker). A new kind of block needs an app build; a new plugin never does.
 // No emoji anywhere (the owner, Dec 22, 2026): icons are drawn ones (lucide names, kitIcons.ts).
 
+import { cleanTable, newTid, type HubTemplateDef, type TableDoc, type TRow } from "./hubTemplates";
+
 export const MAKER_VERSION = 1;
 
 // ——— Blocks ——————————————————————————————————————————————————————————————————————————————————————————————————————
 export const BLOCK_TYPES = [
   "stats", "list", "table", "board", "checklist", "tracker", "counter", "goal", "timer", "countdown",
   "calendar", "chart", "cards", "quiz", "notes", "form", "photos", "calculator", "links",
+  // Page blocks (Dec 22, 2026: "Notion type templates", merged into Plugin Maker): text in every style, toggles,
+  // callouts, dividers, pictures, pages inside pages and databases (the Notion-style tables of shared/hubTemplates.ts).
+  "text", "toggle", "callout", "divider", "image", "page", "database",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
-export type BlockGroup = "Keep" | "Track" | "Show" | "Do";
+export type BlockGroup = "Page" | "Keep" | "Track" | "Show" | "Do";
 /** Blocks that can send a daily reminder. */
 export const REMINDABLE: readonly BlockType[] = ["list", "table", "board", "calendar", "checklist", "tracker", "goal", "timer", "countdown", "form", "notes", "quiz", "cards"];
 /** What each block is, for the library: its name, one line, its icon, its group. */
@@ -42,8 +47,37 @@ export const BLOCK_INFO: Record<BlockType, { name: string; line: string; icon: s
   photos: { name: "Photos", line: "Pictures with a caption", icon: "Image", group: "Keep" },
   calculator: { name: "Calculator", line: "Your own math, from boxes you fill in", icon: "Calculator", group: "Do" },
   links: { name: "Links", line: "Buttons that open web pages (not for sale)", icon: "Link2", group: "Do" },
+  text: { name: "Text", line: "Words, headings, lists and to-dos", icon: "Type", group: "Page" },
+  toggle: { name: "Toggle", line: "A line that opens to show more", icon: "ChevronRight", group: "Page" },
+  callout: { name: "Callout", line: "A note that stands out, with an icon", icon: "Lightbulb", group: "Page" },
+  divider: { name: "Divider", line: "A line between parts", icon: "Minus", group: "Page" },
+  image: { name: "Picture", line: "A picture with a caption", icon: "Image", group: "Page" },
+  page: { name: "Page", line: "A page inside this page", icon: "FileText", group: "Page" },
+  database: { name: "Database", line: "A Notion-style table: views, formulas, totals", icon: "Table", group: "Page" },
 };
-export const BLOCK_GROUPS: readonly BlockGroup[] = ["Keep", "Track", "Do", "Show"];
+export const BLOCK_GROUPS: readonly BlockGroup[] = ["Page", "Keep", "Track", "Do", "Show"];
+/** The blocks that only make sense on a page: everywhere else they still show, one under another. */
+export const PAGE_BLOCKS: readonly BlockType[] = ["text", "toggle", "callout", "divider", "image", "page", "database"];
+
+/** How a text block looks: a paragraph, a heading, a list item, a to-do or a quote. */
+export const TEXT_STYLES = ["p", "h1", "h2", "h3", "bullet", "number", "todo", "quote"] as const;
+export type TextStyle = (typeof TEXT_STYLES)[number];
+export const TEXT_STYLE_INFO: Record<TextStyle, { name: string; line: string; mark: string }> = {
+  p: { name: "Text", line: "Just start writing", mark: "Aa" },
+  h1: { name: "Heading 1", line: "A big title", mark: "H1" },
+  h2: { name: "Heading 2", line: "A section title", mark: "H2" },
+  h3: { name: "Heading 3", line: "A small title", mark: "H3" },
+  bullet: { name: "Bulleted list", line: "A simple list", mark: "•" },
+  number: { name: "Numbered list", line: "A list that counts", mark: "1." },
+  todo: { name: "To-do", line: "A box to tick", mark: "[ ]" },
+  quote: { name: "Quote", line: "Words set apart", mark: "\u201c" },
+};
+export const CALLOUT_TONES = ["accent", "gray", "yellow", "green", "blue", "red"] as const;
+export type CalloutTone = (typeof CALLOUT_TONES)[number];
+/** A page's cover: none, or a band of color made from its theme. */
+export const COVERS = { none: "None", accent: "Theme", dawn: "Dawn", ocean: "Ocean", forest: "Forest", dusk: "Dusk", paper: "Paper" } as const;
+export type Cover = keyof typeof COVERS;
+export const PAGE_LIMITS = { top: 150, total: 400, depth: 3, images: 6, text: 4000, dbColumns: 20, dbSampleRows: 100 };
 
 export const FIELD_TYPES = ["text", "number", "money", "date", "choice", "check", "phone", "rating", "days"] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -109,6 +143,22 @@ export type Block = {
   /** A notification each day at this time ("09:00", the phone's own time), when there's something to say:
    *  rows due, a goal not met yet, items left, a day coming up (see dueMakerReminders). */
   remind?: { time: string };
+  // page blocks
+  /** On a page: sits beside the block before it (up to three side by side), as Notion's columns. */
+  beside?: boolean;
+  /** text, toggle (what it opens to), callout */
+  text?: string;
+  style?: TextStyle;
+  /** callout: its drawn icon and its color */
+  icon?: string;
+  tone?: CalloutTone;
+  /** image: a small picture (a data address the page made smaller) and its caption */
+  img?: string;
+  caption?: string;
+  /** page: the blocks of the page inside */
+  blocks?: Block[];
+  /** database: its columns, views, totals and the rows it starts with (what people add is kept as records) */
+  db?: TableDoc;
 };
 
 // ——— Looks and layouts ————————————————————————————————————————————————————————————————————————————————————————————
@@ -127,7 +177,7 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 export const FONTS = { sans: "Sans", rounded: "Rounded", serif: "Serif", mono: "Mono" } as const;
 export const CORNERS = { square: "Square", soft: "Soft", round: "Round" } as const;
 export const SURFACES = { white: "White", tint: "Tinted", dark: "Dark" } as const;
-export const LAYOUTS = { stack: "One column", two: "Two columns", tabs: "Tabs", grid: "Dashboard" } as const;
+export const LAYOUTS = { page: "Page", stack: "One column", two: "Two columns", tabs: "Tabs", grid: "Dashboard" } as const;
 export type Theme = { id: ThemeId; accent: string; font: keyof typeof FONTS; corners: keyof typeof CORNERS; surface: keyof typeof SURFACES; banner: boolean };
 export type Layout = keyof typeof LAYOUTS;
 
@@ -154,6 +204,9 @@ export type MakerSpec = {
   actions: QuickAction[];
   /** The template it started from, if any. */
   from?: string;
+  /** A page's cover band and how wide it reads (layout "page"). */
+  cover?: Cover;
+  wide?: boolean;
   createdAt: number;
   updatedAt: number;
 };
@@ -200,13 +253,66 @@ function cleanFields(v: unknown): MField[] {
 }
 const keyIn = (fields: MField[] | undefined, k: unknown, types?: FieldType[]) => { const f = fields?.find((x) => x.key === k); return f && (!types || types.includes(f.type)) ? f.key : undefined; };
 
+/** While cleaning a whole page: how deep we are, ids already used, and how many blocks and pictures so far. */
+type CleanCtx = { seen: Set<string>; count: number; images: number; total: number };
+const newCtx = (total: number): CleanCtx => ({ seen: new Set(), count: 0, images: 0, total });
+const IMG_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+/** Words a page keeps: line breaks stay, nothing else that isn't text. */
+const pageTxt = (v: unknown, max: number) => longTxt(v, max * 2).replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]/gu, "").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").slice(0, max);
+
+/** A list of blocks made safe, as cleanSpec and a page block need it: each id once across the whole page. */
+function cleanBlockList(raw: unknown, limit: number, ctx: CleanCtx, depth = 0): Block[] {
+  const out: Block[] = [];
+  for (const [i, x] of (Array.isArray(raw) ? raw : []).entries()) {
+    if (out.length >= limit || ctx.count >= ctx.total) break;
+    const b = cleanBlock(x, i, ctx, depth);
+    if (!b) continue;
+    if (ctx.seen.has(b.id)) b.id = `${b.id.slice(0, 11)}${Math.random().toString(36).slice(2, 7)}`;
+    ctx.seen.add(b.id);
+    ctx.count++;
+    out.push(b);
+  }
+  if (out[0]?.beside) delete out[0].beside;
+  // At most three side by side.
+  let run = 1;
+  for (let i = 1; i < out.length; i++) { if (out[i].beside) { run++; if (run > 3) { delete out[i].beside; run = 1; } } else run = 1; }
+  return out;
+}
+
 /** One block made safe. Anything a block doesn't use is dropped. */
-export function cleanBlock(raw: any, i = 0): Block | null {
+export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.total), depth = 0): Block | null {
   const type: BlockType | undefined = (BLOCK_TYPES as readonly string[]).includes(raw?.type) ? raw.type : undefined;
   if (!type) return null;
+  if (type === "page" && depth >= PAGE_LIMITS.depth) return null;
   const id = typeof raw?.id === "string" && /^[a-z0-9]{3,16}$/.test(raw.id) ? raw.id : `b${i}${Math.random().toString(36).slice(2, 7)}`;
-  const b: Block = { id, type, title: t(raw?.title, 40) || BLOCK_INFO[type].name };
+  const untitled = (PAGE_BLOCKS as readonly string[]).includes(type) && type !== "page" && type !== "database";
+  const b: Block = { id, type, title: t(raw?.title, type === "toggle" ? 120 : 40) || (untitled ? "" : BLOCK_INFO[type].name) };
   if (raw?.wide === true) b.wide = true;
+  if (raw?.beside === true) b.beside = true;
+  if (type === "text") {
+    b.text = pageTxt(raw?.text, PAGE_LIMITS.text);
+    b.style = (TEXT_STYLES as readonly string[]).includes(raw?.style) ? raw.style : "p";
+  }
+  if (type === "toggle") { b.text = pageTxt(raw?.text, PAGE_LIMITS.text); if (!b.title) b.title = "Toggle"; }
+  if (type === "callout") {
+    b.text = pageTxt(raw?.text, PAGE_LIMITS.text);
+    b.icon = (MAKER_ICONS as readonly string[]).includes(raw?.icon) ? raw.icon : "Lightbulb";
+    b.tone = (CALLOUT_TONES as readonly string[]).includes(raw?.tone) ? raw.tone : "accent";
+  }
+  if (type === "image") {
+    if (typeof raw?.img === "string" && raw.img.length <= PHOTO_MAX && IMG_RE.test(raw.img) && ctx.images < PAGE_LIMITS.images) { b.img = raw.img; ctx.images++; }
+    const cap = t(raw?.caption, 140); if (cap) b.caption = cap;
+  }
+  if (type === "page") {
+    b.icon = (MAKER_ICONS as readonly string[]).includes(raw?.icon) ? raw.icon : "FileText";
+    b.blocks = cleanBlockList(raw?.blocks, PAGE_LIMITS.top, ctx, depth + 1);
+    if (!b.title) b.title = "Untitled";
+  }
+  if (type === "database") {
+    const doc = cleanTable({ ...(raw?.db && typeof raw.db === "object" ? raw.db : {}), id, name: b.title, columns: Array.isArray(raw?.db?.columns) ? raw.db.columns.slice(0, PAGE_LIMITS.dbColumns) : [] });
+    const cols = doc?.columns.length ? doc : cleanTable({ id, name: b.title, columns: [{ id: "c-name", name: "Name", type: "text" }, { id: "c-notes", name: "Notes", type: "text" }] })!;
+    b.db = { ...cols, rows: cols.rows.slice(0, PAGE_LIMITS.dbSampleRows), name: b.title, createdAt: 1, updatedAt: 1 };
+  }
   if (["list", "table", "board", "calendar", "form", "photos"].includes(type)) {
     b.fields = cleanFields(raw?.fields);
     if (!b.fields.length && type !== "photos") b.fields = [{ key: "f0", label: "Name", type: "text" }];
@@ -276,25 +382,20 @@ export function cleanTheme(raw: any): Theme {
 
 /** A whole plugin made safe: at most 24 blocks and 4 buttons, every reference pointing at a real block. */
 export function cleanSpec(raw: any): MakerSpec {
-  const blocks: Block[] = [];
-  const seen = new Set<string>();
-  for (const [i, x] of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 24).entries()) {
-    const b = cleanBlock(x, i);
-    if (!b) continue;
-    if (seen.has(b.id)) b.id = `${b.id.slice(0, 12)}${i}`;
-    seen.add(b.id);
-    blocks.push(b);
-  }
+  const page = raw?.layout === "page";
+  const blocks = cleanBlockList(raw?.blocks, page ? PAGE_LIMITS.top : 24, newCtx(PAGE_LIMITS.total));
+  if (!page) for (const b of blocks) delete b.beside;
+  const flat = allBlocks(blocks);
   // A chart or stat points at a block that's still there.
-  for (const b of blocks) {
-    if (b.type === "chart" && !blocks.some((x) => x.id === b.source)) delete b.source;
-    if (b.type === "stats") b.stats = (b.stats ?? []).filter((s) => blocks.some((x) => x.id === s.of));
+  for (const b of flat) {
+    if (b.type === "chart" && !flat.some((x) => x.id === b.source)) delete b.source;
+    if (b.type === "stats") b.stats = (b.stats ?? []).filter((s) => flat.some((x) => x.id === s.of));
   }
   const now = Date.now();
   const actions: QuickAction[] = (Array.isArray(raw?.actions) ? raw.actions : []).map((a: any) => ({
     label: t(a?.label, 18), icon: (MAKER_ICONS as readonly string[]).includes(a?.icon) || ["Plus", "RotateCcw", "Shuffle", "Send", "ArrowRight"].includes(a?.icon) ? a.icon : "Plus",
     kind: (["add", "reset", "random", "share", "open"] as const).includes(a?.kind) ? a.kind : "add", block: typeof a?.block === "string" ? a.block.slice(0, 16) : "",
-  })).filter((a: QuickAction) => a.label && (a.kind === "share" || blocks.some((b) => b.id === a.block && (a.kind === "open" || ACTION_INFO[a.kind].needs.includes(b.type))))).slice(0, 4);
+  })).filter((a: QuickAction) => a.label && (a.kind === "share" || flat.some((b) => b.id === a.block && (a.kind === "open" || ACTION_INFO[a.kind].needs.includes(b.type))))).slice(0, 4);
   return {
     v: MAKER_VERSION,
     id: typeof raw?.id === "string" && /^m-[a-z0-9]{6,16}$/.test(raw.id) ? raw.id : `m-${Math.random().toString(36).slice(2, 10)}`,
@@ -303,6 +404,8 @@ export function cleanSpec(raw: any): MakerSpec {
     category: (MAKER_CATEGORIES as readonly string[]).includes(raw?.category) ? raw.category : "Home",
     theme: cleanTheme(raw?.theme), layout: raw?.layout in LAYOUTS ? raw.layout : "stack", blocks, actions,
     ...(typeof raw?.from === "string" && /^[a-z0-9-]{2,30}$/.test(raw.from) ? { from: raw.from } : {}),
+    ...(page && raw?.cover in COVERS && raw.cover !== "none" ? { cover: raw.cover as Cover } : {}),
+    ...(page && raw?.wide === true ? { wide: true } : {}),
     createdAt: Number.isFinite(Number(raw?.createdAt)) && Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,
     updatedAt: Number.isFinite(Number(raw?.updatedAt)) && Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now,
   };
@@ -312,9 +415,10 @@ export function cleanSpec(raw: any): MakerSpec {
 export function makerProblems(s: MakerSpec): string[] {
   const out: string[] = [];
   if (s.name.length < 3) out.push("a name");
+  const flat = allBlocks(s.blocks);
   if (!s.blocks.length) out.push("at least one block");
-  if (s.blocks.some((b) => b.type === "links")) out.push("no Links block (a plugin for sale keeps everything inside it)");
-  for (const b of s.blocks) {
+  if (flat.some((b) => b.type === "links")) out.push("no Links block (a plugin for sale keeps everything inside it)");
+  for (const b of flat) {
     if (b.type === "checklist" && !(b.items?.length)) out.push(`items in "${b.title}"`);
     if (b.type === "cards" && (b.cards?.length ?? 0) < 3) out.push(`at least 3 cards in "${b.title}"`);
     if (b.type === "quiz" && !(b.questions?.length)) out.push(`a question in "${b.title}"`);
@@ -324,7 +428,7 @@ export function makerProblems(s: MakerSpec): string[] {
 }
 
 /** Every word in a plugin, for the review and the no-web-address check. */
-export const makerText = (s: MakerSpec) => [s.name, s.tagline, ...s.blocks.flatMap((b) => [b.title, b.prompt ?? "", b.unit ?? "", ...(b.items ?? []), ...(b.fields ?? []).map((f) => f.label), ...(b.statuses ?? []), ...(b.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(b.questions ?? []).flatMap((q) => [q.q, ...q.choices]), ...(b.counters ?? []), ...(b.events ?? []).map((e) => e.label)])].join(" ");
+export const makerText = (s: MakerSpec) => [s.name, s.tagline, ...allBlocks(s.blocks).flatMap((b) => [b.title, b.text ?? "", b.caption ?? "", ...(b.db ? [...b.db.columns.map((c) => c.name), ...b.db.rows.flatMap((r) => Object.values(r.cells).map(String))] : []), b.prompt ?? "", b.unit ?? "", ...(b.items ?? []), ...(b.fields ?? []).map((f) => f.label), ...(b.statuses ?? []), ...(b.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(b.questions ?? []).flatMap((q) => [q.q, ...q.choices]), ...(b.counters ?? []), ...(b.events ?? []).map((e) => e.label)])].join(" ");
 
 // ——— What people keep in a plugin ——————————————————————————————————————————————————————————————————————————————————
 /** One saved thing: a row of a list, a day of a tracker, a tick, a note, a photo. `b` is its block; `d` a day. */
@@ -562,6 +666,36 @@ export const MAKER_TEMPLATES: readonly Tpl[] = [
       { id: "guests", type: "list", title: "Guests", fields: [F("f0", "Name"), F("f1", "Coming", "choice", ["Yes", "Maybe", "No"]), F("f2", "How many", "number")], sumField: "f2" },
       { id: "todo", type: "checklist", title: "To do", items: ["Invites", "Cake", "Decorations", "Music"], wide: true },
     ], actions: [{ label: "Add a guest", icon: "Plus", kind: "add", block: "guests" }] },
+  // Pages (Dec 22, 2026): Notion-style, with headings, to-dos, toggles, columns and databases beside the plugin blocks.
+  { tid: "weekly-planner", line: "A page: this week's focus, two lists side by side, dates and notes", name: "Weekly Planner", tagline: "Plan the week on one page", icon: "CalendarDays", category: "Work", theme: th("sky"), layout: "page", cover: "ocean",
+    blocks: [
+      { id: "focus", type: "callout", title: "", icon: "Target", tone: "blue", text: "This week's focus: write the one thing that matters most." },
+      { id: "must", type: "checklist", title: "Must do", items: ["Plan Monday's big task", "Pay the bills", "Call back"] },
+      { id: "nice", type: "checklist", title: "Nice to do", items: ["Clear the inbox", "Tidy the desk", "Something fun"], beside: true },
+      { id: "t1", type: "text", title: "", style: "todo", text: "Book next week's time off" },
+      { id: "d1", type: "divider", title: "" },
+      { id: "cal", type: "calendar", title: "Dates this week", fields: [F("f0", "What"), F("f1", "Date", "date")], dateField: "f1" },
+      { id: "notes", type: "toggle", title: "Notes and ideas", text: "Anything that comes up during the week goes here." },
+    ], actions: [] },
+  { tid: "meeting-notes", line: "A page: agenda, notes, decisions and next steps", name: "Meeting Notes", tagline: "Every meeting on one tidy page", icon: "ClipboardList", category: "Work", theme: th("slate"), layout: "page", cover: "paper",
+    blocks: [
+      { id: "h1", type: "text", title: "", style: "h2", text: "Agenda" },
+      { id: "a1", type: "text", title: "", style: "number", text: "Where we are" },
+      { id: "a2", type: "text", title: "", style: "number", text: "What's next" },
+      { id: "h2", type: "text", title: "", style: "h2", text: "Notes" },
+      { id: "n1", type: "text", title: "", style: "p", text: "" },
+      { id: "dec", type: "callout", title: "", icon: "Star", tone: "yellow", text: "Decisions: write what was agreed." },
+      { id: "h3", type: "text", title: "", style: "h2", text: "Next steps" },
+      { id: "s1", type: "text", title: "", style: "todo", text: "Send the notes to everyone" },
+    ], actions: [] },
+  { tid: "reading-list", line: "A page with a database: books by status, with stars", name: "Reading List", tagline: "Books to read, reading and read", icon: "BookOpen", category: "Hobbies", theme: th("berry"), layout: "page", cover: "dusk",
+    blocks: [
+      { id: "intro", type: "text", title: "", style: "p", text: "Every book you want to read, are reading or finished, with what you thought." },
+      { id: "books", type: "database", title: "Books", db: { columns: [{ id: "c-title", name: "Title", type: "text" }, { id: "c-author", name: "Author", type: "text" },
+        { id: "c-status", name: "Status", type: "select", options: [{ name: "Want to read", color: "#64748b" }, { name: "Reading", color: "#2563eb" }, { name: "Read", color: "#16a34a" }] }, { id: "c-stars", name: "Stars", type: "number" }, { id: "c-done", name: "Finished", type: "date" }],
+        rows: [{ id: "r1", cells: { "c-title": "The first book", "c-author": "An author", "c-status": "Reading" } }, { id: "r2", cells: { "c-title": "A book I loved", "c-author": "Someone", "c-status": "Read", "c-stars": 5 } }],
+        views: [{ id: "v-board", name: "Board", kind: "board", groupBy: "c-status" }, { id: "v-table", name: "Table", kind: "table" }], viewId: "v-board", summaries: [] } as unknown as TableDoc },
+    ], actions: [] },
 ];
 export const TEMPLATE_CATEGORIES = ["All", ...MAKER_CATEGORIES] as const;
 
@@ -595,8 +729,183 @@ export function newBlock(type: BlockType, existing: Block[]): Block {
   if (type === "links") base.links = [];
   if (type === "chart") base.source = (firstTrack ?? firstList)?.id;
   if (type === "stats") base.stats = [...(firstList ? [{ label: "Items", of: firstList.id, what: "count" }] : []), ...(firstTrack ? [{ label: "Streak", of: firstTrack.id, what: "streak" }] : [])];
+  if (type === "text") { base.title = ""; base.style = "p"; base.text = ""; }
+  if (type === "toggle") { base.title = "Toggle"; base.text = ""; }
+  if (type === "callout") { base.title = ""; base.text = "Something worth noticing."; }
+  if (type === "divider" || type === "image") base.title = "";
+  if (type === "page") { base.title = "Untitled"; base.blocks = [{ id: `text${Math.random().toString(36).slice(2, 7)}`, type: "text", style: "p", text: "" }]; }
+  if (type === "database") { base.title = "Database"; base.db = { columns: [{ id: "c-name", name: "Name", type: "text" }, { id: "c-status", name: "Status", type: "select", options: [{ name: "To do", color: "#64748b" }, { name: "Doing", color: "#2563eb" }, { name: "Done", color: "#16a34a" }] }, { id: "c-date", name: "Date", type: "date" }],
+    views: [{ id: "v-table", name: "Table", kind: "table" }, { id: "v-board", name: "Board", kind: "board", groupBy: "c-status" }], viewId: "v-table", summaries: [], rows: [] }; }
   return cleanBlock(base)!;
 }
+
+/** A text block of a style, for Enter and the slash menu. */
+export function newText(style: TextStyle = "p", text = ""): Block {
+  return { id: `text${Math.random().toString(36).slice(2, 9)}`, type: "text", title: "", style, text };
+}
+
+// ——— Pages: blocks inside blocks, moved around ————————————————————————————————————————————————————————————————————
+/** Every block, those inside pages too, in reading order. */
+export function allBlocks(blocks: readonly Block[]): Block[] {
+  const out: Block[] = [];
+  const walk = (list: readonly Block[]) => { for (const b of list) { out.push(b); if (b.blocks) walk(b.blocks); } };
+  walk(blocks);
+  return out;
+}
+/** The blocks of the page at a path of page block ids ([] is the top). null when the path is gone. */
+export function blocksAt(blocks: Block[], path: readonly string[]): Block[] | null {
+  let cur = blocks;
+  for (const id of path) { const p = cur.find((b) => b.id === id && b.type === "page"); if (!p) return null; cur = p.blocks ?? []; }
+  return cur;
+}
+/** The same tree with the page at a path changed. */
+export function withBlocksAt(blocks: Block[], path: readonly string[], change: (list: Block[]) => Block[]): Block[] {
+  if (!path.length) return change(blocks);
+  return blocks.map((b) => (b.id === path[0] && b.type === "page" ? { ...b, blocks: withBlocksAt(b.blocks ?? [], path.slice(1), change) } : b));
+}
+/** The same tree with one block (found anywhere, inside pages too) changed. */
+export function replaceBlock(blocks: Block[], next: Block): Block[] {
+  return blocks.map((b) => (b.id === next.id ? next : b.blocks ? { ...b, blocks: replaceBlock(b.blocks, next) } : b));
+}
+/** A copy of a block, and of every block inside it, each with a new id. */
+export function copyBlock(b: Block): Block {
+  const c: Block = JSON.parse(JSON.stringify(b));
+  const fresh = (x: Block) => { x.id = `${x.type.slice(0, 5)}${Math.random().toString(36).slice(2, 9)}`; x.blocks?.forEach(fresh); };
+  fresh(c);
+  return c;
+}
+/** A blank page: one line to start typing on. */
+export function blankPage(now = Date.now()): MakerSpec {
+  return cleanSpec({ name: "Untitled page", tagline: "", icon: "FileText", theme: th("violet"), layout: "page", blocks: [newText("p")], actions: [], createdAt: now, updatedAt: now });
+}
+/** The page titles along a path, for its breadcrumb. */
+export const pathTitles = (blocks: Block[], path: readonly string[]) => path.map((_, i) => { const list = blocksAt(blocks, path.slice(0, i)); return list?.find((b) => b.id === path[i])?.title ?? ""; });
+
+/** A page's blocks in rows: a block marked beside joins the row before it (up to three). */
+export function pageRows(blocks: readonly Block[]): Block[][] {
+  const rows: Block[][] = [];
+  for (const b of blocks) { const last = rows[rows.length - 1]; if (b.beside && last && last.length < 3) last.push(b); else rows.push([b]); }
+  return rows;
+}
+
+/** Puts a new block under another (under its whole row of columns), or at the top when afterId is null. */
+export function insertAfter(list: Block[], afterId: string | null, block: Block): Block[] {
+  const { beside: _b, ...fresh } = block;
+  if (!afterId) return tidy([fresh as Block, ...list]);
+  const row = pageRows(list).find((r) => r.some((b) => b.id === afterId));
+  const at = row ? list.findIndex((b) => b.id === row[row.length - 1].id) + 1 : list.length;
+  const next = [...list];
+  next.splice(at, 0, fresh as Block);
+  return tidy(next);
+}
+
+/** Drag and drop: moves a block before or after another, or beside it as a new column. */
+export function moveBlock(list: Block[], id: string, targetId: string, where: "before" | "after" | "beside"): Block[] {
+  if (id === targetId) return list;
+  const from = list.findIndex((b) => b.id === id);
+  if (from < 0 || !list.some((b) => b.id === targetId)) return list;
+  const moving = { ...list[from] };
+  const rest = list.filter((b) => b.id !== id);
+  // The block after the moved one takes its place in its row.
+  if (!moving.beside && rest[from] && rest[from].beside && list[from + 1]?.id === rest[from].id) rest[from] = { ...rest[from], beside: false };
+  delete moving.beside;
+  let at = rest.findIndex((b) => b.id === targetId);
+  if (where === "beside") {
+    const row = pageRows(rest).find((r) => r.some((b) => b.id === targetId))!;
+    if (row.length >= 3) { where = "after"; }
+    else { at = rest.findIndex((b) => b.id === row[row.length - 1].id); rest.splice(at + 1, 0, { ...moving, beside: true }); return tidy(rest); }
+  }
+  if (where === "after") {
+    // After a whole row, so the row isn't split.
+    const row = pageRows(rest).find((r) => r.some((b) => b.id === targetId))!;
+    at = rest.findIndex((b) => b.id === row[row.length - 1].id) + 1;
+  } else {
+    const row = pageRows(rest).find((r) => r.some((b) => b.id === targetId))!;
+    at = rest.findIndex((b) => b.id === row[0].id);
+  }
+  rest.splice(at, 0, moving);
+  return tidy(rest);
+}
+/** No empty "beside" marks, none on the first block, and rows of at most three. */
+function tidy(list: Block[]): Block[] {
+  let run = 0;
+  return list.map((b, i) => {
+    if (b.beside && i > 0 && run < 3) { run++; return b; }
+    run = 1;
+    if (b.beside === undefined) return b;
+    const { beside: _b, ...rest } = b; return rest as Block;
+  });
+}
+/** Takes a block out of a page; the one beside it moves into its place in the row. */
+export function removeBlock(list: Block[], id: string): Block[] {
+  const i = list.findIndex((b) => b.id === id);
+  if (i < 0) return list;
+  const next = list.filter((b) => b.id !== id);
+  if (!list[i].beside && next[i]?.beside) next[i] = { ...next[i], beside: false };
+  return tidy(next);
+}
+
+/** The slash menu: every kind of block (and every text style) whose name has the words typed after "/". */
+export type SlashItem = { key: string; name: string; line: string; type: BlockType; style?: TextStyle; group: BlockGroup };
+export const SLASH_ITEMS: readonly SlashItem[] = [
+  ...TEXT_STYLES.map((style): SlashItem => ({ key: `text-${style}`, name: TEXT_STYLE_INFO[style].name, line: TEXT_STYLE_INFO[style].line, type: "text", style, group: "Page" })),
+  ...BLOCK_TYPES.filter((x) => x !== "text").map((type): SlashItem => ({ key: type, name: BLOCK_INFO[type].name, line: BLOCK_INFO[type].line, type, group: BLOCK_INFO[type].group })),
+];
+export function slashMatches(query: string): SlashItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...SLASH_ITEMS];
+  const words = q.split(/\s+/);
+  return SLASH_ITEMS.filter((x) => { const hay = `${x.name} ${x.line} ${x.type}`.toLowerCase(); return words.every((w) => hay.includes(w)); })
+    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)));
+}
+/** A block turned into another kind from the slash menu: it keeps its place, and a text block keeps its words. */
+export function turnInto(b: Block, item: SlashItem, existing: Block[]): Block {
+  if (item.type === "text") return { ...b, type: "text", style: item.style ?? "p", text: b.type === "text" ? (b.text ?? "").replace(/^\/\S*\s?/, "") : "", title: "" };
+  const fresh = newBlock(item.type, existing);
+  return { ...fresh, id: b.id, ...(b.beside ? { beside: true } : {}) };
+}
+
+// ——— Databases: the rows people keep are records, so they're saved for a plugin from the store too ————————————————
+/** Shows that a database's starting rows were copied into records (once, so deleting them all sticks). */
+export const dbSeedId = (blockId: string) => `seed-${blockId}`;
+/** A database's rows: the records kept for it, or (never touched yet) the rows it starts with. */
+export function dbRows(b: Block, recs: readonly MakerRecord[]): TRow[] {
+  const mine = recs.filter((r) => r.b === b.id);
+  if (!mine.some((r) => r.id === dbSeedId(b.id))) return b.db?.rows ?? [];
+  const out: TRow[] = [];
+  for (const r of mine) {
+    if (r.id === dbSeedId(b.id) || typeof r.v.text !== "string") continue;
+    try { const cells = JSON.parse(r.v.text); if (cells && typeof cells === "object" && !Array.isArray(cells)) out.push({ id: r.id, cells }); } catch { /* a broken row is skipped */ }
+  }
+  return out;
+}
+/** The database as one table to show and change (TableView), its rows from records. */
+export function dbDoc(b: Block, recs: readonly MakerRecord[]): TableDoc {
+  const doc = b.db!;
+  return cleanTable({ ...doc, id: b.id, name: b.title, rows: dbRows(b, recs) }) ?? { ...doc, rows: [] };
+}
+/** After a change in the table: its rows back into records (in order), anything else of the plugin's untouched. */
+export function dbRecords(b: Block, rows: readonly TRow[], recs: readonly MakerRecord[], now = Date.now()): MakerRecord[] {
+  const others = recs.filter((r) => r.b !== b.id);
+  const seed: MakerRecord = { id: dbSeedId(b.id), b: b.id, v: { seed: true }, at: 0 };
+  return [...others, seed, ...rows.map((r, i) => ({ id: /^[\w-]{1,40}$/.test(r.id) && r.id !== seed.id ? r.id : newTid("r"), b: b.id, v: { text: JSON.stringify(r.cells).slice(0, 20000) }, at: now + i }))];
+}
+
+/** A page made from one of the Templates (the Notion-style tables): a cover, a line about it, and its database. */
+export function pageFromTableTemplate(t: HubTemplateDef, now = Date.now()): MakerSpec {
+  const theme = THEMES.reduce((best, x) => (hexGap(x.accent, t.color) < hexGap(best.accent, t.color) ? x : best), THEMES[0] as (typeof THEMES)[number]);
+  return cleanSpec({
+    name: t.name.slice(0, 40), tagline: t.tagline, icon: (MAKER_ICONS as readonly string[]).includes(t.icon) ? t.icon : "Sparkles", category: "Home",
+    theme: { id: theme.id, accent: theme.accent, font: "sans", corners: "soft", surface: theme.id === "night" ? "dark" : "white", banner: false },
+    layout: "page", cover: "accent", from: `t-${t.id}`.slice(0, 30).toLowerCase().replace(/[^a-z0-9-]/g, "-"),
+    blocks: [
+      ...(t.description || t.tagline ? [{ id: "intro", type: "text", style: "p", text: t.description || t.tagline }] : []),
+      { id: "db", type: "database", title: t.name, db: { columns: t.columns, rows: t.rows, views: t.views, viewId: t.views[0]?.id, summaries: t.summaries } },
+    ],
+    actions: [], createdAt: now, updatedAt: now,
+  });
+}
+const hexGap = (a: string, b: string) => { const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0); const [x, y] = [p(a), p(b)]; return x.reduce((n, v, i) => n + (v - y[i]) ** 2, 0); };
 
 // ——— Saved in the person's account (app data "plugin-maker") —————————————————————————————————————————————————————————
 /** Their plugins, what they keep in each, and which they've sent to the store (local id → Marketplace id). */
@@ -615,7 +924,8 @@ export function cleanMakerStore(raw: any): MakerStore {
 export function shareText(s: MakerSpec, recs: MakerRecord[], today: string): string {
   const lines = [s.name];
   for (const b of s.blocks) {
-    if (b.type === "stats") lines.push(...(b.stats ?? []).map((x) => `${x.label}: ${statValue(x, s.blocks, recs, today)}`));
+    if (b.type === "stats") lines.push(...(b.stats ?? []).map((x) => `${x.label}: ${statValue(x, allBlocks(s.blocks), recs, today)}`));
+    if (b.type === "text" && b.text) lines.push(b.style === "todo" ? `[${recs.some((r) => r.b === b.id && r.v.tick === true) ? "x" : " "}] ${b.text}` : b.text);
     if (["list", "table", "board", "calendar"].includes(b.type)) { const rows = recs.filter((r) => r.b === b.id && !r.d); if (rows.length) lines.push(`${b.title}: ${rows.slice(0, 12).map((r) => String(r.v[b.fields?.[0]?.key ?? "f0"] ?? "")).filter(Boolean).join(", ")}`); }
     if (b.type === "tracker") lines.push(`${b.title} today: ${dayValue(recs, b.id, today)} ${b.unit ?? ""}`.trim());
   }

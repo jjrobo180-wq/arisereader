@@ -63,7 +63,8 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
   </div>;
 }
 
-export default function TableView({ table, onChange, onBack, onDelete }: { table: TableDoc; onChange: (t: TableDoc) => void; onBack?: () => void; onDelete?: () => void }) {
+/** compact: inside a page (Plugin Maker's database block), with a smaller title. */
+export default function TableView({ table, onChange, onBack, onDelete, compact }: { table: TableDoc; onChange: (t: TableDoc) => void; onBack?: () => void; onDelete?: () => void; compact?: boolean }) {
   const t = table;
   const k = useMemo(() => computeTable(t), [t]);
   const view = t.views.find((v) => v.id === t.viewId) ?? t.views[0];
@@ -187,8 +188,8 @@ export default function TableView({ table, onChange, onBack, onDelete }: { table
   return <div className="space-y-4" data-testid="template-table">
     <header className="flex items-start gap-3">
       {onBack && <button type="button" onClick={onBack} aria-label="All your tables" className="-ml-1 mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100"><ChevronLeft className="h-6 w-6" /></button>}
-      <span className="mt-0.5 grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white" style={{ background: t.color }}><TemplateIcon name={t.icon} className="h-6 w-6" /></span>
-      <input value={t.name} onChange={(e) => save({ name: e.target.value.slice(0, 80) })} aria-label="Table name" className="min-w-0 flex-1 truncate bg-transparent py-1.5 text-[26px] font-extrabold leading-tight tracking-tight text-slate-900 outline-none focus:rounded-lg focus:bg-slate-50" data-testid="tpl-name" />
+      {!compact && <span className="mt-0.5 grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white" style={{ background: t.color }}><TemplateIcon name={t.icon} className="h-6 w-6" /></span>}
+      <input value={t.name} onChange={(e) => save({ name: e.target.value.slice(0, 80) })} aria-label="Table name" className={`min-w-0 flex-1 truncate bg-transparent py-1.5 ${compact ? "text-[19px]" : "text-[26px]"} font-extrabold leading-tight tracking-tight text-slate-900 outline-none focus:rounded-lg focus:bg-slate-50`} data-testid="tpl-name" />
       <button type="button" onClick={() => setMenu(true)} aria-label="Table options" className="mt-1 grid h-10 w-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-slate-100"><MoreHorizontal className="h-5 w-5" /></button>
     </header>
 
