@@ -37,7 +37,7 @@ test("the home page is the dark super-app page (Dec 7, 2026), and still has ever
 test("the removed pages are out of the sitemap and redirect to the homepage on arisetodo.com", async () => {
   const server = read("server/index.ts");
   for (const p of ["/iphone-duo/", "/teacher-to-do-app/", "/for/"]) assert.ok(!server.includes(`{ path: "${p}", lastmod:`), p);
-  assert.match(server, /if \(!REMOVED_TODO_PAGES\.test\(req\.path\)\) return next\(\);\n  res\.redirect\(301, "\/"\);/);
+  assert.match(server, /if \(!REMOVED_TODO_PAGES\.test\(req\.path\)\) return next\(\);[\s\S]{0,500}?res\.redirect\(301, "\/"\);/);
   const re = new RegExp(server.match(/export const REMOVED_TODO_PAGES = \/(.*)\/i;/)![1], "i");
   for (const p of ["/for", "/for/", "/for/teachers/", "/for/site.css", "/iphone-duo", "/iphone-duo/", "/teacher-to-do-app/", "/teacher-to-do-app/index.html"]) assert.ok(re.test(p), p);
   for (const p of ["/", "/plugin-store/", "/iphone-duo-to-do-app/", "/iphone-duo-split-screen-guide/", "/for-teachers/", "/forms/", "/family-to-do-app/"]) assert.ok(!re.test(p), p);

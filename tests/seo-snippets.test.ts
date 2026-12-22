@@ -12,7 +12,9 @@ import { publicPlugins, publicTemplates, renderStorePage } from "../server/publi
 import { STARTER_TEMPLATES } from "../shared/hubTemplatesStarter";
 // The file each address serves: /notes/ is notes-landing.html (server/index.ts), and the Plugin Store page is filled
 // in by the server with every plugin and its structured data (server/publicStore.ts), so it is checked as served.
-const fileFor = (site: string, p: string) => p === "/" ? `client/public/${site === "todo" ? "educator" : "reader-landing"}.html` : site === "todo" && p === "/notes/" ? "client/public/notes-landing.html" : `client/public${p}index.html`;
+// /cooked/ and /cooked-pt/ are cooked-landing.html and cooked-pt-landing.html (server/index.ts, COOKED_SITES).
+const TODO_FILES: Record<string, string> = { "/notes/": "notes-landing.html", "/cooked/": "cooked-landing.html", "/cooked-pt/": "cooked-pt-landing.html" };
+const fileFor = (site: string, p: string) => p === "/" ? `client/public/${site === "todo" ? "educator" : "reader-landing"}.html` : site === "todo" && TODO_FILES[p] ? `client/public/${TODO_FILES[p]}` : `client/public${p}index.html`;
 const served = (site: string, p: string, f: string) => site === "todo" && p === "/plugin-store/"
   ? renderStorePage(readFileSync(f, "utf8"), [...publicPlugins(), ...publicTemplates(STARTER_TEMPLATES)])
   : readFileSync(f, "utf8");
