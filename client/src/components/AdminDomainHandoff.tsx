@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, BookOpen, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { adminHandoffCode } from "@/lib/adminHandoffCode";
 import { API_BASE } from "@/lib/queryClient";
 import { TODO_APP, hubPathFor, isHubAccount, pendingHubTab } from "@/lib/hubs";
 import { HANDOFF_STAGES, HUB_NAMES, READER_HANDOFF_KEY, handoffHub, handoffSteps, readHandoffHub, type HandoffHub } from "@shared/readerHandoff";
@@ -119,29 +120,32 @@ export function ReaderToHubHandoff() {
 /** Kept for older imports: the administrator's version is now the same handoff. */
 export const ReaderAdminToTodoRedirect = ReaderToHubHandoff;
 
+/** One redemption per code, shared: if the screen is mounted again while it's signing in, the second one waits for
+ *  the same sign-in instead of finding the code gone ("missing or expired"). */
+let redeeming: { code: string; signedIn: ReturnType<ReturnType<typeof useAuth>["completeAdminHandoff"]> } | null = null;
+
 /** Redeem the short-lived one-use code on the To-Do domain itself, then open the right hub with Arise Reader in it. */
 export function TodoAdminHandoff() {
   const { completeAdminHandoff } = useAuth();
-  const started = useRef(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
-  const [hub, setHub] = useState<HandoffHub>(() => readHandoffHub(window.location.hash) ?? "life");
+  const [hub, setHub] = useState<HandoffHub>(() => adminHandoffCode(window.location.hash)?.to ?? readHandoffHub(window.location.hash) ?? "life");
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const code = window.location.hash.match(/[?&]code=([a-f0-9]{64})(?:&|$)/)?.[1];
-    const tab = window.location.hash.match(/[?&]tab=([a-z0-9-]{1,24})(?:&|$)/)?.[1] || "";
+    // From the address, or as the app started (lib/adminHandoffCode.ts): the address may have moved on by now.
+    const found = adminHandoffCode(window.location.hash);
     // Remove the one-use code from the browser's visible URL immediately,
     // without disrupting the current React route until redemption completes.
     window.history.replaceState(null, "", window.location.pathname + "#/admin-handoff");
-    if (!code) {
+    if (!found) {
       setError("This sign-in link is missing or expired. Please sign in again.");
       return;
     }
+    const { code, tab } = found;
     let active = true;
     const since = Date.now();
-    completeAdminHandoff(code)
+    if (redeeming?.code !== code) redeeming = { code, signedIn: completeAdminHandoff(code) };
+    redeeming.signedIn
       .then(async (signedIn) => {
         if (!active) return;
         const to = hubPathFor(signedIn);

@@ -67,3 +67,19 @@ test("every hub adds the Reader plugin: WorkHub and LifeHub", () => {
   assert.match(read("client/src/pages/AriseTodo.tsx"), /useReaderAutoAdd\([^\n]*!familySpace, user, "life", [^\n]*includes\("life-reader"\)/);
   assert.match(read("client/src/lib/readerAutoAdd.ts"), /sessionStorage\.removeItem\(READER_HANDOFF_KEY\)/);
 });
+
+test("the sign-in code is kept from the moment the app starts, so a late or second screen still signs in", async () => {
+  const { readAdminHandoff, adminHandoffCode } = await import("../client/src/lib/adminHandoffCode");
+  const code = "a".repeat(64);
+  assert.deepEqual(readAdminHandoff(`#/admin-handoff?code=${code}&to=work&tab=overview`), { code, tab: "overview", to: "work" });
+  assert.deepEqual(readAdminHandoff(`#/admin-handoff?code=${code}`), { code, tab: "", to: null });
+  assert.equal(readAdminHandoff("#/admin-handoff"), null, "the address after the code was taken out");
+  assert.equal(readAdminHandoff(`#/lifehub?code=${code}`), null, "only the handoff page");
+  assert.equal(readAdminHandoff("#/admin-handoff?code=short"), null);
+  assert.equal(adminHandoffCode("#/admin-handoff"), null, "no window here: nothing kept from the start");
+  const app = read("client/src/App.tsx");
+  assert.match(app, /\nimport "@\/lib\/adminHandoffCode";/, "read at startup, not when the screen loads");
+  const handoff = read("client/src/components/AdminDomainHandoff.tsx");
+  assert.match(handoff, /const found = adminHandoffCode\(window\.location\.hash\);/);
+  assert.match(handoff, /if \(redeeming\?\.code !== code\) redeeming = \{ code, signedIn: completeAdminHandoff\(code\) \};/, "one sign-in per code, shared");
+});

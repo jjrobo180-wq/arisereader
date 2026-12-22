@@ -172,6 +172,8 @@ import TodoGate from "@/components/TodoGate";
 import { HubWaiting } from "@/lib/hubBackdrop";
 // The hub handoff's loading screen (signing in on arisereader.com → the hub): only on that one page, so not at startup.
 const ReaderToHubHandoff = lazy(() => import("@/components/AdminDomainHandoff").then((m) => ({ default: m.ReaderToHubHandoff })));
+// Read the one-use sign-in code as the app starts, before the screen above has loaded (lib/adminHandoffCode.ts).
+import "@/lib/adminHandoffCode";
 const TodoAdminHandoff = lazy(() => import("@/components/AdminDomainHandoff").then((m) => ({ default: m.TodoAdminHandoff })));
 import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
 import { takeTeamReturn } from "@/lib/teamCheckout";
