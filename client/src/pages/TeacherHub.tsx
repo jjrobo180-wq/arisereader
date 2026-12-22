@@ -963,7 +963,7 @@ function TeacherHubPage() {
   const myOfficeApps = myAddedApps.filter((p) => !isGamePluginId(p.id));
   const myGameIds = myGames.map((p) => gameOfPlugin(p.id)!.id);
   // WorkHub Essentials became four plugins (Dec 11, 2026): anyone who'd added it has Docs, Slides, Sheets and Designs
-  // instead, once (they count as one app on Free, as Essentials did: shared/todoPlan.ts).
+  // instead, once (each is one of Free's plugins: shared/todoPlan.ts).
   const hadEssentials = (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-office-home");
   useEffect(() => {
     if (!loaded || loadError || !hadEssentials) return;

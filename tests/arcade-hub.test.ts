@@ -92,12 +92,12 @@ test("each game is its own plugin in every hub, and opens inside the hub (the ow
   assert.match(read("server/arcadeMatches.ts"), /url: game \? gameHref\(game\.id\) : "#\/pro\?app=arcade"/, "a challenge opens that game");
 });
 
-test("games count toward the plugin total, and all of them together are one of Free's apps", () => {
+test("games count toward the plugin total, and each one is one of Free's apps (Dec 22, 2026)", () => {
   assert.equal(pluginTotal(), new Set(["life", "work"].flatMap((h) => pluginsFor(h as "life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => galleryName(p.name).toLowerCase()))).size);
   const names = new Set(pluginsFor("life", { teacher: true, arise: true }).filter((p) => !p.retired).map((p) => p.name.toLowerCase()));
   for (const g of GAMES) assert.ok(names.has(g.title.toLowerCase()), `${g.title} is counted`);
-  assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-game-four", "life-game-checkers", "life-office-doc"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:games", "sheets:office"]);
-  assert.deepEqual(workApps({ sheetsInstalled: ["work-game-four", "work-game-word-tiles"] }), ["sheets:games"]);
+  assert.deepEqual(lifeApps({ family: { sheetsInstalled: ["life-game-four", "life-game-checkers", "life-office-doc"] } }).filter((x) => x.startsWith("sheets:")), ["sheets:life-game-four", "sheets:life-game-checkers", "sheets:life-office-doc"]);
+  assert.deepEqual(workApps({ sheetsInstalled: ["work-game-four", "work-game-word-tiles"] }), ["sheets:work-game-four", "sheets:work-game-word-tiles"]);
   const store = read("client/src/components/plugin-store/PluginStore.tsx");
   assert.match(store, /\{premiumCount\} premium · \{miniCount\.toLocaleString\(\)\} mini<span className="block">\{gameCount\} games<\/span>/);
   assert.match(store, /const miniCount = live\.filter\(\(p\) => p\.tier === "mini"\)\.length;/);

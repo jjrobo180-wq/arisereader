@@ -10,20 +10,22 @@
 // What each hub comes with never counts: Home, Calendar, Tasks and Notes in WorkHub, and Home,
 // Tasks, Calendar, Notes, Notifications and Settings in LifeHub.
 //
+// Every plugin is one of the 3 (Dec 22, 2026, the owner: "the user can download way way more than 3 plugins before
+// the popup comes to upgrade, please fix"): Docs, Slides, Sheets and Designs are 4, each Arise Arcade game is 1, and
+// News, Today in history, What's trending and Dictionary are 4, where before each group counted as one. FamilyHub's
+// plugins count too, against the person who adds them (they used to count against no one).
+//
 // Nothing is ever taken away: someone over 3 (an account from before) keeps every app they have;
 // they just can't add another until they're back under 3 or on Unlimited. The page and the server
 // both count with these functions, so they always agree.
 import { ALL_ACCESS } from "./allAccess";
 import { isPluginApp } from "./superApps";
-import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family, type FamilySection } from "./familyHub";
+import { ADD_ON_SECTIONS, cleanFamily, isOn, type Family } from "./familyHub";
 import { parentOf } from "./appBundles";
 import { WORK_ADD_ON_TABS, isTabOn, type HubTab } from "./teacherHub";
 import { kitHub } from "./kitIndex";
 import { notesAppPlugin, officeAppPlugin, sheetsAppPlugin, type Plugin } from "./pluginStore";
 import { FIT_PLUGIN_BY_ID } from "./fitGroups";
-// Arise Arcade's games (Dec 16, 2026): each its own plugin, but all of them together use one of Free's apps, as the one
-// Arise Arcade plugin did (and as Docs, Slides, Sheets and Designs count as one).
-import { isGamePluginId } from "./arcade/hubArcade";
 
 export const FREE_APPS = 3;
 /** Add-on sections every account comes with, which never use one of Free's 3 plugins: Reminders (the routine made in
@@ -45,11 +47,8 @@ export const APPS_FULL = "todo_apps_full";
 /** The code the server answers with when AI needs Unlimited (or its fair-use ceiling is reached). */
 export const AI_LIMIT = "todo_ai_limit";
 
-/** Docs, Slides, Sheets and Designs were one plugin (WorkHub Essentials) until Dec 11, 2026: together they still
- *  count as one of Free's apps, so splitting them up takes nothing away. */
-const ESSENTIAL = /^(life|work)-office-(doc|slides|sheet|design|home)$/;
-const WORK_READS_ID = /^work-(news|history|trending|dictionary)$/;
-const DAILY_READS = new Set<string>(["news", "history", "trending", "dictionary"]);
+/** The office's own Home page (life-office-home) comes with Docs, Slides, Sheets and Designs: it isn't a plugin of its own. */
+const OFFICE_HOME = /^(life|work)-office-home$/;
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
 /** The App Store apps a LifeHub workspace has added. */
@@ -58,9 +57,8 @@ export function lifeApps(workspace: unknown): string[] {
   const family: Family = cleanFamily(w.family);
   return [
     // A bundled plugin (Health Lite, Kitchen…) is one app, however many pages it holds (shared/appBundles.ts).
-    // News, Today in history, What's trending and Dictionary were one plugin (Daily Reads) until Dec 15, 2026: together
-    // they still count as one of Free's apps, so splitting them up takes nothing away.
-    ...uniq(ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isPluginApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${DAILY_READS.has(id) ? "dailyhub" : id}`)),
+    // News, Today in history, What's trending and Dictionary are a plugin each (Dec 22, 2026).
+    ...uniq(ADD_ON_SECTIONS.filter((id) => !parentOf(id) && !isPluginApp(id) && !INCLUDED_SECTIONS.has(id) && isOn(id, family)).map((id) => `section:${id}`)),
     // The App Store also offers independent widgets and a WorkHub calendar layer. They count just like
     // any other installed app. Arise Intelligence (the AI tab) doesn't: Free's AI is its 5 tries, not a plugin
     // (the owner, Dec 11, 2026), so opening the AI tab never uses one of the 3.
@@ -68,7 +66,7 @@ export function lifeApps(workspace: unknown): string[] {
     ...(family.widgets?.stickies ? ["widget:stickies"] : []),
     ...(family.layers?.hub ? ["layer:hub"] : []),
     ...uniq(family.notesInstalled).filter((id) => !!notesAppPlugin("life", id)).map((id) => `notes:${id}`),
-    ...uniq(uniq(family.sheetsInstalled).filter((id) => !!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : id}`)),
+    ...uniq(family.sheetsInstalled).filter((id) => !OFFICE_HOME.test(id) && (!!sheetsAppPlugin("life", id) || !!officeAppPlugin("life", id))).map((id) => `sheets:${id}`),
     ...(family.driveInstalled ? ["drive"] : []),
     ...(family.dropInstalled ? ["drop"] : []),
     ...uniq(family.kitInstalled).filter((id) => !!kitHub(id)).map((id) => `kit:${id}`),
@@ -88,19 +86,19 @@ export function workApps(workspace: unknown): string[] {
     ...WORK_ADD_ON_TABS.filter((tab) => isTabOn(tab, visible)).map((tab) => `tab:${tab}`),
     ...(w.widgetsOn ? ["widget:board"] : []),
     ...uniq(w.notesInstalled).filter((id) => !!notesAppPlugin("work", id)).map((id) => `notes:${id}`),
-    // News, Today in history, What's trending and Dictionary count as one, as in LifeHub (Dec 16, 2026).
-    ...uniq(uniq(w.sheetsInstalled).filter((id) => !!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id)).map((id) => `sheets:${ESSENTIAL.test(id) ? "office" : isGamePluginId(id) ? "games" : WORK_READS_ID.test(id) ? "reads" : id}`)),
+    // Docs, Slides, Sheets, Designs, each Arcade game and each daily read are a plugin each (Dec 22, 2026).
+    ...uniq(w.sheetsInstalled).filter((id) => !OFFICE_HOME.test(id) && (!!sheetsAppPlugin("work", id) || !!officeAppPlugin("work", id))).map((id) => `sheets:${id}`),
     ...(w.driveInstalled ? ["drive"] : []),
     ...(w.dropInstalled ? ["drop"] : []),
     ...uniq(w.kitInstalled).filter((id) => kitHub(id) === "work").map((id) => `kit:${id}`),
   ];
 }
 
-/** Does adding this App Store item use one of Free's 3 apps? (Built-in sections and tabs don't.) With LifeHub's
- *  `family`, a daily read (News, Today in history…) added beside one already on doesn't: together they're one app. */
-export function countsAsApp(hub: "work" | "life", p: Plugin, family?: Pick<Family, "sections">): boolean {
+/** Does adding this App Store item use one of Free's 3 apps? (Built-in sections and tabs don't.) Every plugin is one:
+ *  `family` is no longer needed, and is accepted so older callers keep working. */
+export function countsAsApp(hub: "work" | "life", p: Plugin, _family?: Pick<Family, "sections">): boolean {
   const t = p.target;
-  if (hub === "life" && family && t.kind === "section" && DAILY_READS.has(t.section) && [...DAILY_READS].some((id) => id !== t.section && isOn(id as FamilySection, family))) return false;
+  if (t.kind === "officeApp" && OFFICE_HOME.test(p.id)) return false;
   if (t.kind === "notesApp" || t.kind === "sheetsApp" || t.kind === "officeApp" || t.kind === "driveApp" || t.kind === "dropApp" || t.kind === "kit") return true;
   // Arise Intelligence ("assistant") isn't one of the 3: Free's AI is limited by its 5 tries instead.
   if (t.kind === "widget" || t.kind === "layer" || t.kind === "fitPart") return true;
@@ -110,11 +108,32 @@ export function countsAsApp(hub: "work" | "life", p: Plugin, family?: Pick<Famil
   return hub === "life" && t.kind === "section" && ADD_ON_SECTIONS.includes(t.section) && !isPluginApp(t.section) && !INCLUDED_SECTIONS.has(t.section);
 }
 
-export const appsIn = (hub: "work" | "life", workspace: unknown) => (hub === "work" ? workApps(workspace) : lifeApps(workspace)).length;
+export const appsIn = (hub: "work" | "life" | "family", workspace: unknown) => (hub === "work" ? workApps(workspace) : lifeApps(workspace)).length;
 
 /** Would this change take a free account past its apps? Totals are both hubs together. (An account already over can keep what it has.) */
 export function growsPastFree(beforeTotal: number, afterTotal: number, limit = FREE_APPS): boolean {
   return afterTotal > limit && afterTotal > beforeTotal;
+}
+
+/** Which hub's plugins: Free's 3 are across WorkHub, LifeHub and the family's FamilyHub together (FamilyHub since Dec 22, 2026). */
+export type PlanHub = "work" | "life" | "family";
+export type PlanApps = { work: number; life: number; family?: number; limit: number | null };
+/** Plugins in the other hubs, from the plan (/api/todo-plan). An older server leaves FamilyHub out: 0. */
+export function otherHubApps(apps: PlanApps | null | undefined, hub: PlanHub): number {
+  if (!apps) return 0;
+  const all = { work: apps.work || 0, life: apps.life || 0, family: apps.family || 0 };
+  return all.work + all.life + all.family - all[hub];
+}
+/** Would a change from `before` to `after` plugins in this hub take a free account past its 3? Unknown plan: Free. */
+export function appsBlockedFor(plan: { unlimited: boolean; apps: PlanApps } | null, hub: PlanHub, before: number, after: number): boolean {
+  if (plan?.unlimited || after <= before) return false;
+  const other = otherHubApps(plan?.apps, hub);
+  return growsPastFree(before + other, after + other, plan?.apps.limit ?? FREE_APPS);
+}
+/** Is a free account already at its 3 (with `here` plugins in this hub now)? Unknown plan: Free. */
+export function appsFullFor(plan: { unlimited: boolean; apps: PlanApps } | null, hub: PlanHub, here: number): boolean {
+  if (plan?.unlimited) return false;
+  return here + otherHubApps(plan?.apps, hub) >= (plan?.apps.limit ?? FREE_APPS);
 }
 
 /** This month, as "YYYY-MM" (UTC), for counting AI uses. */
