@@ -15,8 +15,9 @@ test("the one place the link is set", () => {
 
 test("the home page: a bar on top, a button in the hero, and the FAQ says yes", () => {
   const home = read("client/public/educator.html");
-  assert.ok(home.includes('<a class="appbar" data-app-link'));
-  assert.ok(home.includes('<a class="appbtn" data-app-link'));
+  // Dec 22, 2026: the new homepage has the App Store button in the hero and in the App Store band.
+  assert.ok(home.includes('<a class="store appbtn" data-app-link'), "the hero's App Store button");
+  assert.ok((home.match(/<a class="store[^"]*" data-app-link href="https:\/\/apps\.apple\.com\//g) || []).length >= 3, "every App Store button follows app-links.json");
   assert.ok(home.includes("d.todo"), "shown from app-links.json");
   for (const p of ["client/public/educator.html", "client/public/iphone-duo/index.html", "client/public/iphone-duo-to-do-app/index.html"]) {
     const s = read(p);

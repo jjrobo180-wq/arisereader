@@ -1,42 +1,61 @@
-// arisetodo.com's dark homepage: the fixes from Dec 7, 2026 stay fixed.
+// arisetodo.com's homepage. Dec 22, 2026, the owner: "MAKE ALL THE DEVICES LOOK REAL- NOT ANIMATED- REAL… FIX IT AND
+// THEM MERGE TO REPLACE THE HOME PAGE FOR ARISETODO". The white page, with real device renders, replaced the dark one.
 // Run with: npx tsx --test tests/home-polish.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
 const duo = readFileSync(new URL("../client/public/duo-preview.html", import.meta.url), "utf8");
-const polish = home.slice(home.indexOf('<style id="marquee-polish">'), home.indexOf("</style>", home.indexOf('<style id="marquee-polish">')));
+const css = [...home.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("");
 
-test("the App Store button doesn't share a class with the big scroll-scene words", () => {
-  assert.ok(!home.includes('class="appbtn mn-big"'), ".mn-big is the 160px heading; the button lost its layout");
-  assert.match(home, /class="appbtn mn-appbig"/);
+test("every device is a real product render, not one drawn in CSS", () => {
+  assert.doesNotMatch(home, /class="phone"|class="pb"|class="bz"|class="isl"/, "the CSS phones are gone");
+  const imgs = [...home.matchAll(/src="(\/home-v2\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(imgs.length > 60);
+  for (const src of new Set(imgs)) {
+    const f = new URL(`../client/public${src}`, import.meta.url);
+    assert.ok(existsSync(f), `${src} is in the repository`);
+    assert.ok(statSync(f).size < 260_000, `${src} is small enough for a phone`);
+  }
+  for (const d of ["mac-tv-home", "ipad-tv-apps", "duo-1", "watch", "tv-tv-weather", "a-ph-food-l"]) assert.ok(imgs.includes(`/home-v2/r/${d}.webp`), d);
+  // Each render keeps its real shape, so the browser saves room for it before it loads.
+  for (const m of home.matchAll(/<img src="\/home-v2\/r\/[^"]+" width="(\d+)" height="(\d+)"/g)) assert.ok(+m[1] > 0 && +m[2] > 0);
 });
 
-test("the polish stylesheet comes last and fixes the broken parts", () => {
-  assert.ok(polish.length > 0, "the marquee-polish stylesheet is on the page");
-  assert.ok(home.indexOf('<style id="marquee-polish">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
-  assert.ok(!polish.includes(".life-tab"), "the One place section came off the homepage (Dec 8, 2026), and its fix with it");
-  assert.match(polish, /html \.appbar\{background:#0b0b0d;/, "the App Store bar is part of the dark page, not an orange strip");
-  assert.match(polish, /html \.appbar u\{color:#fbbf24/, "its link is amber");
-  assert.match(polish, /\.mn-huge\{font-size:clamp\(46px,13vw,140px\)/, "ONE DOWNLOAD. fits on a phone");
-  assert.match(polish, /li:has\(\.perk-detail\)\{display:grid/, "each All Access perk sits over its detail");
+test("the tour shows the iPhone Duo as one foldable, open like a book, and frames each device to fill the screen", () => {
+  const tour = home.slice(home.indexOf('id="story"'), home.indexOf('id="jobnames"'));
+  assert.match(tour, /<div class="dv dDuo" id="dDuo"><div class="stk sw"><img src="\/home-v2\/r\/duo-1\.webp"[^>]*alt="Todo Super App on an iPhone Duo: lists on the left, chores on the right"/);
+  assert.ok(!tour.includes("duoL") && !tour.includes("hinge"), "not two phones and a hinge");
+  for (const id of ["dMac", "dIpad", "dDuo", "dWatch", "dTv", "dVis", "dPhA"]) assert.ok(tour.includes(`id="${id}"`), id);
+  assert.match(home, /K = SHOTS\.map\(\(\[p, k, f\]\) => \{ const \[x0, y0, x1, y1\] = B\[k\]; return \[p, \(x0 \+ x1\) \/ 2, \(y0 \+ y1\) \/ 2, Math\.min\(W \* f \/ \(x1 - x0\), room \* f \/ \(y1 - y0\)\)\]; \}\)/, "each shot is sized to the screen");
+  for (const cap of ["Built for iPhone Duo.", "Today, on your wrist.", "Your LifeHub apps, on a bigger screen.", "The family plan, on the big screen.", "Your lists, right in the room.", "One download. Every device."]) assert.ok(tour.includes(cap), cap);
 });
 
-test("the older sections use the dark look's amber, not the old purple", () => {
-  const styles = [...home.matchAll(/<style(?: id="([^"]*)")?>([\s\S]*?)<\/style>/g)].map((m) => m[2]).join("");
-  for (const c of ["#635ce1", "#5b53df", "#7966f0"]) assert.ok(!styles.toLowerCase().includes(c), c);
-  assert.match(home, /style="--wu-accent:#f59e0b"/);
+test("the plugin showcase phone floats on the page, with no box behind it", () => {
+  const sec = home.slice(home.indexOf('id="plugins"'), home.indexOf('id="download"'));
+  assert.match(sec, /<div class="float3" data-r="right">/);
+  assert.doesNotMatch(sec, /class="screen"/, "no background box");
+  assert.match(css, /\.float3 \.stk\{width:min\(360px,74%\);animation:bob 7s ease-in-out infinite/);
 });
 
-test("the motion stays as the owner wants it (Dec 7, 2026): hero words every second, always running, full-length scroll sequence", () => {
-  assert.match(home, /setInterval\(function\(\)\{i\+\+;spinBig\(\)\},1000\);/, "the big word every second");
-  assert.match(home, /setTimeout\(function\(\)\{setInterval\(spinJob,450\)\},200\);/, "the job word much faster than the big word");
-  assert.match(home, /spinJob=Reel\(document\.querySelector\('\.mn-slot-sm'\),340\)/);
-  assert.ok(!home.includes("document.hidden)return;"), "the hero words don't pause");
-  assert.ok(!/\.mn-kin\{height/.test(polish), "the scroll sequence keeps its length");
-  assert.ok(!polish.includes("prefers-reduced-motion"), "no motion is turned off");
-  assert.ok(!/\.mn-(hero|ring-wrap|jobs|flash|btn)\b/.test(polish), "the hero is left exactly as the owner made it");
+// Dec 22, 2026, the owner: "add the scrolling words like the older hompage had but make it mathc the style and feel of the new one".
+test("the job names scroll up and down behind the hero, soft and light, and clear of the headline", () => {
+  const hero = home.slice(home.indexOf('<header class="hero" id="hero">'), home.indexOf("</header>", home.indexOf('id="hero"')));
+  const cols = [...hero.matchAll(/<div class="col( dn)?" style="--d:(\d+)s"><div class="trk">/g)];
+  assert.equal(cols.length, 5);
+  assert.ok(cols.some((c) => c[1]) && cols.some((c) => !c[1]), "some columns run up, some down");
+  assert.equal(new Set(cols.map((c) => c[2])).size, 5, "each at its own speed");
+  assert.match(hero, /<div class="wall" aria-hidden="true">/);
+  for (const w of ["Nurses", "Teachers", "Barbers", "Founders", "Everyone"]) assert.ok(hero.includes(`>${w}</span>`), w);
+  assert.match(css, /\.trk\{display:flex;flex-direction:column;align-items:center;animation:up var\(--d\) linear infinite\}/);
+  assert.match(css, /radial-gradient\(ellipse 46% 50% at 50% 52%,transparent 0,transparent 58%,#000 100%\)/, "the middle stays clear for the headline");
+});
+
+test("the motion runs for everyone; Reduce Motion only stills the background drift", () => {
+  assert.match(home, /const calm = matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches, reduce = false;/, "the reveals and counters run either way (Dec 8, 2026: the owner's Mac showed nothing moving)");
+  const rm = css.match(/@media \(prefers-reduced-motion:reduce\)\{([^]*?)\}\}/g) || [];
+  assert.ok(rm.every((r) => /\.cta\{animation:none\}/.test(r)), "only the moving grid in the closing band stops");
 });
 
 // Dec 8, 2026: the owner took the teachers section, with its Try it live phone, off the homepage. The phone's night look
@@ -47,13 +66,6 @@ test("the Try it live phone keeps its night look, and the homepage no longer emb
   assert.match(duo, /html\.night\{--bg:#0b0b0d;[^}]*--accent:#f59e0b/);
   const duoPage = readFileSync(new URL("../client/public/iphone-duo/index.html", import.meta.url), "utf8");
   assert.ok(!duoPage.includes("theme=night"), "the iPhone Duo page keeps its own look");
-});
-
-test("the homepage header has no app icon, just the name (Dec 7, 2026)", () => {
-  const header = home.slice(home.indexOf('<header class="site-header">'), home.indexOf("</header>"));
-  assert.ok(!header.includes("logo-symbol"), "no icon in the header");
-  assert.match(header, /<a class="logo" href="#top" aria-label="Todo Super App home">/);
-  assert.ok(!home.includes('<img class="logo-symbol"'), "no icon in the footer either");
 });
 
 test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader's keeps its own", () => {
@@ -67,119 +79,44 @@ test("arisetodo.com's sign-in page is in the homepage's dark look; Arise Reader'
   assert.match(css, /\[class~="bg-\[#5b53df\]"\] \{ background: #f59e0b/, "the purple buttons are amber");
 });
 
-test("the hero words roll like slot-machine reels, and every other changing word rolls into place (Dec 7, 2026)", () => {
-  assert.match(home, /<span class="mn-rot mn-flash mn-slot" aria-hidden="true"><span class="mn-reel">/);
-  assert.match(home, /<span class="mn-rot mn-jobs mn-slot-sm" aria-hidden="true"><span class="mn-reel">/);
-  // each reel ends with its first word again, so the loop never jumps
-  assert.match(home, /everything\.<\/span><span class="mn-w" style="color:#22c55e">meals\.<\/span><\/span><\/span>/);
-  assert.match(home, /everyone\.<\/span><span class="mn-w">nurses\.<\/span><\/span><\/span>/);
-  assert.match(home, /<filter id="mnSlotBlur"/, "blurred while the reel spins");
-  assert.match(home, /\.mn-slot \.mn-reel\.spin,\.mn-slot-sm \.mn-reel\.spin\{animation:mnReelBlur/, "the blur fades in and out as the reel spins");
-  assert.match(home, /\.mn-scn\.on \.mn-big,\.mn-scn\.on \.mn-big2\{animation:mnRoll/, "the scroll sequence's words roll in");
-  assert.match(home, /roll\(document\.getElementById\('mnName'\),j\.n\)/, "the job picker's name rolls in");
-  assert.match(home, /roll\(document\.getElementById\('mnNow'\),'\$'\+t\)/, "the savings numbers roll in");
-});
-
-test("header prototype 1, the owner's pick (Dec 8, 2026): App Store pill in the hero, menu in one rounded box", () => {
-  const css = home.slice(home.indexOf('<style id="header-pill">'), home.indexOf("</style>", home.indexOf('<style id="header-pill">')));
-  assert.ok(css.length > 0);
-  assert.match(home, /<div class="mn-copy"><a class="mn-newpill" data-app-link href="https:\/\/apps\.apple\.com\/[^"]+" target="_blank" rel="noopener" hidden>/);
-  // Its words name every Apple device now (option 1, Dec 13, 2026).
-  assert.match(home, /<span class="np-tag">.*New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView/);
-  assert.match(home, /<i class="logo-dot" aria-hidden="true"><\/i><\/a>/);
-  assert.match(css, /@media\(min-width:701px\)\{html \.appbar:not\(\.in-nav\)\{display:none!important\}\}/, "phones keep the App Store link in their header row");
-  assert.match(css, /\.nav-links\{gap:2px;padding:5px;margin:0 auto;border:1px solid #1f1f24;border-radius:999px;background:#111114\}/);
-  assert.match(css, /\.nav-auth \.button-primary\{[^}]*background:#f5f5f7!important;color:#0b0b0d!important/, "Get started is a white pill");
-});
-
-test("hero prototype 10, the owner's pick (Dec 8, 2026): background words in the app colors, brighter, in Poppins", () => {
-  const css = home.slice(home.indexOf('<style id="hero-colored">'), home.indexOf("</style>", home.indexOf('<style id="hero-colored">')));
-  assert.ok(css.length > 0);
-  assert.match(home, /family=Poppins:wght@500;600;700;800;900/);
-  assert.match(css, /\.mn-hero\{font-family:Poppins,/);
-  for (const c of ["34,197,94", "249,115,22", "59,130,246", "239,83,80", "168,85,247"]) assert.ok(css.includes(`rgba(${c},`), c);
-  assert.ok(home.indexOf('<style id="hero-colored">') > home.indexOf('<style id="marquee-night">'), "after the dark look, so it wins");
-});
-
-test("every animation runs for everyone, Reduce Motion on or off (Dec 8, 2026: the owner's Mac showed nothing moving)", () => {
-  assert.ok(!home.includes("prefers-reduced-motion"), "nothing on the homepage switches motion off");
-  assert.match(home, /\.mn-vm\{animation:mnvm linear infinite;will-change:transform/);
-});
-
-test("the job word sits on the same line as \"One app for\" (Dec 8, 2026)", () => {
-  assert.match(home, /\.mn-for\{line-height:1\.12\}/, "the line is the reel's height, so both sit on one baseline");
-});
-
-test("the background words run up behind the menu bar, and each fits its column on even rows (Dec 8, 2026)", () => {
-  assert.match(home, /@media\(min-width:701px\)\{\n \.mn-hero\{margin-top:-85px\}/, "the hero starts under the menu bar");
-  assert.match(home, /html \.site-header\{background:rgba\(11,11,13,\.5\);backdrop-filter:blur\(5px\)/, "which lets the words show through");
-  assert.match(home, /function fitWall\(\)\{/);
-  assert.match(home, /if\(w>W\)sp\.style\.fontSize=/, "a long word is scaled to its column");
-});
-
-test("\"or sign in on the web\" has room above the phones (Dec 8, 2026)", () => {
-  assert.match(home, /\.mn-ring-wrap\{margin-top:100px\}/);
-});
-
-test("Stop paying for eight apps comes right after the top of the page, and says what the other apps cost (Dec 8, 2026)", () => {
-  const home = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+// The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site".
+test("the reading-gift banner and the 'actually get done' list are on the homepage", () => {
   const at = (id: string) => home.indexOf(`id="${id}"`);
-  assert.ok(at("hero") < at("savings") && at("savings") < at("plugins"));
-  assert.match(home, /<small>Your apps cost you<\/small><strong><span id="mnNow">/);
-  assert.ok(!home.includes("You pay now"));
-});
-
-test("the reading-gift banner and the 'actually get done' list are on the homepage, in its dark-and-amber look", () => {
-  // The owner (Dec 12, 2026): "i literally said banner so a strip on the top of the site". The gift is a thin strip
-  // above the site header; the list (prototype 7) comes right after Stop paying for 26 apps.
-  const strip = home.indexOf('id="reading-gift"'), header = home.indexOf('<header class="site-header">'), hero = home.indexOf('id="hero"'), savings = home.indexOf('id="savings"');
-  const done = home.indexOf('id="get-done"'), plugins = home.indexOf('id="plugins"');
-  assert.ok(strip > 0 && strip < header && header < hero && hero < savings && savings < done && done < plugins, "in that order");
-  assert.match(home, /<aside class="af-strip" id="reading-gift"/);
-  assert.ok(!home.includes("af-give"), "no big gift section any more");
-  assert.match(home, /We gave 555 kids <b>\$4,800\+<\/b> of free reading tools\.<span class="af-strip-later"> Now let us organize your life\.<\/span>/);
-  assert.match(home, /<span class="af-strip-short">555 kids got <b>\$4,800\+<\/b> in free reading tools<\/span>/, "one line on a phone (Dec 13, 2026)");
+  assert.ok(at("reading-gift") > 0 && at("reading-gift") < home.indexOf('class="top site-header"') && at("hero") < at("savings") && at("savings") < at("get-done") && at("get-done") < at("plugins"), "in that order");
+  assert.match(home, /<aside class="ann" id="reading-gift"/);
+  assert.match(home, /We gave 555 kids <b>\$4,800\+<\/b> of free reading tools\. Now let us organize your life\./);
+  assert.match(home, /<span class="sh">555 kids got <b>\$4,800\+<\/b> in free reading tools<\/span>/, "one line on a phone");
   assert.match(home, /555 students at \$8\.75 each/, "the $4,800+ says how it's worked out");
   assert.match(home, /With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide\./);
-  assert.match(home, /<strong>84%<\/strong><h3>of tasks in Todo Super App get checked off\.<\/h3>/);
-  assert.equal((home.match(/class="af-done"/g) || []).length, 4, "4 of 5 done");
-  const bands = home.slice(home.indexOf('<style id="arise-family-bands">'), home.indexOf("</style>", home.indexOf('<style id="arise-family-bands">')));
-  assert.ok(bands.includes("#f59e0b") && bands.includes("#121215"), "the page's amber and dark cards");
-  for (const c of ["#5b4be0", "#eeebff", "#17162b"]) assert.ok(!bands.toLowerCase().includes(c), `no prototype purple ${c}`);
-  assert.match(bands, /@media \(max-width:860px\)/, "stacks on a phone");
+  assert.match(home, /<b><span data-count="84">84<\/span>%<\/b><\/div><p>of tasks in Todo Super App get checked off\.<\/p>/);
+  assert.match(home, /\["Pack Maya’s soccer bag",1\],\["Pay the electric bill",1\],\["Call the dentist",1\],\["Pick up dry cleaning",1\],\["Plan Saturday’s hike",0\]/, "4 of 5 done");
 });
 
-test("the big headlines have room between letters and words (Dec 12, 2026)", () => {
-  assert.match(polish, /\.mn-h2,\.mn-huge\{letter-spacing:-\.02em;word-spacing:\.06em;line-height:\.95\}/, "STOP PAYING, THINGS ON AN ARISE LIST, ONE DOWNLOAD.");
-});
-
-// The owner (Dec 12, 2026): "add exclusive Forever locked in pricing for users that sign up in 2026 only- show it on
-// the pricing card" (only people who subscribe in 2026), and "build pricing plans for companies".
+// The owner (Dec 12, 2026): "add exclusive Forever locked in pricing for users that sign up in 2026 only".
 test("All Access shows the 2026-only forever locked-in price, and it hides itself after 2026", () => {
-  assert.match(home, /<div class="price-lock" data-testid="price-lock" data-until="2026-12-31"><span class="price-lock-tag">2026 only · Exclusive<\/span><strong>Forever locked-in price<\/strong>/);
+  assert.match(home, /<div class="lock price-lock" data-testid="price-lock" data-until="2026-12-31"><small>2026 only · Exclusive<\/small><b>Forever locked-in price<\/b>/);
   assert.match(home, /Subscribe to All Access in 2026 and your \$10 a month never goes up, for as long as you stay subscribed\./);
-  assert.match(home, /timeZone:'America\/Denver'\}\)\.format\(new Date\(\)\);if\(lk&&ymd>lk\.dataset\.until\)lk\.remove\(\)/);
-  assert.ok("2026-12-31" < "2027-01-01" && !("2026-12-31" > "2026-12-31"), "Dec 31 still shows it");
+  assert.match(home, /timeZone: 'America\/Denver' \}\)\.format\(new Date\(\)\); if \(lk && ymd > lk\.dataset\.until\) lk\.remove\(\)/);
+  const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Denver" }).format(d);
+  assert.equal(ymd(new Date("2027-01-01T06:30:00Z")), "2026-12-31", "Dec 31 in Colorado still shows it");
+  assert.ok(ymd(new Date("2027-01-01T07:30:00Z")) > "2026-12-31", "Jan 1 in Colorado takes it off");
 });
 
 test("company plans: Team at $12 a person a month ($10 paid yearly) and Enterprise", () => {
-  const co = home.slice(home.indexOf('data-testid="pricing-companies"'), home.indexOf('All Access is for normal'));
-  assert.match(co, /<h3>Team<\/h3>\s*<div class="price">\$12 <span>\/ person \/ month<\/span><\/div>/);
+  const co = home.slice(home.indexOf('data-testid="pricing-companies"'), home.indexOf("All Access is for normal"));
+  assert.match(co, /<h3>Team<\/h3><div class="bill"[^]*?<div class="price" id="teamPrice">\$12 <span>\/ person \/ month<\/span><\/div>/);
   assert.match(co, /\$10 a person a month<\/strong> paid yearly\. For teams of 3 to 50\./);
-  assert.match(co, /<h3>Enterprise<\/h3>\s*<div class="price">Custom<\/div>/);
-  assert.match(co, /<a class="button button-primary" href="\/teams\/">Start a Team plan<\/a>/, "Team opens the checkout");
+  assert.match(co, /<h3>Enterprise<\/h3><div class="price">Custom<\/div>/);
+  assert.match(co, /<a class="btn ghost" href="\/teams\/">Start a Team plan<\/a>/, "Team opens the checkout");
+  assert.match(co, /href="mailto:support@arisetodo\.com\?subject=Arise%20To%20Do%20Enterprise">Talk to us<\/a>/);
 });
 
 test("the App Store band lists every Apple device, with HomeView coming soon (Dec 13, 2026)", () => {
-  const html = readFileSync("client/public/educator.html", "utf8");
-  assert.match(html, /free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV, and on the web at arisetodo\.com\./);
-  assert.match(html, /<ul class="mn-platforms" aria-label="Where Todo Super App runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
-  assert.match(polish, /\.mn-platforms\{display:flex;flex-wrap:wrap/);
+  assert.match(home, /free on the App Store for iPhone, iPad, Mac, Apple Watch and Apple TV, and on the web at arisetodo\.com\./);
+  assert.match(home, /<ul class="plats" data-r aria-label="Where Todo Super App runs"><li>iPhone<\/li><li>iPad<\/li><li>Mac<\/li><li>Apple Watch<\/li><li>Apple TV<\/li><li>Web<\/li><li class="soon">HomeView <em>Coming soon<\/em><\/li><\/ul>/);
 });
 
 test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", () => {
-  const html = readFileSync("client/public/educator.html", "utf8");
-  assert.match(html, /New<\/span><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">Now on Vision Pro &amp; HomeView<\/span>/ /* Vision Pro and HomeView added Dec 13, 2026 */);
-  assert.match(polish, /@media \(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\.mn-newpill\{white-space:nowrap/);
-  assert.ok(!html.includes("mn-avail"), "option 2's row is gone");
+  assert.match(home, /New<\/b><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">Now on Vision Pro &amp; HomeView<\/span>/);
+  assert.match(css, /@media\(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\}/);
 });

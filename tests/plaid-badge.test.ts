@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 test("the Plaid badge is plain text, says what's true, and names the trademark", () => {
   const page = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
   // The badge sits in the top bar, beside "Sign in"; the fine print stays in the footer.
-  const nav = page.indexOf('<div class="nav-auth">');
-  const start = page.indexOf('<div class="container footer-trust">');
+  const nav = page.search(/<div class="[^"]*\bnav-auth\b[^"]*">/);
+  const start = page.search(/<div class="[^"]*\bfooter-trust\b[^"]*">/);
   const badge = page.slice(nav, page.indexOf("</div>", nav)) + page.slice(start, page.indexOf("</footer>", start));
   assert.ok(nav > 0 && start > 0, "the badge is in the top bar, the fine print in the footer");
   assert.match(badge, /Bank connections powered by <b>Plaid<\/b>/);

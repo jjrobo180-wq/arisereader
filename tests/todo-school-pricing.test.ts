@@ -22,11 +22,10 @@ test("the To Do website's Pricing section shows the school and district prices",
   assert.match(pricing, /\$10,000 <span>\/ year/);
 });
 
-test("arisetodo.com: the dark super-app look on top of the Arise Reader look's sections", () => {
+// Dec 22, 2026: the owner replaced the dark homepage with the white one, in Inter and Inter Tight.
+test("arisetodo.com: the white homepage in Inter, with the previous look kept for the other pages", () => {
   const home = readFileSync("client/public/educator.html", "utf8");
-  assert.match(home, /<style id="reader-theme">/);
-  assert.match(home, /<style id="marquee-night">/);
-  assert.match(home, /Plus\+Jakarta\+Sans/);
-  assert.doesNotMatch(home, /Manrope/);
+  assert.match(home, /family=Inter:wght@400;500;600;700;800&family=Inter\+Tight:wght@600;700;800/);
+  assert.doesNotMatch(home, /<style id="(reader-theme|marquee-night|marquee-polish)">|Plus\+Jakarta\+Sans|Poppins|Manrope/, "none of the dark page's stylesheets or fonts");
   assert.match(readFileSync("script/industry-home.html", "utf8"), /--purple:#5b53df/, "the previous look, kept for the /for/ pages");
 });
