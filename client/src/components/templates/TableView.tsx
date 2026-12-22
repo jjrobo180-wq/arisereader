@@ -2,15 +2,20 @@
 // Calendar, Cards), totals at the top, and every column, cell and formula editable. Saved with the hub by its
 // owner (HubTables.tsx), which passes each change back through onChange.
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, ChevronLeft, ChevronRight, Columns3, LayoutGrid, MoreHorizontal, Plus, Table as TableIcon, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BarChart3, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Columns3, Filter, LayoutGrid, List, MoreHorizontal, Plus, Search, Star, Table as TableIcon, Trash2, X } from "lucide-react";
 import {
-  COL_TYPES, OPTION_COLORS, boardGroups, computeTable, newTid, rowDate, showCell, showValue, sortedRows,
-  type CellValue, type ColType, type Computed, type FormulaFormat, type TCol, type TRow, type TSummary, type TView, type TableDoc, type ViewKind,
+  COL_TYPES, FILTER_LIMIT, OPTION_COLORS, boardGroups, chartBarsOf, computeTable, filterOps, newTid, rowDate, showCell, showValue, tagsOf, timelineOf, visibleRows,
+  type CellValue, type ColType, type Computed, type FilterOp, type FormulaFormat, type TCol, type TFilter, type TRow, type TSummary, type TView, type TableDoc, type ViewKind,
 } from "@shared/hubTemplates";
 import { TemplateIcon } from "./templateCatalog";
 
-const VIEW_ICON: Record<ViewKind, ReactNode> = { table: <TableIcon className="h-4 w-4" />, board: <Columns3 className="h-4 w-4" />, calendar: <CalendarDays className="h-4 w-4" />, gallery: <LayoutGrid className="h-4 w-4" /> };
-const VIEW_NAME: Record<ViewKind, string> = { table: "Table", board: "Board", calendar: "Calendar", gallery: "Cards" };
+const VIEW_ICON: Record<ViewKind, ReactNode> = { table: <TableIcon className="h-4 w-4" />, board: <Columns3 className="h-4 w-4" />, calendar: <CalendarDays className="h-4 w-4" />, gallery: <LayoutGrid className="h-4 w-4" />,
+  list: <List className="h-4 w-4" />, timeline: <CalendarRange className="h-4 w-4" />, chart: <BarChart3 className="h-4 w-4" /> };
+const VIEW_NAME: Record<ViewKind, string> = { table: "Table", board: "Board", calendar: "Calendar", gallery: "Cards", list: "List", timeline: "Timeline", chart: "Chart" };
+const VIEW_KINDS: ViewKind[] = ["table", "board", "list", "gallery", "calendar", "timeline", "chart"];
+const dayMs = 86_400_000;
+const dayNum = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / dayMs);
+const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
 const FORMATS: { f: FormulaFormat; label: string }[] = [{ f: "number", label: "Number" }, { f: "money", label: "Money" }, { f: "percent", label: "Percent" }, { f: "bar", label: "Progress bar" }, { f: "date", label: "Date" }, { f: "text", label: "Text" }];
 const field = "block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[15px] text-slate-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 const btn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition";
@@ -33,6 +38,10 @@ function CellShow({ col, row, r, k, accent }: { col: TCol; row: TRow; r: number;
   }
   const v = row.cells[col.id] ?? null;
   if (col.type === "select" && v) { const o = col.options?.find((x) => x.name === v); return <Chip text={String(v)} color={o?.color ?? "#64748b"} />; }
+  if (col.type === "tags") return <span className="flex flex-wrap gap-1">{tagsOf(v).map((x) => <Chip key={x} text={x} color={col.options?.find((o) => o.name === x)?.color ?? "#64748b"} />)}</span>;
+  if (col.type === "rating" && typeof v === "number") return <span className="whitespace-nowrap text-amber-500" aria-label={`${v} of 5`}>{"★".repeat(v)}<span className="text-slate-300">{"★".repeat(5 - v)}</span></span>;
+  if ((col.type === "url" || col.type === "email" || col.type === "phone") && typeof v === "string" && v)
+    return <a href={col.type === "url" ? v : col.type === "email" ? `mailto:${v}` : `tel:${v.replace(/[^\d+]/g, "")}`} target={col.type === "url" ? "_blank" : undefined} rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="truncate font-medium text-violet-700 underline underline-offset-2">{showCell(col, v)}</a>;
   if (col.type === "progress" && typeof v === "number") return <Bar v={v / 100} color={accent} />;
   if (col.type === "checkbox") return <span>{v ? "✓" : ""}</span>;
   return <span className="text-slate-800">{showCell(col, v)}</span>;
@@ -47,6 +56,14 @@ function CellEdit({ col, value, set, autoFocus, compact }: { col: TCol; value: C
       <option value="">—</option>{(col.options ?? []).map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}
     </select>;
     case "date": return <input type="date" value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name} autoFocus={autoFocus} />;
+    case "tags": { const on = tagsOf(value); const toggle = (name: string) => { const next = on.includes(name) ? on.filter((x) => x !== name) : [...on, name]; set(next.length ? next.join(", ") : null); };
+      return <span className={`flex flex-wrap items-center gap-1 ${compact ? "min-h-10 min-w-[9rem] px-1.5" : ""}`} role="group" aria-label={col.name}>{(col.options ?? []).map((o) => <button key={o.name} type="button" aria-pressed={on.includes(o.name)} onClick={() => toggle(o.name)}
+        className={`rounded-md px-2 py-0.5 text-[12.5px] font-semibold ring-1 ${on.includes(o.name) ? "" : "opacity-45"}`} style={{ background: `${o.color}22`, color: o.color, boxShadow: on.includes(o.name) ? `inset 0 0 0 1px ${o.color}` : undefined }}>{o.name}</button>)}
+        {!(col.options ?? []).length && <span className="text-[12px] text-slate-400">Add tags in the column's settings</span>}</span>; }
+    case "rating": return <span className={`flex items-center ${compact ? "h-10 px-1" : ""}`} role="group" aria-label={col.name}>{[1, 2, 3, 4, 5].map((n) => <button key={n} type="button" onClick={() => set(value === n ? null : n)} aria-label={`${n} star${n > 1 ? "s" : ""}`}
+      className="grid h-8 w-7 place-items-center"><Star className={`h-[18px] w-[18px] ${typeof value === "number" && n <= value ? "fill-amber-400 text-amber-400" : "text-slate-300"}`} /></button>)}</span>;
+    case "url": case "email": case "phone": return <input type={col.type === "url" ? "url" : col.type === "email" ? "email" : "tel"} inputMode={col.type === "url" ? "url" : col.type === "email" ? "email" : "tel"} value={typeof value === "string" ? value : ""}
+      onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name} autoFocus={autoFocus} placeholder={col.type === "url" ? "example.com" : col.type === "email" ? "name@example.com" : "555 0100"} />;
     case "number": case "money": case "progress": return <input type="number" inputMode="decimal" step="any" value={typeof value === "number" ? value : ""} min={col.type === "progress" ? 0 : undefined} max={col.type === "progress" ? 100 : undefined}
       onChange={(e) => set(e.target.value === "" ? null : col.type === "progress" ? Math.max(0, Math.min(100, Number(e.target.value))) : Number(e.target.value))} className={`${cls} tabular-nums`} aria-label={col.name} autoFocus={autoFocus} placeholder={col.type === "money" ? "$0.00" : ""} />;
     default: return <input type="text" value={typeof value === "string" ? value : ""} onChange={(e) => set(e.target.value || null)} className={cls} aria-label={col.name} autoFocus={autoFocus} />;
@@ -81,7 +98,13 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
   const addRow = (cells: Record<string, CellValue> = {}) => { const row = { id: newTid("r"), cells }; save({ rows: [...t.rows, row] }); return row.id; };
   const delRow = (id: string) => { save({ rows: t.rows.filter((r) => r.id !== id) }); setRowOpen(null); };
   const titleCol = t.columns.find((c) => c.type === "text") ?? t.columns[0];
-  const order = useMemo(() => sortedRows(t, view.sort, k), [t, view.sort, k]);
+  // Filters and search (step 2): every view shows only these rows, in this order.
+  const [search, setSearch] = useState("");
+  const [filtering, setFiltering] = useState(false);
+  const order = useMemo(() => visibleRows(t, view, k, search), [t, view, k, search]);
+  const shownSet = useMemo(() => new Set(order), [order]);
+  const filters = view.filters ?? [];
+  const setFilters = (f: TFilter[]) => setView({ ...view, filters: f.length ? f.slice(0, FILTER_LIMIT) : undefined });
 
   // ── Table ──
   const tableView = <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -121,7 +144,7 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
     <p className="font-semibold">Group the board by a column</p>
     <select className={`${field} mx-auto mt-3 max-w-xs`} value="" onChange={(e) => setView({ ...view, groupBy: e.target.value })} aria-label="Group by"><option value="">Choose a column…</option>{boardChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
   </div> : <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0" data-testid="tpl-board">
-    {boardGroups(t, groupCol.id, k).map((g) => <section key={g.key || "none"} className="w-[17rem] shrink-0 rounded-2xl bg-slate-100/80 p-2.5">
+    {boardGroups(t, groupCol.id, k).map((g) => ({ ...g, rows: g.rows.filter((r) => shownSet.has(r)) })).map((g) => <section key={g.key || "none"} className="w-[17rem] shrink-0 rounded-2xl bg-slate-100/80 p-2.5">
       <header className="mb-2 flex items-center justify-between gap-2 px-1"><Chip text={g.label} color={g.color} /><span className="text-[13px] font-semibold text-slate-500">{g.rows.length}</span></header>
       <div className="space-y-2">{g.rows.map((r) => card(r))}</div>
       {groupCol.type !== "formula" && <button type="button" onClick={() => setRowOpen(addRow(g.key ? { [groupCol.id]: groupCol.type === "checkbox" ? g.key === "Yes" : g.key } : {}))} className={`${btn} mt-2 w-full text-slate-600 hover:bg-white`}><Plus className="h-4 w-4" />New</button>}
@@ -136,9 +159,9 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
   }, [month]);
   const byDay = useMemo(() => {
     const m = new Map<string, number[]>();
-    if (dateCol) t.rows.forEach((_, r) => { const d = rowDate(t, r, dateCol.id, k); if (d) m.set(d, [...(m.get(d) ?? []), r]); });
+    if (dateCol) t.rows.forEach((_, r) => { if (!shownSet.has(r)) return; const d = rowDate(t, r, dateCol.id, k); if (d) m.set(d, [...(m.get(d) ?? []), r]); });
     return m;
-  }, [t, dateCol, k]);
+  }, [t, dateCol, k, shownSet]);
   const today = ymd(new Date());
   const calView = !dateCol ? <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-600">
     <p className="font-semibold">Show rows on the calendar by a date</p>
@@ -165,6 +188,68 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
     <button type="button" onClick={() => setRowOpen(addRow())} className="grid min-h-[96px] place-items-center rounded-xl border-2 border-dashed border-slate-300 text-slate-500 hover:bg-slate-50"><span className="inline-flex items-center gap-1.5 font-semibold"><Plus className="h-4 w-4" />New</span></button>
   </div>;
 
+  // ── List ──
+  const chips = (r: number) => t.columns.filter((c) => c.id !== titleCol.id && ["select", "tags", "date", "rating", "checkbox"].includes(c.type) && t.rows[r].cells[c.id] !== undefined && t.rows[r].cells[c.id] !== null).slice(0, 3);
+  const listView = <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white" data-testid="tpl-list">
+    {order.map((r) => { const row = t.rows[r]; return <button key={row.id} type="button" onClick={() => setRowOpen(row.id)} className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left hover:bg-slate-50">
+      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-slate-900">{showCell(titleCol, row.cells[titleCol.id] ?? null) || "Untitled"}</span>
+      <span className="hidden shrink-0 items-center gap-2 sm:flex">{chips(r).map((c) => <span key={c.id} className="text-[13px]"><CellShow col={c} row={row} r={r} k={k} accent={t.color} /></span>)}</span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" /></button>; })}
+    <button type="button" onClick={() => setRowOpen(addRow())} className={`${btn} w-full justify-start rounded-none text-slate-600 hover:bg-slate-50`}><Plus className="h-4 w-4" />New</button>
+  </div>;
+
+  // ── Timeline ──
+  const dateCols = t.columns.filter((c) => c.type === "date" || (c.type === "formula" && c.format === "date"));
+  const bars = useMemo(() => timelineOf(t, view, order, k), [t, view, order, k]);
+  const timelineView = !view.dateCol ? <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-600">
+    <p className="font-semibold">Show rows on a timeline by their dates</p>
+    <select className={`${field} mx-auto mt-3 max-w-xs`} value="" onChange={(e) => setView({ ...view, dateCol: e.target.value })} aria-label="Starts"><option value="">Choose when it starts…</option>{dateCols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+  </div> : (() => {
+    const lo = bars.length ? dayNum(bars[0].start) - 1 : 0;
+    const hi = bars.length ? Math.max(...bars.map((b) => dayNum(b.end))) + 2 : 1;
+    const span = Math.max(7, hi - lo);
+    const pct = (d: string) => ((dayNum(d) - lo) / span) * 100;
+    const ticks = Array.from({ length: Math.min(8, Math.ceil(span / 7)) + 1 }, (_, i) => lo + Math.round((i * span) / Math.min(8, Math.ceil(span / 7))));
+    const todayPct = ((dayNum(ymd(new Date())) - lo) / span) * 100;
+    return <div data-testid="tpl-timeline">
+      {!bars.length ? <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-500">No rows with a date to show.</p>
+        : <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="relative ml-28 h-7 border-b border-slate-100 text-[11px] text-slate-400 sm:ml-40">{ticks.map((d) => <span key={d} className="absolute top-1.5 -translate-x-1/2 whitespace-nowrap" style={{ left: `${((d - lo) / span) * 100}%` }}>{shortDay(new Date(d * dayMs).toISOString().slice(0, 10))}</span>)}</div>
+          {bars.map((b) => { const row = t.rows[b.r]; const left = pct(b.start), width = Math.max(1.5, pct(b.end) - left + 100 / span); return <div key={row.id} className="flex items-center border-b border-slate-50 last:border-0">
+            <span className="w-28 shrink-0 truncate px-2.5 py-2 text-[13px] font-semibold text-slate-700 sm:w-40">{showCell(titleCol, row.cells[titleCol.id] ?? null) || "Untitled"}</span>
+            <span className="relative h-9 min-w-0 flex-1">{todayPct >= 0 && todayPct <= 100 && <i className="absolute bottom-0 top-0 w-px bg-rose-300" style={{ left: `${todayPct}%` }} />}
+              <button type="button" onClick={() => setRowOpen(row.id)} className="absolute top-1.5 h-6 truncate rounded-md px-1.5 text-left text-[11.5px] font-bold text-white shadow-sm" style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%`, background: t.color }}
+                title={`${shortDay(b.start)}${b.end !== b.start ? ` – ${shortDay(b.end)}` : ""}`}>{b.end !== b.start ? `${shortDay(b.start)} – ${shortDay(b.end)}` : shortDay(b.start)}</button></span>
+          </div>; })}
+        </div>}
+      {order.length > bars.length && <p className="mt-2 text-[13px] text-slate-500">{order.length - bars.length} without a date aren't shown.</p>}
+    </div>;
+  })();
+
+  // ── Chart ──
+  const chartChoices = t.columns.filter((c) => ["select", "tags", "checkbox", "text", "date", "rating"].includes(c.type) || (c.type === "formula" && c.format === "text"));
+  const numberCols = t.columns.filter((c) => ["number", "money", "progress", "rating"].includes(c.type) || (c.type === "formula" && c.format !== "text" && c.format !== "date"));
+  const chartRows = useMemo(() => chartBarsOf(t, view, order, k), [t, view, order, k]);
+  const chartOfCol = t.columns.find((c) => c.id === view.chartOf);
+  const chartView = !view.chartBy ? <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-slate-600">
+    <p className="font-semibold">Chart rows by a column</p>
+    <select className={`${field} mx-auto mt-3 max-w-xs`} value="" onChange={(e) => setView({ ...view, chartBy: e.target.value })} aria-label="Bars for"><option value="">Choose a column…</option>{chartChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+  </div> : (() => { const max = Math.max(1, ...chartRows.map((x) => x.value)); return <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4" data-testid="tpl-chart">
+    {!chartRows.length && <p className="text-center text-slate-500">Nothing to chart yet.</p>}
+    {chartRows.map((b) => <div key={b.label} className="flex items-center gap-3">
+      <span className="w-24 shrink-0 truncate text-[13px] font-semibold text-slate-700 sm:w-36">{b.label}</span>
+      <span className="h-6 min-w-0 flex-1 rounded-md bg-slate-100"><span className="block h-full rounded-md" style={{ width: `${(b.value / max) * 100}%`, background: b.color }} /></span>
+      <span className="w-20 shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-800">{chartOfCol ? showValue(b.value, chartOfCol.type === "money" ? "money" : chartOfCol.type === "formula" ? chartOfCol.format : "number") : b.value}</span>
+    </div>)}
+  </div>; })();
+  const viewSettings = view.kind === "timeline" && view.dateCol ? <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
+    <span>From</span><select className={`${field} w-auto py-1.5 text-[13px]`} value={view.dateCol} onChange={(e) => setView({ ...view, dateCol: e.target.value })} aria-label="Starts">{dateCols.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+    <span>to</span><select className={`${field} w-auto py-1.5 text-[13px]`} value={view.endCol ?? ""} onChange={(e) => setView({ ...view, endCol: e.target.value || undefined })} aria-label="Ends"><option value="">One day</option>{dateCols.filter((c) => c.id !== view.dateCol).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+  </div> : view.kind === "chart" && view.chartBy ? <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600">
+    <span>Bars for</span><select className={`${field} w-auto py-1.5 text-[13px]`} value={view.chartBy} onChange={(e) => setView({ ...view, chartBy: e.target.value })} aria-label="Bars for">{chartChoices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+    <span>showing</span><select className={`${field} w-auto py-1.5 text-[13px]`} value={view.chartOf ?? ""} onChange={(e) => setView({ ...view, chartOf: e.target.value || undefined })} aria-label="Showing"><option value="">How many rows</option>{numberCols.map((c) => <option key={c.id} value={c.id}>Total {c.name}</option>)}</select>
+  </div> : null;
+
   // ── A row, a column ──
   const row = t.rows.find((r) => r.id === rowOpen);
   const rowIdx = row ? t.rows.indexOf(row) : -1;
@@ -172,12 +257,12 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
   const setCol = (c: TCol) => save({ columns: t.columns.map((x) => (x.id === c.id ? c : x)) });
   const delCol = (id: string) => {
     if (t.columns.length <= 1) return;
-    save({ columns: t.columns.filter((c) => c.id !== id), rows: t.rows.map((r) => { const { [id]: _, ...rest } = r.cells; return { ...r, cells: rest }; }), views: t.views.map((v) => ({ ...v, ...(v.groupBy === id ? { groupBy: undefined } : {}), ...(v.dateCol === id ? { dateCol: undefined } : {}), ...(v.sort?.col === id ? { sort: undefined } : {}) })) });
+    save({ columns: t.columns.filter((c) => c.id !== id), rows: t.rows.map((r) => { const { [id]: _, ...rest } = r.cells; return { ...r, cells: rest }; }), views: t.views.map((v) => ({ ...v, ...(v.groupBy === id ? { groupBy: undefined } : {}), ...(v.dateCol === id ? { dateCol: undefined } : {}), ...(v.sort?.col === id ? { sort: undefined } : {}), ...(v.endCol === id ? { endCol: undefined } : {}), ...(v.chartBy === id ? { chartBy: undefined } : {}), ...(v.chartOf === id ? { chartOf: undefined } : {}), ...(v.filters?.some((f) => f.col === id) ? { filters: v.filters.filter((f) => f.col !== id) } : {}) })) });
     setColOpen(null);
   };
   const setType = (c: TCol, type: ColType) => {
     const next: TCol = { id: c.id, name: c.name, type };
-    if (type === "select") next.options = c.options?.length ? c.options : [...new Set(t.rows.map((r) => r.cells[c.id]).filter((v): v is string => typeof v === "string" && !!v))].slice(0, 12).map((name, i) => ({ name, color: OPTION_COLORS[i % OPTION_COLORS.length] }));
+    if (type === "select" || type === "tags") next.options = c.options?.length ? c.options : [...new Set(t.rows.map((r) => r.cells[c.id]).filter((v): v is string => typeof v === "string" && !!v))].slice(0, 12).map((name, i) => ({ name, color: OPTION_COLORS[i % OPTION_COLORS.length] }));
     if (type === "formula") { next.formula = c.formula ?? ""; next.format = c.format ?? "number"; }
     setCol(next);
   };
@@ -207,7 +292,36 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
       <button type="button" onClick={() => setAddingView(true)} aria-label="Add a view" className="ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" data-testid="tpl-add-view"><Plus className="h-4 w-4" /></button>
     </nav>
 
-    {view.kind === "table" ? tableView : view.kind === "board" ? boardView : view.kind === "calendar" ? calView : galleryView}
+    <div className="flex flex-wrap items-center gap-2" data-testid="tpl-filter-bar">
+      <label className="relative min-w-[10rem] flex-1 sm:max-w-xs"><span className="sr-only">Search this table</span><Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search" className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-2 text-[14px] outline-none focus:border-violet-400" data-testid="tpl-search" /></label>
+      <button type="button" onClick={() => setFiltering(true)} className={`${btn} min-h-9 ${filters.length ? "bg-violet-50 text-violet-800" : "text-slate-600 hover:bg-slate-100"}`} data-testid="tpl-filter"><Filter className="h-4 w-4" />Filter{filters.length ? ` (${filters.length})` : ""}</button>
+      {filters.map((f, i) => { const c = t.columns.find((x) => x.id === f.col); const op = c ? filterOps(c).find((o) => o.op === f.op) : undefined; return c && <span key={i} className="inline-flex items-center gap-1 rounded-lg bg-slate-100 py-1 pl-2.5 pr-1 text-[12.5px] font-semibold text-slate-700">
+        {c.name} {op?.label ?? f.op}{f.value ? ` ${f.value}` : ""}<button type="button" onClick={() => setFilters(filters.filter((_, j) => j !== i))} aria-label="Remove this filter" className="grid h-5 w-5 place-items-center rounded hover:bg-slate-200"><X className="h-3.5 w-3.5" /></button></span>; })}
+      {(search || filters.length > 0) && <span className="text-[12.5px] text-slate-500">{order.length} of {t.rows.length}</span>}
+    </div>
+    {viewSettings}
+
+    {view.kind === "table" ? tableView : view.kind === "board" ? boardView : view.kind === "calendar" ? calView : view.kind === "list" ? listView : view.kind === "timeline" ? timelineView : view.kind === "chart" ? chartView : galleryView}
+
+    {filtering && <Sheet title="Filter" onClose={() => setFiltering(false)}>
+      <div className="space-y-3" data-testid="tpl-filter-sheet">
+        <p className="text-[13px] text-slate-500">This view shows only rows that match every filter. Other views keep their own.</p>
+        {filters.map((f, i) => { const c = t.columns.find((x) => x.id === f.col) ?? t.columns[0]; const ops = filterOps(c); const op = ops.find((o) => o.op === f.op) ?? ops[0];
+          const up = (p: Partial<TFilter>) => setFilters(filters.map((x, j) => (j === i ? { ...x, ...p } : x)));
+          return <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-2.5">
+            <div className="flex gap-2"><select className={field} value={c.id} onChange={(e) => { const nc = t.columns.find((x) => x.id === e.target.value)!; up({ col: nc.id, op: filterOps(nc)[0].op, value: undefined }); }} aria-label="Column">{t.columns.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+              <button type="button" onClick={() => setFilters(filters.filter((_, j) => j !== i))} aria-label="Remove this filter" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+            <select className={field} value={op.op} onChange={(e) => up({ op: e.target.value as FilterOp })} aria-label="Match">{ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}</select>
+            {op.needs === "choice" ? <select className={field} value={f.value ?? ""} onChange={(e) => up({ value: e.target.value || undefined })} aria-label="Value"><option value="">Choose…</option>{(c.options ?? []).map((o) => <option key={o.name} value={o.name}>{o.name}</option>)}</select>
+              : op.needs === "date" ? <div className="flex gap-2"><input type="date" className={field} value={f.value && f.value !== "today" ? f.value : ""} onChange={(e) => up({ value: e.target.value || undefined })} aria-label="Date" />
+                <button type="button" aria-pressed={f.value === "today"} onClick={() => up({ value: f.value === "today" ? undefined : "today" })} className={`${btn} shrink-0 ${f.value === "today" ? "bg-violet-700 text-white" : "bg-slate-100 text-slate-700"}`}>Today</button></div>
+              : op.needs ? <input className={field} type={op.needs === "number" ? "number" : "text"} inputMode={op.needs === "number" ? "decimal" : undefined} value={f.value ?? ""} onChange={(e) => up({ value: e.target.value.slice(0, 100) || undefined })} aria-label="Value" /> : null}
+          </div>; })}
+        {filters.length < FILTER_LIMIT && <button type="button" onClick={() => { const c = t.columns[0]; setFilters([...filters, { col: c.id, op: filterOps(c)[0].op }]); }} className={`${btn} w-full bg-slate-100 text-slate-800`} data-testid="tpl-add-filter"><Plus className="h-4 w-4" />Add a filter</button>}
+        {filters.length > 0 && <button type="button" onClick={() => setFilters([])} className={`${btn} w-full text-rose-700 hover:bg-rose-50`}>Clear all filters</button>}
+      </div>
+    </Sheet>}
 
     {row && <Sheet title={showCell(titleCol, row.cells[titleCol.id] ?? null) || "Row"} onClose={() => setRowOpen(null)}>
       <div className="space-y-3" data-testid="tpl-row-sheet">{t.columns.map((c) => <label key={c.id} className="block">
@@ -224,10 +338,10 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
         <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Name</span><input className={field} value={col.name} onChange={(e) => setCol({ ...col, name: e.target.value.slice(0, 60) || col.name })} /></label>
         <label className="block"><span className="mb-1 block text-[13px] font-semibold text-slate-600">Kind</span>
           <select className={field} value={col.type} onChange={(e) => setType(col, e.target.value as ColType)}>{COL_TYPES.map((x) => <option key={x.type} value={x.type}>{x.label}</option>)}</select></label>
-        {col.type === "select" && <div><span className="mb-1 block text-[13px] font-semibold text-slate-600">Choices</span>
+        {(col.type === "select" || col.type === "tags") && <div><span className="mb-1 block text-[13px] font-semibold text-slate-600">{col.type === "tags" ? "Tags" : "Choices"}</span>
           <div className="space-y-2">{(col.options ?? []).map((o, i) => <div key={i} className="flex items-center gap-2">
             <input type="color" value={o.color} onChange={(e) => setCol({ ...col, options: col.options!.map((x, j) => (j === i ? { ...x, color: e.target.value } : x)) })} className="h-10 w-10 shrink-0 cursor-pointer rounded-lg border border-slate-200" aria-label="Color" />
-            <input className={field} value={o.name} onChange={(e) => { const name = e.target.value.slice(0, 40); save({ columns: t.columns.map((x) => x.id === col.id ? { ...col, options: col.options!.map((y, j) => (j === i ? { ...y, name } : y)) } : x), rows: t.rows.map((r) => (r.cells[col.id] === o.name ? { ...r, cells: { ...r.cells, [col.id]: name || null } } : r)) }); }} />
+            <input className={field} value={o.name} onChange={(e) => { const name = e.target.value.slice(0, 40); save({ columns: t.columns.map((x) => x.id === col.id ? { ...col, options: col.options!.map((y, j) => (j === i ? { ...y, name } : y)) } : x), rows: t.rows.map((r) => col.type === "tags" ? (tagsOf(r.cells[col.id] ?? null).includes(o.name) ? { ...r, cells: { ...r.cells, [col.id]: tagsOf(r.cells[col.id] ?? null).map((x) => (x === o.name ? name.replace(/,/g, " ") : x)).filter(Boolean).join(", ") || null } } : r) : (r.cells[col.id] === o.name ? { ...r, cells: { ...r.cells, [col.id]: name || null } } : r)) }); }} />
             <button type="button" onClick={() => setCol({ ...col, options: col.options!.filter((_, j) => j !== i) })} aria-label={`Remove ${o.name}`} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
           </div>)}</div>
           <button type="button" onClick={() => setCol({ ...col, options: [...(col.options ?? []), { name: `Choice ${(col.options?.length ?? 0) + 1}`, color: OPTION_COLORS[(col.options?.length ?? 0) % OPTION_COLORS.length] }] })} className={`${btn} mt-2 text-violet-700 hover:bg-violet-50`}><Plus className="h-4 w-4" />Add a choice</button>
@@ -265,8 +379,8 @@ export default function TableView({ table, onChange, onBack, onDelete, compact }
     </Sheet>}
 
     {addingView && <Sheet title="Add a view" onClose={() => setAddingView(false)}>
-      <div className="grid grid-cols-2 gap-2">{(["table", "board", "calendar", "gallery"] as ViewKind[]).map((kind) => <button key={kind} type="button"
-        onClick={() => { const v: TView = { id: newTid("v"), name: VIEW_NAME[kind], kind, ...(kind === "board" ? { groupBy: t.columns.find((c) => c.type === "select")?.id } : {}), ...(kind === "calendar" ? { dateCol: t.columns.find((c) => c.type === "date")?.id } : {}) }; save({ views: [...t.views, v].slice(0, 8), viewId: v.id }); setAddingView(false); }}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{VIEW_KINDS.map((kind) => <button key={kind} type="button" data-testid={`tpl-new-view-${kind}`}
+        onClick={() => { const dates = t.columns.filter((c) => c.type === "date"); const v: TView = { id: newTid("v"), name: VIEW_NAME[kind], kind, ...(kind === "board" ? { groupBy: t.columns.find((c) => c.type === "select")?.id } : {}), ...(kind === "calendar" || kind === "timeline" ? { dateCol: dates[0]?.id } : {}), ...(kind === "timeline" && dates[1] ? { endCol: dates[1].id } : {}), ...(kind === "chart" ? { chartBy: t.columns.find((c) => c.type === "select" || c.type === "tags" || c.type === "checkbox")?.id } : {}) }; save({ views: [...t.views, v].slice(0, 8), viewId: v.id }); setAddingView(false); }}
         className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200 p-4 font-semibold text-slate-800 hover:bg-slate-50">{VIEW_ICON[kind]}{VIEW_NAME[kind]}</button>)}</div>
       {t.views.length > 1 && <button type="button" onClick={() => { const rest = t.views.filter((v) => v.id !== view.id); save({ views: rest, viewId: rest[0].id }); setAddingView(false); }} className={`${btn} mt-4 w-full bg-rose-50 text-rose-700`}><Trash2 className="h-4 w-4" />Remove the “{view.name}” view</button>}
     </Sheet>}

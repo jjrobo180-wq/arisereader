@@ -14,15 +14,26 @@
 //  - a total works on the whole column:      =SUM([Spent]),  =COUNTIF([Status],"Done")/COUNTA([Task])
 import { E, colName, dateToSerial, evalFormula, formatDate, fromSerial, isErr, numToText, parseDateText, type EvalCtx, type Scalar } from "./office/formula";
 
-export type ColType = "text" | "number" | "money" | "date" | "checkbox" | "select" | "progress" | "formula";
+export type ColType = "text" | "number" | "money" | "date" | "checkbox" | "select" | "progress" | "formula" | "tags" | "url" | "email" | "phone" | "rating";
 /** How a formula's answer is shown. "bar" is a progress bar for an answer from 0 to 1. */
 export type FormulaFormat = "number" | "money" | "percent" | "date" | "text" | "bar";
 export type TOption = { name: string; color: string };
 export type TCol = { id: string; name: string; type: ColType; options?: TOption[]; formula?: string; format?: FormulaFormat; decimals?: number };
 export type CellValue = string | number | boolean | null;
 export type TRow = { id: string; cells: Record<string, CellValue> };
-export type ViewKind = "table" | "board" | "calendar" | "gallery";
-export type TView = { id: string; name: string; kind: ViewKind; groupBy?: string; dateCol?: string; sort?: { col: string; desc?: boolean } };
+export type ViewKind = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart";
+/** A filter on a view: rows whose column matches (step 2, Dec 22, 2026). */
+export type FilterOp = "is" | "not" | "has" | "lacks" | "empty" | "filled" | "gt" | "lt" | "checked" | "unchecked";
+export type TFilter = { col: string; op: FilterOp; value?: string };
+export type TView = {
+  id: string; name: string; kind: ViewKind; groupBy?: string; dateCol?: string; sort?: { col: string; desc?: boolean };
+  /** Timeline: the date it ends (dateCol is the start). */
+  endCol?: string;
+  /** Chart: bars for each value of a column, counting rows or adding up a number column. */
+  chartBy?: string; chartOf?: string;
+  /** Only the rows that match every filter. */
+  filters?: TFilter[];
+};
 export type TSummary = { id: string; label: string; formula: string; format?: FormulaFormat };
 
 /** A template as the gallery offers it. */
@@ -68,7 +79,11 @@ export const TEMPLATE_LIMITS = { columns: 30, rows: 1000, views: 8, summaries: 8
 export const COL_TYPES: { type: ColType; label: string }[] = [
   { type: "text", label: "Text" }, { type: "number", label: "Number" }, { type: "money", label: "Money" }, { type: "date", label: "Date" },
   { type: "checkbox", label: "Checkbox" }, { type: "select", label: "Dropdown" }, { type: "progress", label: "Progress" }, { type: "formula", label: "Formula" },
+  { type: "tags", label: "Tags (pick several)" }, { type: "rating", label: "Stars" }, { type: "url", label: "Link" }, { type: "email", label: "Email" }, { type: "phone", label: "Phone" },
 ];
+/** Words a tag can't have: tags are kept as one text, "a, b". */
+export const tagsOf = (v: CellValue): string[] => (typeof v === "string" && v ? v.split(",").map((x) => x.trim()).filter(Boolean) : []);
+export const FILTER_LIMIT = 5;
 export const OPTION_COLORS = ["#64748b", "#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#db2777", "#0891b2"];
 
 export const newTid = (p = "t") => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -77,7 +92,8 @@ const id = (v: unknown) => s(v, 40).replace(/[^\w-]/g, "");
 const color = (v: unknown, d = "#6d28d9") => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
 const TYPES = new Set<ColType>(COL_TYPES.map((t) => t.type));
 const FORMATS = new Set<FormulaFormat>(["number", "money", "percent", "date", "text", "bar"]);
-const KINDS = new Set<ViewKind>(["table", "board", "calendar", "gallery"]);
+const KINDS = new Set<ViewKind>(["table", "board", "calendar", "gallery", "list", "timeline", "chart"]);
+const OPS = new Set<FilterOp>(["is", "not", "has", "lacks", "empty", "filled", "gt", "lt", "checked", "unchecked"]);
 
 // ─── Cleaning (what comes from the server or a saved hub is made safe) ──────
 function cleanCols(raw: unknown): TCol[] {
@@ -88,7 +104,7 @@ function cleanCols(raw: unknown): TCol[] {
     if (!cid || !name || seen.has(cid) || !TYPES.has(type)) continue;
     seen.add(cid);
     const col: TCol = { id: cid, name, type };
-    if (type === "select") col.options = (Array.isArray((c as any).options) ? (c as any).options : []).slice(0, TEMPLATE_LIMITS.options)
+    if (type === "select" || type === "tags") col.options = (Array.isArray((c as any).options) ? (c as any).options : []).slice(0, TEMPLATE_LIMITS.options)
       .map((o: any, i: number) => ({ name: s(typeof o === "string" ? o : o?.name, 40).trim(), color: color(o?.color, OPTION_COLORS[i % OPTION_COLORS.length]) })).filter((o: TOption) => o.name);
     if (type === "formula") { col.formula = s((c as any).formula, 500); if (FORMATS.has((c as any).format)) col.format = (c as any).format; }
     const d = Number((c as any).decimals);
@@ -102,6 +118,11 @@ function cleanCell(col: TCol, v: unknown): CellValue {
   switch (col.type) {
     case "number": case "money": case "progress": { const n = typeof v === "number" ? v : Number(v); return Number.isFinite(n) ? (col.type === "progress" ? Math.max(0, Math.min(100, n)) : n) : null; }
     case "checkbox": return v === true || v === "true" || v === 1;
+    case "rating": { const n = Math.round(typeof v === "number" ? v : Number(v)); return Number.isFinite(n) ? Math.max(0, Math.min(5, n)) || null : null; }
+    case "tags": { const list = [...new Set((Array.isArray(v) ? v.map(String) : tagsOf(s(v, TEMPLATE_LIMITS.text))).map((x) => x.replace(/,/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 12); return list.length ? list.join(", ") : null; }
+    case "url": { const t = s(v, 500).trim(); if (!t) return null; try { const u = new URL(/^https?:\/\//i.test(t) ? t : `https://${t}`); return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.toString() : null; } catch { return null; } }
+    case "email": { const t = s(v, 200).trim(); return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t) ? t : null; }
+    case "phone": { const t = s(v, 40).replace(/[^\d+()\-. ]/g, "").trim(); return t.replace(/\D/g, "").length >= 3 ? t : null; }
     case "date": { const t = s(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null; }
     case "formula": return null;
     default: return s(v, TEMPLATE_LIMITS.text);
@@ -131,6 +152,12 @@ function cleanViews(raw: unknown, cols: TCol[]): TView[] {
     if (has((v as any).groupBy)) view.groupBy = (v as any).groupBy;
     if (has((v as any).dateCol)) view.dateCol = (v as any).dateCol;
     if (has((v as any).sort?.col)) view.sort = { col: (v as any).sort.col, ...((v as any).sort.desc ? { desc: true } : {}) };
+    if (has((v as any).endCol)) view.endCol = (v as any).endCol;
+    if (has((v as any).chartBy)) view.chartBy = (v as any).chartBy;
+    if (has((v as any).chartOf)) view.chartOf = (v as any).chartOf;
+    const filters = (Array.isArray((v as any).filters) ? (v as any).filters : []).filter((f: any) => has(f?.col) && OPS.has(f?.op)).slice(0, FILTER_LIMIT)
+      .map((f: any): TFilter => ({ col: f.col, op: f.op, ...(typeof f.value === "string" && f.value ? { value: s(f.value, 100) } : {}) }));
+    if (filters.length) view.filters = filters;
     out.push(view);
   }
   return out.length ? out : [{ id: "v-table", name: "Table", kind: "table" }];
@@ -230,6 +257,7 @@ export function toSheetFormula(formula: string, cols: TCol[], row: number | null
 function engineValue(col: TCol, v: CellValue): Scalar {
   if (v === null || v === undefined) return col.type === "checkbox" ? false : null;
   if (col.type === "date") return typeof v === "string" ? parseDateText(v) : null;
+  if (col.type === "rating") return typeof v === "number" ? v : null;
   return v as Scalar;
 }
 
@@ -292,7 +320,89 @@ export function showCell(col: TCol, v: CellValue): string {
   if (col.type === "checkbox") return v ? "Yes" : "No";
   if (col.type === "date" && typeof v === "string") { const n = parseDateText(v); return n === null ? v : formatDate(n, "mmm d, yyyy"); }
   if (col.type === "number" && typeof v === "number") return col.decimals !== undefined ? v.toFixed(col.decimals) : numToText(v);
+  if (col.type === "rating" && typeof v === "number") return "★".repeat(v) + "☆".repeat(5 - v);
+  if (col.type === "url" && typeof v === "string") return v.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   return String(v);
+}
+
+// ─── Filters, search, timeline and chart (step 2, Dec 22, 2026) ─────────────
+/** The filters each kind of column offers, in plain words. */
+export function filterOps(col: TCol): { op: FilterOp; label: string; needs?: "text" | "number" | "date" | "choice" }[] {
+  switch (col.type) {
+    case "checkbox": return [{ op: "checked", label: "is ticked" }, { op: "unchecked", label: "is not ticked" }];
+    case "select": return [{ op: "is", label: "is", needs: "choice" }, { op: "not", label: "is not", needs: "choice" }, { op: "empty", label: "is empty" }, { op: "filled", label: "is not empty" }];
+    case "tags": return [{ op: "has", label: "has", needs: "choice" }, { op: "lacks", label: "doesn't have", needs: "choice" }, { op: "empty", label: "is empty" }, { op: "filled", label: "is not empty" }];
+    case "number": case "money": case "progress": case "rating": return [{ op: "gt", label: "is more than", needs: "number" }, { op: "lt", label: "is less than", needs: "number" }, { op: "is", label: "is", needs: "number" }, { op: "empty", label: "is empty" }, { op: "filled", label: "is not empty" }];
+    case "date": return [{ op: "lt", label: "is before", needs: "date" }, { op: "gt", label: "is after", needs: "date" }, { op: "is", label: "is on", needs: "date" }, { op: "empty", label: "is empty" }, { op: "filled", label: "is not empty" }];
+    default: return [{ op: "has", label: "contains", needs: "text" }, { op: "lacks", label: "doesn't contain", needs: "text" }, { op: "is", label: "is", needs: "text" }, { op: "empty", label: "is empty" }, { op: "filled", label: "is not empty" }];
+  }
+}
+/** Whether a row passes one filter. A date filter's value "today" means today. */
+export function rowMatches(t: Pick<TableDoc, "columns" | "rows">, r: number, f: TFilter, k: Computed, now = new Date()): boolean {
+  const col = t.columns.find((c) => c.id === f.col);
+  if (!col) return true;
+  const raw: Scalar = col.type === "formula" ? k.cell(r, col.id) : (t.rows[r].cells[col.id] ?? null) as Scalar;
+  const empty = raw === null || raw === "" || isErr(raw) || (col.type === "checkbox" && !raw);
+  const want = (f.value ?? "").trim();
+  if (f.op === "empty") return empty;
+  if (f.op === "filled") return !empty;
+  if (f.op === "checked") return raw === true;
+  if (f.op === "unchecked") return raw !== true;
+  if (col.type === "tags" && (f.op === "has" || f.op === "lacks")) { const has = tagsOf(raw as CellValue).some((x) => x.toLowerCase() === want.toLowerCase()); return f.op === "has" ? has : !has; }
+  if (col.type === "date" || (col.type === "formula" && col.format === "date")) {
+    const day = rowDate(t, r, col.id, k);
+    const target = want === "today" ? `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}` : want;
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(target)) return false;
+    return f.op === "lt" ? day < target : f.op === "gt" ? day > target : day === target;
+  }
+  if (f.op === "gt" || f.op === "lt" || (f.op === "is" && ["number", "money", "progress", "rating"].includes(col.type))) {
+    const n = Number(want), v = typeof raw === "number" ? raw : Number(raw);
+    if (!want || !Number.isFinite(n) || empty || !Number.isFinite(v)) return false;
+    return f.op === "gt" ? v > n : f.op === "lt" ? v < n : v === n;
+  }
+  const text = (col.type === "formula" ? showValue(raw, col.format, col.decimals) : String(raw ?? "")).toLowerCase();
+  const w = want.toLowerCase();
+  if (f.op === "is") return text === w;
+  if (f.op === "not") return text !== w;
+  if (f.op === "has") return !w || text.includes(w);
+  if (f.op === "lacks") return !w || !text.includes(w);
+  return true;
+}
+/** The rows a view shows, in its order: sorted, then only those passing every filter and matching the search. */
+export function visibleRows(t: Pick<TableDoc, "columns" | "rows">, view: TView, k: Computed, search = "", now = new Date()): number[] {
+  const q = search.trim().toLowerCase();
+  return sortedRows(t, view.sort, k).filter((r) => (view.filters ?? []).every((f) => rowMatches(t, r, f, k, now))
+    && (!q || t.columns.some((c) => (c.type === "formula" ? showValue(k.cell(r, c.id), c.format, c.decimals) : showCell(c, t.rows[r].cells[c.id] ?? null)).toLowerCase().includes(q))));
+}
+/** A chart view's bars: one for each value of its column (each tag counts once), counting rows or adding up a number column. */
+export function chartBarsOf(t: Pick<TableDoc, "columns" | "rows">, view: TView, rows: number[], k: Computed): { label: string; color: string; value: number }[] {
+  const by = t.columns.find((c) => c.id === view.chartBy);
+  if (!by) return [];
+  const of = t.columns.find((c) => c.id === view.chartOf);
+  const out = new Map<string, number>();
+  const order: string[] = by.type === "select" || by.type === "tags" ? (by.options ?? []).map((o) => o.name) : by.type === "checkbox" ? ["Yes", "No"] : [];
+  for (const o of order) out.set(o, 0);
+  for (const r of rows) {
+    const v = by.type === "formula" ? showValue(k.cell(r, by.id), by.format, by.decimals) : t.rows[r].cells[by.id] ?? null;
+    const keys = by.type === "tags" ? tagsOf(v as CellValue) : by.type === "checkbox" ? [v ? "Yes" : "No"] : by.type === "date" && typeof v === "string" ? [v.slice(0, 7)] : [v === null || v === "" ? "None" : showCell(by, v as CellValue)];
+    const add = of ? Number(of.type === "formula" ? k.cell(r, of.id) : t.rows[r].cells[of.id]) || 0 : 1;
+    for (const key of keys.length ? keys : ["None"]) out.set(key, (out.get(key) ?? 0) + add);
+  }
+  const color = (label: string, i: number) => by.options?.find((o) => o.name === label)?.color ?? OPTION_COLORS[i % OPTION_COLORS.length];
+  const list = [...out.entries()].map(([label, value], i) => ({ label, value: Math.round(value * 100) / 100, color: color(label, i) }));
+  return (by.type === "date" ? list.sort((a, b) => a.label.localeCompare(b.label)) : list).slice(0, 40);
+}
+/** A timeline view's bars: each row from its start date to its end date (or one day), with the days it covers. */
+export function timelineOf(t: Pick<TableDoc, "columns" | "rows">, view: TView, rows: number[], k: Computed): { r: number; start: string; end: string }[] {
+  if (!view.dateCol) return [];
+  const out: { r: number; start: string; end: string }[] = [];
+  for (const r of rows) {
+    const start = rowDate(t, r, view.dateCol, k);
+    if (!start) continue;
+    const end = view.endCol ? rowDate(t, r, view.endCol, k) : null;
+    out.push({ r, start, end: end && end >= start ? end : start });
+  }
+  return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
 /** A board's columns: one per dropdown choice (or Yes/No, or each answer of a formula), then "None". */
