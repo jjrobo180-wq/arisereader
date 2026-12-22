@@ -227,7 +227,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
   </button>;
 
   if (phase === "setup") {
-    return <div className="rt-root rt-setup" style={{ ["--rt-accent" as any]: g.color }} data-testid={`road-setup-${g.id}`}>
+    return <div className="rt-root rt-setup rt-light" style={{ ["--rt-accent" as any]: g.color }} data-testid={`road-setup-${g.id}`}>
       <header className="rt-head">{back}<span className="rt-eyebrow">Road trip · Premium</span></header>
       <div className="rt-cover"><HubCover gameId={g.id} /></div>
       <h1 className="rt-title">{g.title}</h1>
@@ -276,7 +276,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
 
   if (phase === "over") {
     const top = Math.max(...players.map((p) => p.score));
-    return <div className="rt-root rt-over" style={{ ["--rt-accent" as any]: g.color }} data-testid="road-over">
+    return <div className="rt-root rt-over rt-light" style={{ ["--rt-accent" as any]: g.color }} data-testid="road-over">
       <header className="rt-head">{back}<span className="rt-eyebrow">{g.title}</span></header>
       <h1 className="rt-title">Game over</h1>
       <ol className="rt-final">{[...players].sort((a, b) => b.score - a.score).map((p) => <li key={p.name} className={p.score === top ? "rt-win" : ""}><span>{p.name}</span><b>{p.score}</b></li>)}</ol>
@@ -288,7 +288,7 @@ export default function RoadTripGame({ gameId, onExit }: { gameId: string; onExi
   const q = cur?.q;
   const clues = q ? cluesRead(q) : [];
   const hintText = q && cur?.hinted ? hintOf(q) : "";
-  return <div className="rt-root rt-play" style={{ ["--rt-accent" as any]: g.color }} data-testid="road-playing">
+  return <div className="rt-root rt-play rt-light" style={{ ["--rt-accent" as any]: g.color }} data-testid="road-playing">
     <header className="rt-head">{back}<span className="rt-eyebrow">{g.title}{cur ? ` · ${cur.turn + 1} of ${cur.total}` : ""}</span></header>
     {players.length > 0 && <ul className="rt-scores" aria-label="Scores">{players.map((p, i) => <li key={p.name} className={cur?.pi === i ? "rt-up" : ""}><span>{p.name}</span><b>{p.score}</b></li>)}</ul>}
     <section className="rt-stage" aria-live="polite">

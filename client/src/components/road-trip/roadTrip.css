@@ -141,3 +141,30 @@
 .rs-line { margin: 0; min-height: 26px; display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; color: #45454b; }
 .rs-talking { color: var(--rt-accent); }
 .rs-story .rt-story-title { font-size: clamp(22px, 5.6vw, 30px); }
+
+/* The trivia games, light too (the owner, Dec 22, 2026: yes to the same look as Roadside History). */
+.rt-light .rt-how { color: #2c2c30; }
+.rt-light .rt-chip { background: color-mix(in srgb, var(--rt-accent) 12%, #fff); color: #1c1c1e; }
+.rt-light .rt-chip button { background: rgba(0,0,0,.08); color: #1c1c1e; }
+.rt-light .rt-add input, .rt-light .rt-type input { background: #fff; border-color: #ddd8cc; color: #1c1c1e; }
+.rt-light .rt-add input::placeholder, .rt-light .rt-type input::placeholder { color: #8a8a94; }
+.rt-light .rt-btn { background: #ece8df; color: #1c1c1e; }
+.rt-light .rt-all, .rt-light .rt-cats button { background: #fff; border-color: #ddd8cc; color: #2c2c30; }
+.rt-light .rt-all[aria-pressed="true"], .rt-light .rt-cats button[aria-pressed="true"] { background: var(--rt-accent); border-color: var(--rt-accent); color: #fff; }
+.rt-light .rt-catgroup h3 { color: #8a8a94; }
+.rt-light .rt-rules { color: #2c2c30; }
+.rt-light .rt-rules b { color: var(--rt-accent); }
+.rt-light .rt-scores li { background: #fff; border-color: #e7e3da; color: #1c1c1e; }
+.rt-light .rt-scores li.rt-up { border-color: var(--rt-accent); background: color-mix(in srgb, var(--rt-accent) 12%, #fff); }
+.rt-light .rt-q { color: #1c1c1e; }
+.rt-light .rt-clues li { color: #8a8a94; }
+.rt-light .rt-clues li:last-child { color: #1c1c1e; }
+.rt-light .rt-clues li span { color: #a1a1aa; }
+.rt-light .rt-hint { color: #92400e; }
+.rt-light .rt-right { background: #dcfce7; color: #166534; }
+.rt-light .rt-wrong { background: #fee2e2; color: #991b1b; }
+.rt-light .rt-status { color: #45454b; }
+.rt-light .rt-ctl:disabled { opacity: .45; }
+.rt-light .rt-final li { background: #fff; color: #1c1c1e; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.rt-light .rt-final li.rt-win { background: color-mix(in srgb, var(--rt-accent) 14%, #fff); }
+.rt-light .rt-told summary { color: #1c1c1e; }

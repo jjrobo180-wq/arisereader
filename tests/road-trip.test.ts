@@ -276,6 +276,10 @@ test("Roadside History is a live map and a tour guide: what's coming up, on whic
   assert.match(tour, /className="rt-root rt-play rt-roadside rt-light"/);
   assert.match(tour, /className="rt-root rt-setup rt-light"/);
   assert.match(readFileSync("client/src/components/road-trip/roadTrip.css", "utf8"), /\.rt-light \{ background: #f6f4ef; color: #1c1c1e; \}/);
+  // The trivia games are light too (the owner, Dec 22, 2026).
+  const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
+  for (const screen of ["rt-setup", "rt-over", "rt-play"]) assert.match(game, new RegExp(`className="rt-root ${screen} rt-light"`), screen);
+  assert.doesNotMatch(game, /className="rt-root rt-(?:setup|over|play)"/);
 });
 
 // The server, with stand-ins for OpenStreetMap, Wikipedia, the news and the AI.
