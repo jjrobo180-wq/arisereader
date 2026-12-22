@@ -407,8 +407,22 @@ const DEC16 = {
   "GET /api/app-data/bible": { data: BIBLE, updatedAt: "2026-12-16T12:00:00.000Z" },
 };
 
+// Arise Reader as a plugin (Dec 22, 2026): a made-up class, its approvals, answers to grade and book requests.
+const READER_KIDS: Array<[string, number, number, number]> = [["Maya Chen", 312, 14, 13], ["Jordan Ellis", 268, 12, 11], ["Sofia Ramos", 241, 11, 9], ["Andre Jackson", 190, 9, 8], ["Liam Patel", 96, 5, 4], ["Ava Brooks", 72, 4, 3], ["Noah Kim", 0, 0, 0], ["Zoe Turner", 158, 8, 7]];
+const READER: Record<string, unknown> = {
+  "GET /api/teacher/students": READER_KIDS.map(([name, pts, taken, passed], i) => ({ id: 900 + i, username: name.toLowerCase().replace(" ", "."), displayName: name, totalPoints: pts, quizzesTaken: taken, quizzesMastered: passed })),
+  "GET /api/teacher/pending-students": [{ id: 950, username: "eli.ward", displayName: "Eli Ward", createdAt: new Date(at(-1, 9)).toISOString() }],
+  "GET /api/grade-change-requests": { requests: [{ id: 61, displayName: "Ava Brooks", username: "ava.brooks", oldGrade: "4", newGrade: "5", createdAt: new Date(at(-2, 10)).toISOString() }] },
+  "GET /api/teacher-admin/book-requests": { requests: [{ id: 71, bookTitle: "Something like Holes", studentName: "Jordan Ellis", message: "", createdAt: new Date(at(0, 8)).toISOString() }, { id: 72, bookTitle: "A survival book", studentName: "Andre Jackson", message: "", createdAt: new Date(at(-1, 13)).toISOString() }] },
+  "GET /api/comprehension/review*": { pending: 4, items: [
+    { id: 81, studentId: 902, studentName: "Sofia Ramos", bookTitle: "The Giver", status: "pending", createdAt: new Date(at(-1, 11)).toISOString() },
+    { id: 82, studentId: 900, studentName: "Maya Chen", bookTitle: "Wonder", status: "pending", createdAt: new Date(at(-1, 12)).toISOString() },
+    { id: 83, studentId: 903, studentName: "Andre Jackson", bookTitle: "Hatchet", status: "pending", createdAt: new Date(at(0, 9)).toISOString() },
+    { id: 84, studentId: 907, studentName: "Zoe Turner", bookTitle: "Frindle", status: "pending", createdAt: new Date(at(0, 10)).toISOString() } ] },
+};
+
 export const SAMPLE_API: Record<string, unknown> = {
   ...Object.fromEntries(Object.entries(PRO).map(([app, data]) => [`GET /api/app-data/pro-${app}`, { data, updatedAt: "2026-12-11T12:00:00.000Z" }])),
-  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA, ...DEC16,
+  ...MAIL, ...CLASSROOM, ...SIGN, ...SITES, ...NOTES, ...DOCS, ...OTHER, ...RECORDS, ...LIFE, ...MEDIA, ...DEC16, ...READER,
   __radio: SAMPLE_RADIO,
 };
