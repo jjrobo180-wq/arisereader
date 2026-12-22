@@ -137,6 +137,7 @@ import Behavior from "@/components/family-hub/Behavior";
 import FamilyCalendar, { withPhoneEvents } from "@/components/family-hub/FamilyCalendar";
 import { readIphoneEvents } from "@/lib/nativeCalendar";
 import { useParaTeamAutoAdd } from "@/lib/paraTeam";
+import { useReaderAutoAdd } from "@/lib/readerAutoAdd";
 import Polls from "@/components/family-hub/Polls";
 import { ShareButton } from "@/components/family-hub/ShareLink";
 import Trips from "@/components/family-hub/Trips";
@@ -1120,6 +1121,12 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   }, [familySpace, sync.loaded, sync.recovery, cookedOn, family.fitSplit]); // eslint-disable-line react-hooks/exhaustive-deps
   useParaTeamAutoAdd(!!user && sync.loaded && !sync.recovery && !custom, token, user?.id, "life", (family.sheetsInstalled ?? []).includes("life-para-team"), () => {
     const p = officeAppPlugin("life", "life-para-team");
+    if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));
+  });
+  // Arise Reader comes with a teacher or parent account: added when they arrive from arisereader.com, and once
+  // otherwise, in LifeHub (not a family's shared FamilyHub or a custom hub; lib/readerAutoAdd.ts).
+  useReaderAutoAdd(!!user && sync.loaded && !sync.recovery && !custom && !familySpace, user, "life", (family.sheetsInstalled ?? []).includes("life-reader"), () => {
+    const p = officeAppPlugin("life", "life-reader");
     if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));
   });
   // Arise Notes used to be an Office app here that opened its own page; it's its own plugin now, inside To Do

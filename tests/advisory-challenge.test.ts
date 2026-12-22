@@ -169,11 +169,11 @@ test("the student leaderboard opens on this month's race, with the Advisory Chal
   assert.match(read("server/routes.ts"), /registerAdvisoryChallengeRoutes\(app, \{/);
 });
 
-test("a teacher who signs in on arisereader.com lands in the teacher Reader, with a banner that opens WorkHub", () => {
+test("a teacher who signs in on arisereader.com lands in their hub (the Reader iPhone apps keep the teacher Reader, with a banner that opens WorkHub)", () => {
   const app = read("client/src/App.tsx");
-  assert.match(app, /if \(onReaderDomain && readerFirst\(user\)\) return <OpenReaderPage \/>;\n    if \(onReaderDomain\) return <ReaderToHubHandoff \/>;/);
+  assert.match(app, /if \(onReaderDomain && readerFirst\(user\)\) return isReaderApp\(\) \? <OpenReaderPage \/> : <ReaderToHubHandoff \/>;\n    if \(onReaderDomain\) return <ReaderToHubHandoff \/>;/);
   assert.match(app, /const readerFirst = \(user[^)]*\) => !!user && \(user\.isAdmin === true \|\| user\.role === "teacher" \|\| user\.role === "parent"\);/);
-  assert.match(app, /onReaderDomain && readerFirst\(user\) \? <OpenReaderPage \/> : isHubAccount\(user\)/, "the home page too");
+  assert.match(app, /onReaderDomain && readerFirst\(user\) \? \(isReaderApp\(\) \? <OpenReaderPage \/> : <ReaderToHubHandoff \/>\) : isHubAccount\(user\)/, "the home page too");
   assert.match(read("client/src/pages/AriseReader.tsx"), /return <TeacherReader tab=\{isParent \? "reader" : tab\} setTab=\{setTab\} workhubHref=\{back\.href\} \/>;/);
   const page = read("client/src/pages/TeacherReader.tsx");
   assert.match(page, /Your whole teaching day, in one place\./);
