@@ -1070,12 +1070,19 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   const tasksBridge: HubTasksBridge = {
     hub: familySpace ? "family" : "life",
     tasks: data.tasks.map((t) => ({ id: t.id, title: t.title, done: t.done, dueDate: t.due, dueTime: t.time, notes: t.notes, completedAt: t.completedAt })),
-    add: (title, notes) => {
+    add: (title, notes, due) => {
       const nid = uid();
-      setData((p) => ({ ...p, tasks: [...p.tasks, { id: nid, title: title.slice(0, 200), notes: notes.slice(0, 2000), listId: p.lists[0]?.id ?? "", assignee: "", due: "", time: "", priority: "normal" as Priority, repeat: "none" as Repeat, done: false, createdAt: new Date().toISOString() }] }));
+      setData((p) => ({ ...p, tasks: [...p.tasks, { id: nid, title: title.slice(0, 200), notes: notes.slice(0, 2000), listId: p.lists[0]?.id ?? "", assignee: "", due: due && isDate(due) ? due : "", time: "", priority: "normal" as Priority, repeat: "none" as Repeat, done: false, createdAt: new Date().toISOString() }] }));
       return nid;
     },
     attach: (taskId, file) => setData((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, notes: attachDoc(t.notes, file) } : t)) })),
+    toggle: (taskId) => { const t = data.tasks.find((x) => x.id === taskId); if (t) toggleDone(t); },
+    eventsBetween: (from, to) => {
+      const out: { id: string; title: string; date: string; time?: string; color?: string }[] = [];
+      for (let day = from, n = 0; day <= to && n < 62; day = addDays(day, 1), n++)
+        for (const e of eventsOn(family, day)) out.push({ id: `${e.id}-${day}`, title: e.title, date: day, time: e.time || undefined, color: family.calendars.find((c) => c.id === e.calendarId)?.color });
+      return out;
+    },
   };
   // Red dots (shared/pluginDots.ts): a plugin with something still to track today.
   const pluginDots = usePluginDots();

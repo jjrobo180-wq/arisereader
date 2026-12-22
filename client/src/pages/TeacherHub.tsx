@@ -29,6 +29,7 @@ import { Gamepad2 as GamesIcon } from "lucide-react";
 import { GAMES_FOLDER_ID, gameOfPlugin, isGamePluginId, withGamesFolder, withoutGamesFolder } from "@shared/arcade/hubArcade";
 import { cleanHubNotify, onVacation } from "@shared/hubNotify";
 import { HubTasksContext, type HubTasksBridge } from "@/lib/hubTasksBridge";
+import { expandEvents } from "@shared/hubRepeat";
 import { attachDoc } from "@shared/googleConnect";
 import { hubThemeOf } from "@shared/appThemes";
 import { HubSearch, HubSearchButton, type HubSearchEntry } from "@/components/HubSearch";
@@ -1576,7 +1577,9 @@ function TeacherHubPage() {
   const tasksBridge: HubTasksBridge = {
     hub: "work",
     tasks: workspace.tasks.filter((t) => !t.archived).map((t) => ({ id: t.id, title: t.title, done: t.done, dueDate: t.dueDate, dueTime: (t as any).dueTime, notes: t.notes, completedAt: t.done ? (t as any).lastDone || undefined : undefined })),
-    add: (title, notes) => { const nid = id(); setWorkspace((p) => ({ ...p, tasks: [...p.tasks, { id: nid, title, notes, dueDate: "", recurring: "", done: false }] })); return nid; },
+    add: (title, notes, due) => { const nid = id(); setWorkspace((p) => ({ ...p, tasks: [...p.tasks, { id: nid, title, notes, dueDate: due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : "", recurring: "", done: false }] })); return nid; },
+    toggle: (taskId) => { const t = workspace.tasks.find((x) => x.id === taskId); if (t) checkTask(t); },
+    eventsBetween: (from, to) => expandEvents(workspace.events, from, to).sort((a, b) => `${a.date}${a.start || "99"}`.localeCompare(`${b.date}${b.start || "99"}`)).slice(0, 200).map((e) => ({ id: `${e.id}-${e.date}`, title: e.title, date: e.date, time: e.start || undefined })),
     attach: (taskId, file) => setWorkspace((p) => ({ ...p, tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, notes: attachDoc(t.notes, file) } : t)) })),
     syncClassroom,
   };

@@ -137,3 +137,36 @@ test("page templates, and pages sold in the store, carry everything", () => {
   const { def } = cleanCreatorDef({ kind: "maker", name: s.name, tagline: s.tagline, description: "Meeting notes on one tidy page, every time you meet.", features: ["Agenda", "Next steps"], maker: s });
   assert.equal(def.maker!.layout, "page"); assert.equal(def.maker!.cover, "paper");
 });
+
+test("step 3: the hub's real to-dos and calendar on a page", async () => {
+  const { todosFor, agendaRange, TODO_SCOPES } = await import("../shared/pluginMaker");
+  const tasks = [
+    { id: "late", done: false, dueDate: "2027-01-09" }, { id: "today", done: false, dueDate: "2027-01-10" }, { id: "fri", done: false, dueDate: "2027-01-15" },
+    { id: "far", done: false, dueDate: "2027-03-01" }, { id: "none", done: false, dueDate: "" }, { id: "ticked", done: true, dueDate: "2027-01-10", completedAt: "2027-01-10T09:00:00Z" },
+    { id: "old", done: true, dueDate: "2027-01-01", completedAt: "2027-01-02" },
+  ];
+  assert.deepEqual(todosFor(tasks, "today", "2027-01-10").map((t) => t.id), ["late", "today", "ticked"], "late and today, and what was ticked today stays");
+  assert.deepEqual(todosFor(tasks, "week", "2027-01-10").map((t) => t.id), ["late", "today", "fri", "ticked"]);
+  assert.deepEqual(todosFor(tasks, "all", "2027-01-10").map((t) => t.id), ["late", "today", "fri", "far", "none", "ticked"]);
+  assert.deepEqual(agendaRange("today", "2027-01-10"), ["2027-01-10", "2027-01-10"]);
+  assert.deepEqual(agendaRange("week", "2027-01-10"), ["2027-01-10", "2027-01-16"]);
+  assert.deepEqual(agendaRange("month", "2027-01-30"), ["2027-01-30", "2027-02-28"]);
+  const s = cleanSpec({ layout: "page", blocks: [{ type: "todos", scope: "nope" }, { type: "agenda", scope: "month", beside: true }] });
+  assert.equal(s.blocks[0].scope, "today"); assert.equal(s.blocks[0].title, "My to-dos");
+  assert.equal(s.blocks[1].scope, "month"); assert.equal(s.blocks[1].beside, true);
+  assert.ok(Object.keys(TODO_SCOPES).length === 3);
+  const day = fromTemplate("my-day");
+  assert.deepEqual(day.blocks.slice(0, 2).map((b) => b.type), ["todos", "agenda"]);
+  assert.ok(SLASH_ITEMS.some((x) => x.type === "todos") && SLASH_ITEMS.some((x) => x.type === "agenda"));
+});
+
+test("step 3: every hub gives pages its to-dos, ticking and calendar", async () => {
+  const { readFileSync } = await import("node:fs");
+  const bridge = readFileSync("client/src/lib/hubTasksBridge.ts", "utf8");
+  assert.match(bridge, /toggle\?: \(id: string\) => void/); assert.match(bridge, /eventsBetween\?:/);
+  for (const f of ["client/src/pages/AriseTodo.tsx", "client/src/pages/TeacherHub.tsx"]) {
+    const src = readFileSync(f, "utf8");
+    assert.match(src, /toggle: \(taskId\) =>/, f); assert.match(src, /eventsBetween: \(from, to\) =>/, f); assert.match(src, /add: \(title, notes, due\) =>/, f);
+  }
+  assert.match(readFileSync("client/src/components/plugin-maker/PageView.tsx", "utf8"), /useHubTasks\(\)/);
+});

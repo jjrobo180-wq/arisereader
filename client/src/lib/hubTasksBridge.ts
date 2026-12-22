@@ -7,8 +7,12 @@ import type { GoogleFile } from "@shared/googleConnect";
 export type HubTasksBridge = {
   hub: "work" | "life" | "family";
   tasks: { id: string; title: string; done: boolean; dueDate: string; dueTime?: string; notes?: string; /** When it was checked off (an ISO time, or a day). */ completedAt?: string }[];
-  /** Adds a to-do; returns its id. */
-  add: (title: string, notes: string) => string;
+  /** Adds a to-do (due on a day, if given); returns its id. */
+  add: (title: string, notes: string, due?: string) => string;
+  /** Checks a to-do off, or back on (page blocks in Plugin Maker, Dec 22, 2026). */
+  toggle?: (id: string) => void;
+  /** The hub's calendar from one day to another (YYYY-MM-DD), repeats worked out, in order. */
+  eventsBetween?: (from: string, to: string) => { id: string; title: string; date: string; time?: string; color?: string }[];
   /** Puts a Google file's link on a to-do. */
   attach: (taskId: string, file: GoogleFile) => void;
   /** Brings Classroom assignments in (WorkHub only); says what happened. */

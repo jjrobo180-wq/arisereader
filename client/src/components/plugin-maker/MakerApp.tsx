@@ -13,7 +13,7 @@ import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { onMakerToOpen, takeMakerToOpen } from "@/lib/makerOpen";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import {
-  ACTION_INFO, REMINDABLE, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CALLOUT_TONES, CORNERS, COVERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, PAGE_LIMITS, SURFACES,
+  ACTION_INFO, AGENDA_SCOPES, REMINDABLE, TODO_SCOPES, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CALLOUT_TONES, CORNERS, COVERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, PAGE_LIMITS, SURFACES,
   TEMPLATE_CATEGORIES, TEXT_STYLES, TEXT_STYLE_INFO, THEMES, allBlocks, blankPage, blocksAt, calc, cleanMakerStore, cleanRecords, cleanSpec, copyBlock, fromTemplate, insertAfter, makerProblems, moveBlock, newBlock,
   pageFromTableTemplate, pageRows, pathTitles, removeBlock, replaceBlock, withBlocksAt,
   type Block, type BlockType, type Cover, type MakerRecord, type MakerSpec, type MakerStore, type MField, type QuickAction, type StatDef, type TextStyle,
@@ -452,6 +452,10 @@ function PageBlockSettings({ b, p, openPage }: { b: Block; p: (patch: Partial<Bl
       className={`grid h-8 place-items-center rounded-lg ${b.icon === ic ? "bg-[#232139] text-white" : "bg-slate-50 text-slate-600"}`}><I className="h-4 w-4" aria-hidden /></button>; })}</div></div>
   </div>;
   if (b.type === "database") return <p className="rounded-xl bg-violet-50 p-2.5 text-xs leading-5 text-violet-800">Change its columns, views (table, board, calendar, cards), formulas and totals right in the table. Rows you add are kept with the page.</p>;
+  if (b.type === "todos" || b.type === "agenda") { const scopes: Record<string, string> = b.type === "todos" ? TODO_SCOPES : AGENDA_SCOPES; return <div className="space-y-2">
+    <Row label="Shows">{sel(b.scope ?? Object.keys(scopes)[0], (v) => p({ scope: v }), Object.entries(scopes), "Shows")}</Row>
+    <p className="text-[11px] text-slate-400">{b.type === "todos" ? "Your real to-dos from the hub this page is opened in: tick them or add one, and they're on your list too." : "The real calendar of the hub this page is opened in."} In LifeHub, FamilyHub and WorkHub.</p>
+  </div>; }
   if (b.type === "toggle") return <Row label="What it opens to"><textarea className={`${field} min-h-[6rem] py-2`} value={b.text ?? ""} onChange={(e) => p({ text: e.target.value })} /></Row>;
   return null;
 }
