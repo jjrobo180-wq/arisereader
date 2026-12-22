@@ -48,7 +48,8 @@
 <link rel="icon" type="image/svg+xml" href="/todo-favicon.svg?v=20261012" />
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Inter+Tight:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c10);--alt:light-dark(#f5f5f7,#141419);--card:light-dark(#ffffff,#18181f);--ink:light-dark(#1d1d1f,#f5f5f7);--soft:light-dark(#424245,#c7c7cc);--dim:light-dark(#6e6e73,#98989d);--line:light-dark(#e5e5ea,#2a2a31);--acc:light-dark(#5b3df5,#a593ff);--acc-bg:light-dark(#efebff,#221c3d);--on-acc:light-dark(#ffffff,#120c2a);--btn:light-dark(#1d1d1f,#f5f5f7);--on-btn:light-dark(#ffffff,#0c0c10);--ok:light-dark(#0f7b55,#4fd1a0);--shadow:0 1px 2px rgb(20 20 30/.05),0 12px 32px -12px rgb(20 20 30/.14);--lift:0 50px 100px -40px rgb(20 20 40/.35),0 18px 40px -20px rgb(20 20 40/.18);--ease:cubic-bezier(.16,.84,.24,1)}
+/* Light on every device, as on a computer (the owner, Dec 22, 2026: the page turned black on a phone in dark mode). */
+:root{color-scheme:light;--bg:light-dark(#ffffff,#0c0c10);--alt:light-dark(#f5f5f7,#141419);--card:light-dark(#ffffff,#18181f);--ink:light-dark(#1d1d1f,#f5f5f7);--soft:light-dark(#424245,#c7c7cc);--dim:light-dark(#6e6e73,#98989d);--line:light-dark(#e5e5ea,#2a2a31);--acc:light-dark(#5b3df5,#a593ff);--acc-bg:light-dark(#efebff,#221c3d);--on-acc:light-dark(#ffffff,#120c2a);--btn:light-dark(#1d1d1f,#f5f5f7);--on-btn:light-dark(#ffffff,#0c0c10);--ok:light-dark(#0f7b55,#4fd1a0);--shadow:0 1px 2px rgb(20 20 30/.05),0 12px 32px -12px rgb(20 20 30/.14);--lift:0 50px 100px -40px rgb(20 20 40/.35),0 18px 40px -20px rgb(20 20 40/.18);--ease:cubic-bezier(.16,.84,.24,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px;-webkit-text-size-adjust:100%}
@@ -96,7 +97,9 @@ section,header.hero,footer{overflow-x:clip}
 .ann b{color:var(--ink);font-weight:600}.ann a{font-weight:600;color:var(--acc);text-decoration:none}
 .ann details{position:relative}.ann summary{cursor:pointer;color:var(--dim);font-weight:600;list-style:none}.ann summary::-webkit-details-marker{display:none}
 .ann details p{position:absolute;z-index:70;top:calc(100% + 10px);right:-20px;width:min(380px,86vw);padding:16px 18px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:var(--lift);text-align:left;font-size:14px;line-height:1.55;color:var(--soft)}
-.ann .sh{display:none}@media(max-width:600px){.ann .lg{display:none}.ann .sh{display:inline}}
+.ann .sh{display:none}@media(max-width:600px){.ann .lg{display:none}.ann .sh{display:inline;overflow:hidden;text-overflow:ellipsis}
+  /* One thin line on a phone (Dec 22, 2026: it wrapped to three): no title, a short link. */
+  .ann{font-size:12px}.ann .w{flex-wrap:nowrap;gap:10px;padding-block:6px;white-space:nowrap}.ann .w>b,.ann .lgw{display:none}.ann summary{font-size:12px}}
 .top{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:saturate(1.8) blur(20px);-webkit-backdrop-filter:saturate(1.8) blur(20px);border-bottom:1px solid transparent;transition:border-color .3s,box-shadow .3s,transform .45s var(--ease)}
 .top.stuck{border-color:var(--line)}.top.hide{transform:translateY(-100%)}
 .top .w{display:flex;align-items:center;gap:28px;height:64px}
@@ -115,7 +118,7 @@ section,header.hero,footer{overflow-x:clip}
 @media(max-width:520px){.nr .si,.logo .sa{display:none}}
 </style>
 <div id="bar" aria-hidden="true"></div>
-<aside class="ann" id="reading-gift" aria-label="The Arise Family reading gift"><div class="w" id="top"><b>The Arise family</b><span class="lg">We gave 555 kids <b>$4,800+</b> of free reading tools. Now let us organize your life.</span><span class="sh">555 kids got <b>$4,800+</b> in free reading tools</span><a href="/app#/signin?create">Get Todo Super App free →</a><details><summary>How?</summary><p>With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide. 555 students who joined Arise Reader before Nov 9, 2026 keep it free through the 2026–27 school year. $4,800+ is 555 students at $8.75 each, the per-student price of a leading school reading program in a 2025–26 quote.</p></details></div></aside>
+<aside class="ann" id="reading-gift" aria-label="The Arise Family reading gift"><div class="w" id="top"><b>The Arise family</b><span class="lg">We gave 555 kids <b>$4,800+</b> of free reading tools. Now let us organize your life.</span><span class="sh">555 kids got <b>$4,800+</b> in free reading tools</span><a href="/app#/signin?create">Get <span class="lgw">Todo Super App </span>free →</a><details><summary>How?</summary><p>With every Arise All Access plan, we keep offering this reading program to students everywhere, worldwide. 555 students who joined Arise Reader before Nov 9, 2026 keep it free through the 2026–27 school year. $4,800+ is 555 students at $8.75 each, the per-student price of a leading school reading program in a 2025–26 quote.</p></details></div></aside>
 <div class="top site-header" id="nav"><div class="w">
   <a class="logo" href="#top" aria-label="Todo Super App home"><img src="/home-v2/img/app-icon.png" alt="" width="32" height="32"><span>Todo <span class="todo">Super App</span> <span class="sa">by Arise</span></span></a>
   <nav class="links nav-links" id="navLinks" aria-label="Main navigation"><a href="/plugin-store/">Plugin Store</a><a href="/about/" data-testid="nav-about">About</a><a href="#plugins">Plugins</a><a href="#pricing">Pricing</a><a class="ma" href="/app#/signin">Sign in</a><a class="ma" href="/app#/signin?create">Create account</a></nav>
@@ -516,7 +519,7 @@ section,header.hero,footer{overflow-x:clip}
 .cta .lead{color:#c9c9d3;margin-top:22px}.cta .lead a{color:#fff;font-weight:600}
 .cta .ctas{justify-content:flex-start;margin-top:32px}.cta .btn{background:#a593ff;color:#120c2a}
 .cta .have{margin-top:20px;font-size:15px;color:#c9c9d3}.cta .have a{color:#fff;font-weight:600}
-.cta .ph{display:flex;justify-content:center;gap:4%}.cta .ph img{width:44%;animation:bob 7.5s ease-in-out infinite}.cta .ph img:last-child{margin-top:16%;animation-delay:-3s}
+.cta .ph{display:flex;justify-content:center;align-items:flex-start;gap:4%}.cta .ph img{width:44%;height:auto;animation:bob 7.5s ease-in-out infinite}.cta .ph img:last-child{margin-top:16%;animation-delay:-3s}
 .jr{display:grid;gap:22px;padding:clamp(28px,4vw,44px);border-radius:28px;background:var(--alt);border:1px solid var(--line)}
 .jr .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px}
 .jr h3{font-size:clamp(26px,3vw,36px);margin-top:8px}.jr .lead{margin-top:10px;font-size:17px}

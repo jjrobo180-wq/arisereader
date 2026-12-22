@@ -137,3 +137,10 @@ test("the Plugin Store is in the homepage's white look", () => {
   assert.match(store, /<a class="logo" href="\/" aria-label="Todo Super App home"><img src="\/home-v2\/img\/app-icon\.png"/, "the homepage's header");
   assert.match(store, /<meta name="theme-color" content="#ffffff">/);
 });
+
+test("arisetodo.com on a phone (Dec 22, 2026): light like a computer, a one-line banner, phones not stretched", () => {
+  const html = readFileSync("client/public/educator.html", "utf8");
+  assert.ok(html.includes(":root{color-scheme:light;") && !html.includes("color-scheme:light dark"));
+  assert.ok(html.includes(".ann .w{flex-wrap:nowrap;") && html.includes('Get <span class="lgw">Todo Super App </span>free →'));
+  assert.ok(html.includes(".cta .ph{display:flex;justify-content:center;align-items:flex-start;") && html.includes(".cta .ph img{width:44%;height:auto;"));
+});
