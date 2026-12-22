@@ -14,6 +14,7 @@ import { Fragment, Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, 
 import { createPortal } from "react-dom";
 import { Clapperboard as ClapperboardTile, Hammer as HammerTile, Users as UsersTile, Swords as SwordsTile, Disc3 as Disc3Tile, CircleCheckBig as CheckinTile } from "lucide-react";
 import CreatorShelf, { CreatorComingSoon } from "./CreatorShelf";
+import MadeByPeople from "./MadeByPeople";
 import MarketPromo from "./MarketPromo";
 import { CREATOR_STORE_OPEN, FOUNDERS_SPECIAL, PRICE_MAX_CENTS, PRICE_MIN_PAID_CENTS, priceLabel } from "@shared/creatorStore";
 import { discoverCollections } from "@shared/storeDiscover";
@@ -212,6 +213,8 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   /** "Marketplace": plugins others make and sell. Everyone but students (server/creatorStore.ts). */
   /** Admins can open Marketplace before it opens to everyone (shared/creatorStore.ts CREATOR_STORE_OPEN). */
   const [creatorPreview, setCreatorPreview] = useState(false);
+  /** A Plugin Maker plugin picked in "Made with Plugin Maker": the Marketplace opens on its page. */
+  const [marketOpen, setMarketOpen] = useState<string | undefined>(undefined);
   const creators = !!token && !!user && user.role !== "student";
   const pal = useMemo(() => storePalette(hub, night, accent), [hub, night, accent]);
   const vars = {
@@ -934,15 +937,17 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
   </li>;
   /** Where the left list goes when one of its rows is clicked. */
   const goSide = (to: { tier?: "all" | PluginTier; category?: string | null; view?: typeof view; tpl?: boolean; conn?: boolean; arcade?: boolean }) => {
-    setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setArcOn(!!to.arcade); setQuery("");
+    setTier(to.tier ?? "all"); setCategory(to.category ?? null); setView(to.view ?? "discover"); setTplOn(!!to.tpl); setConnOn(!!to.conn); setArcOn(!!to.arcade); setQuery(""); setMarketOpen(undefined);
   };
+  /** "Made with Plugin Maker": approved plugins people built, right in the store (MadeByPeople.tsx). */
+  const madeRow = () => creators ? <MadeByPeople token={token} ring={ring} onOpen={(id) => { goSide({ view: "creators" }); setMarketOpen(id); }} /> : null;
   const sideSel = arcOn ? "arcade" : connOn ? "conn" : tplOn ? "tpl" : view === "templates" ? "packs" : view === "installed" ? "added" : view === "creators" ? "creators" : category ? `shelf:${category}` : tier === "premium" ? "premium" : tier === "mini" ? "mini" : "discover";
   /** Marketplace (CreatorShelf): what people make and sell, and selling your own. In every layout of the store: the
    *  chips above, the side list and the quiet store's chips and Today (the owner, Dec 10, 2026: it wasn't in the
    *  side list, so it looked missing). */
   const marketBody = () => !CREATOR_STORE_OPEN && !creatorPreview
     ? <CreatorComingSoon isAdmin={!!user?.isAdmin} onPreview={() => setCreatorPreview(true)} />
-    : <SuperBoundary name="Marketplace"><CreatorShelf token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} /></SuperBoundary>;
+    : <SuperBoundary name="Marketplace"><CreatorShelf key={marketOpen ?? "home"} token={token} isAdmin={!!user?.isAdmin} say={setNote} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} openId={marketOpen} /></SuperBoundary>;
   const sideItem = (key: string, label: string, count: number | null, go: () => void) => {
     const on = !query.trim() && sideSel === key;
     return <li key={key}><button type="button" onClick={go} aria-current={on ? "page" : undefined}
@@ -987,6 +992,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             <button type="button" onClick={() => setSbAz((v) => !v)} aria-pressed={sbAz} className={pill(sbAz)}>A–Z</button>
           </div>}
         </div>
+        {!q && sideSel === "discover" && madeRow()}
         {q || gridKind
           ? (list.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4" data-testid="store-grid">{list.map(gridCard)}</ul>
             : <p className="rounded-[1.2rem] bg-[var(--s-surface)] p-10 text-center text-[15px] font-semibold text-[var(--s-sub)] ring-1 ring-[var(--s-line)]">{sideSel === "added" && !q ? "Nothing added here yet." : "Nothing matches that."}</p>)
@@ -1129,6 +1135,7 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
           a Premium spotlight and the Arcade come first; Premium and every shelf follow. */}
       {discoverPhone(spotlight)}
       {quickAdds.length > 0 && <section data-testid="quiet-store-getting-started">{head("Getting started")}{rows(getting)}</section>}
+      {madeRow()}
       {creators && !sellOn && <button type="button" onClick={() => goSide({ view: "creators" })} data-testid="phone-store-market"
         className={`flex w-full items-center gap-3.5 border-y border-[var(--s-line)] py-3.5 text-left ${ring}`}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[0.95rem] border border-[var(--s-line)] text-[var(--s-text)]"><UsersTile className="h-6 w-6" strokeWidth={1.9} /></span>
@@ -1325,9 +1332,10 @@ export default function PluginStore({ hub, teacher, teacherApps, arise, isInstal
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">{shelvesOf("mini").map(categoryTile)}</div>
           </section>}
 
+          {view === "discover" && browsing && tier === "all" && madeRow()}
           {/* Marketplace: plugins others make (and the way to make and sell your own). */}
           {view === "discover" && browsing && tier === "all" && creators && <section aria-labelledby="ps-creators" data-testid="plugin-creators-row" className={sellOn ? "hidden lg:block" : undefined}>
-            <button type="button" onClick={() => { setView("creators"); setCategory(null); }} className={`flex w-full items-center gap-4 rounded-2xl border border-[var(--s-line)] p-4 text-left ${ring}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
+            <button type="button" onClick={() => { setView("creators"); setCategory(null); setMarketOpen(undefined); }} className={`flex w-full items-center gap-4 rounded-2xl border border-[var(--s-line)] p-4 text-left ${ring}`} style={{ background: "linear-gradient(135deg, var(--s-accent-soft), var(--s-surface))" }}>
               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[0.95rem] bg-[var(--s-accent)] text-[var(--s-on-accent)]"><UsersTile className="h-7 w-7" /></span>
               <span className="min-w-0 flex-1"><span id="ps-creators" className="block text-[17px] font-bold text-[var(--s-text)]">Marketplace</span><span className="block text-[14px] text-[var(--s-sub)]">{CREATOR_STORE_OPEN ? "Templates and plugins people make and sell, checked by Arise. Sell your own." : "Make your own plugin and sell it to everyone on Arise."}</span></span>
               {CREATOR_STORE_OPEN ? <span className="hidden shrink-0 items-center gap-1 rounded-full bg-[var(--s-surface)] px-3 py-1.5 text-[13px] font-bold text-[var(--s-accent-text)] sm:inline-flex"><HammerTile className="h-4 w-4" />Sell yours</span>

@@ -1,0 +1,617 @@
+// Plugin Maker (the owner, Dec 22, 2026: prototypes 3 and 2, "Start from a template" to begin and "Studio" to edit):
+// a plugin in the Plugin Store that lets anyone build their own plugin on a phone or a computer, from one of the
+// templates here or from nothing. A plugin is made of blocks (a list, a table, a checklist, a tracker, a timer, a chart
+// and more), with a look (colors, type, corners), a layout (one column, two, tabs or a dashboard) and actions (its
+// buttons). Then they can set a price and send it to Arise; once the admin approves it, it's in the Plugin Store
+// ("Made by @name"), sold and checked through the Marketplace's own pipeline (shared/creatorStore.ts, kind "maker").
+//
+// A made plugin is data, never code (App Store guideline 2.5.2, and "Templates are data, not code" in CLAUDE.md): this
+// file says what each block can hold and cleans it, and one set of screens draws every block
+// (client/src/components/plugin-maker). A new kind of block needs an app build; a new plugin never does.
+// No emoji anywhere (the owner, Dec 22, 2026): icons are drawn ones (lucide names, kitIcons.ts).
+
+export const MAKER_VERSION = 1;
+
+// ——— Blocks ——————————————————————————————————————————————————————————————————————————————————————————————————————
+export const BLOCK_TYPES = [
+  "stats", "list", "table", "board", "checklist", "tracker", "counter", "goal", "timer", "countdown",
+  "calendar", "chart", "cards", "quiz", "notes", "form", "photos", "calculator", "links",
+] as const;
+export type BlockType = (typeof BLOCK_TYPES)[number];
+export type BlockGroup = "Keep" | "Track" | "Show" | "Do";
+/** What each block is, for the library: its name, one line, its icon, its group. */
+export const BLOCK_INFO: Record<BlockType, { name: string; line: string; icon: string; group: BlockGroup }> = {
+  stats: { name: "Big numbers", line: "Counts and totals at the top", icon: "Hash", group: "Show" },
+  list: { name: "List", line: "Things to keep, with your own fields", icon: "ListChecks", group: "Keep" },
+  table: { name: "Table", line: "Rows and columns, like a sheet", icon: "Grid2X2", group: "Keep" },
+  board: { name: "Board", line: "Cards in columns you move along", icon: "LayoutGrid", group: "Keep" },
+  checklist: { name: "Checklist", line: "Steps to tick off, and start over", icon: "CheckSquare", group: "Do" },
+  tracker: { name: "Tracker", line: "One number a day, a goal and a streak", icon: "TrendingUp", group: "Track" },
+  counter: { name: "Counter", line: "Tap plus or minus to count things", icon: "Target", group: "Track" },
+  goal: { name: "Goal", line: "Fill a ring toward a target", icon: "Medal", group: "Track" },
+  timer: { name: "Timer", line: "Count down, with a log of each time", icon: "Timer", group: "Do" },
+  countdown: { name: "Countdown", line: "Days left until the big day", icon: "Hourglass", group: "Show" },
+  calendar: { name: "Calendar", line: "Things on a month, by date", icon: "CalendarDays", group: "Keep" },
+  chart: { name: "Chart", line: "Bars from a tracker or a list", icon: "BarChart3", group: "Show" },
+  cards: { name: "Cards", line: "Ideas or tips, one at a time", icon: "Lightbulb", group: "Show" },
+  quiz: { name: "Quiz", line: "Questions with a score", icon: "HelpCircle", group: "Do" },
+  notes: { name: "Notes", line: "A place to write", icon: "NotebookPen", group: "Keep" },
+  form: { name: "Form", line: "Fill it in, and every answer is kept", icon: "ClipboardList", group: "Keep" },
+  photos: { name: "Photos", line: "Pictures with a caption", icon: "Image", group: "Keep" },
+  calculator: { name: "Calculator", line: "Your own math, from boxes you fill in", icon: "Calculator", group: "Do" },
+  links: { name: "Links", line: "Buttons that open web pages (not for sale)", icon: "Link2", group: "Do" },
+};
+export const BLOCK_GROUPS: readonly BlockGroup[] = ["Keep", "Track", "Do", "Show"];
+
+export const FIELD_TYPES = ["text", "number", "money", "date", "choice", "check", "phone", "rating", "days"] as const;
+export type FieldType = (typeof FIELD_TYPES)[number];
+export const FIELD_LABEL: Record<FieldType, string> = { text: "Text", number: "Number", money: "Money", date: "Date", choice: "Choice", check: "Yes / no", phone: "Phone", rating: "Stars", days: "Every … days" };
+/** A field of a list, table, board, calendar or form. `key` is f0…f11. */
+export type MField = { key: string; label: string; type: FieldType; options?: string[] };
+
+/** What a row's button does: tick it done, put today in a date field, add 1 to a number field. */
+export type RowAction = { label: string; kind: "done" | "today" | "plus" ; field?: string };
+/** A stat: how many rows a block has, how many are due or done, a field's total, or a tracker's streak or today. */
+export type StatDef = { label: string; of: string; what: "count" | "due" | "done" | "open" | "sum" | "streak" | "today" | "total"; field?: string };
+export type Question = { q: string; choices: string[]; answer: number };
+export type LinkDef = { label: string; url: string };
+export type CalcInput = { key: string; label: string; unit?: string };
+
+export type Block = {
+  id: string;
+  type: BlockType;
+  title: string;
+  /** In two columns or the dashboard: the whole width. */
+  wide?: boolean;
+  // list, table, board, calendar, form, photos
+  fields?: MField[];
+  /** A board's columns, or a list's stages. */
+  statuses?: string[];
+  /** A due date from two fields: "every N days" and "last done" (a plant's watering, a pet's flea pill). */
+  due?: { every: string; last: string };
+  /** The date field a calendar shows things on. */
+  dateField?: string;
+  rowAction?: RowAction;
+  /** The number field a list adds up at the bottom. */
+  sumField?: string;
+  // checklist
+  items?: string[];
+  // tracker, counter, goal
+  unit?: string;
+  goal?: number;
+  step?: number;
+  /** A tracker where less is better (screen time). */
+  lower?: boolean;
+  /** Counter: one or more named counts. */
+  counters?: string[];
+  // timer
+  minutes?: number[];
+  // countdown
+  events?: { label: string; date: string }[];
+  // chart, stats
+  source?: string;
+  sourceField?: string;
+  stats?: StatDef[];
+  // cards, quiz
+  cards?: { t: string; a?: string }[];
+  questions?: Question[];
+  // notes, form
+  prompt?: string;
+  // calculator
+  inputs?: CalcInput[];
+  formula?: string;
+  resultLabel?: string;
+  resultUnit?: string;
+  // links
+  links?: LinkDef[];
+};
+
+// ——— Looks and layouts ————————————————————————————————————————————————————————————————————————————————————————————
+export const THEMES = [
+  { id: "violet", name: "Arise", accent: "#6e5ae0", soft: "#f1eefe", tint: "#f8f7fd" },
+  { id: "garden", name: "Garden", accent: "#15803d", soft: "#dcfce7", tint: "#f4fbf6" },
+  { id: "ocean", name: "Ocean", accent: "#0e7490", soft: "#cffafe", tint: "#f2fafc" },
+  { id: "sky", name: "Sky", accent: "#2563eb", soft: "#dbeafe", tint: "#f5f8fe" },
+  { id: "sunset", name: "Sunset", accent: "#ea580c", soft: "#ffedd5", tint: "#fef8f3" },
+  { id: "berry", name: "Berry", accent: "#be185d", soft: "#fce7f3", tint: "#fdf5f9" },
+  { id: "gold", name: "Gold", accent: "#a16207", soft: "#fef3c7", tint: "#fdfaf1" },
+  { id: "slate", name: "Slate", accent: "#334155", soft: "#e2e8f0", tint: "#f8fafc" },
+  { id: "night", name: "Night", accent: "#a78bfa", soft: "#2e2750", tint: "#17152b", dark: true },
+] as const;
+export type ThemeId = (typeof THEMES)[number]["id"];
+export const FONTS = { sans: "Sans", rounded: "Rounded", serif: "Serif", mono: "Mono" } as const;
+export const CORNERS = { square: "Square", soft: "Soft", round: "Round" } as const;
+export const SURFACES = { white: "White", tint: "Tinted", dark: "Dark" } as const;
+export const LAYOUTS = { stack: "One column", two: "Two columns", tabs: "Tabs", grid: "Dashboard" } as const;
+export type Theme = { id: ThemeId; accent: string; font: keyof typeof FONTS; corners: keyof typeof CORNERS; surface: keyof typeof SURFACES; banner: boolean };
+export type Layout = keyof typeof LAYOUTS;
+
+/** A button across the top of the plugin. */
+export type QuickAction = { label: string; icon: string; kind: "add" | "reset" | "random" | "share" | "open" ; block: string };
+export const ACTION_INFO: Record<QuickAction["kind"], { label: string; line: string; needs: BlockType[] }> = {
+  add: { label: "Add", line: "Opens the box to add to a list, table, board, calendar or photos", needs: ["list", "table", "board", "calendar", "photos", "form"] },
+  reset: { label: "Start over", line: "Clears a checklist's ticks, a counter or today's tracker", needs: ["checklist", "counter", "tracker"] },
+  random: { label: "Pick one", line: "Picks one row or card at random", needs: ["list", "table", "board", "cards", "photos"] },
+  share: { label: "Share", line: "Shares a summary of the plugin as text", needs: [] },
+  open: { label: "Go to", line: "Jumps to a block (in Tabs, opens its tab)", needs: [] },
+};
+
+export type MakerSpec = {
+  v: number;
+  id: string;
+  name: string;
+  tagline: string;
+  icon: string;
+  category: string;
+  theme: Theme;
+  layout: Layout;
+  blocks: Block[];
+  actions: QuickAction[];
+  /** The template it started from, if any. */
+  from?: string;
+  createdAt: number;
+  updatedAt: number;
+};
+
+/** Icons a maker can pick for their plugin (lucide names the app draws). */
+export const MAKER_ICONS = [
+  "Sprout", "Flower2", "Trees", "PawPrint", "Home", "House", "ChefHat", "Utensils", "Coffee", "GlassWater", "Apple", "Carrot", "Dumbbell", "Footprints", "HeartPulse", "Heart",
+  "Brain", "Moon", "Sun", "BookOpen", "GraduationCap", "Backpack", "Pencil", "NotebookPen", "Briefcase", "BriefcaseBusiness", "ClipboardList", "ListChecks", "CalendarDays", "Timer",
+  "Hourglass", "Target", "Medal", "Trophy", "Star", "Sparkles", "Lightbulb", "PiggyBank", "Wallet", "Receipt", "CreditCard", "ShoppingCart", "Gift", "Cake", "PartyPopper",
+  "Plane", "Luggage", "Car", "MapPinned", "Camera", "Music", "Film", "Gamepad2", "Dices", "Palette", "Baby", "Users", "Smile", "Rocket", "Wrench", "Calculator",
+] as const;
+export const MAKER_CATEGORIES = ["Home", "Health", "Money", "School", "Work", "Family", "Food", "Fun", "Hobbies", "Travel"] as const;
+
+// ——— Cleaning ————————————————————————————————————————————————————————————————————————————————————————————————————
+const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
+const longTxt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u000C\u000E-\u001F\u007F]/g, "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").slice(0, max) : "");
+const strs = (v: unknown, n: number, max: number) => (Array.isArray(v) ? v.map((x) => txt(x, max)).filter(Boolean).slice(0, n) : []);
+const num = (v: unknown, lo: number, hi: number): number | undefined => { const n = Number(v); return Number.isFinite(n) && v !== "" && v !== null ? Math.min(hi, Math.max(lo, Math.round(n * 100) / 100)) : undefined; };
+const color = (v: unknown, d: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d);
+const isDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** Emoji and other pictures-as-letters are taken out of everything a plugin says (the owner: no emoji). */
+export const noEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]/gu, "").replace(/\s{2,}/g, " ").trim();
+const t = (v: unknown, max: number) => noEmoji(txt(v, max * 2)).slice(0, max);
+const ts = (v: unknown, n: number, max: number) => strs(v, n, max * 2).map((s) => noEmoji(s).slice(0, max)).filter(Boolean);
+const cleanUrl = (v: unknown) => { const s = typeof v === "string" ? v.trim() : ""; try { const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); return s && /^https?:$/.test(u.protocol) && u.hostname.includes(".") && s.length <= 300 ? u.toString() : ""; } catch { return ""; } };
+export const FIELD_KEYS = Array.from({ length: 12 }, (_, i) => `f${i}`);
+const fieldKey = (v: unknown) => (typeof v === "string" && FIELD_KEYS.includes(v) ? v : "");
+
+function cleanFields(v: unknown): MField[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>();
+  const out: MField[] = [];
+  for (const f of v) {
+    const label = t(f?.label, 30);
+    if (!label) continue;
+    let key = fieldKey(f?.key);
+    if (!key || seen.has(key)) key = FIELD_KEYS.find((k) => !seen.has(k)) ?? "";
+    if (!key) break;
+    seen.add(key);
+    const type: FieldType = (FIELD_TYPES as readonly string[]).includes(f?.type) ? f.type : "text";
+    out.push({ key, label, type, ...(type === "choice" ? { options: ts(f?.options, 12, 24) } : {}) });
+  }
+  return out;
+}
+const keyIn = (fields: MField[] | undefined, k: unknown, types?: FieldType[]) => { const f = fields?.find((x) => x.key === k); return f && (!types || types.includes(f.type)) ? f.key : undefined; };
+
+/** One block made safe. Anything a block doesn't use is dropped. */
+export function cleanBlock(raw: any, i = 0): Block | null {
+  const type: BlockType | undefined = (BLOCK_TYPES as readonly string[]).includes(raw?.type) ? raw.type : undefined;
+  if (!type) return null;
+  const id = typeof raw?.id === "string" && /^[a-z0-9]{3,16}$/.test(raw.id) ? raw.id : `b${i}${Math.random().toString(36).slice(2, 7)}`;
+  const b: Block = { id, type, title: t(raw?.title, 40) || BLOCK_INFO[type].name };
+  if (raw?.wide === true) b.wide = true;
+  if (["list", "table", "board", "calendar", "form", "photos"].includes(type)) {
+    b.fields = cleanFields(raw?.fields);
+    if (!b.fields.length && type !== "photos") b.fields = [{ key: "f0", label: "Name", type: "text" }];
+    const statuses = ts(raw?.statuses, 8, 24);
+    if (statuses.length) b.statuses = statuses;
+    if (type === "board" && !b.statuses) b.statuses = ["To do", "Doing", "Done"];
+    const every = keyIn(b.fields, raw?.due?.every, ["days", "number"]); const last = keyIn(b.fields, raw?.due?.last, ["date"]);
+    if (every && last) b.due = { every, last };
+    const df = keyIn(b.fields, raw?.dateField, ["date"]);
+    if (df) b.dateField = df;
+    else if (type === "calendar") {
+      let date = b.fields.find((f) => f.type === "date");
+      const free = FIELD_KEYS.find((k) => !b.fields!.some((f) => f.key === k));
+      if (!date && free) { date = { key: free, label: "Date", type: "date" }; b.fields.push(date); }
+      if (date) b.dateField = date.key;
+    }
+    const sum = keyIn(b.fields, raw?.sumField, ["number", "money"]);
+    if (sum) b.sumField = sum;
+    const ra = raw?.rowAction;
+    if (ra && ["done", "today", "plus"].includes(ra.kind)) {
+      const field = ra.kind === "today" ? keyIn(b.fields, ra.field, ["date"]) : ra.kind === "plus" ? keyIn(b.fields, ra.field, ["number"]) : undefined;
+      if (ra.kind === "done" || field) b.rowAction = { label: t(ra.label, 16) || (ra.kind === "done" ? "Done" : ra.kind === "today" ? "Did it" : "+1"), kind: ra.kind, ...(field ? { field } : {}) };
+    }
+  }
+  if (type === "checklist") b.items = ts(raw?.items, 100, 120);
+  if (type === "tracker" || type === "counter" || type === "goal") {
+    b.unit = t(raw?.unit, 20) || (type === "goal" ? "dollars" : "times");
+    const goal = num(raw?.goal, 0, 1e7); if (goal) b.goal = goal;
+    b.step = num(raw?.step, 0.01, 1e5) ?? 1;
+    if (raw?.lower === true && type === "tracker") b.lower = true;
+    if (type === "counter") { b.counters = ts(raw?.counters, 8, 24); if (!b.counters.length) b.counters = [b.title]; }
+    if (type === "goal" && !b.goal) b.goal = 100;
+  }
+  if (type === "timer") { const m = (Array.isArray(raw?.minutes) ? raw.minutes : []).map((x: unknown) => num(x, 1, 600)).filter((x: number | undefined): x is number => !!x).slice(0, 6); b.minutes = m.length ? m : [5, 15, 25]; }
+  if (type === "countdown") b.events = (Array.isArray(raw?.events) ? raw.events : []).map((e: any) => ({ label: t(e?.label, 40), date: isDay(e?.date) ? e.date : "" })).filter((e: any) => e.label && e.date).slice(0, 12);
+  if (type === "chart" || type === "stats") {
+    if (typeof raw?.source === "string") b.source = raw.source.slice(0, 16);
+    if (typeof raw?.sourceField === "string") b.sourceField = fieldKey(raw.sourceField) || undefined;
+    if (type === "stats") b.stats = (Array.isArray(raw?.stats) ? raw.stats : []).map((s: any) => ({ label: t(s?.label, 24), of: typeof s?.of === "string" ? s.of.slice(0, 16) : "", what: ["count", "due", "done", "open", "sum", "streak", "today", "total"].includes(s?.what) ? s.what : "count", ...(fieldKey(s?.field) ? { field: fieldKey(s?.field) } : {}) })).filter((s: StatDef) => s.label).slice(0, 4);
+  }
+  if (type === "cards") b.cards = (Array.isArray(raw?.cards) ? raw.cards : []).map((c: any) => ({ t: t(c?.t, 240), ...(t(c?.a, 240) ? { a: t(c?.a, 240) } : {}) })).filter((c: any) => c.t).slice(0, 200);
+  if (type === "quiz") b.questions = (Array.isArray(raw?.questions) ? raw.questions : []).map((q: any) => { const choices = ts(q?.choices, 4, 80); const a = Math.round(Number(q?.answer)); return { q: t(q?.q, 200), choices, answer: a >= 0 && a < choices.length ? a : 0 }; }).filter((q: Question) => q.q && q.choices.length >= 2).slice(0, 50);
+  if (type === "notes" || type === "form") { const p = t(raw?.prompt, 120); if (p) b.prompt = p; }
+  if (type === "calculator") {
+    const seen = new Set<string>();
+    b.inputs = (Array.isArray(raw?.inputs) ? raw.inputs : []).map((x: any) => ({ key: typeof x?.key === "string" && /^[a-z]$/.test(x.key) ? x.key : "", label: t(x?.label, 30), ...(t(x?.unit, 12) ? { unit: t(x?.unit, 12) } : {}) }))
+      .filter((x: CalcInput) => x.key && x.label && !seen.has(x.key) && seen.add(x.key)).slice(0, 8);
+    b.formula = typeof raw?.formula === "string" ? raw.formula.replace(/[^a-z0-9+\-*/().,^%\s]/gi, "").slice(0, 120) : "";
+    b.resultLabel = t(raw?.resultLabel, 30) || "Result";
+    if (t(raw?.resultUnit, 12)) b.resultUnit = t(raw?.resultUnit, 12);
+  }
+  if (type === "links") b.links = (Array.isArray(raw?.links) ? raw.links : []).map((l: any) => ({ label: t(l?.label, 30), url: cleanUrl(l?.url) })).filter((l: LinkDef) => l.label && l.url).slice(0, 12);
+  return b;
+}
+
+const THEME_IDS = THEMES.map((x) => x.id) as string[];
+export function cleanTheme(raw: any): Theme {
+  const id = (THEME_IDS.includes(raw?.id) ? raw.id : "violet") as ThemeId;
+  const preset = THEMES.find((x) => x.id === id)!;
+  return {
+    id, accent: color(raw?.accent, preset.accent),
+    font: raw?.font in FONTS ? raw.font : "sans", corners: raw?.corners in CORNERS ? raw.corners : "soft",
+    surface: raw?.surface in SURFACES ? raw.surface : "dark" in preset && preset.dark ? "dark" : "white", banner: raw?.banner === true,
+  };
+}
+
+/** A whole plugin made safe: at most 24 blocks and 4 buttons, every reference pointing at a real block. */
+export function cleanSpec(raw: any): MakerSpec {
+  const blocks: Block[] = [];
+  const seen = new Set<string>();
+  for (const [i, x] of (Array.isArray(raw?.blocks) ? raw.blocks : []).slice(0, 24).entries()) {
+    const b = cleanBlock(x, i);
+    if (!b) continue;
+    if (seen.has(b.id)) b.id = `${b.id.slice(0, 12)}${i}`;
+    seen.add(b.id);
+    blocks.push(b);
+  }
+  // A chart or stat points at a block that's still there.
+  for (const b of blocks) {
+    if (b.type === "chart" && !blocks.some((x) => x.id === b.source)) delete b.source;
+    if (b.type === "stats") b.stats = (b.stats ?? []).filter((s) => blocks.some((x) => x.id === s.of));
+  }
+  const now = Date.now();
+  const actions: QuickAction[] = (Array.isArray(raw?.actions) ? raw.actions : []).map((a: any) => ({
+    label: t(a?.label, 18), icon: (MAKER_ICONS as readonly string[]).includes(a?.icon) || ["Plus", "RotateCcw", "Shuffle", "Send", "ArrowRight"].includes(a?.icon) ? a.icon : "Plus",
+    kind: (["add", "reset", "random", "share", "open"] as const).includes(a?.kind) ? a.kind : "add", block: typeof a?.block === "string" ? a.block.slice(0, 16) : "",
+  })).filter((a: QuickAction) => a.label && (a.kind === "share" || blocks.some((b) => b.id === a.block && (a.kind === "open" || ACTION_INFO[a.kind].needs.includes(b.type))))).slice(0, 4);
+  return {
+    v: MAKER_VERSION,
+    id: typeof raw?.id === "string" && /^m-[a-z0-9]{6,16}$/.test(raw.id) ? raw.id : `m-${Math.random().toString(36).slice(2, 10)}`,
+    name: t(raw?.name, 40) || "My plugin", tagline: t(raw?.tagline, 80),
+    icon: (MAKER_ICONS as readonly string[]).includes(raw?.icon) ? raw.icon : "Sparkles",
+    category: (MAKER_CATEGORIES as readonly string[]).includes(raw?.category) ? raw.category : "Home",
+    theme: cleanTheme(raw?.theme), layout: raw?.layout in LAYOUTS ? raw.layout : "stack", blocks, actions,
+    ...(typeof raw?.from === "string" && /^[a-z0-9-]{2,30}$/.test(raw.from) ? { from: raw.from } : {}),
+    createdAt: Number.isFinite(Number(raw?.createdAt)) && Number(raw.createdAt) > 0 ? Number(raw.createdAt) : now,
+    updatedAt: Number.isFinite(Number(raw?.updatedAt)) && Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now,
+  };
+}
+
+/** What a plugin needs before it can be sold, in plain words ("" items are fine). */
+export function makerProblems(s: MakerSpec): string[] {
+  const out: string[] = [];
+  if (s.name.length < 3) out.push("a name");
+  if (!s.blocks.length) out.push("at least one block");
+  if (s.blocks.some((b) => b.type === "links")) out.push("no Links block (a plugin for sale keeps everything inside it)");
+  for (const b of s.blocks) {
+    if (b.type === "checklist" && !(b.items?.length)) out.push(`items in "${b.title}"`);
+    if (b.type === "cards" && (b.cards?.length ?? 0) < 3) out.push(`at least 3 cards in "${b.title}"`);
+    if (b.type === "quiz" && !(b.questions?.length)) out.push(`a question in "${b.title}"`);
+    if (b.type === "calculator" && (!b.inputs?.length || calc(b.formula ?? "", Object.fromEntries((b.inputs ?? []).map((x) => [x.key, 1]))) === null)) out.push(`boxes and working math in "${b.title}"`);
+  }
+  return [...new Set(out)];
+}
+
+/** Every word in a plugin, for the review and the no-web-address check. */
+export const makerText = (s: MakerSpec) => [s.name, s.tagline, ...s.blocks.flatMap((b) => [b.title, b.prompt ?? "", b.unit ?? "", ...(b.items ?? []), ...(b.fields ?? []).map((f) => f.label), ...(b.statuses ?? []), ...(b.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(b.questions ?? []).flatMap((q) => [q.q, ...q.choices]), ...(b.counters ?? []), ...(b.events ?? []).map((e) => e.label)])].join(" ");
+
+// ——— What people keep in a plugin ——————————————————————————————————————————————————————————————————————————————————
+/** One saved thing: a row of a list, a day of a tracker, a tick, a note, a photo. `b` is its block; `d` a day. */
+export type MakerRecord = { id: string; b: string; d?: string; v: Record<string, string | number | boolean>; img?: string; at: number };
+export const MAKER_RECORDS_MAX = 5000;
+export const PHOTO_MAX = 90_000;
+export function cleanRecords(v: unknown, max = MAKER_RECORDS_MAX): MakerRecord[] {
+  if (!Array.isArray(v)) return [];
+  const out: MakerRecord[] = [];
+  const seen = new Set<string>();
+  let photos = 0;
+  for (const r of v.slice(-max)) {
+    if (!r || typeof r !== "object") continue;
+    const id = typeof r.id === "string" ? r.id.slice(0, 40) : "";
+    const b = typeof r.b === "string" ? r.b.slice(0, 16) : "";
+    if (!id || !b || seen.has(id)) continue;
+    seen.add(id);
+    const vals: MakerRecord["v"] = {};
+    if (r.v && typeof r.v === "object" && !Array.isArray(r.v)) for (const [k, val] of Object.entries(r.v).slice(0, 20)) {
+      if (!/^[a-z][a-zA-Z0-9]{0,15}$/.test(k)) continue;
+      if (typeof val === "string") vals[k] = val.slice(0, k === "text" ? 20000 : 2000);
+      else if (typeof val === "number" && Number.isFinite(val)) vals[k] = Math.max(-1e12, Math.min(1e12, val));
+      else if (typeof val === "boolean") vals[k] = val;
+    }
+    const rec: MakerRecord = { id, b, v: vals, at: Number.isFinite(Number(r.at)) ? Number(r.at) : 0 };
+    if (isDay(r.d)) rec.d = r.d;
+    if (typeof r.img === "string" && r.img.length <= PHOTO_MAX && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(r.img) && photos < 300) { rec.img = r.img; photos++; }
+    out.push(rec);
+  }
+  return out;
+}
+
+// ——— Working things out ——————————————————————————————————————————————————————————————————————————————————————————
+const DAY = 86_400_000;
+export const dayAdd = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
+/** When a row is due next, from "every N days" and "last done": its day and how many days from today (negative: late). */
+export function dueOf(b: Block, r: MakerRecord, today: string): { day: string; inDays: number } | null {
+  if (!b.due) return null;
+  const every = Number(r.v[b.due.every]); const last = r.v[b.due.last];
+  if (!(every > 0) || !isDay(last)) return null;
+  const day = dayAdd(last, every);
+  return { day, inDays: daysBetween(today, day) };
+}
+export const dueLabel = (n: number) => (n < -1 ? `${-n} days late` : n === -1 ? "1 day late" : n === 0 ? "Today" : n === 1 ? "Tomorrow" : `in ${n} days`);
+/** A tracker's number on a day. */
+export const dayValue = (recs: MakerRecord[], b: string, day: string) => recs.filter((r) => r.b === b && r.d === day).reduce((n, r) => n + (Number(r.v.n) || 0), 0);
+/** Days in a row that met the goal (or had anything, with no goal), counting back from today (or yesterday). */
+export function streak(recs: MakerRecord[], b: Block, today: string): number {
+  const met = (day: string) => { const v = dayValue(recs, b.id, day); return b.goal ? (b.lower ? v > 0 && v <= b.goal : v >= b.goal) : v > 0; };
+  let day = met(today) ? today : dayAdd(today, -1);
+  let n = 0;
+  while (n < 3650 && met(day)) { n++; day = dayAdd(day, -1); }
+  return n;
+}
+/** A stat's number. */
+export function statValue(s: StatDef, blocks: Block[], recs: MakerRecord[], today: string): number {
+  const b = blocks.find((x) => x.id === s.of);
+  if (!b) return 0;
+  const rows = recs.filter((r) => r.b === b.id && !r.d);
+  if (s.what === "count") return b.type === "checklist" ? b.items?.length ?? 0 : rows.length;
+  if (s.what === "done") return b.type === "checklist" ? recs.filter((r) => r.b === b.id && r.v.tick === true).length : rows.filter((r) => r.v.done === true).length;
+  if (s.what === "open") return rows.filter((r) => r.v.done !== true).length;
+  if (s.what === "due") return rows.filter((r) => { const d = dueOf(b, r, today); return d ? d.inDays <= 0 : false; }).length;
+  if (s.what === "sum") return Math.round(rows.reduce((n, r) => n + (Number(r.v[s.field ?? b.sumField ?? ""]) || 0), 0) * 100) / 100;
+  if (s.what === "streak") return streak(recs, b, today);
+  if (s.what === "today") return b.type === "counter" ? recs.filter((r) => r.b === b.id).reduce((n, r) => n + (Number(r.v.n) || 0), 0) : dayValue(recs, b.id, today);
+  if (s.what === "total") return Math.round(recs.filter((r) => r.b === b.id).reduce((n, r) => n + (Number(r.v.n) || 0), 0) * 100) / 100;
+  return 0;
+}
+/** What a chart shows: the last 7 days of a tracker (or of a list's rows by the day they were added), or a list's
+ *  number field added up by its choice field. */
+export function chartBars(b: Block, blocks: Block[], recs: MakerRecord[], today: string): { label: string; value: number }[] {
+  const src = blocks.find((x) => x.id === b.source);
+  if (!src) return [];
+  const days = Array.from({ length: 7 }, (_, i) => dayAdd(today, i - 6));
+  const wk = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+  if (src.type === "tracker" || src.type === "counter" || src.type === "goal") return days.map((d) => ({ label: d === today ? "Today" : wk(d), value: src.type === "tracker" ? dayValue(recs, src.id, d) : recs.filter((r) => r.b === src.id && r.d === d).reduce((n, r) => n + (Number(r.v.n) || 0), 0) }));
+  const rows = recs.filter((r) => r.b === src.id && !r.d);
+  const choice = src.fields?.find((f) => f.type === "choice");
+  const numF = src.fields?.find((f) => f.key === b.sourceField) ?? src.fields?.find((f) => f.type === "number" || f.type === "money");
+  if (choice) {
+    const groups = new Map<string, number>();
+    for (const r of rows) { const k = String(r.v[choice.key] || "Other"); groups.set(k, (groups.get(k) ?? 0) + (numF ? Number(r.v[numF.key]) || 0 : 1)); }
+    return [...groups].slice(0, 8).map(([label, value]) => ({ label, value: Math.round(value * 100) / 100 }));
+  }
+  return days.map((d) => ({ label: d === today ? "Today" : wk(d), value: rows.filter((r) => new Date(r.at).toISOString().slice(0, 10) === d).reduce((n, r) => n + (numF ? Number(r.v[numF.key]) || 0 : 1), 0) }));
+}
+
+/** A calculator's math, with the boxes as letters: + - * / ^ %, brackets, and round, min, max, sqrt, abs.
+ *  Worked out by a small reader here, never run as code. null when it can't be worked out. */
+export function calc(formula: string, vars: Record<string, number>): number | null {
+  const src = formula.replace(/\s+/g, "").toLowerCase();
+  if (!src) return null;
+  let i = 0;
+  const peek = () => src[i];
+  const FN: Record<string, (...a: number[]) => number> = { round: (x, d = 0) => Math.round(x * 10 ** d) / 10 ** d, min: Math.min, max: Math.max, sqrt: Math.sqrt, abs: Math.abs, floor: Math.floor, ceil: Math.ceil };
+  const atom = (): number => {
+    if (peek() === "(") { i++; const v = expr(); if (peek() !== ")") throw 0; i++; return v; }
+    if (peek() === "-") { i++; return -atom(); }
+    const m = /^(\d+(?:\.\d+)?|\.\d+)/.exec(src.slice(i));
+    if (m) { i += m[0].length; return Number(m[0]); }
+    const w = /^[a-z]+/.exec(src.slice(i));
+    if (!w) throw 0;
+    i += w[0].length;
+    if (FN[w[0]] && peek() === "(") {
+      i++; const args = [expr()];
+      while (peek() === ",") { i++; args.push(expr()); }
+      if (peek() !== ")") throw 0; i++;
+      return FN[w[0]](...args);
+    }
+    if (w[0].length === 1 && w[0] in vars) return vars[w[0]];
+    if (w[0].length === 1) return 0;
+    throw 0;
+  };
+  const pow = (): number => { let v = atom(); while (peek() === "^") { i++; v = v ** atom(); } return v; };
+  const term = (): number => {
+    let v = pow();
+    while (peek() === "*" || peek() === "/" || peek() === "%") { const op = src[i++]; const r = pow(); v = op === "*" ? v * r : op === "/" ? (r === 0 ? NaN : v / r) : v % r; }
+    return v;
+  };
+  const expr = (): number => { let v = term(); while (peek() === "+" || peek() === "-") { const op = src[i++]; const r = term(); v = op === "+" ? v + r : v - r; } return v; };
+  try { const v = expr(); return i === src.length && Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : null; } catch { return null; }
+}
+
+// ——— Templates ———————————————————————————————————————————————————————————————————————————————————————————————————
+const F = (key: string, label: string, type: FieldType = "text", options?: string[]): MField => ({ key, label, type, ...(options ? { options } : {}) });
+const th = (id: ThemeId, extra: Partial<Theme> = {}): Theme => ({ id, accent: THEMES.find((x) => x.id === id)!.accent, font: "sans", corners: "soft", surface: id === "night" ? "dark" : "white", banner: false, ...extra });
+type Tpl = Omit<MakerSpec, "v" | "id" | "createdAt" | "updatedAt" | "from"> & { tid: string; line: string };
+
+/** Ready-made plugins to start from (Start from a template). Each is an ordinary plugin: change anything. */
+export const MAKER_TEMPLATES: readonly Tpl[] = [
+  { tid: "plant-care", line: "A list with watering dates and a tracker", name: "Plant Care", tagline: "Water, feed and repot on time", icon: "Sprout", category: "Home", theme: th("garden"), layout: "stack",
+    blocks: [
+      { id: "stats", type: "stats", title: "At a glance", stats: [{ label: "Plants", of: "plants", what: "count" }, { label: "Need water", of: "plants", what: "due" }, { label: "Streak", of: "water", what: "streak" }] },
+      { id: "plants", type: "list", title: "My plants", fields: [F("f0", "Plant"), F("f1", "Room", "choice", ["Living room", "Kitchen", "Bedroom", "Bathroom", "Office", "Outside"]), F("f2", "Water every", "days"), F("f3", "Last watered", "date")], due: { every: "f2", last: "f3" }, rowAction: { label: "Water", kind: "today", field: "f3" } },
+      { id: "water", type: "tracker", title: "Waterings", unit: "plants", goal: 1, step: 1 },
+    ], actions: [{ label: "Add a plant", icon: "Plus", kind: "add", block: "plants" }] },
+  { tid: "savings-jar", line: "A goal ring and a list of deposits", name: "Savings Jar", tagline: "Watch your savings fill up", icon: "PiggyBank", category: "Money", theme: th("ocean", { corners: "round" }), layout: "two",
+    blocks: [
+      { id: "jar", type: "goal", title: "Vacation fund", unit: "dollars", goal: 1500, step: 25, wide: true },
+      { id: "adds", type: "list", title: "Money in", fields: [F("f0", "What"), F("f1", "Amount", "money"), F("f2", "Date", "date")], sumField: "f1" },
+      { id: "chart", type: "chart", title: "This week", source: "jar" },
+    ], actions: [{ label: "Add money", icon: "Plus", kind: "add", block: "adds" }] },
+  { tid: "workout-streak", line: "A tracker, a timer and a log", name: "Workout Streak", tagline: "Move every day and keep the streak", icon: "Dumbbell", category: "Health", theme: th("sunset"), layout: "grid",
+    blocks: [
+      { id: "stats", type: "stats", title: "This week", stats: [{ label: "Streak", of: "mins", what: "streak" }, { label: "Today", of: "mins", what: "today" }, { label: "Workouts", of: "log", what: "count" }], wide: true },
+      { id: "mins", type: "tracker", title: "Minutes moved", unit: "minutes", goal: 30, step: 5 },
+      { id: "timer", type: "timer", title: "Workout timer", minutes: [10, 20, 30, 45] },
+      { id: "log", type: "table", title: "Workouts", fields: [F("f0", "Workout", "choice", ["Walk", "Run", "Bike", "Strength", "Yoga", "Swim", "Other"]), F("f1", "Minutes", "number"), F("f2", "Date", "date"), F("f3", "How it felt", "rating")], sumField: "f1", wide: true },
+    ], actions: [{ label: "Log a workout", icon: "Plus", kind: "add", block: "log" }] },
+  { tid: "recipe-box", line: "Recipes with photos and a shopping list", name: "Recipe Box", tagline: "Family recipes, all in one place", icon: "ChefHat", category: "Food", theme: th("berry", { font: "serif" }), layout: "tabs",
+    blocks: [
+      { id: "recipes", type: "photos", title: "Recipes", fields: [F("f0", "Recipe"), F("f1", "Time (minutes)", "number"), F("f2", "Kind", "choice", ["Breakfast", "Lunch", "Dinner", "Dessert", "Snack"])] },
+      { id: "shop", type: "checklist", title: "Shopping list", items: ["Eggs", "Milk", "Flour", "Butter"] },
+      { id: "notes", type: "notes", title: "Notes", prompt: "Swaps, family tips, who loves what" },
+    ], actions: [{ label: "Add a recipe", icon: "Plus", kind: "add", block: "recipes" }, { label: "Dinner idea", icon: "Shuffle", kind: "random", block: "recipes" }] },
+  { tid: "reading-log", line: "Pages a day, books read and a chart", name: "Reading Log", tagline: "Read a little every day", icon: "BookOpen", category: "School", theme: th("violet"), layout: "two",
+    blocks: [
+      { id: "pages", type: "tracker", title: "Pages today", unit: "pages", goal: 20, step: 5 },
+      { id: "stats", type: "stats", title: "So far", stats: [{ label: "Books", of: "books", what: "count" }, { label: "Finished", of: "books", what: "done" }, { label: "Streak", of: "pages", what: "streak" }] },
+      { id: "books", type: "list", title: "Books", fields: [F("f0", "Title"), F("f1", "Author"), F("f2", "Rating", "rating")], rowAction: { label: "Finished", kind: "done" }, wide: true },
+      { id: "chart", type: "chart", title: "Pages this week", source: "pages", wide: true },
+    ], actions: [{ label: "Add a book", icon: "Plus", kind: "add", block: "books" }] },
+  { tid: "chore-chart", line: "A board of chores and a checklist", name: "Chore Chart", tagline: "Who does what, and when it's done", icon: "House", category: "Family", theme: th("gold"), layout: "stack",
+    blocks: [
+      { id: "daily", type: "checklist", title: "Every day", items: ["Make beds", "Dishes", "Feed the pets", "Tidy up"] },
+      { id: "board", type: "board", title: "This week's chores", fields: [F("f0", "Chore"), F("f1", "Who", "choice", ["Mom", "Dad", "Kids", "Everyone"])], statuses: ["To do", "Doing", "Done"] },
+      { id: "points", type: "counter", title: "Points", counters: ["Kid 1", "Kid 2"], unit: "points" },
+    ], actions: [{ label: "New day", icon: "RotateCcw", kind: "reset", block: "daily" }, { label: "Add a chore", icon: "Plus", kind: "add", block: "board" }] },
+  { tid: "study-timer", line: "A focus timer, a quiz and cards", name: "Study Timer", tagline: "Focus, then quiz yourself", icon: "GraduationCap", category: "School", theme: th("sky"), layout: "tabs",
+    blocks: [
+      { id: "focus", type: "timer", title: "Focus", minutes: [15, 25, 45] },
+      { id: "quiz", type: "quiz", title: "Quick quiz", questions: [{ q: "What is 7 x 8?", choices: ["54", "56", "64"], answer: 1 }, { q: "Which is a noun?", choices: ["Run", "Happy", "Table"], answer: 2 }] },
+      { id: "cards", type: "cards", title: "Flashcards", cards: [{ t: "Photosynthesis", a: "How plants make food from light" }, { t: "Mitosis", a: "A cell splitting into two" }, { t: "Gravity", a: "The pull between things with mass" }] },
+    ], actions: [] },
+  { tid: "client-tracker", line: "A table of clients and an hours counter", name: "Client Tracker", tagline: "Clients, jobs and what they owe", icon: "BriefcaseBusiness", category: "Work", theme: th("slate"), layout: "stack",
+    blocks: [
+      { id: "stats", type: "stats", title: "Business", stats: [{ label: "Clients", of: "clients", what: "count" }, { label: "Owed", of: "clients", what: "sum", field: "f3" }, { label: "Active", of: "clients", what: "open" }] },
+      { id: "clients", type: "table", title: "Clients", fields: [F("f0", "Name"), F("f1", "Phone", "phone"), F("f2", "Job"), F("f3", "Owes", "money"), F("f4", "Next visit", "date")], sumField: "f3", rowAction: { label: "Paid", kind: "done" } },
+      { id: "cal", type: "calendar", title: "Visits", fields: [F("f0", "Client"), F("f1", "Date", "date")], dateField: "f1" },
+    ], actions: [{ label: "Add a client", icon: "Plus", kind: "add", block: "clients" }] },
+  { tid: "habit-tracker", line: "Three trackers with streaks", name: "Habit Tracker", tagline: "Small habits, every day", icon: "Target", category: "Health", theme: th("violet", { corners: "round" }), layout: "grid",
+    blocks: [
+      { id: "water", type: "tracker", title: "Water", unit: "glasses", goal: 8, step: 1 },
+      { id: "steps", type: "tracker", title: "Walk", unit: "minutes", goal: 20, step: 5 },
+      { id: "screen", type: "tracker", title: "Screen time", unit: "hours", goal: 2, step: 0.5, lower: true },
+      { id: "stats", type: "stats", title: "Streaks", stats: [{ label: "Water", of: "water", what: "streak" }, { label: "Walk", of: "steps", what: "streak" }, { label: "Screen", of: "screen", what: "streak" }], wide: true },
+    ], actions: [] },
+  { tid: "trip-planner", line: "A countdown, a packing list and plans", name: "Trip Planner", tagline: "Count down, pack and plan", icon: "Plane", category: "Travel", theme: th("sky", { banner: true }), layout: "two",
+    blocks: [
+      { id: "count", type: "countdown", title: "Leaving in", events: [{ label: "Trip day", date: "2027-06-15" }] },
+      { id: "pack", type: "checklist", title: "Packing", items: ["Passport", "Chargers", "Toothbrush", "Sunscreen", "Snacks"] },
+      { id: "plans", type: "calendar", title: "Plans", fields: [F("f0", "What"), F("f1", "Day", "date"), F("f2", "Cost", "money")], dateField: "f1", sumField: "f2", wide: true },
+    ], actions: [{ label: "Add a plan", icon: "Plus", kind: "add", block: "plans" }] },
+  { tid: "pet-care", line: "Pets, care dates and a vet log", name: "Pet Care", tagline: "Meds, food and vet visits", icon: "PawPrint", category: "Family", theme: th("sunset", { font: "rounded" }), layout: "stack",
+    blocks: [
+      { id: "care", type: "list", title: "Care", fields: [F("f0", "What"), F("f1", "Pet"), F("f2", "Every", "days"), F("f3", "Last done", "date")], due: { every: "f2", last: "f3" }, rowAction: { label: "Done", kind: "today", field: "f3" } },
+      { id: "vet", type: "form", title: "Vet visits", fields: [F("f0", "Pet"), F("f1", "Date", "date"), F("f2", "Why"), F("f3", "Cost", "money")], prompt: "Log a vet visit" },
+      { id: "walks", type: "counter", title: "Walks today", counters: ["Walks"], unit: "walks" },
+    ], actions: [{ label: "Add care", icon: "Plus", kind: "add", block: "care" }] },
+  { tid: "bill-tracker", line: "Bills with due days and a total", name: "Bill Tracker", tagline: "Never miss a payment", icon: "Receipt", category: "Money", theme: th("slate", { corners: "square" }), layout: "stack",
+    blocks: [
+      { id: "stats", type: "stats", title: "This month", stats: [{ label: "Bills", of: "bills", what: "count" }, { label: "Due now", of: "bills", what: "due" }, { label: "Total", of: "bills", what: "sum", field: "f1" }] },
+      { id: "bills", type: "list", title: "Bills", fields: [F("f0", "Bill"), F("f1", "Amount", "money"), F("f2", "Every", "days"), F("f3", "Last paid", "date")], due: { every: "f2", last: "f3" }, sumField: "f1", rowAction: { label: "Paid", kind: "today", field: "f3" } },
+      { id: "chart", type: "chart", title: "By bill", source: "bills", sourceField: "f1" },
+    ], actions: [{ label: "Add a bill", icon: "Plus", kind: "add", block: "bills" }] },
+  { tid: "gift-list", line: "People, ideas and a budget", name: "Gift List", tagline: "Ideas for everyone, on budget", icon: "Gift", category: "Family", theme: th("berry"), layout: "stack",
+    blocks: [
+      { id: "budget", type: "goal", title: "Budget used", unit: "dollars", goal: 500, step: 10 },
+      { id: "gifts", type: "board", title: "Gifts", fields: [F("f0", "Gift"), F("f1", "For"), F("f2", "Price", "money")], statuses: ["Idea", "Bought", "Wrapped"], sumField: "f2" },
+      { id: "count", type: "countdown", title: "Big day", events: [{ label: "Holidays", date: "2027-12-25" }] },
+    ], actions: [{ label: "Add a gift", icon: "Plus", kind: "add", block: "gifts" }] },
+  { tid: "mood-journal", line: "A daily check-in and notes", name: "Mood Journal", tagline: "How you feel, day by day", icon: "Smile", category: "Health", theme: th("night", { font: "serif" }), layout: "stack",
+    blocks: [
+      { id: "mood", type: "form", title: "Check in", fields: [F("f0", "Mood", "choice", ["Great", "Good", "Okay", "Low", "Rough"]), F("f1", "Energy", "rating"), F("f2", "Why")], prompt: "How are you today?" },
+      { id: "chart", type: "chart", title: "Moods", source: "mood" },
+      { id: "journal", type: "notes", title: "Journal", prompt: "What's on your mind?" },
+    ], actions: [] },
+  { tid: "class-quiz", line: "A quiz and a points counter for a class", name: "Class Quiz", tagline: "Review questions and team points", icon: "Trophy", category: "School", theme: th("violet", { banner: true }), layout: "two",
+    blocks: [
+      { id: "quiz", type: "quiz", title: "Review", questions: [{ q: "The capital of France?", choices: ["Paris", "Rome", "Madrid"], answer: 0 }, { q: "8 + 5 =", choices: ["12", "13", "14"], answer: 1 }, { q: "Water freezes at", choices: ["0 C", "10 C", "100 C"], answer: 0 }] },
+      { id: "teams", type: "counter", title: "Team points", counters: ["Team A", "Team B", "Team C"], unit: "points" },
+    ], actions: [{ label: "New game", icon: "RotateCcw", kind: "reset", block: "teams" }] },
+  { tid: "job-hunt", line: "A board of applications", name: "Job Hunt", tagline: "Every application, one board", icon: "Briefcase", category: "Work", theme: th("ocean"), layout: "stack",
+    blocks: [
+      { id: "stats", type: "stats", title: "Progress", stats: [{ label: "Applied", of: "jobs", what: "count" }, { label: "Open", of: "jobs", what: "open" }] },
+      { id: "jobs", type: "board", title: "Applications", fields: [F("f0", "Company"), F("f1", "Job"), F("f2", "Applied", "date")], statuses: ["Applied", "Interview", "Offer", "No"] },
+    ], actions: [{ label: "Add a job", icon: "Plus", kind: "add", block: "jobs" }] },
+  { tid: "tip-split", line: "A calculator", name: "Tip and Split", tagline: "What everyone owes", icon: "Calculator", category: "Money", theme: th("garden", { corners: "round" }), layout: "stack",
+    blocks: [{ id: "calc", type: "calculator", title: "Split the bill", inputs: [{ key: "b", label: "Bill", unit: "$" }, { key: "t", label: "Tip", unit: "%" }, { key: "p", label: "People" }], formula: "round(b * (1 + t / 100) / max(p, 1), 2)", resultLabel: "Each pays", resultUnit: "$" }], actions: [] },
+  { tid: "party-plan", line: "A countdown, guests and a to-do list", name: "Party Plan", tagline: "Guests, food and the big day", icon: "PartyPopper", category: "Fun", theme: th("berry", { font: "rounded", banner: true }), layout: "two",
+    blocks: [
+      { id: "count", type: "countdown", title: "Party in", events: [{ label: "Party", date: "2027-03-20" }] },
+      { id: "guests", type: "list", title: "Guests", fields: [F("f0", "Name"), F("f1", "Coming", "choice", ["Yes", "Maybe", "No"]), F("f2", "How many", "number")], sumField: "f2" },
+      { id: "todo", type: "checklist", title: "To do", items: ["Invites", "Cake", "Decorations", "Music"], wide: true },
+    ], actions: [{ label: "Add a guest", icon: "Plus", kind: "add", block: "guests" }] },
+];
+export const TEMPLATE_CATEGORIES = ["All", ...MAKER_CATEGORIES] as const;
+
+/** A new plugin from a template (or blank). */
+export function fromTemplate(tid: string | null, now = Date.now()): MakerSpec {
+  const tpl = tid ? MAKER_TEMPLATES.find((x) => x.tid === tid) : undefined;
+  if (!tpl) return cleanSpec({ name: "My plugin", tagline: "", icon: "Sparkles", theme: th("violet"), layout: "stack", blocks: [], actions: [], createdAt: now, updatedAt: now });
+  const { tid: _t, line: _l, ...rest } = tpl;
+  return cleanSpec({ ...JSON.parse(JSON.stringify(rest)), from: tpl.tid, createdAt: now, updatedAt: now });
+}
+
+/** A new block of a kind, ready to use. */
+export function newBlock(type: BlockType, existing: Block[]): Block {
+  const id = `${type.slice(0, 5)}${Math.random().toString(36).slice(2, 7)}`;
+  const firstList = existing.find((b) => ["list", "table", "board"].includes(b.type));
+  const firstTrack = existing.find((b) => ["tracker", "counter", "goal"].includes(b.type));
+  const base: any = { id, type, title: BLOCK_INFO[type].name };
+  if (type === "list" || type === "table") base.fields = [F("f0", "Name"), F("f1", "Notes")];
+  if (type === "board") { base.fields = [F("f0", "Card")]; base.statuses = ["To do", "Doing", "Done"]; }
+  if (type === "calendar") { base.fields = [F("f0", "What"), F("f1", "Date", "date")]; base.dateField = "f1"; }
+  if (type === "form") base.fields = [F("f0", "Answer")];
+  if (type === "photos") base.fields = [F("f0", "Caption")];
+  if (type === "checklist") base.items = ["First step", "Second step", "Third step"];
+  if (type === "tracker") { base.unit = "times"; base.goal = 5; }
+  if (type === "counter") base.counters = ["Count"];
+  if (type === "goal") { base.unit = "dollars"; base.goal = 100; base.step = 10; }
+  if (type === "countdown") base.events = [{ label: "The big day", date: dayAdd(new Date().toISOString().slice(0, 10), 30) }];
+  if (type === "cards") base.cards = [{ t: "First idea" }, { t: "Second idea" }, { t: "Third idea" }];
+  if (type === "quiz") base.questions = [{ q: "Your first question?", choices: ["Yes", "No"], answer: 0 }];
+  if (type === "calculator") { base.inputs = [{ key: "a", label: "First number" }, { key: "b", label: "Second number" }]; base.formula = "a + b"; }
+  if (type === "links") base.links = [];
+  if (type === "chart") base.source = (firstTrack ?? firstList)?.id;
+  if (type === "stats") base.stats = [...(firstList ? [{ label: "Items", of: firstList.id, what: "count" }] : []), ...(firstTrack ? [{ label: "Streak", of: firstTrack.id, what: "streak" }] : [])];
+  return cleanBlock(base)!;
+}
+
+// ——— Saved in the person's account (app data "plugin-maker") —————————————————————————————————————————————————————————
+/** Their plugins, what they keep in each, and which they've sent to the store (local id → Marketplace id). */
+export type MakerStore = { plugins: MakerSpec[]; records: Record<string, MakerRecord[]>; listed: Record<string, string> };
+export function cleanMakerStore(raw: any): MakerStore {
+  const plugins = (Array.isArray(raw?.plugins) ? raw.plugins : []).slice(0, 100).map(cleanSpec);
+  const ids = new Set(plugins.map((p: MakerSpec) => p.id));
+  const records: Record<string, MakerRecord[]> = {};
+  if (raw?.records && typeof raw.records === "object") for (const [k, v] of Object.entries(raw.records)) if (ids.has(k)) records[k] = cleanRecords(v);
+  const listed: Record<string, string> = {};
+  if (raw?.listed && typeof raw.listed === "object") for (const [k, v] of Object.entries(raw.listed)) if (ids.has(k) && typeof v === "string" && /^u-[a-z0-9]{8,16}$/.test(v)) listed[k] = v;
+  return { plugins, records, listed };
+}
+
+/** A summary of a plugin as text, for its Share button. */
+export function shareText(s: MakerSpec, recs: MakerRecord[], today: string): string {
+  const lines = [s.name];
+  for (const b of s.blocks) {
+    if (b.type === "stats") lines.push(...(b.stats ?? []).map((x) => `${x.label}: ${statValue(x, s.blocks, recs, today)}`));
+    if (["list", "table", "board", "calendar"].includes(b.type)) { const rows = recs.filter((r) => r.b === b.id && !r.d); if (rows.length) lines.push(`${b.title}: ${rows.slice(0, 12).map((r) => String(r.v[b.fields?.[0]?.key ?? "f0"] ?? "")).filter(Boolean).join(", ")}`); }
+    if (b.type === "tracker") lines.push(`${b.title} today: ${dayValue(recs, b.id, today)} ${b.unit ?? ""}`.trim());
+  }
+  return lines.join("\n");
+}

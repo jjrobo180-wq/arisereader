@@ -19,6 +19,7 @@
 //     PAYOUT_MIN_CENTS.
 //   - Every plugin is checked by Arise before it's listed, and anyone can report or block one.
 import type { KitCards, KitChecklist, KitDef, KitField, KitList, KitLog } from "./pluginKit";
+import { BLOCK_INFO, MAKER_ICONS, cleanSpec, makerProblems, makerText, type MakerSpec } from "./pluginMaker";
 
 /** Selling is open (the owner, Dec 10, 2026: "now lets open the seller marketplace"; it showed "Coming soon" from
  *  Nov 30). Set to false to show "Coming soon" again in place of Marketplace (admins can still preview it). */
@@ -67,14 +68,17 @@ export const creatorCut = (credits: number) => Math.floor(Math.max(0, credits) *
 export const creditsLabel = (n: number) => (n === 0 ? "Free" : `${n.toLocaleString("en-US")} credits`);
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
+/** The kinds the Marketplace's own maker (CreatorStudio) offers. */
 export const CREATOR_KINDS = ["checklist", "list", "log", "cards", "files"] as const;
-export type CreatorKind = (typeof CREATOR_KINDS)[number];
+/** "maker": a plugin made in Plugin Maker (shared/pluginMaker.ts, Dec 22, 2026), sold and checked the same way. */
+export type CreatorKind = (typeof CREATOR_KINDS)[number] | "maker";
 export const KIND_INFO: Record<CreatorKind, { label: string; blurb: string }> = {
   checklist: { label: "Checklist", blurb: "Steps to tick off, and start over" },
   list: { label: "List", blurb: "Things to keep, with your own fields" },
   log: { label: "Daily tracker", blurb: "One number a day, with a goal and a chart" },
   cards: { label: "Card deck", blurb: "Ideas, tips or questions, one at a time" },
   files: { label: "Template files", blurb: "Sheets, Excel, docs, slides, pictures and more to download" },
+  maker: { label: "Made with Plugin Maker", blurb: "Blocks, a look and buttons, made in Plugin Maker" },
 };
 
 // ——— Template files ——————————————————————————————————————————————————————————————————————————————————————————
@@ -144,6 +148,7 @@ export type CreatorDef = {
   noun?: string; cards?: { t: string; a?: string }[]; // cards
   files?: CreatorFile[]; link?: string; linkKind?: string; // files: what's downloaded, and a Google copy link or custom GPT link
   iconImg?: string;                                   // the maker's own picture for the icon (replaces the drawn one)
+  maker?: MakerSpec;                                  // maker: the whole plugin, as Plugin Maker made it
 };
 export type CreatorStatus = "draft" | "review" | "live" | "rejected" | "removed" | "hidden";
 export type CreatorPlugin = {
@@ -163,13 +168,21 @@ const LINK = /\b(https?:\/\/|www\.)|\b[a-z0-9-]+\.(com|net|org|io|app|co|me|ly|g
 
 /** A maker's plugin made safe, and what's still missing before it can be sent for review. */
 export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[] } {
-  const kind: CreatorKind = (CREATOR_KINDS as readonly string[]).includes(raw?.kind) ? raw.kind : "checklist";
+  const kind: CreatorKind = (CREATOR_KINDS as readonly string[]).includes(raw?.kind) || raw?.kind === "maker" ? raw.kind : "checklist";
   const def: CreatorDef = {
     kind, name: str(raw?.name, 40), tagline: str(raw?.tagline, 80), description: str(raw?.description, 600), features: list(raw?.features, 5, 60),
     category: (CREATOR_CATEGORIES as readonly string[]).includes(raw?.category) ? raw.category : "Everyday",
-    icon: (CREATOR_ICONS as readonly string[]).includes(raw?.icon) ? raw.icon : "ListChecks",
-    color: (CREATOR_COLORS as readonly string[]).includes(raw?.color) ? raw.color : CREATOR_COLORS[0],
+    icon: (CREATOR_ICONS as readonly string[]).includes(raw?.icon) || (kind === "maker" && (MAKER_ICONS as readonly string[]).includes(raw?.icon)) ? raw.icon : "ListChecks",
+    color: (CREATOR_COLORS as readonly string[]).includes(raw?.color) || (kind === "maker" && typeof raw?.color === "string" && /^#[0-9a-f]{6}$/i.test(raw.color)) ? raw.color : CREATOR_COLORS[0],
   };
+  if (kind === "maker") {
+    const m = cleanSpec(raw?.maker);
+    def.maker = m;
+    // The store tile and name are the plugin's own.
+    def.name = def.name || m.name; def.tagline = def.tagline || m.tagline;
+    if ((MAKER_ICONS as readonly string[]).includes(m.icon)) def.icon = m.icon as CreatorDef["icon"];
+    def.color = m.theme.accent;
+  }
   const iconImg = cleanIconImg(raw?.iconImg);
   if (iconImg) def.iconImg = iconImg;
   if (kind === "checklist") def.items = list(raw?.items, 100, 120);
@@ -199,8 +212,9 @@ export function cleanCreatorDef(raw: any): { def: CreatorDef; problems: string[]
   if (kind === "log" && !def.unit) problems.push("what's being counted (cups, minutes…)");
   if (kind === "cards" && (def.cards?.length ?? 0) < 5) problems.push("at least 5 cards");
   if (kind === "files" && !(def.files?.length) && !def.link) problems.push("at least 1 file, a Google Sheets, Docs or Slides link, or a custom GPT link");
+  if (kind === "maker") problems.push(...makerProblems(def.maker!));
   // (A template's Google link is kept apart from the words, and only buyers get it.)
-  const text = [def.name, def.tagline, def.description, ...def.features, ...(def.items ?? []), ...(def.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(def.fields ?? []).map((f) => f.label)].join(" ");
+  const text = [def.name, def.tagline, def.description, ...def.features, ...(def.items ?? []), ...(def.cards ?? []).flatMap((c) => [c.t, c.a ?? ""]), ...(def.fields ?? []).map((f) => f.label), ...(def.maker ? [makerText(def.maker)] : [])].join(" ");
   if (LINK.test(text)) problems.push("no web addresses (everything a buyer gets should be in the plugin)");
   return { def, problems };
 }
@@ -222,6 +236,8 @@ export function toKitDef(id: string, d: CreatorDef): KitDef {
   if (d.kind === "cards") return { ...base, type: "cards", noun: d.noun || "card", items: d.cards ?? [], ...(d.cards?.some((c) => c.a) ? { reveal: "Show" } : {}) } satisfies KitCards;
   // Template files are downloaded, not run (CreatorShelf's FilesView); as a Kit plugin they're a list of what's in it.
   if (d.kind === "files") return { ...base, type: "checklist", items: [...(d.files ?? []).map((f) => f.name), ...(d.linkKind ? [d.linkKind] : [])] } satisfies KitChecklist;
+  // A Plugin Maker plugin is drawn by Plugin Maker (MakerRun); as a Kit plugin it's the list of its blocks.
+  if (d.kind === "maker") return { ...base, type: "checklist", items: (d.maker?.blocks ?? []).map((b) => `${b.title} (${BLOCK_INFO[b.type].name})`) } satisfies KitChecklist;
   const fields: KitField[] = (d.fields ?? []).map((f, i) => ({ key: `f${i}`, label: f.label, type: f.type }));
   return { ...base, type: "list", fields, ...(d.statuses?.length ? { statuses: d.statuses } : {}), ...(fields.find((f) => f.type === "money") ? { sumField: fields.find((f) => f.type === "money")!.key } : {}) } satisfies KitList;
 }

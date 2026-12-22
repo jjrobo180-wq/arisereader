@@ -37,6 +37,8 @@ const BankApp = lazy(() => import("@/components/bank/BankApp"));
 const ClassroomApp = lazy(() => import("@/components/classroom/ClassroomApp"));
 // Arise Reader as a plugin (Dec 22, 2026): a teacher's class or a parent's children, in the hub's own look.
 const ReaderPlugin = lazy(() => import("@/components/reader-plugin/ReaderPlugin"));
+// Plugin Maker (Dec 22, 2026): build your own plugin, then use it or sell it in the store.
+const MakerApp = lazy(() => import("@/components/plugin-maker/MakerApp"));
 // WorkHub Essentials (Docs, Slides, Sheets, Designs) opens inside the hub too (the owner, Dec 6, 2026).
 const Essentials = lazy(() => import("@/components/office/Essentials"));
 const essentialsStart = (id: string) => { const k = id.replace(/^essentials-?/, ""); return k === "doc" || k === "sheet" || k === "slides" || k === "design" || k === "ai" ? k : "home"; };
@@ -128,6 +130,7 @@ export function ProAppInHub({ id, onClose, games, onMoreGames }: { id: string; o
   // TTS Buddy is its own app (pages/buddy/), shown in the hub page like the rest.
   // Google (Docs, Drive, Calendar, Gmail) works with the hub it's opened from (components/duo/GooglePlugin.tsx).
   if (id === "google") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Google…</p>}><GooglePlugin /></Suspense>;
+  if (id === "plugin-maker") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Plugin Maker…</p>}><MakerApp /></Suspense>;
   if (id === "reader") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Reader…</p>}><ReaderPlugin /></Suspense>;
   if (id === "classroom") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Arise Classroom…</p>}><ClassroomApp /></Suspense>;
   if (id === "para") return <Suspense fallback={<p className="py-10 text-center text-sm font-semibold text-slate-500">Opening Para Team…</p>}><ParaTeamInHub /></Suspense>;

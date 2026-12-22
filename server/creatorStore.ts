@@ -17,6 +17,7 @@ import {
   type CreatorDef, type CreatorPlugin, type Shelf,
 } from "../shared/creatorStore";
 import { cleanKit } from "../shared/pluginKit";
+import { cleanRecords as cleanMakerRecords } from "../shared/pluginMaker";
 import { APPLE_APPS, AppleVerifyError, verifyAppleJws, type AppleTransaction, type VerifyOptions } from "./appleStore";
 import { createSupabaseKv, type FitKv } from "./fitKv";
 
@@ -389,13 +390,16 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
     const u = adult(req); const id = String(req.params.id);
     const p = await pluginOf(id);
     if (!p || (p.owner !== u && !(await owns(u, id)))) throw new Refused("Get this plugin first.", 403);
+    // A Plugin Maker plugin keeps its own kind of records (shared/pluginMaker.ts), and comes with the plugin itself.
+    if (p.def.kind === "maker") return { records: cleanMakerRecords(await get<unknown>(K.records(u, id), [])), kit: toKitDef(p.id, p.def), kind: p.def.kind, maker: p.def.maker };
     return { records: cleanKit(await get<unknown>(K.records(u, id), [])).filter((r) => r.plugin === id), kit: toKitDef(p.id, p.def), kind: p.def.kind };
   }));
   app.put("/api/creator/records/:id", auth, wrap(async (req) => {
     const u = adult(req); const id = String(req.params.id);
     const p = await pluginOf(id);
     if (!p || (p.owner !== u && !(await owns(u, id)))) throw new Refused("Get this plugin first.", 403);
-    const records = cleanKit(req.body?.records, 3000).filter((r) => r.plugin === id);
+    const records = p.def.kind === "maker" ? cleanMakerRecords(req.body?.records) : cleanKit(req.body?.records, 3000).filter((r) => r.plugin === id);
+    if (p.def.kind === "maker" && Buffer.byteLength(JSON.stringify(records)) > 4_000_000) throw new Refused("This plugin is full. Delete some photos or older things to save more.", 413);
     await kv.set(K.records(u, id), records);
     return { ok: true, count: records.length };
   }));

@@ -17,6 +17,8 @@ import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import type { KitDef, KitRecord } from "@shared/pluginKit";
 import { KIND_INFO, bundlePrice, dollars, fileKindLabel, fileSizeLabel, priceLabel, type CreatorDef, type CreatorFile } from "@shared/creatorStore";
 import CreatorStudio from "./CreatorStudio";
+import MakerRun from "@/components/plugin-maker/MakerRun";
+import { BLOCK_INFO, cleanRecords, cleanSpec, type MakerRecord, type MakerSpec } from "@shared/pluginMaker";
 import PluginShots from "./PluginShots";
 import type { Plugin } from "@shared/pluginStore";
 
@@ -64,7 +66,8 @@ export function Back({ onClick, label = "Back" }: { onClick: () => void; label?:
   return <button type="button" onClick={onClick} className={`-ml-2 mb-3 inline-flex min-h-11 items-center gap-1 rounded-full pl-1 pr-3 text-[16px] font-semibold text-[var(--s-accent-text)] ${ring}`}><ArrowLeft className="h-5 w-5" />{label}</button>;
 }
 /** What's in a plugin, in a few words (shown before you buy it). */
-const inside = (d: CreatorDef) => d.kind === "files" ? [d.files?.length ? `${d.files.length} file${d.files.length === 1 ? "" : "s"}` : "", d.linkKind ?? ""].filter(Boolean).join(" and a ") || "Template files"
+const inside = (d: CreatorDef) => d.kind === "maker" ? `Made with Plugin Maker: ${(d.maker?.blocks ?? []).length} blocks (${[...new Set((d.maker?.blocks ?? []).map((b) => BLOCK_INFO[b.type].name))].slice(0, 4).join(", ")})`
+  : d.kind === "files" ? [d.files?.length ? `${d.files.length} file${d.files.length === 1 ? "" : "s"}` : "", d.linkKind ?? ""].filter(Boolean).join(" and a ") || "Template files"
   : d.kind === "checklist" ? `${d.items?.length ?? 0} checklist items`
   : d.kind === "cards" ? `${d.cards?.length ?? 0} ${d.noun || "card"}s`
   : d.kind === "log" ? `A daily ${d.unit || "count"} tracker${d.goal ? `, goal ${d.goal}` : ""}`
@@ -100,9 +103,10 @@ function FilesView({ id, api, say, pending }: { id: string; api: Api; say: (m: s
   </div>;
 }
 
-export default function CreatorShelf({ token, isAdmin, say, today, startOn }: { token: string | null; isAdmin: boolean; say: (m: string) => void; today: string; startOn?: "studio" }) {
+/** `openId`: start on that plugin's page (a Plugin Maker plugin picked in the store's "Made by people" row). */
+export default function CreatorShelf({ token, isAdmin, say, today, startOn, openId }: { token: string | null; isAdmin: boolean; say: (m: string) => void; today: string; startOn?: "studio"; openId?: string }) {
   const api = useCreatorApi(token);
-  const [stack, setStack] = useState<Screen[]>([startOn === "studio" ? { k: "studio" } : { k: "home" }]);
+  const [stack, setStack] = useState<Screen[]>(() => [startOn === "studio" ? { k: "studio" } : { k: "home" }, ...(openId ? [{ k: "plugin" as const, id: openId }] : [])]);
   const screen = stack[stack.length - 1];
   const go = (s: Screen) => setStack((x) => [...x, s]);
   const back = () => setStack((x) => (x.length > 1 ? x.slice(0, -1) : x));
@@ -214,6 +218,12 @@ function Home({ api, say, go, canBuy, isAdmin }: Common & { isAdmin: boolean }) 
   </div>;
 }
 
+/** A Plugin Maker plugin to try before getting it: works, but nothing is saved. */
+function MakerPreview({ spec, today, say }: { spec: MakerSpec; today: string; say: (m: string) => void }) {
+  const [recs, setRecs] = useState<MakerRecord[]>([]);
+  return <MakerRun spec={spec} records={recs} setRecords={(u) => setRecs((all) => u(all))} today={today} say={say} />;
+}
+
 function PluginPage({ id, api, say, go, back, canBuy, native, checkout }: Common & { id: string }) {
   const [p, setP] = useState<CView | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -264,7 +274,10 @@ function PluginPage({ id, api, say, go, back, canBuy, native, checkout }: Common
       <div><dt className="text-[11px] font-bold uppercase tracking-wide text-[var(--s-faint)]">People</dt><dd className="mt-0.5 text-[13px] font-semibold text-[var(--s-sub)]">{p.buyers.toLocaleString("en-US")}</dd></div>
     </dl>
     {/* App Store-style screenshots, like every plugin in the gallery (shared/pluginShots.ts); a template shows its files. */}
-    {d.kind === "files" ? <section className={`p-5 ${card}`} aria-labelledby="cs-included"><h2 id="cs-included" className="mb-1 text-[17px] font-bold text-[var(--s-text)]">What's included</h2><FileRows files={d.files ?? []} linkKind={d.linkKind} /></section> : <PluginShots plugin={{ id: p.id, hub: "life", name: d.name, tagline: d.tagline, description: d.description, features: d.features, category: d.category, icon: d.icon, color: d.color, target: { kind: "section", section: "home" } } as unknown as Plugin} icon={(() => { const I = kitIcon(d.icon); return <I strokeWidth={2.2} />; })()} />}
+    {d.kind === "maker" && d.maker ? <section aria-labelledby="cs-preview" data-testid="creator-maker-preview"><h2 id="cs-preview" className="mb-2 text-[17px] font-bold text-[var(--s-text)]">Try it here</h2>
+      <div className="overflow-hidden rounded-2xl bg-white p-2 text-slate-900"><MakerPreview spec={cleanSpec(d.maker)} today={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)} say={say} /></div>
+      <p className="mt-1.5 text-[12.5px] text-[var(--s-faint)]">Nothing you try here is kept. Get it to keep your own.</p></section>
+    : d.kind === "files" ? <section className={`p-5 ${card}`} aria-labelledby="cs-included"><h2 id="cs-included" className="mb-1 text-[17px] font-bold text-[var(--s-text)]">What's included</h2><FileRows files={d.files ?? []} linkKind={d.linkKind} /></section> : <PluginShots plugin={{ id: p.id, hub: "life", name: d.name, tagline: d.tagline, description: d.description, features: d.features, category: d.category, icon: d.icon, color: d.color, target: { kind: "section", section: "home" } } as unknown as Plugin} icon={(() => { const I = kitIcon(d.icon); return <I strokeWidth={2.2} />; })()} />}
     <section className={`space-y-3 p-5 ${card}`}>
       <p className="text-[15px] leading-relaxed text-[var(--s-text)]">{d.description}</p>
       <ul className="space-y-1.5">{d.features.map((f) => <li key={f} className="flex gap-2 text-[14.5px] text-[var(--s-sub)]"><BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-[var(--s-accent-text)]" />{f}</li>)}</ul>
@@ -350,8 +363,20 @@ function UsePlugin({ id, api, say, back, today }: Common & { id: string; today: 
   const [kit, setKit] = useState<KitDef | null>(null);
   const [kind, setKind] = useState("");
   const [records, setRecordsState] = useState<KitRecord[]>([]);
+  // A Plugin Maker plugin: drawn by Plugin Maker, with its own kind of records.
+  const [maker, setMaker] = useState<MakerSpec | null>(null);
+  const [made, setMadeState] = useState<MakerRecord[]>([]);
   const timer = useRef<number | undefined>(undefined);
-  useEffect(() => { api<{ records: KitRecord[]; kit: KitDef; kind?: string }>(`/api/creator/records/${id}`).then((d) => { setKit(d.kit); setKind(d.kind ?? ""); setRecordsState(d.records); }).catch((e) => { say(e.message); back(); }); }, [api, id, say, back]);
+  useEffect(() => { api<{ records: any[]; kit: KitDef; kind?: string; maker?: unknown }>(`/api/creator/records/${id}`).then((d) => {
+    setKit(d.kit); setKind(d.kind ?? "");
+    if (d.kind === "maker" && d.maker) { setMaker(cleanSpec(d.maker)); setMadeState(cleanRecords(d.records)); } else setRecordsState(d.records);
+  }).catch((e) => { say(e.message); back(); }); }, [api, id, say, back]);
+  const setMade = (update: (all: MakerRecord[]) => MakerRecord[]) => setMadeState((all) => {
+    const next = cleanRecords(update(all));
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { api(`/api/creator/records/${id}`, "PUT", { records: next }).catch(() => say("Couldn't save. Check your connection.")); }, 600);
+    return next;
+  });
   const setRecords = (update: (all: KitRecord[]) => KitRecord[]) => setRecordsState((all) => {
     const next = update(all);
     window.clearTimeout(timer.current);
@@ -359,6 +384,9 @@ function UsePlugin({ id, api, say, back, today }: Common & { id: string; today: 
     return next;
   });
   if (!kit) return <><Back onClick={back} /><Spin /></>;
+  if (kind === "maker" && maker) return <div data-testid="creator-use"><Back onClick={back} />
+    <MakerRun spec={maker} records={made} setRecords={setMade} today={today} say={say} />
+  </div>;
   if (kind === "files") return <div data-testid="creator-use"><Back onClick={back} />
     <h1 className="mb-3 text-[24px] font-bold text-[var(--s-text)]">{kit.name}</h1>
     <div className={`p-4 sm:p-5 ${card}`}><FilesView id={id} api={api} say={say} /></div>
