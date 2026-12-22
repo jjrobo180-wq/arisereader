@@ -3,9 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  READER_PLUGIN_TABS, byPoints, classGlance, cleanStudents, countLines, filterRoster, greeting, helloName, isReaderPluginTab, needsToday,
+  readerPages, isReaderPage, isToolTab, READER_TOOL_TABS, byPoints, classGlance, cleanStudents, countLines, filterRoster, greeting, helloName, isReaderPluginTab, needsToday,
   readerRole, shortSchool, studentStatus, waitingFor,
 } from "../shared/readerPlugin";
+import { ADMIN_SECTIONS, SETTINGS_SECTIONS } from "../client/src/lib/adminSections";
 import { pluginsFor, pluginTier, pluginShelf } from "../shared/pluginStore";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -20,12 +21,32 @@ test("who the plugin is for", () => {
   assert.equal(readerRole(null), "none");
 });
 
-test("every tab is one of the Reader's own pages", () => {
-  for (const t of READER_PLUGIN_TABS) assert.ok(READER_TABS.includes(t.id), t.id);
-  assert.equal(READER_PLUGIN_TABS[0].id, "reader");
-  assert.ok(isReaderPluginTab("readerQuizzes") && !isReaderPluginTab("admin") && !isReaderPluginTab(null));
-  // The bar keeps five on one line; the rest are under More.
-  assert.equal(READER_PLUGIN_TABS.filter((t) => !("more" in t)).length, 5);
+test("every page and every setting of the Reader is in the plugin (the owner, Dec 22, 2026)", () => {
+  const teacher = readerPages({ role: "staff" }).map((p) => p.id);
+  const admin = readerPages({ role: "staff", isAdmin: true }).map((p) => p.id);
+  // Every item of the Reader page's own menu (pages/TeacherReader.tsx MENU).
+  const menu = read("client/src/pages/TeacherReader.tsx").split("const MENU")[1].split("];")[0];
+  const ids = [...menu.matchAll(/id: "([a-zA-Z]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 17, `menu read: ${ids.length}`);
+  for (const id of ids) assert.ok(teacher.includes(id), `teacher page ${id}`);
+  // Every admin console section and every part of its Settings, Banners included.
+  // Settings is there part by part (below).
+  for (const a of ADMIN_SECTIONS.filter((x) => x.id !== "settings")) assert.ok(admin.includes(`admin:${a.id}`), `admin ${a.id}`);
+  for (const p of SETTINGS_SECTIONS) assert.ok(admin.includes(`settings:${p.id}`), `settings ${p.id}`);
+  assert.ok(admin.includes("settings:banners"));
+  assert.ok(!teacher.some((id) => id.startsWith("admin")), "only the admin has the console");
+  // A parent's pages; Prizes only at a prize school.
+  const parent = readerPages({ role: "parent", prizes: true }).map((p) => p.id);
+  for (const id of ["reader", "children", "prizes", "leaderboard", "whatsnew"]) assert.ok(parent.includes(id), id);
+  assert.ok(!readerPages({ role: "parent" }).some((p) => p.id === "prizes"));
+  assert.equal(readerPages({ role: "none" }).length, 0);
+  // The To Do iPhone app has no website-only pages.
+  const app = readerPages({ role: "staff", isAdmin: true, app: true }).map((p) => p.id);
+  assert.ok(admin.includes("adminlink:polls") && !app.includes("adminlink:polls"));
+  // Every Reader tab is one of the Reader's own.
+  for (const t of READER_TOOL_TABS) assert.ok(READER_TABS.includes(t), t);
+  assert.ok(isToolTab("readerQuizzes") && !isToolTab("leaderboard"));
+  assert.ok(isReaderPage("settings:banners", readerPages({ role: "staff", isAdmin: true })) && !isReaderPage("settings:banners", readerPages({ role: "staff" })));
 });
 
 test("names, greeting and school", () => {
@@ -109,5 +130,7 @@ test("the hubs open it inside, and it stays out of what To Do leaves out", () =>
   const src = read("client/src/components/reader-plugin/ReaderPlugin.tsx");
   // The To Do app leaves components/AdvisoryChallenge and pages/AriseReader out (script/todoBundle.mjs).
   assert.ok(!src.includes("@/components/AdvisoryChallenge") && !src.includes("pages/AriseReader") && !src.includes("pages/TeacherReader"));
-  for (const id of ["reader-plugin-counts", "reader-plugin-col-", "reader-plugin-glance", "reader-plugin-top", "reader-plugin-roster"]) assert.ok(src.includes(id), id);
+  for (const id of ["reader-plugin-counts", "reader-plugin-col-", "reader-plugin-glance", "reader-plugin-top", "reader-plugin-roster", "reader-plugin-menu", "reader-plugin-admin", "reader-plugin-leaderboard", "reader-plugin-challenge"]) assert.ok(src.includes(id), id);
+  // The admin console, English learners, Help, What's new and Para Team are the Reader's own pages.
+  for (const from of ["teacher-hub/HubReader\"", "english/EnglishStaff", "reader/ReaderHelp", "pages/WhatsNew", "pages/ParaTeam"]) assert.ok(src.includes(from), from);
 });

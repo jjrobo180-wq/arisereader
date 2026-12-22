@@ -238,7 +238,10 @@ test("a student's profile, messages and certificates open as pop-ups; the hub op
 
 test("parents see the prizes, every leaderboard, and their child's school's challenge; banners are slim", () => {
   const reader = read("client/src/pages/TeacherReader.tsx");
-  for (const prize of ["Pizza party", "DoorDash food", "AirPods"]) assert.ok(reader.includes(`title: "${prize}"`), prize);
+  // The prizes and the kit are shared with the Arise Reader plugin (shared/readerKit.ts).
+  const kit = read("shared/readerKit.ts");
+  assert.ok(reader.includes('from "@shared/readerKit"'));
+  for (const prize of ["Pizza party", "DoorDash food", "AirPods"]) assert.ok(kit.includes(`title: "${prize}"`), prize);
   assert.match(reader, /\{isParent && view === "leaderboard" && <ParentLeaderboards token=\{token\} challenge=\{challenge\} topReader=\{topReader\} prizes=\{prizes\} \/>\}/);
   assert.match(reader, /\/api\/leaderboard\?month=\$\{ym\}/);
   assert.match(reader, /\{ id: "whatsnew", label: "What's new", icon: Megaphone \}/);
@@ -316,7 +319,7 @@ test("teachers and admins get a one-time 'new teacher hub' pop-up and a highligh
   assert.match(reader, /rebuilt from your feedback and made for speed/);
   assert.match(reader, /\{ id: "challenge", label: "Advisory Challenge", icon: Trophy \}/);
   for (const f of ["poster.html", "login-handout.html", "slide.html", "advisory-challenge-slide.pptx"]) {
-    assert.ok(reader.includes(`/advisory-kit/${f}`), f);
+    assert.ok(read("shared/readerKit.ts").includes(`/advisory-kit/${f}`), f);
     assert.ok(readFileSync(join(ROOT, "client/public/advisory-kit", f)).length > 1000, f);
   }
 });

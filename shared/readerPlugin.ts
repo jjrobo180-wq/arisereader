@@ -16,23 +16,81 @@ export function readerRole(user: { role?: string | null; isAdmin?: boolean | nul
   return "none";
 }
 
-/** The tabs across the top, in order. "reader" is the plugin's own Overview; the rest are the Reader's pages.
- *  `more`: shown under "More" so the bar stays on one line. */
-export const READER_PLUGIN_TABS = [
-  { id: "reader", label: "Overview" },
-  { id: "readerStudents", label: "Students" },
-  { id: "readerApprovals", label: "Approvals" },
-  { id: "readerQuizzes", label: "Grading" },
-  { id: "readerParents", label: "Parents" },
-  { id: "readerCatalog", label: "Book catalog", more: true },
-  { id: "readerLive", label: "Live quiz", more: true },
-  { id: "readerAdvisory", label: "View all students", more: true },
-  { id: "readerScenes", label: "Scenes", more: true },
-  { id: "readerGames", label: "Game time", more: true },
-  { id: "readerPrizes", label: "Prizes", more: true },
-] as const;
-export type ReaderPluginTab = (typeof READER_PLUGIN_TABS)[number]["id"];
-export const isReaderPluginTab = (v: unknown): v is ReaderPluginTab => READER_PLUGIN_TABS.some((t) => t.id === v);
+/** Every page of the Reader, as the plugin's menu: the same pages as the Reader's own (pages/TeacherReader.tsx's
+ *  menu, its Admin part and every part of the admin console's Settings, Banners included), in groups.
+ *  `id`: a Reader tab (components/teacher-hub/HubReaderTools.tsx), one of the Reader page's own views, an admin
+ *  console section ("admin:<section>"), one part of its Overview ("adminpart:<part>") or of its Settings
+ *  ("settings:<part>"). `bar`: also in the tab bar across the top. `web`: a page of the website the To Do iPhone
+ *  app doesn't have (script/todoBundle.mjs), so the app leaves it off. */
+export type ReaderPage = { id: string; label: string; group: ReaderGroup; bar?: boolean; web?: boolean };
+export type ReaderGroup = "Class" | "School" | "Help" | "Admin console" | "Admin settings" | "Your children";
+
+const STAFF: ReaderPage[] = [
+  { id: "reader", label: "Overview", group: "Class", bar: true },
+  { id: "readerStudents", label: "My Students", group: "Class", bar: true },
+  { id: "readerApprovals", label: "Approvals", group: "Class", bar: true },
+  { id: "readerQuizzes", label: "Quizzes & grading", group: "Class", bar: true },
+  { id: "readerCatalog", label: "Book catalog", group: "Class" },
+  { id: "readerLive", label: "Live quiz", group: "Class" },
+  { id: "readerParents", label: "Parents", group: "Class" },
+  { id: "readerAdvisory", label: "View all students", group: "Class" },
+  { id: "english", label: "English learners", group: "Class" },
+  { id: "readerScenes", label: "Scenes", group: "Class" },
+  { id: "readerGames", label: "Game time", group: "Class" },
+  { id: "readerPrizes", label: "Prizes", group: "Class" },
+  { id: "paraTeam", label: "Para Team", group: "Class" },
+  { id: "challenge", label: "Advisory Challenge", group: "School" },
+  { id: "leaderboard", label: "Leaderboard", group: "School", bar: true },
+  { id: "whatsnew", label: "What's new", group: "Help" },
+  { id: "help", label: "Help & FAQ", group: "Help" },
+];
+/** The admin console, section by section (lib/adminSections.ts), then Settings part by part. */
+const ADMIN: ReaderPage[] = [
+  { id: "admin:overview", label: "Overview", group: "Admin console" },
+  { id: "adminpart:attention", label: "Needs attention", group: "Admin console" },
+  { id: "adminpart:actions", label: "Quick actions", group: "Admin console" },
+  { id: "adminpart:leaderboard", label: "Student leaderboard", group: "Admin console" },
+  { id: "admin:stats", label: "Stats", group: "Admin console" },
+  { id: "admin:updates", label: "News & updates", group: "Admin console" },
+  { id: "admin:todo", label: "Needs review", group: "Admin console" },
+  { id: "admin:inbox", label: "Inbox", group: "Admin console" },
+  { id: "admin:people", label: "People", group: "Admin console" },
+  { id: "admin:library", label: "Library", group: "Admin console" },
+  { id: "admin:competitions", label: "Competitions", group: "Admin console" },
+  { id: "admin:schools", label: "Schools & plans", group: "Admin console" },
+  { id: "adminlink:progress", label: "Student progress", group: "Admin console", web: true },
+  { id: "adminlink:polls", label: "Polls", group: "Admin console", web: true },
+  { id: "settings:programs", label: "Arise programs", group: "Admin settings" },
+  { id: "settings:alerts", label: "Notifications", group: "Admin settings" },
+  { id: "settings:banners", label: "Banners", group: "Admin settings" },
+  { id: "settings:family-emails", label: "Family emails", group: "Admin settings" },
+  { id: "settings:club", label: "Club & play time", group: "Admin settings" },
+  { id: "settings:ai", label: "AI quizzes", group: "Admin settings" },
+  { id: "settings:extras", label: "Competition & extras", group: "Admin settings" },
+  { id: "settings:security", label: "Proctor password", group: "Admin settings" },
+];
+const PARENT: ReaderPage[] = [
+  { id: "reader", label: "Overview", group: "Your children", bar: true },
+  { id: "children", label: "My children", group: "Your children", bar: true },
+  { id: "prizes", label: "Prizes to win", group: "Your children", bar: true },
+  { id: "leaderboard", label: "Leaderboard", group: "Your children", bar: true },
+  { id: "whatsnew", label: "What's new", group: "Help", bar: true },
+];
+
+/** The pages one person has: a teacher's, plus the admin console for the admin; a parent's (Prizes only at a prize
+ *  school, shared/prizeSchool.ts). `app`: in the To Do iPhone app, which leaves the website-only pages off. */
+export function readerPages(who: { role: ReaderRole; isAdmin?: boolean; prizes?: boolean; app?: boolean }): ReaderPage[] {
+  const list = who.role === "parent" ? PARENT.filter((p) => p.id !== "prizes" || who.prizes) : who.role === "staff" ? [...STAFF, ...(who.isAdmin ? ADMIN : [])] : [];
+  return who.app ? list.filter((p) => !p.web) : list;
+}
+export const READER_GROUPS: readonly ReaderGroup[] = ["Your children", "Class", "School", "Admin console", "Admin settings", "Help"];
+
+/** Every page id the plugin knows, for checking one remembered from an earlier visit. */
+export const isReaderPage = (v: unknown, pages: readonly ReaderPage[]): v is string => typeof v === "string" && pages.some((p) => p.id === v);
+
+/** The Reader tabs (HubReaderTools.tsx) among the pages. */
+export const READER_TOOL_TABS = ["readerLive", "readerScenes", "readerStudents", "readerAdvisory", "readerApprovals", "readerParents", "readerQuizzes", "readerGames", "readerPrizes", "readerCatalog"] as const;
+export const isToolTab = (id: string): id is (typeof READER_TOOL_TABS)[number] => (READER_TOOL_TABS as readonly string[]).includes(id);
 
 /** "Conservatory Green Middle School (Denver, CO)" → "Conservatory Green MS". */
 export const shortSchool = (name: string) => name.replace(/\s*\(.*\)\s*$/, "").replace(/\bMiddle School\b/, "MS").replace(/\bHigh School\b/, "HS").replace(/\bElementary School\b/, "ES").trim();

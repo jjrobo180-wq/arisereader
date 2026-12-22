@@ -16,7 +16,8 @@ function sources(dir: string, out: string[] = []): string[] {
   }
   return out;
 }
-const app = [...sources("client/src/pages"), ...sources("client/src/components")].join("\n");
+// The Advisory Challenge kit's names are in shared/readerKit.ts (shared with the Arise Reader plugin).
+const app = [...sources("client/src/pages"), ...sources("client/src/components"), read("shared/readerKit.ts")].join("\n");
 
 /** Button names the app builds from a template, with the source that builds them. */
 const BUILT: Record<string, RegExp> = {
