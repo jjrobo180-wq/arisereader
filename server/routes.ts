@@ -3,6 +3,7 @@ import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
 import { registerVersionRoute, versionInfo } from "./version";
 import { registerReleaseRoutes } from "./releases";
+import { registerSiteEditRoutes } from "./siteEdits";
 import { registerGoalQuizRoutes } from "./goalQuiz";
 import { registerIepAiRoutes } from "./iepAi";
 import { registerParentEmailAiRoutes } from "./parentEmailAi";
@@ -1319,6 +1320,8 @@ export async function registerRoutes(
   registerVersionRoute(app);
   // The admin console's Releases page (server/releases.ts): what changed, TestFlight and App Review, with buttons.
   registerReleaseRoutes(app, authMiddleware, { token: () => process.env.RELEASE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || undefined, fetch: (...a) => fetch(...a), now: () => Date.now(), liveCommit: () => versionInfo().commit });
+  // The website editor (server/siteEdits.ts): admins change the landing pages on the page itself, with ?edit.
+  registerSiteEditRoutes(app, authMiddleware);
   // One admin-managed changelog drives both public A.R.I.S.E. domains.
   registerWhatsNewRoutes(app, authMiddleware);
   // Picking a school at sign-up: search the US school list, or (teachers) type one that is missing.

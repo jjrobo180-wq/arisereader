@@ -1,10 +1,11 @@
 // The admin console's Releases (Dec 22, 2026): see what changed, what the website runs and the To Do app's TestFlight
 // builds, and send a build to TestFlight or to App Review with a button, no developer needed (server/releases.ts).
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, CircleDashed, ExternalLink, Globe, Loader2, RefreshCw, Rocket, Send, Smartphone, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, ExternalLink, Globe, Loader2, PencilLine, RefreshCw, Rocket, Send, Smartphone, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { API_BASE } from "@/lib/queryClient";
+import { SITE_PAGES } from "@shared/siteEdits";
 
 type State = "waiting" | "building" | "done" | "failed" | "cancelled";
 type Commit = { sha: string; short: string; title: string; author: string; at: string; onWebsite: boolean; inTestflight: boolean };
@@ -64,6 +65,15 @@ export default function AdminReleases({ token }: { token: string }) {
         </div>
         <Button variant="outline" onClick={() => void load(true)}><RefreshCw className="mr-1 h-4 w-4" /> Refresh</Button>
       </div>
+
+      {/* The website editor (shared/siteEdits.ts): each landing page opens with ?edit, changed on the page itself. */}
+      <section className="rounded-2xl border border-card-border bg-card p-4" data-testid="edit-website">
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted-foreground"><PencilLine className="h-4 w-4" /> Edit your website</p>
+        <p className="mt-1 text-sm text-muted-foreground">Open a page to change it right on the page: click words to retype them, change links and pictures, move, hide or add sections, then Save. It's live for everyone at once, with Undo.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {Object.entries(SITE_PAGES).map(([key, p]) => <a key={key} href={`${p.url}?edit`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-muted">{p.label}<ExternalLink className="h-3.5 w-3.5" /></a>)}
+        </div>
+      </section>
 
       {error && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm" role="alert" data-testid="releases-setup">

@@ -14,6 +14,7 @@ import { readFile } from "node:fs/promises";
 import { postJson, sitemapPages, submitChanged } from "./indexNow";
 import { readerSitemapXml, registerReaderSeo } from "./readerSeo";
 import { nativeAppCors } from "./nativeAppCors";
+import { sendLanding } from "./siteEdits";
 
 const app = express();
 const httpServer = createServer(app);
@@ -108,7 +109,9 @@ app.get("/", (req, res, next) => {
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "educator.html")
     : path.resolve(process.cwd(), "client", "public", "educator.html");
-  res.type("html").sendFile(page);
+  // With the admin's website edits in it (server/siteEdits.ts).
+  res.setHeader("Cache-Control", "no-store");
+  void sendLanding(res, "home", page);
 });
 
 // The Arise Reader homepage. Visitors who aren't signed in (and search engines) get the real
@@ -120,7 +123,8 @@ app.get("/", (req, res, next) => {
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
   if (host !== "arisereader.com" && host !== "www.arisereader.com") return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return next();
+  // ?edit: the website editor, even for a signed-in admin (shared/siteEdits.ts).
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return next();
   // A sign-in code from the iPhone app (?signin=…, opened in Safari by a plan button) goes straight to the
   // app, which signs the person in. The landing page would flash first and then lose the code.
   if (typeof req.query.signin === "string" && req.query.signin) return next();
@@ -128,7 +132,7 @@ app.get("/", (req, res, next) => {
     ? path.resolve(__dirname, "public", "reader-landing.html")
     : path.resolve(process.cwd(), "client", "public", "reader-landing.html");
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, "reader", page);
 });
 
 // The Arise Notes homepage. arisetodo.com/notes/ shows the Notes landing page to visitors who aren't
@@ -139,21 +143,21 @@ app.get("/", (req, res, next) => {
 app.get("/notes/", (req, res, next) => {
   if (!req.originalUrl.split("?")[0].endsWith("/notes/")) return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return next();
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return next();
   if (req.query.app !== undefined || (typeof req.query.signin === "string" && req.query.signin)) return next();
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", "notes-landing.html")
     : path.resolve(process.cwd(), "client", "public", "notes-landing.html");
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, "notes", page);
 });
 
 // Cooked Fitness by Arise and Cooked PT homepages. Signed-out visitors (and search engines) get the
 // landing page; anyone already signed in goes straight into the app. /cooked and /cooked-pt without
 // the slash land on the page too.
-const COOKED_SITES: Record<string, { file: string; app: string }> = {
-  "/cooked/": { file: "cooked-landing.html", app: "/app#/fit" },
-  "/cooked-pt/": { file: "cooked-pt-landing.html", app: "/app#/trainer" },
+const COOKED_SITES: Record<string, { file: string; app: string; page: "cooked" | "cookedpt" }> = {
+  "/cooked/": { file: "cooked-landing.html", app: "/app#/fit", page: "cooked" },
+  "/cooked-pt/": { file: "cooked-pt-landing.html", app: "/app#/trainer", page: "cookedpt" },
 };
 app.get(["/cooked", "/cooked-pt"], (req, res, next) => {
   const p = req.originalUrl.split("?")[0];
@@ -165,12 +169,12 @@ app.get(["/cooked/", "/cooked-pt/"], (req, res, next) => {
   const site = COOKED_SITES[req.originalUrl.split("?")[0]];
   if (!site) return next();
   res.setHeader("Vary", "Cookie");
-  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || ""))) return res.redirect(302, site.app);
+  if (/(?:^|;\s*)arise_session=/.test(String(req.headers.cookie || "")) && req.query.edit === undefined) return res.redirect(302, site.app);
   const page = process.env.NODE_ENV === "production"
     ? path.resolve(__dirname, "public", site.file)
     : path.resolve(process.cwd(), "client", "public", site.file);
   res.setHeader("Cache-Control", "no-store");
-  res.type("html").sendFile(page);
+  void sendLanding(res, site.page, page);
 });
 
 // Removed pages (Dec 8, 2026, the owner's call): the old white "Who it's for" pages (/for/ and its job pages), the
