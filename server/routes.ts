@@ -162,7 +162,8 @@ import { registerProAppsAI } from "./proAppsAI";
 import { askOpenAiJson, registerTodoAsks } from "./todoAsks";
 import { makeLookup } from "./askLookup";
 import { perplexityChat } from "./aiProvider";
-import { notifyUser, registerProDevice, registerPushRoutes, setNudgeSource } from "./pushNotifications";
+import { notifyAdmins, notifyUser, registerProDevice, registerPushRoutes, setMakerSource, setNudgeSource } from "./pushNotifications";
+import { hasMakerReminders } from "../shared/pluginMaker";
 import { approvePendingQuiz, registerReadyQuizRoutes, type ReadyQuizDeps } from "./readyQuizzes";
 import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQuizzes";
 import { bookKey, sameBook } from "../shared/bookIdentity";
@@ -1950,6 +1951,8 @@ export async function registerRoutes(
     stripeKey: () => plans.adminTodo.stripeKey(),
     appUrl: APP_URL,
     isAdmin: (req) => !!req.user?.isAdmin && !req.adminPreview,
+    // A plugin or template sent to be checked tells the admin's phones (Dec 22, 2026).
+    notifyAdmins: (message) => notifyAdmins(message),
     // Template files use creatorStore's own private "creator-files" bucket (supabaseCreatorFiles: signed upload
     // links from the maker's device, hour-long download links). The older put/url helper here, from Dec 2, didn't fit
     // it and broke uploads (Dec 10, 2026).
@@ -2276,6 +2279,12 @@ export async function registerRoutes(
     const raw = await userDocStore.read(`${userId}/apps/pro-health-nudges.json`);
     if (!raw) return null;
     try { const data = JSON.parse(raw)?.data; return data && data.push === true ? data : null; } catch { return null; }
+  });
+  // Plugin Maker's reminders (shared/pluginMaker.ts dueMakerReminders): read from the plugins people made.
+  setMakerSource(async (userId) => {
+    const raw = await userDocStore.read(`${userId}/apps/plugin-maker.json`);
+    if (!raw) return null;
+    try { const data = JSON.parse(raw)?.data; return data && hasMakerReminders(data) ? data : null; } catch { return null; }
   });
   registerProAppsAI(app, authMiddleware, plans.aiMeter);
   // "@arise" asks typed as To Do tasks: made by Arise's AI now or at their time, then a notification says they're ready.

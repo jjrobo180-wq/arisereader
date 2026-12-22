@@ -16,6 +16,7 @@ import { NEWS_TOPICS } from "../shared/todoNews";
 import { cleanFitPushPrefs, fitPushAllowed, fitPushKind } from "../shared/fitPush";
 import { fetchHeadlines } from "./todoNews";
 import { dueNudges } from "../shared/healthNudges";
+import { dueMakerReminders } from "../shared/pluginMaker";
 import { APNS_PREFIX, appleEndpoint, appleToken, appleTopic, cleanAppleToken, hasApplePush, isAppleDevice, loadAppleKey, sendApplePush } from "./applePush";
 
 type Gate = (req: any, res: any) => Promise<unknown | null>;
@@ -348,6 +349,48 @@ export async function sendDueNudges(nowMs = Date.now(), rows?: Row[]): Promise<n
   return sentCount;
 }
 
+// ─── Plugin Maker (Dec 22, 2026): the reminders people turn on for blocks of their own plugins ───
+
+let readMakerData: (userId: number) => Promise<unknown | null> = async () => null;
+/** Where Plugin Maker plugins come from: the user's saved app data (set up in routes.ts; tests pass their own). */
+export function setMakerSource(source: typeof readMakerData) { readMakerData = source; makerCache.clear(); }
+/** Read at most every five minutes per person, so a plant watered a minute before its reminder isn't nagged about for long. */
+const MAKER_CACHE_MS = 5 * 60_000;
+const MAKER_READS_PER_PASS = 80;
+const makerCache = new Map<number, { at: number; data: unknown | null }>();
+
+/** One pass: send the Plugin Maker reminders that are due, to every phone with Arise reminders on. */
+export async function sendDueMakerReminders(nowMs = Date.now(), rows?: Row[]): Promise<number> {
+  const keys = await pushKeys();
+  if (!keys) return 0;
+  const devicesOf = new Map<number, Row[]>();
+  for (const row of rows || (await allSubscriptions())) if (wants(row, "todo") || wants(row, "hub")) devicesOf.set(Number(row.user_id), [...(devicesOf.get(Number(row.user_id)) || []), row]);
+  let reads = 0, sentCount = 0;
+  for (const [userId, devices] of Array.from(devicesOf)) {
+    let entry = makerCache.get(userId);
+    if (!entry || nowMs - entry.at >= MAKER_CACHE_MS) {
+      if (reads >= MAKER_READS_PER_PASS) continue;
+      reads++;
+      try { entry = { at: nowMs, data: await readMakerData(userId) }; }
+      catch { continue; }
+      makerCache.set(userId, entry);
+    }
+    if (!entry.data) continue;
+    for (const row of devices) sentCount += await sendTo(row, dueMakerReminders(entry.data, nowMs, row.time_zone || "UTC", row.sent || {}), nowMs, keys);
+  }
+  if (makerCache.size > 20_000) makerCache.clear();
+  return sentCount;
+}
+
+/** A note to every admin's phones (a plugin someone sent to be checked). */
+export async function notifyAdmins(message: PushMessage): Promise<number> {
+  const { data, error } = await supabase.from("users").select("id").eq("is_admin", true).is("archived_at", null).limit(20);
+  if (error || !data?.length) return 0;
+  let n = 0;
+  for (const u of data as any[]) n += await notifyUser(Number(u.id), message).catch(() => 0);
+  return n;
+}
+
 let ticking = false;
 export function startHubReminderTicker() {
   const timer = setInterval(async () => {
@@ -357,6 +400,7 @@ export function startHubReminderTicker() {
     try { await sendDueHubReminders(now); } catch (error: any) { console.error("[push] reminder pass failed", error?.message); }
     try { await sendDueTodoReminders(now); } catch (error: any) { console.error("[push] LifeHub reminder pass failed", error?.message); }
     try { await sendDueNudges(now); } catch (error: any) { console.error("[push] Health Nudges pass failed", error?.message); }
+    try { await sendDueMakerReminders(now); } catch (error: any) { console.error("[push] Plugin Maker pass failed", error?.message); }
     try { await sendDueSnoozes(now); } catch (error: any) { console.error("[push] snooze pass failed", error?.message); }
     finally { ticking = false; }
   }, TICK_MS);

@@ -65,6 +65,8 @@ export type CreatorDeps = {
   stripeKey?: () => Promise<string>;
   appUrl?: string;
   isAdmin?: (req: any) => boolean;
+  /** A note to the admin's phones when something is sent to be checked (the owner, Dec 22, 2026). */
+  notifyAdmins?: (message: { title: string; body: string; url: string; tag: string }) => Promise<unknown>;
   appleVerify?: VerifyOptions;
   fetch?: typeof fetch;
   now?: () => number;
@@ -229,6 +231,9 @@ export function registerCreatorRoutes(app: Express, auth: RequestHandler, deps: 
       if (p.price > 0 && !(await get<any>(K.connect(u), null))?.account) throw new Refused("To sell it, set up payouts first so we can pay you. Or make it free.");
       const next: CreatorPlugin = p.status === "live" || p.status === "hidden" ? { ...p, updatedAt: now() } : { ...p, status: "review", note: "", updatedAt: now() };
       await savePlugin(next);
+      const def = p.pending?.def ?? p.def;
+      void Promise.resolve(deps.notifyAdmins?.({ title: def.kind === "maker" ? "A plugin to check" : "Something to check in the Marketplace", body: `@${p.handle} sent ${def.name}${p.status === "live" ? " (a change)" : ""} to be checked.`,
+        url: def.kind === "maker" ? "/#/lifehub?go=pro&app=plugin-maker&maker=check" : "/#/lifehub?go=store", tag: `creator-check-${p.id}` })).catch(() => {});
       return { plugin: view(next), message: "Sent to Arise for a check. Most are done within a day." };
     });
   }));

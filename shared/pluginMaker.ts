@@ -19,6 +19,8 @@ export const BLOCK_TYPES = [
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 export type BlockGroup = "Keep" | "Track" | "Show" | "Do";
+/** Blocks that can send a daily reminder. */
+export const REMINDABLE: readonly BlockType[] = ["list", "table", "board", "calendar", "checklist", "tracker", "goal", "timer", "countdown", "form", "notes", "quiz", "cards"];
 /** What each block is, for the library: its name, one line, its icon, its group. */
 export const BLOCK_INFO: Record<BlockType, { name: string; line: string; icon: string; group: BlockGroup }> = {
   stats: { name: "Big numbers", line: "Counts and totals at the top", icon: "Hash", group: "Show" },
@@ -104,6 +106,9 @@ export type Block = {
   resultUnit?: string;
   // links
   links?: LinkDef[];
+  /** A notification each day at this time ("09:00", the phone's own time), when there's something to say:
+   *  rows due, a goal not met yet, items left, a day coming up (see dueMakerReminders). */
+  remind?: { time: string };
 };
 
 // ——— Looks and layouts ————————————————————————————————————————————————————————————————————————————————————————————
@@ -253,6 +258,7 @@ export function cleanBlock(raw: any, i = 0): Block | null {
     b.resultLabel = t(raw?.resultLabel, 30) || "Result";
     if (t(raw?.resultUnit, 12)) b.resultUnit = t(raw?.resultUnit, 12);
   }
+  if (typeof raw?.remind?.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.remind.time) && REMINDABLE.includes(type)) b.remind = { time: raw.remind.time };
   if (type === "links") b.links = (Array.isArray(raw?.links) ? raw.links : []).map((l: any) => ({ label: t(l?.label, 30), url: cleanUrl(l?.url) })).filter((l: LinkDef) => l.label && l.url).slice(0, 12);
   return b;
 }
@@ -454,7 +460,7 @@ export const MAKER_TEMPLATES: readonly Tpl[] = [
   { tid: "plant-care", line: "A list with watering dates and a tracker", name: "Plant Care", tagline: "Water, feed and repot on time", icon: "Sprout", category: "Home", theme: th("garden"), layout: "stack",
     blocks: [
       { id: "stats", type: "stats", title: "At a glance", stats: [{ label: "Plants", of: "plants", what: "count" }, { label: "Need water", of: "plants", what: "due" }, { label: "Streak", of: "water", what: "streak" }] },
-      { id: "plants", type: "list", title: "My plants", fields: [F("f0", "Plant"), F("f1", "Room", "choice", ["Living room", "Kitchen", "Bedroom", "Bathroom", "Office", "Outside"]), F("f2", "Water every", "days"), F("f3", "Last watered", "date")], due: { every: "f2", last: "f3" }, rowAction: { label: "Water", kind: "today", field: "f3" } },
+      { id: "plants", type: "list", title: "My plants", fields: [F("f0", "Plant"), F("f1", "Room", "choice", ["Living room", "Kitchen", "Bedroom", "Bathroom", "Office", "Outside"]), F("f2", "Water every", "days"), F("f3", "Last watered", "date")], due: { every: "f2", last: "f3" }, rowAction: { label: "Water", kind: "today", field: "f3" }, remind: { time: "09:00" } },
       { id: "water", type: "tracker", title: "Waterings", unit: "plants", goal: 1, step: 1 },
     ], actions: [{ label: "Add a plant", icon: "Plus", kind: "add", block: "plants" }] },
   { tid: "savings-jar", line: "A goal ring and a list of deposits", name: "Savings Jar", tagline: "Watch your savings fill up", icon: "PiggyBank", category: "Money", theme: th("ocean", { corners: "round" }), layout: "two",
@@ -523,7 +529,7 @@ export const MAKER_TEMPLATES: readonly Tpl[] = [
   { tid: "bill-tracker", line: "Bills with due days and a total", name: "Bill Tracker", tagline: "Never miss a payment", icon: "Receipt", category: "Money", theme: th("slate", { corners: "square" }), layout: "stack",
     blocks: [
       { id: "stats", type: "stats", title: "This month", stats: [{ label: "Bills", of: "bills", what: "count" }, { label: "Due now", of: "bills", what: "due" }, { label: "Total", of: "bills", what: "sum", field: "f1" }] },
-      { id: "bills", type: "list", title: "Bills", fields: [F("f0", "Bill"), F("f1", "Amount", "money"), F("f2", "Every", "days"), F("f3", "Last paid", "date")], due: { every: "f2", last: "f3" }, sumField: "f1", rowAction: { label: "Paid", kind: "today", field: "f3" } },
+      { id: "bills", type: "list", title: "Bills", fields: [F("f0", "Bill"), F("f1", "Amount", "money"), F("f2", "Every", "days"), F("f3", "Last paid", "date")], due: { every: "f2", last: "f3" }, sumField: "f1", rowAction: { label: "Paid", kind: "today", field: "f3" }, remind: { time: "09:00" } },
       { id: "chart", type: "chart", title: "By bill", source: "bills", sourceField: "f1" },
     ], actions: [{ label: "Add a bill", icon: "Plus", kind: "add", block: "bills" }] },
   { tid: "gift-list", line: "People, ideas and a budget", name: "Gift List", tagline: "Ideas for everyone, on budget", icon: "Gift", category: "Family", theme: th("berry"), layout: "stack",
@@ -615,3 +621,83 @@ export function shareText(s: MakerSpec, recs: MakerRecord[], today: string): str
   }
   return lines.join("\n");
 }
+
+// ——— Reminders ———————————————————————————————————————————————————————————————————————————————————————————————————
+/** How long after its time a reminder can still go out (the server checks every minute). */
+export const MAKER_REMIND_WINDOW = 30;
+export type MakerReminder = { key: string; title: string; body: string; url: string };
+/** Where a reminder opens: the plugin, inside LifeHub (AriseTodo.tsx hands the id to Plugin Maker). */
+export const makerUrl = (pluginId: string) => `/#/lifehub?go=pro&app=plugin-maker&maker=${encodeURIComponent(pluginId)}`;
+const toMin = (hm: string) => { const [h, m] = hm.split(":").map(Number); return h * 60 + m; };
+const names = (list: string[], max = 3) => (list.length <= max ? list.join(", ").replace(/, ([^,]*)$/, " and $1") : `${list.slice(0, max).join(", ")} and ${list.length - max} more`);
+const fmtN = (n: number) => String(Math.round(n * 100) / 100);
+const sentence = (t: string) => t.replace(/\s+\./g, ".").replace(/\s{2,}/g, " ").trim();
+
+/** What one block would say today, or "" when there's nothing to say (everything done, nothing due). */
+export function reminderText(b: Block, recs: MakerRecord[], today: string): string {
+  const rows = recs.filter((r) => r.b === b.id && !r.d);
+  const first = (r: MakerRecord) => String(r.v[b.fields?.[0]?.key ?? "f0"] ?? "").trim();
+  if (b.type === "list" || b.type === "table" || b.type === "board") {
+    if (b.due) {
+      const due = rows.filter((r) => { const d = dueOf(b, r, today); return !!d && d.inDays <= 0; }).map(first).filter(Boolean);
+      return due.length ? `${names(due)}: ${(b.rowAction?.label || "due").toLowerCase()} today.` : "";
+    }
+    if (b.type === "board") { const last = b.statuses?.[b.statuses.length - 1]; const open = rows.filter((r) => (r.v.s || b.statuses?.[0]) !== last); return open.length ? `${open.length} on ${b.title} not ${String(last || "done").toLowerCase()} yet.` : ""; }
+    const open = rows.filter((r) => r.v.done !== true);
+    return b.rowAction?.kind === "done" && open.length ? `${open.length} left on ${b.title}.` : "";
+  }
+  if (b.type === "calendar") { const on = rows.filter((r) => r.v[b.dateField ?? ""] === today).map(first).filter(Boolean); return on.length ? `Today: ${names(on)}.` : ""; }
+  if (b.type === "checklist") {
+    const own = recs.filter((r) => r.b === b.id && typeof r.v.label === "string");
+    const total = (b.items?.length ?? 0) + own.length;
+    const done = recs.filter((r) => r.b === b.id && r.v.tick === true).length;
+    return total > done ? `${total - done} left on ${b.title}.` : "";
+  }
+  if (b.type === "tracker") {
+    const v = dayValue(recs, b.id, today);
+    if (b.lower) return "";
+    if (b.goal) return v < b.goal ? sentence(`${fmtN(v)} of ${fmtN(b.goal)} ${b.unit ?? ""} so far today.`) : "";
+    return v > 0 ? "" : `Nothing in ${b.title} today yet.`;
+  }
+  if (b.type === "goal") { const total = recs.filter((r) => r.b === b.id).reduce((n, r) => n + (Number(r.v.n) || 0), 0); return b.goal && total < b.goal ? sentence(`${Math.round((total / b.goal) * 100)}% of the way to ${fmtN(b.goal)} ${b.unit ?? ""}.`) : ""; }
+  if (b.type === "countdown") {
+    const own = recs.filter((r) => r.b === b.id).map((r) => ({ label: String(r.v.label ?? ""), date: String(r.v.date ?? "") }));
+    const soon = [...(b.events ?? []), ...own].map((e) => ({ ...e, left: isDay(e.date) ? daysBetween(today, e.date) : -1 })).filter((e) => e.label && (e.left === 0 || e.left === 1 || e.left === 7));
+    return soon.map((e) => (e.left === 0 ? `Today: ${e.label}.` : e.left === 1 ? `Tomorrow: ${e.label}.` : `${e.label} is a week away.`)).join(" ");
+  }
+  if (b.type === "form") return recs.some((r) => r.b === b.id && r.d === today) ? "" : b.prompt || `Time to fill in ${b.title}.`;
+  if (b.type === "timer") return recs.some((r) => r.b === b.id && r.d === today) ? "" : `Time for ${b.title}.`;
+  if (b.type === "notes") return b.prompt || `A moment for ${b.title}.`;
+  if (b.type === "quiz") return `Ready for ${b.title}?`;
+  if (b.type === "cards") return `Today's card in ${b.title} is waiting.`;
+  return "";
+}
+
+/** A day and the minutes past midnight at a place. */
+function localNow(nowMs: number, timeZone: string): { date: string; minutes: number } | null {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(nowMs));
+    const g = (t: string) => parts.find((x) => x.type === t)?.value ?? "00";
+    return { date: `${g("year")}-${g("month")}-${g("day")}`, minutes: Number(g("hour")) * 60 + Number(g("minute")) };
+  } catch { return null; }
+}
+
+/** The reminders due now for one person's plugins, at their local time. Each goes out once a day, at most 5 at once. */
+export function dueMakerReminders(raw: unknown, nowMs: number, timeZone: string, sent: Record<string, unknown> = {}): MakerReminder[] {
+  const now = localNow(nowMs, timeZone);
+  if (!now) return [];
+  const store = cleanMakerStore(raw);
+  const out: MakerReminder[] = [];
+  for (const s of store.plugins) for (const b of s.blocks) {
+    if (!b.remind) continue;
+    const at = toMin(b.remind.time);
+    if (now.minutes < at || now.minutes >= at + MAKER_REMIND_WINDOW) continue;
+    const key = `mk:${s.id}:${b.id}:${now.date}`;
+    if (sent[key]) continue;
+    const body = reminderText(b, store.records[s.id] ?? [], now.date);
+    if (body) out.push({ key, title: `${s.name} · ${b.title}`, body, url: makerUrl(s.id) });
+  }
+  return out.slice(0, 5);
+}
+/** Whether anything in someone's plugins sends reminders (the server only keeps reading those). */
+export const hasMakerReminders = (raw: unknown) => cleanMakerStore(raw).plugins.some((p) => p.blocks.some((b) => !!b.remind));

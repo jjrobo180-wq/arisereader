@@ -159,3 +159,43 @@ test("Plugin Maker is a plugin in every hub, and the hubs and the store are wire
     assert.ok(!/\beval\(|new Function\(|dangerouslySetInnerHTML/.test(src), `${f} runs nothing`);
   }
 });
+
+test("reminders: once a day at the block's time, only when there's something to say", async () => {
+  const { dueMakerReminders, reminderText, hasMakerReminders, makerUrl } = await import("../shared/pluginMaker");
+  const spec = fromTemplate("plant-care", 1);
+  const plants = spec.blocks.find((b) => b.id === "plants")!;
+  assert.deepEqual(plants.remind, { time: "09:00" }, "Plant Care reminds at 9 by default");
+  const recs = cleanRecords([
+    { id: "a", b: "plants", v: { f0: "Monstera", f2: 7, f3: dayAdd(today, -7) }, at: 1 },
+    { id: "b", b: "plants", v: { f0: "Cactus", f2: 14, f3: dayAdd(today, -2) }, at: 1 },
+    { id: "c", b: "plants", v: { f0: "Pothos", f2: 5, f3: dayAdd(today, -6) }, at: 1 },
+  ]);
+  assert.equal(reminderText(plants, recs, today), "Monstera and Pothos: water today.");
+  assert.equal(reminderText(plants, recs.filter((r) => r.id === "b"), today), "", "nothing due, nothing sent");
+  const store = { plugins: [spec], records: { [spec.id]: recs }, listed: {} };
+  assert.ok(hasMakerReminders(store));
+  const at = (hm: string) => Date.parse(`${today}T${hm}:00-06:00`);
+  assert.equal(dueMakerReminders(store, at("08:59"), "America/Chicago").length, 0, "not before its time");
+  const due = dueMakerReminders(store, at("09:01"), "America/Chicago");
+  assert.equal(due.length, 1);
+  assert.equal(due[0].title, "Plant Care · My plants");
+  assert.equal(due[0].url, makerUrl(spec.id));
+  assert.equal(due[0].key, `mk:${spec.id}:plants:${today}`);
+  assert.equal(dueMakerReminders(store, at("09:05"), "America/Chicago", { [due[0].key]: 1 }).length, 0, "once a day");
+  assert.equal(dueMakerReminders(store, at("09:40"), "America/Chicago").length, 0, "the window closes");
+  // A tracker short of its goal, a checklist with items left, a countdown the day before.
+  const habit = cleanSpec({ blocks: [{ id: "w1aaa", type: "tracker", title: "Water", unit: "glasses", goal: 8, remind: { time: "15:00" } }, { id: "c1aaa", type: "checklist", title: "Packing", items: ["A", "B"], remind: { time: "15:00" } }, { id: "d1aaa", type: "countdown", title: "Trip", events: [{ label: "Trip day", date: dayAdd(today, 1) }], remind: { time: "15:00" } }] });
+  const hb = cleanRecords([{ id: "d", b: "w1aaa", d: today, v: { n: 3 }, at: 1 }, { id: "t-c1aaa-0", b: "c1aaa", v: { tick: true }, at: 1 }]);
+  assert.deepEqual(habit.blocks.map((b) => reminderText(b, hb, today)), ["3 of 8 glasses so far today.", "1 left on Packing.", "Tomorrow: Trip day."]);
+  assert.ok(cleanSpec({ blocks: [{ type: "stats", remind: { time: "09:00" } }, { type: "notes", remind: { time: "25:00" } }] }).blocks.every((b) => !b.remind), "only blocks that can, at a real time");
+});
+
+test("reminders and the admin's note are wired to the server and the hub", () => {
+  const push = read("server/pushNotifications.ts");
+  assert.ok(push.includes("sendDueMakerReminders(now)") && push.includes("export function setMakerSource") && push.includes("export async function notifyAdmins"));
+  const store = read("server/creatorStore.ts");
+  assert.ok(store.includes("deps.notifyAdmins?.(") && store.includes('"A plugin to check"'));
+  assert.ok(read("client/src/pages/AriseTodo.tsx").includes('app === "plugin-maker" && params.get("maker")'));
+  const app = read("client/src/components/plugin-maker/MakerApp.tsx");
+  assert.ok(app.includes("takeMakerToOpen()") && app.includes("maker-remind"));
+});

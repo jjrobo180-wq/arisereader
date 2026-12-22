@@ -5,14 +5,15 @@
 // pipeline, server/creatorStore.ts, kind "maker"). Once the admin approves it, it's in the Plugin Store.
 // Everything made here is settings (shared/pluginMaker.ts), drawn by MakerRun.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Eye, Loader2, Pencil, Plus, Search, ShieldCheck, Store, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Bell, Check, Copy, Eye, Loader2, Pencil, Plus, Search, ShieldCheck, Store, Trash2, Undo2, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { API_BASE } from "@/lib/queryClient";
 import { useAppData } from "@/lib/cloudDocs";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
+import { onMakerToOpen, takeMakerToOpen } from "@/lib/makerOpen";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import {
-  ACTION_INFO, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CORNERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, SURFACES,
+  ACTION_INFO, REMINDABLE, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CORNERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, SURFACES,
   TEMPLATE_CATEGORIES, THEMES, calc, cleanMakerStore, cleanRecords, cleanSpec, fromTemplate, makerProblems, newBlock,
   type Block, type BlockType, type MakerRecord, type MakerSpec, type MakerStore, type MField, type QuickAction, type StatDef,
 } from "@shared/pluginMaker";
@@ -70,6 +71,13 @@ export default function MakerApp() {
     } catch { setMe(null); }
   }, [api, student, token]);
   useEffect(() => { void loadMarket(); }, [loadMarket]);
+
+  // A reminder (or the note that a plugin was sent to be checked) opens it here.
+  useEffect(() => {
+    const open = () => { const id = takeMakerToOpen(); if (id === "check") { if (user?.isAdmin) go({ k: "check" }); } else if (id) go({ k: "use", id }); };
+    open();
+    return onMakerToOpen(open);
+  }, [user?.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (spec: MakerSpec) => setData((d) => ({ ...d, plugins: d.plugins.some((p) => p.id === spec.id) ? d.plugins.map((p) => (p.id === spec.id ? { ...spec, updatedAt: Date.now() } : p)) : [{ ...spec, updatedAt: Date.now() }, ...d.plugins] }));
   const start = (tid: string | null) => {
@@ -262,6 +270,13 @@ function Library({ add, compact }: { add: (t: BlockType) => void; compact?: bool
 }
 
 /* ——— Settings for one block ——— */
+/** What a block's reminder says, for its settings. */
+const REMIND_LINE: Partial<Record<BlockType, string>> = {
+  list: "Names what's due today (with a repeat set), or how many are left.", table: "Names what's due today (with a repeat set), or how many are left.", board: "How many aren't in the last column yet.",
+  calendar: "What's on today.", checklist: "How many are left to tick.", tracker: "How far you are from today's goal.", goal: "How close you are to the target.",
+  timer: "A nudge to start, if you haven't today.", countdown: "A week before, the day before and on the day.", form: "A nudge to fill it in, if you haven't today.",
+  notes: "A nudge to write.", quiz: "A nudge to take it.", cards: "A nudge to see today's card.",
+};
 const Row = ({ label, children }: { label: string; children: ReactNode }) => <label className="block"><span className={lbl}>{label}</span>{children}</label>;
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 const sel = (value: string, onChange: (v: string) => void, options: Array<[string, string]>, label: string) => <select className={field} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
@@ -278,6 +293,11 @@ function BlockSettings({ b, spec, set, move, remove, dupe }: { b: Block; spec: M
       <button type="button" className={`${plain} min-h-8 px-2`} onClick={dupe} aria-label="Copy block"><Copy className="h-4 w-4" /></button><button type="button" className={`${plain} min-h-8 px-2 text-rose-600`} onClick={remove} aria-label="Delete block"><Trash2 className="h-4 w-4" /></button></div>
     <Row label="Title"><input className={field} value={b.title} maxLength={40} onChange={(e) => p({ title: e.target.value })} /></Row>
     {(spec.layout === "two" || spec.layout === "grid") && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!b.wide} onChange={(e) => p({ wide: e.target.checked })} className="h-4 w-4 accent-violet-600" />The whole width</label>}
+    {REMINDABLE.includes(b.type) && <div className="rounded-xl bg-violet-50/60 p-2.5" data-testid="maker-remind">
+      <label className="flex items-center gap-2 text-sm font-semibold text-slate-800"><input type="checkbox" checked={!!b.remind} onChange={(e) => p({ remind: e.target.checked ? { time: b.remind?.time ?? "09:00" } : undefined })} className="h-4 w-4 accent-violet-600" /><Bell className="h-4 w-4 text-violet-600" />Remind me every day</label>
+      {b.remind && <><input type="time" className={`${field} mt-2`} value={b.remind.time} onChange={(e) => e.target.value && p({ remind: { time: e.target.value } })} aria-label="Reminder time" />
+        <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{REMIND_LINE[b.type] ?? "A note at this time."} Only when there's something to say. It comes to your phones and computers with Arise notifications on.</p></>}
+    </div>}
 
     {b.fields && <div><span className={lbl}>{b.type === "photos" ? "Caption and details" : "Fields"}</span>
       <div className="space-y-1.5">{fields.map((f, i) => <div key={f.key} className="rounded-xl border border-slate-100 p-2">
