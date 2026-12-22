@@ -1131,7 +1131,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   useReaderAutoAdd(!!user && sync.loaded && !sync.recovery && !custom && !familySpace, user, "life", (family.sheetsInstalled ?? []).includes("life-reader"), () => {
     const p = officeAppPlugin("life", "life-reader");
     if (p) setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, true) }));
-  });
+  }, () => setKitOpen(`pro:${proAppOf("#/pro?app=reader")}`));
   // Arise Notes used to be an Office app here that opened its own page; it's its own plugin now, inside To Do
   // (shared/superApps.ts). Anyone who had added it keeps it, moved over once.
   const hadNotesOffice = (family.sheetsInstalled ?? []).includes("life-arise-notes");

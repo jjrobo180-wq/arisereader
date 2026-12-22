@@ -42,7 +42,7 @@ function HubLoader({ hub, stage, done, error, manualUrl, manualText }: {
           {manualText} <ArrowRight size={18} />
         </a>
       </> : <>
-        <p className="mt-4 text-sm leading-6 text-slate-600">Arise Reader is coming with you. It's already added to your {name}, in your menu.</p>
+        <p className="mt-4 text-sm leading-6 text-slate-600">Arise Reader is coming with you. It opens right in your {name}, and it's in your menu from now on.</p>
         <div className="relative mt-5 h-2 overflow-hidden rounded-full bg-[#eeedfb]" aria-hidden="true">
           <div className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-[#7c6cf0] to-[#4f46e5] transition-[width] ease-out" style={{ width: `${width}%`, transitionDuration: done ? "280ms" : "1100ms" }} data-testid="hub-loader-bar">
             <span className="absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/50 to-transparent" style={{ animation: "arise-loader-sheen 1.1s ease-in-out infinite" }} />

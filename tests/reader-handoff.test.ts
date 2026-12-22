@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { HANDOFF_STAGES, READER_HANDOFF_KEY, handoffHub, handoffSteps, readHandoffHub, readerAddedKey, readerPluginId, shouldAddReader } from "../shared/readerHandoff";
+import { HANDOFF_STAGES, READER_HANDOFF_KEY, opensReader, handoffHub, handoffSteps, readHandoffHub, readerAddedKey, readerPluginId, shouldAddReader } from "../shared/readerHandoff";
 import { countsAsApp, lifeApps, workApps } from "../shared/todoPlan";
 import { officeAppPlugin } from "../shared/pluginStore";
 
@@ -43,8 +43,8 @@ test("Arise Reader comes with the account: it isn't one of Free's 3", () => {
 });
 
 test("the loading screen is short: three steps, and the bar carries on across both sites", () => {
-  assert.deepEqual(handoffSteps("work"), ["Signing you in", "Adding Arise Reader", "Opening your WorkHub"]);
-  assert.equal(handoffSteps("life")[2], "Opening your LifeHub");
+  assert.deepEqual(handoffSteps("work"), ["Signing you in", "Adding Arise Reader", "Opening Arise Reader in your WorkHub"]);
+  assert.equal(handoffSteps("life")[2], "Opening Arise Reader in your LifeHub");
   assert.equal(HANDOFF_STAGES.reader.to, HANDOFF_STAGES.todo.from, "picks up where it left off");
   assert.equal(HANDOFF_STAGES.todo.to, 100);
   assert.ok(HANDOFF_STAGES.reader.minMs + HANDOFF_STAGES.todo.minMs <= 1000, "short: about a second and a half in all");
@@ -82,4 +82,14 @@ test("the sign-in code is kept from the moment the app starts, so a late or seco
   const handoff = read("client/src/components/AdminDomainHandoff.tsx");
   assert.match(handoff, /const found = adminHandoffCode\(window\.location\.hash\);/);
   assert.match(handoff, /if \(redeeming\?\.code !== code\) redeeming = \{ code, signedIn: completeAdminHandoff\(code\) \};/, "one sign-in per code, shared");
+});
+
+test("arriving from arisereader.com opens the Reader plugin inside the hub", () => {
+  assert.equal(opensReader({ role: "teacher" }), true);
+  assert.equal(opensReader({ role: "parent" }), true);
+  assert.equal(opensReader({ role: "student", isAdmin: true }), true);
+  assert.equal(opensReader({ role: "todo" }), false);
+  assert.match(read("client/src/lib/readerAutoAdd.ts"), /if \(fromReader && opensReader\(user\)\) open\?\.\(\);/);
+  assert.match(read("client/src/pages/TeacherHub.tsx"), /\}, \(\) => setKitOpen\(inHubOf\("#\/pro\?app=reader"\)\)\);/, "WorkHub opens it in the hub");
+  assert.match(read("client/src/pages/AriseTodo.tsx"), /\}, \(\) => setKitOpen\(`pro:\$\{proAppOf\("#\/pro\?app=reader"\)\}`\)\);/, "LifeHub too");
 });

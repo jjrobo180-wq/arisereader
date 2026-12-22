@@ -979,7 +979,7 @@ function TeacherHubPage() {
   useReaderAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, user, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-reader"), () => {
     const p = officeAppPlugin("work", "work-reader");
     if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
-  });
+  }, () => setKitOpen(inHubOf("#/pro?app=reader")));
   const drivePlugin = (workspace as any).driveInstalled ? driveAppPlugin("work") : undefined;
   const dropPlugin = (workspace as any).dropInstalled ? dropAppPlugin("work") : undefined;
   const hubSheets = cleanSpreadsheets(((workspace as any).sheets ?? {})["work-sheets"]);
