@@ -13,10 +13,14 @@ import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import { onMakerToOpen, takeMakerToOpen } from "@/lib/makerOpen";
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import {
-  ACTION_INFO, REMINDABLE, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CORNERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, SURFACES,
-  TEMPLATE_CATEGORIES, THEMES, calc, cleanMakerStore, cleanRecords, cleanSpec, fromTemplate, makerProblems, newBlock,
-  type Block, type BlockType, type MakerRecord, type MakerSpec, type MakerStore, type MField, type QuickAction, type StatDef,
+  ACTION_INFO, REMINDABLE, BLOCK_GROUPS, BLOCK_INFO, BLOCK_TYPES, CALLOUT_TONES, CORNERS, COVERS, FIELD_KEYS, FIELD_LABEL, FIELD_TYPES, FONTS, LAYOUTS, MAKER_CATEGORIES, MAKER_ICONS, MAKER_TEMPLATES, PAGE_LIMITS, SURFACES,
+  TEMPLATE_CATEGORIES, TEXT_STYLES, TEXT_STYLE_INFO, THEMES, allBlocks, blankPage, blocksAt, calc, cleanMakerStore, cleanRecords, cleanSpec, copyBlock, fromTemplate, insertAfter, makerProblems, moveBlock, newBlock,
+  pageFromTableTemplate, pageRows, pathTitles, removeBlock, replaceBlock, withBlocksAt,
+  type Block, type BlockType, type Cover, type MakerRecord, type MakerSpec, type MakerStore, type MField, type QuickAction, type StatDef, type TextStyle,
 } from "@shared/pluginMaker";
+import type { HubTemplateDef } from "@shared/hubTemplates";
+import { forHub, useTemplateCatalog } from "@/components/templates/templateCatalog";
+import { coverStyle, smallPicture } from "./PageView";
 import { CREATOR_CATEGORIES, dollars, priceFromText, priceLabel, priceProblem, sellerGets } from "@shared/creatorStore";
 import MakerRun, { themeStyle, type SetRecords } from "./MakerRun";
 
@@ -80,19 +84,19 @@ export default function MakerApp() {
   }, [user?.isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = (spec: MakerSpec) => setData((d) => ({ ...d, plugins: d.plugins.some((p) => p.id === spec.id) ? d.plugins.map((p) => (p.id === spec.id ? { ...spec, updatedAt: Date.now() } : p)) : [{ ...spec, updatedAt: Date.now() }, ...d.plugins] }));
-  const start = (tid: string | null) => {
-    if (data.plugins.length >= 100) { setMsg("You can keep up to 100 plugins. Delete one to make another."); return; }
-    const spec = fromTemplate(tid);
+  const startSpec = (spec: MakerSpec) => {
+    if (data.plugins.length >= 100) { setMsg("You can keep up to 100 pages and plugins. Delete one to make another."); return; }
     save(spec);
     go({ k: "studio", id: spec.id });
   };
+  const start = (tid: string | null) => startSpec(fromTemplate(tid));
   const recordsOf = (id: string) => data.records[id] ?? [];
   const setRecordsOf = (id: string): SetRecords => (update) => setData((d) => ({ ...d, records: { ...d.records, [id]: cleanRecords(update(d.records[id] ?? [])) } }));
   const spec = screen.k === "studio" || screen.k === "use" ? data.plugins.find((p) => p.id === screen.id) : undefined;
 
   return <div ref={top} className="scroll-mt-24 space-y-5" data-testid="plugin-maker">
     {msg && <p role="status" className="sticky top-2 z-30 rounded-xl bg-[#232139] px-4 py-2.5 text-sm font-semibold text-white shadow-lg">{msg}</p>}
-    {screen.k === "home" && <Home data={data} loaded={loaded} listed={listed} got={got} isAdmin={!!user?.isAdmin} start={start} go={go}
+    {screen.k === "home" && <Home data={data} loaded={loaded} listed={listed} got={got} isAdmin={!!user?.isAdmin} start={start} startSpec={startSpec} go={go}
       remove={(id) => setData((d) => { const { [id]: _r, ...records } = d.records; const { [id]: _l, ...l } = d.listed; return { ...d, plugins: d.plugins.filter((p) => p.id !== id), records, listed: l }; })}
       copy={(id) => { const p = data.plugins.find((x) => x.id === id); if (p) save(cleanSpec({ ...p, id: undefined, name: `${p.name} copy`.slice(0, 40), createdAt: Date.now() })); }} />}
     {screen.k === "studio" && spec && <Studio key={spec.id} spec={spec} save={save} records={recordsOf(spec.id)} setRecords={setRecordsOf(spec.id)} today={today} say={setMsg} back={() => go({ k: "home" })}
@@ -100,7 +104,7 @@ export default function MakerApp() {
       onListed={(cid) => { setData((d) => ({ ...d, listed: { ...d.listed, [spec.id]: cid } })); void loadMarket(); }} native={isNativeApp()} student={student} />}
     {screen.k === "use" && spec && <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><button type="button" className={plain} onClick={() => go({ k: "home" })}><ArrowLeft className="h-4 w-4" />Plugin Maker</button><span className="flex-1" /><button type="button" className={soft} onClick={() => go({ k: "studio", id: spec.id })}><Pencil className="h-4 w-4" />Edit</button></div>
-      <MakerRun spec={spec} records={recordsOf(spec.id)} setRecords={setRecordsOf(spec.id)} today={today} say={setMsg} />
+      <MakerRun spec={spec} records={recordsOf(spec.id)} setRecords={setRecordsOf(spec.id)} today={today} say={setMsg} setSpec={save} />
     </div>}
     {screen.k === "got" && <Got id={screen.id} api={api} today={today} say={setMsg} back={() => go({ k: "home" })} />}
     {screen.k === "check" && <Check_ api={api} today={today} say={setMsg} back={() => go({ k: "home" })} />}
@@ -109,13 +113,18 @@ export default function MakerApp() {
 }
 
 /* ——— Start: templates or blank, and yours ——— */
-function Home({ data, loaded, listed, got, isAdmin, start, go, remove, copy }: {
+function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove, copy }: {
   data: MakerStore; loaded: boolean; listed: Record<string, Listed>; got: Array<{ id: string; handle: string; def: any }>; isAdmin: boolean;
-  start: (tid: string | null) => void; go: (s: Screen) => void; remove: (id: string) => void; copy: (id: string) => void;
+  start: (tid: string | null) => void; startSpec: (s: MakerSpec) => void; go: (s: Screen) => void; remove: (id: string) => void; copy: (id: string) => void;
 }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string>("All");
-  const shown = MAKER_TEMPLATES.filter((t) => (cat === "All" || t.category === cat) && (!q.trim() || `${t.name} ${t.tagline} ${t.line} ${t.category}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const words = q.trim().toLowerCase();
+  // The Templates (Notion-style tables) are here too, and open as a page with their database (merged Dec 22, 2026).
+  const tables = forHub(useTemplateCatalog(), "life");
+  const cats = ["All", "Pages", "Tables", ...TEMPLATE_CATEGORIES.slice(1)];
+  const shown = MAKER_TEMPLATES.filter((t) => (cat === "All" || t.category === cat || (cat === "Pages" && t.layout === "page")) && cat !== "Tables" && (!words || `${t.name} ${t.tagline} ${t.line} ${t.category}`.toLowerCase().includes(words)));
+  const shownTables: HubTemplateDef[] = cat === "All" || cat === "Tables" || cat === "Pages" ? tables.filter((t) => !words || `${t.name} ${t.tagline} ${t.category} ${t.columns.map((c) => c.name).join(" ")}`.toLowerCase().includes(words)) : [];
   const status = (id: string) => { const cid = data.listed[id]; const p = cid ? listed[cid] : undefined;
     if (!p) return null;
     if (p.pending) return { label: "Change being checked", tone: "bg-amber-50 text-amber-800" };
@@ -124,17 +133,20 @@ function Home({ data, loaded, listed, got, isAdmin, start, go, remove, copy }: {
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]">Plugin Maker</p>
         <h1 className={`text-3xl font-black tracking-tight sm:text-4xl ${ink}`}>What do you want to make<span className="text-[#7866e1]">?</span></h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Start from a template and make it yours, or start from nothing. Build it from blocks, give it a look, then use it, or sell it in the Plugin Store.</p></div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A page like Notion, a table, or a plugin: start from a template or from nothing. Type / for any block, drag blocks to move them or put them side by side, then use it, share it, or sell it in the Plugin Store.</p></div>
       {isAdmin && <button type="button" className={soft} onClick={() => go({ k: "check" })} data-testid="maker-check-open"><ShieldCheck className="h-4 w-4" />Plugins to check</button>}
     </header>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <label className="relative sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${field} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${MAKER_TEMPLATES.length} templates`} aria-label="Search templates" /></label>
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]">{TEMPLATE_CATEGORIES.map((c) => <button key={c} type="button" onClick={() => setCat(c)} aria-pressed={cat === c}
+      <label className="relative sm:w-72"><Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={`${field} pl-9`} value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${MAKER_TEMPLATES.length + tables.length} templates`} aria-label="Search templates" /></label>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 [scrollbar-width:none]">{cats.map((c) => <button key={c} type="button" onClick={() => setCat(c)} aria-pressed={cat === c}
         className={`min-h-8 shrink-0 rounded-lg px-3 text-xs font-bold ${cat === c ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-600"}`}>{c}</button>)}</div>
     </div>
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" data-testid="maker-templates">
-      <button type="button" onClick={() => start(null)} className="flex min-h-[11rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] border-2 border-dashed border-violet-200 bg-violet-50/40 p-4 text-center text-violet-700" data-testid="maker-start-blank">
-        <Plus className="h-7 w-7" /><b className="text-sm font-extrabold">Start blank</b><span className="text-xs text-slate-500">Any blocks you want</span></button>
+      <div className="flex min-h-[11rem] flex-col gap-2">
+        <button type="button" onClick={() => startSpec(blankPage())} className="flex flex-1 flex-col items-center justify-center gap-1 rounded-[1.25rem] border-2 border-dashed border-violet-200 bg-violet-50/40 p-4 text-center text-violet-700" data-testid="maker-start-page">
+          <Plus className="h-7 w-7" /><b className="text-sm font-extrabold">Blank page</b><span className="text-xs text-slate-500">Type, or / for any block</span></button>
+        <button type="button" onClick={() => start(null)} className="min-h-10 rounded-xl border border-violet-100 bg-white px-3 text-xs font-bold text-violet-700" data-testid="maker-start-blank">Blank plugin</button>
+      </div>
       {shown.map((t) => { const a = THEMES.find((x) => x.id === t.theme.id)!; return <article key={t.tid} className={`${card} flex flex-col overflow-hidden`}>
         <div className="flex h-20 flex-col gap-1.5 p-3" style={{ background: `color-mix(in srgb, ${t.theme.accent} 14%, white)` }}>
           <Tile icon={t.icon} color={t.theme.accent} size={32} />
@@ -144,7 +156,16 @@ function Home({ data, loaded, listed, got, isAdmin, start, go, remove, copy }: {
           <span className="mt-auto flex items-center pt-2"><span className="text-[11px] font-bold text-slate-400">{t.category}</span><button type="button" className={`${soft} ml-auto min-h-8 px-3 text-xs`} onClick={() => start(t.tid)} data-testid={`maker-use-${t.tid}`}>Use</button></span></div>
       </article>; })}
     </div>
-    {!shown.length && <p className="text-sm text-slate-500">No template matches. Start blank and build it your way.</p>}
+    {shownTables.length > 0 && <section>
+      <h2 className={`mb-2 text-base font-extrabold ${ink}`}>Tables <span className="text-xs font-bold text-slate-400">· a page with a Notion-style database</span></h2>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" data-testid="maker-table-templates">{shownTables.map((t) => <article key={t.id} className={`${card} flex flex-col p-3`}>
+        <span className="flex items-center gap-2"><span className="h-8 w-8 shrink-0 rounded-lg" style={{ background: t.color }} /><b className={`min-w-0 flex-1 text-sm font-extrabold ${ink}`}>{t.name}</b></span>
+        <span className="mt-1 text-xs text-slate-500">{t.tagline}</span>
+        <span className="mt-auto flex items-center pt-2"><span className="truncate text-[11px] font-bold text-slate-400">{t.views.map((v) => v.name).join(" · ")}</span>
+          <button type="button" className={`${soft} ml-auto min-h-8 px-3 text-xs`} onClick={() => startSpec(pageFromTableTemplate(t))} data-testid={`maker-use-table-${t.id}`}>Use</button></span>
+      </article>)}</div>
+    </section>}
+    {!shown.length && !shownTables.length && <p className="text-sm text-slate-500">No template matches. Start with a blank page and build it your way.</p>}
 
     <section>
       <h2 className={`mb-2 text-base font-extrabold ${ink}`}>Yours</h2>
@@ -210,22 +231,59 @@ function Studio({ spec, save, records, setRecords, today, say, back, api, me, se
 }) {
   const [sel, setSel] = useState<string | null>(spec.blocks[0]?.id ?? null);
   const [tab, setTab] = useState<Tab>(spec.blocks.length ? "block" : "add");
-  const [phonePanel, setPhonePanel] = useState(true);
+  const [phonePanel, setPhonePanel] = useState(spec.layout !== "page");
   const [trying, setTrying] = useState(false);
   const history = useRef<MakerSpec[]>([]);
+  const last = useRef({ key: "", at: 0 });
   // Not cleaned while typing (cleaning trims spaces off the end of a word being typed); cleaned on every load.
-  const change = (next: MakerSpec) => { history.current = [...history.current.slice(-29), spec]; save(next); };
-  const undo = () => { const prev = history.current.pop(); if (prev) save(prev); };
-  const block = spec.blocks.find((b) => b.id === sel) ?? null;
-  const setBlock = (b: Block) => change({ ...spec, blocks: spec.blocks.map((x) => (x.id === b.id ? b : x)) });
-  const add = (type: BlockType) => { if (spec.blocks.length >= 24) { say("A plugin can have up to 24 blocks."); return; } const b = newBlock(type, spec.blocks); change({ ...spec, blocks: [...spec.blocks, b] }); setSel(b.id); setTab("block"); };
-  const move = (id: string, by: number) => { const i = spec.blocks.findIndex((b) => b.id === id); const j = i + by; if (i < 0 || j < 0 || j >= spec.blocks.length) return; const blocks = [...spec.blocks]; [blocks[i], blocks[j]] = [blocks[j], blocks[i]]; change({ ...spec, blocks }); };
-  const remove = (id: string) => { change({ ...spec, blocks: spec.blocks.filter((b) => b.id !== id) }); setSel(spec.blocks.find((b) => b.id !== id)?.id ?? null); };
-  const dupe = (b: Block) => { const c = { ...JSON.parse(JSON.stringify(b)), id: `${b.type.slice(0, 5)}${Math.random().toString(36).slice(2, 7)}`, title: `${b.title} 2`.slice(0, 40) }; change({ ...spec, blocks: [...spec.blocks, c] }); setSel(c.id); };
+  // Typing in one block is one step of Undo (`coalesce`), not one step a letter.
+  const change = (next: MakerSpec, coalesce?: string) => {
+    const now = Date.now();
+    if (!coalesce || coalesce !== last.current.key || now - last.current.at > 1500) history.current = [...history.current.slice(-49), spec];
+    last.current = { key: coalesce ?? "", at: now };
+    save(next);
+  };
+  const undo = () => { const prev = history.current.pop(); last.current = { key: "", at: 0 }; if (prev) save(prev); };
+  // On a page, the Studio works on the page that's open (a page inside a page has its own blocks).
+  const page = spec.layout === "page";
+  const [path, setPathState] = useState<string[]>([]);
+  const okPath = blocksAt(spec.blocks, path) ? path : [];
+  const cur = blocksAt(spec.blocks, okPath) ?? spec.blocks;
+  const flat = allBlocks(spec.blocks);
+  const setPath = (p: string[]) => { setPathState(p); setSel(null); };
+  const setCur = (fn: (l: Block[]) => Block[], coalesce?: string) => change({ ...spec, blocks: withBlocksAt(spec.blocks, okPath, fn) }, coalesce);
+  const block = flat.find((b) => b.id === sel) ?? null;
+  const setBlock = (b: Block) => change({ ...spec, blocks: replaceBlock(spec.blocks, b) }, `b-${b.id}`);
+  const add = (type: BlockType) => {
+    if (flat.length >= PAGE_LIMITS.total) { say(`A page can have up to ${PAGE_LIMITS.total} blocks.`); return; }
+    if (cur.length >= (page ? PAGE_LIMITS.top : 24)) { say(page ? `A page can have up to ${PAGE_LIMITS.top} blocks. Put some in a page inside it.` : "A plugin can have up to 24 blocks. Make it a page to have more."); return; }
+    const b = newBlock(type, flat);
+    setCur((l) => insertAfter(l, l.some((x) => x.id === sel) ? sel : l[l.length - 1]?.id ?? null, b));
+    setSel(b.id); setTab("block");
+  };
+  const move = (id: string, by: number) => {
+    const rows = pageRows(cur); const r = rows.findIndex((row) => row.some((b) => b.id === id));
+    const target = by < 0 ? rows[r - 1]?.[0] : rows[r + 1]?.[rows[r + 1].length - 1];
+    if (r < 0 || !target) return;
+    setCur((l) => moveBlock(l, id, target.id, by < 0 ? "before" : "after"));
+  };
+  const remove = (id: string) => { setCur((l) => removeBlock(l, id)); setSel(null); };
+  const dupe = (b: Block) => { const c = copyBlock(b); c.title = b.title ? `${b.title} 2`.slice(0, 40) : ""; setCur((l) => insertAfter(l, b.id, c)); setSel(c.id); };
+  /** Into a page that sits on this page, or up to the page around this one. */
+  const moveTo = (b: Block, where: string | "up") => {
+    const { beside: _b, ...moving } = b;
+    const without = withBlocksAt(spec.blocks, okPath, (l) => removeBlock(l, b.id));
+    const next = where === "up" ? withBlocksAt(without, okPath.slice(0, -1), (l) => insertAfter(l, okPath[okPath.length - 1], moving as Block))
+      : withBlocksAt(without, [...okPath, where], (l) => [...l, moving as Block]);
+    change({ ...spec, blocks: next }); setSel(null);
+    say(where === "up" ? "Moved up a page." : "Moved into that page.");
+  };
 
-  const tabs: Array<[Tab, string]> = [["add", "Add"], ["block", "Block"], ["look", "Look"], ["layout", "Layout & buttons"], ["details", "Name & icon"], ...(!student ? [["sell", "Sell"] as [Tab, string]] : [])];
+  const tabs: Array<[Tab, string]> = [["add", "Add"], ["block", "Block"], ["look", "Style"], ["layout", "Layout & buttons"], ["details", "Name & icon"], ...(!student ? [["sell", "Sell"] as [Tab, string]] : [])];
   const panel = (which: Tab) => which === "add" ? <Library add={add} />
-    : which === "block" ? (block ? <BlockSettings b={block} spec={spec} set={setBlock} move={(by) => move(block.id, by)} remove={() => remove(block.id)} dupe={() => dupe(block)} /> : <p className="text-sm text-slate-500">Tap a block in your plugin to change it, or add one.</p>)
+    : which === "block" ? (block ? <BlockSettings b={block} spec={{ ...spec, blocks: flat }} set={setBlock} move={(by) => move(block.id, by)} remove={() => remove(block.id)} dupe={() => dupe(block)}
+        pages={page ? cur.filter((x) => x.type === "page" && x.id !== block.id) : []} canGoUp={page && okPath.length > 0} moveTo={(w) => moveTo(block, w)} openPage={block.type === "page" ? () => setPath([...okPath, block.id]) : undefined} />
+      : <p className="text-sm text-slate-500">{page ? "Click a line to type, or tap a block's handle to change it. Type / for any block." : "Tap a block in your plugin to change it, or add one."}</p>)
     : which === "look" ? <LookSettings spec={spec} change={change} />
     : which === "layout" ? <LayoutSettings spec={spec} change={change} />
     : which === "details" ? <Details spec={spec} change={change} />
@@ -240,7 +298,7 @@ function Studio({ spec, save, records, setRecords, today, say, back, api, me, se
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className={`${plain} px-2.5`} onClick={back} aria-label="Back to Plugin Maker"><ArrowLeft className="h-4 w-4" /></button>
       <Tile icon={spec.icon} color={spec.theme.accent} size={34} />
-      <span className="min-w-0 flex-1"><span className="block text-[11px] font-extrabold uppercase tracking-[.16em] text-[#7869d7]">Plugin Maker · Studio</span><b className={`block truncate text-base font-extrabold ${ink}`}>{spec.name}</b></span>
+      <span className="min-w-0 flex-1"><span className="block text-[11px] font-extrabold uppercase tracking-[.16em] text-[#7869d7]">{page ? `Page${okPath.length ? ` · ${pathTitles(spec.blocks, okPath).join(" / ")}` : ""}` : "Plugin Maker · Studio"}</span><b className={`block truncate text-base font-extrabold ${ink}`}>{spec.name}</b></span>
       <button type="button" className={`${plain} px-2.5`} onClick={undo} disabled={!history.current.length} aria-label="Undo"><Undo2 className="h-4 w-4" /><span className="hidden sm:inline">Undo</span></button>
       <button type="button" className={plain} onClick={() => setTrying(true)} data-testid="maker-try"><Eye className="h-4 w-4" />Try it</button>
       {!student && <button type="button" className={primary} onClick={() => { setTab("sell"); setPhonePanel(true); }} data-testid="maker-sell-open"><Store className="h-4 w-4" />Price & submit</button>}
@@ -253,7 +311,8 @@ function Studio({ spec, save, records, setRecords, today, say, back, api, me, se
     <div className="grid gap-3 lg:grid-cols-[13.5rem_minmax(0,1fr)_19rem]">
       <aside className={`${card} hidden max-h-[calc(100vh-12rem)] overflow-y-auto p-3 lg:block`}><p className={lbl}>Add a block</p><Library add={add} compact /></aside>
       <div className="min-w-0 rounded-[1.25rem] border border-[#ececf2] bg-[repeating-linear-gradient(0deg,#fbfbfe_0_19px,#f1f0f7_19px_20px)] p-3 sm:p-4">
-        <MakerRun spec={spec} records={records} setRecords={setRecords} today={today} say={say} edit={{ selected: sel, onSelect: (id) => { setSel(id); setTab("block"); } }} />
+        <MakerRun spec={spec} records={records} setRecords={setRecords} today={today} say={say}
+          edit={{ selected: sel, onSelect: (id) => { setSel(id); const b = flat.find((x) => x.id === id); if (!page || !b || !["text", "toggle", "callout", "image"].includes(b.type)) setTab("block"); }, ...(page ? { path: okPath, setPath, setBlocks: setCur } : {}) }} />
       </div>
       <aside className={`${card} hidden max-h-[calc(100vh-12rem)] overflow-y-auto p-3 lg:block`}>{tabBar(tabs.filter(([k]) => k !== "add"))}<div className="mt-3">{panel(tab === "add" ? "block" : tab)}</div></aside>
     </div>
@@ -281,7 +340,11 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => <la
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 const sel = (value: string, onChange: (v: string) => void, options: Array<[string, string]>, label: string) => <select className={field} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
 
-function BlockSettings({ b, spec, set, move, remove, dupe }: { b: Block; spec: MakerSpec; set: (b: Block) => void; move: (by: number) => void; remove: () => void; dupe: () => void }) {
+function BlockSettings({ b, spec, set, move, remove, dupe, pages = [], canGoUp, moveTo, openPage }: {
+  b: Block; spec: MakerSpec; set: (b: Block) => void; move: (by: number) => void; remove: () => void; dupe: () => void;
+  /** On a page: pages on this page to move the block into, whether it can go up a page, and opening a page block. */
+  pages?: Block[]; canGoUp?: boolean; moveTo?: (where: string | "up") => void; openPage?: () => void;
+}) {
   const p = (patch: Partial<Block>) => set({ ...b, ...patch });
   const fields = b.fields ?? [];
   const fieldOpts = (types?: MField["type"][]) => [["", "None"] as [string, string], ...fields.filter((f) => !types || types.includes(f.type)).map((f) => [f.key, f.label] as [string, string])];
@@ -291,7 +354,13 @@ function BlockSettings({ b, spec, set, move, remove, dupe }: { b: Block; spec: M
     <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-700"><I className="h-4 w-4" aria-hidden /></span><b className={`flex-1 text-sm ${ink}`}>{BLOCK_INFO[b.type].name}</b>
       <button type="button" className={`${plain} min-h-8 px-2`} onClick={() => move(-1)} aria-label="Move up"><ArrowUp className="h-4 w-4" /></button><button type="button" className={`${plain} min-h-8 px-2`} onClick={() => move(1)} aria-label="Move down"><ArrowDown className="h-4 w-4" /></button>
       <button type="button" className={`${plain} min-h-8 px-2`} onClick={dupe} aria-label="Copy block"><Copy className="h-4 w-4" /></button><button type="button" className={`${plain} min-h-8 px-2 text-rose-600`} onClick={remove} aria-label="Delete block"><Trash2 className="h-4 w-4" /></button></div>
-    <Row label="Title"><input className={field} value={b.title} maxLength={40} onChange={(e) => p({ title: e.target.value })} /></Row>
+    {!["text", "callout", "divider", "image"].includes(b.type) && <Row label={b.type === "toggle" ? "Shows" : b.type === "page" ? "Page name" : "Title"}><input className={field} value={b.title} maxLength={b.type === "toggle" ? 120 : 40} onChange={(e) => p({ title: e.target.value })} /></Row>}
+    <PageBlockSettings b={b} p={p} openPage={openPage} />
+    {spec.layout === "page" && <div className="space-y-2 rounded-xl bg-slate-50 p-2.5">
+      <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!b.beside} onChange={(e) => p({ beside: e.target.checked || undefined })} className="h-4 w-4 accent-violet-600" data-testid="maker-beside" />Beside the block before it (columns)</label>
+      <p className="text-[11px] text-slate-400">Or drag its handle onto the right side of another block. Up to three side by side; on a phone they stack.</p>
+      {moveTo && (pages.length > 0 || canGoUp) && sel("", (v) => { if (v) moveTo(v); }, [["", "Move to another page…"], ...(canGoUp ? [["up", "Up to the page around this one"] as [string, string]] : []), ...pages.map((x) => [x.id, `Into ${x.title || "Untitled"}`] as [string, string])], "Move to a page")}
+    </div>}
     {(spec.layout === "two" || spec.layout === "grid") && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!b.wide} onChange={(e) => p({ wide: e.target.checked })} className="h-4 w-4 accent-violet-600" />The whole width</label>}
     {REMINDABLE.includes(b.type) && <div className="rounded-xl bg-violet-50/60 p-2.5" data-testid="maker-remind">
       <label className="flex items-center gap-2 text-sm font-semibold text-slate-800"><input type="checkbox" checked={!!b.remind} onChange={(e) => p({ remind: e.target.checked ? { time: b.remind?.time ?? "09:00" } : undefined })} className="h-4 w-4 accent-violet-600" /><Bell className="h-4 w-4 text-violet-600" />Remind me every day</label>
@@ -358,6 +427,35 @@ function BlockSettings({ b, spec, set, move, remove, dupe }: { b: Block; spec: M
   </div>;
 }
 
+/** Settings for page blocks: a text block's style, a callout's icon and color, a picture, a page, a database. */
+function PageBlockSettings({ b, p, openPage }: { b: Block; p: (patch: Partial<Block>) => void; openPage?: () => void }) {
+  const file = useRef<HTMLInputElement>(null);
+  if (b.type === "text") return <div className="space-y-2">
+    <div><span className={lbl}>Style</span><div className="grid grid-cols-4 gap-1">{TEXT_STYLES.map((st) => <button key={st} type="button" aria-pressed={b.style === st} title={TEXT_STYLE_INFO[st].name} onClick={() => p({ style: st as TextStyle })}
+      className={`min-h-9 rounded-lg text-xs font-black ${b.style === st ? "bg-[#232139] text-white" : "bg-slate-100 text-slate-600"}`}>{TEXT_STYLE_INFO[st].mark}</button>)}</div></div>
+    <p className="text-[11px] text-slate-400">Shortcuts as you type: # heading, - list, 1. numbered, [] to-do, &gt; quote, / any block.</p>
+  </div>;
+  if (b.type === "callout") return <div className="space-y-2">
+    <Row label="Color">{sel(b.tone ?? "accent", (v) => p({ tone: v as Block["tone"] }), CALLOUT_TONES.map((t) => [t, t === "accent" ? "Theme" : t[0].toUpperCase() + t.slice(1)]), "Color")}</Row>
+    <div><span className={lbl}>Icon</span><div className="grid max-h-36 grid-cols-8 gap-1 overflow-y-auto">{MAKER_ICONS.map((ic) => { const I = kitIcon(ic); return <button key={ic} type="button" aria-pressed={b.icon === ic} aria-label={ic} onClick={() => p({ icon: ic })}
+      className={`grid h-8 place-items-center rounded-lg ${b.icon === ic ? "bg-[#232139] text-white" : "bg-slate-50 text-slate-600"}`}><I className="h-4 w-4" aria-hidden /></button>; })}</div></div>
+  </div>;
+  if (b.type === "image") return <div className="space-y-2">
+    <input ref={file} type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; const d = await smallPicture(f); if (d) p({ img: d }); }} />
+    <button type="button" className={soft} onClick={() => file.current?.click()}>{b.img ? "Change the picture" : "Add a picture"}</button>
+    <Row label="Caption"><input className={field} value={b.caption ?? ""} maxLength={140} onChange={(e) => p({ caption: e.target.value })} /></Row>
+    <p className="text-[11px] text-slate-400">Pictures are made smaller to keep in the page (up to {PAGE_LIMITS.images} a page).</p>
+  </div>;
+  if (b.type === "page") return <div className="space-y-2">
+    {openPage && <button type="button" className={primary} onClick={openPage} data-testid="maker-open-page">Open this page</button>}
+    <div><span className={lbl}>Icon</span><div className="grid max-h-36 grid-cols-8 gap-1 overflow-y-auto">{MAKER_ICONS.map((ic) => { const I = kitIcon(ic); return <button key={ic} type="button" aria-pressed={b.icon === ic} aria-label={ic} onClick={() => p({ icon: ic })}
+      className={`grid h-8 place-items-center rounded-lg ${b.icon === ic ? "bg-[#232139] text-white" : "bg-slate-50 text-slate-600"}`}><I className="h-4 w-4" aria-hidden /></button>; })}</div></div>
+  </div>;
+  if (b.type === "database") return <p className="rounded-xl bg-violet-50 p-2.5 text-xs leading-5 text-violet-800">Change its columns, views (table, board, calendar, cards), formulas and totals right in the table. Rows you add are kept with the page.</p>;
+  if (b.type === "toggle") return <Row label="What it opens to"><textarea className={`${field} min-h-[6rem] py-2`} value={b.text ?? ""} onChange={(e) => p({ text: e.target.value })} /></Row>;
+  return null;
+}
+
 function StatsSettings({ b, others, set }: { b: Block; others: Block[]; set: (s: StatDef[]) => void }) {
   const stats = b.stats ?? [];
   const whats = (of?: Block): Array<[StatDef["what"], string]> => !of ? [["count", "How many"]]
@@ -411,11 +509,19 @@ function LookSettings({ spec, change }: { spec: MakerSpec; change: (s: MakerSpec
 function LayoutSettings({ spec, change }: { spec: MakerSpec; change: (s: MakerSpec) => void }) {
   const acts = spec.actions;
   const setActs = (a: QuickAction[]) => change({ ...spec, actions: a });
-  const fits = (k: QuickAction["kind"]) => spec.blocks.filter((b) => k === "open" || ACTION_INFO[k].needs.includes(b.type));
+  const fits = (k: QuickAction["kind"]) => allBlocks(spec.blocks).filter((b) => k === "open" || ACTION_INFO[k].needs.includes(b.type));
+  // Leaving a page keeps every block only while it fits a plugin's 24.
+  const tooBig = spec.layout === "page" && spec.blocks.length > 24;
   const iconFor: Record<QuickAction["kind"], string> = { add: "Plus", reset: "RotateCcw", random: "Shuffle", share: "Send", open: "ArrowRight" };
   return <div className="space-y-4" data-testid="maker-layout">
-    <div><span className={lbl}>Layout</span><div className="grid grid-cols-2 gap-1.5">{(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>).map((k) => <button key={k} type="button" aria-pressed={spec.layout === k} onClick={() => change({ ...spec, layout: k })}
-      className={`rounded-xl border p-2.5 text-left ${spec.layout === k ? "border-[#232139] bg-slate-50" : "border-slate-100"}`}><b className="block text-xs">{LAYOUTS[k]}</b><span className="text-[11px] text-slate-500">{k === "stack" ? "Blocks one under another" : k === "two" ? "Side by side on wide screens" : k === "tabs" ? "Each block is a tab" : "Tiles, like a dashboard"}</span></button>)}</div></div>
+    <div><span className={lbl}>Layout</span><div className="grid grid-cols-2 gap-1.5">{(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>).map((k) => <button key={k} type="button" aria-pressed={spec.layout === k} disabled={tooBig && k !== "page"} onClick={() => change({ ...spec, layout: k })}
+      className={`rounded-xl border p-2.5 text-left disabled:opacity-40 ${spec.layout === k ? "border-[#232139] bg-slate-50" : "border-slate-100"}`}><b className="block text-xs">{LAYOUTS[k]}</b><span className="text-[11px] text-slate-500">{k === "page" ? "Like Notion: write, drag, columns" : k === "stack" ? "Blocks one under another" : k === "two" ? "Side by side on wide screens" : k === "tabs" ? "Each block is a tab" : "Tiles, like a dashboard"}</span></button>)}</div>
+      {tooBig && <p className="mt-1 text-[11px] text-slate-400">This page has more than 24 blocks, so it stays a page.</p>}</div>
+    {spec.layout === "page" && <div className="space-y-3" data-testid="maker-page-look">
+      <div><span className={lbl}>Cover</span><div className="grid grid-cols-4 gap-1.5">{(Object.keys(COVERS) as Cover[]).map((c) => { const st = coverStyle(c, spec.theme.accent); return <button key={c} type="button" aria-pressed={(spec.cover ?? "none") === c} onClick={() => change({ ...spec, cover: c === "none" ? undefined : c })}
+        className={`overflow-hidden rounded-xl border text-[11px] font-bold ${(spec.cover ?? "none") === c ? "border-[#232139]" : "border-slate-100"}`}><span className="block h-7 bg-slate-50" style={st ?? undefined} /><span className="block py-1">{COVERS[c]}</span></button>; })}</div></div>
+      <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!!spec.wide} onChange={(e) => change({ ...spec, wide: e.target.checked || undefined })} className="h-4 w-4 accent-violet-600" />Full width</label>
+    </div>}
     <div><span className={lbl}>Buttons on top (up to 4)</span>
       {acts.map((a, i) => <div key={i} className="mb-1.5 space-y-1.5 rounded-xl border border-slate-100 p-2">
         <div className="flex gap-1.5"><input className={field} value={a.label} maxLength={18} onChange={(e) => setActs(acts.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} aria-label="Button words" />

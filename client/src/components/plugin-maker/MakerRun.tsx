@@ -7,9 +7,10 @@ import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Pause, 
 import { kitIcon } from "@/components/plugin-kit/kitIcons";
 import { isNativeApp, openOutside } from "@/lib/nativeApp";
 import {
-  BLOCK_INFO, THEMES, calc, chartBars, dayAdd, dayValue, dueLabel, dueOf, shareText, statValue, streak,
+  BLOCK_INFO, PAGE_BLOCKS, THEMES, allBlocks, blocksAt, calc, chartBars, dayAdd, dayValue, dueLabel, dueOf, replaceBlock, shareText, statValue, streak,
   type Block, type MField, type MakerRecord, type MakerSpec, type QuickAction,
 } from "@shared/pluginMaker";
+import { PageBlock, PageBody, PageTop, type PageEdit } from "./PageView";
 
 export type SetRecords = (update: (all: MakerRecord[]) => MakerRecord[]) => void;
 const rid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -42,25 +43,32 @@ const money = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString("en-
 const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Shared between blocks: which add box is open, and a message. */
-type Ctx = { spec: MakerSpec; recs: MakerRecord[]; set: SetRecords; today: string; adding: string | null; setAdding: (b: string | null) => void; say: (m: string) => void; demo?: boolean };
+type Ctx = { spec: MakerSpec; flat: Block[]; recs: MakerRecord[]; set: SetRecords; today: string; adding: string | null; setAdding: (b: string | null) => void; say: (m: string) => void; demo?: boolean };
 
-export default function MakerRun({ spec, records, setRecords, today, say, edit }: {
+export default function MakerRun({ spec, records, setRecords, today, say, edit, setSpec }: {
   spec: MakerSpec; records: MakerRecord[]; setRecords: SetRecords; today: string; say: (m: string) => void;
-  /** In the Studio: the picked block, and picking one. */
-  edit?: { selected: string | null; onSelect: (id: string) => void };
+  /** In the Studio: the picked block, and picking one; on a page also the page open (path) and changing its blocks. */
+  edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"] };
+  /** Keeps a change to the plugin itself (a database's columns and views) where it's theirs to change. */
+  setSpec?: (s: MakerSpec) => void;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [tab, setTab] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  const ctx: Ctx = { spec, recs: records, set: setRecords, today, adding, setAdding, say };
+  const flat = useMemo(() => allBlocks(spec.blocks), [spec.blocks]);
+  const ctx: Ctx = { spec, flat, recs: records, set: setRecords, today, adding, setAdding, say };
+  const [ownPath, setOwnPath] = useState<string[]>([]);
+  const path = edit?.path ?? ownPath;
+  const setPath = edit?.setPath ?? setOwnPath;
+  const saveBlock = edit?.setBlocks ? (b: Block) => edit.setBlocks!((l) => replaceBlock(l, b)) : setSpec ? (b: Block) => setSpec({ ...spec, blocks: replaceBlock(spec.blocks, b) }) : undefined;
   const refs = useRef<Record<string, HTMLDivElement | null>>({});
   const blocks = spec.blocks;
   const tabIndex = Math.min(tab, Math.max(0, blocks.length - 1));
   useEffect(() => { if (edit?.selected && spec.layout === "tabs") { const i = blocks.findIndex((b) => b.id === edit.selected); if (i >= 0) setTab(i); } }, [edit?.selected, spec.layout, blocks]);
 
   const run = (a: QuickAction) => {
-    const b = blocks.find((x) => x.id === a.block);
-    const focus = () => { const i = blocks.findIndex((x) => x.id === a.block); if (spec.layout === "tabs" && i >= 0) setTab(i); window.setTimeout(() => refs.current[a.block]?.scrollIntoView({ behavior: "smooth", block: "center" }), 30); };
+    const b = flat.find((x) => x.id === a.block);
+    const focus = () => { const i = blocks.findIndex((x) => x.id === a.block); if (spec.layout === "tabs" && i >= 0) setTab(i); window.setTimeout(() => (refs.current[a.block] ?? document.querySelector(`[data-page-block="${a.block}"]`))?.scrollIntoView({ behavior: "smooth", block: "center" }), 30); };
     if (a.kind === "share") {
       const text = shareText(spec, records, today);
       if (navigator.share) void navigator.share({ title: spec.name, text }).catch(() => {});
@@ -92,6 +100,25 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit }
   </div>;
   const draw = (b: Block) => wrap(b, <BlockView b={b} ctx={ctx} />);
   const grid = spec.layout === "two" ? "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))]" : spec.layout === "grid" ? "grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))]" : "flex flex-col gap-3";
+
+  const actionButtons = spec.actions.length > 0 ? <div className="flex flex-wrap gap-1.5">{spec.actions.map((a, i) => <button key={i} type="button" onClick={() => run(a)} className={i ? btnS : btnA} data-testid="maker-action"><Icon name={a.icon} className="h-4 w-4" />{a.label}</button>)}</div> : null;
+  if (spec.layout === "page") {
+    const here = blocksAt(spec.blocks, path);
+    const okPath = here ? path : [];
+    const list = here ?? spec.blocks;
+    const trail = okPath.map((id, i) => { const b = blocksAt(spec.blocks, okPath.slice(0, i))?.find((x) => x.id === id); return { id, title: b?.title ?? "", icon: b?.icon ?? "FileText" }; });
+    return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
+      <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
+        <div className={spec.wide ? "" : "mx-auto max-w-[46rem]"}>
+          <PageTop spec={spec} trail={trail} onCrumb={(d) => setPath(okPath.slice(0, d))} actions={!trail.length ? <div className="ml-auto pb-1">{actionButtons}</div> : null} />
+          {picked && <div role="status" className={`${box} mb-3 flex items-center gap-3 px-4 py-3`}><Shuffle className="h-4 w-4 shrink-0 text-[var(--mk-a)]" /><b className="min-w-0 flex-1 text-[15px]">{picked}</b><button type="button" className={btnG} onClick={() => setPicked(null)} aria-label="Close"><X className="h-4 w-4" /></button></div>}
+          <PageBody key={okPath.join("/")} blocks={list} recs={records} set={setRecords} openPage={(id) => setPath([...okPath, id])} saveBlock={saveBlock}
+            edit={edit?.setBlocks ? { selected: edit.selected, onSelect: edit.onSelect, setBlocks: edit.setBlocks } : undefined}
+            renderPlugin={(b) => <div ref={(el) => { refs.current[b.id] = el; }}><BlockView b={b} ctx={ctx} /></div>} />
+        </div>
+      </div>
+    </div>;
+  }
 
   return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
     <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
@@ -134,6 +161,11 @@ function BlockView({ b, ctx }: { b: Block; ctx: Ctx }) {
     case "notes": return <Notes b={b} ctx={ctx} />;
     case "calculator": return <CalcBlock b={b} ctx={ctx} />;
     case "links": return <Links b={b} />;
+    default:
+      // Page blocks in a plugin that isn't a page: shown one under another (a page inside shows its blocks in a box).
+      if (b.type === "page") return <section className={`${box} p-3`}><Title b={b} /><div className="space-y-2">{(b.blocks ?? []).map((x) => <BlockView key={x.id} b={x} ctx={ctx} />)}</div></section>;
+      if ((PAGE_BLOCKS as readonly string[]).includes(b.type)) return <PageBlock b={b} recs={ctx.recs} set={ctx.set} renderPlugin={(x) => <BlockView b={x} ctx={ctx} />} />;
+      return null;
   }
 }
 
@@ -142,7 +174,7 @@ function Stats({ b, ctx }: { b: Block; ctx: Ctx }) {
   const list = b.stats ?? [];
   if (!list.length) return <div className={`${box} p-4 text-[13px] text-[var(--mk-sub)]`}>{b.title}: pick what to count in its settings.</div>;
   return <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(4, list.length)}, minmax(0,1fr))` }}>
-    {list.map((s, i) => { const of = ctx.spec.blocks.find((x) => x.id === s.of); const v = statValue(s, ctx.spec.blocks, ctx.recs, ctx.today);
+    {list.map((s, i) => { const of = ctx.flat.find((x) => x.id === s.of); const v = statValue(s, ctx.flat, ctx.recs, ctx.today);
       const isMoney = s.what === "sum" && of?.fields?.find((f) => f.key === (s.field ?? of.sumField))?.type === "money";
       return <div key={i} className="rounded-[calc(var(--mk-r)*0.8)] bg-[var(--mk-soft)] px-3 py-2.5"><span className="block truncate text-[11.5px] font-bold text-[var(--mk-sub)]">{s.label}</span>
         <b className="text-[22px] font-black leading-tight text-[var(--mk-a)]">{isMoney ? money(v) : fmt(v)}{s.what === "streak" ? <span className="text-[13px] font-bold"> d</span> : null}</b></div>; })}
@@ -218,7 +250,7 @@ function Rows({ b, ctx }: { b: Block; ctx: Ctx }) {
     const a = b.rowAction!;
     ctx.set((all) => all.map((x) => (x.id !== r.id ? x : { ...x, v: { ...x.v, ...(a.kind === "done" ? { done: x.v.done !== true } : a.kind === "today" ? { [a.field!]: ctx.today } : { [a.field!]: (Number(x.v[a.field!]) || 0) + 1 }) } })));
     // A tracker in the same plugin counts it too (watering a plant adds to Waterings).
-    const tr = ctx.spec.blocks.find((x) => x.type === "tracker");
+    const tr = ctx.flat.find((x) => x.type === "tracker");
     if (a.kind === "today" && tr) ctx.set((all) => { const id = `d-${tr.id}-${ctx.today}`; const had = all.find((x) => x.id === id); return had ? all.map((x) => (x.id === id ? { ...x, v: { n: (Number(x.v.n) || 0) + 1 } } : x)) : [...all, { id, b: tr.id, d: ctx.today, v: { n: 1 }, at: Date.now() }]; });
   };
   const sub = (r: MakerRecord) => fields.slice(1).map((f) => show(f, r.v[f.key])).filter(Boolean).join(" · ");
@@ -430,7 +462,7 @@ function Countdown({ b, ctx }: { b: Block; ctx: Ctx }) {
 
 /* ——— Chart ——— */
 function Chart({ b, ctx }: { b: Block; ctx: Ctx }) {
-  const bars = chartBars(b, ctx.spec.blocks, ctx.recs, ctx.today);
+  const bars = chartBars(b, ctx.flat, ctx.recs, ctx.today);
   const max = Math.max(1, ...bars.map((x) => x.value));
   const total = bars.reduce((n, x) => n + x.value, 0);
   return <section className={`${box} p-3`}>
