@@ -90,6 +90,14 @@ export async function speak(text: string): Promise<void> {
   await sayAI(words, { fastStart: true });
 }
 
+/** The iPhone's own voice, for when the AI voice can't be reached (the Road trip games in a dead zone, so a game in
+ *  the car never goes silent). False where there's no such voice (the website keeps to the AI voice). */
+export async function speakOnDevice(text: string): Promise<boolean> {
+  const words = speakable(text);
+  if (!words || voiceSupport() !== "iphone") return false;
+  try { await plugin()?.speak?.({ text: words }); return true; } catch { return false; }
+}
+
 export function stopSpeaking(): void {
   if (voiceSupport() === "iphone") { plugin()?.stopSpeaking?.().catch(() => {}); return; }
   stopAiVoice();

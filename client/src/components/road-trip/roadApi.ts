@@ -1,9 +1,9 @@
 // The Road trip games' calls to the server (server/roadTrip.ts) and the little sounds they make.
 import { API_BASE } from "@/lib/queryClient";
 import type { RoadMode, RoadQ } from "@shared/arcade/roadTrip";
-import type { RoadTheme, Story } from "@shared/arcade/roadside";
+import type { Pin, RoadTheme, Story } from "@shared/arcade/roadside";
 
-export type ApiErr = { status: number; message: string; code?: string };
+export type ApiErr = { status: number; message: string; code?: string; /** Roadside History's map pins, sent even when there's no story. */ pins?: Pin[] };
 async function post<T>(token: string | null, path: string, body: unknown): Promise<T> {
   let res: Response;
   try {
@@ -12,13 +12,13 @@ async function post<T>(token: string | null, path: string, body: unknown): Promi
     throw { status: 0, message: "No connection right now." } as ApiErr;
   }
   const j: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw { status: res.status, message: String(j?.message || "That didn't work. Try again."), code: j?.code } as ApiErr;
+  if (!res.ok) throw { status: res.status, message: String(j?.message || "That didn't work. Try again."), code: j?.code, ...(Array.isArray(j?.pins) ? { pins: j.pins } : {}) } as ApiErr;
   return j as T;
 }
-export const freshPack = (token: string | null, mode: RoadMode, difficulty: string, avoid: string[]) =>
-  post<{ questions: RoadQ[] }>(token, "/api/road-trip/pack", { mode, difficulty, avoid }).then((j) => (Array.isArray(j.questions) ? j.questions : []));
-export const nextStory = (token: string | null, body: { lat: number; lon: number; themes: RoadTheme[]; lastTheme: RoadTheme | null; told: string[]; long: boolean; more?: string; sources?: string[] }) =>
-  post<{ story: Story; where: { town: string; county: string; state: string } }>(token, "/api/road-trip/story", body);
+export const freshPack = (token: string | null, mode: RoadMode, difficulty: string, avoid: string[], cats: string[] = []) =>
+  post<{ questions: RoadQ[] }>(token, "/api/road-trip/pack", { mode, difficulty, avoid, cats }).then((j) => (Array.isArray(j.questions) ? j.questions : []));
+export const nextStory = (token: string | null, body: { lat: number; lon: number; heading: number | null; themes: RoadTheme[]; lastTheme: RoadTheme | null; told: string[]; long: boolean; more?: string; sources?: string[] }) =>
+  post<{ story: Story; where: { town: string; county: string; state: string }; pins?: Pin[] }>(token, "/api/road-trip/story", body);
 
 // Short chimes (Web Audio), so a right or wrong answer is heard without looking.
 let ctx: AudioContext | null = null;

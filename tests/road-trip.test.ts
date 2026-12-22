@@ -3,16 +3,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  ROAD_GAMES, STARTER, askLine, cleanPack, commandOf, isRight, normAnswer, numberWords, playersFrom, pointsFor, scoreWords,
-  startingQuestions, triesFor, winnerWords, type RoadQ,
+  ALL_TAGS, MIX_ORDER, ROAD_GAMES, RULES, RULES_WORDS, STARTER, askLine, cleanPack, commandOf, hintLine, hintOf, isRight, normAnswer, numberWords, packPrompt, playersFrom,
+  pointWords, pointsFor, retryLine, scoreWords, startingQuestions, tagsOf, triesFor, winnerWords, type RoadQ,
 } from "../shared/arcade/roadTrip";
-import { cleanStory, milesBetween, nextTheme, placeWords, roughFix, storyPrompt, timeForStory } from "../shared/arcade/roadside";
+import { CATEGORIES, CATEGORY, CATEGORY_GROUPS, catsWords, categoriesFor, cleanCats, modesForCats } from "../shared/arcade/roadCategories";
+import { sayYears, yearWords } from "../shared/spokenYears";
+import { bearingTo, cleanStory, headingBetween, milesBetween, nextTheme, placeNote, placeWords, pointAhead, roughFix, storyPrompt, timeForStory } from "../shared/arcade/roadside";
 import { HUB_GAMES, HUB_SHELF_ORDER, GAME_SHELF, gamePluginId } from "../shared/arcade/hubArcade";
 import { PLUGINS, pluginTier } from "../shared/pluginStore";
 import { coverScene } from "../shared/arcade/covers";
 import { registerRoadTripRoutes, wikiAround } from "../server/roadTrip";
 
-const q = (over: Partial<RoadQ>): RoadQ => ({ id: "x", mode: "history", prompt: "Q?", clues: [], hint: "", answer: "", aliases: [], fact: "", ...over });
+const q = (over: Partial<RoadQ>): RoadQ => ({ id: "x", mode: "history", prompt: "Q?", clues: [], hint: "", answer: "", aliases: [], fact: "", cats: [], ...over });
 
 test("answers said out loud are understood, the way a speech recognizer writes them", () => {
   assert.equal(numberWords("seventeen seventy six"), "1776");
@@ -53,19 +55,86 @@ test("commands work by voice, and only as short commands", () => {
   assert.equal(commandOf("Respect"), null);
 });
 
-test("clue games give 3, 2, 1 points; one-question games 2 then 1 after a hint; fact or fiction one try", () => {
+test("one hint per question, and it costs a point; 3 points first try, 2 second; Fact or Fiction 2, one try", () => {
+  assert.deepEqual(RULES, { first: 3, second: 2, facts: 2, hintCost: 1 });
+  assert.match(RULES_WORDS, /first try is 3 points, and on your second try 2\. You get one hint per question, and it costs 1 point\./);
   const clue = STARTER.find((x) => x.mode === "songs")!;
-  assert.equal(triesFor(clue), 3);
-  assert.deepEqual([0, 1, 2].map((t) => pointsFor(clue, t)), [3, 2, 1]);
-  assert.match(askLine(clue, 0, "Maya"), /^Maya, Name this song\. Clue one: /);
-  assert.match(askLine(clue, 1), /^Clue two: /);
+  assert.equal(triesFor(clue), 2);
+  assert.deepEqual([0, 1].map((t) => pointsFor(clue, t)), [3, 2]);
+  assert.equal(askLine(clue, "Maya"), `Maya, Name this song. ${clue.clues[0]} ${clue.clues[1]}`, "two clues read with the question");
+  assert.equal(hintOf(clue), clue.clues[2], "the hint is the third, easier clue");
+  assert.equal(hintLine(clue), `Here's your hint, for 1 point. ${clue.clues[2]}`);
   const hist = STARTER.find((x) => x.mode === "history")!;
   assert.equal(triesFor(hist), 2);
-  assert.match(askLine(hist, 1), /^Here's a hint: /);
+  assert.equal(askLine(hist), hist.prompt);
+  assert.equal(hintOf(hist), hist.hint);
   const sing = STARTER.find((x) => x.mode === "lyrics")!;
-  assert.equal(triesFor(sing), 2, "Sing-Along gives the first letter as its hint");
-  assert.match(askLine(sing, 1), /starts with the letter/);
-  assert.equal(triesFor(STARTER.find((x) => x.mode === "facts")!), 1);
+  assert.match(hintOf(sing), /starts with the letter/);
+  const fact = STARTER.find((x) => x.mode === "facts")!;
+  assert.equal(triesFor(fact), 1);
+  assert.equal(pointsFor(fact, 0), 2);
+  assert.equal(hintOf(fact), "", "no hint in Fact or Fiction");
+  assert.equal(retryLine(true), "Not quite. One more try. Say hint if you want one, for a point.");
+  assert.equal(retryLine(false), "Not quite. One more try.");
+  // The game: the hint is paid for when it's given, once, and the button says so.
+  const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
+  assert.match(game, /if \(hinted\) next = "You already used your hint for this one\.";/);
+  assert.match(game, /else \{ hinted = true; award\(pi, -RULES\.hintCost\);/);
+  assert.match(game, /\{cur\?\.hinted \? "Hint used" : `Hint −\$\{RULES\.hintCost\}`\}/);
+  assert.doesNotMatch(game, /Next clue/);
+  assert.equal(pointWords(-1), "minus 1 point");
+});
+
+test("years are said as years, by the AI voice in every Road trip game", () => {
+  assert.equal(sayYears("Billie Jean came out in 1983."), "Billie Jean came out in nineteen eighty-three.");
+  assert.equal(sayYears("1776, 1905, 1900, 2000, 2007, 2010, 2024"), "seventeen seventy-six, nineteen oh five, nineteen hundred, two thousand, two thousand seven, twenty ten, twenty twenty-four");
+  assert.equal(sayYears("the 1960s, the '80s and the 1990's"), "the nineteen sixties, the eighties and the nineteen nineties");
+  assert.equal(sayYears("from 1969–1972"), "from nineteen sixty-nine to nineteen seventy-two");
+  assert.equal(sayYears("$1983, 1,983, 1983.5, 19830, 25%, Apollo 11, 381 days"), "$1983, 1,983, 1983.5, 19830, 25%, Apollo 11, 381 days");
+  assert.equal(yearWords(1865), "eighteen sixty-five");
+  const voice = readFileSync("client/src/components/road-trip/roadVoice.ts", "utf8");
+  assert.match(voice, /export const roadWords = \(text: string\) => sayYears\(speakable\(text\)\);/);
+  assert.match(voice, /await sayAI\(words, \{ voice, fastStart: true, onError: \(\) => \{ failed = true; \} \}\);\n  if \(failed && id === stopped\) await speakOnDevice\(words\);/);
+  for (const f of ["RoadTripGame.tsx", "RoadsideHistory.tsx"]) {
+    const src = readFileSync(`client/src/components/road-trip/${f}`, "utf8");
+    assert.match(src, /roadSay\(/, f);
+    assert.doesNotMatch(src, /\bspeak\(|stopSpeaking/, `${f}: never the phone's voice directly`);
+    assert.match(src, /HOST_VOICES\.map/, `${f}: a voice to pick`);
+  }
+});
+
+test("lots of categories, each fitting its games, and every starter question tagged with real ones", () => {
+  assert.ok(CATEGORIES.length >= 60, `${CATEGORIES.length} categories`);
+  assert.equal(new Set(CATEGORIES.map((x) => x.id)).size, CATEGORIES.length);
+  for (const x of CATEGORIES) { assert.ok(CATEGORY_GROUPS.includes(x.group as any), x.id); assert.ok(x.modes.length, x.id); if (!x.modes.includes("lyrics")) assert.ok(x.topic, x.id); }
+  for (const q of STARTER) {
+    assert.ok(q.cats.length, `${q.id} has a category`);
+    for (const id of q.cats) assert.ok(CATEGORY[id]?.modes.includes(q.mode), `${q.id}: ${id} fits`);
+  }
+  const keys = new Set(STARTER.map((q) => `${q.mode}:${q.mode === "facts" ? q.prompt.split(" ").slice(0, 3).join(" ") : q.answer}`));
+  for (const k of Object.keys(ALL_TAGS)) assert.ok(keys.has(k), `${k} tags a real question`);
+  assert.deepEqual(tagsOf("songs", "Thriller"), ["m80s", "pop", "legends"]);
+  // Every game offers the categories that fit it; Sing-Along only its own.
+  assert.equal(categoriesFor("mix").length, CATEGORIES.length);
+  assert.deepEqual(categoriesFor("lyrics").map((x) => x.group), ["Sing-Along", "Sing-Along", "Sing-Along", "Sing-Along", "Sing-Along"]);
+  assert.ok(categoriesFor("songs").some((x) => x.id === "m80s") && !categoriesFor("songs").some((x) => x.id === "animals"));
+  assert.deepEqual(cleanCats(["m80s", "animals", "nope", "m80s"], "songs"), ["m80s"]);
+  // Picking filters the starter questions, and a mix asks only the kinds that fit.
+  const qs = startingQuestions("mix", new Set(), () => 0.3, ["blackhistory"]);
+  assert.ok(qs.length >= 8 && qs.every((q) => q.cats.includes("blackhistory")));
+  assert.deepEqual(modesForCats(["m80s", "animals"], MIX_ORDER), ["songs", "facts"]);
+  assert.deepEqual(modesForCats([], MIX_ORDER), [...MIX_ORDER]);
+  assert.equal(catsWords([]), "All categories");
+  assert.equal(catsWords(["m80s", "animals", "food"]), "80s Hits and 2 more");
+  // Fresh questions are written for the picked categories, and tagged with them.
+  const p = packPrompt("songs", "medium", [], ["m80s", "animals"]);
+  assert.match(p.system, /hit songs from the 1980s \(category "m80s"\)/);
+  assert.doesNotMatch(p.system, /animals/);
+  const pack = cleanPack({ questions: [{ answer: "Take On Me", category: "m80s", clues: ["A 1985 synth-pop hit from Norway.", "Its video mixes pencil sketches with live action.", "It's by a-ha."] }] }, "songs", [], ["m80s", "rock"]);
+  assert.deepEqual(pack[0].cats, ["m80s"]);
+  const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
+  assert.match(game, /freshPack\(token, m, difficulty, avoid\.current, catsForMode\(cats, m\)\)/);
+  assert.match(game, /aria-pressed=\{cats\.includes\(x\.id\)\} onClick=\{\(\) => toggleCat\(x\.id\)\}/);
 });
 
 test("every game starts with questions that need no network, unplayed ones first, mixed kinds in a mix", () => {
@@ -166,13 +235,47 @@ test("they're premium game plugins on a Road trip shelf, in every hub, with cove
 test("the driver never has to look: read aloud, answered out loud, with a safety note", () => {
   const game = readFileSync("client/src/components/road-trip/RoadTripGame.tsx", "utf8");
   assert.match(game, /keep your eyes on the road/);
-  assert.match(game, /await say\(askLine\(q, t, /);
+  assert.match(game, /let next = askLine\(q, nameOf\(pi\)\);/);
+  assert.match(game, /if \(next\) await say\(next\);/);
   assert.match(game, /void listen\(/);
   assert.match(game, /keepScreenOn\(\)/);
   const tour = readFileSync("client/src/components/road-trip/RoadsideHistory.tsx", "utf8");
   assert.match(tour, /keep your eyes on the road/);
   assert.match(tour, /navigator\.geolocation\.watchPosition/);
   assert.match(tour, /s\.kind === "wikipedia" \? "Wikipedia" : "News"/);
+});
+
+test("Roadside History is a live map and a tour guide: what's coming up, on which side, how far", () => {
+  const car = { lat: 32.4074, lon: -87.06 };
+  assert.ok(Math.abs(bearingTo(car, { lat: 33.4, lon: -87.06 })) < 1, "north is 0");
+  assert.ok(Math.abs(bearingTo(car, { lat: 32.4074, lon: -86.9 }) - 90) < 1, "east is 90");
+  const ahead = pointAhead(car, 90, 2);
+  assert.ok(Math.abs(milesBetween(car, ahead) - 2) < 0.01 && ahead.lon > car.lon);
+  // Heading east: north is on the left, south on the right.
+  assert.equal(placeNote(car, 90, pointAhead(car, 90, 2)).words, "about 2 miles ahead");
+  assert.equal(placeNote(car, 90, pointAhead(car, 130, 1)).words, "about a mile ahead, on your right");
+  assert.equal(placeNote(car, 90, pointAhead(car, 20, 3)).words, "about 3 miles off to your left");
+  assert.deepEqual(placeNote(car, 90, pointAhead(car, 270, 2)), { words: "about 2 miles behind you", ahead: false, miles: placeNote(car, 90, pointAhead(car, 270, 2)).miles });
+  assert.equal(placeNote(car, 90, pointAhead(car, 90, 0.1)).words, "right where you are now");
+  assert.equal(placeNote(car, null, pointAhead(car, 90, 0.6)).words, "about half a mile from you");
+  assert.equal(headingBetween(null, car), null);
+  assert.equal(headingBetween(car, pointAhead(car, 45, 0.01)), null, "too close to tell");
+  assert.ok(Math.abs(headingBetween(car, pointAhead(car, 45, 0.2))! - 45) < 1);
+  const p = storyPrompt({ place: "Selma", theme: "landmarks", material: [{ n: 1, title: "Edmund Pettus Bridge", text: "...", where: "about a mile ahead, on your right" }], told: [], long: false, moving: true });
+  assert.match(p.system, /Talk like a tour guide riding along/);
+  assert.match(p.system, /Coming up on your right, in about a mile/);
+  assert.match(p.system, /never make up a direction or a distance/);
+  assert.match(p.system, /Never promise they'll see something from the road/);
+  assert.match(p.system, /Start with what's coming up/);
+  assert.match(p.user, /\[1\] Edmund Pettus Bridge \[about a mile ahead, on your right\]/);
+  const tour = readFileSync("client/src/components/road-trip/RoadsideHistory.tsx", "utf8");
+  assert.match(tour, /L\.map\(box\.current/);
+  assert.match(tour, /rastertiles\/voyager/);
+  assert.match(tour, /x\.car\.setLatLng\(\[fix\.lat, fix\.lon\]\)/);
+  assert.match(tour, /heading: headingRef\.current/);
+  assert.match(tour, /className="rt-root rt-play rt-roadside rt-light"/);
+  assert.match(tour, /className="rt-root rt-setup rt-light"/);
+  assert.match(readFileSync("client/src/components/road-trip/roadTrip.css", "utf8"), /\.rt-light \{ background: #f6f4ef; color: #1c1c1e; \}/);
 });
 
 // The server, with stand-ins for OpenStreetMap, Wikipedia, the news and the AI.
@@ -194,7 +297,7 @@ function routes(deps: Parameters<typeof registerRoadTripRoutes>[2]) {
 }
 const fakeWiki = async (url: string) => {
   if (url.includes("nominatim")) return { address: { town: "Selma", county: "Dallas County", state: "Alabama", country: "United States" } };
-  if (url.includes("list=geosearch")) return { query: { geosearch: [{ title: "Edmund Pettus Bridge" }] } };
+  if (url.includes("list=geosearch")) return { query: { geosearch: [{ title: "Edmund Pettus Bridge", lat: 32.4058, lon: -87.0186 }] } };
   if (url.includes("list=search")) return { query: { search: [{ title: "Selma, Alabama" }] } };
   if (url.includes("prop=extracts")) return { query: { pages: [
     { title: "Selma, Alabama", extract: "Selma is a city in Dallas County, Alabama. ".repeat(10) },
@@ -217,7 +320,23 @@ test("the story route reads Wikipedia around you and keeps the AI to those sourc
   const bad = await call("/api/road-trip/story", { lat: 999, lon: 0 });
   assert.equal(bad.code, 400);
   const around = await wikiAround(32.4, -87.02, { town: "Selma", county: "Dallas County", state: "Alabama", country: "" }, "history", fakeWiki);
-  assert.deepEqual(around.map((a) => a.title), ["Selma, Alabama", "Edmund Pettus Bridge"]);
+  assert.deepEqual(around.items.map((a) => a.title), ["Selma, Alabama", "Edmund Pettus Bridge"]);
+  assert.deepEqual(around.pins, [{ title: "Edmund Pettus Bridge", lat: 32.4058, lon: -87.0186, url: "https://en.wikipedia.org/wiki/Edmund_Pettus_Bridge" }]);
+  assert.equal(r.body.pins.length, 1, "pins for the map come with the story");
+  assert.equal(r.body.story.sources[0].lat, 32.4058, "the story's places can be pinned");
+});
+
+test("driving toward something, the guide is told where it is from the car", async () => {
+  let asked = "";
+  const call = routes({ aiMeter: (_q: any, _s: any, n: any) => n(), configured: () => true, fetchJson: fakeWiki, news: async () => [],
+    ask: async (system, user) => { asked = system + user; return JSON.stringify({ title: "Coming up: the bridge", theme: "history", text: "Coming up ahead of you is a bridge. ".repeat(10), sources: [2], topic: "the bridge" }); } });
+  const r = await call("/api/road-trip/story", { lat: 32.4074, lon: -87.06, heading: 90, themes: ["history"], told: [] });
+  assert.equal(r.code, 200, JSON.stringify(r.body));
+  assert.match(asked, /\[2\] Edmund Pettus Bridge \[about 2 miles ahead\]/);
+  assert.match(asked, /Start with what's coming up/);
+  const still = await call("/api/road-trip/story", { lat: 32.4074, lon: -87.06, heading: "north", themes: ["history"], told: [] });
+  assert.equal(still.code, 200);
+  assert.match(asked, /\[2\] Edmund Pettus Bridge \[about 2 miles from you\]/, "no heading: just how far");
 });
 
 test("the pack route checks what the AI wrote, and Free accounts get the AI meter's answer", async () => {

@@ -5,39 +5,45 @@
 //
 // Hands-free first: a question is read aloud, the player whose turn it is answers out loud, and the game says whether
 // it's right, so the driver never has to look or tap. Passengers can use the screen (repeat, hint, skip, mark right).
-//   - Song Clues, Movie Clues and Who Am I?: three clues, hardest first; each miss gives the next clue (3, 2, 1 points).
-//   - History Hunt: a question, then a hint (2 points, then 1).
-//   - Fact or Fiction: true or false, one try.
+// Scoring (the owner, Dec 22, 2026: "there should only be one hint and it should cost the player some points"), the
+// same in every game (RULES): right on the first try 3 points, right on the second try 2. Each question has ONE hint,
+// given only when asked for, and it costs 1 point, taken off the player's score as soon as they hear it.
+//   - Song Clues, Movie Clues and Who Am I?: two clues are read; the hint is a third, easier one.
+//   - History Hunt: a question; the hint helps without giving it away.
+//   - Fact or Fiction: true or false, one try, 2 points, no hint.
 //   - Sing-Along: finish the line of a classic song. Only songs published before 1929 (public domain in the US), and
 //     only from the list below: lyrics of newer songs are never quoted, so Song Clues uses clues, never lyrics.
 //   - Road Trip Mix: all of them.
+// Players pick categories before a game (shared/arcade/roadCategories.ts), as many as they like, or none for all.
 // Every game starts from the questions below; with Todo Super App Unlimited the server writes fresh ones each round
 // (server/roadTrip.ts, POST /api/road-trip/pack), so a long drive doesn't repeat.
 //
 // Roadside History (shared/arcade/roadside.ts) is the tour guide.
 import type { GameInfo } from "./catalog";
+import { CATEGORY, catsForMode } from "./roadCategories";
 
 export type RoadMode = "songs" | "lyrics" | "movies" | "people" | "history" | "facts";
 export type RoadGameMode = RoadMode | "mix";
-/** One question. `clues` hardest first (clue games), `hint` for one-question games, `answer` "true"/"false" for facts. */
-export type RoadQ = { id: string; mode: RoadMode; prompt: string; clues: string[]; hint: string; answer: string; aliases: string[]; fact: string };
+/** One question. `clues` hardest first (clue games: the first two are read, the third is the hint), `hint` for
+ *  one-question games, `answer` "true"/"false" for facts, `cats` its categories (shared/arcade/roadCategories.ts). */
+export type RoadQ = { id: string; mode: RoadMode; prompt: string; clues: string[]; hint: string; answer: string; aliases: string[]; fact: string; cats: string[] };
 
 /** The Road trip games, as Arise Arcade lists them (each its own plugin, like every game). */
 export const ROAD_GAMES: readonly (GameInfo & { mode: RoadGameMode | "roadside" })[] = [
   { id: "road_mix", mode: "mix", name: "Road trip trivia", title: "Road Trip Mix", tagline: "Songs, movies, people, history and facts, all by voice.", emoji: "🚗", category: "road", premium: true, color: "#4f46e5", minutes: 20,
-    blurb: "Every road trip game in one show.", how: ["Add everyone in the car, then just talk: each player answers out loud on their turn.", "Songs, movies, famous people, history and fact or fiction, mixed.", "Say “repeat”, “hint” or “skip” any time. The driver never needs to look."] },
+    blurb: "Every road trip game in one show.", how: ["Add everyone in the car, then just talk: each player answers out loud on their turn.", "Songs, movies, famous people, history and fact or fiction, mixed.", "Pick categories, or play them all. Say “repeat”, “hint” or “skip” any time: the driver never needs to look."] },
   { id: "road_songs", mode: "songs", name: "Name that song", title: "Song Clues", tagline: "Three clues. Name the song.", emoji: "🎵", category: "road", premium: true, color: "#db2777", minutes: 15,
-    blurb: "Name the song from three clues.", how: ["Hear a clue about a song: when it came out, who made it, what it's known for.", "Say the title. Miss, and you get an easier clue: 3 points, then 2, then 1.", "No lyrics needed, just music smarts."] },
+    blurb: "Name the song from three clues.", how: ["Hear a clue about a song: when it came out, who made it, what it's known for.", "Say the title: 3 points, or 2 on your second try.", "Stuck? Say “hint” for an easier clue. It costs 1 point."] },
   { id: "road_lyrics", mode: "lyrics", name: "Finish the lyric", title: "Sing-Along", tagline: "Finish the line of a classic song.", emoji: "🎤", category: "road", premium: true, color: "#ea580c", minutes: 10,
-    blurb: "Finish the line of a classic sing-along.", how: ["Hear the start of a line from a classic song everyone knows.", "Say (or sing) the missing words.", "Folk songs, spirituals, anthems and campfire favorites, all over a century old."] },
+    blurb: "Finish the line of a classic sing-along.", how: ["Hear the start of a line from a classic song everyone knows.", "Say (or sing) the missing words. The hint, the first letter, costs 1 point.", "Folk songs, spirituals, anthems and campfire favorites, all over a century old."] },
   { id: "road_movies", mode: "movies", name: "Guess the movie", title: "Movie Clues", tagline: "Three clues. Name the movie.", emoji: "🎬", category: "road", premium: true, color: "#0f766e", minutes: 15,
-    blurb: "Name the movie from three clues.", how: ["Hear a clue about a movie, hardest first.", "Say the title. Each miss brings an easier clue: 3 points, then 2, then 1.", "Classics, blockbusters and family favorites."] },
+    blurb: "Name the movie from three clues.", how: ["Hear a clue about a movie, hardest first.", "Say the title: 3 points, or 2 on your second try.", "Say “hint” for an easier clue. It costs 1 point."] },
   { id: "road_people", mode: "people", name: "Guess the person", title: "Who Am I?", tagline: "A famous person describes themselves. Who are they?", emoji: "🕵️", category: "road", premium: true, color: "#7c3aed", minutes: 15,
-    blurb: "Guess the famous person from their clues.", how: ["A famous person gives three clues about their life, hardest first.", "Say who it is. Last names count.", "Leaders, athletes, artists, scientists and stars."] },
+    blurb: "Guess the famous person from their clues.", how: ["A famous person gives two clues about their life.", "Say who it is: last names count. 3 points, or 2 on your second try.", "Say “hint” for one more clue. It costs 1 point."] },
   { id: "road_history", mode: "history", name: "History trivia", title: "History Hunt", tagline: "History questions, read aloud.", emoji: "🏛️", category: "road", premium: true, color: "#b45309", minutes: 15,
-    blurb: "History questions you answer out loud.", how: ["Hear a history question and answer out loud.", "Miss it, and you get a hint for a point.", "American history, Black history, world history and more."] },
+    blurb: "History questions you answer out loud.", how: ["Hear a history question and answer out loud.", "3 points, or 2 on your second try. One hint per question, for 1 point.", "American history, Black history, world history and more."] },
   { id: "road_facts", mode: "facts", name: "True or false", title: "Fact or Fiction", tagline: "Real fact or made up? Say it.", emoji: "🤔", category: "road", premium: true, color: "#0284c7", minutes: 10,
-    blurb: "Is it a real fact or fiction?", how: ["Hear a surprising statement.", "Say “fact” or “fiction”.", "Then hear the real story behind it."] },
+    blurb: "Is it a real fact or fiction?", how: ["Hear a surprising statement.", "Say “fact” or “fiction”: 2 points if you're right.", "Then hear the real story behind it."] },
   { id: "road_roadside", mode: "roadside", name: "Live history tour", title: "Roadside History", tagline: "Stories about the places you're driving through, as you drive.", emoji: "🗺️", category: "road", premium: true, color: "#166534", minutes: 60,
     blurb: "A tour guide for wherever you're driving.", how: ["Start it before you drive: it follows your location and tells a story every few miles.", "History, civil rights and racism history, famous people and entertainment, recent news, landmarks: you pick.", "Say “tell me more”, “next” or “pause”. Every story says where its facts come from."] },
 ];
@@ -141,36 +147,46 @@ export function commandOf(said: string): RoadCommand | null {
   return null;
 }
 
-/** The hint a one-question game gives after a miss: its own, or for Sing-Along the first letter. "" when none. */
-export function hintOf(q: Pick<RoadQ, "mode" | "hint" | "answer">): string {
+/** The scoring, the same in every game: first try, second try, Fact or Fiction, and what the one hint costs. */
+export const RULES = { first: 3, second: 2, facts: 2, hintCost: 1 } as const;
+/** The rules, read aloud before the first question and shown on the setup screen. */
+export const RULES_WORDS = `Right on your first try is ${RULES.first} points, and on your second try ${RULES.second}. You get one hint per question, and it costs ${RULES.hintCost} point.`;
+/** A question's one hint: the third clue (clue games), its own hint, or for Sing-Along the first letter. "" when none
+ *  (Fact or Fiction). */
+export function hintOf(q: Pick<RoadQ, "mode" | "hint" | "answer" | "clues">): string {
+  if (q.mode === "facts") return "";
+  if (CLUE_MODES.has(q.mode)) return q.clues[2] || "";
   if (q.hint) return q.hint;
   if (q.mode === "lyrics") { const c = q.answer.trim()[0]; return c ? `It starts with the letter ${c.toUpperCase()}.` : ""; }
   return "";
 }
-/** Points for a right answer: clue games 3, 2, 1 by the clue it took; others 2 on the first try, 1 after the hint. */
+/** Points for a right answer: 3 on the first try, 2 on the second; 2 for Fact or Fiction. (The hint is paid for when
+ *  it's given, not here.) */
 export function pointsFor(q: Pick<RoadQ, "mode">, tryIndex: number): number {
-  if (q.mode === "facts") return 1;
-  if (CLUE_MODES.has(q.mode)) return Math.max(1, 3 - tryIndex);
-  return tryIndex === 0 ? 2 : 1;
+  if (q.mode === "facts") return RULES.facts;
+  return tryIndex === 0 ? RULES.first : RULES.second;
 }
-/** How many tries a question gets: one per clue, two with a hint, one for fact or fiction. */
-export function triesFor(q: Pick<RoadQ, "mode" | "clues" | "hint" | "answer">): number {
-  if (q.mode === "facts") return 1;
-  if (CLUE_MODES.has(q.mode)) return Math.max(1, Math.min(3, q.clues.length));
-  return hintOf(q as RoadQ) ? 2 : 1;
+/** How many tries a question gets: two, or one for Fact or Fiction. */
+export function triesFor(q: Pick<RoadQ, "mode">): number {
+  return q.mode === "facts" ? 1 : 2;
 }
-/** What's read aloud to ask (a player's name in front), for the try about to start. */
-export function askLine(q: RoadQ, tryIndex: number, player?: string): string {
+/** The clues read with the question (clue games: the first two). */
+export const cluesRead = (q: Pick<RoadQ, "mode" | "clues">) => (CLUE_MODES.has(q.mode) ? q.clues.slice(0, 2) : []);
+/** What's read aloud to ask (a player's name in front). */
+export function askLine(q: RoadQ, player?: string): string {
   const who = player ? `${player}, ` : "";
-  if (CLUE_MODES.has(q.mode)) {
-    const clue = q.clues[Math.min(tryIndex, q.clues.length - 1)] || "";
-    return tryIndex === 0 ? `${who}${ASK[q.mode]} Clue one: ${clue}` : `Clue ${["one", "two", "three"][tryIndex] || tryIndex + 1}: ${clue}`;
-  }
-  if (tryIndex > 0 && hintOf(q)) return `Here's a hint: ${hintOf(q)}`;
+  if (CLUE_MODES.has(q.mode)) { const [a, b] = cluesRead(q); return `${who}${ASK[q.mode]} ${a}${b ? ` ${b}` : ""}`; }
   if (q.mode === "facts") return `${who}fact or fiction? ${q.prompt}`;
   if (q.mode === "lyrics") return `${who}finish the line. ${q.prompt}`;
   return `${who}${q.prompt}`;
 }
+/** What's read when a player takes the hint, with what it costs. */
+export function hintLine(q: RoadQ): string {
+  const h = hintOf(q);
+  return h ? `Here's your hint, for ${RULES.hintCost} point. ${h}` : "There's no hint for this one.";
+}
+/** What's read after a first wrong answer. */
+export const retryLine = (hintLeft: boolean) => (hintLeft ? "Not quite. One more try. Say hint if you want one, for a point." : "Not quite. One more try.");
 /** The answer, as said when someone gets it or nobody does. */
 export function answerWords(q: RoadQ): string {
   if (q.mode === "facts") return q.answer === "true" ? "It's a fact." : "It's fiction.";
@@ -187,7 +203,7 @@ const givesAway = (clue: string, answer: string) => {
 };
 /** A fresh pack from the server's AI, checked: the right shape, short answers, clues that don't name the answer, no
  *  quotes in a song's clues (so no lyrics), nothing already played. Sing-Along is never written fresh. */
-export function cleanPack(raw: unknown, mode: RoadMode, avoid: readonly string[] = []): RoadQ[] {
+export function cleanPack(raw: unknown, mode: RoadMode, avoid: readonly string[] = [], cats: readonly string[] = []): RoadQ[] {
   const list: any[] = Array.isArray((raw as any)?.questions) ? (raw as any).questions : Array.isArray(raw) ? (raw as any[]) : [];
   if (mode === "lyrics") return [];
   const seen = new Set(avoid.map(normAnswer));
@@ -208,36 +224,41 @@ export function cleanPack(raw: unknown, mode: RoadMode, avoid: readonly string[]
     if (mode === "history" && givesAway(prompt, answer)) continue;
     const aliases = Array.isArray(r?.aliases) ? r.aliases.map((a: unknown) => str(a, 80)).filter((a: string) => a && normAnswer(a).length >= 2).slice(0, 6) : [];
     seen.add(key);
-    out.push({ id: mode === "facts" ? `facts:${key.replace(/ /g, "-").slice(0, 60)}` : idOf(mode, answer), mode, prompt, clues, hint: mode === "history" ? str(r?.hint, 160) : "", answer, aliases, fact: str(r?.fact, 260) });
+    const want = catsForMode(cats, mode), said = String(r?.category ?? "");
+    out.push({ id: mode === "facts" ? `facts:${key.replace(/ /g, "-").slice(0, 60)}` : idOf(mode, answer), mode, prompt, clues, hint: mode === "history" ? str(r?.hint, 160) : "", answer, aliases, fact: str(r?.fact, 260),
+      cats: want.includes(said) ? [said] : want });
   }
   return out;
 }
 export const PACK_SIZE = 12;
 const DIFF: Record<string, string> = { easy: "easy: things most kids and families would know", medium: "medium: a fun challenge for grown-ups", hard: "hard: for trivia buffs" };
 /** What the server asks the AI for a fresh pack (JSON: { "questions": [...] }). */
-export function packPrompt(mode: RoadMode, difficulty: string, avoid: readonly string[]): { system: string; user: string } {
+export function packPrompt(mode: RoadMode, difficulty: string, avoid: readonly string[], cats: readonly string[] = []): { system: string; user: string } {
   const shape: Record<RoadMode, string> = {
-    songs: `{"answer":"song title","aliases":["other ways to say the title","title and artist"],"clues":["hard clue","medium clue","easy clue that names the artist"],"fact":"one fun true fact"}. Clues describe the song: when it came out, who made it, what it's known for, awards, movies it was in. NEVER quote or paraphrase any lyrics, and never put words from the song in quotation marks.`,
-    movies: `{"answer":"movie title","aliases":["short titles people use"],"clues":["hard clue: year and genre","medium clue: the story","easy clue: a star or famous character"],"fact":"one fun true fact"}. Never quote lines from the movie.`,
-    people: `{"answer":"full name","aliases":["last name","what people call them"],"clues":["hard clue in the first person (I was born...)","medium clue","easy clue: what they're most famous for"],"fact":"one fun true fact"}. Real, famous people only (historic or alive), never anyone private, and nothing about their health or private life.`,
+    songs: `{"answer":"song title","aliases":["other ways to say the title","title and artist"],"clues":["hard clue","medium clue","easy clue that names the artist (it is the hint)"],"fact":"one fun true fact"}. Clues describe the song: when it came out, who made it, what it's known for, awards, movies it was in. NEVER quote or paraphrase any lyrics, and never put words from the song in quotation marks.`,
+    movies: `{"answer":"movie title","aliases":["short titles people use"],"clues":["hard clue: year and genre","medium clue: the story","easy clue: a star or famous character (it is the hint)"],"fact":"one fun true fact"}. Never quote lines from the movie.`,
+    people: `{"answer":"full name","aliases":["last name","what people call them"],"clues":["hard clue in the first person (I was born...)","medium clue","easy clue: what they're most famous for (it is the hint)"],"fact":"one fun true fact"}. Real, famous people only (historic or alive), never anyone private, and nothing about their health or private life.`,
     history: `{"prompt":"a question","answer":"a short answer (one to five words, or a year)","aliases":["other right ways to say it"],"hint":"a hint that doesn't give it away","fact":"one sentence of context"}. Mix American history, Black history, women's history, world history and inventions.`,
     facts: `{"prompt":"a surprising statement","answer":"true or false","fact":"the real story in one or two sentences"}. About half true and half false; false ones should be common myths.`,
     lyrics: "",
   };
+  const topics = catsForMode(cats, mode).map((id) => CATEGORY[id]).filter((t) => t && t.topic);
   const system = `You write questions for a road trip voice game: they are read aloud in a car and answered out loud. Write ${PACK_SIZE} questions for ${MODE_NAME[mode]}, ${DIFF[difficulty] ?? DIFF.medium}.
-Every fact must be true and well known; if you aren't sure of something, leave that question out. Family friendly: nothing violent, sexual or cruel. Answers must be easy to say out loud. Each clue is one short spoken sentence with no emoji, no parentheses and no abbreviations a voice would stumble on.
-Reply with JSON only: {"questions":[ ... ]} where each question is ${shape[mode]}`;
+Every fact must be true and well known; if you aren't sure of something, leave that question out. Family friendly: nothing violent, sexual or cruel. Answers must be easy to say out loud. Each clue is one short spoken sentence with no emoji, no parentheses and no abbreviations a voice would stumble on. Write years as digits (1983).
+${topics.length ? `Every question must be about one of these topics, spread across them: ${topics.map((t) => `${t.topic} (category "${t.id}")`).join("; ")}. Add "category" to each question with the id of its topic.\n` : ""}Reply with JSON only: {"questions":[ ... ]} where each question is ${shape[mode]}`;
   const user = avoid.length ? `Don't use any of these, they were just played: ${avoid.slice(-80).join("; ")}.` : "Make them varied.";
   return { system, user };
 }
 
 /** Questions for a game: unplayed starter questions first (shuffled), then the rest. */
-export function startingQuestions(mode: RoadGameMode, played: ReadonlySet<string>, rand: () => number = Math.random): RoadQ[] {
-  const pool = mode === "mix" ? STARTER : STARTER.filter((q) => q.mode === mode);
+export function startingQuestions(mode: RoadGameMode, played: ReadonlySet<string>, rand: () => number = Math.random, cats: readonly string[] = []): RoadQ[] {
+  const pool = (mode === "mix" ? STARTER : STARTER.filter((q) => q.mode === mode)).filter((q) => inCats(q, cats));
   const shuffle = <T,>(xs: T[]) => { const a = [...xs]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fresh = shuffle(pool.filter((q) => !played.has(q.id))), old = shuffle(pool.filter((q) => played.has(q.id)));
   return mode === "mix" ? interleave([...fresh, ...old]) : [...fresh, ...old];
 }
+/** Whether a question is in the categories picked (any question, when none are). */
+export const inCats = (q: Pick<RoadQ, "cats">, cats: readonly string[]) => !cats.length || q.cats.some((id) => cats.includes(id));
 /** A mix that doesn't ask two of the same kind in a row when it can help it. */
 export function interleave(qs: RoadQ[]): RoadQ[] {
   const left = [...qs], out: RoadQ[] = [];
@@ -257,26 +278,27 @@ export function playersFrom(names: readonly string[]): Player[] {
   for (const n of names) { const t = str(n, 24); if (t && !seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); out.push({ name: t, score: 0 }); } if (out.length >= 6) break; }
   return out.length ? out : [{ name: "You", score: 0 }];
 }
-/** The scores read aloud: "Maya has 7, Jordan has 4." Ties and one player read naturally. */
+/** Points said aloud: "1 point", "7 points", "minus 1 point" (a hint can take a score below zero). */
+export const pointWords = (n: number) => `${n < 0 ? `minus ${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`;
+/** The scores read aloud: "Maya has 7 points, Jordan has 4 points." */
 export function scoreWords(players: readonly Player[]): string {
-  const p = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
-  if (players.length === 1) return `You have ${p(players[0].score)}.`;
+  if (players.length === 1) return `You have ${pointWords(players[0].score)}.`;
   const sorted = [...players].sort((a, b) => b.score - a.score);
-  return sorted.map((x) => `${x.name} has ${p(x.score)}`).join(", ") + ".";
+  return sorted.map((x) => `${x.name} has ${pointWords(x.score)}`).join(", ") + ".";
 }
 /** Who won, read aloud at the end. */
 export function winnerWords(players: readonly Player[]): string {
-  if (players.length === 1) return `Game over! You finished with ${players[0].score} ${players[0].score === 1 ? "point" : "points"}.`;
+  if (players.length === 1) return `Game over! You finished with ${pointWords(players[0].score)}.`;
   const top = Math.max(...players.map((x) => x.score));
   const best = players.filter((x) => x.score === top).map((x) => x.name);
-  if (best.length === players.length) return `Game over! It's a tie, everybody has ${top}.`;
-  if (best.length > 1) return `Game over! It's a tie between ${best.slice(0, -1).join(", ")} and ${best[best.length - 1]}, with ${top} each.`;
-  return `Game over! ${best[0]} wins with ${top} ${top === 1 ? "point" : "points"}!`;
+  if (best.length === players.length) return `Game over! It's a tie, everybody has ${pointWords(top)}.`;
+  if (best.length > 1) return `Game over! It's a tie between ${best.slice(0, -1).join(", ")} and ${best[best.length - 1]}, with ${pointWords(top)} each.`;
+  return `Game over! ${best[0]} wins with ${pointWords(top)}!`;
 }
 
 // ── Starter questions: written and checked by hand, so every game works from the first drive (and offline) ──────
 type S = [string, string[], string, string[], string, string?];
-const clueQ = (mode: "songs" | "movies" | "people", [answer, clues, fact, aliases]: S): RoadQ => ({ id: idOf(mode, answer), mode, prompt: "", clues, hint: "", answer, aliases, fact });
+const clueQ = (mode: "songs" | "movies" | "people", [answer, clues, fact, aliases]: S): RoadQ => ({ id: idOf(mode, answer), mode, prompt: "", clues, hint: "", answer, aliases, fact, cats: tagsOf(mode, answer) });
 const SONGS: S[] = [
   ["Respect", ["A 1967 soul hit that became an anthem for civil rights and women's rights.", "It was written and first recorded by Otis Redding.", "Aretha Franklin spells out its one-word title."], "Aretha Franklin's version reached number one and won two Grammys.", ["respect by aretha franklin"]],
   ["Bohemian Rhapsody", ["A six-minute rock song from 1975 with an opera section in the middle.", "People worried it was far too long for radio, and it became a smash anyway.", "It's by Queen, sung by Freddie Mercury."], "In 1992 the movie Wayne's World sent it back into the American top ten.", ["bohemian rhapsody by queen"]],
@@ -387,11 +409,52 @@ const LYRICS: [string, string, string[], string][] = [
   ["I've been working on the railroad, all the live-long…", "day", [], "It was first published in 1894."],
   ["This old man, he played one, he played knick-knack on my…", "thumb", [], "This counting song was first written down in the early 1900s."],
 ];
+/** The starter questions' categories (shared/arcade/roadCategories.ts), by kind and answer (Fact or Fiction: by
+ *  its statement's first words). tests/road-trip.test.ts checks every one is real and fits its question. */
+const TAGS: Record<string, string> = {
+  "songs:Respect": "m60s rnb legends", "songs:Bohemian Rhapsody": "m60s rock", "songs:Thriller": "m80s pop legends",
+  "songs:Hey Jude": "m60s rock", "songs:Crazy in Love": "m2000s rnb pop hiphop", "songs:Hotel California": "m60s rock",
+  "songs:Lose Yourself": "m2000s hiphop moviesongs", "songs:Purple Rain": "m80s rock rnb moviesongs legends", "songs:Billie Jean": "m80s pop legends",
+  "songs:Shake It Off": "mnow pop", "songs:What's Going On": "m60s rnb motown", "songs:Old Town Road": "mnow country hiphop",
+  "songs:I Will Always Love You": "m90s rnb country moviesongs", "songs:Don't Stop Believin'": "m80s rock", "songs:Sweet Home Alabama": "m60s rock country",
+  "movies:Jaws": "m7080 scary", "movies:The Wizard of Oz": "classics family", "movies:Titanic": "m90 oscars",
+  "movies:Black Panther": "superheroes mnew blackcinema", "movies:Toy Story": "animated disney m90 family", "movies:Back to the Future": "m7080 scifi comedy family",
+  "movies:The Lion King": "animated disney m90 family", "movies:Star Wars": "m7080 scifi family", "movies:Forrest Gump": "m90 oscars",
+  "movies:Get Out": "mnew scary blackcinema", "movies:E.T. the Extra-Terrestrial": "m7080 scifi family", "movies:Frozen": "animated disney mnew family",
+  "movies:Rocky": "m7080 oscars", "movies:Jurassic Park": "m90 scifi", "movies:Coming to America": "m7080 comedy blackcinema",
+  "people:Harriet Tubman": "civilrights blackhistory women american", "people:Martin Luther King Jr.": "civilrights blackhistory leaders american",
+  "people:Abraham Lincoln": "leaders american", "people:Serena Williams": "athletes sports women", "people:Albert Einstein": "inventions",
+  "people:Oprah Winfrey": "stars women blackhistory", "people:Neil Armstrong": "explorers space american", "people:Rosa Parks": "civilrights blackhistory women",
+  "people:Michael Jordan": "athletes sports basketball", "people:Amelia Earhart": "explorers women american", "people:Muhammad Ali": "athletes sports olympics blackhistory",
+  "people:Frida Kahlo": "artists women", "people:George Washington Carver": "inventions blackhistory", "people:Dolly Parton": "stars legends country women",
+  "people:Jackie Robinson": "athletes sports baseball blackhistory civilrights",
+  "history:1776": "american", "history:13th": "american blackhistory", "history:Apollo": "space american", "history:The Berlin Wall": "world",
+  "history:Texas": "blackhistory american holidays states", "history:The Mayflower": "american holidays", "history:Brown v. Board of Education": "civilrights blackhistory american",
+  "history:New York City": "american leaders states", "history:Black Wall Street": "blackhistory american", "history:The Trail of Tears": "native american",
+  "history:The Inca": "ancient world native", "history:1920": "women american", "history:Martin Luther King Jr.": "civilrights blackhistory",
+  "history:An airplane": "inventions american", "history:George Washington": "leaders american",
+  "facts:Octopuses have three": "animals ocean weird", "facts:You can easily": "myths space geography", "facts:Honey can last": "food weird ancient",
+  "facts:Bananas grow on": "food myths", "facts:A day on": "space science weird", "facts:Goldfish only remember": "animals myths",
+  "facts:Sharks have been": "animals ocean weird", "facts:Lightning never strikes": "weather myths science", "facts:The Eiffel Tower": "science geography world",
+  "facts:People only use": "body myths science", "facts:Wombats make cube-shaped": "animals weird", "facts:Bulls get angry": "animals myths",
+  "facts:There are more": "toys weird", "facts:Mount Everest is": "geography myths", "facts:A group of": "animals weird",
+  "lyrics:crowd": "sing_folk", "lyrics:Cracker Jack": "sing_folk", "lyrics:grain": "sing_patriotic", "lyrics:sleigh": "sing_holiday",
+  "lyrics:are": "sing_kids", "lyrics:stream": "sing_kids", "lyrics:roam": "sing_folk", "lyrics:me": "sing_spirituals",
+  "lyrics:comes": "sing_folk sing_kids", "lyrics:Lord": "sing_patriotic sing_spirituals", "lyrics:ring": "sing_spirituals sing_patriotic", "lyrics:home": "sing_spirituals",
+  "lyrics:O": "sing_kids", "lyrics:pony": "sing_patriotic sing_kids", "lyrics:sea": "sing_folk", "lyrics:light": "sing_patriotic",
+  "lyrics:mind": "sing_holiday sing_folk", "lyrics:riverside": "sing_spirituals", "lyrics:number": "sing_spirituals", "lyrics:holly": "sing_holiday",
+  "lyrics:day": "sing_folk sing_kids", "lyrics:thumb": "sing_kids",
+};
+const tagKey = (mode: RoadMode, key: string) => (mode === "facts" ? `facts:${key.split(" ").slice(0, 3).join(" ")}` : `${mode}:${key}`);
+/** A starter question's categories. */
+export const tagsOf = (mode: RoadMode, key: string): string[] => (TAGS[tagKey(mode, key)] || "").split(" ").filter(Boolean);
+/** Every tag written above (tests check them). */
+export const ALL_TAGS: Readonly<Record<string, string>> = TAGS;
 export const STARTER: readonly RoadQ[] = [
   ...SONGS.map((s) => clueQ("songs", s)),
   ...MOVIES.map((s) => clueQ("movies", s)),
   ...PEOPLE.map((s) => clueQ("people", s)),
-  ...HISTORY.map(([prompt, answer, aliases, hint, fact]): RoadQ => ({ id: idOf("history", answer), mode: "history", prompt, clues: [], hint, answer, aliases, fact })),
-  ...FACTS.map(([prompt, answer, fact]): RoadQ => ({ id: `facts:${normAnswer(prompt).replace(/ /g, "-").slice(0, 60)}`, mode: "facts", prompt, clues: [], hint: "", answer, aliases: [], fact })),
-  ...LYRICS.map(([prompt, answer, aliases, fact]): RoadQ => ({ id: `lyrics:${normAnswer(prompt).replace(/ /g, "-").slice(0, 60)}`, mode: "lyrics", prompt, clues: [], hint: "", answer, aliases, fact })),
+  ...HISTORY.map(([prompt, answer, aliases, hint, fact]): RoadQ => ({ id: idOf("history", answer), mode: "history", prompt, clues: [], hint, answer, aliases, fact, cats: tagsOf("history", answer) })),
+  ...FACTS.map(([prompt, answer, fact]): RoadQ => ({ id: `facts:${normAnswer(prompt).replace(/ /g, "-").slice(0, 60)}`, mode: "facts", prompt, clues: [], hint: "", answer, aliases: [], fact, cats: tagsOf("facts", prompt) })),
+  ...LYRICS.map(([prompt, answer, aliases, fact]): RoadQ => ({ id: `lyrics:${normAnswer(prompt).replace(/ /g, "-").slice(0, 60)}`, mode: "lyrics", prompt, clues: [], hint: "", answer, aliases, fact, cats: tagsOf("lyrics", answer) })),
 ];
