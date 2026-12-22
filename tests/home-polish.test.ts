@@ -120,3 +120,22 @@ test("the hero's New pill names every Apple device (option 1, Dec 13, 2026)", ()
   assert.match(home, /New<\/b><span class="np-long">Now on iPhone, iPad, Mac, Apple Watch, Apple TV, Vision Pro and HomeView<\/span><span class="np-short">Now on Vision Pro &amp; HomeView<\/span>/);
   assert.match(css, /@media\(max-width:600px\)\{\.np-long\{display:none\}\.np-short\{display:inline\}\}/);
 });
+
+// Dec 22, 2026, the owner: "make this thinner" (the reading-gift strip) and "make the plugin switch slideshow quicker".
+test("the reading-gift strip is thin, and the plugin slideshow moves every 3 seconds", () => {
+  assert.match(css, /\.ann\{background:var\(--alt\);border-bottom:1px solid var\(--line\);font-size:13px;line-height:1\.3/);
+  assert.match(css, /\.ann \.w\{[^}]*padding-block:7px/);
+  assert.doesNotMatch(css, /(^|\})details\{|(^|\})summary\{/, "the FAQ's big rows stay in the FAQ, out of the strip");
+  assert.match(home, /pick\(\(cur \+ 1\) % spots\.length\); tick\(\); \}, 3000\)/);
+  assert.match(css, /animation:fill 3s linear forwards/, "the progress line keeps time with it");
+});
+
+// Dec 22, 2026, the owner: "the phone looks faked and stretched and morphed". Each phone screen is a whole iPhone screen
+// (the status bar beside the Dynamic Island, the tab bar where the app puts it), shot with a long lens.
+test("the phone renders are whole iPhone screens, tall and narrow like a real iPhone", () => {
+  for (const n of ["i-ph-workouts", "i-ph-docs", "a-ph-food-l"]) {
+    const m = home.match(new RegExp(`src="/home-v2/r/${n}\\.webp" width="(\\d+)" height="(\\d+)"`));
+    assert.ok(m, n);
+    assert.ok(+m![2] / +m![1] > 1.6 && +m![2] / +m![1] < 1.9, `${n} keeps the phone's shape`);
+  }
+});

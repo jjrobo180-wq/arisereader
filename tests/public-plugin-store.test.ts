@@ -126,3 +126,14 @@ test("the Todo Super App home page has no Families link (the owner, Dec 16, 2026
   const home = readFileSync("client/public/educator.html", "utf8");
   assert.ok(!/>Families<\/a>/.test(home), "neither the top menu nor the footer");
 });
+
+// Dec 22, 2026, the owner: the Plugin Store's "background color and colors match the new homepage".
+test("the Plugin Store is in the homepage's white look", () => {
+  const store = read("client/public/plugin-store/index.html");
+  assert.match(store, /html\{color-scheme:light;/);
+  assert.match(store, /--bg:#ffffff;[^}]*--acc:#5b3df5/);
+  assert.match(store, /family=Inter:wght@400;500;600;700;800&family=Inter\+Tight:wght@600;700;800/);
+  assert.doesNotMatch(store, /#f59e0b|#0b0b0d|#131317|Poppins/i, "none of the dark page's amber, black or Poppins");
+  assert.match(store, /<a class="logo" href="\/" aria-label="Todo Super App home"><img src="\/home-v2\/img\/app-icon\.png"/, "the homepage's header");
+  assert.match(store, /<meta name="theme-color" content="#ffffff">/);
+});
