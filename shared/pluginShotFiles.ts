@@ -567,7 +567,7 @@ export const PLUGIN_SHOT_COUNT: Record<string, number> = {
   "life-pro-word-search":1,
   "life-pro-worry":1,
   "life-projects":1,
-  "life-plugin-maker":3,
+  "life-plugin-maker":1,
   "life-quizzes":2,
   "life-radio":2,
   "life-randomizer":2,

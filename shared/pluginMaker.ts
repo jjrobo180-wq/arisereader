@@ -23,6 +23,8 @@ export const BLOCK_TYPES = [
   "text", "toggle", "callout", "divider", "image", "page", "database",
   // The hub's own plugins on a page (step 3): its real to-dos and calendar, live.
   "todos", "agenda",
+  // Plugs (Dec 22, 2026: the AI Plugin Maker's pieces, shared/plugs.ts): a clock, a stopwatch, dice and a picker.
+  "clock", "stopwatch", "dice", "picker",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 export type BlockGroup = "Page" | "Keep" | "Track" | "Show" | "Do";
@@ -55,9 +57,13 @@ export const BLOCK_INFO: Record<BlockType, { name: string; line: string; icon: s
   divider: { name: "Divider", line: "A line between parts", icon: "Minus", group: "Page" },
   image: { name: "Picture", line: "A picture with a caption", icon: "Image", group: "Page" },
   page: { name: "Page", line: "A page inside this page", icon: "FileText", group: "Page" },
-  database: { name: "Database", line: "A Notion-style table: views, formulas, totals", icon: "Table", group: "Page" },
   todos: { name: "My to-dos", line: "Your real to-dos from this hub: tick and add", icon: "ListTodo", group: "Page" },
   agenda: { name: "My calendar", line: "What's coming up on this hub's calendar", icon: "CalendarDays", group: "Page" },
+  database: { name: "Database", line: "A table with views, formulas and totals", icon: "Table", group: "Page" },
+  clock: { name: "Clock", line: "The time here or anywhere in the world", icon: "Clock", group: "Show" },
+  stopwatch: { name: "Stopwatch", line: "Count up, with laps", icon: "Timer", group: "Do" },
+  dice: { name: "Dice", line: "Roll one or more dice", icon: "Dices", group: "Do" },
+  picker: { name: "Picker", line: "Spin to pick one at random", icon: "Shuffle", group: "Do" },
 };
 export const BLOCK_GROUPS: readonly BlockGroup[] = ["Page", "Keep", "Track", "Do", "Show"];
 /** The blocks that only make sense on a page: everywhere else they still show, one under another. */
@@ -168,7 +174,24 @@ export type Block = {
   db?: TableDoc;
   /** todos and agenda: which of the hub's to-dos or days it shows */
   scope?: string;
+  // plugs
+  /** In the free layout: where it sits on a 12-column grid (x, w in columns; y, h in rows of 20 pixels). */
+  pos?: PlugPos;
+  /** Its own look: color, background, words' color, type, size and corners (over the plugin's theme). */
+  look?: PlugLook;
+  /** clock: a place's time zone (IANA, like "Asia/Tokyo"), and how it shows */
+  zone?: string;
+  clockStyle?: "digital" | "big" | "date";
+  /** dice: how many sides, and how many dice */
+  sides?: number;
+  count?: number;
 };
+export type PlugPos = { x: number; y: number; w: number; h: number };
+export const PLUG_FONTS = { sans: "Sans", rounded: "Rounded", serif: "Serif", mono: "Mono", display: "Display" } as const;
+export const PLUG_SIZES = { s: "Small", m: "Medium", l: "Large", xl: "Extra large" } as const;
+export type PlugLook = { color?: string; bg?: string; ink?: string; font?: keyof typeof PLUG_FONTS; size?: keyof typeof PLUG_SIZES; corners?: "square" | "soft" | "round"; border?: boolean };
+export const GRID_COLS = 12;
+export const GRID_ROW = 20;
 
 // ——— Looks and layouts ————————————————————————————————————————————————————————————————————————————————————————————
 export const THEMES = [
@@ -186,7 +209,7 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 export const FONTS = { sans: "Sans", rounded: "Rounded", serif: "Serif", mono: "Mono" } as const;
 export const CORNERS = { square: "Square", soft: "Soft", round: "Round" } as const;
 export const SURFACES = { white: "White", tint: "Tinted", dark: "Dark" } as const;
-export const LAYOUTS = { page: "Page", stack: "One column", two: "Two columns", tabs: "Tabs", grid: "Dashboard" } as const;
+export const LAYOUTS = { free: "Free (move and size anything)", page: "Page", stack: "One column", two: "Two columns", tabs: "Tabs", grid: "Dashboard" } as const;
 export type Theme = { id: ThemeId; accent: string; font: keyof typeof FONTS; corners: keyof typeof CORNERS; surface: keyof typeof SURFACES; banner: boolean };
 export type Layout = keyof typeof LAYOUTS;
 
@@ -377,7 +400,65 @@ export function cleanBlock(raw: any, i = 0, ctx: CleanCtx = newCtx(PAGE_LIMITS.t
   }
   if (typeof raw?.remind?.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(raw.remind.time) && REMINDABLE.includes(type)) b.remind = { time: raw.remind.time };
   if (type === "links") b.links = (Array.isArray(raw?.links) ? raw.links : []).map((l: any) => ({ label: t(l?.label, 30), url: cleanUrl(l?.url) })).filter((l: LinkDef) => l.label && l.url).slice(0, 12);
+  if (type === "picker") { b.items = ts(raw?.items, 40, 60); if (b.items.length < 2) b.items = ["Yes", "No"]; }
+  if (type === "dice") { b.sides = Math.min(100, Math.max(2, Math.round(Number(raw?.sides) || 6))); b.count = Math.min(6, Math.max(1, Math.round(Number(raw?.count) || 1))); }
+  if (type === "clock") {
+    const z = typeof raw?.zone === "string" ? raw.zone.slice(0, 40) : "";
+    try { if (z) { new Intl.DateTimeFormat("en-US", { timeZone: z }); b.zone = z; } } catch { /* the phone's own time */ }
+    b.clockStyle = raw?.clockStyle === "big" || raw?.clockStyle === "date" ? raw.clockStyle : "digital";
+  }
+  const pos = cleanPos(raw?.pos);
+  if (pos) b.pos = pos;
+  const look = cleanLook(raw?.look);
+  if (look) b.look = look;
   return b;
+}
+
+/** Where a plug sits, kept on the grid. */
+export function cleanPos(v: any): PlugPos | null {
+  if (!v || typeof v !== "object") return null;
+  const n = (x: unknown, lo: number, hi: number, d: number) => { const k = Math.round(Number(x)); return Number.isFinite(k) ? Math.min(hi, Math.max(lo, k)) : d; };
+  const x = n(v.x, 0, GRID_COLS - 1, 0);
+  return { x, y: n(v.y, 0, 600, 0), w: n(v.w, 1, GRID_COLS - x, Math.min(6, GRID_COLS - x)), h: n(v.h, 2, 80, 8) };
+}
+/** A plug's own look: only real colors and the choices offered. */
+export function cleanLook(v: any): PlugLook | null {
+  if (!v || typeof v !== "object") return null;
+  const hex = (c: unknown) => (typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : undefined);
+  const look: PlugLook = {};
+  const color = hex(v.color), bg = hex(v.bg), ink = hex(v.ink);
+  if (color) look.color = color; if (bg) look.bg = bg; if (ink) look.ink = ink;
+  if (v.font in PLUG_FONTS) look.font = v.font;
+  if (v.size in PLUG_SIZES) look.size = v.size;
+  if (v.corners === "square" || v.corners === "soft" || v.corners === "round") look.corners = v.corners;
+  if (typeof v.border === "boolean") look.border = v.border;
+  return Object.keys(look).length ? look : null;
+}
+/** The first free spot for a plug of this size: the top-most row it fits in, left to right. */
+export function placePlug(blocks: Pick<Block, "pos">[], w: number, h: number): PlugPos {
+  w = Math.min(GRID_COLS, Math.max(1, w));
+  const taken = (x: number, y: number) => blocks.some((b) => b.pos && x < b.pos.x + b.pos.w && x + w > b.pos.x && y < b.pos.y + b.pos.h && y + h > b.pos.y);
+  for (let y = 0; y < 600; y++) for (let x = 0; x + w <= GRID_COLS; x++) if (!taken(x, y)) return { x, y, w, h };
+  return { x: 0, y: Math.max(0, ...blocks.map((b) => (b.pos ? b.pos.y + b.pos.h : 0))), w, h };
+}
+/** After a plug is moved or sized: anything it now covers moves down below it, and so on, so nothing overlaps. */
+export function settle(blocks: Block[], movedId: string): Block[] {
+  const out = blocks.map((b) => ({ ...b, ...(b.pos ? { pos: { ...b.pos } } : {}) }));
+  const hit = (a: PlugPos, b: PlugPos) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  const queue = [movedId];
+  for (let guard = 0; queue.length && guard < 500; guard++) {
+    const next = queue.shift();
+    const m = out.find((b) => b.id === next);
+    if (!m?.pos) continue;
+    for (const o of out) if (o.id !== m.id && o.pos && hit(m.pos, o.pos)) { o.pos.y = m.pos.y + m.pos.h; queue.push(o.id); }
+  }
+  return out;
+}
+/** A plug's size when it has none: wide for lists and tables, half for most, a third for small ones. */
+export function defaultSize(type: BlockType): { w: number; h: number } {
+  if (["table", "board", "database", "calendar", "photos", "divider"].includes(type)) return { w: 12, h: type === "divider" ? 2 : 16 };
+  if (["list", "checklist", "quiz", "form", "notes", "chart", "stats", "callout", "text"].includes(type)) return { w: 6, h: type === "stats" || type === "text" ? 5 : 12 };
+  return { w: 4, h: 10 };
 }
 
 const THEME_IDS = THEMES.map((x) => x.id) as string[];
@@ -394,8 +475,11 @@ export function cleanTheme(raw: any): Theme {
 /** A whole plugin made safe: at most 24 blocks and 4 buttons, every reference pointing at a real block. */
 export function cleanSpec(raw: any): MakerSpec {
   const page = raw?.layout === "page";
-  const blocks = cleanBlockList(raw?.blocks, page ? PAGE_LIMITS.top : 24, newCtx(PAGE_LIMITS.total));
+  const free = raw?.layout === "free";
+  const blocks = cleanBlockList(raw?.blocks, page ? PAGE_LIMITS.top : free ? 60 : 24, newCtx(PAGE_LIMITS.total));
   if (!page) for (const b of blocks) delete b.beside;
+  // On the free layout every plug has a place; one without gets the first free spot.
+  if (free) { const placed: Block[] = []; for (const b of blocks) { if (b.blocks) delete b.blocks; if (!b.pos) { const d = defaultSize(b.type); b.pos = placePlug(placed, d.w, d.h); } placed.push(b); } }
   const flat = allBlocks(blocks);
   // A chart or stat points at a block that's still there.
   for (const b of flat) {

@@ -1,7 +1,7 @@
-// Plugin Maker, the plugin (#/pro?app=plugin-maker, in LifeHub, FamilyHub and WorkHub). The owner's pick, Dec 22, 2026:
-// prototype 3 to start ("What do you want to make?": templates, or Start blank) and prototype 2 to edit (the Studio:
-// blocks on the left, the plugin in the middle, the picked block's settings on the right; on a phone, the settings
-// sit above the plugin). Then "Sell": a price, a few words, and it goes to Arise's check (the Marketplace's own
+// Plugin Maker, the plugin (#/pro?app=plugin-maker, in LifeHub, FamilyHub and WorkHub). Since Dec 22, 2026 it is
+// strictly prototype 4, "Describe it" (the owner: "make it strictly 4, that uses smart AI, listens to commands and only
+// can be used for creating plugins"): MakerAI.tsx, Ari's chat with the plugs beside it and the plugin being made.
+// This file keeps what it shares: the block settings, Sell, using a plugin, plugins from the store and the admin's check. Then "Sell": a price, a few words, and it goes to Arise's check (the Marketplace's own
 // pipeline, server/creatorStore.ts, kind "maker"). Once the admin approves it, it's in the Plugin Store.
 // Everything made here is settings (shared/pluginMaker.ts), drawn by MakerRun.tsx.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -23,9 +23,10 @@ import { forHub, useTemplateCatalog } from "@/components/templates/templateCatal
 import { coverStyle, smallPicture } from "./PageView";
 import { CREATOR_CATEGORIES, dollars, priceFromText, priceLabel, priceProblem, sellerGets } from "@shared/creatorStore";
 import MakerRun, { themeStyle, type SetRecords } from "./MakerRun";
+import MakerAI, { blankPlugin } from "./MakerAI";
 
-type Api = <T = any>(path: string, method?: string, body?: unknown) => Promise<T>;
-function useApi(token: string | null): Api {
+export type Api = <T = any>(path: string, method?: string, body?: unknown) => Promise<T>;
+export function useApi(token: string | null): Api {
   return useCallback(async (path, method = "GET", body) => {
     const r = await fetch(`${API_BASE}${path}`, { method, cache: "no-store", headers: { Authorization: `Bearer ${token ?? ""}`, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
@@ -43,20 +44,21 @@ const plain = `${btn} border border-slate-200 bg-white text-slate-600 hover:bg-s
 const field = "block min-h-10 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 const lbl = "mb-1 block text-[11px] font-extrabold uppercase tracking-[.12em] text-slate-500";
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-const Tile = ({ icon, color, size = 44 }: { icon: string; color: string; size?: number }) => { const I = kitIcon(icon); return <span className="flex shrink-0 items-center justify-center text-white" style={{ width: size, height: size, borderRadius: size * 0.3, background: color }}><I style={{ width: size * 0.5, height: size * 0.5 }} aria-hidden /></span>; };
+export const Tile = ({ icon, color, size = 44 }: { icon: string; color: string; size?: number }) => { const I = kitIcon(icon); return <span className="flex shrink-0 items-center justify-center text-white" style={{ width: size, height: size, borderRadius: size * 0.3, background: color }}><I style={{ width: size * 0.5, height: size * 0.5 }} aria-hidden /></span>; };
 
 type Screen = { k: "home" } | { k: "studio"; id: string } | { k: "use"; id: string } | { k: "got"; id: string } | { k: "check" };
-type Listed = { id: string; status: string; note?: string; price: number; pending?: unknown };
+export type Listed = { id: string; status: string; note?: string; price: number; pending?: unknown };
 
 export default function MakerApp() {
   const { user, token } = useAuth();
   const api = useApi(token);
   const { data, setData, loaded } = useAppData<MakerStore>("plugin-maker", cleanMakerStore);
   const [screen, setScreen] = useState<Screen>({ k: "home" });
+  const [current, setCurrentState] = useState<string>(() => { try { return localStorage.getItem("maker-current") || ""; } catch { return ""; } });
   const [msg, setMsg] = useState("");
   useEffect(() => { if (!msg) return; const t = window.setTimeout(() => setMsg(""), 3600); return () => window.clearTimeout(t); }, [msg]);
   const top = useRef<HTMLDivElement>(null);
-  const go = (s: Screen) => { setScreen(s); top.current?.scrollIntoView({ block: "start" }); };
+  const go = (s: Screen) => { if (s.k === "studio") { try { localStorage.setItem("maker-current", s.id); } catch { /* this visit */ } setCurrentState(s.id); } setScreen(s); top.current?.scrollIntoView({ block: "start" }); };
   const today = todayStr();
 
   // The Marketplace side: their creator name, what they've sent, and maker plugins they got from the store.
@@ -93,15 +95,20 @@ export default function MakerApp() {
   const recordsOf = (id: string) => data.records[id] ?? [];
   const setRecordsOf = (id: string): SetRecords => (update) => setData((d) => ({ ...d, records: { ...d.records, [id]: cleanRecords(update(d.records[id] ?? [])) } }));
   const spec = screen.k === "studio" || screen.k === "use" ? data.plugins.find((p) => p.id === screen.id) : undefined;
+  // The one being made with Ari: the one picked last, else the newest; a first visit starts a blank one.
+  const setCurrent = (id: string) => { setCurrentState(id); try { localStorage.setItem("maker-current", id); } catch { /* this visit */ } };
+  const making = data.plugins.find((p) => p.id === current) ?? data.plugins[0];
+  useEffect(() => { if (loaded && !data.plugins.length && screen.k === "home") { const b = blankPlugin(); save(b); setCurrent(b.id); } }, [loaded, data.plugins.length, screen.k]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <div ref={top} className="scroll-mt-24 space-y-5" data-testid="plugin-maker">
     {msg && <p role="status" className="sticky top-2 z-30 rounded-xl bg-[#232139] px-4 py-2.5 text-sm font-semibold text-white shadow-lg">{msg}</p>}
-    {screen.k === "home" && <Home data={data} loaded={loaded} listed={listed} got={got} isAdmin={!!user?.isAdmin} start={start} startSpec={startSpec} go={go}
-      remove={(id) => setData((d) => { const { [id]: _r, ...records } = d.records; const { [id]: _l, ...l } = d.listed; return { ...d, plugins: d.plugins.filter((p) => p.id !== id), records, listed: l }; })}
-      copy={(id) => { const p = data.plugins.find((x) => x.id === id); if (p) save(cleanSpec({ ...p, id: undefined, name: `${p.name} copy`.slice(0, 40), createdAt: Date.now() })); }} />}
-    {screen.k === "studio" && spec && <Studio key={spec.id} spec={spec} save={save} records={recordsOf(spec.id)} setRecords={setRecordsOf(spec.id)} today={today} say={setMsg} back={() => go({ k: "home" })}
-      api={api} me={me} setMe={setMe} listedId={data.listed[spec.id]} listed={data.listed[spec.id] ? listed[data.listed[spec.id]] : undefined}
-      onListed={(cid) => { setData((d) => ({ ...d, listed: { ...d.listed, [spec.id]: cid } })); void loadMarket(); }} native={isNativeApp()} student={student} />}
+    {(screen.k === "home" || screen.k === "studio") && (making ? <MakerAI key={making.id} spec={making} save={save} records={recordsOf(making.id)} setRecords={setRecordsOf(making.id)} today={today} say={setMsg} api={api}
+      plugins={data.plugins} openPlugin={setCurrent} newPlugin={() => { if (data.plugins.length >= 100) { setMsg("You can keep up to 100 plugins. Delete one to make another."); return; } const b = blankPlugin(); save(b); setCurrent(b.id); }}
+      removePlugin={(id) => setData((d) => { const { [id]: _r, ...records } = d.records; const { [id]: _l, ...l } = d.listed; return { ...d, plugins: d.plugins.filter((p) => p.id !== id), records, listed: l }; })}
+      got={got} openGot={(id) => go({ k: "got", id })} isAdmin={!!user?.isAdmin} openCheck={() => go({ k: "check" })}
+      me={me} setMe={setMe} listedId={data.listed[making.id]} listed={data.listed[making.id] ? listed[data.listed[making.id]] : undefined}
+      onListed={(cid) => { setData((d) => ({ ...d, listed: { ...d.listed, [making.id]: cid } })); void loadMarket(); }} native={isNativeApp()} student={student} />
+      : <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>)}
     {screen.k === "use" && spec && <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2"><button type="button" className={plain} onClick={() => go({ k: "home" })}><ArrowLeft className="h-4 w-4" />Plugin Maker</button><span className="flex-1" /><button type="button" className={soft} onClick={() => go({ k: "studio", id: spec.id })}><Pencil className="h-4 w-4" />Edit</button></div>
       <MakerRun spec={spec} records={recordsOf(spec.id)} setRecords={setRecordsOf(spec.id)} today={today} say={setMsg} setSpec={save} />
@@ -133,7 +140,7 @@ function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0"><p className="mb-2 text-xs font-extrabold uppercase tracking-[.2em] text-[#7869d7]">Plugin Maker</p>
         <h1 className={`text-3xl font-black tracking-tight sm:text-4xl ${ink}`}>What do you want to make<span className="text-[#7866e1]">?</span></h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A page like Notion, a table, or a plugin: start from a template or from nothing. Type / for any block, drag blocks to move them or put them side by side, then use it, share it, or sell it in the Plugin Store.</p></div>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">A page, a table, or a plugin: start from a template or from nothing, then use it, share it, or sell it in the Plugin Store.</p></div>
       {isAdmin && <button type="button" className={soft} onClick={() => go({ k: "check" })} data-testid="maker-check-open"><ShieldCheck className="h-4 w-4" />Plugins to check</button>}
     </header>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -157,7 +164,7 @@ function Home({ data, loaded, listed, got, isAdmin, start, startSpec, go, remove
       </article>; })}
     </div>
     {shownTables.length > 0 && <section>
-      <h2 className={`mb-2 text-base font-extrabold ${ink}`}>Tables <span className="text-xs font-bold text-slate-400">· a page with a Notion-style database</span></h2>
+      <h2 className={`mb-2 text-base font-extrabold ${ink}`}>Tables <span className="text-xs font-bold text-slate-400">· a page with a table you can sort and total</span></h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4" data-testid="maker-table-templates">{shownTables.map((t) => <article key={t.id} className={`${card} flex flex-col p-3`}>
         <span className="flex items-center gap-2"><span className="h-8 w-8 shrink-0 rounded-lg" style={{ background: t.color }} /><b className={`min-w-0 flex-1 text-sm font-extrabold ${ink}`}>{t.name}</b></span>
         <span className="mt-1 text-xs text-slate-500">{t.tagline}</span>
@@ -340,7 +347,7 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => <la
 const lines = (v: string) => v.split("\n").map((x) => x.trim()).filter(Boolean);
 const sel = (value: string, onChange: (v: string) => void, options: Array<[string, string]>, label: string) => <select className={field} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
 
-function BlockSettings({ b, spec, set, move, remove, dupe, pages = [], canGoUp, moveTo, openPage }: {
+export function BlockSettings({ b, spec, set, move, remove, dupe, pages = [], canGoUp, moveTo, openPage }: {
   b: Block; spec: MakerSpec; set: (b: Block) => void; move: (by: number) => void; remove: () => void; dupe: () => void;
   /** On a page: pages on this page to move the block into, whether it can go up a page, and opening a page block. */
   pages?: Block[]; canGoUp?: boolean; moveTo?: (where: string | "up") => void; openPage?: () => void;
@@ -519,7 +526,7 @@ function LayoutSettings({ spec, change }: { spec: MakerSpec; change: (s: MakerSp
   const iconFor: Record<QuickAction["kind"], string> = { add: "Plus", reset: "RotateCcw", random: "Shuffle", share: "Send", open: "ArrowRight" };
   return <div className="space-y-4" data-testid="maker-layout">
     <div><span className={lbl}>Layout</span><div className="grid grid-cols-2 gap-1.5">{(Object.keys(LAYOUTS) as Array<keyof typeof LAYOUTS>).map((k) => <button key={k} type="button" aria-pressed={spec.layout === k} disabled={tooBig && k !== "page"} onClick={() => change({ ...spec, layout: k })}
-      className={`rounded-xl border p-2.5 text-left disabled:opacity-40 ${spec.layout === k ? "border-[#232139] bg-slate-50" : "border-slate-100"}`}><b className="block text-xs">{LAYOUTS[k]}</b><span className="text-[11px] text-slate-500">{k === "page" ? "Like Notion: write, drag, columns" : k === "stack" ? "Blocks one under another" : k === "two" ? "Side by side on wide screens" : k === "tabs" ? "Each block is a tab" : "Tiles, like a dashboard"}</span></button>)}</div>
+      className={`rounded-xl border p-2.5 text-left disabled:opacity-40 ${spec.layout === k ? "border-[#232139] bg-slate-50" : "border-slate-100"}`}><b className="block text-xs">{LAYOUTS[k]}</b><span className="text-[11px] text-slate-500">{k === "free" ? "Move and size anything" : k === "page" ? "Write, drag, columns" : k === "stack" ? "Blocks one under another" : k === "two" ? "Side by side on wide screens" : k === "tabs" ? "Each block is a tab" : "Tiles, like a dashboard"}</span></button>)}</div>
       {tooBig && <p className="mt-1 text-[11px] text-slate-400">This page has more than 24 blocks, so it stays a page.</p>}</div>
     {spec.layout === "page" && <div className="space-y-3" data-testid="maker-page-look">
       <div><span className={lbl}>Cover</span><div className="grid grid-cols-4 gap-1.5">{(Object.keys(COVERS) as Cover[]).map((c) => { const st = coverStyle(c, spec.theme.accent); return <button key={c} type="button" aria-pressed={(spec.cover ?? "none") === c} onClick={() => change({ ...spec, cover: c === "none" ? undefined : c })}
@@ -550,7 +557,7 @@ function Details({ spec, change }: { spec: MakerSpec; change: (s: MakerSpec) => 
 
 /* ——— Price & submit ——— */
 const QUICK_PRICES = [0, 99, 199, 299, 499];
-function Sell({ spec, api, me, setMe, listedId, listed, onListed, say, native }: {
+export function Sell({ spec, api, me, setMe, listedId, listed, onListed, say, native }: {
   spec: MakerSpec; api: Api; me: { handle: string } | null | undefined; setMe: (m: { handle: string } | null) => void; listedId?: string; listed?: Listed; onListed: (id: string) => void; say: (m: string) => void; native: boolean;
 }) {
   const key = `maker-sell-${spec.id}`;

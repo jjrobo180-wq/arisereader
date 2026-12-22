@@ -11,6 +11,8 @@ import {
   type Block, type MField, type MakerRecord, type MakerSpec, type QuickAction,
 } from "@shared/pluginMaker";
 import { PageBlock, PageBody, PageTop, type PageEdit } from "./PageView";
+import FreeCanvas from "./FreeCanvas";
+import type { PlugPos } from "@shared/pluginMaker";
 
 export type SetRecords = (update: (all: MakerRecord[]) => MakerRecord[]) => void;
 const rid = () => `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -48,7 +50,7 @@ type Ctx = { spec: MakerSpec; flat: Block[]; recs: MakerRecord[]; set: SetRecord
 export default function MakerRun({ spec, records, setRecords, today, say, edit, setSpec }: {
   spec: MakerSpec; records: MakerRecord[]; setRecords: SetRecords; today: string; say: (m: string) => void;
   /** In the Studio: the picked block, and picking one; on a page also the page open (path) and changing its blocks. */
-  edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"] };
+  edit?: { selected: string | null; onSelect: (id: string) => void; path?: string[]; setPath?: (p: string[]) => void; setBlocks?: PageEdit["setBlocks"]; onPlace?: (id: string, pos: PlugPos) => void };
   /** Keeps a change to the plugin itself (a database's columns and views) where it's theirs to change. */
   setSpec?: (s: MakerSpec) => void;
 }) {
@@ -120,6 +122,22 @@ export default function MakerRun({ spec, records, setRecords, today, say, edit, 
     </div>;
   }
 
+  const header = <header className={`mb-3 flex flex-wrap items-center gap-3 ${spec.theme.banner ? "rounded-[var(--mk-r)] bg-[var(--mk-a)] p-4 text-[var(--mk-on)]" : ""}`}>
+    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[calc(var(--mk-r)*0.8)] ${spec.theme.banner ? "bg-white/20" : "bg-[var(--mk-soft)] text-[var(--mk-a)]"}`}><Icon name={spec.icon} className="h-6 w-6" /></span>
+    <div className="min-w-0 flex-1"><h2 className="truncate text-[20px] font-black leading-tight tracking-[-.01em]">{spec.name}</h2>{spec.tagline && <p className={`truncate text-[13px] ${spec.theme.banner ? "text-white/85" : "text-[var(--mk-sub)]"}`}>{spec.tagline}</p>}</div>
+    {actionButtons}
+  </header>;
+  // The free layout (plugs): everything where it was put, as big as it was made (FreeCanvas.tsx).
+  if (spec.layout === "free") return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
+    <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
+      {header}
+      {picked && <div role="status" className={`${box} mb-3 flex items-center gap-3 px-4 py-3`}><Shuffle className="h-4 w-4 shrink-0 text-[var(--mk-a)]" /><b className="min-w-0 flex-1 text-[15px]">{picked}</b><button type="button" className={btnG} onClick={() => setPicked(null)} aria-label="Close"><X className="h-4 w-4" /></button></div>}
+      {!blocks.length ? <div className={`${box} px-5 py-12 text-center text-[14px] text-[var(--mk-sub)]`}>{edit ? "Tell Ari what to make, or add a plug." : "This plugin has nothing in it yet."}</div>
+        : <FreeCanvas blocks={blocks} draw={(b) => <div ref={(el) => { refs.current[b.id] = el; }} className="h-full"><BlockView b={b} ctx={ctx} /></div>}
+          edit={edit ? { selected: edit.selected, onSelect: edit.onSelect, onPlace: edit.onPlace } : undefined} />}
+    </div>
+  </div>;
+
   return <div className="text-[var(--mk-text)]" style={{ ...themeStyle(spec), fontFamily: "var(--mk-font)" }} data-testid="maker-run">
     <div className="rounded-[calc(var(--mk-r)+6px)] bg-[var(--mk-bg)] p-3 sm:p-4">
       <header className={`mb-3 flex flex-wrap items-center gap-3 ${spec.theme.banner ? "rounded-[var(--mk-r)] bg-[var(--mk-a)] p-4 text-[var(--mk-on)]" : ""}`}>
@@ -161,6 +179,10 @@ function BlockView({ b, ctx }: { b: Block; ctx: Ctx }) {
     case "notes": return <Notes b={b} ctx={ctx} />;
     case "calculator": return <CalcBlock b={b} ctx={ctx} />;
     case "links": return <Links b={b} />;
+    case "clock": return <ClockBlock b={b} />;
+    case "stopwatch": return <StopwatchBlock b={b} />;
+    case "dice": return <DiceBlock b={b} />;
+    case "picker": return <PickerBlock b={b} />;
     default:
       // Page blocks in a plugin that isn't a page: shown one under another (a page inside shows its blocks in a box).
       if (b.type === "page") return <section className={`${box} p-3`}><Title b={b} /><div className="space-y-2">{(b.blocks ?? []).map((x) => <BlockView key={x.id} b={x} ctx={ctx} />)}</div></section>;
@@ -554,4 +576,68 @@ function Links({ b }: { b: Block }) {
   return <section className={`${box} p-3`}><Title b={b} />
     {!(b.links?.length) ? <p className="text-[13px] text-[var(--mk-sub)]">Add links in its settings.</p>
       : <div className="flex flex-wrap gap-1.5">{b.links!.map((l, i) => <button key={i} type="button" className={btnS} onClick={() => open(l.url)}>{l.label}<ArrowRight className="h-4 w-4" /></button>)}</div>}</section>;
+}
+
+/* ——— Plugs: clock, stopwatch, dice, picker ——— */
+function ClockBlock({ b }: { b: Block }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = window.setInterval(() => setNow(new Date()), 1000); return () => window.clearInterval(t); }, []);
+  const opts: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit", ...(b.clockStyle !== "date" ? { second: "2-digit" } : {}), ...(b.zone ? { timeZone: b.zone } : {}) };
+  let time = "", date = "";
+  try { time = now.toLocaleTimeString("en-US", opts); date = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", ...(b.zone ? { timeZone: b.zone } : {}) }); } catch { time = now.toLocaleTimeString("en-US"); }
+  return <section className={`${box} flex h-full flex-col justify-center p-3 text-center`} data-testid="maker-clock">
+    {b.title && <p className="truncate text-[12.5px] font-bold text-[var(--mk-sub)]">{b.title}</p>}
+    <b className={`font-black tabular-nums leading-tight text-[var(--mk-a)] ${b.clockStyle === "big" ? "text-[clamp(32px,8vw,64px)]" : "text-[30px]"}`}>{time}</b>
+    {(b.clockStyle === "date" || b.clockStyle === "big") && <span className="text-[13px] text-[var(--mk-sub)]">{date}</span>}
+  </section>;
+}
+
+function StopwatchBlock({ b }: { b: Block }) {
+  const [ms, setMs] = useState(0);
+  const [run, setRun] = useState(false);
+  const [laps, setLaps] = useState<number[]>([]);
+  const base = useRef(0);
+  useEffect(() => { if (!run) return; base.current = Date.now() - ms; const t = window.setInterval(() => setMs(Date.now() - base.current), 50); return () => window.clearInterval(t); }, [run]); // eslint-disable-line react-hooks/exhaustive-deps
+  const show = (v: number) => `${String(Math.floor(v / 60000)).padStart(2, "0")}:${String(Math.floor(v / 1000) % 60).padStart(2, "0")}.${String(Math.floor(v / 100) % 10)}`;
+  return <section className={`${box} h-full p-3`} data-testid="maker-stopwatch"><Title b={b} />
+    <p className="text-center text-[34px] font-black tabular-nums text-[var(--mk-a)]">{show(ms)}</p>
+    <div className="mt-1 flex justify-center gap-2"><button type="button" className={btnA} onClick={() => setRun(!run)}>{run ? <><Pause className="h-4 w-4" />Pause</> : <><Play className="h-4 w-4" />Start</>}</button>
+      <button type="button" className={btnS} disabled={!run} onClick={() => setLaps((l) => [ms, ...l].slice(0, 20))}>Lap</button>
+      <button type="button" className={btnG} onClick={() => { setRun(false); setMs(0); setLaps([]); }}><RotateCcw className="h-4 w-4" />Reset</button></div>
+    {laps.length > 0 && <ol className="mt-2 max-h-28 overflow-auto text-[12.5px]">{laps.map((l, i) => <li key={i} className="flex justify-between border-t border-[var(--mk-line)] py-1"><span className="text-[var(--mk-sub)]">Lap {laps.length - i}</span><b className="tabular-nums">{show(l)}</b></li>)}</ol>}
+  </section>;
+}
+
+function DiceBlock({ b }: { b: Block }) {
+  const sides = b.sides ?? 6, count = b.count ?? 1;
+  const [vals, setVals] = useState<number[]>(() => Array.from({ length: count }, () => 1));
+  const [rolling, setRolling] = useState(false);
+  useEffect(() => { setVals(Array.from({ length: count }, () => 1)); }, [count]);
+  const roll = () => {
+    setRolling(true);
+    let n = 0;
+    const t = window.setInterval(() => { setVals(Array.from({ length: count }, () => 1 + Math.floor(Math.random() * sides))); if (++n >= 8) { window.clearInterval(t); setRolling(false); } }, 70);
+  };
+  const total = vals.reduce((a, v) => a + v, 0);
+  return <section className={`${box} flex h-full flex-col p-3`} data-testid="maker-dice"><Title b={b} right={count > 1 ? <span className="text-[12px] font-bold text-[var(--mk-sub)]">Total {total}</span> : undefined} />
+    <div className="flex flex-1 flex-wrap items-center justify-center gap-2">{vals.map((v, i) => <span key={i} className={`grid h-14 w-14 place-items-center rounded-[calc(var(--mk-r)*0.7)] border-2 border-[var(--mk-a)] bg-[var(--mk-card)] text-[24px] font-black text-[var(--mk-a)] ${rolling ? "animate-pulse" : ""}`}>{v}</span>)}</div>
+    <button type="button" className={`${btnA} mt-2 w-full`} onClick={roll} disabled={rolling}><Shuffle className="h-4 w-4" />Roll</button>
+  </section>;
+}
+
+function PickerBlock({ b }: { b: Block }) {
+  const items = b.items ?? [];
+  const [i, setI] = useState<number | null>(null);
+  const [spinning, setSpinning] = useState(false);
+  const spin = () => {
+    if (!items.length) return;
+    setSpinning(true);
+    let n = 0; const stop = 10 + Math.floor(Math.random() * items.length);
+    const t = window.setInterval(() => { setI((x) => ((x ?? 0) + 1) % items.length); if (++n >= stop) { window.clearInterval(t); setSpinning(false); } }, 80);
+  };
+  return <section className={`${box} flex h-full flex-col p-3`} data-testid="maker-picker"><Title b={b} />
+    <div className={`flex flex-1 items-center justify-center rounded-[calc(var(--mk-r)*0.8)] bg-[var(--mk-soft)] px-3 py-4 text-center ${spinning ? "" : ""}`}>
+      <b className={`text-[22px] font-black leading-tight ${i === null ? "text-[var(--mk-sub)]" : "text-[var(--mk-a)]"}`}>{i === null ? "Tap Spin" : items[i]}</b></div>
+    <button type="button" className={`${btnA} mt-2 w-full`} onClick={spin} disabled={spinning || !items.length}><Shuffle className="h-4 w-4" />{spinning ? "Spinning…" : "Spin"}</button>
+  </section>;
 }

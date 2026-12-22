@@ -164,6 +164,7 @@ import { makeLookup } from "./askLookup";
 import { perplexityChat } from "./aiProvider";
 import { notifyAdmins, notifyUser, registerProDevice, registerPushRoutes, setMakerSource, setNudgeSource } from "./pushNotifications";
 import { hasMakerReminders } from "../shared/pluginMaker";
+import { registerPluginMakerAI } from "./pluginMakerAI";
 import { approvePendingQuiz, registerReadyQuizRoutes, type ReadyQuizDeps } from "./readyQuizzes";
 import { legacyApprovedTitle, readyQuizNotificationType } from "../shared/readyQuizzes";
 import { bookKey, sameBook } from "../shared/bookIdentity";
@@ -2287,6 +2288,8 @@ export async function registerRoutes(
     try { const data = JSON.parse(raw)?.data; return data && hasMakerReminders(data) ? data : null; } catch { return null; }
   });
   registerProAppsAI(app, authMiddleware, plans.aiMeter);
+  // Plugin Maker's Ari (Dec 22, 2026): builds plugins from what people say or type, and nothing else.
+  registerPluginMakerAI(app, authMiddleware, plans.aiMeter);
   // "@arise" asks typed as To Do tasks: made by Arise's AI now or at their time, then a notification says they're ready.
   registerTodoAsks(app, authMiddleware, plans.aiMeter, {
     read: (key) => storage.getSetting(key), write: (key, value) => storage.upsertSetting(key, value),
