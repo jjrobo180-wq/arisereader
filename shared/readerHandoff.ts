@@ -4,7 +4,7 @@
 //
 // The website carries the sign-in over to arisetodo.com with a one-use code (server/adminHandoff.ts) and shows the
 // loading screen on both sides (client/src/components/AdminDomainHandoff.tsx); the hub then adds the Arise Reader
-// plugin (shared/pluginStore.ts, `${hub}-reader`) if it isn't there. Students are never sent; the Reader iPhone apps
+// plugin (shared/pluginStore.ts, `${hub}-reader`) if it isn't there, and opens it. Students are never sent; the Reader iPhone apps
 // stay in the Reader (they can't open arisetodo.com's web code: no live updates).
 import { readerRole } from "./readerPlugin";
 
@@ -33,9 +33,12 @@ export function shouldAddReader(o: { user: HubUser; installed: boolean; addedBef
   return o.fromReader || !o.addedBefore;
 }
 
+/** Arriving from arisereader.com, the hub opens the Reader plugin for a Reader account (staff or parent). */
+export const opensReader = (user: HubUser) => readerRole(user) !== "none";
+
 /** The loading screen's three steps, and how far along each side of the handoff starts and ends. */
 export function handoffSteps(hub: HandoffHub): string[] {
-  return ["Signing you in", "Adding Arise Reader", `Opening your ${HUB_NAMES[hub]}`];
+  return ["Signing you in", "Adding Arise Reader", `Opening Arise Reader in your ${HUB_NAMES[hub]}`];
 }
 export const HANDOFF_STAGES = {
   /** arisereader.com: signed in, carrying the sign-in over. */
