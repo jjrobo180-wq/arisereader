@@ -1,7 +1,8 @@
 import { existsSync as turnFileExists, readFileSync } from "node:fs";
 import { resolve as turnResolve } from "node:path";
 import { isSampleAccount } from "../shared/sampleAccounts";
-import { registerVersionRoute } from "./version";
+import { registerVersionRoute, versionInfo } from "./version";
+import { registerReleaseRoutes } from "./releases";
 import { registerGoalQuizRoutes } from "./goalQuiz";
 import { registerIepAiRoutes } from "./iepAi";
 import { registerParentEmailAiRoutes } from "./parentEmailAi";
@@ -1316,6 +1317,8 @@ export async function registerRoutes(
 ): Promise<Server> {
   // Which commit is live (server/version.ts), so a deploy can be checked after a push.
   registerVersionRoute(app);
+  // The admin console's Releases page (server/releases.ts): what changed, TestFlight and App Review, with buttons.
+  registerReleaseRoutes(app, authMiddleware, { token: () => process.env.RELEASE_GITHUB_TOKEN || process.env.GITHUB_TOKEN || undefined, fetch: (...a) => fetch(...a), now: () => Date.now(), liveCommit: () => versionInfo().commit });
   // One admin-managed changelog drives both public A.R.I.S.E. domains.
   registerWhatsNewRoutes(app, authMiddleware);
   // Picking a school at sign-up: search the US school list, or (teachers) type one that is missing.

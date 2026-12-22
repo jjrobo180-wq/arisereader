@@ -177,7 +177,7 @@ test("the admin console has a Competitions section; students get banners and a p
   const admin = read("client/src/pages/Admin.tsx");
   assert.match(admin, /\{ id: "competitions", label: "Competitions", icon: Trophy \}/);
   assert.match(admin, /\{tab === "competitions" && <Suspense[\s\S]*?<AdminCompetitions token=/);
-  assert.match(read("client/src/pages/TeacherReader.tsx"), /\["overview", "people", "schools", "library", "competitions", "inbox", "stats", "todo", "settings"\]/, "WorkHub's Reader menu too");
+  assert.match(read("client/src/pages/TeacherReader.tsx"), /\["overview", "people", "schools", "library", "competitions", "releases", "inbox", "stats", "todo", "settings"\]/, "WorkHub's Reader menu too");
   assert.match(read("client/src/App.tsx"), /<Route path="\/competitions\/:slug">/);
   assert.match(read("client/src/pages/Library.tsx"), /<CompetitionBanners onOpen=/);
 });

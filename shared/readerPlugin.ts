@@ -57,6 +57,7 @@ const ADMIN: ReaderPage[] = [
   { id: "admin:people", label: "People", group: "Admin console" },
   { id: "admin:library", label: "Library", group: "Admin console" },
   { id: "admin:competitions", label: "Competitions", group: "Admin console" },
+  { id: "admin:releases", label: "Releases", group: "Admin console" },
   { id: "admin:schools", label: "Schools & plans", group: "Admin console" },
   { id: "adminlink:progress", label: "Student progress", group: "Admin console", web: true },
   { id: "adminlink:polls", label: "Polls", group: "Admin console", web: true },
