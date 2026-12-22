@@ -175,6 +175,7 @@ import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderH
 import { takeTeamReturn } from "@/lib/teamCheckout";
 import NativePlans from "@/components/NativePlans";
 import CallHost from "@/components/CallHost";
+import TextFixes from "@/components/TextFixes";
 import { todoNativeAllows } from "@shared/todoNativeRoutes";
 import { isEyeGazerApp, isFitApp, isNativeApp, isNotesApp, isReaderApp, isTalkApp, isTrainerApp, isUndercoverApp, nativeFlavor } from "@/lib/nativeApp";
 const TeacherScenes = lazyPage(() => import("./pages/TeacherScenes"));
@@ -1363,6 +1364,8 @@ function App() {
             <AppInner />
             {/* The call you're in, on every page (components/CallHost.tsx). */}
             <CallHost />
+            {/* The admin's word fixes, on every page and in every app; "Fix words" for the admin (shared/textFixes.ts). */}
+            <TextFixes />
           </ErrorBoundary>
         </AuthProvider>
       </TooltipProvider>
