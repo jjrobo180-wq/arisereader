@@ -136,34 +136,28 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     : reason === "automations" ? `You're using your ${FREE_AUTOMATIONS} free automations`
     : "Todo Super App Unlimited";
   const lead = plan?.unlimited ? "Everything below is on your account, in LifeHub, FamilyHub and WorkHub."
-    : reason === "apps" ? `Free includes ${FREE_APPS} plugins. Remove one to make room, or get every one of the ${PLUGIN_COUNT_LABEL} with Todo Super App Unlimited.`
+    : reason === "apps" ? "Remove one to make room, or see what Unlimited adds."
     : reason === "ai" ? `You've used your ${FREE_AI_TRIES} free tries. Arise Intelligence, Add with AI and meal estimates are part of Todo Super App Unlimited, along with every plugin.`
     : reason === "automations" ? `Free includes ${FREE_AUTOMATIONS} automations switched on. Switch one off to make room, or get as many as you like with Todo Super App Unlimited.`
     : "One plan for everything in Todo Super App.";
-  // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website it's listed here.
-  const perks = ALL_ACCESS.perks.filter((p) => !(native && p.app === "Arise Podcasts"));
+  // On the iPhone the offer card (AllAccessOffer) lists what's included, with Apple's price and trial; on the website
+  // the box compares Free with Unlimited (CompareTable, below).
 
   return (
     <div className="fixed inset-0 z-[900] flex items-center justify-center bg-slate-950/55 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-[calc(var(--sat,env(safe-area-inset-top,0px))+12px)] backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="upgrade-title" data-testid="todo-upgrade" data-light-island="" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       {/* A compact card in the middle of the screen, never taller than it: the close button always shows, the rest scrolls. */}
       <div className="relative flex max-h-[min(100%,640px)] w-full max-w-sm flex-col overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
-        {/* The header stays put (and its X with it); everything under it scrolls. */}
-        <div className="relative shrink-0 bg-gradient-to-br from-violet-600 to-indigo-600 px-5 pb-3.5 pt-4 text-white">
-          <button type="button" onClick={close} aria-label="Close" className="absolute right-2.5 top-2.5 grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
-          <h2 id="upgrade-title" className="pr-11 text-[18px] font-extrabold leading-tight">{title}</h2>
-          <p className="mt-1 text-[13px] leading-snug text-white/90">{lead}</p>
-          {trial > 0 && <p className="mt-2.5 inline-flex rounded-full bg-emerald-400 px-2.5 py-1 text-[11.5px] font-black uppercase tracking-wide text-emerald-950" data-testid="todo-upgrade-trial-badge">{trial}-day free trial</p>}
+        {/* The header stays put (and its X with it); everything under it scrolls. (Prototype 3, "Free vs Unlimited", Dec 22, 2026.) */}
+        <div className="relative shrink-0 px-5 pb-2 pt-5">
+          <button type="button" onClick={close} aria-label="Close" className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200" data-testid="todo-upgrade-close"><X className="h-5 w-5" /></button>
+          {trial > 0 && <p className="mb-2 inline-flex rounded-full bg-emerald-100 px-2.5 py-1 text-[11.5px] font-black uppercase tracking-wide text-emerald-800" data-testid="todo-upgrade-trial-badge">{trial}-day free trial</p>}
+          <h2 id="upgrade-title" className="pr-11 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-slate-950">{title}</h2>
+          <p className="mt-1.5 text-[14px] leading-snug text-slate-600">{lead}</p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-3" data-testid="todo-upgrade-body">
           {native
             ? <div data-testid="todo-plan-native"><AllAccessOffer compact note={NATIVE_NO_PURCHASE} authToken={token} onBought={refreshTodoPlan} /></div>
-            : <>
-              <p className="text-[12px] font-bold uppercase tracking-wide text-slate-500">What's included</p>
-              <ul className="mt-2 space-y-1.5" data-testid="todo-upgrade-perks">{perks.map((p) => <li key={p.app} className="flex gap-2.5"><Check className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" aria-hidden /><span className="min-w-0 text-[14px] font-bold leading-snug">{p.app}</span></li>)}</ul>
-              <div className="mt-4 rounded-2xl bg-slate-50 px-3.5 py-3 text-[12.5px] leading-snug text-slate-600">
-                <b className="text-slate-800">Free stays free:</b> Home, Tasks, Calendar, Notes, Reminders, {FREE_APPS} plugins of your choice shared by your hubs, and {FREE_AI_TRIES} tries of the AI. Nothing is ever deleted if you go back to Free.
-              </div>
-            </>}
+            : <CompareTable reason={reason} unlimited={!!plan?.unlimited} />}
           {note && <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700" role="status">{note}</p>}
           <div className="mt-4">
             {native
@@ -175,15 +169,16 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
                 ? <button type="button" disabled={busy} onClick={() => go("/api/billing/addon-portal", plan.paidProduct ?? "unlimited")} className="flex min-h-12 w-full items-center justify-center rounded-2xl border border-slate-200 text-sm font-bold text-slate-700 hover:bg-slate-50" data-testid="todo-upgrade-manage">{busy ? "Opening…" : "Manage billing"}</button>
                 : <button type="button" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">Done</button>)
               : <div className="space-y-2">
-                  {yearly && plan?.payment !== false && <button type="button" disabled={busy} onClick={() => go("/api/billing/addon-checkout", "unlimited_year")} className="relative flex min-h-14 w-full flex-col items-center justify-center rounded-2xl bg-violet-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-60" data-testid="todo-upgrade-buy-year">
+                  {yearly && plan?.payment !== false && <button type="button" disabled={busy} onClick={() => go("/api/billing/addon-checkout", "unlimited_year")} className="relative flex min-h-14 w-full flex-col items-center justify-center rounded-[18px] bg-[#5b4fe0] px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-60" data-testid="todo-upgrade-buy-year">
                     <span className="flex items-center gap-2"><Sparkles className="h-4 w-4" />{busy ? "Opening checkout…" : `${usd(yearly)} a year`}</span>
                     {!busy && <span className="text-[11px] font-semibold text-white/85">Save {saves}% vs. monthly</span>}
                   </button>}
-                  <button type="button" disabled={busy || plan?.payment === false} onClick={() => go("/api/billing/addon-checkout", "unlimited")} className="flex min-h-[52px] w-full flex-col items-center justify-center rounded-2xl bg-violet-600 px-3 py-2 text-sm font-bold text-white shadow-sm hover:bg-violet-700 disabled:opacity-60" data-testid="todo-upgrade-buy">
+                  <button type="button" disabled={busy || plan?.payment === false} onClick={() => go("/api/billing/addon-checkout", "unlimited")} className="flex min-h-14 w-full flex-col items-center justify-center rounded-[18px] bg-[#5b4fe0] px-3 py-2 text-[15px] font-bold text-white shadow-sm hover:bg-[#4b40d0] disabled:opacity-60" data-testid="todo-upgrade-buy">
                     <span className="flex items-center gap-2"><Sparkles className="h-4 w-4" />{busy ? "Opening checkout…" : plan?.payment === false ? "Payments aren't set up yet" : trial ? `Start your ${trial}-day free trial` : `Get it for ${price} a month`}</span>
                     {!busy && trial > 0 && plan?.payment !== false && <span className="text-[11.5px] font-semibold text-white/85">Then {price} a month. Cancel any time before and pay nothing.</span>}
                   </button>
-                  <button type="button" onClick={close} className="flex min-h-11 w-full items-center justify-center rounded-2xl text-sm font-semibold text-slate-500 hover:bg-slate-50" data-testid="todo-upgrade-later">Not now</button>
+                  <button type="button" onClick={close} className="flex min-h-11 w-full items-center justify-center rounded-2xl text-sm font-semibold text-slate-500 hover:bg-slate-50" data-testid="todo-upgrade-later">Stay on Free</button>
+                  <p className="text-center text-[12px] leading-snug text-slate-500">Nothing is ever deleted if you go back to Free.</p>
                 </div>}
           </div>
           <details className="mt-3 text-xs text-slate-500">
@@ -195,6 +190,41 @@ export function UpgradeHost({ hub }: { hub: "work" | "life" }) {
     </div>
   );
 }
+/** Free next to Unlimited, row by row (prototype 3 of the upgrade box, Dec 22, 2026). The row for why the box opened
+ *  (plugins, AI or automations) is picked out. */
+type CompareRow = { id: string; label: string; free: string | boolean; unlimited: string | boolean; why?: Reason };
+export const COMPARE_ROWS: CompareRow[] = [
+  { id: "plugins", label: "Plugins", free: String(FREE_APPS), unlimited: PLUGIN_COUNT_LABEL, why: "apps" },
+  { id: "ai", label: "Arise Intelligence", free: `${FREE_AI_TRIES} tries`, unlimited: "Unlimited", why: "ai" },
+  { id: "storage", label: "Storage", free: "1 GB", unlimited: `${ALL_ACCESS.storageGb} GB` },
+  { id: "automations", label: "Automations", free: String(FREE_AUTOMATIONS), unlimited: "Unlimited", why: "automations" },
+  { id: "premium", label: "Premium fitness & food", free: false, unlimited: true },
+  { id: "notes", label: "Notes Plus", free: false, unlimited: true },
+  { id: "basics", label: "Tasks, calendar, notes", free: true, unlimited: true },
+];
+function CompareCell({ value, strong }: { value: string | boolean; strong?: boolean }) {
+  if (value === true) return <Check className="mx-auto h-[18px] w-[18px]" strokeWidth={2.6} aria-label="Included" />;
+  if (value === false) return <span aria-label="Not included" className="text-slate-400">—</span>;
+  return <span className={strong ? "font-extrabold" : undefined}>{value}</span>;
+}
+function CompareTable({ reason, unlimited }: { reason: Reason; unlimited: boolean }) {
+  return <table className="w-full border-separate border-spacing-0 text-[14px] text-slate-900" data-testid="todo-upgrade-compare">
+    <thead><tr>
+      <th scope="col" className="pb-2.5 text-left"><span className="sr-only">Feature</span></th>
+      <th scope="col" className="w-[68px] pb-2.5 text-[13px] font-bold text-slate-500">Free</th>
+      <th scope="col" className="w-[92px] rounded-t-[14px] bg-[#5b4fe0] py-2.5 text-[13px] font-extrabold text-white">{unlimited ? "You have" : "Unlimited"}</th>
+    </tr></thead>
+    <tbody>{COMPARE_ROWS.map((r, i) => {
+      const hit = !unlimited && r.why === reason, last = i === COMPARE_ROWS.length - 1;
+      return <tr key={r.id} data-testid={`compare-${r.id}`} data-why={hit ? "" : undefined}>
+        <th scope="row" className={`border-t border-slate-100 py-2.5 pr-2 text-left font-semibold leading-snug ${hit ? "text-[#3f35c9]" : ""}`}>{r.label}{hit && <span className="ml-1.5 inline-block rounded-full bg-amber-100 px-1.5 py-px align-middle text-[10.5px] font-bold uppercase tracking-wide text-amber-800">{r.why === "ai" ? "Used up" : "Full"}</span>}</th>
+        <td className={`border-t border-slate-100 py-2.5 text-center ${r.free === true ? "text-[#3f35c9]" : "text-slate-500"}`}><CompareCell value={r.free} /></td>
+        <td className={`bg-[#f1efff] py-2.5 text-center text-[#3f35c9] ${last ? "rounded-b-[14px]" : ""}`}><CompareCell value={r.unlimited} strong /></td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
 /** Free or Unlimited, with the apps added across both hubs, for the Customize panel and the App Store. `hubApps` is this hub's count now. */
 export function PlanCard({ hub, hubApps }: { hub: PlanHub; hubApps: number }) {
   const plan = useTodoPlan();
