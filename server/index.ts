@@ -56,7 +56,7 @@ app.get("/robots.txt", (req, res, next) => {
 // The Todo Super App pages search engines should know about (all static pages in client/public).
 // Update `lastmod` when a page's content changes.
 const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
-  { path: "/", lastmod: "2026-12-10", priority: "1.0" },
+  { path: "/", lastmod: "2026-12-22", priority: "1.0" },
   { path: "/plugin-store/", lastmod: "2026-12-10", priority: "0.9" },
   // All features, compared with Notion and ClickUp (Dec 13, 2026), linked from the homepage's footer.
   { path: "/features/", lastmod: "2026-12-13", priority: "0.9" },
@@ -72,6 +72,10 @@ const TODO_SITEMAP: { path: string; lastmod: string; priority: string }[] = [
   { path: "/foldable-phone-to-do-app/", lastmod: "2026-10-24", priority: "0.9" },
   { path: "/to-do-list-with-notes/", lastmod: "2026-10-24", priority: "0.8" },
   { path: "/family-to-do-app/", lastmod: "2026-10-24", priority: "0.8" },
+  // The desktop download page and the Cooked Fitness / Cooked PT homepages (Dec 2026), linked from the footer.
+  { path: "/download/", lastmod: "2026-12-20", priority: "0.7" },
+  { path: "/cooked/", lastmod: "2026-12-20", priority: "0.8" },
+  { path: "/cooked-pt/", lastmod: "2026-12-20", priority: "0.8" },
 ];
 /** Todo Super App's own pages: on arisereader.com they redirect to arisetodo.com, so search engines see one copy. */
 const TODO_ONLY_PAGES = new Set(TODO_SITEMAP.filter((p) => p.path !== "/" && p.path !== "/notes/").flatMap((p) => [p.path, p.path.replace(/\/$/, "")]));
@@ -176,8 +180,13 @@ export const REMOVED_TODO_PAGES = /^\/(?:for(?:\/.*)?|teacher-to-do-app\/?(?:ind
 app.use((req, res, next) => {
   if (req.method !== "GET" && req.method !== "HEAD") return next();
   const host = (req.headers.host || "").split(":")[0].toLowerCase();
-  if (!isTodoHostName(host)) return next();
   if (!REMOVED_TODO_PAGES.test(req.path)) return next();
+  // On arisereader.com these old files used to be served as pages whose canonical pointed at a
+  // redirect; send them to the Todo Super App homepage there too, so search engines drop them.
+  if (!isTodoHostName(host)) {
+    if (host === "localhost" || host === "127.0.0.1") return next(); // working on it locally
+    return res.redirect(301, "https://arisetodo.com/");
+  }
   res.redirect(301, "/");
 });
 
