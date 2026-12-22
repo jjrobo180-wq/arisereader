@@ -170,7 +170,9 @@ const JoinParaTeam = lazyPage(() => import("./pages/ParaTeam").then((m) => ({ de
 const AriseReader = lazyPage(() => import("./pages/AriseReader"));
 import TodoGate from "@/components/TodoGate";
 import { HubWaiting } from "@/lib/hubBackdrop";
-import { ReaderAdminToTodoRedirect, ReaderToHubHandoff, TodoAdminHandoff } from "@/components/AdminDomainHandoff";
+// The hub handoff's loading screen (signing in on arisereader.com → the hub): only on that one page, so not at startup.
+const ReaderToHubHandoff = lazy(() => import("@/components/AdminDomainHandoff").then((m) => ({ default: m.ReaderToHubHandoff })));
+const TodoAdminHandoff = lazy(() => import("@/components/AdminDomainHandoff").then((m) => ({ default: m.TodoAdminHandoff })));
 import { READER_APP, goToReader, goToSignIn, hubPathFor, isHubAccount, isReaderHost, isReaderPage } from "@/lib/hubs";
 import { takeTeamReturn } from "@/lib/teamCheckout";
 import NativePlans from "@/components/NativePlans";
@@ -522,9 +524,10 @@ function AfterSignIn({ onReaderDomain, onTodoDomain }: { onReaderDomain: boolean
   const tvCode = (() => { try { const c = sessionStorage.getItem("tv_link_code"); sessionStorage.removeItem("tv_link_code"); return c; } catch { return null; } })();
   if (tvCode !== null) return <Redirect to={`/tv${tvCode ? `?code=${encodeURIComponent(tvCode)}` : ""}`} replace />;
   if (isHubAccount(user)) {
-    // A teacher who signs in on arisereader.com stays in Arise Reader (the teacher Reader at
-    // /reader), with a banner there that opens their WorkHub. On arisetodo.com they get the hub.
-    if (onReaderDomain && readerFirst(user)) return <OpenReaderPage />;
+    // A teacher, admin or parent who signs in on arisereader.com lands in their hub on arisetodo.com, Arise Reader
+    // already added, after a short loading screen (Dec 22, 2026; shared/readerHandoff.ts). The Reader iPhone apps
+    // stay in the Reader: they can't open arisetodo.com's web code.
+    if (onReaderDomain && readerFirst(user)) return isReaderApp() ? <OpenReaderPage /> : <ReaderToHubHandoff />;
     if (onReaderDomain) return <ReaderToHubHandoff />;
     // A new sign-in always opens the person's hub Home, with Reader available
     // from that hub's menu; saved subpages remain available after they enter.
@@ -763,7 +766,7 @@ function AppRoutes() {
         <Redirect to="/" replace />
       </Route>
       <Route path="/">
-        {onTodoDomain ? (!user ? <TodoPublicHomeRedirect /> : <Redirect key="home-to-hub" to={hubPathFor(user)} replace />) : user ? (eyeGazerApp ? <Redirect key="home-to-eyegaze" to={user.role === "parent" ? "/eye-gaze-parent" : "/eye-gaze-home"} replace /> : onReaderDomain && readerFirst(user) ? <OpenReaderPage /> : isHubAccount(user) ? <Redirect key="home-to-hub" to={hubPathFor(user)} replace /> : isEyeGazeStudent ? <StudentSetupGate><Redirect to="/eye-gaze-home" replace /></StudentSetupGate> : <StudentSetupGate><Redirect to="/library" replace /></StudentSetupGate>) : isNativeApp() ? <Redirect to="/signin" replace /> : <iframe src="/reader-landing.html" title="Arise Reader — discover reading" style={{width:"100%",height:"100dvh",border:0,display:"block"}} />}
+        {onTodoDomain ? (!user ? <TodoPublicHomeRedirect /> : <Redirect key="home-to-hub" to={hubPathFor(user)} replace />) : user ? (eyeGazerApp ? <Redirect key="home-to-eyegaze" to={user.role === "parent" ? "/eye-gaze-parent" : "/eye-gaze-home"} replace /> : onReaderDomain && readerFirst(user) ? (isReaderApp() ? <OpenReaderPage /> : <ReaderToHubHandoff />) : isHubAccount(user) ? <Redirect key="home-to-hub" to={hubPathFor(user)} replace /> : isEyeGazeStudent ? <StudentSetupGate><Redirect to="/eye-gaze-home" replace /></StudentSetupGate> : <StudentSetupGate><Redirect to="/library" replace /></StudentSetupGate>) : isNativeApp() ? <Redirect to="/signin" replace /> : <iframe src="/reader-landing.html" title="Arise Reader — discover reading" style={{width:"100%",height:"100dvh",border:0,display:"block"}} />}
       </Route>
       <Route path="/register">
         {user ? (eyeGazerApp ? <Redirect to={user.role === "parent" ? "/eye-gaze-parent" : "/eye-gaze-home"} replace /> : isHubAccount(user) ? <Redirect to={hubPathFor(user)} replace /> : isEyeGazeStudent ? <StudentSetupGate><Redirect to="/eye-gaze-home" replace /></StudentSetupGate> : <StudentSetupGate><Redirect to="/library" replace /></StudentSetupGate>) : <Register />}

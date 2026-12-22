@@ -47,8 +47,10 @@ export const APPS_FULL = "todo_apps_full";
 /** The code the server answers with when AI needs Unlimited (or its fair-use ceiling is reached). */
 export const AI_LIMIT = "todo_ai_limit";
 
-/** The office's own Home page (life-office-home) comes with Docs, Slides, Sheets and Designs: it isn't a plugin of its own. */
-const OFFICE_HOME = /^(life|work)-office-home$/;
+/** The office's own Home page (life-office-home) comes with Docs, Slides, Sheets and Designs: it isn't a plugin of its own.
+ *  Arise Reader (life-reader, work-reader) comes with a teacher or parent account and is added for them when they sign in
+ *  on arisereader.com (shared/readerHandoff.ts), so it isn't one of Free's 3 either (Dec 22, 2026). */
+const OFFICE_HOME = /^(life|work)-(office-home|reader)$/;
 const uniq = (xs: unknown): string[] => (Array.isArray(xs) ? Array.from(new Set(xs.filter((x): x is string => typeof x === "string"))) : []);
 
 /** The App Store apps a LifeHub workspace has added. */

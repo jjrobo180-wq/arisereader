@@ -223,6 +223,7 @@ import { arrangeDrawer, phoneLookOf, setMenuLook, sortByUse } from "@shared/hubL
 import { AppDrawerGrid, type DrawerItem } from "@/components/family-hub/AppDrawerGrid";
 import { HubMoreMenu, PluginStoreButton, hubMoreGroups, openNotificationBell } from "@/components/HubMoreMenu";
 import { takeGuestPlugin } from "@/lib/guestPlugin";
+import { useReaderAutoAdd } from "@/lib/readerAutoAdd";
 import QuietMenuResizer from "@/components/QuietMenuResizer";
 import SameBothHubs from "@/components/SameBothHubs";
 import AppWalkthrough, { walkthroughDone } from "@/components/AppWalkthrough";
@@ -972,6 +973,11 @@ function TeacherHubPage() {
   // Already on a para team: Para Team is added to WorkHub's apps once.
   useParaTeamAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, token, user?.id, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-para-team"), () => {
     const p = officeAppPlugin("work", "work-para-team");
+    if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
+  });
+  // Arise Reader comes with the account: added when they arrive from arisereader.com, and once otherwise (lib/readerAutoAdd.ts).
+  useReaderAutoAdd(loaded && !loadError && !needsPlan && canUseHub && !space, user, "work", (((workspace as any).sheetsInstalled as string[] | undefined) ?? []).includes("work-reader"), () => {
+    const p = officeAppPlugin("work", "work-reader");
     if (p) setWorkspace((prev) => ({ ...prev, sheetsInstalled: setWorkSheetsApp((prev as any).sheetsInstalled, p, true) } as Workspace));
   });
   const drivePlugin = (workspace as any).driveInstalled ? driveAppPlugin("work") : undefined;
