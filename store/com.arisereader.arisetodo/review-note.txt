@@ -1,0 +1,5 @@
+About this version (1.0.11), in reply to the Guideline 4.1 and 5.6 notice of December 23, 2026:
+- The App Store name starts with our own brand again: "Arise: To Do Super App".
+- No plugin, menu item or game is named after another company any more, and none uses another company's colours or logos. Examples: the connection tiles are now "Account sync", "Class assignments sync", "Online calendar sync", "Email to to-do" and "Reminders sync"; the menu item is "Connected accounts"; Docs, Sheets and Slides use Arise colours; the email tabs are Main, Updates and Deals; games are "Four in a Row" and "Stack Tac Toe"; restaurant logos were removed; no screen compares the app to another product.
+- Setup steps for a connection still say which account it signs in to (for example "Sign in with Google"), as that sign-in requires.
+- All screenshots are new and show only our own app with made-up sample data (no real banks, shops or other apps' names).

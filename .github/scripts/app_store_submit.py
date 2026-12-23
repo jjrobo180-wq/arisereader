@@ -282,6 +282,34 @@ else:
                 print(f"  [{l['attributes']['locale']}] {SHOTS[2]} screenshot {name} uploaded.")
             time.sleep(20)
             kinds[SHOTS[1]] = st["id"]
+        # New iPhone screenshots (Dec 23, 2026): store/<bundle>/iphone/ holds the 6.9" pictures (1320x2868, up to 10).
+        # On submit they replace the version's 6.9" set, and the old 6.5" set is removed so App Store Connect scales
+        # the 6.9" ones down, so no old picture stays on the listing.
+        iphone_dir = f"store/{BUNDLE}/iphone"
+        if not COMPANION and MODE == "submit" and os.path.isdir(iphone_dir):
+            import hashlib
+            import time
+            names = sorted(n for n in os.listdir(iphone_dir) if n.lower().endswith((".png", ".jpg")))[:10]
+            if names:
+                for kind in [k for k in kinds if k.startswith("APP_IPHONE_6")]:
+                    api(f"appScreenshotSets/{kinds[kind]}", method="DELETE")
+                    print(f"  [{l['attributes']['locale']}] removed the old {kind} screenshots.")
+                    del kinds[kind]
+                st = api("appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": "APP_IPHONE_67"},
+                         "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": l["id"]}}}}})["data"]
+                for name in names:
+                    blob = open(os.path.join(iphone_dir, name), "rb").read()
+                    shot = api("appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": name, "fileSize": len(blob)},
+                               "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": st["id"]}}}}})["data"]
+                    for op in shot["attributes"]["uploadOperations"]:
+                        req = urllib.request.Request(op["url"], data=blob[op["offset"]:op["offset"] + op["length"]], method=op["method"],
+                                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders", [])})
+                        urllib.request.urlopen(req, timeout=120).read()
+                    api(f"appScreenshots/{shot['id']}", {"data": {"type": "appScreenshots", "id": shot["id"],
+                        "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(blob).hexdigest()}}}, method="PATCH")
+                    print(f"  [{l['attributes']['locale']}] iPhone screenshot {name} uploaded.")
+                time.sleep(20)
+                kinds["APP_IPHONE_67"] = st["id"]
         counts = {}
         for k, sid in kinds.items():
             counts[k] = len(q(f"appScreenshotSets/{sid}/appScreenshots")["data"])
@@ -328,6 +356,16 @@ else:
             raise RuntimeError("no review detail")
         ra = rd["attributes"] if rd else {}
         review_detail_id = rd["id"] if rd else None
+        # A note for App Review about this version (store/<bundle>/review-note.txt), put ahead of the standing notes.
+        rn_path = f"store/{BUNDLE}/review-note.txt"
+        if MODE == "submit" and rd and os.path.isfile(rn_path) and not COMPANION:
+            rn = open(rn_path, encoding="utf-8").read().strip()
+            old = ra.get("notes") or ""
+            if rn and not old.startswith(rn):
+                notes_text = (rn + "\n\n" + old)[:4000]
+                api(f"appStoreReviewDetails/{rd['id']}", {"data": {"type": "appStoreReviewDetails", "id": rd["id"], "attributes": {"notes": notes_text}}}, method="PATCH")
+                ra["notes"] = notes_text
+                print("  App Review note for this version added.")
         print(f"  review contact: {ra.get('contactFirstName')} {ra.get('contactLastName')} {ra.get('contactEmail')} {ra.get('contactPhone')}, sign-in needed: {ra.get('demoAccountRequired')}")
         if not (ra.get("contactEmail") and ra.get("contactPhone")):
             problems.append("No App Review contact (name, phone, email).")
