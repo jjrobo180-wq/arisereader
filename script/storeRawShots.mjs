@@ -220,6 +220,8 @@ const SHOTS = [
   ["offline-ai", (p) => open(p, "/pro?app=offline-ai")],
   ["bank", (p) => open(p, "/pro?app=bank")],
   ["essentials", (p) => open(p, "/pro?app=essentials")],
+  ["fit-food", (p) => open(p, "/lifehub?go=cooked&page=food")],
+  ["fit-train", (p) => open(p, "/lifehub?go=cooked&page=train")],
   ["money", (p) => open(p, "/lifehub?go=money")],
   ["workhub", (p) => open(p, "/hub")],
   ["split", (p) => open(p, "/duo")],
