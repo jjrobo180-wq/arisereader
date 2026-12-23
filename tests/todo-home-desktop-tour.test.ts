@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../client/public/educator.html", import.meta.url), "utf8");
+
+test("on wide screens the hero and the device tour are one pinned screen", () => {
+  assert.match(html, /matchMedia\('\(min-width:1100px\) and \(min-height:620px\)'\)/);
+  assert.match(html, /\.combo \.hero\{display:none\}/);
+  assert.match(html, /stick\.insertBefore\(copy, wall\.nextSibling\)/, "the hero words move into the tour");
+  assert.match(html, /stick\.insertBefore\(wall, stick\.firstChild\)/, "the faint job words come too");
+  assert.match(html, /hero\.appendChild\(wall\); hero\.appendChild\(copy\)/, "and go back on narrow screens");
+  assert.equal((html.match(/<h1/g) || []).length, 1, "one headline, moved rather than copied");
+});
+
+test("the first wide screen shows the laptop and both iPhones; the rest come in as you scroll", () => {
+  assert.match(html, /const m = combo \? 1 : seg\(p, 0, \.1\)/);
+  assert.match(html, /const k = combo \? 1 : seg\(p, \.07, \.17\)/);
+  assert.match(html, /ent\(ipad, 0,/);
+  assert.match(html, /id="hint">Scroll to take the tour</);
+});
