@@ -30,7 +30,7 @@ test("the tour starts at the laptop's week with one caption that sums up the fir
 test("each scroll plays one whole step of the tour, however fast, and a reload does not race through it", () => {
   assert.match(html, /const STEPS = \[\.26, \.52, \.585, \.65, \.725, \.795, \.865, 1\]/);
   assert.match(html, /addEventListener\('wheel', [\s\S]*?\{ passive: false \}\)/);
-  assert.match(html, /if \(tw \|\| !fresh\) \{ e\.preventDefault\(\); return; \}/, "wheel turns during a step wait for it to finish");
+  assert.match(html, /if \(!fresh \|\| \(tw && \(performance\.now\(\) - tw\.t0\) \/ tw\.d < \.45\)\) \{ e\.preventDefault\(\); return; \}/, "the glide of a swipe waits; a new swipe late in a step goes on");
   assert.match(html, /if \(nx < 0 \|\| nx >= STEPS\.length\) \{ step = -1; return; \}/, "past the last step the page scrolls on");
   assert.match(html, /const VMAX = \.006;/);
   assert.match(html, /if \(!touched && performance\.now\(\) - born < 1500\) curP = target;/);
@@ -47,4 +47,10 @@ test("wide-screen tour: devices rise out of depth and blur, the focused one lift
   assert.match(html, /\.combo \.dv\.dim\{opacity:\.16!important;scale:\.92;filter:blur\(7px\) saturate\(\.5\)\}/);
   assert.match(html, /<div class="halo" id="halo"/);
   assert.match(html, /\.combo \.cap>\*\{opacity:0;transform:translateY\(26px\);filter:blur\(10px\)/);
+});
+
+test("a swipe starts its step at once: ease-out, and focus and caption follow the step's target", () => {
+  assert.match(html, /curP = tw\.from \+ \(tw\.to - tw\.from\) \* \(1 - \(1 - t\) \*\* 3\)/);
+  assert.match(html, /const pt = combo && tw \? P0 \+ tw\.to \* \(1 - P0\) : p;/);
+  assert.match(html, /const t = combo \? seg\(p, \.262 \+ i \* \.035, \.37 \+ i \* \.035\)/);
 });

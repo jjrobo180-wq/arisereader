@@ -744,9 +744,11 @@ const layout = () => { combo = document.documentElement.classList.contains('comb
   W = stick.clientWidth - X0; H = stick.clientHeight; top = combo ? 28 : W < 700 ? 16 : 60; const cap = W < 700 ? 206 : combo ? 180 : 196; room = H - top - cap;
   const lab = b => [b[0], b[1], b[2], b[3] + 34];
   const B = { intro: box(mac, phA, phB), all: lab(box(vis, tv, mac, ipad, wch, duo, phA)), ipad: box(ipad), duo: box(duo), wch: box(wch), tv: box(tv), vis: box(vis) };
-  K = SHOTS.map(([p, k, f]) => { const [x0, y0, x1, y1] = B[k]; return [p, (x0 + x1) / 2, (y0 + y1) / 2, Math.min(W * f / (x1 - x0), room * f / (y1 - y0))]; }); };
+  // wide screens step through the tour, so each camera move starts the moment a step does
+  const sh = combo ? [[0,'intro',.94],[.265,'intro',.94],[.5,'all',.98],[.52,'all',.98],[.585,'ipad',.86],[.65,'duo',.86],[.725,'wch',.8],[.795,'tv',.86],[.865,'vis',.86],[.95,'all',.98],[1,'all',.98]] : SHOTS;
+  K = sh.map(([p, k, f]) => { const [x0, y0, x1, y1] = B[k]; return [p, (x0 + x1) / 2, (y0 + y1) / 2, Math.min(W * f / (x1 - x0), room * f / (y1 - y0))]; }); };
 // zoom eases in log space so moving between near and far shots feels even
-const cam = p => { let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = eio(cl((p - a[0]) / (b[0] - a[0] || 1))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.exp(Math.log(a[3]) + (Math.log(b[3]) - Math.log(a[3])) * t)]; };
+const cam = p => { let i = 0; while (i < K.length - 2 && p > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], t = (combo ? x => x : eio)(cl((p - a[0]) / (b[0] - a[0] || 1))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, Math.exp(Math.log(a[3]) + (Math.log(b[3]) - Math.log(a[3])) * t)]; };
 const spots = [[.555,.62,ipad],[.625,.69,duo],[.695,.76,wch],[.765,.83,tv],[.835,.9,vis]];
 const all = [mac, phA, ipad, vis, tv, wch, duo];
 const caps = [...story.querySelectorAll('.cap')];
@@ -768,28 +770,29 @@ const paint = q => { const p = P0 + q * (1 - P0);
   const m = combo ? 1 : seg(p, 0, .1);
   mac.style.transform = `perspective(2000px) translateY(${((1 - m) * 220).toFixed(1)}px) rotateX(${((1 - m) * 30).toFixed(2)}deg) scale(${(.84 + .16 * m).toFixed(4)})`; mac.style.opacity = (.2 + .8 * m).toFixed(3);
   // two iPhones swing in at its corners; the right one steps aside when the iPhone Duo arrives
-  const k = combo ? 1 : seg(p, .07, .17), out = seg(p, .37, .45);
+  const k = combo ? 1 : seg(p, .07, .17), out = combo ? seg(p, .27, .4) : seg(p, .37, .45);
   phA.style.transform = `translate(${((1 - k) * -620).toFixed(1)}px, ${((1 - k) * 200).toFixed(1)}px) rotate(${((1 - k) * -14).toFixed(2)}deg)`; phA.style.opacity = k.toFixed(3);
   phB.style.transform = `translate(${((1 - k) * 620 + out * 560).toFixed(1)}px, ${((1 - k) * 240 + out * 120).toFixed(1)}px) rotate(${((1 - k) * 14 + out * 12).toFixed(2)}deg)`; phB.style.opacity = (k * (1 - out)).toFixed(3);
   // on the first step the laptop and phones flip through their screens by themselves, so it never looks frozen
-  if (p < .36) { if (!macT) { macShow(0); macT = setInterval(() => macShow((macI + 1) % 3), 2200); } } else { clearInterval(macT); macT = 0; macShow(2); }
+  if (p < (combo ? .27 : .36)) { if (!macT) { macShow(0); macT = setInterval(() => macShow((macI + 1) % 3), 2200); } } else { clearInterval(macT); macT = 0; macShow(2); }
   // notes pop on and off while the Mac is in view
-  const nIn = seg(p, .11, .15), nOut = seg(p, .33, .37), n = nIn * (1 - nOut);
+  const nIn = seg(p, .11, .15), nOut = combo ? seg(p, .262, .3) : seg(p, .33, .37), n = nIn * (1 - nOut);
   ['noteA', 'noteB'].forEach(id => { const el = $(id); el.style.opacity = n.toFixed(3); el.style.transform = `translateY(${((1 - nIn) * 40 - nOut * 30).toFixed(1)}px) scale(${(.8 + .2 * nIn).toFixed(3)})`; });
   // the other devices arrive one after another, each from its own side
-  const ent = (el, i, x, y, r, sc) => { const t = combo ? seg(p, .35 + i * .025, .43 + i * .025) : seg(p, .37 + i * .022, .46 + i * .022), u = 1 - t;
+  const ent = (el, i, x, y, r, sc) => { const t = combo ? seg(p, .262 + i * .035, .37 + i * .035) : seg(p, .37 + i * .022, .46 + i * .022), u = 1 - t;
     const deep = combo ? ` perspective(1600px) rotateX(${(u * 28).toFixed(2)}deg) rotateY(${(u * (x < 0 ? -18 : 18)).toFixed(2)}deg)` : '';
     el.style.transform = `translate(${(u * x).toFixed(1)}px, ${(u * y).toFixed(1)}px)${deep} rotate(${(u * r).toFixed(2)}deg) scale(${((combo ? sc * .75 : sc) + (1 - (combo ? sc * .75 : sc)) * t).toFixed(4)})`;
     el.style.opacity = t.toFixed(3); el.style.filter = combo && t < 1 ? `blur(${(u * 16).toFixed(1)}px)` : ''; return t; };
   // on wide screens nothing comes in from the left, where the words are
   ent(ipad, 0, combo ? 0 : -560, combo ? 360 : 80, -8, .8); ent(vis, 1, combo ? 0 : -240, -380, -5, .7); ent(tv, 2, 280, -400, 6, .75); ent(wch, 3, 480, 40, 14, .6); ent(duo, 4, 120, 420, 4, .8);
   // spotlight: soften everything but the device the camera is on
-  const sp = spots.find(([a, b]) => p >= a && p < b), f = sp ? sp[2] : null;
+  const pt = combo && tw ? P0 + tw.to * (1 - P0) : p;
+  const sp = spots.find(([a, b]) => pt >= a && pt < b), f = sp ? sp[2] : null;
   if (f !== focus) { if (focus) { focus.classList.remove('act'); swap(focus, false); } focus = f; all.forEach(el => el.classList.toggle('dim', !!f && el !== f)); if (f) { f.classList.add('act'); swap(f, true); }
     const h = $('halo'); h.classList.toggle('on', !!f && combo); if (f) { const pad = Math.max(f.offsetWidth, f.offsetHeight) * .22; h.style.left = (f.offsetLeft - pad) + 'px'; h.style.top = (f.offsetTop - pad) + 'px'; h.style.width = (f.offsetWidth + 2 * pad) + 'px'; h.style.height = (f.offsetHeight + 2 * pad) + 'px'; } }
   if (combo) { const wl = stick.querySelector('.wall'); if (wl) wl.style.translate = `0 ${(-(p - P0) / (1 - P0) * 140).toFixed(1)}px`; }
-  world.classList.toggle('labels', (p > .47 && p < .54) || p > .93);
-  caps.forEach(c => c.classList.toggle('on', p >= +c.dataset.a && p < +c.dataset.b));
+  world.classList.toggle('labels', (pt > .47 && pt < .54) || pt > .93);
+  caps.forEach(c => c.classList.toggle('on', pt >= +c.dataset.a && pt < +c.dataset.b));
   $('trk').style.width = (q * 100).toFixed(2) + '%';
   $('hint').classList.toggle('gone', q > .03);
 };
@@ -808,12 +811,13 @@ const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: perf
   scrollTo({ top: Math.round(startY() + to * range()), behavior: 'instant' }); };
 const pinned = () => { const y = scrollY, S = startY(); return y >= S - 2 && y <= S + range() + 2; };
 const stepBy = (dir, e, fresh) => { if (!combo || auto || !pinned()) return; if (step < 0) step = nearest(curP);
-  if (tw || !fresh) { e.preventDefault(); return; }
+  // a new swipe near the end of a step starts the next one right away; the glide of the last swipe never does
+  if (!fresh || (tw && (performance.now() - tw.t0) / tw.d < .45)) { e.preventDefault(); return; }
   const nx = step + dir; if (nx < 0 || nx >= STEPS.length) { step = -1; return; } // past either end the page scrolls on
   e.preventDefault(); go(nx); };
 addEventListener('wheel', e => { touched = true; if (e.ctrlKey || !e.deltaY) return; const now = performance.now(), a = Math.abs(e.deltaY);
   // a new flick or wheel notch counts; the glide that follows a trackpad flick does not
-  const fresh = now - quiet > 180 || a > lastAbs * 1.8 + 4 || (now - doneAt > 260 && a >= lastAbs && a >= 40); quiet = now; lastAbs = a;
+  const fresh = now - quiet > 220 || a > lastAbs * 1.8 + 4 || (!tw && now - doneAt > 120 && a >= lastAbs && a >= 40); quiet = now; lastAbs = a;
   stepBy(Math.sign(e.deltaY), e, fresh); }, { passive: false });
 addEventListener('keydown', e => { touched = true; if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
   const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (dir) stepBy(dir, e, !e.repeat || !tw); });
@@ -821,7 +825,7 @@ addEventListener('keydown', e => { touched = true; if (e.target.closest && e.tar
 // anywhere else (touch, the scroll bar), the tour follows the page but never faster than its transitions can play
 const VMAX = .006;
 const loop = () => { if (live || auto || tw) {
-    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (.5 - Math.cos(Math.PI * t) / 2); /* a gentle ease, so the middle of a step is not a blur */ if (t >= 1) { tw = null; doneAt = performance.now(); } }
+    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * (1 - (1 - t) ** 3); /* starts moving the moment you scroll, then settles gently */ if (t >= 1) { tw = null; doneAt = performance.now(); } }
     else if (!auto) { measure(); const d = target - curP;
       // a page that opens part way down (a reload) starts there, without racing through the steps it skipped
       if (!touched && performance.now() - born < 1500) curP = target; else { curP += Math.max(-VMAX, Math.min(VMAX, d * .12)); if (Math.abs(target - curP) < .0004) curP = target; }
