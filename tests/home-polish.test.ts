@@ -151,4 +151,5 @@ test("the phone renders are whole iPhone screens, tall and narrow like a real iP
 test("the 600+ plugins row of phones keeps scrolling with the cursor on it", () => {
   assert.match(css, /\.gtrack\{[^}]*animation:mq /);
   assert.doesNotMatch(css, /\.gal:hover \.gtrack\{animation-play-state:paused\}/);
+  assert.doesNotMatch(css, /:hover[^{]*\{animation-play-state:paused\}/, "nothing on the page stops under the cursor, the job names included");
 });
