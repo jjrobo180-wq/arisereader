@@ -772,9 +772,43 @@ const paint = q => { const p = P0 + q * (1 - P0);
   $('trk').style.width = (q * 100).toFixed(2) + '%';
   $('hint').classList.toggle('gone', q > .03);
 };
-let target = 0, curP = 0, auto = false, live = true, last = -1;
-const measure = () => { const total = story.offsetHeight - innerHeight; target = total > 0 ? cl(-story.getBoundingClientRect().top / total) : 0; };
-const loop = () => { if (live || auto) { if (!auto) { measure(); curP += (target - curP) * .12; if (Math.abs(target - curP) < .0004) curP = target; } if (curP !== last) { paint(curP); last = curP; } } requestAnimationFrame(loop); };
+let target = 0, curP = 0, auto = false, live = true, last = -1, touched = false;
+const born = performance.now();
+// how far through the tour the page is, counted from where the screen pins (below the menu on wide screens)
+const pinTop = () => parseFloat(getComputedStyle(stick).top) || 0;
+const range = () => Math.max(0, story.offsetHeight - stick.offsetHeight);
+const startY = () => story.getBoundingClientRect().top + scrollY - pinTop();
+const measure = () => { const R = range(); target = R > 0 ? cl((scrollY - startY()) / R) : 0; };
+// wide screens: each scroll plays one whole step, however fast the wheel turns, and the page waits until the tour is done
+const STEPS = [.26, .305, .345, .5, .585, .65, .725, .795, .865, 1].map(v => (v - P0) / (1 - P0));
+let step = -1, tw = null, quiet = 0, lastAbs = 0, doneAt = 0;
+const nearest = q => STEPS.reduce((b, v, i) => Math.abs(v - q) < Math.abs(STEPS[b] - q) ? i : b, 0);
+const go = i => { step = i; const to = STEPS[i]; tw = { from: curP, to, t0: performance.now(), d: 700 + Math.min(1, Math.abs(to - curP) * 5) * 500 };
+  scrollTo({ top: Math.round(startY() + to * range()), behavior: 'instant' }); };
+const pinned = () => { const y = scrollY, S = startY(); return y >= S - 2 && y <= S + range() + 2; };
+const stepBy = (dir, e, fresh) => { if (!combo || auto || !pinned()) return; if (step < 0) step = nearest(curP);
+  if (tw || !fresh) { e.preventDefault(); return; }
+  const nx = step + dir; if (nx < 0 || nx >= STEPS.length) { step = -1; return; } // past either end the page scrolls on
+  e.preventDefault(); go(nx); };
+addEventListener('wheel', e => { touched = true; if (e.ctrlKey || !e.deltaY) return; const now = performance.now(), a = Math.abs(e.deltaY);
+  // a new flick or wheel notch counts; the glide that follows a trackpad flick does not
+  const fresh = now - quiet > 180 || a > lastAbs * 1.8 + 4 || (now - doneAt > 260 && a >= lastAbs && a >= 40); quiet = now; lastAbs = a;
+  stepBy(Math.sign(e.deltaY), e, fresh); }, { passive: false });
+addEventListener('keydown', e => { touched = true; if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  const dir = { ArrowDown: 1, PageDown: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1 }[e.key]; if (dir) stepBy(dir, e, !e.repeat || !tw); });
+['touchstart', 'pointerdown'].forEach(t => addEventListener(t, () => touched = true, { passive: true }));
+// anywhere else (touch, the scroll bar), the tour follows the page but never faster than its transitions can play
+const VMAX = .01;
+const loop = () => { if (live || auto || tw) {
+    if (tw) { const t = cl((performance.now() - tw.t0) / tw.d); curP = tw.from + (tw.to - tw.from) * eio(t); if (t >= 1) { tw = null; doneAt = performance.now(); } }
+    else if (!auto) { measure(); const d = target - curP;
+      // a page that opens part way down (a reload) starts there, without racing through the steps it skipped
+      if (!touched && performance.now() - born < 1500) curP = target; else { curP += Math.max(-VMAX, Math.min(VMAX, d * .12)); if (Math.abs(target - curP) < .0004) curP = target; }
+      if (Math.abs(d) > .02) step = -1; }
+    if (curP !== last) { paint(curP); last = curP; } }
+  // out of view the tour keeps up with the page, so coming back to it does not replay steps
+  else { measure(); curP = target; step = -1; }
+  requestAnimationFrame(loop); };
 new IntersectionObserver(es => live = es[0].isIntersecting).observe(story);
 layout(); measure(); curP = target; paint(curP); requestAnimationFrame(loop);
 addEventListener('resize', () => { layout(); paint(curP); });
