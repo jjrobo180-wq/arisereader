@@ -219,6 +219,7 @@ const SHOTS = [
   ["ai", async (p) => { await open(p, "/lifehub?pane=home"); await p.frameLocator("#f").getByRole("button", { name: "Arise Intelligence" }).first().click({ timeout: 8000 }); await wait(p, 2500); }],
   ["offline-ai", (p) => open(p, "/pro?app=offline-ai")],
   ["bank", (p) => open(p, "/pro?app=bank")],
+  ["essentials", (p) => open(p, "/pro?app=essentials")],
   ["money", (p) => open(p, "/lifehub?go=money")],
   ["workhub", (p) => open(p, "/hub")],
   ["split", (p) => open(p, "/duo")],
