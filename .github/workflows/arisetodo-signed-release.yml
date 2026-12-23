@@ -8,6 +8,10 @@ on:
         description: Send this build to TestFlight (the owner's approval)
         type: boolean
         default: false
+      runner:
+        description: Which Mac builds it (xcode-27, or a standard GitHub Mac like macos-26 when the Xcode 27 Macs aren't free)
+        type: string
+        default: xcode-27
   # master: every change to what runs in the app goes to TestFlight by itself (the owner, Dec 20, 2026: "I want it to
   # be sent automatically every time"). The feature branches still upload only with [approved-testflight].
   push:
@@ -27,7 +31,9 @@ concurrency:
 jobs:
   signed-archive:
     # GitHub's Xcode 27 image (Apple Silicon): builds with the iOS 27.1 SDK, for iPhone Duo.
-    runs-on: xcode-27
+    # When those Macs aren't available (Dec 23, 2026: none for hours), a build can be started by hand on a standard Mac;
+    # the next step then uses that Mac's newest Xcode and says so.
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
