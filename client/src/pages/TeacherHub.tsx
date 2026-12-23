@@ -1359,6 +1359,9 @@ function TeacherHubPage() {
   // Arise Intelligence opened from the tab bar, the menu, the iPhone widget or Siri while WorkHub doesn't have it yet:
   // it's added (the same as from the Plugin Store, free plan's limit included), then it opens.
   aiAdd.current = () => { if (aiOff) { hubToast(AI_OFF_MESSAGE); return; } if (!(workspace as any).aiChat) { const p = PLUGINS.find((x) => x.id === "work-assistant"); if (p) toggleWorkPlugin(p, true); } };
+  // One "added" message (Dec 23, 2026: the owner saw two): in the Plugin Store, the store says it (and only once the
+  // plugin really is in); from anywhere else (Ari, a pack, a link), the hub does.
+  const sayAdded = (msg: string) => { if (!store) toasts.show(msg, []); };
   const toggleWorkPlugin = (p: Plugin, on: boolean) => {
           // Free has room for 3 App Store apps (across both hubs): a 4th opens the upgrade box instead.
           if (on && countsAsApp("work", p) && appsFull(todoPlan, "work", appsIn("work", workspace))) { openUpgrade("apps"); return; }
@@ -1378,13 +1381,13 @@ function TeacherHubPage() {
                 const changed = Object.fromEntries(Object.entries(vt).filter(([t, v]) => v !== prev.visibleTabs[t as HubTab]));
                 return pickTabs(prev, { ...changed, ...(p.target.kind === "tab" ? { [p.target.tab]: false } : {}) });
               })()));
-          if (p.target.kind === "assistant" && on) toasts.show("AI assistant added. Tap the ✦ button at the bottom right to chat.", []);
-          if (p.target.kind === "widget" && on) toasts.show("Widgets added to Home. Tap Add widget to pick your first one.", []);
-          if (p.target.kind === "kit") { if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else if (kitOpen === p.target.id) setKitOpen(null); }
-          if (p.target.kind === "notesApp" && on) toasts.show(`${p.name} added. Find it in your menu.`, []);
+          if (p.target.kind === "assistant" && on) sayAdded("AI assistant added. Tap the ✦ button at the bottom right to chat.");
+          if (p.target.kind === "widget" && on) sayAdded("Widgets added to Home. Tap Add widget to pick your first one.");
+          if (p.target.kind === "kit") { if (on) sayAdded(`${p.name} added. Find it in your menu.`); else if (kitOpen === p.target.id) setKitOpen(null); }
+          if (p.target.kind === "notesApp" && on) sayAdded(`${p.name} added. Find it in your menu.`);
           if (p.target.kind === "sheetsApp" || p.target.kind === "officeApp" || p.target.kind === "driveApp" || p.target.kind === "dropApp") {
             // Adding never leaves the Plugin Store (Dec 13, 2026): it only opens when you tap Open, so you can keep adding.
-            if (on) toasts.show(`${p.name} added. Find it in your menu.`, []); else closeApps();
+            if (on) sayAdded(`${p.name} added. Find it in your menu.`); else closeApps();
           }
         };
   /** "Remove app" on a My plugins item that isn't a menu group (Notes, Sheets and Office apps, Drive, Dropbox), with Undo. */

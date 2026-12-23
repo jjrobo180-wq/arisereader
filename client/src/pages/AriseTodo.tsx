@@ -1729,6 +1729,9 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
   /** Health & Fitness trackers (Water, Sleep, Food Diary, Workouts…) are each their own app (family.fitInstalled);
    *  the bundle is added when Health & Fitness itself is on or every tracker is. */
   const isInstalledHere = (p: Plugin) => p.id === "life-cooked" ? fitBundleOn(family.fitInstalled) : lifeInstalled(p, family, family.notesInstalled, family.sheetsInstalled);
+  // One "added" message (Dec 23, 2026: the owner saw two): in the Plugin Store, the store says it (and only once the
+  // plugin really is in); from anywhere else (Ari, a pack, a link), the hub does.
+  const sayAdded = (msg: string) => { if (!store) setMessage(msg); };
   const togglePlugin = (p: Plugin, on: boolean) => {
         // Every plugin uses one of Free's 3, Health & Fitness trackers included, in FamilyHub too (Dec 22, 2026).
         if (on && p.target.kind === "fitPart" && !family.fitSplit && appsFull(todoPlan, planHub, appsIn(planHub, data))) { openUpgrade("apps"); return; }
@@ -1736,7 +1739,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (p.target.kind === "fitPart") {
           const id = p.id;
           setFamily((f) => ({ ...f, fitInstalled: setFitInstalled(f.fitInstalled, id, on) }));
-          if (on) setMessage(`${p.name} added. It's in your menu as its own app.`);
+          if (on) sayAdded(`${p.name} added. It's in your menu as its own app.`);
           else if (kitOpen === `fit:${id}`) setKitOpen(null);
           return;
         }
@@ -1744,7 +1747,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // (and the combined Health & Fitness app, for anyone who had it).
         if (p.id === "life-cooked") {
           setFamily((f) => { const next = { ...f, fitInstalled: on ? allFitPlugins() : [] }; return on ? next : setLifePlugin(next, p, false); });
-          if (on) setMessage("All 22 Health & Fitness apps added. Each one is in your menu.");
+          if (on) sayAdded("All 22 Health & Fitness apps added. Each one is in your menu.");
           else if (kitOpen?.startsWith("fit:")) setKitOpen(null);
           return;
         }
@@ -1755,20 +1758,20 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         if (p.target.kind === "kit") {
           const kitId = p.target.id;
           setFamily((f) => ({ ...f, kitInstalled: setKitInstalled(f.kitInstalled, p, on) }));
-          if (on) setMessage(`${p.name} added. Find it in your menu.`);
+          if (on) sayAdded(`${p.name} added. Find it in your menu.`);
           else if (kitOpen === kitId) setKitOpen(null);
           return;
         }
         if (p.target.kind === "notesApp") {
           setFamily((f) => ({ ...f, notesInstalled: setLifeNotesApp(f.notesInstalled, p, on) }));
-          if (on) setMessage(`${p.name} added. Find it in your menu.`);
+          if (on) sayAdded(`${p.name} added. Find it in your menu.`);
           else if (notesAppOpen === p.target.id) setNotesAppOpen(null);
           return;
         }
         if (p.target.kind === "sheetsApp" || p.target.kind === "officeApp") {
           setFamily((f) => ({ ...f, sheetsInstalled: setLifeSheetsApp(f.sheetsInstalled, p, on) }));
           // Adding never leaves the Plugin Store (Dec 13, 2026): it only opens when you tap Open, so you can keep adding.
-          if (on) setMessage(`${p.name} added. Find it in your menu.`);
+          if (on) sayAdded(`${p.name} added. Find it in your menu.`);
           else if (p.target.kind === "sheetsApp" && sheetsAppOpen === p.target.id) setSheetsAppOpen(null);
           return;
         }
@@ -1780,7 +1783,7 @@ export default function AriseTodo({ space = "life", onFamilyPeople }: { space?: 
         // A widget (like the Widgets board) is a part of Home, not its own section: adding it
         // should land you looking at it, the same as tapping Open does below, not leave you to
         // go find it yourself.
-        if (p.target.kind === "widget" && p.target.widget === "board" && on) setMessage("Widgets added to Home. Tap Add widget to pick your first one.");
+        if (p.target.kind === "widget" && p.target.widget === "board" && on) sayAdded("Widgets added to Home. Tap Add widget to pick your first one.");
       };
   /** Removes an app from the menu right where it is (no trip to the Plugin Store). Its saved data stays; adding it
    *  back from the Plugin Store brings everything back. */
